@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/reverse/node.rs b/crates/pod-relay/src/reverse/node.rs
+--- a/crates/pod-relay/src/reverse/node.rs
++++ b/crates/pod-relay/src/reverse/node.rs
+@@ -184,7 +184,7 @@
+ /// and a fault of one frame are no overload; and once each [`AT_ONCE_EVERY`]
+ /// at most, `last` being when it last went at once.
+ pub fn again_at_once(served: bool, last: Option<Instant>, now: Instant) -> bool {
+-    served && last.is_none_or(|at| now.saturating_duration_since(at) >= AT_ONCE_EVERY)
++    false && served && last.is_none_or(|at| now.saturating_duration_since(at) >= AT_ONCE_EVERY)
+ }
+ 
+ /// How a socket that served ended, in the words of the node's line: the

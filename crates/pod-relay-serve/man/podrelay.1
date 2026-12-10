@@ -156,10 +156,25 @@ file in their place.
 The reverse road of the ssh relay comes on with the forward road. It has
 /v1/pair, /v1/node/NAME, /v1/connect/NAME, /v1/status/NAME and /v1/stop/NAME,
 with /v1/renew, /v1/rotate, /v1/halt and /v1/resume. /v1/mailbox is the
-mailbox of the pairing by a code. The pairs are in memory: a restart of
-podrelay ends them. With \-\-mint nobody, /v1/pair makes no pair, and /health
-says reverse: false. Another path of the ssh contract gets 501: this daemon
-does not serve it yet.
+mailbox of the pairing by a code. The pairs are in memory, and a restart of
+podrelay ends them. \-\-pairs FILE keeps them in a private file across a
+restart. With \-\-mint nobody, /v1/pair makes no pair, and /health says
+reverse: false. Another path of the ssh contract gets 501: this daemon does
+not serve it yet.
+.PP
+\-\-publish NAME=PAIR sends each TLS connection whose ClientHello names NAME
+to the node of the pair PAIR, before the TLS of the daemon. The TLS of the
+node answers with its own certificate. A name of \-\-name is refused.
+.PP
+\-\-quota MIB is the budget of each key for a day (UTC). \-\-usage FILE keeps
+the counts of each key in a private file, written each 2 s while a count
+moved. Both go with \-\-mint keys or net. At SIGHUP, podrelay writes the
+counts of each key on the error output.
+.PP
+\-\-keepalive, \-\-idle, \-\-session\-hours, \-\-max\-session\-mib and
+\-\-connect move the limits of a session of the ssh road, which /relays.json
+gives. The defaults are the limits of the contract. \-\-port\-file FILE gets
+the port of the TLS listener, for \-\-https ADDR:0.
 .PP
 Each name has /llms.txt and /llms\-full.txt: the documents of the relay of the
 name, made from the facts of the relays and the roads that are on. Each name
@@ -250,6 +265,10 @@ ACME, the list of keys of a URL and the DERP keys.
 \fB\-\-https\fR \fIADDR\fR
 The address of the TLS listener. Default: 0.0.0.0:443.
 .TP
+\fB\-\-port\-file\fR \fIFILE\fR
+Write the port of the TLS listener to FILE when it listens: for \-\-https
+ADDR:0, which takes a free port.
+.TP
 \fB\-\-http\fR \fIADDR\fR
 The address of the plain listener, or off. Default: 0.0.0.0:80.
 .TP
@@ -387,6 +406,46 @@ loopback has no cap of its own. 0 sets no cap. Default: 256.
 \fB\-\-memory\-ceiling\fR \fIMIB\fR
 The memory ceiling in MiB: over it, each new session is refused. 0 sets no
 ceiling. Default: 640.
+.TP
+\fB\-\-keepalive\fR \fISECS\fR
+Send each client of the ssh road an empty frame each SECS seconds, from 1 to
+3600. Default: 25.
+.TP
+\fB\-\-idle\fR \fISECS\fR
+End a link of the ssh road after SECS seconds with no payload either way, from
+1 to 86400. A session of the resumable layer continues on a new link. Default:
+180.
+.TP
+\fB\-\-session\-hours\fR \fIHOURS\fR
+End a session of the ssh road after HOURS hours, from 1 to 168. Default: 12.
+.TP
+\fB\-\-max\-session\-mib\fR \fIMIB\fR
+End a session of the ssh road after MIB MiB of payload, both ways together,
+from 1 to 4096, or unlimited for no cap. A client that names this host takes a
+cap above the default. Default: 64.
+.TP
+\fB\-\-connect\fR \fISECS\fR
+Wait SECS seconds for the dial of a target before the upgrade, from 1 to 120.
+Default: 10.
+.TP
+\fB\-\-pairs\fR \fIFILE\fR
+Keep the pairs of the reverse road in FILE, of mode 0600, so that they outlive
+a restart. The file holds the digests of the tokens, never a token.
+.TP
+\fB\-\-quota\fR \fIMIB\fR
+The budget of each key for a day (UTC), in MiB, both ways together, from 1 to
+16777216. It goes with \-\-mint keys or net. A key that spent it gets 403
+before its target is dialed, until the next day.
+.TP
+\fB\-\-usage\fR \fIFILE\fR
+Keep the counts of each key of today and of the day before in FILE, of mode
+0600. The file is written each 2 s while a count moved. It goes with \-\-mint
+keys or net. At SIGHUP, the counts go to the error output.
+.TP
+\fB\-\-publish\fR \fINAME=PAIR\fR
+Send each TLS connection whose ClientHello names NAME to the node of PAIR, a
+pair of this host, before the TLS of the daemon: the TLS of the node answers.
+Give one flag for each name.
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print the help of this command.
@@ -452,6 +511,10 @@ ACME, the list of keys of a URL and the DERP keys.
 \fB\-\-https\fR \fIADDR\fR
 The address of the TLS listener. Default: 0.0.0.0:443.
 .TP
+\fB\-\-port\-file\fR \fIFILE\fR
+Write the port of the TLS listener to FILE when it listens: for \-\-https
+ADDR:0, which takes a free port.
+.TP
 \fB\-\-http\fR \fIADDR\fR
 The address of the plain listener, or off. Default: 0.0.0.0:80.
 .TP
@@ -589,6 +652,46 @@ loopback has no cap of its own. 0 sets no cap. Default: 256.
 \fB\-\-memory\-ceiling\fR \fIMIB\fR
 The memory ceiling in MiB: over it, each new session is refused. 0 sets no
 ceiling. Default: 640.
+.TP
+\fB\-\-keepalive\fR \fISECS\fR
+Send each client of the ssh road an empty frame each SECS seconds, from 1 to
+3600. Default: 25.
+.TP
+\fB\-\-idle\fR \fISECS\fR
+End a link of the ssh road after SECS seconds with no payload either way, from
+1 to 86400. A session of the resumable layer continues on a new link. Default:
+180.
+.TP
+\fB\-\-session\-hours\fR \fIHOURS\fR
+End a session of the ssh road after HOURS hours, from 1 to 168. Default: 12.
+.TP
+\fB\-\-max\-session\-mib\fR \fIMIB\fR
+End a session of the ssh road after MIB MiB of payload, both ways together,
+from 1 to 4096, or unlimited for no cap. A client that names this host takes a
+cap above the default. Default: 64.
+.TP
+\fB\-\-connect\fR \fISECS\fR
+Wait SECS seconds for the dial of a target before the upgrade, from 1 to 120.
+Default: 10.
+.TP
+\fB\-\-pairs\fR \fIFILE\fR
+Keep the pairs of the reverse road in FILE, of mode 0600, so that they outlive
+a restart. The file holds the digests of the tokens, never a token.
+.TP
+\fB\-\-quota\fR \fIMIB\fR
+The budget of each key for a day (UTC), in MiB, both ways together, from 1 to
+16777216. It goes with \-\-mint keys or net. A key that spent it gets 403
+before its target is dialed, until the next day.
+.TP
+\fB\-\-usage\fR \fIFILE\fR
+Keep the counts of each key of today and of the day before in FILE, of mode
+0600. The file is written each 2 s while a count moved. It goes with \-\-mint
+keys or net. At SIGHUP, the counts go to the error output.
+.TP
+\fB\-\-publish\fR \fINAME=PAIR\fR
+Send each TLS connection whose ClientHello names NAME to the node of PAIR, a
+pair of this host, before the TLS of the daemon: the TLS of the node answers.
+Give one flag for each name.
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print the help of this command.

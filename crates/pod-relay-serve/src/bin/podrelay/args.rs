@@ -8,6 +8,9 @@ use pod_relay_core::token::Secret;
 use pod_relay_serve::unit::STATE;
 use pod_unit::Secret as SecretFile;
 
+use super::kept::Kept;
+use super::session::Session;
+
 /// The variable of the file of the iroh secrets.
 pub const IROH_SECRET_VAR: &str = "PODRELAY_IROH_SECRET_FILE";
 /// The variable of the file of the bearer of the feed of DERP keys.
@@ -57,6 +60,10 @@ pub struct Flags {
     /// The address of the TLS listener.
     #[arg(long, value_name = "ADDR", default_value = "0.0.0.0:443")]
     pub https: SocketAddr,
+    /// Write the port of the TLS listener to FILE when it listens: for
+    /// --https ADDR:0, which takes a free port.
+    #[arg(long, value_name = "FILE")]
+    pub port_file: Option<PathBuf>,
     /// The address of the plain listener, or off.
     #[arg(long, value_name = "ADDR", default_value = "0.0.0.0:80")]
     pub http: Port,
@@ -191,6 +198,10 @@ pub struct Flags {
     /// sets no ceiling.
     #[arg(long, value_name = "MIB", default_value_t = pod_relay_serve::budget::MEMORY >> 20)]
     pub memory_ceiling: u64,
+    #[command(flatten)]
+    pub session: Session,
+    #[command(flatten)]
+    pub kept: Kept,
 }
 
 /// An address, or `off`.
@@ -242,6 +253,9 @@ impl Flags {
             flag("ca-file", ca.display().to_string());
         }
         flag("https", self.https.to_string());
+        if let Some(file) = &self.port_file {
+            flag("port-file", file.display().to_string());
+        }
         flag("http", self.http.to_string());
         flag("stun", self.stun.to_string());
         flag("qad", self.qad.to_string());
@@ -302,6 +316,8 @@ impl Flags {
         flag("max-connections", self.max_connections.to_string());
         flag("max-connections-per-address", self.max_connections_per_address.to_string());
         flag("memory-ceiling", self.memory_ceiling.to_string());
+        self.session.words(&mut out);
+        self.kept.words(&mut out);
         let switches = [
             (self.iroh_open, "--iroh-open"),
             (self.derp_open, "--derp-open"),
@@ -340,16 +356,19 @@ impl Flags {
         (self.memory_ceiling > 0).then_some(self.memory_ceiling << 20)
     }
 
-    /// The flags that name a file under the state directory of the unit,
-    /// which the account of the unit can write.
+    /// The paths outside the state directory of the unit that the daemon
+    /// writes, which the account of the unit can write: each file that a
+    /// flag names, and each directory where the daemon replaces a file.
     pub fn state_paths(&self) -> Vec<&Path> {
         [
             self.acme.then_some(self.acme_dir.as_path()),
             self.derp_keys_url.as_ref().map(|_| self.derp_keys_copy.as_path()),
             (!self.deployments.is_empty()).then_some(self.list_key.as_path()),
+            self.port_file.as_deref().map(super::kept::dir_of),
         ]
         .into_iter()
         .flatten()
+        .chain(self.kept.dirs())
         .filter(|p| !p.starts_with(STATE))
         .collect()
     }

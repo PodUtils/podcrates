@@ -1,0 +1,8 @@
+# podssh's plant t255-backoff-back: after a socket that served, the node
+# waits the backoff of 0.5 s to 1.5 s before it connects again, also after
+# the 1012 of a planned stop. The test of the planned stop of the road, whose
+# node must connect again at once, must fail.
+ENTRY=T-3370
+GROUP=relay
+EXPECT='test a_planned_stop_closes_each_socket_with_1012_and_the_sessions_resume_on_the_role_again \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_restart -- a_planned_stop_closes_each_socket_with_1012_and_the_sessions_resume_on_the_role_again'

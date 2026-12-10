@@ -17,6 +17,11 @@ name = "podrelay"
 path = "src/bin/podrelay.rs"
 required-features = ["cli"]
 
+# The binary as a process, with its flags.
+[[test]]
+name = "podrelay_serve"
+required-features = ["cli"]
+
 [features]
 # The binary `podrelay`: clap, and its help and manual from pod-manual.
 cli = ["dep:clap", "dep:pod-manual", "pod-manual/clap", "tokio/signal", "tokio/rt-multi-thread"]

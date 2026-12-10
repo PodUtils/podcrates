@@ -10,6 +10,8 @@ mod conform;
 mod cover;
 #[path = "podrelay/door.rs"]
 mod door;
+#[path = "podrelay/kept.rs"]
+mod kept;
 #[path = "podrelay/list.rs"]
 mod list;
 #[path = "podrelay/manual.rs"]
@@ -20,6 +22,8 @@ mod mint;
 mod resumes;
 #[path = "podrelay/run.rs"]
 mod run;
+#[path = "podrelay/session.rs"]
+mod session;
 #[path = "podrelay/site.rs"]
 mod site;
 #[path = "podrelay/token.rs"]

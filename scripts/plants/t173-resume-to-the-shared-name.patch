@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/forward_layer/offer.rs b/crates/pod-relay/src/forward_layer/offer.rs
+--- a/crates/pod-relay/src/forward_layer/offer.rs
++++ b/crates/pod-relay/src/forward_layer/offer.rs
+@@ -55,7 +55,7 @@
+     /// The host that each link of a session goes to: the one that the offer
+     /// names, else `asked`, whose document made the offer.
+     pub fn holder(&self, asked: &Relay) -> Relay {
+-        self.at.clone().unwrap_or_else(|| asked.clone())
++        asked.clone()
+     }
+ 
+     /// The bytes of one link, both ways, at which the layer moves a session

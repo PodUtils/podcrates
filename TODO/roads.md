@@ -7265,7 +7265,7 @@ Left in this entry: `quic.rs` (the ssh road over QUIC, `--quic`; its
 **Milestone:** M4
 **Priority:** P1
 **Effort:** L
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -7304,6 +7304,34 @@ sh scripts/plant-each.sh --apply
 ## Start condition
 
 T-3368 and T-3369 are done.
+
+## Correction
+
+2026-12-10, steps 1 and 2 (the commit of this entry; calls C2440 and
+C2441), from podssh at `3e351536` (`PodUtils/podssh:crates/podssh-cli/src/flags/relay.rs`,
+`relay_serve/args.rs`, `limits.rs`, `quota.rs`, `files.rs`, `publish.rs`,
+`fallback.rs`), before the start condition, as the lead asked: the library
+of T-3368 and T-3369 had each part that the flags need. Done:
+`podrelay serve` takes `--port-file`, `--keepalive`, `--idle`,
+`--session-hours`, `--max-session-mib` (with `unlimited`), `--connect`
+(`bin/podrelay/session.rs`), `--pairs`, `--quota`, `--usage` and
+`--publish` (`bin/podrelay/kept.rs`), with podssh's bounds, each with the
+ssh road; the help and the manual from `pod-manual`
+(`man/podrelay.1`, `man/llms.txt`). The adoption map of
+`crates/pod-relay-serve/README.md` gives each flag of `podssh relay serve`
+and its one name in `podrelay`. The plants `t173-resume-to-the-shared-name`
+(`tests/ssh_layer.rs`), `t255-backoff-back` (`tests/ssh_reverse_restart.rs`)
+and `t326-cleartext-first` (`tests/ssh_cleartext.rs`) patch the code of
+`pod-relay` that podssh's patches changed, and a test of the road catches
+each. Tests: `tests/podrelay_serve.rs` (the binary with `--port-file`, the
+limits in `/relays.json`, a pair of `--pairs` across a restart),
+`print_unit_gives_the_flags_of_podssh_s_role_again`, and the unit tests of
+`session.rs` and `kept_tests.rs`. Not taken: `--quic yes`
+(QUIC of the ssh road, T-3368); the reload of `--cert` is T-4570.
+
+Left in this entry: step 3 (the live run of the drops through
+`podrelay serve` in `live.yml`, with `--https 127.0.0.1:0 --port-file`)
+and step 4 (the COORD issue to podssh).
 
 # T-3371: `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path`
 
@@ -8773,3 +8801,45 @@ cargo check --workspace --all-targets --all-features --target x86_64-pc-windows-
 tests (`a_secret_file_that_others_can_read_is_refused_and_not_shown` and the
 others) run on each unix host. The job `check-os` of `ci` on Windows proves
 the build on the next push.
+
+# T-4570: `podrelay serve` reads `--cert` and `--key` again at SIGHUP and when they change, as podssh's role does
+
+**Source:** T-3370 (a finding: the map of the flags of `podssh relay serve`).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+podssh's `relay serve --cert FILE` reads the chain and the key again at
+SIGHUP and when they change ("read again on SIGHUP or when it changes", the
+help of `--cert` of podssh). `podrelay serve --cert` reads them once at the
+start (`crates/pod-relay-serve/src/bin/podrelay/run.rs`, `served.set`). A
+deployment whose certificate another tool renews (certbot) serves the old
+certificate until a restart, and a SIGHUP ends the daemon where neither
+`--quota` nor `--usage` is given (no handler).
+
+## Premise
+
+- Read (podssh at `3e351536`): `PodUtils/podssh:crates/podssh-cli/src/relay_serve/certs.rs`
+  (the watch of the files, `certs::WATCH`, and `certs::Hangups`).
+- Read: `crates/pod-relay-serve/src/bin/podrelay/run.rs`; `pod_tls::server::Served::set`
+  takes a new pair while the daemon serves.
+- Not measured: the time that podssh's watch takes to see a change.
+
+## Approach
+
+1. A task of `podrelay serve` with `--cert`: at SIGHUP, and at a change of
+   the time or the size of either file, it loads the pair again
+   (`pod_acme::certs::load`) and sets it in `Served`; a pair that does not
+   load keeps the old one, and a line says why.
+2. SIGHUP is taken at the start in each mode, so that no SIGHUP ends the
+   daemon; with `--usage` or `--quota`, it says the counts too.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --bin podrelay
+```

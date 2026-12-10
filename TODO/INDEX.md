@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1623 entries: 210 open, 53 partial, 11 blocked, 1349 done.**
+**1624 entries: 210 open, 54 partial, 11 blocked, 1349 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 354 | 385 |
-| P2 | 94 | 20 | 7 | 725 | 846 |
+| P1 | 11 | 20 | 0 | 354 | 385 |
+| P2 | 95 | 20 | 7 | 725 | 847 |
 | P3 | 104 | 14 | 4 | 267 | 389 |
-| **All** | 210 | 53 | 11 | 1349 | 1623 |
+| **All** | 210 | 54 | 11 | 1349 | 1624 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1509,7 +1509,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3367](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-core`: the pure state of podssh's relay role in `ssh`: the pairs, the mailbox table, the spares, the usage counts and the window of the HTTP road (T-036, phase 2) |
 | [T-3368](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-serve`: the forward roads of the ssh contract: the router, `/connect/`, the cleartext road, the resumable layer, the HTTP road and HTTP/2 (T-036, phase 3) |
 | [T-3369](roads.md) | P1 | L | M4 | feature | partial | `pod-relay-serve`: the reverse road, the mailbox, the leg, the meeting point of iroh and the DERP hub of the ssh contract (T-036, phase 4) |
-| [T-3370](roads.md) | P1 | L | M4 | feature | open | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
+| [T-3370](roads.md) | P1 | L | M4 | feature | partial | `podrelay serve` takes the command of `podssh relay serve`, its tests and its three plants (T-036, phase 5) |
 | [T-3371](roads.md) | P3 | S | M4 | chore | done | `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path` |
 | [T-3390](transport.md) | P2 | S | M1 | defect | done | `pod-dns`: the reason of a resolver whose dial failed repeats the lead "opening the connection" of the dial of the target (PodUtils/podnet#994) |
 | [T-3393](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the payload of a new session gets the default SIGHUP (PodUtils/podvm#797, ask 1) |
@@ -1670,3 +1670,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4501](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a change of the ids leaves the child not dumpable, also with `fs.suid_dumpable` 1 |
 | [T-4502](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: the child of a run of `Plan::userns_range` stays not dumpable from its change to uid 0 to its `execve` |
 | [T-4560](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the move of the root (T-3864) is refused where a second proc stacks on the host's proc at `/proc` |
+| [T-4570](roads.md) | P2 | S | M4 | feature | open | `podrelay serve` reads `--cert` and `--key` again at SIGHUP and when they change, as podssh's role does |

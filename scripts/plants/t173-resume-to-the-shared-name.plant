@@ -1,0 +1,10 @@
+# podssh's plant t173-resume-to-the-shared-name: the client sends each link
+# of a session of the resumable layer to the name that it was given, not to
+# the process that named itself in its offer. Behind one name that two
+# processes of the road share, a resume then reaches the other process,
+# which does not know the session: the test of two processes behind one
+# name must fail.
+ENTRY=T-3370
+GROUP=relay
+EXPECT='test behind_one_name_each_link_goes_to_the_process_that_named_itself \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_layer -- behind_one_name_each_link_goes_to_the_process_that_named_itself'

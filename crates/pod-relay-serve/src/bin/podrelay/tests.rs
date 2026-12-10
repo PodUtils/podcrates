@@ -141,3 +141,38 @@ fn a_file_of_secrets_holds_one_on_each_line_the_current_first() {
     assert!(super::args::parse_secrets("\n \n").unwrap_err().contains("no secret"));
     assert!(super::args::parse_secrets(&format!("{a}\nshort\n")).unwrap_err().starts_with("line 2: "));
 }
+
+/// The flags of podssh's role give the same words in `ExecStart`, and the
+/// unit may write the directory of each file that the daemon replaces.
+#[test]
+fn print_unit_gives_the_flags_of_podssh_s_role_again() {
+    let words = [
+        "print-unit",
+        "--name",
+        "mw-1.ssh.example",
+        "--acme",
+        "--idle",
+        "5",
+        "--max-session-mib",
+        "unlimited",
+        "--pairs",
+        "/srv/podrelay/pairs.json",
+        "--usage",
+        "/var/lib/podrelay/usage.json",
+        "--quota",
+        "1024",
+        "--publish",
+        "site.example.org=p-0123456789abcdef0123456789abcdef",
+    ];
+    let super::Cmd::PrintUnit { program, flags } = parse(&words) else { panic!("not print-unit") };
+    let text = super::print_unit(program, &flags).expect("a unit");
+    let exec = text.lines().find_map(|l| l.strip_prefix("ExecStart=")).expect("ExecStart");
+    let again: Vec<&str> = exec.split(' ').skip(1).collect();
+    let super::Cmd::Serve { flags: back } = parse(&again) else { panic!("not serve: {exec}") };
+    assert_eq!(back.words(), flags.words());
+    for word in ["--idle 5", "--max-session-mib unlimited", "--pairs /srv/podrelay/pairs.json", "--quota 1024"] {
+        assert!(exec.contains(word), "{word}: {exec}");
+    }
+    assert!(text.contains("ReadWritePaths=-/srv/podrelay\n"), "{text}");
+    assert!(!text.contains("ReadWritePaths=-/var/lib/podrelay\n"), "the state directory is the unit's own: {text}");
+}

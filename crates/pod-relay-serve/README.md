@@ -205,8 +205,34 @@ hears `open`, and its `ready` comes before any byte. A CA's validation of
 a published name (`acme-tls/1`) goes to the node too. Each other
 connection goes on as before: another name, an address, a hello cut
 short, and the cleartext road. A pair that ended, or no node, closes the
-connection, and a line says why. The flag `--publish` waits for a file of
-the pairs (T-3370): a pair of `podrelay` lives in memory alone.
+connection, and a line says why. `podrelay serve --publish NAME=PAIR`
+(one flag for each name) gives the table; a name of `--name` is the
+host's own and is refused (64). A pair that a name names must outlive a
+restart: give `--pairs FILE` too.
+
+## The pairs, the counts and the limits of a session
+
+* `--pairs FILE` keeps the pairs of the reverse road in FILE, of mode
+  0600, so that they outlive a restart (`pod_relay_core::ssh::pairs::Pairs::open`).
+  The file holds the digests of the tokens, never a token. Each change
+  replaces the file atomically. With no flag, the pairs are in memory, and
+  a restart ends them.
+* `--quota MIB` (1 to 16777216) is the budget of each key for a day (UTC),
+  both ways together; `--usage FILE` keeps each key's counts of today and
+  of the day before, of mode 0600, written each 2 s while a count moved
+  and at the stop (`pod_relay_core::ssh::usage`). Both count the keys that
+  mint: they go with `--mint keys:...` or `net` (64 else). At SIGHUP, the
+  daemon writes each key's totals on the error output.
+* `--keepalive SECS` (default 25), `--idle SECS` (180),
+  `--session-hours HOURS` (12), `--max-session-mib MIB` (64, or
+  `unlimited`) and `--connect SECS` (10) move the limits of a session of
+  the ssh road (`ssh::Limits`), which `/relays.json` publishes.
+* A directory that cannot take the file of `--pairs` or `--usage` stops
+  the start (78). `print-unit` lets the unit write the directory of each.
+* `--port-file FILE` gets the port of the TLS listener, for `--https
+  ADDR:0` in a harness.
+
+Each of these goes with `--forward-secret` (64 else).
 
 ## The signed list
 
@@ -324,6 +350,47 @@ The help and the manual come from `pod-manual`: `man/podrelay.1` and
 `man/llms.txt` are generated (`cargo test -p pod-relay-serve --features
 cli -- --ignored write_the_generated_files`).
 
+### The adoption map of `podssh relay serve`
+
+Each flag of `podssh relay serve` and its `podrelay serve` flag. A flag
+that `podrelay` had under another name keeps that one name.
+
+| `podssh relay serve` | `podrelay serve` |
+| --- | --- |
+| `--listen ADDR:PORT` | `--https ADDR:PORT` (default `0.0.0.0:443`) |
+| `--port-file FILE` | `--port-file FILE` |
+| `--cert FILE`, `--key FILE` | `--cert FILE`, `--key FILE` (each `--name` is a name of the certificate) |
+| `--acme NAME` (one for each name) | `--name NAME` (one for each name) and `--acme` |
+| `--acme-directory URL` | `--acme-ca URL` |
+| `--ca-file FILE` (of `relay`) | `--ca-file FILE` |
+| `--http-listen ADDR:PORT` | `--http ADDR:PORT` (default `0.0.0.0:80`; `off`) |
+| `--stun ADDR:PORT` | `--stun ADDR:PORT` (default `0.0.0.0:3478`; `off`) |
+| `--iroh-qad ADDR:PORT` | `--qad ADDR:PORT` (default `0.0.0.0:7842`; `off`) |
+| `--token-secret forward=FILE` | `--forward-secret FILE` |
+| `--token-secret iroh=FILE` | `--iroh-secret FILE` |
+| `--relay-roads iroh` | `--iroh-secret FILE`, or `--iroh-open` |
+| `--relay-roads derp` with `--derp-keys FILE` | `--derp-keys FILE` |
+| `--relay-roads derp` with `--mint anyone` and no list | `--derp-open` |
+| `--derp-keys FILE`, `--derp-keys-url URL`, `--derp-keys-token FILE` | the same |
+| `--fallback ROAD=URL` | no flag: the facts of `pod-services` name the Worker of each relay (C1681) |
+| `--mint WHO`, `--list-ttl`, `--list-stale` | the same |
+| `--allow-private` | the same |
+| `--routes RANGES` (apart by commas) | `--route RANGE` (one for each range) |
+| `--keepalive`, `--idle`, `--session-hours`, `--max-session-mib`, `--connect` | the same |
+| `--max-connections`, `--max-connections-per-address` | the same |
+| `--pairs FILE` | the same |
+| `--quota MIB`, `--usage FILE` | the same |
+| `--cleartext no` | `--no-cleartext` |
+| `--http2 no` | `--no-http2` |
+| `--quic yes` | none yet (T-3368) |
+| `--sshd ADDR:PORT`, `--proxy-protocol RANGES` | the same |
+| `--publish NAME=PAIR` | the same |
+| `--cover DIR`, `--cover-server`, `--cover-script`, `--cover-issuer-key`, `--cover-issuer-public`, `--control-socket` | the same; `--no-cover` turns off the default cover |
+| `--cover-name NAME` | no flag: the names of the cover are the names of `--name` |
+| `--deployment NAME=HOSTS`, `--list-key FILE` | the same |
+| `--resume-deadline`, `--resume-budget`, `--resume-host` | the same |
+| `--print-unit` | `podrelay print-unit` |
+
 ## `podrelay conform`
 
 `podrelay conform HOST...` checks that each host keeps the contract of its
@@ -356,9 +423,9 @@ object.
 ## Later work
 
 * The cover, the quick tunnel and the PROXY header of the ssh contract:
-  T-3368. The meeting point of iroh, the DERP hub, the carrier and a file
-  of the pairs: T-3369. The flag `--publish`, with a file of the pairs:
-  T-3370.
+  T-3368. The meeting point of iroh, the DERP hub and the carrier:
+  T-3369. QUIC of the ssh road (podssh's `--quic yes`): T-3368. The reload
+  of `--cert` and `--key` at SIGHUP and when they change: T-4570.
 * A live run of `podrelay conform` against the deployments: T-3110.
 * The static binaries of the release, the installer and the lab: T-3348.
 
@@ -518,6 +585,14 @@ object.
   one TLS connection, then `/health` on it; a probe that asks the close or
   of HTTP/1.0 ends its connection; port 80 keeps `/generate_204` with
   iroh's challenge, and its redirect ends the connection.
+* `tests/podrelay_serve.rs`: the binary as a process with `--https
+  127.0.0.1:0 --port-file`, the limits of `--idle` and `--max-session-mib
+  unlimited` in `/relays.json`, and a pair of `--pairs` that outlives a
+  restart (feature `cli`, Unix).
+* The plants `t173-resume-to-the-shared-name`, `t255-backoff-back` and
+  `t326-cleartext-first` (podssh's) change the client of `pod-relay`:
+  `tests/ssh_layer.rs`, `tests/ssh_reverse_restart.rs` and
+  `tests/ssh_cleartext.rs` catch each through the road.
 * The unit tests of the routes, `/health`, the budget with the cap of each
   address (podssh's `slots.rs`), the stop of the pairs (podssh's
   `pairs_tests.rs`), port 80 and the

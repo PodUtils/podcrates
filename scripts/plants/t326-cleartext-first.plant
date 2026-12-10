@@ -1,0 +1,8 @@
+# podssh's plant t326-cleartext-first: the opener tries the cleartext road
+# first, to each host, where it must try it last, after the TLS road failed
+# (podssh Q45). The stand-in proxy then sees a request in cleartext first,
+# and the test of the order through the road must fail.
+ENTRY=T-3370
+GROUP=relay
+EXPECT='test after_the_tls_road_failed_the_session_opens_in_cleartext \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_cleartext -- after_the_tls_road_failed_the_session_opens_in_cleartext'

@@ -168,3 +168,14 @@ repo PodUtils/podssh 35dd5a6d9f724f85004b531c933aad054da18548
 # tests/ssh_h2/rig.rs.
 file cd46f30444199bae273e9b6265f9b2a6f0b50feb crates/podssh-relay/src/serve/reverse/pairs.rs -> crates/pod-relay-serve/src/ssh/reverse/link.rs
 file 350cb799aa705d9160ee19e4323d476c033540ca crates/podssh-relay/tests/relay_serve_h2.rs -> crates/pod-relay-serve/tests/ssh_h2.rs crates/pod-relay-serve/tests/ssh_h2/rig.rs
+
+repo PodUtils/podssh 3e35153699a731a725d468d1e243bdea922103e6
+# The flags of `podssh relay serve` in `podrelay serve` (T-3370): the port
+# file, the limits of a session, the file of the pairs, the quota and the
+# file of the counts of each key, the published names, and the check of the
+# directory of a file of the daemon.
+file 339423251ec0dcb780beb5695487238969f4acb2 crates/podssh-cli/src/relay_serve/args.rs -> crates/pod-relay-serve/src/bin/podrelay/args.rs
+file f4f7e6333084887f3c3394baf77091f86cbb65b5 crates/podssh-cli/src/relay_serve/limits.rs -> crates/pod-relay-serve/src/bin/podrelay/session.rs
+file 8ddd38694a5b2b2e51d4089c1af6688edf038a14 crates/podssh-cli/src/relay_serve/files.rs -> crates/pod-relay-serve/src/bin/podrelay/kept.rs crates/pod-relay-serve/src/bin/podrelay/kept_tests.rs
+file 9db872115e70d10823c1e3e6c38d220bd99eeb36 crates/podssh-cli/src/relay_serve/quota.rs -> crates/pod-relay-serve/src/bin/podrelay/kept.rs crates/pod-relay-serve/src/bin/podrelay/kept_tests.rs
+file 705e336b38e0de257b7226a187181c4b947930f8 crates/podssh-cli/src/relay_serve/publish.rs -> crates/pod-relay-serve/src/bin/podrelay/kept.rs crates/pod-relay-serve/src/bin/podrelay/kept_tests.rs

@@ -17,7 +17,7 @@ use tokio::net::TcpListener;
 
 use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
 use super::way::{Vars, Way};
-use super::{cover, door, list, mint, resumes};
+use super::{cover, door, kept, list, mint, resumes};
 
 /// The whole wait of a planned stop for the sockets to end.
 const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
@@ -115,6 +115,12 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
         TcpListener::bind(addr).await.map_err(|e| unavailable(format!("TCP {addr}: {e}")))
     };
     let https = bind(flags.https).await?;
+    // A harness learns the port of --https ADDR:0 from this file.
+    if let Some(file) = &flags.port_file {
+        let port = https.local_addr().map_err(|e| unavailable(format!("TCP {}: {e}", flags.https)))?.port();
+        std::fs::write(file, port.to_string())
+            .map_err(|e| config(format!("--port-file {}: {}", file.display(), pod_core::text::io_words(&e))))?;
+    }
     let plain = match flags.http.0 {
         Some(addr) => Some(bind(addr).await?),
         None => None,
@@ -152,6 +158,9 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     #[cfg(not(unix))]
     let local_task: Option<tokio::task::JoinHandle<()>> = None;
     let tls_task = tokio::spawn(daemon.clone().serve_tls(https));
+    // The counts of each key into their file, each 2 s while one moved.
+    let counted = daemon.roads().ssh.clone().filter(|_| flags.kept.quota.is_some() || flags.kept.usage.is_some());
+    let counts_task = counted.as_ref().map(|ssh| tokio::spawn(kept::keep(ssh.usage.clone(), flags.kept.usage.clone())));
     let ended = tokio::select! {
         _ = stop() => Ok(()),
         Some(Ok(failed)) = async { match acme { Some(task) => Some(task.await), None => None } } => {
@@ -159,7 +168,7 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
         }
     };
     tls_task.abort();
-    for task in [plain_task, local_task].into_iter().flatten() {
+    for task in [plain_task, local_task, counts_task].into_iter().flatten() {
         task.abort();
     }
     // A planned stop: each session hears 1012, which its client tells apart
@@ -169,6 +178,9 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
             pod_relay_serve::event::STOP,
             "a session did not end within the wait of the stop".to_string(),
         ));
+    }
+    if let Some(ssh) = counted {
+        kept::last(&ssh.usage, flags.kept.usage.as_deref());
     }
     ended
 }
@@ -228,6 +240,11 @@ fn roads(
     if ssh_on.is_none() && flags.sshd.is_some() {
         return Err(usage("--sshd goes with --forward-secret: the ssh road takes an SSH client"));
     }
+    if ssh_on.is_none()
+        && let Some(name) = flags.session.given().or(flags.kept.given())
+    {
+        return Err(usage(format!("--{name} goes with --forward-secret: it is a setting of the ssh road")));
+    }
     if let Some(file) = ssh_on {
         let forward = args::read_secrets(&file).map_err(config)?;
         let mut ssh =
@@ -251,6 +268,21 @@ fn roads(
             (flags.resume_deadline.as_deref(), flags.resume_budget.as_deref(), flags.resume_host.as_deref());
         let (resumes, resumed) = resumes::of(deadline, budget, host).map_err(usage)?;
         ssh.resumes = resumes.told(events.clone());
+        ssh.limits = flags.session.limits();
+        // The pairs of the reverse road in their file, the counts of each
+        // key, and the names that go to the nodes of pairs.
+        let mut held = flags.session.shown();
+        if let Some(file) = &flags.kept.pairs {
+            let (pairs, words) = kept::pairs(file)?;
+            ssh.pairs = Arc::new(pairs);
+            held.push_str(&words);
+        }
+        let (counts, words) = kept::counts(&flags.kept, &ssh.mint, &events)?;
+        ssh.usage = counts;
+        held.push_str(&words);
+        let (published, words) = kept::published(&flags.kept.publish, &flags.names)?;
+        ssh.published = published;
+        held.push_str(&words);
         // What `/relays.json` names: the meeting points; the daemon gives
         // the caps of its budget.
         ssh.meet = Meet { iroh: iroh_gate.is_some(), derp: roads.derp.clone() };
@@ -269,8 +301,8 @@ fn roads(
         let sshd = door::sshd_shown(ssh.sshd, &ssh.egress);
         // The words of the egress, of the sessions and of the sshd, where a
         // variable or a flag gave them.
-        if !through.is_empty() || !resumed.is_empty() || !sshd.is_empty() {
-            events.event(Event::info("relay.up", format!("the forward road{through}{resumed}{sshd}")));
+        if !through.is_empty() || !resumed.is_empty() || !sshd.is_empty() || !held.is_empty() {
+            events.event(Event::info("relay.up", format!("the forward road{through}{resumed}{sshd}{held}")));
         }
         roads.ssh = Some(Arc::new(ssh));
     }
