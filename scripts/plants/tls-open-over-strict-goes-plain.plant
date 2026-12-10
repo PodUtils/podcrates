@@ -1,0 +1,8 @@
+# pod-tls: `open_over` under strict ECH with no list sends a plain hello in
+# place of the refusal (PodUtils/podssh#441 ask 4, T-4693). The test of the
+# hello over a given stream must fail.
+ENTRY=T-4693
+GROUP=relay
+EXPECT='test a_hello_over_a_given_stream_is_sealed_plain_or_refused_as_the_mode_says \.\.\. FAILED'
+RUN='cargo test -p pod-tls --all-features --test ech_handshake -- a_hello_over_a_given_stream_is_sealed_plain_or_refused_as_the_mode_says --exact'
+LIMIT=1800

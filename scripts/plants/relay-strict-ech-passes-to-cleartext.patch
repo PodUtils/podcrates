@@ -1,0 +1,12 @@
+diff --git a/crates/pod-ws/src/cleartext/mod.rs b/crates/pod-ws/src/cleartext/mod.rs
+--- a/crates/pod-ws/src/cleartext/mod.rs
++++ b/crates/pod-ws/src/cleartext/mod.rs
+@@ -26,7 +26,7 @@
+ /// is no such failure ([`ConnectError::EchStrict`]): a road in cleartext
+ /// would send the name that ECH hides.
+ pub fn tls_failed(e: &ConnectError) -> bool {
+-    matches!(e, ConnectError::Tls(_) | ConnectError::Timeout { step: "the TLS handshake", .. })
++    matches!(e, ConnectError::Tls(_) | ConnectError::EchStrict(_) | ConnectError::Timeout { step: "the TLS handshake", .. })
+ }
+ 
+ /// Dial `config`'s endpoint through its way out, and upgrade at its path with

@@ -1,0 +1,8 @@
+# pod-ws: a refusal of strict ECH counts as a TLS failure, so pod-relay's
+# `may_help` lets the cleartext road follow it, which sends the name that
+# ECH hides (PodUtils/podssh#441 ask 2, T-4691). The test must fail.
+ENTRY=T-4691
+GROUP=relay
+EXPECT='test cleartext::tests::a_strict_ech_refusal_is_no_cleartext_road_and_its_words_are_kept \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- cleartext::tests::a_strict_ech_refusal_is_no_cleartext_road_and_its_words_are_kept --exact'
+LIMIT=1800
