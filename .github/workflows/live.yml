@@ -36,6 +36,11 @@ name: live
 # The job relay runs one live test of the relay client of pod-relay, by
 # hand only (T-228): each test mints its own tokens and pairs on the live
 # relay, stops its pairs at the end, and prints no token.
+#
+# The job drops runs reverse_drops_live of pod-relay through `podrelay
+# serve` on the loopback of the runner, by hand alone (the input measure
+# relay-drops, T-3370): a drop with no Close is the path's, as no platform
+# restarts the daemon. The input until sets its end.
 
 on:
   schedule:
@@ -75,6 +80,7 @@ on:
           - derp-main
           - piping-rates
           - relay-bed
+          - relay-drops
       file-hosts:
         description: "The file hosts of the round trip, ids by commas (empty: each host that is on by default)"
         required: false
@@ -361,6 +367,32 @@ jobs:
           export POD_BED_TARGET=github.com:22
           export POD_TESTKIT_HEADSCALE=required POD_TESTKIT_HEADSCALE_BIN="$RUNNER_TEMP/bed-tools"
           timeout 1200 cargo test --locked -p pod-relay-serve --all-features --test bed -- --ignored --nocapture
+
+  drops:
+    if: github.event_name == 'workflow_dispatch' && inputs.measure == 'relay-drops'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: sh scripts/retry.sh rustup toolchain install
+      - name: build podrelay and the test
+        run: |
+          set -eu
+          cargo build --locked -p pod-relay-serve --features cli --bin podrelay
+          cargo test --locked -p pod-relay --all-features --test reverse_drops_live --no-run
+      # The input reaches the shell through the environment.
+      - name: the drops of reverse sockets through podrelay serve
+        env:
+          UNTIL: ${{ inputs.until }}
+        run: |
+          set -eu
+          if [ -n "$UNTIL" ]; then
+            export PODSSH_DROPS_UNTIL="$UNTIL"
+          fi
+          sh scripts/ci/relay-drops.sh target/debug/podrelay
 
   relay:
     if: github.event_name == 'workflow_dispatch' && inputs.relay != 'none'

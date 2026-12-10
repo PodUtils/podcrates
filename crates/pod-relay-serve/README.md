@@ -223,6 +223,12 @@ restart: give `--pairs FILE` too.
   and at the stop (`pod_relay_core::ssh::usage`). Both count the keys that
   mint: they go with `--mint keys:...` or `net` (64 else). At SIGHUP, the
   daemon writes each key's totals on the error output.
+* At SIGHUP, and each 60 s when one of the files changed, the daemon reads
+  `--cert` and `--key` again (with `--acme`, at SIGHUP, the certificate of
+  the ACME directory). The next handshakes get the new pair; an open
+  connection keeps its own. A pair that does not load, or that the checks
+  of the start refuse, keeps the pair of before, and one line says why.
+  SIGHUP never ends the daemon (T-4570).
 * `--keepalive SECS` (default 25), `--idle SECS` (180),
   `--session-hours HOURS` (12), `--max-session-mib MIB` (64, or
   `unlimited`) and `--connect SECS` (10) move the limits of a session of
@@ -424,8 +430,8 @@ object.
 
 * The cover, the quick tunnel and the PROXY header of the ssh contract:
   T-3368. The meeting point of iroh, the DERP hub and the carrier:
-  T-3369. QUIC of the ssh road (podssh's `--quic yes`): T-3368. The reload
-  of `--cert` and `--key` at SIGHUP and when they change: T-4570.
+  T-3369. QUIC of the ssh road (podssh's `--quic yes`): T-3368. A key
+  that is renewed under the unit of `print-unit`: T-4590.
 * A live run of `podrelay conform` against the deployments: T-3110.
 * The static binaries of the release, the installer and the lab: T-3348.
 

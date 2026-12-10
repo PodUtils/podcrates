@@ -1,0 +1,7 @@
+# SIGHUP not taken, as before T-4570 with no --quota and no --usage: the
+# default action of SIGHUP ends the daemon, and the test that no SIGHUP
+# ends it must fail.
+ENTRY=T-4570
+GROUP=relay
+EXPECT='test a_bad_pair_at_sighup_keeps_the_old_one_and_no_sighup_ends_the_daemon \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test podrelay_serve -- a_bad_pair_at_sighup_keeps_the_old_one_and_no_sighup_ends_the_daemon'
