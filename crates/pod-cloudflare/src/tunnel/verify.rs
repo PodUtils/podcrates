@@ -320,6 +320,7 @@ mod tests {
             target: "x.example:443".into(),
             status: 502,
             reason: "refused".into(),
+            body: None,
         });
         assert!(is_resolution_failure(&refusal));
         assert!(!is_resolution_failure(&crate::fail::new(Stage::Network, Class::Unavailable, "reset")));

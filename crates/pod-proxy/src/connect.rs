@@ -67,6 +67,7 @@ pub async fn handshake<S: AsyncRead + AsyncWrite + Unpin>(
             target,
             status: 407,
             reason: "the proxy asks for Digest, which needs a new connection: a hop answers Basic only".into(),
+            body: None,
         }),
     }
 }
@@ -111,6 +112,7 @@ pub(crate) async fn connect_via(
             target,
             status: 407,
             reason: "the proxy refused the Digest answer".into(),
+            body: None,
         }),
     }
 }
@@ -157,6 +159,7 @@ async fn exchange<S: AsyncRead + AsyncWrite + Unpin>(
     if (200..300).contains(&status) {
         return Ok(Answer::Open);
     }
+    let mut body = None;
     let reason = if status == 407 {
         let sent = if authorization.is_none() { Sent::Nothing } else { sent };
         if sent == Sent::Basic
@@ -169,16 +172,13 @@ async fn exchange<S: AsyncRead + AsyncWrite + Unpin>(
     } else {
         // The proxy's own words, as "not on the egress allowlist", are
         // often in its body.
-        let body = tokio::time::timeout_at(deadline, first_line_of_body(stream, &head)).await.unwrap_or_default();
-        let mut parts: Vec<String> = Vec::new();
-        for part in [reason, body] {
-            if !part.is_empty() && !parts.contains(&part) {
-                parts.push(part);
-            }
-        }
-        parts.join(": ")
+        body = tokio::time::timeout_at(deadline, first_line_of_body(stream, &head))
+            .await
+            .ok()
+            .filter(|line| !line.is_empty());
+        reason
     };
-    Err(DialError::ProxyRefused { proxy: proxy_name, target: target.to_string(), status, reason })
+    Err(DialError::ProxyRefused { proxy: proxy_name, target: target.to_string(), status, reason, body })
 }
 
 /// The first line of the body of a refusal, made safe to print: at most
@@ -200,5 +200,10 @@ async fn first_line_of_body<S: AsyncRead + Unpin>(stream: &mut S, head: &str) ->
     }
     body.truncate(want);
     let text = String::from_utf8_lossy(&body);
+    // A page says its markup past its first line: the whole read is kept,
+    // so that a line says it as a page.
+    if pod_core::text::markup(&text) {
+        return one_line(&text);
+    }
     text.lines().map(one_line).find(|l| !l.is_empty()).unwrap_or_default()
 }

@@ -144,6 +144,10 @@ pub enum ConnectError {
     /// The TLS handshake failed: certificate, hostname or protocol, or the
     /// far end cut it, whose kind it keeps.
     Tls(pod_proxy::TlsFailure),
+    /// Strict ECH ended the connection: no sealed hello went, and no plain
+    /// hello may go. A road in cleartext must never follow it, as it would
+    /// send the name that ECH hides.
+    EchStrict(pod_tls::StrictRefused),
     /// A step did not finish in time.
     Timeout { step: &'static str, after: Duration },
     /// The relay, or a hop on the way, answered the upgrade with an HTTP
@@ -171,6 +175,7 @@ impl std::fmt::Display for ConnectError {
             ConnectError::Roots(e) => write!(f, "TLS configuration: {e}"),
             ConnectError::Dial(e) => write!(f, "{e}"),
             ConnectError::Tls(why) => write!(f, "TLS with the relay failed: {why}"),
+            ConnectError::EchStrict(strict) => write!(f, "{strict}"),
             ConnectError::Timeout { step, after } => {
                 write!(f, "{step} timed out after {}s", after.as_secs())
             }
@@ -216,7 +221,7 @@ impl ConnectError {
             ConnectError::Roots(_) => (Stage::Tls, Class::Config),
             ConnectError::Dial(e) => e.stage_and_class(),
             ConnectError::Tls(failure) if failure.cut.is_some() => (Stage::Network, Class::Unavailable),
-            ConnectError::Tls(_) => (Stage::Tls, Class::Refused),
+            ConnectError::Tls(_) | ConnectError::EchStrict(_) => (Stage::Tls, Class::Refused),
             ConnectError::Timeout { step, .. } if step.contains("TLS") => (Stage::Tls, Class::Timeout),
             ConnectError::Timeout { .. } => (Stage::WebSocket, Class::Timeout),
             ConnectError::Refused { status: 401 | 403 | 407, .. } => (Stage::WebSocket, Class::Refused),

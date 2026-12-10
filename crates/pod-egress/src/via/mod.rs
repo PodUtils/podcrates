@@ -357,7 +357,7 @@ fn refused(via: &Via, said: &Said<'_>, target: &str, status: u16, reason: String
         ),
         _ => reason,
     };
-    DialError::ProxyRefused { proxy: via.shown(), target: target.to_string(), status, reason }
+    DialError::ProxyRefused { proxy: via.shown(), target: target.to_string(), status, reason, body: None }
 }
 
 /// The words of a `407`: the schemes of its `Proxy-Authenticate`, and what

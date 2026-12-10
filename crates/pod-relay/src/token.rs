@@ -310,7 +310,7 @@ async fn mint(ctx: &MintContext<'_>) -> Result<(String, i64), TokenError> {
         429 => Err(TokenError::RateLimited { retry_after: response.header_text("retry-after", 64) }),
         503 => Err(TokenError::NotIssued { give: ctx.ctx.settings.names.token.clone() }),
         status => {
-            let body = response.body_text(200);
+            let body = response.body_words(200);
             Err(TokenError::Failed {
                 status,
                 detail: if body.is_empty() { String::new() } else { format!(": {body}") },

@@ -180,6 +180,7 @@ fn only_a_hosts_own_failure_is_recorded() {
             target: "t".into(),
             status: 407,
             reason: String::new(),
+            body: None,
         })),
         OpenError::Offline,
     ] {

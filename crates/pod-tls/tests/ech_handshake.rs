@@ -290,7 +290,12 @@ async fn strict_on(provider: Arc<CryptoProvider>) {
     cache.remember(NAME, list(&pk).0, Duration::from_secs(300));
     let target = Target::Addr(addr);
     match ech::open_with(&context, &cache, Mode::Strict, &route(&target, NAME, &trust, &Loopback)).await {
-        Err(e) => assert!(e.to_string().contains("PODSSH_ECH=strict"), "{e}"),
+        Err(e) => {
+            assert!(e.to_string().contains("PODSSH_ECH=strict"), "{e}");
+            let strict = pod_tls::StrictRefused::of(&e).expect("a typed cause");
+            assert_eq!(strict.name, NAME);
+            assert!(!strict.why.contains("PODSSH_ECH=strict"), "{}", strict.why);
+        }
         Ok(_) => panic!("strict went on with a plain hello"),
     }
     let asked: Vec<Option<String>> = hellos.lock().unwrap().iter().map(|(name, _)| name.clone()).collect();
@@ -367,4 +372,59 @@ fn quic_hello_sealed(provider: Arc<CryptoProvider>) {
         .expect("the sealed QUIC hello opens with the key of the list");
     assert!(contains(&inner, NAME.as_bytes()), "the inner hello names the host");
     assert!(contains(&body, PARAMS), "the outer hello keeps the transport parameters");
+}
+
+#[tokio::test]
+async fn a_hello_over_a_given_stream_is_sealed_plain_or_refused_as_the_mode_says() {
+    pod_testkit::need_loopback!();
+    for (each, provider) in tls::providers() {
+        eprintln!("the provider: {each}");
+        over_a_stream(provider).await;
+    }
+}
+
+async fn over_a_stream(provider: Arc<CryptoProvider>) {
+    const NAME: &str = "over.ech.test";
+    let context = tls::context(provider);
+    let (addr, hellos) = server(&[PUBLIC, NAME]).await;
+    let (trust, _scratch) = trust("over", &[PUBLIC, NAME]);
+    let (_, pk) = derive_key_pair(b"the key of the over list").expect("a key pair");
+    let route = |records: &'static dyn ech::Records| ech::OverRoute {
+        server_name: NAME,
+        trust: &trust,
+        records,
+        limit: LIMIT,
+        alpn: &[],
+    };
+    let hellos_named = || -> Vec<Option<String>> { hellos.lock().unwrap().iter().map(|(n, _)| n.clone()).collect() };
+
+    // Strict with no list: no byte goes on the stream, and the cause is typed.
+    let cache = Cache::new();
+    let stream = TcpStream::connect(addr).await.expect("a stream");
+    let failed = ech::open_over_with(&context, &cache, Mode::Strict, stream, &route(&NoRecords)).await;
+    let failure = failed.map(drop).expect_err("strict refuses a name with no list");
+    assert_eq!(pod_tls::StrictRefused::of(&failure).map(|s| s.name.as_str()), Some(NAME));
+    assert!(hellos_named().is_empty(), "no hello went");
+
+    // On with no list: a plain hello over the stream.
+    let stream = TcpStream::connect(addr).await.expect("a stream");
+    let opened = ech::open_over_with(&context, &cache, Mode::On, stream, &route(&NoRecords)).await;
+    assert!(opened.is_ok(), "{:?}", opened.err());
+    assert_eq!(hellos_named(), [Some(NAME.to_string())]);
+    drop(opened);
+
+    // With a list kept: the hello over the stream is sealed, so it names the
+    // public name alone; this server opens none, so the stream ends, the name
+    // is left alone, and the next call goes plain (on) or fails (strict).
+    let cache = Cache::new();
+    cache.remember(NAME, list(&pk).0, Duration::from_secs(300));
+    let stream = TcpStream::connect(addr).await.expect("a stream");
+    let failed = ech::open_over_with(&context, &cache, Mode::On, stream, &route(&NoRecords)).await;
+    assert!(failed.is_err(), "the server did not open the sealed hello");
+    assert_eq!(hellos_named().last().cloned().flatten().as_deref(), Some(PUBLIC), "a sealed hello");
+    assert!(matches!(context.ech().outcome(NAME), Some(Outcome::Refused(_))));
+    let stream = TcpStream::connect(addr).await.expect("a stream");
+    let again = ech::open_over_with(&context, &cache, Mode::On, stream, &route(&NoRecords)).await;
+    assert!(again.is_ok(), "{:?}", again.err());
+    assert_eq!(hellos_named().last().cloned().flatten().as_deref(), Some(NAME), "then a plain hello");
 }

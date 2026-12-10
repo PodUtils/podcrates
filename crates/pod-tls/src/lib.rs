@@ -53,6 +53,7 @@ pub mod roots;
 pub mod server;
 mod store;
 pub mod stores;
+mod strict;
 mod trust;
 mod validity;
 mod wrap;
@@ -67,6 +68,7 @@ pub use hint::{
 };
 pub use quic_hello::QuicHello;
 pub use roots::{CaFile, Roots};
+pub use strict::StrictRefused;
 pub use trust::{
     CallerConfig, ROOTS_PUBLISHED, ROOTS_VERSION, SYSTEM_BUNDLES, TlsRoots, Trust, roots_from_bundle,
     roots_from_compiled_set,

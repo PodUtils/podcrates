@@ -8,7 +8,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use pod_core::{Class, Dial, Failure, Stage, Target};
+use pod_core::{Dial, Failure, Target};
 use rustls::client::EchStatus;
 use rustls::internal::msgs::codec::Codec as _;
 use rustls::{ClientConfig, PeerIncompatible};
@@ -112,13 +112,20 @@ async fn unsealed(
     outcome: Outcome,
 ) -> Result<(TlsStream, Option<SocketAddr>), Failure> {
     if mode == Mode::Strict {
-        let why = format!("{}: {}", route.server_name, outcome.reason());
-        context.ech.note(route.server_name, Outcome::Strict(why.clone()));
-        let words = Outcome::Strict(why).words(&context.words().ech_strict);
-        return Err(Failure::new(Stage::Tls, Class::Unavailable, words));
+        return Err(strict_failure(context, route.server_name, &outcome));
     }
     context.ech.note(route.server_name, outcome);
     plain(context, route).await
+}
+
+/// The failure of `name` under `strict`, with its typed cause
+/// ([`crate::StrictRefused`]): no plain hello goes. The outcome is noted.
+pub(super) fn strict_failure(context: &Context, name: &str, outcome: &Outcome) -> Failure {
+    let reason = outcome.reason();
+    let why = format!("{name}: {reason}");
+    context.ech.note(name, Outcome::Strict(why.clone()));
+    let words = Outcome::Strict(why).words(&context.words().ech_strict);
+    crate::StrictRefused::new(name, reason, words).failure()
 }
 
 /// One sealed hello with `list`, on a connection of its own.

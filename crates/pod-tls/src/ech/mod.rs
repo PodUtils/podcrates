@@ -33,12 +33,14 @@ use crate::trust::Trust;
 
 pub mod cache;
 mod config;
+mod over;
 mod quic;
 mod road;
 pub mod store;
 
 pub use cache::{Cache, Clock, Lookup, Why};
 pub use config::{mode_of, sealed as sealed_config};
+pub use over::{OverRoute, open_over, open_over_with};
 pub(crate) use quic::hello as quic_hello;
 pub use road::{READ_WITHIN, Route, SEALED_WAIT};
 pub use store::Store;
@@ -212,6 +214,13 @@ impl Ech {
     /// The lists of the names.
     pub fn cache(&self) -> &Cache {
         &self.cache
+    }
+
+    /// Keep the lists and the misses of this state in `store` across
+    /// processes (`Cache::set_store`). A refusal of a sealed hello leaves
+    /// the store too, on each road of the context.
+    pub fn set_store(&self, store: Box<dyn Store>) {
+        self.cache.set_store(store);
     }
 
     /// Whether a connection to `server_name` under `trust` is to be sealed.

@@ -160,3 +160,17 @@ fn a_wall_clock_expiry_is_refused_past_the_ceiling_or_the_past() {
     assert_eq!(left_until(1000 + CEILING.as_secs(), 1000), Some(CEILING));
     assert_eq!(left_until(1001 + CEILING.as_secs(), 1000), None);
 }
+
+/// The cache of a shared state (a context's `Ech`) takes its store after it
+/// is made: it keeps a list there and a refusal forgets it.
+#[tokio::test]
+async fn a_store_set_on_a_shared_state_keeps_and_forgets_a_list() {
+    let store = Fake::default();
+    let ech = super::super::Ech::new();
+    ech.set_store(Box::new(store.clone()));
+    let asked = AtomicUsize::new(0);
+    ech.cache().lookup("a.example", read(&asked, listed(600))).await;
+    assert_eq!(store.load("a.example"), Some((Lookup::List(LIST.to_vec()), Duration::from_secs(600))));
+    ech.cache().refused("a.example");
+    assert!(store.load("a.example").is_none());
+}

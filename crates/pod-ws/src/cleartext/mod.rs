@@ -22,7 +22,9 @@ const UPGRADE_STEP: &str = "the WebSocket upgrade in cleartext";
 /// certificate that is not the relay's (a proxy that answers with its own),
 /// a reset or a close in the handshake, or its bound. The cleartext road may
 /// pass where TLS failed so; not where the dial failed, as its CONNECT is
-/// the same, nor where the relay answered, as TLS passed there.
+/// the same, nor where the relay answered, as TLS passed there. Strict ECH
+/// is no such failure ([`ConnectError::EchStrict`]): a road in cleartext
+/// would send the name that ECH hides.
 pub fn tls_failed(e: &ConnectError) -> bool {
     matches!(e, ConnectError::Tls(_) | ConnectError::Timeout { step: "the TLS handshake", .. })
 }
