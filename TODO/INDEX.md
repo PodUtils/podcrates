@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1616 entries: 215 open, 50 partial, 11 blocked, 1340 done.**
+**1617 entries: 215 open, 50 partial, 11 blocked, 1341 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 352 | 383 |
-| P2 | 98 | 18 | 7 | 719 | 842 |
+| P2 | 98 | 18 | 7 | 720 | 843 |
 | P3 | 105 | 13 | 4 | 266 | 388 |
-| **All** | 215 | 50 | 11 | 1340 | 1616 |
+| **All** | 215 | 50 | 11 | 1341 | 1617 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1663,3 +1663,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4490](roads.md) | P1 | S | M4 | defect | done | `podrelay`: the tests of `mint` use unix permissions with no gate, and the check of Windows fails |
 | [T-4491](relay.md) | P2 | S | M2 | defect | open | `pod-transit`: the test `two_ends_meet_and_carry_one_mib_each_way` got a reset from the transit relay in `ci` |
 | [T-4492](podvm.md) | P1 | S | M6 | defect | done | `plants`: three plants of `pod-enter` are missed on the runner of GitHub |
+| [T-4500](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a join into a run whose user namespace does not map the caller changes to uid 0 or to the ids of its plan (PodUtils/podvm#826) |

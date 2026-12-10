@@ -153,13 +153,20 @@ pub(crate) fn apply(plan: &Plan, ids: Option<(u32, u32)>) -> Result<(), (u8, Err
     if let Some(set) = plan.caps {
         pod_confine::drop_bounding(set.bits(), strict).map_err(step_of)?;
     }
-    if let Some((uid, gid)) = ids {
-        sys::drop_groups().map_err(|e| (IDS_STEP, e, 0))?;
-        sys::set_gid_all(gid).map_err(|e| (IDS_STEP, e, 1))?;
-        sys::set_uid_all(uid).map_err(|e| (IDS_STEP, e, 2))?;
+    if let Some(ids) = ids {
+        change_ids(ids)?;
     }
     let Some(set) = plan.caps else { return Ok(()) };
     pod_confine::keep_caps(set.bits(), strict).map_err(step_of)
+}
+
+/// Change to the ids `(uid, gid)`: no groups, then the gid, then the uid.
+/// `Err` gives the step, the errno and the call. Async-signal-safe.
+pub(crate) fn change_ids((uid, gid): (u32, u32)) -> Result<(), (u8, Errno, u8)> {
+    sys::drop_groups().map_err(|e| (IDS_STEP, e, 0))?;
+    sys::set_gid_all(gid).map_err(|e| (IDS_STEP, e, 1))?;
+    sys::set_uid_all(uid).map_err(|e| (IDS_STEP, e, 2))?;
+    Ok(())
 }
 
 fn step_of(r: Refusal) -> (u8, Errno, u8) {

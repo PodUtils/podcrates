@@ -24045,3 +24045,41 @@ sh scripts/plant-each.sh --apply
 ## Done
 
 2026-12-10, this commit. Result: see the commit message; the three plants are caught on the test machine, and `sh scripts/plant-each.sh --apply` gives 0 stale.
+
+# T-4500: `pod-enter`: a join into a run whose user namespace does not map the caller changes to uid 0 or to the ids of its plan (PodUtils/podvm#826)
+
+**Source:** PodUtils/podvm#826 (COORD-335, author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+A run of host root with `Plan::userns_range` has a user namespace that maps `0 START COUNT`, so host uid 0 is not mapped in it. A join of such a run (`podvm exec`) enters that user namespace and keeps the ids of the caller (`ns_join::joined_ids`): the command runs as the overflow id, with no capability after its `execve`. podvm refuses `exec` into a running range run for this reason.
+
+## Premise
+
+- Read: `ns_join` (`joined_ids`, `entered_ids`, `entered_change`), `ns_range` (`become_root`), `ns_lock` (`nested_for`, `forms::joined`, `of_caller`, `of_range`, `by_fork`), `caps::apply`, `launch.rs`, and the tests `tests/userns/join.rs`, `range.rs` and `root_range.rs`.
+- The join gets the `Plan` of the exec (`spawn_joined_root`, `spawn_joined_mount_ns`): `Plan::userns_ids` of that plan are the ids of the join. No new option is necessary.
+- After `setns(CLONE_NEWUSER)` the child holds each capability in the namespace of the run, but its ids stay unmapped there. The kernel refuses `unshare(CLONE_NEWUSER)` to an euid or egid that the parent namespace does not map.
+- The child of a join is not dumpable: the files of its `/proc/PID` belong to uid 0 of the namespace of its memory, the caller's root. A writer of the maps of a nested namespace must keep the ids of the caller to open them. The dumpable flag must stay clear: the payload of the run holds `CAP_SYS_PTRACE` in the namespace that the child joined.
+
+## Approach
+
+1. `ns_join::ids` (call C2425): where the maps of the entered namespace do not hold the effective uid of the caller, the join changes to the ids of its plan, else to the ids of the process of the run inside, else to 0:0. A caller that the maps hold keeps today's rule.
+2. Where these ids are not uid 0 and the namespace maps uid 0, the join takes a nested lock: the identity of the lines of the run without the id 0 (and without the gid 0 for a gid that is not 0), with a mount namespace. A fork of the child writes the maps (`ns_lock::by_fork`); the child changes to the ids after that fork and before the unshare (groups, then gid, then uid). The child opens `/proc/self` before the join (`Nested::proc_before_join`), because the `/proc` of a run with a PID namespace does not show the child.
+3. Each change of ids fails closed: a refused call stops the child with the line of `caps::IDS_STEP`, and the command does not run.
+4. Unit tests of `entered_change` and `forms::joined`; live tests in `tests/userns/root_range.rs`; the plant `enter-range-join-keeps-unmapped-ids`.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib ns_join ns_lock
+sh scripts/ci/root-enter-confine-tests.sh
+```
+
+## Done
+
+2026-12-10, this commit. Result: the join of host root into a run of `Plan::userns_range` runs as uid 0 of the run (`START` on the host), or as the ids of its plan in a nested lock with no uid 0; a join of a run that maps the caller keeps its ids (call C2425). The lib tests of `pod-enter` pass (407, 1 ignored). On the test machine as root (not host root of the initial namespace) with `/bin/busybox`, the binaries of `tests/userns.rs` and `tests/locked.rs` pass, with the three new tests `root_range_a_join_*`; the skips there are the tests that need host root of the initial namespace, a second seccomp listener or a whiteout. The plant `enter-range-join-keeps-unmapped-ids` is caught there (exit 51 and 3), and a plant with no lock fails the test of the ids (exit 3). `root-enter-confine-tests.sh` runs the new tests as root. The patches of the plants `enter-join-setuid-root-euid` and `enter-join-takes-no-lock` follow the new lines of `ns_lock/forms.rs`.

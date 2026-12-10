@@ -1,17 +1,17 @@
 diff --git a/crates/pod-enter/src/ns_lock.rs b/crates/pod-enter/src/ns_lock.rs
-index 6e189e785..594d6f05d 100644
+index c25f9ae7..625c424d 100644
 --- a/crates/pod-enter/src/ns_lock.rs
 +++ b/crates/pod-enter/src/ns_lock.rs
-@@ -205,7 +205,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool)
-             ids: false,
+@@ -207,7 +207,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool)
              drop: None,
+             first: None,
          };
 -        return Ok((ids.0 == 0).then_some(lock));
 +        return Ok(false.then_some(lock));
      }
      // Ids that the kernel cannot map are refused for each caller, not only
      // for uid 0.
-@@ -219,7 +219,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool)
+@@ -221,7 +221,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool)
      if let Some(ids) = nested_ids(ids, euid, || read("uid_map"))? {
          return of_caller(ids, own, &read).map(Some);
      }

@@ -1,0 +1,6 @@
+# pod-enter: a join of host root into a run of `Plan::userns_range` keeps the ids of the caller, which the user namespace of the run does not map, so the command runs as the overflow id with no capability; the live test of the join as root must fail (T-4500).
+ENTRY=T-4500
+GROUP=enter
+EXPECT='the join as uid 0 of the run'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
+LIMIT=1800

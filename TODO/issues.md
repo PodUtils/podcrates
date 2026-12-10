@@ -522,6 +522,7 @@ podcrates does not read the row.
 | PodUtils/podvm#818 | COORD-331: podvm takes `v0.92.0`; not taken yet: `binds_host_proc` (T-4369) and the 21 firmware members of `podos-qemu` (PodUtils/podvm#748 ask 3, done in T-3067) | open (a take) | T-4369, T-3067 |
 | PodUtils/podvm#819 | COORD-332: a reader of the memory that a host leaves (`pod_hostprobe::memory`) | open | T-4368 |
 | PodUtils/podvm#823 | COORD-333: the outcome of the `/proc` step before the banner (the rest of PodUtils/podvm#806 ask 1): ask 1, `proc_outcome_of` and `Plan::proc_required`, is T-4393; ask 3, the export of `binds_host_proc`, is T-4369 | open | T-4393, T-4369 |
+| PodUtils/podvm#826 | COORD-335: the ids of a join into a run whose user namespace does not map the caller | open | T-4500 |
 | PodUtils/podssh#428 | COORD-189: `pod_identity::net`: asks 1 to 4 (the caller's words, the owner's side, a certificate's signature, a node's policy); ask 5 is not an ask | open | T-4370 |
 | PodUtils/podssh#435 | COORD-190: the far end's `CLOSE` after a failed read or write of its application carries `target read failed: WORDS` or `write failed: WORDS` | open | T-4391 |
 | PodUtils/podssh#436 | COORD-191: keep the road of each link of the layer (`Opened::road()` words), and name the road of the later links that `carry` and `carry_or_road` open | open | T-4392 |

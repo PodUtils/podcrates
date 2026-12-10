@@ -1,8 +1,8 @@
-diff --git a/crates/pod-enter/src/ns_join.rs b/crates/pod-enter/src/ns_join.rs
-index 8e7ee742..090464dc 100644
---- a/crates/pod-enter/src/ns_join.rs
-+++ b/crates/pod-enter/src/ns_join.rs
-@@ -291,7 +291,7 @@ pub(crate) fn joined_change(
+diff --git a/crates/pod-enter/src/ns_join/ids.rs b/crates/pod-enter/src/ns_join/ids.rs
+index 96fa15d0..0af2a12b 100644
+--- a/crates/pod-enter/src/ns_join/ids.rs
++++ b/crates/pod-enter/src/ns_join/ids.rs
+@@ -130,7 +130,7 @@ pub(crate) fn joined_change(
      read: &dyn Fn(&str) -> std::io::Result<String>,
  ) -> Result<Option<(u32, u32)>> {
      let Some(ids) = crate::ns_user::nested_ids(ids, euid, || read("uid_map"))? else { return Ok(None) };

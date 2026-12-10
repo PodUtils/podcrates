@@ -5,32 +5,32 @@ use pod_core::Class;
 use pod_hostprobe::userns::Maps;
 
 use super::{Nested, identity, map_lines, without_id};
+use crate::ns_join::Change;
 use crate::{Error, Result};
 
-/// The nested namespace of a join that changes to the ids `ids` (T-3395). A
-/// join of the user namespace of the run (`entered`) changes in the
-/// namespace that owns the mounts of the run, which took its own lock. A
-/// join in the user namespace of the caller takes the lock of the caller
+/// The nested namespace of a join that changes to the ids of `change`
+/// (T-3395). A join of the user namespace of the run (`entered`) changes in
+/// the namespace that owns the mounts of the run, which took its own lock.
+/// A join in the user namespace of the caller takes the lock of the caller
 /// ([`of_caller`]): the copy of the mounts that a new mount namespace makes
-/// is locked, so a setuid-root file gives no euid 0 over them.
+/// is locked, so a setuid-root file gives no euid 0 over them. A caller
+/// that the namespace of the run does not map and whose ids are not uid 0
+/// takes the lock of `change` (PodUtils/podvm#826): a fork of the child
+/// writes its maps, and the child changes to the ids before the unshare
+/// (the kernel refuses a user namespace to an id that the parent does not
+/// map).
 pub(super) fn joined(
-    ids: Option<(u32, u32)>,
+    change: Option<Change>,
     entered: bool,
     read: &dyn Fn(&str) -> std::io::Result<String>,
 ) -> Result<Option<Nested>> {
-    let Some(ids) = ids else { return Ok(None) };
+    let Some(Change { ids, lock }) = change else { return Ok(None) };
     if !entered {
         return of_caller(ids, true, read).map(Some);
     }
-    Ok(Some(Nested {
-        child: None,
-        fork: false,
-        parent_lines: None,
-        mount: false,
-        host_root: false,
-        ids: true,
-        drop: Some(ids),
-    }))
+    let child = lock.map(|(uids, gids)| Maps::of_lines(uids, gids));
+    let (fork, mount, first) = (child.is_some(), child.is_some(), child.as_ref().map(|_| ids));
+    Ok(Some(Nested { child, fork, parent_lines: None, mount, host_root: false, ids: true, drop: Some(ids), first }))
 }
 
 /// The nested namespace for a caller that is uid 0 of a user namespace that
@@ -58,7 +58,7 @@ pub(super) fn of_caller(ids: (u32, u32), own: bool, read: &dyn Fn(&str) -> std::
         false => None,
     };
     let child = (!held).then(|| Maps::of_caller_inside(ids));
-    Ok(Nested { child, fork: false, parent_lines, mount: own, host_root: false, ids: true, drop })
+    Ok(Nested { child, fork: false, parent_lines, mount: own, host_root: false, ids: true, drop, first: None })
 }
 
 /// The nested namespace where the user namespace of the rung maps the
@@ -75,5 +75,14 @@ pub(super) fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
     let ranged = ids.0 != 0;
     let child = Maps::of_lines(ident(user.uid_line(), ranged), ident(user.gid_line(), ranged && ids.1 != 0));
     let drop = ranged.then_some(ids);
-    Nested { child: Some(child), fork: true, parent_lines: None, mount: true, host_root: false, ids: false, drop }
+    Nested {
+        child: Some(child),
+        fork: true,
+        parent_lines: None,
+        mount: true,
+        host_root: false,
+        ids: false,
+        drop,
+        first: None,
+    }
 }

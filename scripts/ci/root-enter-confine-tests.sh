@@ -20,8 +20,9 @@
 # a qemu (T-1732) and its identity map (T-1925) do not run as another user,
 # nor does the join by a descriptor of the mount namespace of a run whose
 # init is not dumpable (T-2270), the chown and the mknod of the capability
-# sets of a plan on the chroot rung (T-2324), and the ids of a plan in a
-# user namespace of a range of ids (T-2278).
+# sets of a plan on the chroot rung (T-2324), the ids of a plan in a
+# user namespace of a range of ids (T-2278), and the ids of a join of a run
+# of `Plan::userns_range` (T-4500).
 #
 #   sh scripts/ci/root-enter-confine-tests.sh
 set -eu
@@ -46,7 +47,7 @@ for t in confine overlay_root hostname exec_refused locked userns; do
     set -- env
     [ -z "${PODVM_T486_BUSYBOX:-}" ] || set -- env "PODVM_T486_BUSYBOX=$PODVM_T486_BUSYBOX"
     [ "$t" != userns ] || set -- "$@" "$bins/$t" qemu mount_namespace caps userns_ids a_setuid_root_file_gives_no_euid_0_in_a_range \
-        a_join_of_a_run_in_the_caller_namespace_takes_the_lock --test-threads=1
+        a_join_of_a_run_in_the_caller_namespace_takes_the_lock root_range_a_join --test-threads=1
     [ "$t" = userns ] || set -- "$@" "$bins/$t"
     out=$(as_root "$@" --nocapture 2>&1) || { printf '%s\n' "$out"; exit 1; }
     printf '%s\n' "$out"

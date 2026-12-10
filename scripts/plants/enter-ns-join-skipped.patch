@@ -1,9 +1,9 @@
 diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
-index 6f9bdaf2..3c74de9d 100644
+index 8104db47..909488a0 100644
 --- a/crates/pod-enter/src/launch.rs
 +++ b/crates/pod-enter/src/launch.rs
-@@ -212,7 +212,7 @@ pub(crate) fn spawn_with(
-             }
+@@ -232,7 +232,7 @@ pub(crate) fn spawn_with(
+             let early = early.unwrap_or_else(|e| report(crate::ns_user::NS_NESTED_USER_STEP, e));
              // The join comes before the passed descriptors, so a pass onto
              // the number of the pidfd cannot replace it.
 -            if let Some(NsEntry::Join(j, _)) = ns

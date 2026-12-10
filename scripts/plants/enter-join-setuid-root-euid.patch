@@ -1,13 +1,13 @@
 diff --git a/crates/pod-enter/src/ns_lock/forms.rs b/crates/pod-enter/src/ns_lock/forms.rs
-index fa6fa02e2..987c1dd3a 100644
+index e3634f63..397a0220 100644
 --- a/crates/pod-enter/src/ns_lock/forms.rs
 +++ b/crates/pod-enter/src/ns_lock/forms.rs
-@@ -19,7 +19,7 @@ pub(super) fn joined(
+@@ -25,7 +25,7 @@ pub(super) fn joined(
      read: &dyn Fn(&str) -> std::io::Result<String>,
  ) -> Result<Option<Nested>> {
-     let Some(ids) = ids else { return Ok(None) };
+     let Some(Change { ids, lock }) = change else { return Ok(None) };
 -    if !entered {
 +    if !entered && false {
          return of_caller(ids, true, read).map(Some);
      }
-     Ok(Some(Nested {
+     let child = lock.map(|(uids, gids)| Maps::of_lines(uids, gids));

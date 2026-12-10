@@ -74,7 +74,16 @@ pub(crate) struct Nested {
     /// No namespace: the namespace of the child maps the ids of the plan,
     /// and the child changes to them before the exec (`caps::apply`).
     pub(crate) drop: Option<(u32, u32)>,
+    /// The ids that the child changes to after the fork of the writer and
+    /// before the unshare: a join of a caller that the namespace of the run
+    /// does not map (`ns_join::Change`). The child then opens `/proc/self`
+    /// before the join ([`Nested::proc_before_join`]).
+    pub(crate) first: Option<(u32, u32)>,
 }
+
+/// A refused step of [`Nested::enter`]: the step, the errno, and the call
+/// of a refused change of the ids.
+pub(crate) type Refused = (u8, Errno, Option<u8>);
 
 /// The step of the nested user namespace that a byte names.
 pub(crate) fn nested_step(byte: u8) -> Option<Step> {
@@ -155,7 +164,7 @@ pub(crate) fn lock(ids: (u32, u32), uid_map: &str, gid_map: &str) -> Result<Nest
         _ => None,
     };
     let parent_lines = child.is_none().then(|| (identity(&uids), identity(&gids)));
-    Ok(Nested { child, fork: false, parent_lines, mount: true, host_root, ids: false, drop: None })
+    Ok(Nested { child, fork: false, parent_lines, mount: true, host_root, ids: false, drop: None, first: None })
 }
 
 /// The nested namespace of `plan` on an entry, built before the fork, or
@@ -196,6 +205,7 @@ pub(crate) fn nested_for(plan: &Plan, ns: Option<&NsEntry<'_>>, userland: bool) 
             host_root: false,
             ids: false,
             drop: None,
+            first: None,
         };
         return Ok((ids.0 == 0).then_some(lock));
     }
@@ -251,12 +261,32 @@ impl Nested {
         u8::from(!self.ids)
     }
 
+    /// In the child, before the join: a descriptor of `/proc/self` clear of
+    /// the passed descriptors, where the child changes to its ids before the
+    /// lock ([`Nested::first`]), else -1. After the join the `/proc` of the
+    /// run can be the proc of a PID namespace that does not show the child.
+    /// Async-signal-safe.
+    pub(crate) fn proc_before_join(&self, proc_self: &sys::CBuf, plan: &Plan) -> sys::Sysres {
+        if self.first.is_none() {
+            return Ok(-1);
+        }
+        let fd = sys::open(proc_self, sys::O_PATH | sys::O_DIRECTORY | sys::O_CLOEXEC, 0)?;
+        let moved = sys::fcntl(fd, sys::F_DUPFD_CLOEXEC, crate::pass_clear::above(plan) as u64);
+        let _ = sys::close(fd);
+        moved
+    }
+
     /// In the child, after the change of root and before the working
     /// directory: the user namespace, its maps, then the mount namespace.
     /// `proc_self` is a descriptor of `/proc/self` opened before the change
-    /// of root; `pipes` go to the parent where it writes the maps.
+    /// of root; `pipes` go to the parent where it writes the maps. `Err`
+    /// gives the step, the errno and the byte after them.
     /// Async-signal-safe.
-    pub(crate) fn enter(&self, proc_self: i64, pipes: &Pipes) -> std::result::Result<(), (u8, Errno)> {
+    pub(crate) fn enter(&self, proc_self: i64, pipes: &Pipes) -> std::result::Result<(), (u8, Errno, u8)> {
+        self.enter_steps(proc_self, pipes).map_err(|(step, e, at)| (step, e, at.unwrap_or_else(|| self.at())))
+    }
+
+    fn enter_steps(&self, proc_self: i64, pipes: &Pipes) -> std::result::Result<(), Refused> {
         if !self.nests() {
             return Ok(());
         }
@@ -264,18 +294,19 @@ impl Nested {
         match &self.child {
             // The fork makes its copy before the unshare, so it stays in
             // the namespace of the child.
-            Some(maps) if self.fork => by_fork::enter(proc_self, maps, unshare)?,
+            Some(maps) if self.fork => by_fork::enter(proc_self, maps, unshare, self.first)?,
             Some(maps) => {
-                sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (unshare, e))?;
-                pod_hostprobe::userns::write_maps_at(proc_self, maps).map_err(|(step, e)| (nested_byte(step), e))?
+                sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (unshare, e, None))?;
+                pod_hostprobe::userns::write_maps_at(proc_self, maps)
+                    .map_err(|(step, e)| (nested_byte(step), e, None))?
             }
             None => {
-                sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (unshare, e))?;
-                pipes.ask(NS_NESTED_UID_MAP_STEP)?
+                sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (unshare, e, None))?;
+                pipes.ask(NS_NESTED_UID_MAP_STEP).map_err(|(step, e)| (step, e, None))?
             }
         }
         if self.mount {
-            sys::unshare(sys::CLONE_NEWNS).map_err(|e| (NS_NESTED_NS_STEP, e))?;
+            sys::unshare(sys::CLONE_NEWNS).map_err(|e| (NS_NESTED_NS_STEP, e, None))?;
         }
         Ok(())
     }
