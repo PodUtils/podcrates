@@ -103,3 +103,58 @@ fn the_kind_names_a_directory_and_a_pipe() {
     }
     assert_eq!(kind(high), "a descriptor that fstat cannot read");
 }
+
+/// The kept numbers: each passed number and the terminal from 3 up, and
+/// the descriptors of the entry, in order, once each.
+#[test]
+fn the_kept_numbers_are_the_passes_the_terminal_and_the_entry() {
+    let mut p = plan(vec![(9, 20), (1, 21), (4, 22)]);
+    p.fds.ctty = Some(9);
+    let kept = Kept::of(&p, &[7, -1, 4]);
+    assert_eq!(kept.numbers, [4, 7, 9]);
+    assert!(kept.ceiling >= 65_536, "{}", kept.ceiling);
+}
+
+/// In a fork, `close_others` closes a descriptor with no close-on-exec
+/// flag that the plan does not pass, and keeps a passed one; also where a
+/// filter refuses `close_range` (the close of each number). 0 where both
+/// hold, 1 where the other stayed open, 2 where the kept one closed, 3
+/// where the filter was refused.
+fn close_in_a_fork(refuse_close_range: bool) -> i32 {
+    let (other, kept_fd) = (open_dir(), open_dir());
+    // No close-on-exec flag: as a descriptor that a caller inherited.
+    let _ = (sys::fcntl(other, sys::F_SETFD, 0), sys::fcntl(kept_fd, sys::F_SETFD, 0));
+    let kept = Kept::of(&plan(vec![(kept_fd, kept_fd)]), &[]);
+    let deny = [pod_confine::Deny::call("close_range", sys::SYS_CLOSE_RANGE, 1)];
+    let filter = pod_confine::deny::program(&deny).unwrap();
+    // SAFETY: the child allocates nothing; it ends with `exit_group`.
+    let code = match unsafe { sys::clone_fork(sys::SIGCHLD) } {
+        Ok(0) => {
+            if refuse_close_range && sys::set_no_new_privs().and_then(|_| sys::seccomp_set_filter(&filter, 0)).is_err()
+            {
+                sys::exit_group(3);
+            }
+            kept.close_others();
+            let open = |fd| sys::fcntl(fd, sys::F_GETFD, 0).is_ok();
+            sys::exit_group(match (open(other), open(kept_fd)) {
+                (true, _) => 1,
+                (false, true) => 0,
+                (false, false) => 2,
+            })
+        }
+        Ok(pid) => {
+            let mut st = 0i32;
+            let _ = sys::wait4(pid, &mut st);
+            (st >> 8) & 0xff
+        }
+        Err(e) => panic!("fork: {e:?}"),
+    };
+    let _ = (sys::close(other), sys::close(kept_fd));
+    code
+}
+
+#[test]
+fn the_child_closes_each_descriptor_that_it_does_not_keep() {
+    assert_eq!(close_in_a_fork(false), 0);
+    assert_eq!(close_in_a_fork(true), 0, "with close_range refused");
+}

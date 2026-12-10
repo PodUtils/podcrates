@@ -1,14 +1,14 @@
 diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
-index ef368114..78fcfc13 100644
+index a85ea40b..74edb55e 100644
 --- a/crates/pod-enter/src/launch.rs
 +++ b/crates/pod-enter/src/launch.rs
-@@ -224,6 +224,9 @@ pub(crate) fn spawn_with(
+@@ -241,6 +241,9 @@ pub(crate) fn spawn_with(
              {
                  report(step, e);
              }
 +            if let Some(c) = confined.as_mut() {
 +                let _ = c.open_paths();
 +            }
-             for (child_fd, host_fd) in &plan.fds.pass {
-                 if host_fd != child_fd {
-                     let _ = sys::dup2(*host_fd, *child_fd);
+             crate::pass_clear::place(plan);
+             // The namespace rung (`ns_own`): a mount namespace of its own,
+             // `/` private and recursive so that its mounts cannot reach the

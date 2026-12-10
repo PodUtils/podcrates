@@ -24638,7 +24638,7 @@ sh scripts/plant-each.sh enter-isolate-join-fallback-to-host
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -24647,18 +24647,26 @@ The child of an entry closes no descriptor that the caller holds with no close-o
 ## Premise
 
 - Read: `launch.rs` (the passes of `Fds::pass`, then the exec), `ns_pid::split` (`sys::close_from(0)` in the init), `sys::close_from` of `pod-hostprobe` (`close_range`, else a close of each number).
-- `close_range(first, ~0, CLOSE_RANGE_CLOEXEC)` (Linux 5.11) sets the flag with no close, so the descriptors of the child itself (the readiness pipe, the root, the memfd) stay open until the exec.
+- At the last step before the exec, the child needs only the readiness pipe and the memfd of the exec, each with close-on-exec: a close of each other number needs no `CLOSE_RANGE_CLOEXEC` (Linux 5.11), only `close_range` (Linux 5.9) (call C2510).
 
 ## Approach
 
-1. In the child, after the passes and before the exec: set close-on-exec on each descriptor above 2 that is not a number of `Fds::pass` or `Fds::ctty` (`close_range` with `CLOSE_RANGE_CLOEXEC` over the gaps, else `fcntl` of each number up to the limit of descriptors). A refusal is a step of the child.
-2. Tests: a caller with a socket of the host with no close-on-exec flag on a number that is not passed; the payload of `Net::Loopback` does not hold it (`/proc/self/fd`), as root and as uid 65534. A plant that drops the step.
+1. `pod_hostprobe::sys::close_except(keep, ceiling)`: `close_range` over each gap of the kept numbers from 3 up, else a close of each number of the gap below `ceiling` (`sys::descriptor_ceiling`, read before the fork).
+2. `pass_clear::Kept`, made before the fork: 0, 1, 2, each number of `Fds::pass`, `Fds::ctty`, the readiness pipe and the memfd. The child calls `Kept::close_others` as the last step before the exec, after the split of a PID namespace and the terminal. A close does not fail in a way that leaves a descriptor open: there is no step.
+3. Tests: a caller with a socket of the host (connected to a listener of the host) and a directory, each with no close-on-exec flag, on numbers that are not passed; the payload of each entry holds 0, 1, 2 and the passes alone (`/proc/self/fd` by `fcntl`), as root and as uid 65534. A unit test of the close in a fork, also with `close_range` refused by a filter. Plants that drop the step and the close of each number.
 
 ## Prove
 
 ```sh
+cargo test -p pod-enter --all-features --lib pass_clear
 cargo test -p pod-enter --all-features --test isolate
+sh scripts/ci/root-enter-confine-tests.sh
+sh scripts/plant-each.sh enter-payload-holds-the-caller-fds hostprobe-close-except-no-fallback
 ```
+
+## Done
+
+2026-12-10. Commit: the commit that sets this entry done, on `w-closefds`. Result: `pod_hostprobe::sys::{close_except, descriptor_ceiling}` and `pass_clear::Kept`; the child of each entry (the chroot rung, the namespace rung, a join, the entry with no chroot, a rung with a qemu of the plan: the one fork of `launch.rs`) closes each descriptor from 3 up that is not passed, the terminal, the readiness pipe or the memfd, before its exec (call C2510). The passes moved to `pass_clear::place`. Tests: `crates/pod-enter/src/pass_clear/tests.rs::the_kept_numbers_are_the_passes_the_terminal_and_the_entry`, `the_child_closes_each_descriptor_that_it_does_not_keep` (also with `close_range` refused by a filter); `crates/pod-enter/tests/isolate.rs`: the probe gives its open descriptors (`fds`), and `an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host`, `the_opt_out_keeps_the_network_and_the_calls_of_the_host`, `a_join_enters_the_network_and_the_ipc_of_the_run`, `the_filter_of_an_entry_with_no_capability_needs_no_new_privs` and the new `the_chroot_rung_passes_no_other_descriptor` (root alone) check `fds=0,1,2,3,4` with a connected socket of the host and a directory of the host held with no close-on-exec flag; with no close the payload held both (`fds=0,1,2,3,4,8,9`, the socket to the listener of the host on the network namespace of `Net::Loopback` too). They pass on this host as root and as uid 65534. Plants `enter-payload-holds-the-caller-fds` (the step dropped) and `hostprobe-close-except-no-fallback` (no close of each number) are caught by the test binaries on this host.
 
 # T-4682: `pod-enter`: `Join::of` reads a namespace link that it cannot read as the namespace of the caller
 

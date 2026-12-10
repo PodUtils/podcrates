@@ -199,6 +199,7 @@ pub(crate) fn spawn_with(
     // them.
     let limits: Vec<(u64, u64, u64)> = plan.limits.iter().map(|l| (l.resource.number(), l.soft, l.hard)).collect();
     let ctty = crate::ctty::Ctty::of(plan);
+    let kept = crate::pass_clear::Kept::of(plan, &[write_end, fd_exec.unwrap_or(-1)]);
     let reap = crate::reap::Setup::of(&pid_ns);
 
     // The parent of the child, for its check after `PR_SET_PDEATHSIG`.
@@ -240,16 +241,7 @@ pub(crate) fn spawn_with(
             {
                 report(step, e);
             }
-            for (child_fd, host_fd) in &plan.fds.pass {
-                if host_fd != child_fd {
-                    let _ = sys::dup2(*host_fd, *child_fd);
-                    let _ = sys::close(*host_fd);
-                } else {
-                    // On its own number there is no `dup2` to clear the
-                    // close-on-exec flag: clear it, so the payload holds it.
-                    let _ = sys::fcntl(*child_fd, sys::F_SETFD, 0);
-                }
-            }
+            crate::pass_clear::place(plan);
             // The namespace rung (`ns_own`): a mount namespace of its own,
             // `/` private and recursive so that its mounts cannot reach the
             // host, the mounts, then `pivot_root` into the root. A failure
@@ -402,6 +394,8 @@ pub(crate) fn spawn_with(
             // The lines of the optional mounts of the namespace rung: the
             // setup passed, so they are written once (`ns_lines`).
             crate::ns_lines::flush();
+            // No other descriptor of the caller crosses the exec (`pass_clear`).
+            kept.close_others();
             // The program resolves here, in the process that changed the
             // root. A memfd from the caller execs with no path, under the
             // same chroot.

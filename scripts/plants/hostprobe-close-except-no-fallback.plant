@@ -1,0 +1,5 @@
+# pod-hostprobe: close_except has no close of each number where close_range is refused; the fork test of the kept descriptors, with close_range refused by a filter, must fail (T-4681).
+ENTRY=T-4681
+GROUP=enter
+EXPECT='test pass_clear::tests::the_child_closes_each_descriptor_that_it_does_not_keep \.\.\. FAILED'
+RUN='cargo test -p pod-enter --all-features --lib -- pass_clear::tests::the_child_closes_each_descriptor_that_it_does_not_keep --exact'

@@ -1,0 +1,17 @@
+diff --git a/crates/pod-hostprobe/src/sys/raw.rs b/crates/pod-hostprobe/src/sys/raw.rs
+index 80eff9f2..4a778ee0 100644
+--- a/crates/pod-hostprobe/src/sys/raw.rs
++++ b/crates/pod-hostprobe/src/sys/raw.rs
+@@ -392,11 +392,7 @@ pub fn descriptor_ceiling() -> i64 {
+ pub fn close_except(keep: &[i64], ceiling: i64) {
+     let gap = |first: i64, last: i64| {
+         // SAFETY: integer arguments only.
+-        if unsafe { sys(SYS_CLOSE_RANGE, [first as u64, last as u64, 0, 0, 0, 0]) }.is_err() {
+-            for fd in first..=last.min(ceiling - 1) {
+-                let _ = close(fd);
+-            }
+-        }
++        let _ = (unsafe { sys(SYS_CLOSE_RANGE, [first as u64, last as u64, 0, 0, 0, 0]) }, ceiling);
+     };
+     let mut first = 3;
+     for &k in keep {

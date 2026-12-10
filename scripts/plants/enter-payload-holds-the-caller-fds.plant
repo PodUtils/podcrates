@@ -1,0 +1,6 @@
+# pod-enter: the child does not close the descriptors of the caller before the exec, so a socket of the host with no close-on-exec flag reaches the payload of Net::Loopback; the isolation tests, as root, must fail (T-4681).
+ENTRY=T-4681
+GROUP=confine
+EXPECT='test an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host \.\.\. FAILED'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
+LIMIT=1800

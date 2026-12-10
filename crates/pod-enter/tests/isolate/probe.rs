@@ -1,6 +1,7 @@
-//! The payload of the tests: it looks at its network, its IPC and its
-//! system calls, writes one line of results to descriptor 4, and waits for
-//! the end of descriptor 3, so that a join finds it while it runs.
+//! The payload of the tests: it looks at its descriptors, its network, its
+//! IPC and its system calls, writes one line of results to descriptor 4,
+//! and waits for the end of descriptor 3, so that a join finds it while it
+//! runs.
 
 use std::io::ErrorKind;
 use std::os::linux::net::SocketAddrExt;
@@ -48,9 +49,17 @@ fn filters() -> String {
     status.lines().find_map(|l| l.strip_prefix("Seccomp_filters:")).unwrap_or("none").trim().to_string()
 }
 
+/// The open descriptors of this process below 4096, joined by `,`.
+fn open_fds() -> String {
+    let open = (0..4096).filter(|&fd| k::fcntl(fd, k::F_GETFD, 0).is_ok());
+    open.map(|fd| fd.to_string()).collect::<Vec<_>>().join(",")
+}
+
 /// The payload: the port of a listener of the host and the name of an
 /// abstract socket of the host. Exit 0 after the line, 2 on a usage fault.
 pub fn probe(args: &[String]) -> i32 {
+    // The first look: each later step opens descriptors of its own.
+    let fds = open_fds();
     let [port, name] = args else { return 2 };
     let Ok(port) = port.parse::<u16>() else { return 2 };
     let host = io_code(std::net::TcpStream::connect(("127.0.0.1", port)));
@@ -78,7 +87,7 @@ pub fn probe(args: &[String]) -> i32 {
     let unshare = code(k::unshare(k::CLONE_NEWUSER));
     let line = format!(
         "ifs={} self={} host={host} abstract={abstract_socket} net={} ipc={} io_uring={} clone3={} bpf={} \
-         filters={filters} unshare={unshare}\n",
+         filters={filters} unshare={unshare} fds={fds}\n",
         interfaces(),
         to_itself(),
         ns("net"),

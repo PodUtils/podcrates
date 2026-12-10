@@ -374,6 +374,43 @@ pub fn close_from(first: u32) -> Sysres {
     Ok(0)
 }
 
+/// The highest number that [`close_except`] closes one by one, read before
+/// a fork: the larger of the two limits of descriptors of this process, at
+/// least `CLOSE_EACH_MOST` (a limit lowered after an open leaves a higher
+/// number), at most `fs.nr_open` of a default kernel. Async-signal-safe.
+pub fn descriptor_ceiling() -> i64 {
+    let (soft, hard) = prlimit(rlimit::NOFILE).unwrap_or((0, 0));
+    soft.max(hard).clamp(CLOSE_EACH_MOST as u64, 1 << 20) as i64
+}
+
+/// Close each descriptor from 3 up except the numbers of `keep` (in
+/// ascending order), as a child before the exec of a payload: no
+/// descriptor of its caller reaches the payload by chance. `close_range`
+/// over each gap, else (a kernel before 5.9, or a filter that refuses the
+/// call) a close of each number of the gap below `ceiling`
+/// ([`descriptor_ceiling`]). No allocation; async-signal-safe.
+pub fn close_except(keep: &[i64], ceiling: i64) {
+    let gap = |first: i64, last: i64| {
+        // SAFETY: integer arguments only.
+        if unsafe { sys(SYS_CLOSE_RANGE, [first as u64, last as u64, 0, 0, 0, 0]) }.is_err() {
+            for fd in first..=last.min(ceiling - 1) {
+                let _ = close(fd);
+            }
+        }
+    };
+    let mut first = 3;
+    for &k in keep {
+        if k < first {
+            continue;
+        }
+        if k > first {
+            gap(first, k - 1);
+        }
+        first = k + 1;
+    }
+    gap(first, i64::from(u32::MAX));
+}
+
 /// `fcntl(2)`, for the commands whose argument is an integer.
 ///
 /// Restricted to `F_GETFD`, `F_SETFD` and `F_DUPFD_CLOEXEC` by its own

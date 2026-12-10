@@ -10,6 +10,7 @@ mod payload;
 #[path = "probe.rs"]
 mod probe;
 
+use std::os::fd::IntoRawFd;
 use std::os::linux::net::SocketAddrExt;
 use std::os::unix::net::{SocketAddr, UnixListener};
 use std::path::PathBuf;
@@ -17,7 +18,7 @@ use std::path::PathBuf;
 use pod_confine::Deny;
 use pod_enter::userland::Maps;
 use pod_enter::{
-    Child, Fds, IpcOutcome, Isolation, Names, Net, NetOutcome, Plan, RootDir, spawn_joined, spawn_namespace,
+    Child, Fds, IpcOutcome, Isolation, Names, Net, NetOutcome, Plan, RootDir, spawn, spawn_joined, spawn_namespace,
     spawn_userland,
 };
 use pod_hostprobe::sys as k;
@@ -40,7 +41,7 @@ pub fn main() {
     // 3 and 4 (a pass onto the number of the root is refused).
     let null = k::CBuf::new("/dev/null").expect("no NUL");
     let _held = [0, 1].map(|_| k::open(&null, k::O_RDONLY | k::O_CLOEXEC, 0).expect("/dev/null"));
-    let tests: [(&str, fn()); 5] = [
+    let tests: [(&str, fn()); 6] = [
         (
             "an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host",
             an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host,
@@ -54,6 +55,7 @@ pub fn main() {
             "the_filter_of_an_entry_with_no_capability_needs_no_new_privs",
             the_filter_of_an_entry_with_no_capability_needs_no_new_privs,
         ),
+        ("the_chroot_rung_passes_no_other_descriptor", the_chroot_rung_passes_no_other_descriptor),
         ("the_tests_as_uid_65534", the_tests_as_uid_65534),
     ];
     let mut failed = 0;
@@ -83,11 +85,45 @@ fn the_tests_as_uid_65534() {
 }
 
 /// The host side of a run: a listener on `127.0.0.1`, an abstract socket,
-/// and the network and the IPC namespaces of this process.
+/// the network and the IPC namespaces of this process, and descriptors
+/// with no close-on-exec flag that the plan does not pass.
 struct Host {
     tcp: std::net::TcpListener,
     _unix: UnixListener,
     name: String,
+    _leak: Leak,
+}
+
+/// Descriptors of the caller with no close-on-exec flag, as a caller
+/// inherits them: a socket of the host connected to its listener, and a
+/// directory of the host. The payload holds neither (T-4681).
+struct Leak([i64; 2]);
+
+impl Leak {
+    fn new(tcp: &std::net::TcpListener) -> Leak {
+        let port = tcp.local_addr().expect("the port").port();
+        let sock = std::net::TcpStream::connect(("127.0.0.1", port)).expect("a socket of the host");
+        let slash = k::CBuf::new("/").expect("no NUL");
+        let dir = k::open(&slash, k::O_RDONLY | k::O_DIRECTORY, 0).expect("a directory of the host");
+        let leak = Leak([i64::from(sock.into_raw_fd()), dir]);
+        for fd in leak.0 {
+            k::fcntl(fd, k::F_SETFD, 0).expect("no close-on-exec flag");
+        }
+        leak
+    }
+}
+
+impl Drop for Leak {
+    fn drop(&mut self) {
+        for fd in self.0 {
+            let _ = k::close(fd);
+        }
+    }
+}
+
+/// The payload holds 0, 1, 2 and the two passed descriptors alone.
+fn holds_the_passes_alone(line: &str) {
+    assert_eq!(field(line, "fds"), "0,1,2,3,4", "a descriptor of the caller reached the payload: {line}");
 }
 
 impl Host {
@@ -96,7 +132,8 @@ impl Host {
         let name = format!("pod-enter-isolate-{tag}-{}", std::process::id());
         let addr = SocketAddr::from_abstract_name(name.as_bytes()).expect("an abstract name");
         let unix = UnixListener::bind_addr(&addr).expect("an abstract socket");
-        Host { tcp, _unix: unix, name }
+        let leak = Leak::new(&tcp);
+        Host { tcp, _unix: unix, name, _leak: leak }
     }
 
     fn argv(&self) -> Vec<String> {
@@ -198,6 +235,7 @@ fn an_isolated_payload_sees_lo_alone_and_no_socket_of_the_host() {
     assert_ne!(field(line, "net"), own_ns("net"), "{line}");
     assert_ne!(field(line, "ipc"), own_ns("ipc"), "{line}");
     assert_eq!(field(line, "filters"), (own_filters() + 1).to_string(), "{line}");
+    holds_the_passes_alone(line);
     assert!(r.status.iter().any(|l| l == "NoNewPrivs:\t0"), "the filter needs no no_new_privs: {:?}", r.status);
     let want = Isolation { net: NetOutcome::Loopback, ipc: IpcOutcome::Private, seccomp: true };
     assert_eq!(outcome, Some(want));
@@ -220,6 +258,7 @@ fn the_opt_out_keeps_the_network_and_the_calls_of_the_host() {
     assert_eq!((field(line, "net"), field(line, "ipc")), (own_ns("net").as_str(), own_ns("ipc").as_str()));
     assert_eq!(field(line, "clone3"), "-22", "a clone3 with no arguments is EINVAL with no filter: {line}");
     assert_eq!(field(line, "filters"), own_filters().to_string(), "{line}");
+    holds_the_passes_alone(line);
     assert_eq!(outcome.map(|o| o.to_string()).as_deref(), Some("net host, ipc host, seccomp off"));
     let _ = std::fs::remove_dir_all(d);
 }
@@ -272,6 +311,8 @@ fn a_join_enters_the_network_and_the_ipc_of_the_run() {
     assert_eq!(field(joined, "ipc"), field(&ran, "ipc"), "{joined} / {ran}");
     assert_eq!((field(joined, "ifs"), field(joined, "host"), field(joined, "abstract")), ("lo", "-111", "-111"));
     assert_eq!((field(joined, "io_uring"), field(joined, "clone3")), ("-1", "-38"), "{joined}");
+    holds_the_passes_alone(joined);
+    holds_the_passes_alone(&ran);
     assert_eq!(outcome.map(|o| o.to_string()).as_deref(), Some("net joined, ipc joined, seccomp on"));
     let _ = std::fs::remove_dir_all(d);
 }
@@ -326,6 +367,7 @@ fn the_filter_of_an_entry_with_no_capability_needs_no_new_privs() {
     if nobody::is_root() {
         let r = r.expect("root takes the filter");
         assert_eq!(field(r.line.trim_end(), "clone3"), "-38", "{r:?}");
+        holds_the_passes_alone(r.line.trim_end());
     } else {
         let e = r.expect_err("a filter with no capability and no no_new_privs");
         assert!(e.contains("seccomp(SECCOMP_SET_MODE_FILTER): EACCES (13)"), "{e}");
@@ -334,5 +376,22 @@ fn the_filter_of_an_entry_with_no_capability_needs_no_new_privs() {
     let r = entry(&mut p).expect("the filter with no_new_privs");
     assert_eq!((field(r.line.trim_end(), "clone3"), field(r.line.trim_end(), "io_uring")), ("-38", "-1"), "{r:?}");
     assert!(r.status.iter().any(|l| l == "NoNewPrivs:\t1"), "{:?}", r.status);
+    holds_the_passes_alone(r.line.trim_end());
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// The chroot rung (root alone: a caller with no capability has no
+/// `chroot`) passes no other descriptor of the caller either.
+fn the_chroot_rung_passes_no_other_descriptor() {
+    if !nobody::is_root() {
+        return;
+    }
+    let host = Host::new("chroot");
+    let d = image_dir("chroot");
+    let root = RootDir::open(d.to_str().expect("a UTF-8 path")).expect("the root");
+    let mut p = plan(host.argv(), Net::Host, false, false);
+    let r = run(&mut p, 0, |p| spawn(&root, p, &mut std::io::sink())).expect("the chroot rung");
+    holds_the_passes_alone(r.line.trim_end());
+    assert_eq!(r.code, 0, "{r:?}");
     let _ = std::fs::remove_dir_all(d);
 }

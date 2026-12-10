@@ -1,11 +1,12 @@
-diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
---- a/crates/pod-enter/src/launch.rs
-+++ b/crates/pod-enter/src/launch.rs
-@@ -253,7 +253,6 @@ pub(crate) fn spawn_with(
-                 } else {
-                     // On its own number there is no `dup2` to clear the
-                     // close-on-exec flag: clear it, so the payload holds it.
--                    let _ = sys::fcntl(*child_fd, sys::F_SETFD, 0);
-                 }
-             }
-             // The namespace rung (`ns_own`): a mount namespace of its own,
+diff --git a/crates/pod-enter/src/pass_clear.rs b/crates/pod-enter/src/pass_clear.rs
+index 8b1f041f..c719d8ff 100644
+--- a/crates/pod-enter/src/pass_clear.rs
++++ b/crates/pod-enter/src/pass_clear.rs
+@@ -75,7 +75,6 @@ pub(crate) fn place(plan: &Plan) {
+         } else {
+             // On its own number there is no `dup2` to clear the
+             // close-on-exec flag: clear it, so the payload holds it.
+-            let _ = sys::fcntl(child_fd, sys::F_SETFD, 0);
+         }
+     }
+ }

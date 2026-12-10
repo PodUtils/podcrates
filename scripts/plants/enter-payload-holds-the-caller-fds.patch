@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/launch.rs b/crates/pod-enter/src/launch.rs
+index a85ea40b..657ed01a 100644
+--- a/crates/pod-enter/src/launch.rs
++++ b/crates/pod-enter/src/launch.rs
+@@ -395,7 +395,7 @@ pub(crate) fn spawn_with(
+             // setup passed, so they are written once (`ns_lines`).
+             crate::ns_lines::flush();
+             // No other descriptor of the caller crosses the exec (`pass_clear`).
+-            kept.close_others();
++            let _ = &kept;
+             // The program resolves here, in the process that changed the
+             // root. A memfd from the caller execs with no path, under the
+             // same chroot.
