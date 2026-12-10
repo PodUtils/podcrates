@@ -1,9 +1,10 @@
 diff --git a/crates/pod-relay/src/open_lines.rs b/crates/pod-relay/src/open_lines.rs
+index f6ee2792..59dd363d 100644
 --- a/crates/pod-relay/src/open_lines.rs
 +++ b/crates/pod-relay/src/open_lines.rs
-@@ -27,7 +27,7 @@ impl OpenError {
+@@ -96,7 +96,7 @@ impl OpenError {
                      }
-                     ConnectError::Refused { status: 502, body } => {
+                     ConnectError::Refused { status: 502, body, .. } if !markup(body) => {
                          return vec![match unreachable_cause(body, target) {
 -                            Some(cause) => format!("the relay could not reach {target}: {cause}"),
 +                            Some(_) => format!("the relay could not reach {target}: {body}"),

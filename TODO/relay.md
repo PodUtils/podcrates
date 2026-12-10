@@ -17757,7 +17757,7 @@ cargo test -p pod-e2e --test blocks
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17782,6 +17782,10 @@ cargo test -p pod-tls --all-features --lib -- ech::quic::
 sh scripts/plant-each.sh relay-quic-races-under-strict-ech
 ```
 
+## Done
+
+2026-12-10, commit: `06150c38` (branch `w-echquic`). `pod_tls::Context::quic_hello` gives `Plain`, `Sealed(config)` or `Held(why)` by the mode and the kept list (call C2423). `quic_road::dial::offered` returns `Option<Offer { port, sealed }>`: a sealed hello with a kept list, no QUIC where the hello is held, with one note `relay.quic.held` ("not over QUIC: HOST: WHY") for each host in a run. Tests: `quic_road::dial::tests::ech_holds_back_a_plain_quic_hello_and_seals_one_with_a_kept_list` (off, on and strict, with and without a list) in pod-relay; `ech::quic::tests::with_ech_off_the_quic_hello_is_plain`, `ech::quic::tests::a_list_kept_for_the_name_seals_the_quic_hello`, `ech::quic::tests::a_name_with_no_list_is_held_or_plain_as_the_tcp_road_goes` in pod-tls. The plant `relay-quic-races-under-strict-ech` (a held hello goes plain) fails the test of pod-relay. Results: `cargo test -p pod-relay --all-features --lib -- quic_road::`: 13 passed; `cargo test -p pod-tls --all-features --lib -- ech::`: 28 passed.
+
 # T-4482: `pod-ws`, `pod-relay`, `pod-relay-serve`: a proxy's 403 page is said as the relay's policy, with its HTML echoed (PodUtils/podssh#438 ask 2, COORD-193)
 
 **Source:** PodUtils/podssh#438 (COORD-193 of podssh; author COLLABORATOR), item 2 (PodUtils/podssh@T-1258).
@@ -17789,7 +17793,7 @@ sh scripts/plant-each.sh relay-quic-races-under-strict-ech
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17817,6 +17821,10 @@ cargo test -p pod-relay-serve --all-features --test ssh_forward
 cargo test -p pod-egress --all-features
 ```
 
+## Done
+
+2026-12-10, commit: `06150c38` (branch `w-echquic`). `pod_ws::client` (`client/refusal.rs`): `ANSWER_HEADER` (`X-Relay-Answer: relay`), `markup`, `relay_words`, `is_policy_refusal` (the relay's plain words alone), `plain_words`; `ConnectError::Refused { status, body, relay }`, `relay` from the mark (HTTP/1.1 upgrade, HTTP/2, the HTTP road's `X-Refuse`); its `Display` and `url::failure` say no markup. `pod-relay`: `upgrade_refused` is false for a marked answer; `OpenError::lines` says a proxy's page as `open::lines::WAY_REFUSED` with its title; `another_host_may_help` is true after it; no new token after it. `pod-relay-serve`: each refusal of the ssh role carries the mark (`ssh::request::refusal`, the HTTP road, HTTP/2). `pod-egress`: no markup in the lines of its WebSocket roads. Tests: `client::refusal::tests::only_the_relay_s_plain_words_are_its_policy`, `client::refusal::tests::a_line_says_no_markup` (pod-ws); `open::tests::a_proxy_s_page_is_the_way_s_refusal_and_not_the_relay_s_policy`, `way_refusal::tests::a_proxy_s_page_is_the_way_s_and_the_relay_s_word_is_not` (pod-relay); `crates/pod-relay-serve/tests/ssh_forward.rs::the_role_s_refusal_carries_the_mark_of_the_relay`. Results: `cargo test --no-fail-fast -p pod-ws -p pod-relay -p pod-piping -p pod-tls -p pod-quic -p pod-relay-serve --all-features`: 1409 passed, 0 failed; `cargo test --no-fail-fast -p pod-egress --all-features`: 287 passed, 0 failed. Seven plants whose patches the new field moved are made again (`sh scripts/plant-each.sh --apply`: 0 stale).
+
 # T-4483: `pod-quic`, `pod-tls`: a sealed hello on QUIC: `connect::tls` takes an ECH configuration, `pod-tls` gives the sealed configuration and the kept list (PodUtils/podssh#438 ask 3, COORD-193)
 
 **Source:** PodUtils/podssh#438 (COORD-193 of podssh; author COLLABORATOR), item 3 (PodUtils/podssh@T-1262).
@@ -17824,7 +17832,7 @@ cargo test -p pod-egress --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17847,3 +17855,7 @@ From the issue: "podssh's roads of Hysteria and TUIC (podssh's own `PodUtils/pod
 cargo test -p pod-tls --all-features --test ech_handshake
 cargo test -p pod-quic --all-features --lib -- connect::tests::a_tls_with_ech_seals_the_quic_hello
 ```
+
+## Done
+
+2026-12-10, commit: `06150c38` (branch `w-echquic`). Measured: rustls 0.23.48 seals the hello of a QUIC client. The first hello of `rustls::quic::ClientConnection` over `ech::sealed_config` names the public name alone, keeps the transport parameters, and its sealed part opens with the list's key and names the host, on ring and on the pure provider (`crates/pod-tls/tests/ech_handshake.rs`, `a_quic_hello_is_sealed_with_the_list`). `pod_quic::connect::tls(provider, roots, alpn, ech: Option<EchMode>)` (`connect::tests::a_tls_with_ech_seals_the_quic_hello`). `pod-tls`: `ech::sealed_config`, `ech::mode_of`, `Cache::peek`, `Context::quic_hello` and `QuicHello`. Results: `cargo test -p pod-tls --all-features --test ech_handshake`: 4 passed; `cargo test -p pod-quic --all-features`: 37 passed, 0 failed.
