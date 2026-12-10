@@ -17707,3 +17707,45 @@ cargo test -p pod-relay --all-features
 ## Done
 
 2026-12-10, commit: `7c950b2a` (branch `w-linkroad`). `forward_layer::Link::Ws { link, road }` keeps the words of `Opened::road()`; `Link::Road` keeps its `Form`; `Link::road()` gives the words (`, over the HTTP road (FORM form)` for the HTTP road). `Dialer::last_road()` gives the road of the last link that opened, also for the links of `carry` and `carry_or_road`. `pod-session` is unchanged. Tests: `crates/pod-relay-serve/tests/ssh_h2.rs::a_link_of_the_layer_names_its_road` (HTTP/2 and the upgrade of HTTP/1.1, two links each), and the road asserts of `crates/pod-relay-serve/tests/http_road_layer.rs` (first link and the link after a cut, split and serial forms). The unit tests of `client.rs` moved to `client/tests.rs` for the 500-line limit.
+
+# T-4396: `pod-e2e`: the test `a_seal_and_an_open_block_on_nothing` (tests/blocks.rs:45) counted voluntary switches once under load
+
+**Source:** the full check of a merged tree (2026-12-10)
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+In the full check of a merged tree the assertion `switches == 0` of
+`crates/pod-e2e/tests/blocks.rs` failed. The same test passed on the next
+tree. The test counts the voluntary context switches of its thread over 1000
+seals and opens (`pod_testkit::switches::count`).
+
+## Premise
+
+- The closure runs only seals and opens: no I/O, no lock of the code.
+- `count` subtracts major page faults only. A minor fault, or a call of the
+  allocator that waits for the lock of the address space while the harness
+  thread or another process holds it, still counts. A load on the host makes
+  that wait more likely.
+- The first seal and open use the cipher for the first time: the detection of
+  the CPU features and the growth of the allocator arena happen inside the
+  counted closure.
+
+## Approach
+
+Run one warm-up round of seals and opens before `count`, with a different
+counter range, so that the lazy init and the first allocations are done. If
+the failure stays, let the count allow N switches (N small, from a measure of
+the host) and print the number, so that a rise is visible. Read the cause
+again with `perf trace -s` or `strace -f -e trace=futex,mmap` on a loaded
+host before the change.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e --test blocks
+```

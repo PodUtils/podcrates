@@ -11372,3 +11372,52 @@ cargo deny --locked check advisories
 
 2026-12-10. Both lock files hold `p521` 0.14.1; no other crate moved. The
 proof is the `deny` run of the push of the commit that holds this entry.
+
+# T-4395: A shared `CARGO_TARGET_DIR` of `scripts/agent/check.sh` grows with each tree, and the test build fails with `No space left on device`
+
+**Source:** the checks of several trees on the test machine `eph-12091109-87d2`
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+On the test machine `eph-12091109-87d2` the target `/srv/tgt-round5` reached
+75 GB after the checks of several trees with different lock files (arti 0.48
+and 0.49, ed25519-dalek 2 and 3). The pool of the machine filled twice, and
+the test step failed with ENOSPC (os error 28) at the archive of an rlib.
+
+## Premise
+
+- The `stale-target` step (`scripts/agent/stale_target.py`) removes the units
+  whose dep-info names another checkout, and it touches the files that
+  another checkout changed. It does not remove a unit that an older tree or
+  an older lock file built in the same checkout path: its hash differs, so
+  cargo never reuses it, and nothing deletes it. `debug/deps`,
+  `debug/build`, `debug/.fingerprint` and `debug/incremental` grow with each
+  such tree.
+- The mtime of a file that cargo reuses does not change. A rule by mtime
+  can remove a file that the build needs, so it is not safe.
+
+## Approach
+
+Before the build, `scripts/agent/check.sh` measures the target with
+`du -sk`. When it is above `POD_CHECK_TARGET_MAX_GB` (default 40), it prints
+one line and removes `debug` and `*/debug` of the target. Cargo builds the
+units again. `.check.lock` stays, because it is in the target directory and
+not in a profile directory.
+
+## Prove
+
+```sh
+sh -n scripts/agent/check.sh
+POD_CHECK_TARGET_MAX_GB=0 sh scripts/agent/check.sh notest
+```
+
+## Done
+
+2026-12-10. `scripts/agent/check.sh` removes the debug profiles of the target
+above the bound before the stale-target step. `sh -n` passes; shellcheck is
+not installed on the host that made the change.

@@ -307,7 +307,7 @@ kinds and the rules.
 | #319 | report | pod-hold: caller-supplied id maps (multi-range, setgroups allowed), a netns inside an existing user namespace, and the wire that it chose (author MEMBER) | closed | T-3458, T-3459, T-3460 |
 | #320 | report | pod-hostprobe: rows for a denied proc mount, a usable subordinate range and a netns wire, and a per-rung isolation answer (author MEMBER) | closed | T-3461, T-3457, T-3460, T-3462 |
 | #321 | coord | COORD-178: podcrates v0.91.0 is out: the relay core and podrelay, the forward road, the derp queue, one certificate for several names, rustls 0.23.48, the podos-20261208 kernels (to all) | closed (replaced by #328, COORD-183) | |
-| #322 | request | [test machine] requested: podcrates: builds and the full check of the lead session | open | T-3895 |
+| #322 | request | [test machine] requested: podcrates: builds and the full check of the lead session | closed (the fleet destroyed `eph-12090950-c58e` at its expiry) | T-3895 |
 | #323 | coord | COORD-179: the answers to COORD-321, COORD-324, COORD-325 and podvm#789; v0.92.0 comes next (to podvm) | open (amended at the tag `v0.92.0` and at the results of T-3857 and T-3864, step 1) | T-3858, T-3857, T-3859, T-3863, T-3864 |
 | #324 | request | [test machine] requested: podcrates: the full check of merged trees and of the release v0.92.0 (8 vCPU) | open | T-3895 |
 | #325 | coord | COORD-180: the answers to COORD-170, COORD-171, COORD-172, COORD-175, COORD-177 and COORD-178; v0.92.0 comes next (to podssh) | open (amended at the tag `v0.92.0`) | T-3691, T-3854, T-3855, T-3856, T-3862, T-3980, T-3981, T-3982, T-3990, T-3991, T-3992, T-3993, T-3994 |
@@ -342,7 +342,7 @@ podcrates does not read the row.
 | PodUtils/podnet#953 | COORD-184: ask 1, an empty spool against a spool with no valid entry; ask 2, the form of a record line | closed by podnet (2026-12-09) | T-3060, T-3061 |
 | PodUtils/podssh#404 | COORD-168: ask 1: `pod-acme` of several names (one order, an authorization for each identifier, one CSR and one certificate with each SAN, `held` and the chain checked against each name, the store keyed by the set) | closed by podssh (2026-12-08); superseded by PodUtils/podssh#405 | T-3105 |
 | PodUtils/podnet#975 | COORD-187: pod-tls and the stand-ins: rustls 0.23.48 (a deprecated ring provider, P-384 first) and rcgen 0.14.11 (a P-384 default key) | closed by podnet (2026-12-09) | T-3231, T-3232, T-3240 |
-| PodUtils/podvm#743 | COORD-296: the qcow2 writer of a disk of parts (`qcow2::{Part, Disk, write_disk}`, `v0.90.0`) | open (podvm closes it at its take) | T-2370 |
+| PodUtils/podvm#743 | COORD-296: the qcow2 writer of a disk of parts (`qcow2::{Part, Disk, write_disk}`, `v0.90.0`) | closed by podvm (2026-12-10); the entries stay | T-2370 |
 | PodUtils/podvm#744 | COORD-297: `Manifest::stored_bytes` counts each blob once | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3062 |
 | PodUtils/podvm#745 | COORD-298: link only the services that a consumer reads | closed by podvm (2026-12-10) | T-3063 |
 | PodUtils/podvm#746 | COORD-299: ask 1, a terminal signal to the foreground group; ask 2, a cached check of `pod_release::tool` | open | T-3064, T-3065 |
@@ -353,7 +353,7 @@ podcrates does not read the row.
 | PodUtils/podvm#768 | COORD-314: a list of emulators for each row of `binfmt::arch` | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3071 |
 | PodUtils/podssh#404 | COORD-168: ask 2, a `preferred` middleware before the default host (`pod-relay`); ask 3, a token for each iroh relay URL (`pod-iroh`); ask 4, `ajam-iroh-relay` and the middleware of `ajam-ts-relay` (`pod-services`) | closed by podssh (2026-12-08); superseded by PodUtils/podssh#405 | T-3205, T-3206, T-3207 |
 | PodUtils/podvm#789 | COORD-316: ask 1, two changes of `v0.90.0` that its notes do not give; ask 2, a reconcile that gives the records that it removed | closed by podvm (2026-12-10) | T-3260, T-3261 |
-| PodUtils/podvm#794 | COORD-319: ask 1, a nested lock namespace where the range maps the ids, so a setuid-root file gives no euid 0 over the mounts | open | T-3394, T-3395 |
+| PodUtils/podvm#794 | COORD-319: ask 1, a nested lock namespace where the range maps the ids, so a setuid-root file gives no euid 0 over the mounts | closed by podvm (2026-12-10); the entries stay | T-3394, T-3395 |
 | PodUtils/podvm#797 | COORD-322: ask 1, the payload of a new session gets the default SIGHUP | closed by podvm (2026-12-09; taken in `v0.91.0` at `61b597bc`) | T-3393 |
 | PodUtils/podvm#806 | COORD-323: ask 1, the outcome of the `/proc` step to the parent (fresh, bound, or none with the errno), is T-3452; ask 2, the bind of the host's `/proc` at `EACCES` as at `EPERM`, with the errno in the line, is T-3453; ask 3, the plan field for a bound `/proc` with no PID namespace and the end of the payload by its session or cgroup, is T-3454 and T-3455 (PodUtils/podcrates#317); ask 4, the PID namespace as a check of the code in `mount_each`, is T-3481; ask 5, the probe row of a fresh proc in `clone(NEWUSER\|NEWPID\|NEWNS)`, is T-3461 (PodUtils/podcrates#320) | open | T-3452, T-3453, T-3454, T-3455, T-3481, T-3461 |
 | PodUtils/podos#44 | COORD-016 of podos: the answer to COORD-182 (#327): `boot_requirements` comes as podos entry T-085; podos keeps the roles `kernel` and `package` and adds no `l2_kernel`, `l1_host_kernel` or `l1_host_modules` | open | T-4190, T-4191 |
@@ -378,8 +378,8 @@ podcrates does not read the row.
 | PodUtils/podssh#426 | COORD-187: podssh took `v0.92.0` at `05d53b8`; its steps are the entries 1241 to 1247 of podssh | open | none |
 | PodUtils/podssh#427 | COORD-188: the pure parser of `/proc/net/tcp` and `tcp6` (`pod_hostprobe::net::listen::parse`) in a build for each OS | open | T-4367 |
 | PodUtils/podvm#809 | COORD-325: ask 1, the line of a refused optional mount once; ask 2, a payload of uid 0 where `pivot_root` gives EPERM | open | T-3863, T-3864 |
-| PodUtils/podvm#810 | COORD-326: podvm takes `v0.91.0` at `61b597bc`; not taken yet: `pod_guest::warm::QemuVersion`, `Index::signed_as` | open (a take; no ask; recorded in COORD-178, #321) | T-3858 |
-| PodUtils/podvm#811 | COORD-327: ask 1, `podos-qemu` and `podos-qemu-system` at a release of podos with `host-loopback=off` of `-netdev user` (`podos-20261209-fdc1262`) | open | T-3975 |
+| PodUtils/podvm#810 | COORD-326: podvm takes `v0.91.0` at `61b597bc`; not taken yet: `pod_guest::warm::QemuVersion`, `Index::signed_as` | closed by podvm (2026-12-10); the entries stay | T-3858 |
+| PodUtils/podvm#811 | COORD-327: ask 1, `podos-qemu` and `podos-qemu-system` at a release of podos with `host-loopback=off` of `-netdev user` (`podos-20261209-fdc1262`) | closed by podvm (2026-12-10); the entries stay | T-3975 |
 | PodUtils/podvm#814 | COORD-328: ask 1, `boot_requirements` and `fits_host` of the manifest (podos carries no such field in `podos-20261209-20df62d`; blocked on podos), is T-4190; ask 2, the roles `l2_kernel`, `l1_host_kernel` and `l1_host_modules` (podos emits none of them; blocked on podos) is T-4191, the role `bench` that the reader refused is T-4192, and the unknown role as an error with its name is T-4193 | open | T-4190, T-4191, T-4192, T-4193 |
 | PodUtils/podvm#815 | COORD-329: a light writer of `/etc/hosts` and `/etc/hostname` for a tree (`net::write_hosts`, `net::write_hostname`) | open | T-4250 |
 | PodUtils/podssh#406 | COORD-170: ask 1, the listening TCP sockets in `pod-hostprobe` (T-3691); ask 2, `pod-e2e` records shaped by a `pod-shape` `Shaper` (T-3692); ask 3, the cover at `/` by default (T-3693) and a neutral hostname with aliases (T-3694, blocked on Q28); ask 4, `Figures` legs (T-3695) and a rank for each (host, target) (T-3696) | open (podssh closes it at its take) | T-3691, T-3692, T-3693, T-3694, T-3695, T-3696 |
@@ -501,11 +501,11 @@ podcrates does not read the row.
 | PodUtils/podvm#731 | COORD-286: a Syscall User Dispatch leg of pod-hostprobe, with kernel.syscall_user_dispatch | closed by podvm (2026-12-08) | T-2065 |
 | PodUtils/podvm#736 | COORD-289: pod-enter v0.87.0 mounts a new devpts over the /dev/pts of a caller in a user namespace | closed by podvm (2026-12-03) | T-1959 |
 | PodUtils/podvm#737 | COORD-290: pod-enter makes the mount points of its device binds in a volume of the caller at /dev | closed by podvm (2026-12-08) | T-1976 |
-| PodUtils/podvm#742 | COORD-295: podvm took podcrates v0.87.0 and v0.88.0: six asks taken, a repin of podos-kernels, and five new asks | open | T-2066, T-2270 to T-2274 |
+| PodUtils/podvm#742 | COORD-295: podvm took podcrates v0.87.0 and v0.88.0: six asks taken, a repin of podos-kernels, and five new asks | closed by podvm (2026-12-10); the entries stay | T-2066, T-2270 to T-2274 |
 | PodUtils/podvm#749 | COORD-302: two faults of the namespace rung with `Plan::qemu` (pod-enter, pod-hostprobe) | closed by podvm (2026-12-08) | T-2320, T-2321 |
-| PodUtils/podvm#751 | COORD-304: pod-oci: a scheme names a host; a schema 1 manifest is not a digest mismatch; pod-enter: drop the capability sets | open | T-2322 to T-2324 |
+| PodUtils/podvm#751 | COORD-304: pod-oci: a scheme names a host; a schema 1 manifest is not a digest mismatch; pod-enter: drop the capability sets | closed by podvm (2026-12-10); the entries stay | T-2322 to T-2324 |
 | PodUtils/podvm#752 | COORD-305: pod-release: a source of the bytes before the URLs, and one tool of several plain files | closed by podvm (2026-12-08) | T-2325, T-2326 |
-| PodUtils/podvm#753 | COORD-306: pod-guest ext4: Tree::walk writes a security.capability of the tree as v2 | open | T-2276 |
+| PodUtils/podvm#753 | COORD-306: pod-guest ext4: Tree::walk writes a security.capability of the tree as v2 | closed by podvm (2026-12-10); the entries stay | T-2276 |
 | PodUtils/podvm#754 | COORD-307: pod-enter: the subordinate range in its own user namespace, and the ids with no nested namespace | closed by podvm (2026-12-08) | T-2277, T-2278 |
 | PodUtils/podvm#755 | COORD-308: pod-guest: an RDP readiness check, and the TCG lines of a Windows guest in the plan | closed by podvm (2026-12-08) | T-2348, T-2349 |
 | PodUtils/podvm#760 | COORD-309: podvm took podcrates v0.89.0: the asks of PodUtils/podvm#683, PodUtils/podvm#684, PodUtils/podvm#737, PodUtils/podvm#742 (1, 4), PodUtils/podvm#751 (1, 2) and the repin of PodUtils/podvm#720 | closed by podvm (2026-12-08) | none |

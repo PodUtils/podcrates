@@ -106,6 +106,23 @@ tree_now() {
 tree=$(tree_now)
 # cargo must not change the lock files (--locked below); compare after the run.
 locks_before=$(cksum Cargo.lock fuzz/Cargo.lock 2> /dev/null)
+# The stale-target step removes only units that another checkout built. Units
+# of older lock files and of older trees stay, and a shared target grows with
+# each tree until the test build fails with ENOSPC (T-4395). Above the bound
+# (POD_CHECK_TARGET_MAX_GB, default 40) the debug profiles go: cargo builds
+# them again.
+tgt=${CARGO_TARGET_DIR:-target}
+max_gb=${POD_CHECK_TARGET_MAX_GB:-40}
+used_kb=$(du -sk "$tgt" 2> /dev/null | cut -f 1)
+case "$used_kb:$max_gb" in
+    *[!0-9:]* | :* | *:) ;;
+    *)
+        if [ "$used_kb" -gt $((max_gb * 1024 * 1024)) ]; then
+            echo "target: $tgt holds $((used_kb / 1024 / 1024)) GB, above $max_gb GB: removing its debug profiles"
+            rm -rf "$tgt/debug" "$tgt"/*/debug
+        fi
+        ;;
+esac
 python3 -I scripts/agent/stale_target.py > "$log/target.log" 2>&1; g=$?
 echo "target $g"; cat "$log/target.log"; [ "$g" -eq 0 ] || rc=1
 cargo fmt --all --check > "$log/fmt.log" 2>&1; f=$?

@@ -326,7 +326,7 @@
 319 issue closed
 320 issue closed
 321 issue closed
-322 issue open
+322 issue closed
 323 issue open
 324 issue open
 325 issue open
