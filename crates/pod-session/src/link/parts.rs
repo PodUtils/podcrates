@@ -61,7 +61,7 @@ impl Link {
             once: self.once,
             ends: self.ends,
             end_sent: self.end_sent,
-            app_failed: self.app_failed,
+            app_failed: self.app_failed.is_some(),
             peer_ended: self.peer_ended,
         }
     }
@@ -126,7 +126,7 @@ impl Link {
             once,
             ends,
             end_sent,
-            app_failed,
+            app_failed: app_failed.then(String::new),
             peer_ended,
             failed: None,
         })

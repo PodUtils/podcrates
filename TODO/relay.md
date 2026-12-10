@@ -17637,3 +17637,39 @@ cargo check --workspace --all-features --all-targets
 ## Done
 
 2026-12-09, call C2315. `pod_e2e::ends::Opening { peer, node }` and `ends::opening() -> Option<Opening>`; `serve_asked` runs the open inside `OPENING.scope(..)` around `GRANTED.scope(..)`. `peer` comes from the handshake only. Test: `the_open_of_a_target_reads_the_keys_of_its_session` in `crates/pod-e2e/tests/routes.rs`.
+
+# T-4391: `pod-session`: the far end's `CLOSE` after a failed read or write of its application carries the cause (PodUtils/podssh#435, COORD-190)
+
+**Source:** PodUtils/podssh#435 (COORD-190 of podssh; author COLLABORATOR).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A far end whose application failed to read (`pump/up.rs`) or to write (`End::LocalEnd` in `pump.rs`) sent `CLOSE` with an empty reason. A clean end sends the same `CLOSE`. A client cannot tell a reset of the target from its clean close.
+
+## Premise
+
+- Read: `Record::Close { reason }` has a reason field already (`record.rs`, up to `MAX_REASON` bytes), and `Event::Closed(reason)` and `End::Closed(reason)` carry it to the client. The frame is unchanged.
+- An older peer decodes the same frame and reads the reason as text: it shows it, or drops it. No version or feature name is needed.
+- The words of the relay road: `target read failed: <error>` and `write failed: <error>` (`pod-relay-serve`, `pod-ws::close`).
+
+## Approach
+
+1. `pod_session::cause`: `READ_FAILED`, `WRITE_FAILED`, `read_failed(&io::Error)`, `write_failed(&io::Error)` and `is_failure(&str)`.
+2. `Link::app_failed(reason)` keeps the first reason; the writer puts it in `CLOSE` (`Link::close_reason`). A failed write of the application sets it too.
+3. `End::far_failure()` gives the reason of a `CLOSE` that names a failure, and `None` for a clean end.
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features --test session_close_cause
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+```
+
+## Done
+
+2026-12-10, commit: see `git log --grep T-4391` (branch `w-closecause`). The `CLOSE` of a far end whose application's read failed says `target read failed: WORDS`; after a failed write it says `write failed: WORDS` (the words of `pod_core::text::io_words`, cut to `MAX_REASON`); a clean end has no reason. `End::far_failure()` maps a `CLOSE` with such a reason to a failure. The frame is the same, so an older peer reads the reason as text. A reason does not pass a handover (the flag does). Tests: `crates/pod-session/tests/session_close_cause.rs::a_target_whose_read_resets_gives_a_close_that_says_so`, `crates/pod-session/tests/session_close_cause.rs::a_target_whose_write_fails_gives_a_close_that_says_so`, `crates/pod-session/tests/session_close_cause.rs::a_clean_end_of_the_target_gives_a_close_with_no_reason`, and the unit tests of `cause.rs`. Plant `scripts/plants/session-close-reason-dropped.plant`.

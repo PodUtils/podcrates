@@ -202,10 +202,10 @@ fn bytes_of(record: &Record) -> Vec<u8> {
 }
 
 /// This side's `CLOSE`, after its last bytes: the session ends at this side
-/// once the peer answers it.
-async fn close<W: AsyncWrite + Unpin>(link: &mut W, outbox: &Outbox, watch: &Watch) -> Written {
+/// once the peer answers it. It says why when the application failed.
+async fn close<W: AsyncWrite + Unpin>(link: &mut W, outbox: &Outbox, watch: &Watch, state: &Mutex<Link>) -> Written {
     outbox.closed.store(true, Ordering::SeqCst);
-    let record = Record::Close { reason: String::new() };
+    let record = Record::Close { reason: lock(state).close_reason() };
     match put(link, &bytes_of(&record), outbox, watch).await {
         Ok(()) => Written::Closed,
         Err(e) => Written::Failed(e),
@@ -240,7 +240,7 @@ where
         let last = lock(&outbox.finish).take();
         if let Some(last) = last {
             let record = match last {
-                Finish::Close => Record::Close { reason: String::new() },
+                Finish::Close => Record::Close { reason: lock(state).close_reason() },
                 Finish::Retire => Record::Retire,
             };
             if last == Finish::Close {
@@ -259,7 +259,7 @@ where
             };
         }
         if ended && outbox.close_due.load(Ordering::SeqCst) {
-            return close(link, outbox, watch).await;
+            return close(link, outbox, watch, state).await;
         }
         let held = watch.hold.on();
         if let Some(record) = outbox.next(state, &watch.hold) {
@@ -292,7 +292,7 @@ where
                 // the session goes on for the peer's, else `CLOSE`.
                 None => {
                     let end = lock(state).end();
-                    let Some(end) = end else { return close(link, outbox, watch).await };
+                    let Some(end) = end else { return close(link, outbox, watch, state).await };
                     if let Err(e) = put(link, &bytes_of(&end), outbox, watch).await {
                         return Written::Failed(e);
                     }

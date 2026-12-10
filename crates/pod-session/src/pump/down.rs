@@ -18,6 +18,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::Notify;
 use tokio::time::Instant;
 
+use super::super::cause;
 use super::super::decode::Decoder;
 use super::super::hearing::Hearing;
 use super::super::link::{Event, Link};
@@ -63,8 +64,15 @@ async fn after_delivery<W: AsyncWrite + Unpin>(
 ) -> End {
     match deliver(app, undelivered, state).await {
         Ok(()) => end,
-        Err(_) => End::LocalEnd,
+        Err(e) => app_write_failed(state, &e),
     }
+}
+
+/// The end of a session whose application stopped taking bytes: the `CLOSE`
+/// says why.
+fn app_write_failed(state: &Mutex<Link>, e: &std::io::Error) -> End {
+    lock(state).app_failed(cause::write_failed(e));
+    End::LocalEnd
 }
 
 /// What happened while the reader waited.
@@ -193,13 +201,16 @@ where
                 undelivered.drain(..n);
                 waits.took(n, undelivered.len());
                 lock(state).holding(undelivered.len() as u64);
-                if undelivered.is_empty() && app.flush().await.is_err() {
-                    return End::LocalEnd;
+                if undelivered.is_empty()
+                    && let Err(e) = app.flush().await
+                {
+                    return app_write_failed(state, &e);
                 }
             }
             // An application that stopped reading has ended the session on
             // its side; its own end says why.
-            Next::Wrote(_) => return End::LocalEnd,
+            Next::Wrote(Err(e)) => return app_write_failed(state, &e),
+            Next::Wrote(Ok(_)) => return app_write_failed(state, &std::io::ErrorKind::WriteZero.into()),
             Next::AckDue => {
                 ack_at = None;
                 if lock(state).ack_pending() {

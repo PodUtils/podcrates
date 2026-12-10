@@ -154,6 +154,16 @@ impl End {
         }
     }
 
+    /// The failure that the far end's `CLOSE` names: its application's read
+    /// or write failed ([`crate::cause`]). `None` for each other end,
+    /// and for a clean `CLOSE`, which has no reason.
+    pub fn far_failure(&self) -> Option<&str> {
+        match self {
+            End::Closed(reason) if crate::cause::is_failure(reason) => Some(reason),
+            _ => None,
+        }
+    }
+
     /// A loss, in words: the client's line of a loss before its resume, and
     /// of the end of a session that ends with its link.
     pub fn loss(&self) -> String {

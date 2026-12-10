@@ -134,9 +134,9 @@ pub struct Link {
     ends: bool,
     /// Whether this side's `END` went out: its application ended its bytes.
     end_sent: bool,
-    /// Whether this side's application failed to read: its end is the whole
-    /// session's, with `CLOSE`, never `END`.
-    app_failed: bool,
+    /// The reason, when this side's application failed to read or write: its
+    /// end is the whole session's, with `CLOSE` and this reason, never `END`.
+    app_failed: Option<String>,
     /// Whether the peer's `END` came: none of its bytes follow it.
     peer_ended: bool,
     failed: Option<LinkError>,
@@ -161,7 +161,7 @@ impl Link {
             once: false,
             ends: false,
             end_sent: false,
-            app_failed: false,
+            app_failed: None,
             peer_ended: false,
             failed: None,
         }
@@ -220,18 +220,24 @@ impl Link {
         self.peer_ended
     }
 
-    /// This side's application failed to read: its end ends the whole
-    /// session with `CLOSE`, as an application that is gone takes nothing
-    /// more of the peer's.
-    pub fn app_failed(&mut self) {
-        self.app_failed = true;
+    /// This side's application failed to read or write, for `reason`
+    /// ([`crate::cause`]): its end ends the whole session with `CLOSE` that
+    /// carries the reason, as an application that is gone takes nothing
+    /// more of the peer's. The first reason stays.
+    pub fn app_failed(&mut self, reason: String) {
+        self.app_failed.get_or_insert(reason);
+    }
+
+    /// The reason of this side's `CLOSE`: empty for a clean end.
+    pub fn close_reason(&self) -> String {
+        self.app_failed.clone().unwrap_or_default()
     }
 
     /// Whether an end of this side's bytes ends the session with `CLOSE`: the
     /// sides do not both name `end.v1`, the peer's own `END` came, or the
     /// application failed to read.
     pub fn closes_at_end(&self) -> bool {
-        !self.ends || self.peer_ended || self.app_failed
+        !self.ends || self.peer_ended || self.app_failed.is_some()
     }
 
     /// The record that follows this side's last byte once its application

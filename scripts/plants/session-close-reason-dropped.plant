@@ -1,0 +1,7 @@
+# The CLOSE of a far end whose application failed carries no reason, as a
+# clean end does (T-4391).
+ENTRY=T-4391
+GROUP=session
+EXPECT='test a_target_whose_read_resets_gives_a_close_that_says_so \.\.\. FAILED'
+RUN='cargo test -p pod-session --all-features --test session_close_cause'
+LIMIT=1800

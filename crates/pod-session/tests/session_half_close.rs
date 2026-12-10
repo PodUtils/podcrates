@@ -99,7 +99,7 @@ fn a_link_says_its_end_until_the_peers_came_and_then_closes() {
     assert_eq!(link.end(), None, "the CLOSE now");
     assert_eq!(Link::new(0, 0).end(), None, "a peer that names no end.v1");
     let mut failed = ending();
-    failed.app_failed();
+    failed.app_failed("write failed: x".into());
     assert_eq!(failed.end(), None, "an application that is gone");
 }
 

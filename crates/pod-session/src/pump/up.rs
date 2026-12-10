@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::{Notify, mpsc};
 
+use super::super::cause;
 use super::super::link::Link;
 use super::stall::{UpWait, Waits};
 use super::{End, Watch, lock};
@@ -113,8 +114,8 @@ where
             }
             // No end of one direction: the application is gone, and the
             // session ends with `CLOSE`.
-            Err(_) => {
-                lock(state).app_failed();
+            Err(e) => {
+                lock(state).app_failed(cause::read_failed(&e));
                 return None;
             }
             Ok(n) => n,
