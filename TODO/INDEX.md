@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1642 entries: 218 open, 53 partial, 11 blocked, 1360 done.**
+**1642 entries: 214 open, 53 partial, 11 blocked, 1364 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 20 | 0 | 356 | 388 |
-| P2 | 99 | 20 | 7 | 733 | 859 |
+| P1 | 11 | 20 | 0 | 357 | 388 |
+| P2 | 96 | 20 | 7 | 736 | 859 |
 | P3 | 107 | 13 | 4 | 268 | 392 |
-| **All** | 218 | 53 | 11 | 1360 | 1642 |
+| **All** | 214 | 53 | 11 | 1364 | 1642 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1685,7 +1685,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4651](podvm.md) | P2 | M | M6 | feature | done | `pod-hostprobe`: the rung `Rung::Gvx` of the ladder, with its probe and its grade (PodUtils/podvm#829 ask 2) |
 | [T-4652](podvm.md) | P2 | L | M6 | feature | open | A shared driver of an external OCI runtime (`runsc` and `rungvx`): the bundle, the arguments, the network mode, the bind and its refusals (PodUtils/podvm#829 ask 3) |
 | [T-4653](podvm.md) | P3 | S | M6 | defect | open | `pod-hostprobe`: `isolation::of_ladder_rung` says `net` private for a rootless `runsc`, where a rootless `runsc` has the network of the host or none |
-| [T-4690](relay.md) | P2 | S | M2 | feature | open | `pod-tls`: the ECH cache of a `Context` takes a store after the context is made, so that the roads of `pod-ws` and `pod-proxy` keep the lists across runs (PodUtils/podssh#441 ask 1) |
-| [T-4691](relay.md) | P1 | M | M2 | defect | open | `pod-tls`, `pod-ws`, `pod-relay`: a refusal of strict ECH has a type (`StrictRefused`, `ConnectError::EchStrict`), is no TLS failure for the cleartext road, and its words are not searched (PodUtils/podssh#441 ask 2) |
-| [T-4692](relay.md) | P2 | M | M2 | defect | open | `pod-proxy`, `pod-relay`, `pod-core`: a proxy's page is kept apart from the reason and said as "a page of the proxy's"; one predicate `pod_core::text::markup` (PodUtils/podssh#441 ask 3) |
-| [T-4693](relay.md) | P2 | M | M2 | feature | open | `pod-tls`: `ech::open_over`: a sealed hello over a stream that the caller opened (PodUtils/podssh#441 ask 4) |
+| [T-4690](relay.md) | P2 | S | M2 | feature | done | `pod-tls`: the ECH cache of a `Context` takes a store after the context is made, so that the roads of `pod-ws` and `pod-proxy` keep the lists across runs (PodUtils/podssh#441 ask 1) |
+| [T-4691](relay.md) | P1 | M | M2 | defect | done | `pod-tls`, `pod-ws`, `pod-relay`: a refusal of strict ECH has a type (`StrictRefused`, `ConnectError::EchStrict`), is no TLS failure for the cleartext road, and its words are not searched (PodUtils/podssh#441 ask 2) |
+| [T-4692](relay.md) | P2 | M | M2 | defect | done | `pod-proxy`, `pod-relay`, `pod-core`: a proxy's page is kept apart from the reason and said as "a page of the proxy's"; one predicate `pod_core::text::markup` (PodUtils/podssh#441 ask 3) |
+| [T-4693](relay.md) | P2 | M | M2 | feature | done | `pod-tls`: `ech::open_over`: a sealed hello over a stream that the caller opened (PodUtils/podssh#441 ask 4) |

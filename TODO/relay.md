@@ -17783,7 +17783,7 @@ cargo test -p pod-relay --all-features --lib rank_list::tests
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17805,6 +17805,10 @@ From the issue: "`Context::new` builds its cache with `Ech::new()`, and there is
 cargo test -p pod-tls --all-features --lib -- ech::cache::store_tests::
 ```
 
+## Done
+
+2026-12-10, commit: `51fd7c7f` (branch `w-coord196`). `Cache::set_store(&self, Box<dyn Store>)` and `Ech::set_store(&self, Box<dyn Store>)` (the cache holds `RwLock<Option<Arc<dyn Store>>>`; `with_store` calls it; call C2492). Test: `ech::cache::store_tests::a_store_set_on_a_shared_state_keeps_and_forgets_a_list`. Result: `cargo test -p pod-tls --all-features`: passed.
+
 # T-4691: `pod-tls`, `pod-ws`, `pod-relay`: a refusal of strict ECH has a type (`StrictRefused`, `ConnectError::EchStrict`), is no TLS failure for the cleartext road, and its words are not searched (PodUtils/podssh#441 ask 2)
 
 **Source:** PodUtils/podssh#441 (COORD-196; author COLLABORATOR)
@@ -17812,7 +17816,7 @@ cargo test -p pod-tls --all-features --lib -- ech::cache::store_tests::
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17837,6 +17841,10 @@ cargo test -p pod-ws --all-features --lib -- way::tests::a_strict_ech_refusal_ha
 cargo test -p pod-relay --all-features --lib -- cleartext::tests::a_strict_ech_refusal
 ```
 
+## Done
+
+2026-12-10, commit: `51fd7c7f` (branch `w-coord196`). `pod_tls::StrictRefused` (`new`, `failure`, `of(&Failure)`) is the cause of the strict failure of the TCP road and of `open_over`; `pod_ws::ConnectError::EchStrict(StrictRefused)` (made by `way::connect_error`; `tls_failed` is false for it); `pod-relay`: `may_help` is false, `another_host_may_help` is true, `tls_cause` says its words with no search of text, `failures::reason` has its word (call C2490). Tests: `way::tests::a_strict_ech_refusal_has_its_own_variant` (pod-ws: a typed failure is `EchStrict` and no `Tls`), `cleartext::tests::a_strict_ech_refusal_is_no_cleartext_road_and_its_words_are_kept` (pod-relay: no host for the road, its words kept), and the typed cause in `strict_sends_no_plain_hello` (`crates/pod-tls/tests/ech_handshake.rs`). Result: `cargo test -p pod-core -p pod-tls -p pod-proxy -p pod-ws -p pod-relay --all-features`: 0 failed.
+
 # T-4692: `pod-proxy`, `pod-relay`, `pod-core`: a proxy's page is kept apart from the reason and said as "a page of the proxy's"; one predicate `pod_core::text::markup` (PodUtils/podssh#441 ask 3)
 
 **Source:** PodUtils/podssh#441 (COORD-196; author COLLABORATOR)
@@ -17844,7 +17852,7 @@ cargo test -p pod-relay --all-features --lib -- cleartext::tests::a_strict_ech_r
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17869,6 +17877,10 @@ cargo test -p pod-proxy --all-features --test egress
 cargo test -p pod-relay --all-features --lib -- cleartext::tests::a_page_of_a_proxy
 ```
 
+## Done
+
+2026-12-10, commit: `51fd7c7f` (branch `w-coord196`). `pod_core::text::{markup, PROXY_PAGE, body_said}` (`pod_ws::client::markup` re-exports `markup`); `DialError::ProxyRefused` has `body: Option<String>` and says a page as "a page of the proxy's"; `Response::body_words`; `TokenError::Failed`, `MintError::Refused` and the pair's refusal say it. The `ConnectError::Refused` of `pod-ws` and the 502 line already said no markup (T-4482) and now use the one predicate (call C2491). Tests: `crates/pod-proxy/tests/egress.rs::a_refusal_with_a_page_says_a_page_of_the_proxy_s` (fails on the whole line before the fix), `a_refusal_keeps_the_first_line_of_its_body` (reason and body apart), `text::tests::a_body_of_markup_is_said_as_a_page_of_the_proxy_s` (pod-core), `cleartext::tests::a_page_of_a_proxy_is_not_quoted_from_the_mint` (pod-relay). Two plants whose patch the change moved are made again (`sh scripts/plant-each.sh --apply`: 0 stale).
+
 # T-4693: `pod-tls`: `ech::open_over`: a sealed hello over a stream that the caller opened (PodUtils/podssh#441 ask 4)
 
 **Source:** PodUtils/podssh#441 (COORD-196; author COLLABORATOR)
@@ -17876,7 +17888,7 @@ cargo test -p pod-relay --all-features --lib -- cleartext::tests::a_page_of_a_pr
 **Milestone:** M2
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -17897,3 +17909,7 @@ From the issue: "pod-tls seals only where it dials (`ech::open` takes a target a
 ```sh
 cargo test -p pod-tls --all-features --test ech_handshake -- a_hello_over_a_given_stream
 ```
+
+## Done
+
+2026-12-10, commit: `51fd7c7f` (branch `w-coord196`). `ech::{open_over, open_over_with, OverRoute}` (`crates/pod-tls/src/ech/over.rs`; call C2492): plain with no byte before where ECH does not ask or the name has no list under `on`; a `StrictRefused` under `strict` with no list; else a sealed hello over the stream, whose failure ends the stream and keeps the retry configs or leaves the name alone. Test: `crates/pod-tls/tests/ech_handshake.rs::a_hello_over_a_given_stream_is_sealed_plain_or_refused_as_the_mode_says` (strict sends no byte, on goes plain, a kept list seals: the hello names the public name alone, then the next call goes plain). Result: `cargo test -p pod-tls --all-features --test ech_handshake`: 6 passed.
