@@ -21,30 +21,30 @@ repository.workspace = true
 # transport with a `path`, which this crate never writes and refuses.
 # `onion-service-client` and `onion-service-service` (PodUtils/podssh@T-578): onion
 # services, a node's and a client's, Rust alone (tor-hsclient, tor-hsservice,
-# and the keystore of tor-keymgr; read at 0.48.0). `restricted-discovery` and
+# and the keystore of tor-keymgr; read at 0.49.0). `restricted-discovery` and
 # `experimental-api`, which Arti marks experimental: a service that lists the
 # keys of its clients, and a client that puts its key in its keystore.
-arti-client = { version = ">=0.48, <0.49", default-features = false, features = [
+arti-client = { version = ">=0.49, <0.50", default-features = false, features = [
   "tokio", "rustls", "static-sqlite", "pt-client",
   "onion-service-client", "onion-service-service", "restricted-discovery", "experimental-api",
 ] }
 # The onion service's parts that arti-client does not re-export: the
 # requests of its clients, their streams, and the keys of restricted
 # discovery. The versions that arti-client builds.
-tor-hsservice = { version = ">=0.48, <0.49", default-features = false, features = ["restricted-discovery"] }
-tor-hscrypto = { version = ">=0.48, <0.49", default-features = false }
-tor-proto = { version = ">=0.48, <0.49", default-features = false, features = ["hs-service"] }
-tor-cell = { version = ">=0.48, <0.49", default-features = false }
-tor-llcrypto = { version = ">=0.48, <0.49", default-features = false }
+tor-hsservice = { version = ">=0.49, <0.50", default-features = false, features = ["restricted-discovery"] }
+tor-hscrypto = { version = ">=0.49, <0.50", default-features = false }
+tor-proto = { version = ">=0.49, <0.50", default-features = false, features = ["hs-service"] }
+tor-cell = { version = ">=0.49, <0.50", default-features = false }
+tor-llcrypto = { version = ">=0.49, <0.50", default-features = false }
 # The display of an onion address in full, which Arti redacts in its logs.
 safelog = { version = "0.10", default-features = false }
 # The runtime's parts: the TCP provider that dials through the way out, in the
 # version that arti-client builds.
-tor-rtcompat = { version = ">=0.48, <0.49", default-features = false, features = ["tokio", "rustls"] }
+tor-rtcompat = { version = ">=0.49, <0.50", default-features = false, features = ["tokio", "rustls"] }
 # The pattern of an address and a port that a first hop may have, and the
 # kind of Arti's errors: the versions that arti-client builds.
-tor-netdoc = { version = ">=0.48, <0.49", default-features = false }
-tor-error = { version = ">=0.48, <0.49", default-features = false }
+tor-netdoc = { version = ">=0.49, <0.50", default-features = false }
+tor-error = { version = ">=0.49, <0.50", default-features = false }
 async-trait = "0.1"
 futures = { version = "0.3", default-features = false, features = ["std"] }
 tokio = { workspace = true }
@@ -72,7 +72,7 @@ rustls = { workspace = true, features = ["ring"] }
 # against this crate's runtime in `tests/transports.rs`: the SOCKS5 handshake
 # and its encoding of a bridge's arguments are Arti's, not a copy of them.
 # The versions that arti-client builds.
-tor-chanmgr = { version = ">=0.48, <0.49", default-features = false, features = ["pt-client"] }
-tor-linkspec = { version = ">=0.48, <0.49", default-features = false, features = ["pt-client"] }
-tor-llcrypto = { version = ">=0.48, <0.49", default-features = false }
-tor-socksproto = { version = ">=0.48, <0.49", default-features = false }
+tor-chanmgr = { version = ">=0.49, <0.50", default-features = false, features = ["pt-client"] }
+tor-linkspec = { version = ">=0.49, <0.50", default-features = false, features = ["pt-client"] }
+tor-llcrypto = { version = ">=0.49, <0.50", default-features = false }
+tor-socksproto = { version = ">=0.49, <0.50", default-features = false }

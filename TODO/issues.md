@@ -316,7 +316,7 @@ kinds and the rules.
 | #328 | coord | COORD-183: podcrates v0.92.0 is out: the ssh road of podrelay, the nested lock and the proc modes of pod-enter, the handles of pod-services, the cleartext and h2 shape of pod-relay, QEMU podos-20261209-fdc1262, the podos-20261208-22f8048 kernels (to all) | open (the hand-off of `v0.92.0` at `7af2aed0`; it closes when each consumer names the tag, call C780) | T-3858 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
-#79 to #81, #232 to #235, #256, #264 to #271 and #289 to #293 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
+#79 to #81, #232 to #235, #256, #264 to #271, #289 to #293 and #329 to #333 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962, T-4390), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
 
 Each message of another repository that holds an ask of podcrates is a row of the table below. PodUtils/podforge#1 (the deferred git server) maps to T-217 to T-220.
 

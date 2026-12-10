@@ -227,7 +227,7 @@ impl Onion {
     pub async fn accept(&mut self) -> Option<TorStream> {
         while let Some(request) = self.streams.next().await {
             let port = match request.request() {
-                IncomingStreamRequest::Begin(begin) => Some(begin.port()),
+                IncomingStreamRequest::Begin(begin) => Some(u16::from(begin.port())),
                 _ => None,
             };
             if port != Some(self.port) {
