@@ -5022,6 +5022,8 @@ cargo run -p pod-relay-serve --features cli --bin podrelay -- conform iroh.relay
 The operator answers the COORD issue of T-3110, or a live run passes the
 four rows.
 
+The operator answers through PodUtils/podssh#410 (problem 9); the entry 1257 of podssh is blocked on the operator.
+
 # T-4399: The middleware `mw-lax-1` runs podssh 1.1.0-beta.3: its documents give the contract 2026-10-03-r2, no close codes of the forward road and of DERP, and the ssh relay's `/relays.json` at the iroh and ts names
 
 **Source:** T-3110 (the first live run: `live` run 48491715093, job 148963974551, 2026-12-10).
@@ -5084,6 +5086,8 @@ cargo run -p pod-relay-serve --features cli --bin podrelay -- conform mw-lax-1.s
 ## Start condition
 
 The operator redeploys the middleware (the COORD issue of T-3110).
+
+The operator answers through PodUtils/podssh#410 (problem 9); the entry 1257 of podssh is blocked on the operator.
 
 # T-3111: The test bed of the three relays: a stock `tailscaled` pair forced through region 900, an iroh 1.6 pair relay-only and a TCP target (GitHub #312)
 

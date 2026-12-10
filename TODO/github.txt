@@ -332,9 +332,11 @@
 325 issue open
 326 issue open
 327 issue open
-328 issue open
-329 pull open
-330 pull open
-331 pull open
-332 pull open
-333 pull open
+328 issue closed
+329 pull closed
+330 pull closed
+331 pull closed
+332 pull closed
+333 pull closed
+334 issue open
+335 issue open

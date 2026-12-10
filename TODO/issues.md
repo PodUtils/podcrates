@@ -313,7 +313,9 @@ kinds and the rules.
 | #325 | coord | COORD-180: the answers to COORD-170, COORD-171, COORD-172, COORD-175, COORD-177 and COORD-178; v0.92.0 comes next (to podssh) | open (amended at the tag `v0.92.0`) | T-3691, T-3854, T-3855, T-3856, T-3862, T-3980, T-3981, T-3982, T-3990, T-3991, T-3992, T-3993, T-3994 |
 | #326 | coord | COORD-181: pod-dns asks the system resolver before its cache; may a setting ask the fresh cache beside it (to podnet) | open | T-3980 |
 | #327 | coord | COORD-182: podos-artifact-1: `boot_requirements` and the roles of the PVM kernels (to podos) | open | T-4190, T-4191 |
-| #328 | coord | COORD-183: podcrates v0.92.0 is out: the ssh road of podrelay, the nested lock and the proc modes of pod-enter, the handles of pod-services, the cleartext and h2 shape of pod-relay, QEMU podos-20261209-fdc1262, the podos-20261208-22f8048 kernels (to all) | open (the hand-off of `v0.92.0` at `7af2aed0`; it closes when each consumer names the tag, call C780) | T-3858 |
+| #328 | coord | COORD-183: podcrates v0.92.0 is out: the ssh road of podrelay, the nested lock and the proc modes of pod-enter, the handles of pod-services, the cleartext and h2 shape of pod-relay, QEMU podos-20261209-fdc1262, the podos-20261208-22f8048 kernels (to all) | closed (replaced by #335, COORD-185) | T-3858 |
+| #334 | coord | COORD-184: the two faults of the deployments that `podrelay conform` found: the iroh Worker answers `500` for its documents and the mint, and `mw-lax-1` runs podssh 1.1.0-beta.3 (to podssh) | open (podssh answered in PodUtils/podssh#437; the operator holds both faults) | T-4398, T-4399 |
+| #335 | coord | COORD-185: podcrates v0.93.0 is out (to all) | open (the hand-off of `v0.93.0` at `08684365`; it closes when each consumer names the tag, call C780) | none |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271, #289 to #293 and #329 to #333 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962, T-4390), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
@@ -375,7 +377,7 @@ podcrates does not read the row.
 | PodUtils/podvm#789 | COORD-316: ask 3, `Tool::dir_in`; ask 4, the pin of native arm64 in `podos-kernels` (answered: `podos-kernels` at `podos-20261208-22f8048` pins `native-arm64-Image`, its config and its `artifact.json`, T-3003) | closed by podvm (2026-12-10) | T-3859, T-3003 |
 | PodUtils/podssh#413 | COORD-175: podssh took `v0.91.0`; finding 1, the notes leave out `Settings::session_budget` and `Origin::Lease` and the check sees no new variant; finding 2, `pod_tls::server` refuses the P-384 key of rcgen | closed by podssh at its take of `v0.92.0` at `05d53b8` (answered by COORD-180, #325); the entry stays | T-3860, T-3861, T-3862 |
 | PodUtils/podssh#424 | COORD-185: `pod_e2e::ends::opening()`, the keys of the session whose target a node opens, for a login by the net policy | open | T-4255 |
-| PodUtils/podssh#426 | COORD-187: podssh took `v0.92.0` at `05d53b8`; its steps are the entries 1241 to 1247 of podssh | open | none |
+| PodUtils/podssh#426 | COORD-187: podssh took `v0.92.0` at `05d53b8`; its steps are the entries 1241 to 1247 of podssh | open (answered by COORD-185, #335; podssh closes it) | none |
 | PodUtils/podssh#427 | COORD-188: the pure parser of `/proc/net/tcp` and `tcp6` (`pod_hostprobe::net::listen::parse`) in a build for each OS | open | T-4367 |
 | PodUtils/podvm#809 | COORD-325: ask 1, the line of a refused optional mount once; ask 2, a payload of uid 0 where `pivot_root` gives EPERM | open | T-3863, T-3864 |
 | PodUtils/podvm#810 | COORD-326: podvm takes `v0.91.0` at `61b597bc`; not taken yet: `pod_guest::warm::QemuVersion`, `Index::signed_as` | closed by podvm (2026-12-10); the entries stay | T-3858 |
@@ -516,10 +518,11 @@ podcrates does not read the row.
 | PodUtils/static-pkgs#8 | COORD-007: static-pkgs takes podcrates v0.88.0: release-index.json and pod-release verify | closed by static-pkgs (2026-12-08) | none |
 | PodUtils/static-pkgs#30 | COORD-009: PodUtils/podcrates#288 is done for static-pkgs; podcrates can close it | closed by static-pkgs (2026-12-09) | T-1391 |
 | PodUtils/static-pkgs#32 | COORD-011: the current zig, cargo-zigbuild and cargo-deny are in static-pkgs; move the pins or name the old version | open | T-3150, T-3151 |
-| PodUtils/podvm#817 | COORD-330: podvm measured its binary: `layers_newest_first` twice, and two dalek stacks | open | T-4356, T-779, T-4357 |
+| PodUtils/podvm#817 | COORD-330: podvm measured its binary: `layers_newest_first` twice, and two dalek stacks | open (answered by COORD-185, #335; podvm closes it) | T-4356, T-779, T-4357 |
 | PodUtils/podvm#818 | COORD-331: podvm takes `v0.92.0`; not taken yet: `binds_host_proc` (T-4369) and the 21 firmware members of `podos-qemu` (PodUtils/podvm#748 ask 3, done in T-3067) | open (a take) | T-4369, T-3067 |
 | PodUtils/podvm#819 | COORD-332: a reader of the memory that a host leaves (`pod_hostprobe::memory`) | open | T-4368 |
 | PodUtils/podvm#823 | COORD-333: the outcome of the `/proc` step before the banner (the rest of PodUtils/podvm#806 ask 1): ask 1, `proc_outcome_of` and `Plan::proc_required`, is T-4393; ask 3, the export of `binds_host_proc`, is T-4369 | open | T-4393, T-4369 |
 | PodUtils/podssh#428 | COORD-189: `pod_identity::net`: asks 1 to 4 (the caller's words, the owner's side, a certificate's signature, a node's policy); ask 5 is not an ask | open | T-4370 |
 | PodUtils/podssh#435 | COORD-190: the far end's `CLOSE` after a failed read or write of its application carries `target read failed: WORDS` or `write failed: WORDS` | open | T-4391 |
 | PodUtils/podssh#436 | COORD-191: keep the road of each link of the layer (`Opened::road()` words), and name the road of the later links that `carry` and `carry_or_road` open | open | T-4392 |
+| PodUtils/podssh#437 | COORD-192: the answer to COORD-184: the two faults of the deployments are the operator's, in podssh's meta issue PodUtils/podssh#410 (problem 9, question 3); the entry 1257 of podssh is blocked on the operator | open | T-4398, T-4399 |

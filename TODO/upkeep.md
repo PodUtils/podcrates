@@ -11061,7 +11061,7 @@ The run is green. `cargo package -p pod-iroh --allow-dirty --no-verify` alone do
 
 ## Done
 
-2026-12-09, commit: the one that sets this entry done. Option 3 of the Approach. `publish = false` is set in `crates/pod-iroh/Cargo.toml` and `crates/pod-relay-serve/Cargo.toml`, with a comment (the fork). These two are the whole closure of `pod-iroh` over the normal, build and dev dependencies of the workspace; `examples/static-probe` has `publish = false` already, and no crate that stays publishable depends on either one. `docs/design.md`, section 10, has the rule for a crate that needs a patch of `vendor/`. `publish.yml` needs no change: `cargo publish --workspace` skips a crate with `publish = false`, and the dry run stays strict. Local result: `cargo publish -p pod-iroh --dry-run` refuses the crate; `cargo publish --workspace --dry-run --locked --no-verify` packs 68 crates, with neither of the two; `scripts/check-publish-order.py` (new rule: a packed crate over a crate with `publish = false` is a fault; self-test and run) passes, and so do `check-workflows.py` and `check-history.py`. The proof is the next dry run of `publish.yml` with the verify build, which the lead dispatches.
+2026-12-09, commit: the one that sets this entry done. Option 3 of the Approach. `publish = false` is set in `crates/pod-iroh/Cargo.toml` and `crates/pod-relay-serve/Cargo.toml`, with a comment (the fork). These two are the whole closure of `pod-iroh` over the normal, build and dev dependencies of the workspace; `examples/static-probe` has `publish = false` already, and no crate that stays publishable depends on either one. `docs/design.md`, section 10, has the rule for a crate that needs a patch of `vendor/`. `publish.yml` needs no change: `cargo publish --workspace` skips a crate with `publish = false`, and the dry run stays strict. Local result: `cargo publish -p pod-iroh --dry-run` refuses the crate; `cargo publish --workspace --dry-run --locked --no-verify` packs 68 crates, with neither of the two; `scripts/check-publish-order.py` (new rule: a packed crate over a crate with `publish = false` is a fault; self-test and run) passes, and so do `check-workflows.py` and `check-history.py`. The proof is the next dry run of `publish.yml` with the verify build, which the lead dispatches. The dry run of `publish.yml` on `v0.93.0`, run 48491894330, passed: it is the first pass since `v0.91.0`.
 
 # T-4280: `upstream.yml` job 148550225130 is red: two pinned files of `pod-relay-serve` moved in podssh after `3d268a64`
 
@@ -11190,7 +11190,7 @@ that holds this entry.
 **Milestone:** M5
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11213,6 +11213,10 @@ python3 -I scripts/check-api-fields.py v0.92.0
 sh scripts/plant-each.sh --apply
 cargo todo check
 ```
+
+## Done
+
+2026-12-10, call C2421. The tag `v0.93.0` is at `086843651c287c8fa4301fa841af12ed305f2e7c` (annotated tag). The notes are `docs/releases/v0.93.0.md`. The dry run 48489089034 and the dispatch run 48490787206 of `release.yml` passed; the dispatch made the tag. The release run on the tag, 48491341938, passed: the signed `SHA256SUMS`, 20 assets and the images of `ghcr.io/podutils`, each with its digest in the release body. The dry run of `publish.yml` on the tag, run 48491894330, passed (T-4350). Before the tag, `ci` failed at `f3f6164e` (T-4380) and `deny` at `235510c3` (T-4381). The hand-off is COORD-185 (GitHub #335); it replaces COORD-183 (#328, closed), and it answers PodUtils/podssh#426 (T-3994 is in `v0.92.0`; T-3992 is in `v0.93.0`) and PodUtils/podvm#817 (T-4356, T-779). The Dependabot pull requests #329 to #333 are closed (T-4390 on `main`).
 
 # T-4390: Dependabot updates: the minor and patch group, and arti 0.48 to 0.49
 

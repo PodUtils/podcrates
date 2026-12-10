@@ -1,17 +1,15 @@
 # Progress
 
-`TODO/INDEX.md` holds 1612 entries: 215 open, 50 partial, 11 blocked, 1336 done.
+`TODO/INDEX.md` holds 1612 entries: 214 open, 50 partial, 11 blocked, 1337 done.
 
 ## State
 
-- Last release: `v0.92.0` at `7af2aed0` (`docs/releases/v0.92.0.md`): the
+- Last release: `v0.93.0` at `08684365` (`docs/releases/v0.93.0.md`): the
   GitHub release, the signed `SHA256SUMS`, 20 assets and the images of
-  `ghcr.io/podutils` (release run 48394424699). Its hand-off is COORD-183
-  (#328); it replaces COORD-178 (#321, closed). The hand-off of the test
-  machines is COORD-161 (#287). The dry run of `publish.yml` on the tag was
-  red, as for `v0.91.0`: the package of `pod-iroh` uses `QuicAdmit` of the
-  fork `vendor/iroh-relay`. T-4350 sets `publish = false` on `pod-iroh` and
-  `pod-relay-serve`; the next dry run is its proof.
+  `ghcr.io/podutils` (release run 48491341938). Its hand-off is COORD-185
+  (#335); it replaces COORD-183 (#328, closed). The hand-off of the test
+  machines is COORD-161 (#287). The dry run of `publish.yml` on the tag
+  passes (run 48491894330): T-4350 is proven.
 - The runs of GitHub Actions start on a push and on a schedule, and the
   dispatch probe passes (T-2411 done): dispatch each workflow directly.
 - Red runs, each with its entry: the scheduled `record-issues.yml` is red
@@ -91,8 +89,7 @@ each other entry. It follows the owner's rulings "Priority" (the rest of
 M8 waits), "podrunner online" and "Sessions online", "The move of podssh"
 and "Discipline".
 
-First the dry run of `publish.yml` on `main`: it must be green. Then T-4359, the release `v0.93.0` (the next tag, after round5; the same steps of `docs/maintenance.md`,
-"A release"). The `wip/` branches that are left
+The `wip/` branches that are left
 (`docs/HANDOFF.md`: `wip/lead`
 and `wip/w-ren`) are later work: each merges with
 its entry, in the place of that entry. Then the red runs of the State:

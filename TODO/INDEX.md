@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1612 entries: 215 open, 50 partial, 11 blocked, 1336 done.**
+**1612 entries: 214 open, 50 partial, 11 blocked, 1337 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 13 | 19 | 0 | 349 | 381 |
+| P1 | 12 | 19 | 0 | 350 | 381 |
 | P2 | 97 | 18 | 7 | 718 | 840 |
 | P3 | 105 | 13 | 4 | 266 | 388 |
-| **All** | 215 | 50 | 11 | 1336 | 1612 |
+| **All** | 214 | 50 | 11 | 1337 | 1612 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1641,7 +1641,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4356](podvm.md) | P3 | S | M6 | chore | done | `pod-extract`: `flatten` keeps one body for each writer and each closure (PodUtils/podvm#817) |
 | [T-4357](podvm.md) | P3 | S | M6 | chore | blocked | `crypto_box` and `spake2` keep `curve25519-dalek` 4 in the lock file |
 | [T-4358](upkeep.md) | P1 | S | M5 | chore | done | `deny` fails: the lock file holds `ecdsa` 0.17.0, a yanked release |
-| [T-4359](upkeep.md) | P1 | M | M5 | release | open | The release `v0.93.0`: the asks of podssh, podvm and podnet that are done on `main` go into a tag |
+| [T-4359](upkeep.md) | P1 | M | M5 | release | done | The release `v0.93.0`: the asks of podssh, podvm and podnet that are done on `main` go into a tag |
 | [T-4365](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the two tests of `tests/hostname.rs` race on `ETXTBSY` |
 | [T-4366](transport.md) | P1 | S | M2 | defect | done | `pod-netstack`: the guard of the host passes an IPv4 fragment with IP options, DHCP to the IPv6 gateway and the addresses that the host gets later |
 | [T-4367](fleet.md) | P2 | S | M2 | feature | done | `pod-hostprobe`: the pure parser of `/proc/net/tcp` builds on each OS (PodUtils/podssh#427) |
