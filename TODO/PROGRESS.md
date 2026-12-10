@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1609 entries: 213 open, 51 partial, 11 blocked, 1334 done.
+`TODO/INDEX.md` holds 1612 entries: 215 open, 50 partial, 11 blocked, 1336 done.
 
 ## State
 
@@ -98,8 +98,8 @@ and `wip/w-ren`) are later work: each merges with
 its entry, in the place of that entry. Then the red runs of the State:
 T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the plan of the ruling "Relays" (GitHub #312, call C1687): T-3114
 (the hand-over issues, partial), then T-036 (its phases T-3367, T-3368, T-3369, T-3370) with T-3106
-(and T-2048, T-2049, T-3016, T-3018), T-3110 (partial: the first live run),
-T-3111, T-3113, T-3112. Beside it: the rest of the daemon:
+(and T-2048, T-2049, T-3016, T-3018), T-4398 and T-4399 (the faults of the deployments that the first live run of
+`podrelay conform` found; they wait for the operator), T-3111, T-3113, T-3112. Beside it: the rest of the daemon:
 T-3348; the documents: T-3355, T-3356; then
 T-3014, T-3151. Then the sibling asks of the triage of 2026-12-09: T-3854, T-3980 (`pod-dns`,
 PodUtils/podssh#415; it asks podnet first by a COORD issue).

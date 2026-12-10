@@ -4787,7 +4787,7 @@ and `serve/qad.rs` (its QAD then gets a bound of each source).
 **Milestone:** M4
 **Priority:** P1
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -4854,6 +4854,236 @@ The row of a token with no `--target` reads the order of the middleware
 rows `wrong token refused` and `wrong scope refused`, and that finding
 then becomes an entry. The close codes on the wire (a target that closes)
 wait for the test bed of T-3111.
+
+2026-12-10, the first live run: `live` run 48491715093 (job 148963974551,
+the step "podrelay conform against the deployments and middlewares of the
+three relays", at `13357bf1`): 139 pass, 21 fail, 4 not seen. Each row of
+the tokens passed: `wrong token refused` and `wrong scope refused` on each
+host of the ssh and iroh relays (the Workers refuse a token before the
+`426`), and `token opens a session` for each of the 64 ordered pairs of the
+ssh relay and the 2 pairs of the iroh relay, a Worker and the middleware
+both ways (the first job of GitHub #312). `iroh exchange` passed on the
+Worker and the middleware, QUIC address discovery and STUN on the
+middleware. The 21 failures:
+
+| Rows | Class | Action |
+| --- | --- | --- |
+| `contract version` of the 7 hosts of the ssh Worker (the version is in headings, not in bold) | harness | T-4397 (done) |
+| `close codes` of `tcp.ts` (the Worker gives a list, not a table) | harness | T-4397 (done) |
+| `DERP exchange` of `tcp.ts` and `mw-lax-1.ts` (`1008 not authorized`: the relay admits known keys alone) | harness | T-4397 (done): the run admits its keys at `POST /v1/admit` |
+| `llms.txt`, `contract version`, `relays.json` and `mint` of `iroh.relay.ajam.dev` (`500`) | deployment | T-4398 |
+| `contract version` of the three names of `mw-lax-1`, `close codes` of `mw-lax-1.ssh` and `mw-lax-1.ts`, `relays.json` of `mw-lax-1.iroh` and `mw-lax-1.ts` (podssh 1.1.0-beta.3, contract 2026-10-03-r2) | deployment | T-4399 |
+
+Commit `13cb04ab`. The harness side is complete. The next live run proves
+the admission of T-4397 against the deployments; T-4398 and T-4399 wait for the operator
+(one COORD issue to podssh, which the lead posts).
+
+# T-4397: `podrelay conform`: the rows of the version, the close codes and the DERP exchange read the deployments as the contract gives them
+
+**Source:** T-3110 (the first live run: `live` run 48491715093, job 148963974551, 2026-12-10).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The first run of `podrelay conform` against the deployments failed rows
+where the deployments obey the contract:
+
+- `contract version`: the row wanted the version in bold
+  (`**2026-12-08-r8**`), the form of the generated document. The ssh
+  Worker names its version in headings ("## Forward close codes (version
+  2026-12-08-r8)"), so the row failed on each of its seven hosts.
+- `close codes`: the row wanted a table row (`| 1008 | not authorized |`).
+  The ts Worker gives its closes as a list ("Close codes: `1008` not
+  authorized / bad client info / duplicate login / mesh not supported;
+  `1009` frame too large; `1003` binary frames only."), so the row failed
+  with "6 close code(s) ... the first: 1008 not authorized".
+- `DERP exchange`: the row logged in two new keys. The ts relay admits
+  known keys alone (fail-closed) and closes another login with `1008 not
+  authorized`; its contract gives a self-service admission at the origin
+  (`POST /v1/admit`, `nodekey:<64 hex>`, a `ttl` of 120 s to 72 h), which
+  the Worker takes at once in one isolate and within about a minute in
+  the others, and a middleware within about 2 minutes. The row failed on
+  the Worker and on the middleware.
+- The words of a `5xx` gave the status alone, so the operator cannot find
+  the request in the logs of a Worker.
+
+## Premise
+
+- Read: the log of job 148963974551 (139 pass, 21 fail, 4 not seen).
+- Read (2026-12-10, GET through the proxy of the session):
+  `/llms-full.txt` of `tcp.ssh`, `tcp.ts`, `iroh` and the three names of
+  `mw-lax-1` under `relay.ajam.dev`. The ssh Worker names
+  `2026-12-08-r8` in two headings and in no bold text; the ts Worker gives
+  "Version **2026-12-08-r8**" and the list of closes above, and the section
+  "Admission: self-service" (the request, the answer `200`, the reach, the
+  fail-closed refusal).
+- Not measured: a run of the harness against the deployments from this
+  host (a run mints tokens and logs in; the live step of `live.yml` does
+  it).
+
+## Approach
+
+1. `conform::doc`: a version is a whole word (`YYYY-MM-DD-rN`) anywhere in
+   the document; a failure names the versions that the document gives. A
+   close is a row of a table or an item of a list after a code in
+   backticks.
+2. `conform::derp`: at the start of the run, two keys for each place of
+   admission (the origin of the deployment of the facts, else the host)
+   are admitted with `POST /v1/admit?ttl=900`. A login that the host
+   refuses with `not authorized` tries again each 5 s until 150 s after
+   the admission. A place with no admission road (`404`, `405`) makes the
+   row optional and not seen; a failed admission fails the row with its
+   words.
+3. `web::answered`: the words of an answer that a case did not want add
+   the first line of the body (the value of a `token` key left out) and
+   the `cf-ray`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features conform
+```
+
+## Done
+
+2026-12-10, commit `13cb04ab`. `conform::doc` (the tests
+`a_version_is_a_whole_word_in_a_heading_or_in_bold`,
+`a_close_is_a_row_of_a_table_or_an_item_of_a_list`,
+`the_document_of_the_model_has_the_version_and_each_close`),
+`conform::derp` (`a_host_of_the_facts_admits_at_its_origin_another_at_itself`,
+`the_life_of_an_admission_is_in_the_bounds_of_the_contract`), and
+`web::answered` (`an_answer_that_a_case_did_not_want_says_its_body_and_its_ray`).
+`tests/conform.rs`: `a_closed_derp_with_no_admission_road_is_not_seen` (the
+daemon with an empty list of keys). The two document checks against the
+documents read on 2026-12-10: each Worker passes the version and the
+close codes; each name of `mw-lax-1` fails them (T-4399).
+`cargo test -p pod-relay-serve --all-features conform`: 9 unit tests and
+3 tests of `tests/conform.rs` pass. Plants: `relay-serve-conform-closes-any`
+(its patch moves to `conform/doc.rs`) and `relay-serve-conform-derp-refused`.
+The manual of `podrelay conform` (and `man/`) says that the run admits its
+two DERP keys at the origin of the ts relay for 15 minutes.
+
+# T-4398: The iroh Worker `iroh.relay.ajam.dev` answers `500` to `/llms.txt`, `/llms-full.txt`, `/relays.json` and `POST /v1/mint`
+
+**Source:** T-3110 (the first live run: `live` run 48491715093, job 148963974551, 2026-12-10).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+In the live run, the iroh Worker failed four rows:
+
+```text
+fail     iroh iroh.relay.ajam.dev llms.txt: GET /llms.txt answered 500
+fail     iroh iroh.relay.ajam.dev contract version: GET /llms-full.txt answered 500
+fail     iroh iroh.relay.ajam.dev relays.json: GET /relays.json answered 500
+fail     iroh iroh.relay.ajam.dev mint (optional): POST /v1/mint answered 500
+```
+
+In the same run, its `/health` passed, a token of `mw-lax-1.iroh` opened
+an iroh session on it, and its `iroh exchange` passed. So the relay road
+and the secret of the tokens work; the documents and the mint fail.
+
+## Premise
+
+- Read: the log of job 148963974551 (07:06 to 07:08 UTC, a runner of
+  GitHub).
+- Measured (2026-12-10, about 07:15 UTC, GET through the proxy of this session,
+  with the `User-Agent` of the harness and with none): `/llms.txt`,
+  `/llms-full.txt` and `/relays.json` answer `200`; `/relays.json` gives
+  `"version": "2026-12-08-r6"`. The fault did not show from this host.
+- Not measured: `POST /v1/mint` from this host (no token is minted outside
+  `live.yml`); the colo of the runner; the logs of the Worker.
+
+## Approach
+
+1. The next live run gives the first line of the body and the `cf-ray` of
+   each `500` (T-4397).
+2. The operator reads the logs of the Worker for those rays (the deploy
+   of the Worker repository `iroh.relay.ajam.dev`), fixes the fault there,
+   and answers the COORD issue of T-3110.
+3. A live run that passes the four rows closes the entry.
+
+## Prove
+
+```sh
+cargo run -p pod-relay-serve --features cli --bin podrelay -- conform iroh.relay.ajam.dev
+```
+
+## Start condition
+
+The operator answers the COORD issue of T-3110, or a live run passes the
+four rows.
+
+# T-4399: The middleware `mw-lax-1` runs podssh 1.1.0-beta.3: its documents give the contract 2026-10-03-r2, no close codes of the forward road and of DERP, and the ssh relay's `/relays.json` at the iroh and ts names
+
+**Source:** T-3110 (the first live run: `live` run 48491715093, job 148963974551, 2026-12-10).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The rows of the documents failed on each name of the middleware `mw-lax-1`:
+
+```text
+fail     iroh mw-lax-1.iroh.relay.ajam.dev contract version: /llms-full.txt does not name the contract version 2026-12-08-r6 of this build
+fail     iroh mw-lax-1.iroh.relay.ajam.dev relays.json: /relays.json names the service "tcp-ssh-relay", not iroh-relay
+fail     ssh  mw-lax-1.ssh.relay.ajam.dev contract version: /llms-full.txt does not name the contract version 2026-12-08-r8 of this build
+fail     ssh  mw-lax-1.ssh.relay.ajam.dev close codes: 18 close code(s) of the contract are not in the document, the first: 1000 target closed
+fail     ts   mw-lax-1.ts.relay.ajam.dev contract version: /llms-full.txt does not name the contract version 2026-12-08-r8 of this build
+fail     ts   mw-lax-1.ts.relay.ajam.dev close codes: 6 close code(s) of the contract are not in the document, the first: 1008 not authorized
+fail     ts   mw-lax-1.ts.relay.ajam.dev relays.json: /relays.json names the service "tcp-ssh-relay", not tailscale-relay
+```
+
+The cause is the build of the middleware, not the harness: its `/health`
+gives `"contract":"2026-10-03-r2"` and `"version":"podssh 1.1.0-beta.3"`,
+and its `/llms-full.txt` says "a `podssh relay serve` role (podssh
+1.1.0-beta.3), serving the contract of version 2026-10-03-r2". The facts
+pin 2026-12-08-r8 (ssh, ts) and 2026-12-08-r6 (iroh) for each deployment
+(`relay-facts.json`, `pin.version`), and the Workers give these versions.
+
+## Premise
+
+- Read (2026-12-10, GET through the proxy of this session): `/health`,
+  `/llms-full.txt` and `/relays.json` of the three names of `mw-lax-1`.
+  `/relays.json` gives `"service": "tcp-ssh-relay"` and `"version":
+  "podssh 1.1.0-beta.3"` at each of the three names. The ssh document has
+  only the table "Reverse close codes (version 2026-10-03-r2)"; the ts
+  document has no close code.
+- Read: `pod-relay-serve` at v0.93.0 serves `/relays.json` of the ts and
+  iroh relays at their names (T-3466, commit `d81c23b7`) and the generated
+  documents with the version and each close (the test
+  `the_document_of_the_model_has_the_version_and_each_close`).
+- With the checks of T-4397, each name of `mw-lax-1` still fails the
+  version, and the ssh and ts names fail the close codes.
+
+## Approach
+
+1. The operator runs the middleware on a build of `pod-relay-serve` of
+   podcrates v0.93.0 or later: the daemon `podrelay` of the release
+   (T-3348), or a podssh that took `pod-relay-serve` (T-3114).
+2. The next live run passes the rows `contract version`, `close codes`
+   and `relays.json` of the three names of `mw-lax-1`.
+
+## Prove
+
+```sh
+cargo run -p pod-relay-serve --features cli --bin podrelay -- conform mw-lax-1.ssh.relay.ajam.dev mw-lax-1.ts.relay.ajam.dev mw-lax-1.iroh.relay.ajam.dev
+```
+
+## Start condition
+
+The operator redeploys the middleware (the COORD issue of T-3110).
 
 # T-3111: The test bed of the three relays: a stock `tailscaled` pair forced through region 900, an iroh 1.6 pair relay-only and a TCP target (GitHub #312)
 

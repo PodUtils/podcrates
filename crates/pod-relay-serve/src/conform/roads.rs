@@ -1,11 +1,10 @@
 //! The cases of the roads: a token taken or refused by the forward road and
 //! the iroh road, a whole session of the forward road, a DERP exchange
-//! between two keys (the client of `pod-derp`), an exchange of datagrams of
-//! iroh (iroh-relay's own client), STUN (the codec of `pod-turn`) and QUIC
-//! address discovery (iroh-relay's own client).
+//! (`derp`), an exchange of datagrams of iroh (iroh-relay's own client),
+//! STUN (the codec of `pod-turn`) and QUIC address discovery (iroh-relay's
+//! own client).
 
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::sync::Arc;
 use std::time::Duration;
 
 use iroh::{EndpointId, RelayUrl, SecretKey};
@@ -17,8 +16,8 @@ use pod_relay_core::contract::{iroh as iroh_contract, ssh, ts};
 use pod_relay_core::docs::Kind;
 use pod_relay_core::middleware::Relay;
 use pod_turn::stun;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use super::derp::Admitted;
 use super::web::Web;
 use super::{Host, Row, Verdict, row};
 
@@ -145,10 +144,10 @@ async fn iroh_client(web: &Web, host: &Host, secret: SecretKey, token: &str) -> 
 }
 
 /// The rows of the exchange of the relay of `host`: none for the ssh relay.
-pub async fn exchange(web: &Web, host: &Host, token: Option<&str>) -> Vec<Row> {
+pub async fn exchange(web: &Web, host: &Host, token: Option<&str>, admitted: &[Admitted]) -> Vec<Row> {
     match host.relay {
         Relay::Ssh => Vec::new(),
-        Relay::Ts => vec![row(host, "DERP exchange", true, verdict(derp(web, host).await))],
+        Relay::Ts => vec![super::derp::exchange(web, host, admitted).await],
         Relay::Iroh => vec![match token {
             Some(token) => row(host, "iroh exchange", true, verdict(datagrams(web, host, token).await)),
             None => {
@@ -163,53 +162,6 @@ fn verdict(result: Result<(), String>) -> Verdict {
         Ok(()) => Verdict::Pass,
         Err(why) => Verdict::Fail(why),
     }
-}
-
-/// A DERP connection of a new key to `host`; `serves` takes links.
-async fn derp_conn(web: &Web, host: &Host, serves: bool) -> Result<(pod_derp::Conn, pod_derp::Key), String> {
-    let secret = pod_derp::Secret::random(&mut OsEntropy).map_err(|e| format!("{e:?}"))?;
-    let key = secret.public();
-    let (tls, _) = web
-        .way
-        .open_tls(&host.name, host.port, &host.name, &web.options.trust, web.options.limit, &[])
-        .await
-        .map_err(|e| e.to_string())?;
-    let setup = pod_derp::conn::Setup {
-        secret: Arc::new(secret),
-        serves,
-        events: Arc::new(pod_core::NoEvents),
-        names: pod_derp::Names::default(),
-    };
-    let server = pod_derp::Server::new(&host.name, host.port)?;
-    let started = pod_derp::Conn::start(server, Box::new(tls), setup);
-    let conn = tokio::time::timeout(web.options.limit, started)
-        .await
-        .map_err(|_| "the DERP login did not end in time".to_string())?
-        .map_err(|e| format!("the DERP login failed: {}", e.chain()))?;
-    Ok((conn, key))
-}
-
-/// Two keys log in to DERP at `host`, and a link carries bytes between them.
-async fn derp(web: &Web, host: &Host) -> Result<(), String> {
-    const SAID: &[u8] = b"podrelay conform";
-    let (node, node_key) = derp_conn(web, host, true).await?;
-    let (client, _) = derp_conn(web, host, false).await?;
-    let limit = web.options.limit;
-    let carried = async {
-        let mut link = client.open_link(node_key, &mut OsEntropy).map_err(|e| e.chain())?;
-        let accepting = async { node.accept().await.ok_or_else(|| "the node took no link".to_string()) };
-        let (far, opened) = tokio::join!(accepting, link.opened());
-        let mut far = far?;
-        opened.map_err(|e| format!("the link did not open: {e}"))?;
-        link.write_all(SAID).await.map_err(|e| e.to_string())?;
-        let mut got = vec![0u8; SAID.len()];
-        far.read_exact(&mut got).await.map_err(|e| e.to_string())?;
-        if got != SAID { Err("the bytes changed on the way".to_string()) } else { Ok(()) }
-    };
-    let result = tokio::time::timeout(limit, carried).await.unwrap_or_else(|_| Err("no bytes came in time".into()));
-    node.close();
-    client.close();
-    result
 }
 
 /// Two clients of iroh-relay log in to `host` with `token`, and a datagram

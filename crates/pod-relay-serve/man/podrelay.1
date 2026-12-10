@@ -204,10 +204,12 @@ checks are the health of /health, /llms.txt, the contract version and the
 close codes of /llms\-full.txt, and /relays.json; the mint, a token with a
 wrong MAC and a token of the other scope; the token that each host minted, on
 each host of its relay; a DERP exchange between two keys; an exchange of iroh
-datagrams; STUN and QUIC address discovery of a middleware. \-\-json writes
-the rows as one JSON object. The exit code is 0 when no check failed and each
-required check passed. podrelay connects to the hosts directly, not through a
-proxy.
+datagrams; STUN and QUIC address discovery of a middleware. Before the checks,
+podrelay admits its two DERP keys at the origin of the ts relay for 15 minutes
+(POST /v1/admit). A middleware can take 2 minutes to accept a key. \-\-json
+writes the rows as one JSON object. The exit code is 0 when no check failed
+and each required check passed. podrelay connects to the hosts directly, not
+through a proxy.
 .PP
 Each secret is in a file: the iroh secrets, the forward secrets, the bearer of
 the DERP keys and the TLS key. podrelay print\-unit writes a unit of systemd

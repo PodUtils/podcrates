@@ -121,3 +121,21 @@ async fn conform_fails_a_host_of_another_relay_on_its_documents() {
     assert_eq!(verdict(&report, "derp.test", "DERP exchange"), &Verdict::Pass, "{text}");
     assert_eq!(report.json()["ok"], false);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_closed_derp_with_no_admission_road_is_not_seen() {
+    let dir = std::env::temp_dir().join(format!("pod-relay-serve-conform-closed-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let keys = dir.join("derp-keys");
+    std::fs::write(&keys, "").unwrap();
+    let running = daemon(Admission::File(keys), 64).await;
+    let given = hosts(&running, &[TS_NAME]);
+    let mut options = options(&running, "closed");
+    options.limit = Duration::from_secs(5);
+    let report = conform::run(&given, &options).await;
+    let text = report.text();
+    let row = report.rows.iter().find(|r| r.case == "DERP exchange").unwrap();
+    assert!(!row.required, "{text}");
+    let Verdict::NotSeen(words) = &row.verdict else { panic!("{text}") };
+    assert!(words.contains("1008 not authorized") && words.contains("admits no key: POST /v1/admit"), "{text}");
+}
