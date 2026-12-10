@@ -20,10 +20,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: never
-  ZIG_VERSION: 0.16.0
-  ZIG_SHA256: 70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
-  ZIGBUILD_VERSION: 0.23.4
-  ZIGBUILD_SHA256: 9e3cf73485edbd45905c8aadbc0fdf869c7ddc3848f0c898229f2680db52e44b
+  ZIG_VERSION: 0.17.1
+  ZIG_SHA256: d4c9a0128044a12e7c56b8da0a81bd307c7f8cc4e0be38fc734b7af4ed9d8682
+  ZIGBUILD_VERSION: 0.24.1
+  ZIGBUILD_SHA256: 3998775f170be8a24708d75f08f6778593f5cf334a1e697dac7e82dee4e76b79
 
 jobs:
   test:
@@ -252,8 +252,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ${{ runner.temp }}/tools/*.tar.xz
-            ${{ runner.temp }}/tools/bin/*.tar.xz
+            ${{ runner.temp }}/tools/zig/*.tar.gz
+            ${{ runner.temp }}/tools/bin/*.tar.gz
           key: zig-${{ env.ZIG_SHA256 }}-${{ env.ZIGBUILD_SHA256 }}
       - name: zig and cargo-zigbuild
         run: sh scripts/ci/zig-tools.sh "$RUNNER_TEMP/tools"

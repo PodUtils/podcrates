@@ -124,9 +124,9 @@ the watchers and their logs, and the roles of the lead and its workers.
     one did not start.
   * `cloud-setup.sh [TARGET...]`: rustup (its installer, checked by
     SHA-256) and the toolchain of `rust-toolchain.toml` when the host has
-    none, the rustup targets, zig for the machine of the host (from the
-    mirrors of `zig-mirrors.txt`, through `fetch-zig.sh`) and
-    cargo-zigbuild. It links `cargo`, `rustc` and `rustup` into
+    none, the rustup targets, zig and cargo-zigbuild for the machine of the host (the
+    archives of the releases of static-pkgs, checked by SHA-256, through
+    `scripts/ci/fetch-tool.sh`). It links `cargo`, `rustc` and `rustup` into
     `$HOME/.local/bin` for a new shell.
   * `cloud-env.sh`: load it in each shell (`. ./scripts/cloud-env.sh`):
     the tools on `PATH`, a CPU and memory limit for `CARGO_BUILD_JOBS`,
@@ -374,8 +374,8 @@ copy it. Now: `scripts/fetch-zig.sh` with `scripts/zig-mirrors.txt` (zig
 from the community mirrors, checked against its SHA-256). The job
 `mirrors` of `upstream.yml` compares the mirror list with ziglang.org's
 each day (`scripts/check-zig-mirrors.py`). `scripts/ci/zig-tools.sh`
-adds cargo-zigbuild as its release binary, checked by `ZIGBUILD_SHA256`,
-and `scripts/ci/fetch-tool.sh` takes one program of a release archive by
+takes zig and cargo-zigbuild from the releases of static-pkgs, checked by
+`ZIG_SHA256` and `ZIGBUILD_SHA256`, and `scripts/ci/fetch-tool.sh` takes one program of a release archive by
 its SHA-256 (T-355): a consumer can call both in place of
 `cargo install`. The workflows of podcrates keep the archives and the
 cargo registry with actions/cache (call C152).
