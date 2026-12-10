@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1643 entries: 218 open, 53 partial, 11 blocked, 1361 done.**
+**1644 entries: 219 open, 53 partial, 11 blocked, 1361 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 357 | 388 |
 | P2 | 97 | 20 | 7 | 733 | 857 |
-| P3 | 110 | 13 | 4 | 268 | 395 |
-| **All** | 218 | 53 | 11 | 1361 | 1643 |
+| P3 | 111 | 13 | 4 | 268 | 396 |
+| **All** | 219 | 53 | 11 | 1361 | 1644 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1690,3 +1690,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4682](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: `Join::of` reads a namespace link that it cannot read as the namespace of the caller |
 | [T-4683](podvm.md) | P3 | S | M6 | defect | open | `pod-hostprobe`: `sys::clone_fork` gives the flags in the first argument of `clone(2)`, where s390x reads them in the second |
 | [T-4684](podvm.md) | P3 | S | M6 | feature | open | `pod-confine`: `Deny::isolation` leaves a payload of uid 0 each other namespace, so it still reaches the capabilities over a new network namespace |
+| [T-4700](upkeep.md) | P3 | M | M6 | feature | open | A crate for the reader of `.podvm.toml`, when a second project reads the file |
