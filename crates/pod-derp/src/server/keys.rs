@@ -1,4 +1,5 @@
-//! The node keys that DERP admits: a list, one key a line, from a file that
+//! The node keys that DERP admits: a list, one key a line (a DERP key, or
+//! the Ed25519 key of a member of the net), from a file that
 //! its owner edits or from a copy that a feed keeps ([`super::feed`]). The
 //! list is read again at each login, so a key added goes in with no
 //! restart. A copy of a feed admits nobody until the first good answer, and
@@ -81,9 +82,12 @@ pub fn fresh(file: &Path, age: Option<Duration>, stale: Duration) -> Result<(), 
 }
 
 /// The keys of a list: one a line, `nodekey:HEX` as `tailscale status`
-/// writes one, or the 64 hex digits alone; a blank line and a line that
-/// starts with `#` are none. A line that is no key is an error that names
-/// it, so that a typing slip admits nobody silently.
+/// writes one, the 64 hex digits alone, or a member's Ed25519 key as
+/// OpenSSH's public line (`ssh-ed25519 BASE64`, then an optional comment),
+/// which admits the DERP key of that member's node ([`Key::of_member`]); a
+/// blank line and a line that starts with `#` are none. A line that is no
+/// key is an error that names it, so that a typing slip admits nobody
+/// silently.
 pub fn parse_keys(text: &str) -> Result<Vec<Key>, String> {
     let mut keys = Vec::new();
     for (n, line) in text.lines().enumerate() {
@@ -91,8 +95,15 @@ pub fn parse_keys(text: &str) -> Result<Vec<Key>, String> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
+        if line.starts_with(pod_identity::OPENSSH_TYPE) {
+            let member = pod_identity::PublicKey::from_openssh(line).and_then(|k| Key::of_member(&k));
+            keys.push(member.ok_or_else(|| format!("line {}: not an Ed25519 key of a member", n + 1))?);
+            continue;
+        }
         let hex = line.strip_prefix("nodekey:").unwrap_or(line);
-        keys.push(key_of(hex).ok_or_else(|| format!("line {}: not a node key (nodekey: and 64 hex digits)", n + 1))?);
+        keys.push(key_of(hex).ok_or_else(|| {
+            format!("line {}: not a node key (nodekey: and 64 hex digits, or ssh-ed25519 and a key)", n + 1)
+        })?);
     }
     Ok(keys)
 }

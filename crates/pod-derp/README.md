@@ -27,7 +27,7 @@ PodUtils/podssh@T-684, Q101). It is pure Rust: NaCl's `crypto_box` of RustCrypto
 | `dial` | `Dial` (`Arc<dyn Fn(&Server) -> Dialing>`: a byte stream to a server before its upgrade; a test gives a pipe), `Dialing`, `BoxIo`, `Io`; `tls(Way, Trust)` (TLS through the caller's `pod_ws::Way`); `request(server, key, user_agent)`, `upgrade(io, server, user_agent)`; `PATH`, `SUBPROTOCOL`, `CONNECT_LIMIT`, `IDLE_LIMIT`, `WRITE_LIMIT`, `RECEIVE_CAP` |
 | `servers` | `Server` (`new`, `parse`, `authority`, `in_fleet`, `fleet_name`, `fleet_note(&Names)`), `tailcat`, `tailcat_fleet`, `main_fleet`, `fleet_with(main)`, `main_wanted(value, &Names)`, `chosen(named, main, &Names)`, `for_client(home, main)`, `for_client_in(home, list)`; derper's probe with the caller's `pod_proxy::Client`: `probe`, `probe_kept` (with `pod_proxy::Missed`), `answers`, `home`; `probe_path`, `PROBE_LIMIT`, `PORT`, `TAILCAT_FLEET`, `MAIN_FLEET` |
 | `ticket` | `Ticket` (`node`: the Ed25519 key of `pod-identity`, `derp`: the node's key on the server, `server`), its `Display` and `parse`; `SCHEME` |
-| `key` | `Key` (`hex`, `short`), `Secret` (`of_node(&Identity)`, `random(&mut dyn Entropy)`, `from_bytes`, `public`, `seal`, `open`), `client_info_json(app)`, `server_info(json)`, `ServerInfo` |
+| `key` | `Key` (`of_member(&PublicKey)`: a node's key from its Ed25519 key alone, `hex`, `short`), `Secret` (`of_node(&Identity)`: the X25519 form of the Ed25519 key, call C2417, `random(&mut dyn Entropy)`, `from_bytes`, `public`, `seal`, `open`), `client_info_json(app)`, `server_info(json)`, `ServerInfo` |
 | `frame` | DERP's frames, sans-IO: `Decoder` (`push`, `decode`, `decode_raw`, `buffered`), `Frame`, `FrameError`, `encode`, `client_info`, `send_packet`, `ping`, `pong`; `kind`, `gone`, `MAGIC`, `HEADER`, `KEY`, `NONCE`, `MAX_PACKET`, `MAX_FRAME`, `VERSION` |
 | `packet` | the packets of a link, sans-IO: `Packet` (`encode`, `decode`), `Body`, `Ack`, `PacketError`, `data`, `LinkId`; `MAGIC` (`pdl1`), `ID`, `HEAD`, `DATA_HEAD`, `MAX_RANGES`, `MAX_REASON` |
 | `send`, `recv`, `rtt` | the adapter, sans-IO: `Sender`, `Outgoing`, `Receiver`, `Rtt`; `SEGMENT`, `MAX_WINDOW`, `SPAN`, `SEND_BUFFER`, `DEAD_AFTER`, `RECV_BUFFER`, `ACK_DELAY`, `rtt::{INITIAL, MIN, MAX}` |
@@ -53,7 +53,7 @@ stage `Session`. A parse of the user's text (`Server::parse`,
 | Feature | What |
 | --- | --- |
 | `standin` | the stand-in DERP server in memory (`standin`), for the tests of this crate and of a consumer: a consumer turns it on in `[dev-dependencies]` only, and no binary carries it |
-| `server` | the server road of DERP (`server`): both upgrade forms (`Upgrade: DERP` and the WebSocket subprotocol `derp` at `/derp`), the probes (`/derp/probe`, `/derp/latency-check`, `/generate_204`), the admission by a list of node keys from a file or from a URL's feed; it takes `pod-relay-core` for the paths and the closes |
+| `server` | the server road of DERP (`server`): both upgrade forms (`Upgrade: DERP` and the WebSocket subprotocol `derp` at `/derp`), the probes (`/derp/probe`, `/derp/latency-check`, `/generate_204`), the admission by a list of node keys (or of members' `ssh-ed25519` keys) from a file or from a URL's feed; it takes `pod-relay-core` for the paths and the closes |
 
 ## Settings
 

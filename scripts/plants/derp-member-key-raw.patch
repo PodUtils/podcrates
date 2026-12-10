@@ -1,0 +1,11 @@
+--- a/crates/pod-derp/src/server/keys.rs
++++ b/crates/pod-derp/src/server/keys.rs
+@@ -96,7 +96,7 @@
+             continue;
+         }
+         if line.starts_with(pod_identity::OPENSSH_TYPE) {
+-            let member = pod_identity::PublicKey::from_openssh(line).and_then(|k| Key::of_member(&k));
++            let member = pod_identity::PublicKey::from_openssh(line).map(|k| Key(k.0));
+             keys.push(member.ok_or_else(|| format!("line {}: not an Ed25519 key of a member", n + 1))?);
+             continue;
+         }

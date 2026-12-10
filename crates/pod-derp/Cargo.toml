@@ -27,8 +27,8 @@ pod-ws = { workspace = true }
 # The client of derper's probe, the authority of a host, the cut of a
 # connection that a probe did not get.
 pod-proxy = { workspace = true }
-# The node's identity, from whose seed its DERP key comes; the key that a
-# ticket names.
+# The node's identity, whose Ed25519 key in X25519 form is its DERP key;
+# the key that a ticket names.
 pod-identity = { workspace = true }
 # The resumable layer over each link: the client across links, the far end
 # and its keeper.
@@ -42,9 +42,7 @@ tokio = { workspace = true, features = ["io-util", "time", "sync", "rt", "macros
 # crypto_box (X25519, XSalsa20, Poly1305). Pure Rust; no `getrandom`: a
 # nonce comes from pod-core's entropy.
 crypto_box = { version = "0.9", default-features = false, features = ["alloc", "salsa20"] }
-# A node's DERP key from the seed of its identity.
-hkdf = { workspace = true }
-sha2 = { workspace = true }
+# A client's key for a run, wiped when it drops.
 zeroize = { workspace = true }
 # The server's info and the client's are JSON.
 serde = { workspace = true }

@@ -9,6 +9,13 @@
 //! static key is derived from the seed, and the Ed25519 key signs it, so no
 //! key does two jobs: the Ed25519 key signs (as iroh's TLS does with it), and
 //! the derived key agrees keys.
+//!
+//! DERP's address of a node is the one exception (call C2417): it is the
+//! X25519 form of the Ed25519 key ([`Identity::x25519_secret`],
+//! [`PublicKey::x25519`]), so that a peer that has only the Ed25519 key of a
+//! member computes it. The same scalar then signs and agrees keys; the
+//! paper "On using the same key pair for Ed25519 and an X25519 based KEM"
+//! (IACR ePrint 2021/509) proves the two uses together secure.
 
 pub mod allow;
 pub mod display;
@@ -97,6 +104,15 @@ impl Identity {
     pub fn sign(&self, message: &[u8]) -> [u8; 64] {
         self.signing.sign(message).to_bytes()
     }
+
+    /// The secret half of the X25519 form of the Ed25519 key: the first
+    /// half of SHA-512 of the seed, which X25519 clamps, as libsodium's
+    /// `crypto_sign_ed25519_sk_to_curve25519` gives it. Its public half is
+    /// [`PublicKey::x25519`] of [`Identity::public`]. Only DERP's address
+    /// of a node uses it (call C2417).
+    pub fn x25519_secret(&self) -> Zeroizing<[u8; 32]> {
+        Zeroizing::new(self.signing.to_scalar_bytes())
+    }
 }
 
 impl fmt::Debug for Identity {
@@ -145,6 +161,16 @@ impl PublicKey {
     pub fn verifies(&self, message: &[u8], signature: &[u8; 64]) -> bool {
         let Ok(key) = VerifyingKey::from_bytes(&self.0) else { return false };
         key.verify_strict(message, &Signature::from_bytes(signature)).is_ok()
+    }
+
+    /// The X25519 form of the key (the Montgomery `u` of its point), as
+    /// libsodium's `crypto_sign_ed25519_pk_to_curve25519` gives it: the
+    /// public half of [`Identity::x25519_secret`]. `None` for bytes that are
+    /// not a point of the curve and for a weak key of small order, whose
+    /// X25519 form every secret shares.
+    pub fn x25519(&self) -> Option<[u8; 32]> {
+        let key = VerifyingKey::from_bytes(&self.0).ok()?;
+        (!key.is_weak()).then(|| key.to_montgomery().to_bytes())
     }
 
     /// The key written as iroh writes it: 64 hex digits, or 52 characters

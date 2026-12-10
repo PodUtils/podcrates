@@ -28,6 +28,23 @@ fn a_line_that_is_no_key_is_named_and_admits_nobody() {
 }
 
 #[test]
+fn a_member_s_ed25519_line_admits_the_derp_key_of_its_node_alone() {
+    // Made-up seeds: a member, and a node that is not one.
+    let member = pod_identity::Identity::from_seed(&[5u8; 32]);
+    let stranger = pod_identity::Identity::from_seed(&[6u8; 32]);
+    let text = format!("{} node://lab\n", member.public().openssh());
+    let keys = parse_keys(&text).unwrap();
+    assert_eq!(keys, vec![crate::Secret::of_node(&member).public()]);
+    assert!(!keys.contains(&crate::Secret::of_node(&stranger).public()));
+    // A line of the type with no key, and a key of small order, admit nobody.
+    let weak = pod_identity::PublicKey([0u8; 32]).openssh();
+    for bad in ["ssh-ed25519".to_string(), "ssh-ed25519 AAAA".to_string(), weak] {
+        let why = parse_keys(&format!("{A}\n{bad}\n")).expect_err(&bad);
+        assert_eq!(why, "line 2: not an Ed25519 key of a member", "{bad}");
+    }
+}
+
+#[test]
 fn a_file_that_cannot_be_read_admits_nobody() {
     let admission = Admission::File(PathBuf::from("/nonexistent/derp-keys"));
     let why = admission.admits(&Key([1; 32]), SystemTime::now()).expect_err("a missing file");

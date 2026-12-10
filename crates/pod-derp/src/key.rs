@@ -6,29 +6,24 @@
 //! sealed box is the nonce, then the box, whose tag is first, as NaCl writes
 //! it. `crypto_box` is pure Rust, so the crate stays free of C.
 //!
-//! A node's key is derived from the seed of its identity, with a label of
-//! its own: its address stays across runs as its identity does, and no key
-//! does two jobs (`pod-identity`). A client's is new for each run, so two
-//! clients of one user never hold one key on a server, which would take
+//! A node's key is the X25519 form of its Ed25519 key (call C2417): its
+//! address stays across runs as its identity does, and a client that has
+//! only the Ed25519 key of a member, from the net's document, computes it
+//! ([`Key::of_member`]). A server's list of the keys that it admits takes a
+//! member's Ed25519 key the same way. A client's key is new for each run, so
+//! two clients of one user never hold one key on a server, which would take
 //! them for one client connected twice.
 
 use std::fmt;
 
 use crypto_box::aead::Aead;
 use crypto_box::{PublicKey, SalsaBox, SecretKey};
-use hkdf::Hkdf;
-use sha2::Sha256;
 use zeroize::Zeroizing;
 
 use pod_core::entropy::{Entropy, NoRandom};
-use pod_identity::Identity;
+use pod_identity::{Identity, PublicKey as Member};
 
 use super::frame::NONCE;
-
-/// The label of a node's DERP key, derived from its seed. It names the
-/// derivation, so it stays: a node's ticket stays across a change of the
-/// program.
-const NODE_LABEL: &[u8] = b"podssh derp key, version 1";
 
 /// A key of DERP: the address of an end on a server.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -38,6 +33,13 @@ impl Key {
     /// The key in lower-case hex.
     pub fn hex(&self) -> String {
         self.0.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// The key of the node whose Ed25519 key is `member`: the key of
+    /// [`Secret::of_node`], computed from the public key alone. `None` for
+    /// a key that is not a point of the curve, or a weak one.
+    pub fn of_member(member: &Member) -> Option<Key> {
+        member.x25519().map(Key)
     }
 
     /// The first 8 hex digits, for a line.
@@ -66,13 +68,10 @@ pub struct Secret {
 }
 
 impl Secret {
-    /// A node's key, from the seed of its identity.
+    /// A node's key: the X25519 form of its Ed25519 key, whose public half
+    /// is [`Key::of_member`] of the identity's public key.
     pub fn of_node(identity: &Identity) -> Secret {
-        let seed = identity.seed();
-        let mut bytes = Zeroizing::new([0u8; 32]);
-        // 32 bytes is within HKDF-SHA256's 8160, so the expansion cannot fail.
-        Hkdf::<Sha256>::new(None, &seed[..]).expand(NODE_LABEL, &mut bytes[..]).expect("HKDF-SHA256 gives 32 bytes");
-        Secret::from_bytes(*bytes)
+        Secret::from_bytes(*identity.x25519_secret())
     }
 
     /// A client's key for this run.
@@ -227,16 +226,29 @@ mod tests {
         assert!(server.open(&node.public(), &sealed[..NONCE + 15]).is_err());
     }
 
+    /// The Ed25519 key of the made-up seed `[5; 32]`, and its X25519 form,
+    /// from OpenSSL (Python's `cryptography`), not from this crate.
+    const MEMBER: &str = "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1";
+    const MEMBER_DERP: &str = "c44e429251771ec76197c7a1f8ea289a18ca3dd7a7e102ba7cc84df6b55cbe1a";
+
     #[test]
-    fn a_node_s_key_comes_from_its_seed_and_is_not_its_channel_key() {
+    fn a_node_s_key_is_the_one_that_a_client_computes_from_its_ed25519_key() {
         let identity = Identity::from_seed(&[5u8; 32]);
-        let first = Secret::of_node(&identity);
-        let again = Secret::of_node(&Identity::from_seed(&[5u8; 32]));
+        assert_eq!(identity.public().hex(), MEMBER);
+        let node = Secret::of_node(&identity);
+        assert_eq!(node.public().hex(), MEMBER_DERP);
+        assert_eq!(Key::of_member(&identity.public()), Some(node.public()));
+        assert_eq!(Key::of_member(&Member(key32(MEMBER))), Some(Key(key32(MEMBER_DERP))));
         let another = Secret::of_node(&Identity::from_seed(&[6u8; 32]));
-        assert_eq!(first.public(), again.public());
-        assert_ne!(first.public(), another.public());
-        assert_ne!(&first.public().0, identity.dh_public());
-        assert_ne!(first.public().0, identity.public().0);
+        assert_ne!(node.public(), another.public());
+        assert_ne!(&node.public().0, identity.dh_public(), "not the key of the channel");
+        // The two ends agree a box: the member's key as a client computes it
+        // opens what the node seals.
+        let client = Secret::from_bytes([8u8; 32]);
+        let sealed = node.seal(&client.public(), b"member", [4u8; NONCE]);
+        let computed = Key::of_member(&identity.public()).unwrap();
+        assert_eq!(client.open(&computed, &sealed).unwrap(), b"member");
+        assert_eq!(Key::of_member(&Member([0u8; 32])), None, "a key of small order");
     }
 
     #[test]
