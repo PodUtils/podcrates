@@ -228,19 +228,29 @@ pub fn add(
 
 /// Which order a run of the default list to `target` takes now, in a word,
 /// for `status` and `doctor`: `rank`, `rank of another target`, `samples`,
-/// `pool`, or `off`.
+/// `pool`, or `off`. `samples` is the word only where a host of the list
+/// (the default host and the cached pool) has a timing of this egress.
 pub fn order_now(ctx: &Context, primary: &str, target: &str) -> &'static str {
     if !enabled(&ctx.settings) {
         return "off";
     }
-    let Some(kept) = rank::load(&ctx.cache) else { return "pool" };
-    let (egress, now) = (egress_for(ctx, primary), crate::pool::now_ms());
-    match kept.for_target(target, now, &egress).filter(|(_, e)| !e.named) {
+    let mut names = vec![primary.to_string()];
+    names.extend(crate::pool::alternates(&ctx.cache, primary));
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    word(rank::load(&ctx.cache).as_ref(), &names, target, &egress_for(ctx, primary), crate::pool::now_ms())
+}
+
+/// [`order_now`] for the hosts `names` of the list, with the rank kept: a
+/// word of the rank where one holds, `samples` only when a host of `names`
+/// has a timing, else `pool`.
+fn word(kept: Option<&Rank>, names: &[&str], target: &str, egress: &str, now_ms: i64) -> &'static str {
+    let Some(kept) = kept else { return "pool" };
+    match kept.for_target(target, now_ms, egress).filter(|(_, e)| !e.named) {
         Some((Order::Own, _)) => return "rank",
         Some((Order::Other, _)) => return "rank of another target",
         None => {}
     }
-    let some = kept.samples.iter().any(|(host, s)| sampled(host, s, &egress, now).is_some());
+    let some = names.iter().any(|n| kept.samples.get(*n).is_some_and(|s| sampled(n, s, egress, now_ms).is_some()));
     if some { "samples" } else { "pool" }
 }
 

@@ -120,6 +120,11 @@ fn pair_on(relay: &Relay) -> Pair {
 
 /// podssh's node on `relay`, until it ends, [`ENDS_WITHIN`] at most.
 async fn node_on(relay: &Relay) -> Option<Exit> {
+    node_saying(relay, &|_| {}).await
+}
+
+/// [`node_on`], with each line that the node says given to `say`.
+async fn node_saying(relay: &Relay, say: &(dyn Fn(String) + Send + Sync)) -> Option<Exit> {
     let (trust, ctx) = (Trust::Default, support::context());
     let mut config = NodeConfig {
         pair: pair_on(relay),
@@ -130,7 +135,7 @@ async fn node_on(relay: &Relay) -> Option<Exit> {
         settings: Settings::default(),
         repair: None,
         wire: Wire::PlainLoopback,
-        say: None,
+        say: Some(say),
     };
     let ran = reverse::run(&mut config, Arc::new(Nobody), std::future::pending::<()>());
     tokio::time::timeout(ENDS_WITHIN, ran).await.ok()
@@ -231,4 +236,14 @@ async fn a_503_with_other_words_keeps_the_reconnection() {
     let exit = tokio::time::timeout(LIMIT, ran).await.expect("the stop ends the node");
     assert!(matches!(exit, Exit::Stopped), "{exit:?}");
     assert!(heads.lock().unwrap().len() >= 2, "the node connected again");
+}
+
+#[tokio::test]
+async fn a_503_reverse_unavailable_is_said_by_the_caller_alone() {
+    let (relay, _heads) = stand_in(Answer::Unavailable("reverse: unavailable")).await;
+    let said = std::sync::Mutex::new(Vec::<String>::new());
+    let exit = node_saying(&relay, &|line| said.lock().unwrap().push(line)).await.expect("the node ended");
+    assert!(matches!(exit, Exit::NoReverseRoad(_)), "{exit:?}");
+    let said = said.lock().unwrap();
+    assert!(said.iter().all(|l| !l.contains("no reverse road")), "the node said its final end: {said:?}");
 }

@@ -177,3 +177,14 @@ fn a_session_to_another_target_takes_the_order_of_the_last_rank_and_says_so() {
     assert_eq!(names(first)[0], "c.relay.test");
     assert_eq!(placed(&list, None, T, DIRECT, NOW).1, None, "no rank: the list as it is");
 }
+
+#[test]
+fn the_word_is_samples_only_where_a_host_of_the_list_has_a_timing() {
+    let names = ["relay.test", "a.relay.test"];
+    let mut only_named = Rank { schema: SCHEMA, egress: DIRECT.into(), ..Rank::default() };
+    add(&mut only_named.samples, &[("other.example".into(), 90.0)], &direct, NOW - 60_000);
+    assert_eq!(word(Some(&only_named), &names, T, DIRECT, NOW), "pool", "a timing of a host outside the list");
+    assert_eq!(word(None, &names, T, DIRECT, NOW), "pool");
+    add(&mut only_named.samples, &[("a.relay.test".into(), 90.0)], &direct, NOW - 60_000);
+    assert_eq!(word(Some(&only_named), &names, T, DIRECT, NOW), "samples");
+}

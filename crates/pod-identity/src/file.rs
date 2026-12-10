@@ -91,7 +91,27 @@ pub fn load_in(dirs: &[PathBuf], place: &Place, entropy: &mut dyn Entropy) -> Re
 
 /// [`load`], with a key looked for in `kept` and made in the first of `dirs`
 /// that takes it (for tests).
+///
+/// A place of `kept` whose path this user may not enter (the stat of the
+/// key's own path answers `PermissionDenied`) is passed over as "no key kept
+/// there": a file cannot be seen through a directory that this user may not
+/// search, so no refusal of a file is lost. A file that is there and
+/// refused (its mode, a link, not a key) still ends the search, as a key
+/// made in the next place would be a new identity. A key in a place that
+/// this user may not enter is not found: the key of the next place, or a
+/// new key in the first of `dirs`, is the answer.
 pub fn load_split(kept: &[PathBuf], dirs: &[PathBuf], place: &Place, entropy: &mut dyn Entropy) -> Result<Key, String> {
+    load_probed(kept, dirs, place, entropy, &|p| std::fs::symlink_metadata(p).map(|_| ()))
+}
+
+/// [`load_split`], with `stat` as the stat of a path (for tests).
+fn load_probed(
+    kept: &[PathBuf],
+    dirs: &[PathBuf],
+    place: &Place,
+    entropy: &mut dyn Entropy,
+    stat: &Stat,
+) -> Result<Key, String> {
     match place {
         Place::Ephemeral => Ok(Key { identity: make(entropy)?, path: None, made: true }),
         Place::File(path) => {
@@ -109,7 +129,7 @@ pub fn load_split(kept: &[PathBuf], dirs: &[PathBuf], place: &Place, entropy: &m
             for name in std::iter::once(name).chain(old) {
                 for dir in kept {
                     let path = dir.join(name);
-                    if let Some(identity) = read(&path)? {
+                    if let Some(identity) = read_there(&path, stat)? {
                         return Ok(Key { identity, path: Some(path), made: false });
                     }
                 }
@@ -148,7 +168,7 @@ pub fn kept_path_in(dirs: &[PathBuf], place: &Place) -> Result<Option<PathBuf>, 
             for name in std::iter::once(name).chain(old) {
                 for dir in dirs {
                     let path = dir.join(name);
-                    if read(&path)?.is_some() {
+                    if read_there(&path, &|p| std::fs::symlink_metadata(p).map(|_| ()))?.is_some() {
                         return Ok(Some(path));
                     }
                 }
@@ -156,6 +176,19 @@ pub fn kept_path_in(dirs: &[PathBuf], place: &Place) -> Result<Option<PathBuf>, 
             Ok(None)
         }
     }
+}
+
+/// A stat of a path that gives only whether it failed.
+type Stat = dyn Fn(&Path) -> std::io::Result<()>;
+
+/// [`read`], with `None` where this user may not enter the directory of
+/// `path`: the stat of the path itself is refused then, which a file's own
+/// mode never causes.
+fn read_there(path: &Path, stat: &Stat) -> Result<Option<Identity>, String> {
+    if matches!(stat(path), Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied) {
+        return Ok(None);
+    }
+    read(path)
 }
 
 /// The key that was made, or, when another run made the file first, the one
@@ -209,3 +242,7 @@ pub(crate) fn body(identity: &Identity) -> Zeroizing<Vec<u8>> {
     text.push(b'\n');
     text
 }
+
+#[cfg(test)]
+#[path = "file_tests.rs"]
+mod tests;

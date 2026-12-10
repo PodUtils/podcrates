@@ -134,7 +134,8 @@ pub enum Exit {
     /// `503` with `reverse: unavailable`: the relay has its reverse road off
     /// (`/health` says `reverse.enabled: false`). A new socket to this host
     /// gets the same; the caller names another relay. The string is the line
-    /// of [`no_road_line`]. A `503` with other words is an overload and gets
+    /// of [`no_road_line`]; `run` does not say it through
+    /// `say`, the caller says it once. A `503` with other words is an overload and gets
     /// the reconnection.
     NoReverseRoad(String),
 }
@@ -411,11 +412,8 @@ where
             Err(ConnectError::Refused { status: 426, body, .. }) => return Exit::Unusable(refused_upgrade(&body)),
             // The relay's reverse road is off: the same request gets the same.
             Err(ConnectError::Refused { status, body, .. }) if is_no_road(status, &body) => {
-                let line = no_road_line();
-                if let Some(say) = config.say {
-                    say(line.clone());
-                }
-                return Exit::NoReverseRoad(line);
+                // The caller says this end once, from the `Exit`.
+                return Exit::NoReverseRoad(no_road_line());
             }
             // A stream that ended for good: a new socket meets the same end.
             Err(ConnectError::Ended(why)) => return Exit::Unusable(why),
