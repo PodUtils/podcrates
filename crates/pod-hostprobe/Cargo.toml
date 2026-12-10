@@ -7,7 +7,16 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
-# Linux only: on another target the crate is empty.
+# The text parsers of `net` build on each target, and the feature `report`
+# puts serde on their types, so these three are not gated.
+[dependencies]
+# The JSON object of the module `report`, behind the feature `report`.
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+# The JSON Schema of the report, behind the feature `schema`.
+schemars = { workspace = true, optional = true }
+
+# Linux only: on another target the probes are not built.
 [target.'cfg(target_os = "linux")'.dependencies]
 pod-core = { workspace = true }
 # `struct open_how` and the calls of an open under a base (`sys::Beneath`).
@@ -16,11 +25,6 @@ pod-beneath = { workspace = true }
 # flags and, on the architectures that syscalls does not build for, the
 # numbers of the calls.
 linux-raw-sys = { workspace = true, features = ["errno"] }
-# The JSON object of the module `report`, behind the feature `report`.
-serde = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
-# The JSON Schema of the report, behind the feature `schema`.
-schemars = { workspace = true, optional = true }
 
 [features]
 # The module `report`: the JSON object of `Findings` and `Selection`, and

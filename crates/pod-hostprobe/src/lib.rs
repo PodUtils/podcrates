@@ -9,44 +9,71 @@
 //! 4. The controls run with the bogus-argument discriminator, so that a
 //!    probe that stops to discriminate says so ([`select::Selection`]).
 //!
-//! The crate is Linux only. On another target it is empty.
+//! The probes are Linux only. [`net`] reads only text, so it builds on each
+//! target; on another target than Linux it has no `listen::host`, and the
+//! rest of the crate is empty.
 //!
 //! [`sys`] uses no libc wrapper: a wrapper (`setuid(3)` of glibc or musl)
 //! gives the errno of the library, and a probe needs the errno of the
 //! kernel.
-#![cfg(target_os = "linux")]
 #![forbid(unsafe_op_in_unsafe_fn)]
 
+#[cfg(target_os = "linux")]
 pub mod binfmt;
+#[cfg(target_os = "linux")]
 pub mod cgroup;
+#[cfg(target_os = "linux")]
 pub mod child;
+#[cfg(target_os = "linux")]
 pub mod exec;
+#[cfg(target_os = "linux")]
 pub mod hostfacts;
+#[cfg(target_os = "linux")]
 pub mod identity;
+#[cfg(target_os = "linux")]
 pub mod interp;
+#[cfg(target_os = "linux")]
 pub mod isolation;
+#[cfg(target_os = "linux")]
 pub mod kvm;
+#[cfg(target_os = "linux")]
 pub mod ladder;
+#[cfg(target_os = "linux")]
 pub mod machine;
+#[cfg(target_os = "linux")]
 pub mod mounts;
 pub mod net;
+#[cfg(target_os = "linux")]
 pub mod probes;
+#[cfg(target_os = "linux")]
 pub mod pvm;
-#[cfg(feature = "report")]
+#[cfg(all(target_os = "linux", feature = "report"))]
 pub mod report;
+#[cfg(target_os = "linux")]
 pub mod select;
+#[cfg(target_os = "linux")]
 pub mod space;
+#[cfg(target_os = "linux")]
 pub mod subid;
+#[cfg(target_os = "linux")]
 pub mod supervise;
+#[cfg(target_os = "linux")]
 pub mod sys;
+#[cfg(target_os = "linux")]
 pub mod usage;
+#[cfg(target_os = "linux")]
 pub mod userns;
+#[cfg(target_os = "linux")]
 pub mod verdict;
+#[cfg(target_os = "linux")]
 pub mod wire;
+#[cfg(target_os = "linux")]
 pub mod writable;
 
+#[cfg(target_os = "linux")]
 use verdict::Outcome;
 
+#[cfg(target_os = "linux")]
 /// The values that the caller gives to the probes. The caller fills it one
 /// time and gives it to each call that needs it.
 #[derive(Clone, Debug)]
@@ -84,6 +111,7 @@ pub struct Settings {
     pub scratch: Option<std::path::PathBuf>,
 }
 
+#[cfg(target_os = "linux")]
 impl Default for Settings {
     fn default() -> Settings {
         Settings {
@@ -97,6 +125,7 @@ impl Default for Settings {
     }
 }
 
+#[cfg(target_os = "linux")]
 impl Settings {
     /// These settings with the machine legs set to run the emulator at
     /// `path` ([`Settings::emulator`]).
@@ -113,6 +142,7 @@ impl Settings {
     }
 }
 
+#[cfg(target_os = "linux")]
 /// The targets of the rows that send a packet out ([`Settings::network`]).
 /// A real host needs real names; a lab of `pod-lab` gives its own.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -134,6 +164,7 @@ pub struct Network {
     pub wait_ms: u32,
 }
 
+#[cfg(target_os = "linux")]
 impl Network {
     /// The targets `name:port`, with no other name and no literal, the
     /// closed port 22 and a limit of 5 s.
@@ -142,6 +173,7 @@ impl Network {
     }
 }
 
+#[cfg(target_os = "linux")]
 /// All that one run measured.
 pub struct Findings {
     /// Each probe, in the fixed order of [`probes::PROBES`].
@@ -152,6 +184,7 @@ pub struct Findings {
     pub self_exe: String,
 }
 
+#[cfg(target_os = "linux")]
 impl Findings {
     /// An empty set, for a test that builds one field at a time.
     pub fn empty() -> Findings {
@@ -168,6 +201,7 @@ impl Findings {
     }
 }
 
+#[cfg(target_os = "linux")]
 /// Run the whole set: one disposable child for each probe, in a fixed
 /// order. `candidates` are the directories of the write probe, as
 /// [`writable::candidates`] gives them.
@@ -182,6 +216,7 @@ pub fn run(settings: &Settings, candidates: &[(String, String)]) -> Findings {
     }
 }
 
+#[cfg(target_os = "linux")]
 /// The work of a probe child: run one probe in this process, write its line
 /// to `out` (the standard output of the child), and return the exit status.
 ///
@@ -206,7 +241,7 @@ pub fn run_child(name: &str, out: &mut dyn std::io::Write) -> i32 {
     outcome.verdict.exit_code()
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
 

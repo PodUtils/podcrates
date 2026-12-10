@@ -13190,3 +13190,43 @@ cargo test -p pod-hostprobe --all-features --lib hostfacts
 ## Done
 
 2026-12-09, this commit. New file `crates/pod-hostprobe/src/hostfacts/auditnl.rs`: `rules()` opens a raw `NETLINK_AUDIT` socket, sends `AUDIT_LIST_RULES` (1013), waits with `ppoll` (1 s for each reply, at most 4096 reads) and counts the records until `NLMSG_DONE`. The pure `feed(buf, &mut count)` parses one datagram: it counts the 1013 records, stops at `NLMSG_DONE`, refuses `NLMSG_ERROR` with its errno (a code of 0 is skipped) and refuses a cut header, a length below 16 or a length past the buffer, with no panic. `Refusal` is `Errno`, `Malformed` or `NoAnswer`. `Audit` has `rules: Option<usize>` and `rules_reason: Option<String>`; `Audit::read_rules` fills them, and `hostfacts::read` calls it. `read_at` does not ask the netlink, so a test on a made-up tree does not depend on its host. The row `audit.rules` is the count, or `not read` with the source `audit netlink: EPERM` (or `no answer`, `malformed reply`, `audit netlink (not asked)`). Three new tests with made-up buffers; example `crates/pod-hostprobe/examples/hostfacts.rs`. On this host (root with `CAP_AUDIT_CONTROL`) the row is `0`. Commands: `cargo fmt --all --check`, `cargo clippy -p pod-hostprobe --all-targets --all-features -- -D warnings`, `cargo test -p pod-hostprobe --all-features` (296 lib tests pass), `cargo run -p pod-hostprobe --example hostfacts`.
+
+# T-4367: `pod-hostprobe`: the pure parser of `/proc/net/tcp` builds on each OS (PodUtils/podssh#427)
+
+**Source:** PodUtils/podssh#427 (COORD-188), T-3691.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`pod-hostprobe` had the crate attribute `#![cfg(target_os = "linux")]`, so `pod_hostprobe::net::listen::{parse, parse_with}` (T-3691) did not exist in a build for Windows or macOS. podssh reads the rows of `/proc/net/tcp` and `/proc/net/tcp6` of the far host on a client that runs on any OS.
+
+## Premise
+
+- Read: `crates/pod-hostprobe/src/lib.rs`, `src/net.rs`, `src/net/{cloud,local,listen}.rs`, `src/net/listen/host.rs`.
+- `net` and `net::listen` (but `listen::host`) use `std` only: no `crate::sys`, no libc call. `listen::host` uses `crate::sys::Errno` and reads `/proc`.
+- The types of `listen` derive serde with the feature `report`; serde was a dependency of the Linux target only.
+
+## Approach
+
+1. Remove the crate attribute. Give each module and item of `lib.rs` but `net` the attribute `#[cfg(target_os = "linux")]`; `report` needs Linux and the feature.
+2. `net::listen::host` and the tests of `net::listen` (they use `host`) keep the gate. The rest of `net` has none.
+3. `serde`, `serde_json` and `schemars` move to the plain dependencies (still optional), so `--features report` builds the types of `listen` on each OS.
+4. The example `hostfacts` has a `main` for Linux and a `main` that prints a line on another OS, so `cargo check --all-targets` passes there.
+5. CI: the job `check-os` runs `cargo check --workspace --all-targets --all-features` on macOS and Windows; it covers the new surface.
+
+## Prove
+
+```sh
+cargo check -p pod-hostprobe --target x86_64-pc-windows-gnu --all-features --all-targets
+cargo check -p pod-hostprobe --target aarch64-apple-darwin --all-features --all-targets
+cargo clippy -p pod-hostprobe --all-targets --all-features -- -D warnings
+cargo test -p pod-hostprobe --all-features
+```
+
+## Done
+
+2026-12-10, this commit. The crate attribute is gone; `lib.rs` gates each module and item but `net` by `target_os = "linux"`, `net::listen::host` and the tests of `listen` keep the gate, and the serde dependencies are not gated. `parse`, `parse_with`, `Family`, `Order`, `Parsed` and `Listener` build on each OS, with the feature `report` too. Call C2416. Commands: the four of Prove with `RUSTFLAGS="-D warnings"` for the two checks: all pass (298 lib tests and the integration tests pass on Linux). Not measured: a run on a Windows or macOS host (`check-os` of CI checks the build; the parser tests run on Linux).
