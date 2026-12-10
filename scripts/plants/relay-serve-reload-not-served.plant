@@ -1,0 +1,6 @@
+# A read of the pair at SIGHUP that does not serve the new pair: the test
+# of a new handshake after SIGHUP must see the old leaf and fail.
+ENTRY=T-4570
+GROUP=relay
+EXPECT='test a_sighup_gives_the_new_certificate_to_new_handshakes_and_keeps_open_connections \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test podrelay_serve -- a_sighup_gives_the_new_certificate_to_new_handshakes_and_keeps_open_connections'

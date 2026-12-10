@@ -37,7 +37,8 @@ pub struct Flags {
     /// names of the relays that this host serves.
     #[arg(long = "name", value_name = "NAME", required = true)]
     pub names: Vec<String>,
-    /// The certificate chain of the names, in PEM.
+    /// The certificate chain of the names, in PEM. podrelay reads it and
+    /// --key again at SIGHUP and when either changes.
     #[arg(long, value_name = "FILE", conflicts_with = "acme")]
     pub cert: Option<PathBuf>,
     /// The P-256 key of the certificate, in PEM.

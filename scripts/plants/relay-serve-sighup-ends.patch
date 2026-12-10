@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay-serve/src/bin/podrelay/certs.rs b/crates/pod-relay-serve/src/bin/podrelay/certs.rs
+--- a/crates/pod-relay-serve/src/bin/podrelay/certs.rs
++++ b/crates/pod-relay-serve/src/bin/podrelay/certs.rs
+@@ -157,7 +157,7 @@
+ impl Hangups {
+     /// Taken from now on. Made in the runtime.
+     pub fn take() -> Hangups {
+-        Hangups(tokio::signal::unix::signal(tokio::signal::unix::SignalKind::hangup()).ok())
++        Hangups(None)
+     }
+ 
+     pub async fn next(&mut self) {

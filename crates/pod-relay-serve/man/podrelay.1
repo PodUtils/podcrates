@@ -61,6 +61,15 @@ the host.
 The TLS listener (port 443) has one certificate of the names. It sends each
 request to a road by its path.
 .PP
+At SIGHUP, podrelay reads \-\-cert and \-\-key again. It also examines the two
+files each 60 s and reads them again when one changed. The next handshakes get
+the new certificate, and each open connection keeps its own. A certificate
+that does not load, or that the cover refuses, does not replace the
+certificate of before, and one line says why. With \-\-acme, SIGHUP reads the
+certificate of the ACME directory again. SIGHUP never stops podrelay. In the
+unit of print\-unit, the key is a credential that systemd copies when the unit
+starts: a new key needs a restart of the unit.
+.PP
 The DERP road has /derp and the probes of DERP. The iroh road has /relay and
 /ping. A GET or a HEAD of HTTP/1.1 to a probe of DERP, /generate_204 or /ping
 keeps its connection, as derper does. A probe that asks for the close ends it.
@@ -242,7 +251,8 @@ A DNS name of this host. Give each name of the certificate: the names of the
 relays that this host serves. Required.
 .TP
 \fB\-\-cert\fR \fIFILE\fR
-The certificate chain of the names, in PEM.
+The certificate chain of the names, in PEM. podrelay reads it and \-\-key
+again at SIGHUP and when either changes.
 .TP
 \fB\-\-key\fR \fIFILE\fR
 The P\-256 key of the certificate, in PEM. Variable: PODRELAY_TLS_KEY_FILE.
@@ -488,7 +498,8 @@ A DNS name of this host. Give each name of the certificate: the names of the
 relays that this host serves. Required.
 .TP
 \fB\-\-cert\fR \fIFILE\fR
-The certificate chain of the names, in PEM.
+The certificate chain of the names, in PEM. podrelay reads it and \-\-key
+again at SIGHUP and when either changes.
 .TP
 \fB\-\-key\fR \fIFILE\fR
 The P\-256 key of the certificate, in PEM. Variable: PODRELAY_TLS_KEY_FILE.

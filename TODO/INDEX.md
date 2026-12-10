@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1624 entries: 210 open, 54 partial, 11 blocked, 1349 done.**
+**1625 entries: 210 open, 54 partial, 11 blocked, 1350 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 354 | 385 |
-| P2 | 95 | 20 | 7 | 725 | 847 |
-| P3 | 104 | 14 | 4 | 267 | 389 |
-| **All** | 210 | 54 | 11 | 1349 | 1624 |
+| P2 | 94 | 20 | 7 | 726 | 847 |
+| P3 | 105 | 14 | 4 | 267 | 390 |
+| **All** | 210 | 54 | 11 | 1350 | 1625 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1670,4 +1670,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4501](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a change of the ids leaves the child not dumpable, also with `fs.suid_dumpable` 1 |
 | [T-4502](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: the child of a run of `Plan::userns_range` stays not dumpable from its change to uid 0 to its `execve` |
 | [T-4560](podvm.md) | P3 | S | M6 | defect | open | `pod-enter`: the move of the root (T-3864) is refused where a second proc stacks on the host's proc at `/proc` |
-| [T-4570](roads.md) | P2 | S | M4 | feature | open | `podrelay serve` reads `--cert` and `--key` again at SIGHUP and when they change, as podssh's role does |
+| [T-4570](roads.md) | P2 | S | M4 | feature | done | `podrelay serve` reads `--cert` and `--key` again at SIGHUP and when they change, as podssh's role does |
+| [T-4590](roads.md) | P3 | S | M4 | defect | open | `podrelay print-unit`: the key of `--key` is a copy that systemd makes at the start of the unit, so a renewed key reaches the daemon at a restart alone |

@@ -17,7 +17,7 @@ use tokio::net::TcpListener;
 
 use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
 use super::way::{Vars, Way};
-use super::{cover, door, kept, list, mint, resumes};
+use super::{certs, cover, door, kept, list, mint, resumes};
 
 /// The whole wait of a planned stop for the sockets to end.
 const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
@@ -41,6 +41,9 @@ fn events() -> Arc<dyn Events> {
 
 /// Serve until a signal to stop: `Ok` at the signal.
 pub async fn serve(flags: Flags) -> Result<(), Failure> {
+    // SIGHUP is taken first, so that none, also one before a harness learns
+    // the port, ends the daemon.
+    let hangups = certs::Hangups::take();
     let events = events();
     let provider = Arc::new(pod_tls::crypto::ring_hybrid());
     let names = pod_acme::Names::new(&flags.names).map_err(|why| Failure::new(Stage::Host, Class::Usage, why))?;
@@ -54,14 +57,14 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
         events.event(Event::info("relay.up", format!("the daemon: {words}")));
     }
     let mut acme = None;
-    if let Some(cert) = &flags.cert {
+    let source = if let Some(cert) = &flags.cert {
         let key = args::secret_path(&flags.key, TLS_KEY).ok_or_else(|| config("--cert needs --key"))?;
-        let read = |p: &std::path::Path| std::fs::read(p).map_err(|e| config(format!("{}: {e}", p.display())));
-        let key_pem = pod_core::files::read_secret(&key, 1 << 20).map_err(config)?;
-        let (pair, leaf) = pod_acme::certs::load(&read(cert)?, &key_pem).map_err(config)?;
+        let mut files = certs::Files::new(cert.clone(), key);
+        let (pair, leaf) = files.load().map_err(config)?;
         let given = format!("--cert {}", cert.display());
         cover::hygiene(&given, Some(&leaf), &flags.names, flags.cover.is_some())?;
         served.set(pair);
+        certs::Source::Files(files)
     } else if flags.acme {
         let http =
             pod_acme::client::Http { client: way.client.clone(), trust: way.trust.clone(), timeout: pod_acme::REQUEST };
@@ -73,16 +76,18 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
             events.clone(),
         )
         .map_err(|e| config(e.to_string()))?;
-        let held = client.held(now_secs()).map_err(config)?;
+        let held = client.held(pod_acme::order::now_secs()).map_err(config)?;
         let leaf = held.map(|(pair, leaf)| {
             served.set(pair);
             leaf
         });
         cover::hygiene("--acme", leaf.as_ref(), &flags.names, flags.cover.is_some())?;
-        acme = Some(tokio::spawn(pod_acme::keep(client, served.clone(), leaf)));
+        acme = Some(tokio::spawn(pod_acme::keep(client.clone(), served.clone(), leaf)));
+        certs::Source::Acme(client)
     } else {
         return Err(Failure::new(Stage::Host, Class::Usage, "give --cert and --key, or --acme".to_string()));
-    }
+    };
+    let pair = certs::Kept { source, served: served.clone(), names: flags.names.clone(), cover: flags.cover.is_some() };
     // HTTP/2 first, where it is on: a client that offers it takes it.
     let alpn: &[&[u8]] =
         if flags.no_http2 { &[HTTP1, ACME_TLS_1] } else { &[pod_relay_core::http2::ALPN, HTTP1, ACME_TLS_1] };
@@ -161,6 +166,8 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     // The counts of each key into their file, each 2 s while one moved.
     let counted = daemon.roads().ssh.clone().filter(|_| flags.kept.quota.is_some() || flags.kept.usage.is_some());
     let counts_task = counted.as_ref().map(|ssh| tokio::spawn(kept::keep(ssh.usage.clone(), flags.kept.usage.clone())));
+    // The pair, read again at SIGHUP and when a file of it changed.
+    let certs_task = Some(tokio::spawn(certs::keep(pair, hangups, certs::WATCH, events.clone())));
     let ended = tokio::select! {
         _ = stop() => Ok(()),
         Some(Ok(failed)) = async { match acme { Some(task) => Some(task.await), None => None } } => {
@@ -168,7 +175,7 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
         }
     };
     tls_task.abort();
-    for task in [plain_task, local_task, counts_task].into_iter().flatten() {
+    for task in [plain_task, local_task, counts_task, certs_task].into_iter().flatten() {
         task.abort();
     }
     // A planned stop: each session hears 1012, which its client tells apart
@@ -348,11 +355,6 @@ pub fn ca_file_used(flags: &Flags) -> Result<(), Failure> {
         ));
     }
     Ok(())
-}
-
-fn now_secs() -> i64 {
-    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or(Duration::ZERO);
-    i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
 }
 
 /// A signal to stop: SIGTERM of systemd, or SIGINT.

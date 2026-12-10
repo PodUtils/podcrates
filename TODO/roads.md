@@ -7329,9 +7329,24 @@ limits in `/relays.json`, a pair of `--pairs` across a restart),
 `session.rs` and `kept_tests.rs`. Not taken: `--quic yes`
 (QUIC of the ssh road, T-3368); the reload of `--cert` is T-4570.
 
-Left in this entry: step 3 (the live run of the drops through
-`podrelay serve` in `live.yml`, with `--https 127.0.0.1:0 --port-file`)
-and step 4 (the COORD issue to podssh).
+2026-12-10, step 3 written (the commit that names it), from
+`PodUtils/podssh:scripts/relay-serve-live.sh` with `drops` and
+`PodUtils/podssh:.github/workflows/reverse-drops.yml` with `relay: role`
+(podssh at `a4b21a59`, the parent of `0872c2c6`): the job
+`drops` of `live.yml` (the input `measure` `relay-drops`, with the input
+`until`) runs `scripts/ci/relay-drops.sh`. The script makes a CA and a leaf
+of `relay-a.test` and a forward secret of the run, starts `podrelay serve
+--name relay-a.test --cert --key --forward-secret --https 127.0.0.1:0
+--port-file --http off --stun off --qad off --no-cover`, and runs
+`reverse_drops_live` of `pod-relay` against it (`PODSSH_LIVE_RELAY`,
+`PODSSH_LIVE_RELAY_ADDR`, `SSL_CERT_FILE`). The run needs the network: the
+test holds a forward session to `github.com:22`, and a drop is a fact of
+the path. The drops of the loopback are the tests of the reverse road
+(`tests/ssh_reverse_lost.rs`, `tests/ssh_reverse_restart.rs`). Step 3
+waits for its first run.
+
+Left in this entry: the first run of step 3, and step 4 (the COORD issue
+to podssh).
 
 # T-3371: `pod-relay` takes the paths of the HTTP road and of the layer from `pod_relay_core::ssh::routes::path`
 
@@ -8809,7 +8824,7 @@ the build on the next push.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -8841,5 +8856,75 @@ certificate until a restart, and a SIGHUP ends the daemon where neither
 ## Prove
 
 ```sh
-cargo test -p pod-relay-serve --all-features --bin podrelay
+cargo test -p pod-relay-serve --all-features --bin podrelay certs
+cargo test -p pod-relay-serve --all-features --test podrelay_serve
+sh scripts/plant-each.sh relay-serve-reload-not-served relay-serve-sighup-ends
+```
+
+## Done
+
+2026-12-10, the commit of this entry (call C2450). `podrelay serve` takes
+SIGHUP first, in each mode, so that no SIGHUP ends it
+(`bin/podrelay/certs.rs`, `Hangups`). The task `certs::keep` reads the pair
+again at SIGHUP, and each 60 s when the time or the length of `--cert` or
+of the key changed (`certs::WATCH`, as podssh's role). A new pair passes
+the checks of the start (`cover::hygiene`) and goes to the next
+handshakes; an open connection keeps its pair. A pair that does not load,
+or that the checks refuse, keeps the pair of before, and one warning line
+says why. With `--acme`, SIGHUP reads the certificate of the ACME directory
+again. The help of `--cert` and the manual say it (`man/podrelay.1`,
+`man/llms.txt`). Tests: `tests/podrelay_serve.rs`
+(`a_sighup_gives_the_new_certificate_to_new_handshakes_and_keeps_open_connections`,
+`a_bad_pair_at_sighup_keeps_the_old_one_and_no_sighup_ends_the_daemon`:
+the binary, SIGHUP by `kill -HUP`), and
+`certs::tests::a_change_of_the_files_is_served_after_the_next_watch`,
+`certs::tests::a_pair_that_does_not_load_or_that_the_cover_refuses_keeps_the_pair_of_before`,
+`certs::tests::the_watch_says_a_failed_read_once`. Both tests of the binary
+pass (3 of `podrelay_serve`, 3 of `certs`). The plants
+`relay-serve-reload-not-served` (the new pair is not served) and
+`relay-serve-sighup-ends` (SIGHUP not taken) are each caught by their test.
+Under the unit of `print-unit`, a new key reaches the daemon at a restart
+alone: T-4590.
+
+# T-4590: `podrelay print-unit`: the key of `--key` is a copy that systemd makes at the start of the unit, so a renewed key reaches the daemon at a restart alone
+
+**Source:** T-4570 (a finding: the read of the key at SIGHUP under the unit).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`podrelay print-unit` gives the file of `--key` as the credential
+`tls-key` (`LoadCredential=`). systemd copies the file to
+`$CREDENTIALS_DIRECTORY` when the unit starts. T-4570 reads `--cert` and
+the key again at SIGHUP, but under the unit it reads the copy, which does
+not change. A tool that renews the certificate with a new key (certbot
+makes a new key at each renewal by default) gives a chain whose key is not
+the copy: the read refuses the pair, and the old pair stays until a
+restart of the unit. The manual says that a new key needs a restart.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/unit.rs`, `Flags::secret_files` in
+  `crates/pod-relay-serve/src/bin/podrelay/args.rs`,
+  `crates/pod-relay-serve/src/bin/podrelay/certs.rs`.
+- podssh's unit did not make `--key` a credential.
+- Not measured: whether a reload of the unit (`systemctl reload`) copies
+  the credentials again in a version of systemd.
+
+## Approach
+
+1. Measure in a lab of `pod-lab` whether `systemctl reload` copies a
+   changed credential again.
+2. If it does: the unit gets `ExecReload=` that sends SIGHUP. Else:
+   `print-unit` also writes a path unit (`PathChanged=` on the files of
+   `--cert` and `--key`) that restarts the daemon, and the manual names it.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features unit
 ```

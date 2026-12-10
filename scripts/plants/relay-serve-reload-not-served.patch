@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/bin/podrelay/certs.rs b/crates/pod-relay-serve/src/bin/podrelay/certs.rs
+--- a/crates/pod-relay-serve/src/bin/podrelay/certs.rs
++++ b/crates/pod-relay-serve/src/bin/podrelay/certs.rs
+@@ -101,8 +101,7 @@
+             Ok((pair, leaf))
+         });
+         match checked {
+-            Ok((pair, leaf)) => {
+-                self.served.set(pair);
++            Ok((_pair, leaf)) => {
+                 Ok(format!("{why}: read {shown} again: the certificate {}, for the next handshakes", about(&leaf)))
+             }
+             Err(e) => {
