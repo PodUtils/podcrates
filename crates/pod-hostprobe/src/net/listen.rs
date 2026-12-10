@@ -12,6 +12,7 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+#[cfg(target_os = "linux")]
 pub mod host;
 
 /// The file of the IPv4 sockets.
@@ -188,5 +189,5 @@ fn address(field: &str, family: Family, order: Order) -> Option<(IpAddr, u16)> {
     Some((addr, port))
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod tests;

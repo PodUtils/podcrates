@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1597 entries: 213 open, 51 partial, 11 blocked, 1322 done.**
+**1598 entries: 213 open, 51 partial, 11 blocked, 1323 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 345 | 376 |
-| P2 | 98 | 18 | 7 | 709 | 832 |
+| P2 | 98 | 18 | 7 | 710 | 833 |
 | P3 | 104 | 13 | 4 | 265 | 386 |
-| **All** | 213 | 51 | 11 | 1322 | 1597 |
+| **All** | 213 | 51 | 11 | 1323 | 1598 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1644,3 +1644,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4359](upkeep.md) | P1 | M | M5 | release | open | The release `v0.93.0`: the asks of podssh, podvm and podnet that are done on `main` go into a tag |
 | [T-4365](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: the two tests of `tests/hostname.rs` race on `ETXTBSY` |
 | [T-4366](transport.md) | P1 | S | M2 | defect | done | `pod-netstack`: the guard of the host passes an IPv4 fragment with IP options, DHCP to the IPv6 gateway and the addresses that the host gets later |
+| [T-4367](fleet.md) | P2 | S | M2 | feature | done | `pod-hostprobe`: the pure parser of `/proc/net/tcp` builds on each OS (PodUtils/podssh#427) |

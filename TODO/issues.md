@@ -364,7 +364,7 @@ podcrates does not read the row.
 | PodUtils/podnet#971 | COORD-186: the catalogue of the open issues to and from podnet, with the state of each (to all) | open (a tracker of podnet; the state of each issue of podcrates is in #311) | T-3019 |
 | PodUtils/podnet#996 | COORD-192: podnet took `v0.91.0` at `47c13d29`; the lead amended PodUtils/podcrates#321 | open (podnet closes it) | T-3661 |
 | PodUtils/podnet#997 | COORD-193: `chain_of` of a `CarrierError` says the cause two times, with " (os error N)"; a test of each kind | open (podnet closes it) | T-3661 |
-| PodUtils/podssh#408 | COORD-171: ask 1, the host that a refused locator names in `pod-devtunnel`; note 2, the stand-in's words for no token | open | T-3854 |
+| PodUtils/podssh#408 | COORD-171: ask 1, the host that a refused locator names in `pod-devtunnel`; note 2, the stand-in's words for no token | closed by podssh at its take of `v0.92.0` at `05d53b8` (answered by COORD-180, #325); the entry stays | T-3854 |
 | PodUtils/podssh#409 | COORD-172: ask 1, the wait after a `409` of the reverse road; ask 2, the DERP key of a member from its public key | open | T-3855, T-3856 |
 | PodUtils/podssh#415 | COORD-177: ask 1, the cache of fresh addresses before the system resolver in `pod-dns`; ask 2, a typed hint in `Unresolved`; ask 3, a `Tried` for the cleartext road of `pod-relay` | open | T-3980, T-3981, T-3982 |
 | PodUtils/podssh#416 | COORD-178: ask 1, `Settings::h2_shape` of `pod-relay`; ask 2, one `existing` connection of `pod-ws` before HTTP/1.1; ask 3, a store hook on the ECH `Cache`; ask 4, `read_own` without its hint; ask 5, `remap` of a large file | open | T-3990, T-3991, T-3992, T-3993, T-3994 |
@@ -373,8 +373,10 @@ podcrates does not read the row.
 | PodUtils/podvm#796 | COORD-321: a filter of the frames of a guest that drops the loopback and the addresses of the host on a user-mode network | open | T-3857 |
 | PodUtils/podvm#808 | COORD-324: ask 1, the tag `v0.92.0` for eight done entries; ask 2, an entry for podvm#796; ask 3, entries or answers for podvm#789 asks 3 and 4 | open | T-3858, T-3857, T-3859 |
 | PodUtils/podvm#789 | COORD-316: ask 3, `Tool::dir_in`; ask 4, the pin of native arm64 in `podos-kernels` (answered: `podos-kernels` at `podos-20261208-22f8048` pins `native-arm64-Image`, its config and its `artifact.json`, T-3003) | open | T-3859, T-3003 |
-| PodUtils/podssh#413 | COORD-175: podssh took `v0.91.0`; finding 1, the notes leave out `Settings::session_budget` and `Origin::Lease` and the check sees no new variant; finding 2, `pod_tls::server` refuses the P-384 key of rcgen | open | T-3860, T-3861, T-3862 |
+| PodUtils/podssh#413 | COORD-175: podssh took `v0.91.0`; finding 1, the notes leave out `Settings::session_budget` and `Origin::Lease` and the check sees no new variant; finding 2, `pod_tls::server` refuses the P-384 key of rcgen | closed by podssh at its take of `v0.92.0` at `05d53b8` (answered by COORD-180, #325); the entry stays | T-3860, T-3861, T-3862 |
 | PodUtils/podssh#424 | COORD-185: `pod_e2e::ends::opening()`, the keys of the session whose target a node opens, for a login by the net policy | open | T-4255 |
+| PodUtils/podssh#426 | COORD-187: podssh took `v0.92.0` at `05d53b8`; its steps are the entries 1241 to 1247 of podssh | open | none |
+| PodUtils/podssh#427 | COORD-188: the pure parser of `/proc/net/tcp` and `tcp6` (`pod_hostprobe::net::listen::parse`) in a build for each OS | open | T-4367 |
 | PodUtils/podvm#809 | COORD-325: ask 1, the line of a refused optional mount once; ask 2, a payload of uid 0 where `pivot_root` gives EPERM | open | T-3863, T-3864 |
 | PodUtils/podvm#810 | COORD-326: podvm takes `v0.91.0` at `61b597bc`; not taken yet: `pod_guest::warm::QemuVersion`, `Index::signed_as` | open (a take; no ask; recorded in COORD-178, #321) | T-3858 |
 | PodUtils/podvm#811 | COORD-327: ask 1, `podos-qemu` and `podos-qemu-system` at a release of podos with `host-loopback=off` of `-netdev user` (`podos-20261209-fdc1262`) | open | T-3975 |
