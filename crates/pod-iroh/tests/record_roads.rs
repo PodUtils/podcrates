@@ -90,9 +90,10 @@ async fn a_record_with_each_road_is_put_and_read_back_whole() {
     let (server, trust) = server_of(&stand_in);
     let node = SecretKey::from_bytes(&[0x71; 32]);
     let relay: RelayUrl = "https://relay-a.podssh.test".parse().unwrap();
+    let member = pod_identity::PublicKey(*node.public().as_bytes());
     let ticket = Ticket {
-        node: pod_identity::PublicKey(*node.public().as_bytes()),
-        derp: Key([9; 32]),
+        node: member,
+        derp: Key::of_member(&member).expect("a key of the curve"),
         server: derp_road::Server::new("tc301a.ipn.dev", 443).unwrap(),
     };
     // A Pinggy address as the node says it (PodUtils/podssh@T-548): the name

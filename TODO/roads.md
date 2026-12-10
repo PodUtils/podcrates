@@ -7670,6 +7670,17 @@ change. Proof: `crates/pod-identity/tests/vector.rs` and
 and the plant `derp-member-key-raw`. The hand-off lines for podssh and
 podnet are in `docs/HANDOFF.md`.
 
+A security review (call C2418) found one defect: a ticket of the old key
+reached no node and gave only `NOT_HERE`. A ticket is now of version 2, and
+`Ticket::parse` refuses version 1 and a DERP key that is not
+`Key::of_member` of the node key, with "print the ticket again on the
+node". Proof:
+`crates/pod-derp/src/ticket.rs::a_ticket_from_before_the_x25519_key_or_with_another_derp_key_says_to_print_it_again`, and the plant `derp-ticket-key-unchecked`.
+C2418 records the accepted risks: one scalar for Ed25519 and the DH of
+DERP's handshake (ePrint 2021/509), the DERP key that an operator links to
+a known Ed25519 key, P and -P on one DERP key, and the stack copies of the
+scalar.
+
 # T-3630: one rule of the name of a net's member and of a deployment: `pod_relay::pool::signed::check_name` and `pod_identity::net::check_name`
 
 **Source:** T-3586 (a finding of `codegraph.py new`: the rule of a name in two crates).

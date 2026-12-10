@@ -32,7 +32,8 @@ fn relay() -> RelayUrl {
 /// The DERP ticket of `secret`'s node at `host`.
 fn ticket(secret: &SecretKey, host: &str) -> Ticket {
     let node = IdentityKey(*secret.public().as_bytes());
-    Ticket { node, derp: Key([8; 32]), server: Server::new(host, 443).expect("a server") }
+    let derp = Key::of_member(&node).expect("a key of the curve");
+    Ticket { node, derp, server: Server::new(host, 443).expect("a server") }
 }
 
 fn each_road(secret: &SecretKey) -> Roads {

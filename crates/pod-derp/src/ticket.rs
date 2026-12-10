@@ -14,8 +14,10 @@ use pod_identity::PublicKey;
 
 /// The scheme of a ticket.
 pub const SCHEME: &str = "derp:";
-/// The version of this form.
-const VERSION: u8 = 1;
+/// The version of this form. Version 2: the DERP key is the X25519 form of
+/// the node's Ed25519 key (call C2417); a ticket of version 1 names a key
+/// that no node holds now.
+const VERSION: u8 = 2;
 /// The version, the two keys and the port.
 const FIXED: usize = 1 + 32 + 32 + 2;
 
@@ -54,7 +56,8 @@ impl Ticket {
         }
         if bytes[0] != VERSION {
             return Err(format!(
-                "{}: a ticket of version {}, which this version does not read (it reads {VERSION})",
+                "{}: a ticket of version {}, which this version does not read (it reads {VERSION}); print the \
+                 ticket again on the node",
                 shown(text),
                 bytes[0]
             ));
@@ -68,7 +71,16 @@ impl Ticket {
         let not_host = || format!("{}: a ticket whose server is not a host name", shown(text));
         let host = std::str::from_utf8(&bytes[FIXED..]).map_err(|_| not_host())?;
         let server = Server::new(host, port).map_err(|_| not_host())?;
-        Ok(Ticket { node: PublicKey(node), derp: Key(derp), server })
+        let ticket = Ticket { node: PublicKey(node), derp: Key(derp), server };
+        // The DERP key comes from the node's key: another one sends the
+        // client to an address that the node does not hold.
+        if Key::of_member(&ticket.node) != Some(ticket.derp) {
+            return Err(format!(
+                "{}: a ticket whose DERP key is not the key of its node; print the ticket again on the node",
+                shown(text)
+            ));
+        }
+        Ok(ticket)
     }
 }
 
@@ -128,8 +140,11 @@ fn decode(word: &str) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
 
+    /// The ticket of the node of a made-up seed.
     fn ticket(host: &str, port: u16) -> Ticket {
-        Ticket { node: PublicKey([1; 32]), derp: Key([2; 32]), server: Server::new(host, port).unwrap() }
+        let node = pod_identity::Identity::from_seed(&[1; 32]).public();
+        let derp = Key::of_member(&node).unwrap();
+        Ticket { node, derp, server: Server::new(host, port).unwrap() }
     }
 
     #[test]
@@ -162,14 +177,27 @@ mod tests {
     fn a_ticket_of_another_version_or_shape_is_refused_with_its_start() {
         let text = ticket("tc301a.ipn.dev", 443).to_string();
         let mut bytes = decode(&text[SCHEME.len()..]).unwrap();
-        bytes[0] = 2;
+        bytes[0] = 3;
         let later = format!("{SCHEME}{}", encode(&bytes));
-        assert!(Ticket::parse(&later).unwrap_err().contains("version 2"));
+        assert!(Ticket::parse(&later).unwrap_err().contains("version 3"));
         assert!(Ticket::parse("derp:abc").is_err());
         assert!(Ticket::parse("derp:not base32!").is_err());
         let short = format!("{SCHEME}{}", encode(&bytes[..FIXED]));
         assert!(Ticket::parse(&short).is_err());
         let err = Ticket::parse(&format!("{text}{}", "a".repeat(400))).unwrap_err();
         assert!(err.len() < 200, "{err}");
+    }
+
+    #[test]
+    fn a_ticket_from_before_the_x25519_key_or_with_another_derp_key_says_to_print_it_again() {
+        let good = ticket("tc301a.ipn.dev", 443);
+        let mut bytes = decode(&good.to_string()[SCHEME.len()..]).unwrap();
+        // A ticket of version 1 names the old key of the seed's HKDF.
+        bytes[0] = 1;
+        let old = Ticket::parse(&format!("{SCHEME}{}", encode(&bytes))).unwrap_err();
+        assert!(old.contains("version 1") && old.contains("print the ticket again"), "{old}");
+        let other = Ticket { derp: Key([2; 32]), ..good };
+        let why = Ticket::parse(&other.to_string()).unwrap_err();
+        assert!(why.contains("not the key of its node") && why.contains("print the ticket again"), "{why}");
     }
 }

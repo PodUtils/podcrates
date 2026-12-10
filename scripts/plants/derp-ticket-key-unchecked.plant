@@ -1,0 +1,7 @@
+# A ticket's DERP key is not checked against its node key: the old ticket
+# of the HKDF key parses, and the client gets only NOT_HERE. The test of
+# the refusal must fail.
+ENTRY=T-3856
+GROUP=derp
+EXPECT='test ticket::tests::a_ticket_from_before_the_x25519_key_or_with_another_derp_key_says_to_print_it_again \.\.\. FAILED'
+RUN='cargo test --no-fail-fast -p pod-derp --all-features --lib -- ticket::tests::a_ticket_from_before'
