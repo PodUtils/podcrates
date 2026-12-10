@@ -227,6 +227,9 @@ pub(crate) fn spawn_with(
             if let Err((e, at)) = crate::limits::raise_hard(&limits) {
                 report_at(12, e, at);
             }
+            // A lock after a change of the ids opens `/proc/self` before the join (`ns_lock`).
+            let early = nested.as_ref().map_or(Ok(-1), |n| n.proc_before_join(&proc_self, plan));
+            let early = early.unwrap_or_else(|e| report(crate::ns_user::NS_NESTED_USER_STEP, e));
             // The join comes before the passed descriptors, so a pass onto
             // the number of the pidfd cannot replace it.
             if let Some(NsEntry::Join(j, _)) = ns
@@ -249,7 +252,8 @@ pub(crate) fn spawn_with(
             // host, the mounts, then `pivot_root` into the root. A failure
             // reports its step, and the parent enters chroot. A descriptor of
             // `/proc/self` first, for the maps of the nested namespace.
-            let self_fd = match nested.as_ref().filter(|n| n.nests()).map(|_| sys::open(&proc_self, DIR, 0)) {
+            let opened = |_: &_| if early >= 0 { Ok(early) } else { sys::open(&proc_self, DIR, 0) };
+            let self_fd = match nested.as_ref().filter(|n| n.nests()).map(opened) {
                 Some(Err(e)) => report(crate::ns_user::NS_NESTED_USER_STEP, e),
                 Some(Ok(fd)) => fd,
                 None => -1,
@@ -261,9 +265,9 @@ pub(crate) fn spawn_with(
             // after the pivot (the kernel refuses a chrooted process), or
             // before the chroot of another entry.
             if let Some(n) = &nested
-                && let Err((step, e)) = n.enter(self_fd, &maps_pipes)
+                && let Err((step, e, at)) = n.enter(self_fd, &maps_pipes)
             {
-                report_at(step, e, n.at());
+                report_at(step, e, at);
             }
             let _ = sys::close(self_fd);
             maps_pipes.close_child_ends();

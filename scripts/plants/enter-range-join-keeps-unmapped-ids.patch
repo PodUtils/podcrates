@@ -1,0 +1,13 @@
+diff --git a/crates/pod-enter/src/ns_join/ids.rs b/crates/pod-enter/src/ns_join/ids.rs
+index 96fa15d0..3cbbb25f 100644
+--- a/crates/pod-enter/src/ns_join/ids.rs
++++ b/crates/pod-enter/src/ns_join/ids.rs
+@@ -105,7 +105,7 @@ pub(crate) fn entered_change(
+         })
+     };
+     let ids = plan_ids.or_else(|| run.and_then(|(u, g)| Some((inside(&uids, u)?, inside(&gids, g)?))));
+-    if inside(&uids, euid).is_none() {
++    if inside(&uids, euid).is_none() && false {
+         let ids = ids.unwrap_or((0, 0));
+         let maps_root = uids.iter().any(|&(first, _, _)| first == 0);
+         let lock = (ids.0 != 0 && maps_root).then(|| {

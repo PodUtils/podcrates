@@ -1,4 +1,5 @@
 use super::*;
+use crate::ns_join::Change;
 use crate::ns_setup_step;
 use serve::answer_with_no_sigpipe;
 
@@ -209,12 +210,29 @@ fn a_join_in_the_caller_namespace_takes_the_nested_lock_before_the_change() {
         "uid_map" | "gid_map" => Ok("0 100000 65536\n".to_string()),
         _ => Ok("allow\n".to_string()),
     };
-    let join = joined(Some((1001, 1002)), false, &files).unwrap().expect("the join takes the lock");
+    let change = |lock| Some(Change { ids: (1001, 1002), lock });
+    let join = joined(change(None), false, &files).unwrap().expect("the join takes the lock");
     assert_eq!(join.drop, Some((1001, 1002)));
-    assert!(join.nests() && join.mount && join.ids && join.parent_lines.is_some());
-    let entered = joined(Some((1001, 1002)), true, &files).unwrap().expect("the join changes to the ids");
-    assert!(entered.drop.is_some() && !entered.nests() && !entered.mount);
+    assert!(join.nests() && join.mount && join.ids && join.parent_lines.is_some() && join.first.is_none());
+    let entered = joined(change(None), true, &files).unwrap().expect("the join changes to the ids");
+    assert!(entered.drop.is_some() && !entered.nests() && !entered.mount && entered.first.is_none());
     assert!(joined(None, false, &files).unwrap().is_none());
+}
+
+/// A caller that the namespace of the run does not map changes to its ids
+/// after the fork of the writer and before the unshare, then takes the
+/// lock of the maps of the change, which a fork writes, with a mount
+/// namespace (PodUtils/podvm#826).
+#[test]
+fn an_unmapped_join_changes_its_ids_before_the_lock() {
+    let none = |_: &str| Err(std::io::Error::other("not read"));
+    let lock = Some((b"1 1 65535\n".to_vec(), b"1 1 65535\n".to_vec()));
+    let n = joined(Some(Change { ids: (1001, 1002), lock }), true, &none).unwrap().expect("the lock");
+    assert_eq!((n.first, n.drop), (Some((1001, 1002)), Some((1001, 1002))));
+    assert!(n.nests() && n.fork && n.mount && n.ids && n.parent_lines.is_none() && n.child.is_some());
+    let root = joined(Some(Change { ids: (0, 0), lock: None }), true, &none).unwrap().expect("the change");
+    assert_eq!((root.first, root.drop), (None, Some((0, 0))));
+    assert!(!root.nests() && !root.mount);
 }
 
 /// The fork writes the maps of its parent after the unshare: here a map
@@ -237,7 +255,7 @@ fn a_fork_writes_the_maps_of_the_nested_namespace() {
     let pid = match unsafe { sys::clone_fork(sys::SIGCHLD) } {
         Ok(0) => {
             let Ok(dir) = sys::open(&proc_self, sys::O_DIRECTORY, 0) else { sys::exit_group(1) };
-            if by_fork::enter(dir, &maps, NS_NESTED_USER_STEP).is_err() {
+            if by_fork::enter(dir, &maps, NS_NESTED_USER_STEP, None).is_err() {
                 sys::exit_group(2)
             }
             let mut map = [0u8; 64];

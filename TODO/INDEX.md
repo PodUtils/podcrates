@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1619 entries: 214 open, 50 partial, 11 blocked, 1344 done.**
+**1622 entries: 215 open, 50 partial, 11 blocked, 1346 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 353 | 384 |
-| P2 | 98 | 18 | 7 | 721 | 844 |
+| P1 | 12 | 19 | 0 | 354 | 385 |
+| P2 | 99 | 18 | 7 | 722 | 846 |
 | P3 | 104 | 13 | 4 | 267 | 388 |
-| **All** | 214 | 50 | 11 | 1344 | 1619 |
+| **All** | 215 | 50 | 11 | 1346 | 1622 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1666,3 +1666,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4490](roads.md) | P1 | S | M4 | defect | done | `podrelay`: the tests of `mint` use unix permissions with no gate, and the check of Windows fails |
 | [T-4491](relay.md) | P2 | S | M2 | defect | open | `pod-transit`: the test `two_ends_meet_and_carry_one_mib_each_way` got a reset from the transit relay in `ci` |
 | [T-4492](podvm.md) | P1 | S | M6 | defect | done | `plants`: three plants of `pod-enter` are missed on the runner of GitHub |
+| [T-4500](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a join into a run whose user namespace does not map the caller changes to uid 0 or to the ids of its plan (PodUtils/podvm#826) |
+| [T-4501](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a change of the ids leaves the child not dumpable, also with `fs.suid_dumpable` 1 |
+| [T-4502](podvm.md) | P2 | M | M6 | defect | open | `pod-enter`: the child of a run of `Plan::userns_range` is dumpable from `become_root` to its `execve` |

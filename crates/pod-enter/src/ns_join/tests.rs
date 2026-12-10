@@ -204,17 +204,43 @@ fn a_join_in_a_range_changes_to_the_ids_of_its_run() {
 /// A join that enters a user namespace of the subordinate range of the
 /// rung changes to the ids of its plan, else to the ids of the run inside
 /// (T-2761); a run of uid 0 and a namespace of one id keep the ids of the
-/// join.
+/// join, which the maps hold.
 #[test]
 fn a_join_into_the_range_of_the_rung_takes_the_ids_of_the_run() {
+    let change = |ids| Some(Change { ids, lock: None });
     let range = "         0      30033          1\n         1     100000      65536\n";
-    assert_eq!(entered_change(None, Some((101000, 101000)), range, range), Some((1001, 1001)));
-    assert_eq!(entered_change(Some((7, 8)), Some((101000, 101000)), range, range), Some((7, 8)));
-    assert_eq!(entered_change(None, Some((30033, 30033)), range, range), None);
-    assert_eq!(entered_change(None, None, range, range), None);
+    assert_eq!(entered_change(None, Some((101000, 101000)), 30033, range, range), change((1001, 1001)));
+    assert_eq!(entered_change(Some((7, 8)), Some((101000, 101000)), 30033, range, range), change((7, 8)));
+    assert_eq!(entered_change(None, Some((30033, 30033)), 30033, range, range), None);
+    assert_eq!(entered_change(None, None, 30033, range, range), None);
     let one = "      1001      30033          1\n";
-    assert_eq!(entered_change(None, Some((30033, 30033)), one, one), None);
-    assert_eq!(entered_change(Some((1001, 1001)), Some((30033, 30033)), one, one), None);
+    assert_eq!(entered_change(None, Some((30033, 30033)), 30033, one, one), None);
+    assert_eq!(entered_change(Some((1001, 1001)), Some((30033, 30033)), 30033, one, one), None);
+}
+
+/// A caller that the namespace does not map (host root into a run of
+/// `Plan::userns_range`, PodUtils/podvm#826) changes to the ids of its
+/// plan, else of the run, else to 0:0; ids that are not uid 0 take the
+/// lock with no id 0 where the namespace maps uid 0.
+#[test]
+fn an_unmapped_join_changes_to_uid_0_or_to_the_ids_of_its_plan() {
+    let range = "         0     100000      60000\n";
+    let to_root = Some(Change { ids: (0, 0), lock: None });
+    assert_eq!(entered_change(None, Some((100000, 100000)), 0, range, range), to_root);
+    assert_eq!(entered_change(None, None, 0, range, range), to_root);
+    let rest = b"1 1 59999\n".to_vec();
+    let with_ids = entered_change(Some((1001, 1002)), Some((100000, 100000)), 0, range, range);
+    assert_eq!(with_ids, Some(Change { ids: (1001, 1002), lock: Some((rest.clone(), rest.clone())) }));
+    // Gid 0 stays in the map of a lock for the gid 0.
+    let gid_0 = entered_change(Some((1001, 0)), None, 0, range, range).and_then(|c| c.lock);
+    assert_eq!(gid_0, Some((rest, b"0 0 60000\n".to_vec())));
+    // A run of 1001 in a lock with no uid 0: its ids, and no lock.
+    let no_root = "         1     100001      59999\n";
+    let run = entered_change(None, Some((101001, 101002)), 0, no_root, no_root);
+    assert_eq!(run, Some(Change { ids: (1001, 1002), lock: None }));
+    // A map of one id that does not hold the caller: uid 0.
+    let one = "         0     100000          1\n";
+    assert_eq!(entered_change(None, Some((100000, 100000)), 0, one, one), to_root);
 }
 
 /// The payload of an init is its child that started first, whatever its

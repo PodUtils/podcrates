@@ -15,10 +15,10 @@
 //! not depend on it: it finds the payload as the child of the init that
 //! started first (`ns_join::payload_of`).
 
-use pod_hostprobe::sys::{self, Errno};
+use pod_hostprobe::sys;
 use pod_hostprobe::userns::Maps;
 
-use super::{ask_writer, nested_byte, retry};
+use super::{Refused, ask_writer, nested_byte, retry};
 use crate::ns_user::NS_NESTED_UID_MAP_STEP;
 
 /// In the child: fork the writer, `unshare(CLONE_NEWUSER)` (a refusal is
@@ -26,9 +26,15 @@ use crate::ns_user::NS_NESTED_UID_MAP_STEP;
 /// `proc_self` is a descriptor of `/proc/self` of the child: a descriptor
 /// of a directory of `/proc` names one process, and the kernel opens a map
 /// of the namespace that the process is in at the time of the open.
-/// Async-signal-safe.
-pub(super) fn enter(proc_self: i64, maps: &Maps, unshare: u8) -> Result<(), (u8, Errno)> {
-    let failed = |e| (NS_NESTED_UID_MAP_STEP, e);
+///
+/// With `first`, the child changes to these ids after the fork and before
+/// the unshare (PodUtils/podvm#826): the groups, the gid, then the uid. The
+/// writer keeps the ids of the caller, which own the files of `/proc` of
+/// the child while it is not dumpable. A refusal is the step of the ids
+/// (`caps::IDS_STEP`) with its call in the third field, and the payload
+/// does not run. Async-signal-safe.
+pub(super) fn enter(proc_self: i64, maps: &Maps, unshare: u8, first: Option<(u32, u32)>) -> Result<(), Refused> {
+    let failed = |e| (NS_NESTED_UID_MAP_STEP, e, None);
     let mut ask = [0i32; 2];
     let mut answer = [0i32; 2];
     sys::pipe2(&mut ask, sys::O_CLOEXEC).map_err(failed)?;
@@ -51,10 +57,11 @@ pub(super) fn enter(proc_self: i64, maps: &Maps, unshare: u8) -> Result<(), (u8,
         }
     };
     let _ = (sys::close(ask_r), sys::close(answer_w));
-    let out = match sys::unshare(sys::CLONE_NEWUSER) {
-        Ok(_) => ask_writer(ask_w, answer_r, NS_NESTED_UID_MAP_STEP),
-        Err(e) => Err((unshare, e)),
-    };
+    let changed = first.map_or(Ok(()), crate::caps::change_ids).map_err(|(step, e, at)| (step, e, Some(at)));
+    let out = changed.and_then(|()| {
+        sys::unshare(sys::CLONE_NEWUSER).map_err(|e| (unshare, e, None))?;
+        ask_writer(ask_w, answer_r, NS_NESTED_UID_MAP_STEP).map_err(|(step, e)| (step, e, None))
+    });
     // The writer reads the end of the file where the child did not ask,
     // and ends.
     let _ = (sys::close(ask_w), sys::close(answer_r));

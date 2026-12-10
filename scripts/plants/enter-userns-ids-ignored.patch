@@ -1,20 +1,21 @@
 diff --git a/crates/pod-enter/src/ns_lock/forms.rs b/crates/pod-enter/src/ns_lock/forms.rs
-index fa6fa02e2..2e7ec34ea 100644
+index e3634f63..7f2cc18e 100644
 --- a/crates/pod-enter/src/ns_lock/forms.rs
 +++ b/crates/pod-enter/src/ns_lock/forms.rs
-@@ -74,6 +74,6 @@ pub(super) fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
+@@ -74,7 +74,7 @@ pub(super) fn of_range(user: &Maps, ids: (u32, u32)) -> Nested {
      // A payload of another uid maps no uid 0 (as `of_caller`).
      let ranged = ids.0 != 0;
      let child = Maps::of_lines(ident(user.uid_line(), ranged), ident(user.gid_line(), ranged && ids.1 != 0));
 -    let drop = ranged.then_some(ids);
 +    let drop = ranged.then_some(ids).filter(|_| false);
-     Nested { child: Some(child), fork: true, parent_lines: None, mount: true, host_root: false, ids: false, drop }
- }
+     Nested {
+         child: Some(child),
+         fork: true,
 diff --git a/crates/pod-enter/src/ns_user.rs b/crates/pod-enter/src/ns_user.rs
-index fde267834..225ed568e 100644
+index 88e8a43b..424a3c8b 100644
 --- a/crates/pod-enter/src/ns_user.rs
 +++ b/crates/pod-enter/src/ns_user.rs
-@@ -247,7 +247,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
+@@ -266,7 +266,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
              // The subordinate range of the caller where it has one
              // (`ns_subid`), else, or where its tools fail, one id.
              let id = |nr| unsafe { sys::syscall6(nr, 0, 0, 0, 0, 0, 0) } as u32;
@@ -23,7 +24,7 @@ index fde267834..225ed568e 100644
              let subid = ns_setup_step(crate::ns_subid::NS_SUBID_STEP);
              let tried = ranged.and_then(|maps| {
                  mount.user = Some(maps);
-@@ -261,7 +261,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
+@@ -280,7 +280,7 @@ pub(crate) fn spawn_own(root: &RootDir, plan: &Plan, mount: &mut NsMount, banner
              });
              let result = tried.unwrap_or_else(|why| {
                  let _ = writeln!(err, "{}", crate::ns_subid::one_id_line(plan.names.product, &why));

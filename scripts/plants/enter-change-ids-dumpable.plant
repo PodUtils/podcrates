@@ -1,0 +1,6 @@
+# pod-enter: a change of the ids does not clear the dumpable flag, so with fs.suid_dumpable 1 the child of a join is dumpable before its execve and the payload of the run can trace it; the unit test as root must fail (T-4501).
+ENTRY=T-4501
+GROUP=enter
+EXPECT='test caps::tests::a_change_of_the_ids_leaves_the_process_not_dumpable \.\.\. FAILED'
+RUN='sh scripts/ci/root-enter-confine-tests.sh'
+LIMIT=1800

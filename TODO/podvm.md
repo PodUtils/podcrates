@@ -24045,3 +24045,109 @@ sh scripts/plant-each.sh --apply
 ## Done
 
 2026-12-10, this commit. Result: see the commit message; the three plants are caught on the test machine, and `sh scripts/plant-each.sh --apply` gives 0 stale.
+
+# T-4500: `pod-enter`: a join into a run whose user namespace does not map the caller changes to uid 0 or to the ids of its plan (PodUtils/podvm#826)
+
+**Source:** PodUtils/podvm#826 (COORD-335, author COLLABORATOR).
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+A run of host root with `Plan::userns_range` has a user namespace that maps `0 START COUNT`, so host uid 0 is not mapped in it. A join of such a run (`podvm exec`) enters that user namespace and keeps the ids of the caller (`ns_join::joined_ids`): the command runs as the overflow id, with no capability after its `execve`. podvm refuses `exec` into a running range run for this reason.
+
+## Premise
+
+- Read: `ns_join` (`joined_ids`, `entered_ids`, `entered_change`), `ns_range` (`become_root`), `ns_lock` (`nested_for`, `forms::joined`, `of_caller`, `of_range`, `by_fork`), `caps::apply`, `launch.rs`, and the tests `tests/userns/join.rs`, `range.rs` and `root_range.rs`.
+- The join gets the `Plan` of the exec (`spawn_joined_root`, `spawn_joined_mount_ns`): `Plan::userns_ids` of that plan are the ids of the join. No new option is necessary.
+- After `setns(CLONE_NEWUSER)` the child holds each capability in the namespace of the run, but its ids stay unmapped there. The kernel refuses `unshare(CLONE_NEWUSER)` to an euid or egid that the parent namespace does not map.
+- The child of a join is not dumpable: the files of its `/proc/PID` belong to uid 0 of the namespace of its memory, the caller's root. A writer of the maps of a nested namespace must keep the ids of the caller to open them. The dumpable flag must stay clear: the payload of the run holds `CAP_SYS_PTRACE` in the namespace that the child joined.
+
+## Approach
+
+1. `ns_join::ids` (call C2425): where the maps of the entered namespace do not hold the effective uid of the caller, the join changes to the ids of its plan, else to the ids of the process of the run inside, else to 0:0. A caller that the maps hold keeps today's rule.
+2. Where these ids are not uid 0 and the namespace maps uid 0, the join takes a nested lock: the identity of the lines of the run without the id 0 (and without the gid 0 for a gid that is not 0), with a mount namespace. A fork of the child writes the maps (`ns_lock::by_fork`); the child changes to the ids after that fork and before the unshare (groups, then gid, then uid). The child opens `/proc/self` before the join (`Nested::proc_before_join`), because the `/proc` of a run with a PID namespace does not show the child.
+3. Each change of ids fails closed: a refused call stops the child with the line of `caps::IDS_STEP`, and the command does not run.
+4. Unit tests of `entered_change` and `forms::joined`; live tests in `tests/userns/root_range.rs`; the plant `enter-range-join-keeps-unmapped-ids`.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib ns_join ns_lock
+sh scripts/ci/root-enter-confine-tests.sh
+```
+
+## Done
+
+2026-12-10, this commit. Result: the join of host root into a run of `Plan::userns_range` runs as uid 0 of the run (`START` on the host), or as the ids of its plan in a nested lock with no uid 0; a join of a run that maps the caller keeps its ids (call C2425). The lib tests of `pod-enter` pass (407, 1 ignored). On the test machine as root (not host root of the initial namespace) with `/bin/busybox`, the binaries of `tests/userns.rs` and `tests/locked.rs` pass, with the three new tests `root_range_a_join_*`; the skips there are the tests that need host root of the initial namespace, a second seccomp listener or a whiteout. The plant `enter-range-join-keeps-unmapped-ids` is caught there (exit 51 and 3), and a plant with no lock fails the test of the ids (exit 3). `root-enter-confine-tests.sh` runs the new tests as root. The patches of the plants `enter-join-setuid-root-euid` and `enter-join-takes-no-lock` follow the new lines of `ns_lock/forms.rs`.
+
+# T-4501: `pod-enter`: a change of the ids leaves the child not dumpable, also with `fs.suid_dumpable` 1
+
+**Source:** the security review of T-4500 (call C2426).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The child of a join is not dumpable from before its `setns` to its `execve` (`Join::enter`): the payload of the run holds `CAP_SYS_PTRACE` in the user namespace that the child joins, and the child holds descriptors of the caller (the root of the entry, a directory of the mount namespace of the caller). A change of the effective uid or gid sets the dumpable flag to the value of `fs.suid_dumpable`. With the value 1, the change of ids of a join (T-4500, T-2761: `caps::change_ids` in `ns_lock::by_fork` and in `caps::apply`) makes the child dumpable again. The payload of a run in the PID namespace of the caller can then trace the child, or open `/proc/PID/fd/N` of the child, and take a directory of the host mount namespace. The values 0 (the default) and 2 keep the child out of reach: with 2 the flag is `SUID_DUMP_ROOT`, and the kernel asks for `CAP_SYS_PTRACE` in the namespace of the memory, the initial one.
+
+## Premise
+
+- Read: `caps::change_ids`, `ns_lock::by_fork::enter`, `ns_range::become_root`, `Join::enter`, `launch.rs`, and the rule of the kernel: `commit_creds` sets the flag to `suid_dumpable` at a change of euid, egid, fsuid or fsgid; `__ptrace_may_access` accepts a tracer of the same ids or with `CAP_SYS_PTRACE` in the namespace of the target where the flag is `SUID_DUMP_USER`.
+- Measured: the new unit test fails with no `set_dumpable(false)` in `change_ids` (the ids do not change there, so the flag stays 1), and passes with it.
+- Not measured: a live trace of a join on a host with `fs.suid_dumpable` 1.
+
+## Approach
+
+1. `caps::change_ids` sets the flag to 0 after the uid (`prctl(PR_SET_DUMPABLE, 0)`, the fourth call of `caps::IDS_STEP`). The `execve` sets the flag again.
+2. The unit test `caps::tests::a_change_of_the_ids_leaves_the_process_not_dumpable` runs as root in `scripts/ci/root-enter-confine-tests.sh`; the plant `enter-change-ids-dumpable` removes the call.
+3. The window between `setresuid` and the `prctl` stays (call C2426).
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib caps::tests::a_change_of_the_ids_leaves_the_process_not_dumpable
+sh scripts/ci/root-enter-confine-tests.sh
+sh scripts/plant-each.sh enter-change-ids-dumpable
+```
+
+## Done
+
+2026-12-10, this commit. Result: `caps::change_ids` ends with `prctl(PR_SET_DUMPABLE, 0)`; the test `caps::tests::a_change_of_the_ids_leaves_the_process_not_dumpable` passes as root, and fails with the patch of the plant `enter-change-ids-dumpable`. On the test machine as root (not host root of the initial namespace) with `/bin/busybox`, the tests of `tests/userns.rs` that `root-enter-confine-tests.sh` names pass (20, with the three `root_range_a_join_*`), and the unit test passes; the script itself stops there at the skip of `tests/locked.rs` (a second seccomp listener), so the plant runs in full on the runner of GitHub. The text of a refused call names `prctl(PR_SET_DUMPABLE)`, also for the fourth call of `ns_range::become_root`.
+
+# T-4502: `pod-enter`: the child of a run of `Plan::userns_range` is dumpable from `become_root` to its `execve`
+
+**Source:** the security review of T-4500 (call C2426).
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`ns_range::become_root` changes the child of a run of `Plan::userns_range` to uid 0 inside (`START` on the host) and sets the flag dumpable to 1, so that the writer of the nested maps (`ns_lock::by_fork`), which keeps `START`, can open `/proc` of the child. From that call to the `execve`, the child holds descriptors of the caller (the root of the entry, a directory of the host mount namespace; the readiness pipe). The kernel lets each process with the uid, euid, suid, gid, egid and sgid `START` read `/proc/PID/fd` of a dumpable process of the same ids, with no capability (Yama checks only an attach). Such a process can be the payload of another run of the same range, or a process of a user whose subordinate range holds `START`, where it sees the pid of the child.
+
+## Premise
+
+- Read: `ns_range::become_root`, `ns_own` (the call after the pivot), `ns_lock::by_fork`, `ns_lock::forms::of_range`, and the kernel rule of `__ptrace_may_access` (same ids: no capability; `SUID_DUMP_USER`).
+- Not measured: whether podvm gives the same range to two runs, or a range that is in the subordinate range of a user; a live read of `/proc/PID/fd` of the child in the window.
+
+## Approach
+
+1. Fork the writer of the nested maps before `become_root`, so that it keeps the ids of the caller (host root), as the join of T-4500 does with `Nested::first`; the child changes to uid 0 inside after the fork and stays not dumpable.
+2. Remove `set_dumpable(true)` from `become_root`.
+3. A live test as root: a process of the ids `START` cannot open `/proc/PID/fd` of the child in the window (a hold of the child at a step for the test, or a check of the flag in the child before the unshare).
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib ns_range
+sh scripts/ci/root-enter-confine-tests.sh
+```

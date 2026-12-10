@@ -9,7 +9,7 @@ use pod_hostprobe::sys;
 use crate::{Plan, Result, errno_failure};
 
 /// The lowest number above each passed number.
-fn above(plan: &Plan) -> i64 {
+pub(crate) fn above(plan: &Plan) -> i64 {
     plan.fds.pass.iter().map(|&(child_fd, _)| child_fd).max().unwrap_or(0) + 1
 }
 
