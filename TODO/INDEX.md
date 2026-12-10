@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1628 entries: 210 open, 53 partial, 11 blocked, 1354 done.**
+**1629 entries: 210 open, 53 partial, 11 blocked, 1355 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 11 | 20 | 0 | 354 | 385 |
-| P2 | 94 | 20 | 7 | 729 | 850 |
+| P2 | 94 | 20 | 7 | 730 | 851 |
 | P3 | 105 | 13 | 4 | 268 | 390 |
-| **All** | 210 | 53 | 11 | 1354 | 1628 |
+| **All** | 210 | 53 | 11 | 1355 | 1629 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1675,3 +1675,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4610](relay.md) | P2 | S | M2 | defect | done | `pod-identity`: `file::load_split` passes over a place of the read list that the user may not enter (PodUtils/podssh#440 ask 1) |
 | [T-4611](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `reverse::node::run` does not say the line of `NoReverseRoad` through `say`; the caller says it once (PodUtils/podssh#440 ask 2) |
 | [T-4612](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: `rank_list::order_now` says `samples` only where a host of the list has a timing (PodUtils/podssh#440 ask 3) |
+| [T-4640](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `root_range_outside_the_map_of_the_caller_is_refused` fails as root of the initial namespace, where the map holds each id |

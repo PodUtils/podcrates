@@ -24264,3 +24264,44 @@ sh scripts/plant-each.sh enter-range-child-dumpable enter-writer-misses-dumpable
 ## Done
 
 2026-12-10, commit 06b67aa3 (code, tests, plants) and the next commit (record). Result: the child of a range run changes to uid 0 inside after the fork of the writer (`first` of `of_range`), with the flag 0 from the change to the `execve`; `ns_range::become_root` is gone, and no code of `pod-enter` sets the flag to 1. The writer refuses a child whose `uid_map` shows it as dumpable (call C2427). On the test machine as root (not host root of the initial namespace, `fs.suid_dumpable` 0) with `/bin/busybox`: `cargo test -p pod-enter --all-features --test userns` passes (47, with the 8 tests of `root_range`), and the lib tests pass (409, with `ns_lock::tests::the_writer_sees_a_dumpable_child_of_other_ids` as root). With the patch of `enter-range-child-dumpable`, 5 tests of `root_range` fail with the text of the plant; with the patch of `enter-writer-misses-dumpable`, the unit test fails. `root-enter-confine-tests.sh` stops on that machine at the skip of `tests/locked.rs` (a second seccomp listener), as for T-4501, so the plants run in full on the runner of GitHub.
+
+# T-4640: `pod-enter`: `root_range_outside_the_map_of_the_caller_is_refused` fails as root of the initial namespace, where the map holds each id
+
+**Source:** the job `test` of the run 48552407739 of `ci` on `afb16f57` (the step "The confinement tests of pod-enter as root"), 2026-12-10.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The test takes the top of `/proc/self/uid_map` as the start of a range
+that the map does not hold. As root of the initial namespace the map is
+`0 0 4294967295`: the top is `u32::MAX`, and the range `4294967295:10`
+goes past the last id. The plan refuses it before the map with "it holds
+no id, or it goes past the last id", and the assert for `uid_map` fails.
+
+## Premise
+
+- Read: the log of the job: `root_range.rs:142` panicked with that refusal.
+- Read: `ns_range.rs` refuses a range past `u32::MAX` before the map.
+
+## Approach
+
+1. Where the top of the map is `u32::MAX`, no range is outside the map:
+   the test returns, as it does where the top does not fit in `u32`.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --test userns -- root_range_outside
+```
+
+## Done
+
+2026-12-10, the commit of this entry. Result:
+`root_range::root_range_outside_the_map_of_the_caller_is_refused` returns
+where the map of the caller holds each id (its top is `u32::MAX`), and it
+still asserts the refusal at the map where the map is a range (an Incus
+container: `0 1131072 65536`).
