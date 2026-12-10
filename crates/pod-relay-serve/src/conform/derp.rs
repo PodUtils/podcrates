@@ -85,21 +85,26 @@ async fn admit(web: &Web, at: &Host) -> Admitted {
         return Admitted { place, keys: None, at: Instant::now(), admit };
     };
     let keys = [Arc::new(a), Arc::new(b)];
-    let path = format!("{}?ttl={ADMIT_TTL_S}", ts::path::ADMIT);
     let mut admit_now = Admit::Yes;
     for key in &keys {
-        let asked = web.post_text(at, &path, format!("nodekey:{}", key.public().hex())).await;
-        admit_now = match asked {
-            Ok(answer) if answer.status == 200 => Admit::Yes,
-            Ok(answer) if matches!(answer.status, 404 | 405) => Admit::Absent(answered("POST", &path, &answer)),
-            Ok(answer) => Admit::Failed(answered("POST", &path, &answer)),
-            Err(why) => Admit::Failed(why),
-        };
+        admit_now = admit_key(web, at, &format!("nodekey:{}", key.public().hex())).await;
         if admit_now != Admit::Yes {
             break;
         }
     }
     Admitted { place, keys: Some(keys), at: Instant::now(), admit: admit_now }
+}
+
+/// Admit the node key `key` (`nodekey:HEX`) at the place `at` for
+/// [`ADMIT_TTL_S`].
+pub async fn admit_key(web: &Web, at: &Host, key: &str) -> Admit {
+    let path = format!("{}?ttl={ADMIT_TTL_S}", ts::path::ADMIT);
+    match web.post_text(at, &path, key.to_string()).await {
+        Ok(answer) if answer.status == 200 => Admit::Yes,
+        Ok(answer) if matches!(answer.status, 404 | 405) => Admit::Absent(answered("POST", &path, &answer)),
+        Ok(answer) => Admit::Failed(answered("POST", &path, &answer)),
+        Err(why) => Admit::Failed(why),
+    }
 }
 
 /// Why a login or an exchange failed.

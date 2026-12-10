@@ -249,3 +249,23 @@ pub async fn reach(from: &mut Client, to: &mut Client, to_id: EndpointId, from_i
         assert!(tokio::time::Instant::now() < deadline, "the datagram never came through the daemon");
     }
 }
+
+/// The options of a run against `running`: each name on the loopback, the
+/// certificate of the daemon alone as the trust.
+pub fn options(running: &Running, tag: &str) -> pod_relay_serve::conform::Options {
+    let dir = std::env::temp_dir().join(format!("pod-relay-serve-conform-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ca = dir.join("ca.pem");
+    std::fs::write(&ca, &running.cert).unwrap();
+    let loopback = std::net::IpAddr::from([127, 0, 0, 1]);
+    let pins = NAMES.iter().chain([&TS_NAME]).map(|n| (n.to_string(), loopback)).collect();
+    pod_relay_serve::conform::Options {
+        resolve: Arc::new(pod_proxy::resolve::System::with_pins(pins)),
+        trust: pod_tls::Trust::File(ca),
+        provider: Arc::new(pod_tls::crypto::ring_classical()),
+        target: None,
+        stun_port: None,
+        qad_port: None,
+        limit: Duration::from_secs(20),
+    }
+}

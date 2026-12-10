@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay-serve/tests/bed_parts/tailnet.rs b/crates/pod-relay-serve/tests/bed_parts/tailnet.rs
+--- a/crates/pod-relay-serve/tests/bed_parts/tailnet.rs
++++ b/crates/pod-relay-serve/tests/bed_parts/tailnet.rs
+@@ -47,7 +47,7 @@
+     fn start(tools: &Tools, region: Region) -> Result<Nodes, String> {
+         let options = Options {
+             derp: Derp::Region(region),
+-            node_env: vec![(ALWAYS_DERP.0.to_string(), ALWAYS_DERP.1.to_string())],
++            node_env: vec![(ALWAYS_DERP.0.to_string(), "false".to_string())],
+         };
+         let hs = Headscale::start_with(tools, &options)?;
+         let key = hs.key(true)?;

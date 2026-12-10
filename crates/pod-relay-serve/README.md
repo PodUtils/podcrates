@@ -364,6 +364,17 @@ object.
 
 ## Tests
 
+* `tests/bed.rs` (`tests/bed_parts/`): the test bed of the three relays
+  (T-3111), one TCP target that greets and sends back each byte. A stock
+  `tailscaled` pair joins a headscale of the run whose DERP map has region
+  900 alone, keeps each packet on DERP (`TS_DEBUG_ALWAYS_USE_DERP`), and
+  must get a pong `via DERP(CODE)`, carry 64 KiB each way to the target and
+  show no direct address. An iroh pair of `pod-iroh` with no UDP carries
+  64 KiB each way to the target through the relay. A session of the ssh
+  relay reaches the target. On each push against the daemon on the
+  loopback (`scripts/ci/headscale-tests.sh --bed` gives the programs of
+  the tailnet); with `--ignored`, against the operator's middlewares
+  (`live.yml`, job `bed`).
 * `tests/conform.rs`: `conform` against the daemon on the loopback, with
   STUN and QUIC address discovery on sockets of the test and a target that
   greets: each row of the three relays passes; a host given as the wrong

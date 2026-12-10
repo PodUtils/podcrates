@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1622 entries: 211 open, 51 partial, 11 blocked, 1349 done.**
+**1622 entries: 210 open, 52 partial, 11 blocked, 1349 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 354 | 385 |
-| P2 | 96 | 18 | 7 | 725 | 846 |
+| P2 | 95 | 19 | 7 | 725 | 846 |
 | P3 | 103 | 14 | 4 | 267 | 388 |
-| **All** | 211 | 51 | 11 | 1349 | 1622 |
+| **All** | 210 | 52 | 11 | 1349 | 1622 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1466,7 +1466,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3108](roads.md) | P1 | S | M4 | feature | done | `pod-turn` and `pod-relay-serve`: a STUN responder on 3478/udp with a rate bound for each source (GitHub #312) |
 | [T-3109](roads.md) | P1 | M | M4 | feature | done | `pod-iroh`: the server road over `vendor/iroh-relay` with the gate of an `iroh` token and QUIC address discovery on 7842/udp (GitHub #312) |
 | [T-3110](roads.md) | P1 | M | M4 | feature | done | `podrelay conform`: one conformance harness for the three relays, against any `https://HOST` (GitHub #312) |
-| [T-3111](roads.md) | P2 | M | M4 | feature | open | The test bed of the three relays: a stock `tailscaled` pair forced through region 900, an iroh 1.6 pair relay-only and a TCP target (GitHub #312) |
+| [T-3111](roads.md) | P2 | M | M4 | feature | partial | The test bed of the three relays: a stock `tailscaled` pair forced through region 900, an iroh 1.6 pair relay-only and a TCP target (GitHub #312) |
 | [T-3112](roads.md) | P2 | L | M4 | feature | open | The Worker cores: the Wasm builds that the three Workers run, with the rules of the platform (writes of 32 KiB, a bound on queued bytes, IPv6, `1012`), and a run in workerd (GitHub #312) |
 | [T-3113](roads.md) | P2 | M | M2 | feature | done | The clients: `pod-relay` puts a `preferred` middleware before the default host, `pod-iroh` takes the operator's relays then n0's, and the DERP host list comes from `pod-services` (GitHub #312) |
 | [T-3114](roads.md) | P1 | S | M4 | chore | partial | The hand-over of the relay code: COORD issues to podssh, podrelay-worker and all, the freeze of podssh's `serve/`, and the takes (GitHub #312) |

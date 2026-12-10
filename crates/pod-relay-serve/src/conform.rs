@@ -283,6 +283,29 @@ pub async fn run(hosts: &[Host], options: &Options) -> Report {
     report
 }
 
+pub use derp::{ADMIT_TTL_S, ADMIT_WAIT};
+
+/// A token of the mint of `host`, for a client of the caller, as the test
+/// bed of the relays takes one (T-3111). `Err`: the verdict of the row of
+/// the mint (`NotSeen` where the host mints for nobody or for keys alone).
+pub async fn token(host: &Host, options: &Options) -> Result<String, Verdict> {
+    let (row, token) = web::Web::new(options).mint(host).await;
+    token.ok_or(row.verdict)
+}
+
+/// Admit the node key `key` (`nodekey:HEX`) of a DERP client of the caller
+/// at the place of the admission of the ts host `host`, for
+/// [`ADMIT_TTL_S`]; a middleware takes it within [`ADMIT_WAIT`]. `Err`:
+/// `NotSeen` where the place has no admission road, else `Fail`.
+pub async fn admit(host: &Host, options: &Options, key: &str) -> Result<(), Verdict> {
+    let at = derp::place(host);
+    match derp::admit_key(&web::Web::new(options), &at, key).await {
+        derp::Admit::Yes => Ok(()),
+        derp::Admit::Absent(why) => Err(Verdict::NotSeen(format!("{} admits no key: {why}", at.authority()))),
+        derp::Admit::Failed(why) => Err(Verdict::Fail(why)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
