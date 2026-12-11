@@ -49,7 +49,10 @@ pub(crate) async fn connect_direct(leg: Leg<'_>, host: &str, port: u16) -> Resul
 async fn attempt(addr: SocketAddr, ask: Option<Result<(), String>>) -> std::io::Result<(TcpStream, Multipath)> {
     match ask {
         Some(offer) => crate::mptcp::connect(addr, offer).await,
-        None => Ok((TcpStream::connect(addr).await?, Multipath::Plain("Multipath TCP was not asked for".into()))),
+        None => Ok((
+            pod_core::sockmark::tcp_connect(addr).await?,
+            Multipath::Plain("Multipath TCP was not asked for".into()),
+        )),
     }
 }
 

@@ -67,6 +67,7 @@ pub mod process;
 pub mod profile;
 pub mod provision;
 pub mod quota;
+pub mod sockmark;
 pub mod sockopt;
 #[cfg(feature = "async")]
 pub mod stop;

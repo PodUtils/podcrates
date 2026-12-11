@@ -108,9 +108,12 @@ impl SystemDatagrams {
         SystemDatagrams { socket }
     }
 
-    /// A socket bound to `addr` (`0.0.0.0:0` for any port).
+    /// A socket bound to `addr` (`0.0.0.0:0` for any port), with the carrier
+    /// mark of the process ([`crate::sockmark`]).
     pub async fn bind(addr: SocketAddr) -> io::Result<SystemDatagrams> {
-        Ok(SystemDatagrams { socket: UdpSocket::bind(addr).await? })
+        let socket = UdpSocket::bind(addr).await?;
+        crate::sockmark::apply(&socket)?;
+        Ok(SystemDatagrams { socket })
     }
 
     pub fn socket(&self) -> &UdpSocket {

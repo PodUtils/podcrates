@@ -58,6 +58,8 @@ pub(crate) fn dual_stack(addr: SocketAddr) -> std::io::Result<UdpSocket> {
         // A system with no dual-stack socket keeps IPv6 only.
         let _ = socket.set_only_v6(false);
     }
+    // the carrier mark of the process (pod_core::sockmark), before the first send
+    pod_core::sockmark::apply(&socket)?;
     socket.bind(&addr.into())?;
     Ok(socket.into())
 }

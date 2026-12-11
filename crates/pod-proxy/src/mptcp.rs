@@ -76,10 +76,12 @@ pub async fn connect_with(
     open: fn(&SocketAddr) -> io::Result<TcpSocket>,
 ) -> io::Result<(TcpStream, Multipath)> {
     if let Err(why) = offer {
-        return Ok((TcpStream::connect(addr).await?, Multipath::Plain(why)));
+        return Ok((pod_core::sockmark::tcp_connect(addr).await?, Multipath::Plain(why)));
     }
     match open(&addr) {
         Ok(socket) => {
+            // the carrier mark of the process (pod_core::sockmark), before the SYN
+            pod_core::sockmark::apply(&socket)?;
             let stream = socket.connect(addr).await?;
             let server = server_took(&stream);
             Ok((stream, Multipath::Mptcp { server }))
@@ -89,7 +91,7 @@ pub async fn connect_with(
         // the call goes the same way: a plain socket gives it again when its
         // cause is not MPTCP (no descriptor left, say).
         Err(e) => {
-            let stream = TcpStream::connect(addr).await?;
+            let stream = pod_core::sockmark::tcp_connect(addr).await?;
             Ok((stream, Multipath::Plain(format!("the kernel refused a socket of Multipath TCP: {e}"))))
         }
     }
