@@ -79,6 +79,7 @@ async fn one(addr: SocketAddr) -> Result<Duration, io::Error> {
         SocketAddr::V6(_) => (Ipv6Addr::UNSPECIFIED, 0).into(),
     };
     let socket = UdpSocket::bind(any).await.map_err(|e| io::Error::new(e.kind(), format!("no UDP socket: {e}")))?;
+    pod_core::sockmark::apply(&socket)?;
     socket.connect(addr).await?;
     let mut dcid = [0u8; DCID];
     OsEntropy.fill(&mut dcid).map_err(io::Error::other)?;
