@@ -128,6 +128,7 @@ fn main() {
     lines.extend(extract());
     lines.extend(rootfs());
     lines.push(ws());
+    lines.push(rdcleanpath());
     lines.push(wormhole::wormhole());
     lines.push(quic());
     lines.push(netstack());
@@ -272,6 +273,23 @@ fn rootfs() -> Option<String> {
 /// pod-ws: a way through a direct dialer, with ECH and the records of
 /// pod-dns; the frames, the accept value, a pool of HTTP/2 and the
 /// settings of the accept loop link in.
+fn rdcleanpath() -> String {
+    let provider = std::sync::Arc::new(pod_tls::crypto::provider());
+    let up = pod_rdcleanpath::proxy::Upstream {
+        pin: pod_rdcleanpath::Pin::of_certificate(b"probe"),
+        provider,
+        limits: pod_rdcleanpath::Limits::default(),
+        server_addr: "127.0.0.1:3389".parse().expect("an address"),
+    };
+    let refused = pod_rdcleanpath::Policy::local_only(up.server_addr).check("probe.example:3389").is_err();
+    // The gateway's flow, with the TLS of the pin: a closed stream gives an I/O failure.
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
+    let (ours, theirs) = tokio::io::duplex(64);
+    drop(theirs);
+    let opened = rt.block_on(pod_rdcleanpath::proxy::open(ours, &[3, 0, 0, 4], &up)).is_ok();
+    format!("pod-rdcleanpath: pin {}, a foreign destination refused {refused}, a closed server opened {opened}", up.pin)
+}
+
 fn ws() -> String {
     let provider = std::sync::Arc::new(pod_tls::crypto::provider());
     let tls = pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("static-probe")));

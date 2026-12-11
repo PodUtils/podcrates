@@ -74,6 +74,7 @@ pod-piping = { path = "crates/pod-piping", version = "0.93.0" }
 pod-proxy = { path = "crates/pod-proxy", version = "0.93.0" }
 pod-qga = { path = "crates/pod-qga", version = "0.93.0" }
 pod-quic = { path = "crates/pod-quic", version = "0.93.0" }
+pod-rdcleanpath = { path = "crates/pod-rdcleanpath", version = "0.93.0" }
 pod-relay = { path = "crates/pod-relay", version = "0.93.0" }
 pod-relay-core = { path = "crates/pod-relay-core", version = "0.93.0" }
 pod-relay-serve = { path = "crates/pod-relay-serve", version = "0.93.0" }
