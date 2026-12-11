@@ -62,6 +62,7 @@ pub mod process;
 pub mod profile;
 pub mod provision;
 pub mod quota;
+pub mod sockmark;
 pub mod sockopt;
 pub mod text;
 
