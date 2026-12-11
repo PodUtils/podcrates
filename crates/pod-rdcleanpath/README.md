@@ -80,7 +80,7 @@ with a map.
   TermService on Windows Server 2016 and older has no TLS 1.3. No SNI is
   sent (the server name is the dialled IP address).
 
-## Not in this crate yet
+## Later entries
 
 * The RDPGFX tap of #336 (frame and acknowledgement counters, a rewrite of
   `queueDepth`): a later entry.

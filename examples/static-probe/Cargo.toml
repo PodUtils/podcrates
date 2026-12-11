@@ -108,6 +108,8 @@ pod-acme = { workspace = true }
 pod-udf = { workspace = true }
 # `plain-ws` is out: it is for the tests of an embedder, and no binary turns it on.
 pod-ws = { workspace = true, features = ["ech", "serve"] }
+# The gateway's TLS (`proxy`, with `io`): rustls with the pinned verifier.
+pod-rdcleanpath = { workspace = true, features = ["proxy"] }
 pod-wormhole = { workspace = true }
 # `fuzzing` is out: it is for the fuzz targets of fuzz/, and no consumer turns it on.
 pod-warp = { workspace = true }
