@@ -37,6 +37,8 @@ small and has no C. VMConnect requests (no X.224) are refused.
 | `io::read_request(rx, limits)` (feature `io`) | a request from a stream of binary messages, within `limits.deadline` |
 | `io::exchange_x224(server, x224, limits)` (feature `io`) | send the X.224 request, read one whole TPKT (at most `limits.max_tpkt`), within the deadline |
 | `io::splice(rx, tx, server, leftover, counters)` (feature `io`) | both ways until one side ends; `Counters` (bytes up and down); returns which side ended |
+| `flow::serve_own(rx, tx, limits, check, connect, cert_chain, server_addr, counters)` (feature `io`) | one whole connection into a server that is its own gateway: request, token check (`Err(status)` refuses), the pipe opens only after the check, X.224 over the pipe, the response with the server's own certificate, the splice |
+| `flow::serve_gateway(rx, tx, &policy, &upstream, check, dial, counters)` (feature `proxy`) | one whole connection through a gateway: request, token check, destination policy, dial of the policy's address, `proxy::open`, the response, the splice; each failure before the splice is answered with its error PDU |
 | `proxy::open(stream, x224, &Upstream)` (feature `proxy`) | the X.224 exchange, then TLS with the pin; `Opened { tls, x224_confirm, protocol, chain }`, `Opened::reply()`; `ProxyError::reply()` gives the error PDU |
 
 The WebSocket is the caller's: `rx` is a `Stream` of binary messages and
@@ -72,6 +74,8 @@ with a map.
 * **The plaintext of RDP.** A gateway holds it between the WebSocket and the
   TLS stream. The crate does not log it, and `Request`'s `Debug` hides the
   token and the preconnection blob.
+* **The end of a TLS server.** TermService closes TCP with no TLS
+  `close_notify`; the splice takes that as the end of the server's side.
 * **TLS versions.** TLS 1.2 and 1.3 (`with_safe_default_protocol_versions`):
   TermService on Windows Server 2016 and older has no TLS 1.3. No SNI is
   sent (the server name is the dialled IP address).

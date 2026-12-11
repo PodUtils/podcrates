@@ -104,3 +104,77 @@ async fn the_splice_carries_both_ways_and_counts() {
     assert_eq!(counters.up.load(Relaxed), 8);
     assert_eq!(counters.down.load(Relaxed), 100_000);
 }
+
+#[tokio::test]
+async fn serve_own_runs_a_whole_connection_into_a_local_server() {
+    use pod_rdcleanpath::flow::serve_own;
+    let (ours, mut server) = duplex(1 << 16);
+    let srv = tokio::spawn(async move {
+        let mut req = [0u8; 19];
+        server.read_exact(&mut req).await.unwrap();
+        assert_eq!(req, X224_REQUEST);
+        server.write_all(&[3, 0, 0, 19, 14, 0xD0, 0, 0, 0, 0, 0, 2, 0, 8, 0, 1, 0, 0, 0]).await.unwrap();
+        let mut rdp = [0u8; 3];
+        server.read_exact(&mut rdp).await.unwrap();
+        assert_eq!(&rdp, b"RDP");
+    });
+    let sent = Arc::new(Mutex::new(Vec::<Vec<u8>>::new()));
+    let sink_sent = Arc::clone(&sent);
+    let tx = Box::pin(futures_util::sink::unfold((), move |(), m: Vec<u8>| {
+        let sent = Arc::clone(&sink_sent);
+        async move {
+            sent.lock().unwrap().push(m);
+            io::Result::Ok(())
+        }
+    }));
+    let rx = futures_util::stream::iter(vec![Ok([request(), b"RDP".to_vec()].concat())]);
+    let mut pipe = Some(ours);
+    let (req, ended) = serve_own(
+        rx,
+        tx,
+        Limits::default(),
+        |r| if r.token == "ticket" { Ok(()) } else { Err(403) },
+        || async move { Ok(pipe.take().unwrap()) },
+        vec![b"own certificate".to_vec()],
+        "127.0.0.1:3389",
+        &Counters::default(),
+    )
+    .await
+    .unwrap();
+    srv.await.unwrap();
+    assert_eq!(req.destination, "localhost:3389");
+    assert!(matches!(ended, Ended::Client | Ended::Server));
+    let sent = sent.lock().unwrap();
+    let resp = RDCleanPathPdu::from_der(&sent[0]).unwrap();
+    assert_eq!(resp.server_cert_chain.unwrap()[0].as_bytes(), b"own certificate");
+}
+
+#[tokio::test]
+async fn serve_own_refuses_a_bad_token_before_the_pipe_opens() {
+    use pod_rdcleanpath::flow::{FlowError, serve_own};
+    let sent = Arc::new(Mutex::new(Vec::<Vec<u8>>::new()));
+    let sink_sent = Arc::clone(&sent);
+    let tx = Box::pin(futures_util::sink::unfold((), move |(), m: Vec<u8>| {
+        let sent = Arc::clone(&sink_sent);
+        async move {
+            sent.lock().unwrap().push(m);
+            io::Result::Ok(())
+        }
+    }));
+    let rx = futures_util::stream::iter(vec![Ok(request())]);
+    let e = serve_own(
+        rx,
+        tx,
+        Limits::default(),
+        |_| Err(401),
+        || async { Err::<tokio::io::DuplexStream, _>(io::Error::other("the pipe must not open")) },
+        vec![],
+        "127.0.0.1:3389",
+        &Counters::default(),
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(e, FlowError::Token(401)), "{e:?}");
+    let err = RDCleanPathPdu::from_der(&sent.lock().unwrap()[0]).unwrap().error.unwrap();
+    assert_eq!(err.http_status_code, Some(401));
+}

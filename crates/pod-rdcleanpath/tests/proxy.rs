@@ -201,3 +201,92 @@ async fn a_tpkt_over_the_bound_is_refused() {
     let e = run(Stand::Huge, Pin::of_certificate(CERT)).await.unwrap_err();
     assert!(matches!(e, ProxyError::Confirm(pod_rdcleanpath::io::ConfirmError::X224(_))), "{e:?}");
 }
+
+mod flow {
+    use super::*;
+    use pod_rdcleanpath::Policy;
+    use pod_rdcleanpath::flow::{FlowError, serve_gateway};
+    use pod_rdcleanpath::io::{Counters, Ended};
+    use tokio::sync::mpsc;
+
+    type Ws = (mpsc::UnboundedSender<std::io::Result<Vec<u8>>>, mpsc::UnboundedReceiver<Vec<u8>>);
+
+    /// Runs `serve_gateway` against a stand-in, with a WebSocket made of two
+    /// channels.
+    async fn gateway(
+        stand: Stand,
+        destination: &str,
+        token_ok: bool,
+    ) -> (Ws, tokio::task::JoinHandle<Result<Ended, FlowError>>) {
+        let (addr, _task) = stand_in(stand).await;
+        let (client_tx, client_rx) = mpsc::unbounded_channel::<std::io::Result<Vec<u8>>>();
+        let (to_client, from_gateway) = mpsc::unbounded_channel::<Vec<u8>>();
+        let rx = futures_util::stream::unfold(client_rx, |mut r| async move { r.recv().await.map(|m| (m, r)) });
+        let tx = Box::pin(futures_util::sink::unfold(to_client, |t, m: Vec<u8>| async move {
+            t.send(m).map_err(std::io::Error::other)?;
+            std::io::Result::Ok(t)
+        }));
+        let request = RDCleanPathPdu::new_request(X224_REQUEST.to_vec(), destination.into(), "ticket".into(), None)
+            .unwrap()
+            .to_der()
+            .unwrap();
+        client_tx.send(Ok(request)).unwrap();
+        let task = tokio::spawn(async move {
+            let policy = Policy::local_only(addr);
+            let up = upstream(Pin::of_certificate(CERT), addr);
+            let check = |r: &pod_rdcleanpath::Request| if token_ok && r.token == "ticket" { Ok(()) } else { Err(403) };
+            let dial = |a| async move {
+                let s = TcpStream::connect(a).await?;
+                s.set_nodelay(true)?;
+                Ok(s)
+            };
+            serve_gateway(Box::pin(rx), tx, &policy, &up, check, dial, &Counters::default()).await.map(|(_, e)| e)
+        });
+        ((client_tx, from_gateway), task)
+    }
+
+    #[tokio::test]
+    async fn a_whole_connection_runs_through_the_gateway() {
+        pod_testkit::need_loopback!();
+        let ((client_tx, mut from_gateway), task) = gateway(Stand::Good { tls12_only: false }, "127.0.0.1", true).await;
+        let resp = RDCleanPathPdu::from_der(&from_gateway.recv().await.unwrap()).unwrap();
+        assert!(resp.error.is_none());
+        assert_eq!(resp.server_cert_chain.unwrap()[0].as_bytes(), CERT);
+        client_tx.send(Ok(b"ping".to_vec())).unwrap();
+        let mut got = Vec::new();
+        while got.len() < 4 {
+            got.extend(from_gateway.recv().await.unwrap());
+        }
+        assert_eq!(&got, b"pong");
+        drop(client_tx);
+        let ended = task.await.unwrap();
+        assert!(matches!(ended, Ok(Ended::Client) | Ok(Ended::Server)), "{ended:?}");
+    }
+
+    #[tokio::test]
+    async fn a_refused_token_gets_403_and_no_dial() {
+        pod_testkit::need_loopback!();
+        let ((_c, mut from_gateway), task) = gateway(Stand::Silent, "127.0.0.1", false).await;
+        let e = RDCleanPathPdu::from_der(&from_gateway.recv().await.unwrap()).unwrap().error.unwrap();
+        assert_eq!(e.http_status_code, Some(403));
+        assert!(matches!(task.await.unwrap(), Err(FlowError::Token(403))));
+    }
+
+    #[tokio::test]
+    async fn another_destination_gets_403() {
+        pod_testkit::need_loopback!();
+        let ((_c, mut from_gateway), task) = gateway(Stand::Silent, "10.1.2.3:3389", true).await;
+        let e = RDCleanPathPdu::from_der(&from_gateway.recv().await.unwrap()).unwrap().error.unwrap();
+        assert_eq!(e.http_status_code, Some(403));
+        assert!(matches!(task.await.unwrap(), Err(FlowError::Destination(_))));
+    }
+
+    #[tokio::test]
+    async fn the_flow_answers_with_the_pin_error() {
+        pod_testkit::need_loopback!();
+        let ((_c, mut from_gateway), task) = gateway(Stand::WrongKey, "localhost", true).await;
+        let e = RDCleanPathPdu::from_der(&from_gateway.recv().await.unwrap()).unwrap().error.unwrap();
+        assert_eq!(e.tls_alert_code, Some(40));
+        assert!(matches!(task.await.unwrap(), Err(FlowError::Proxy(ProxyError::Tls(_)))));
+    }
+}

@@ -132,7 +132,13 @@ where
     let down = async {
         let mut buf = vec![0u8; DOWN_CHUNK];
         loop {
-            let n = rd.read(&mut buf).await?;
+            let n = match rd.read(&mut buf).await {
+                Ok(n) => n,
+                // A TLS peer that closes TCP with no close_notify (TermService
+                // does): the end of the server's side, not a failure.
+                Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => 0,
+                Err(e) => return Err(e),
+            };
             if n == 0 {
                 return io::Result::Ok(());
             }

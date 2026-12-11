@@ -24,7 +24,9 @@
 //! * `io` (feature `io`): a request from a stream of WebSocket messages with
 //!   a time bound, the confirm of a local server, and the splice;
 //! * `proxy` (feature `proxy`): the gateway's TLS to the RDP server, with
-//!   the certificate pinned and the handshake signature checked.
+//!   the certificate pinned and the handshake signature checked;
+//! * `flow` (feature `io`): one whole connection for each topology,
+//!   `serve_own` and `serve_gateway` (feature `proxy`).
 //!
 //! **Rules.** No trust on first use and no "accept any certificate": the
 //! caller gives the pin, from a source that is not the connection itself.
@@ -41,6 +43,8 @@ pub mod policy;
 pub mod reply;
 pub mod x224;
 
+#[cfg(feature = "io")]
+pub mod flow;
 #[cfg(feature = "io")]
 pub mod io;
 #[cfg(feature = "proxy")]
