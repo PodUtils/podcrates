@@ -43,7 +43,7 @@ libc = { version = "0.2", optional = true }
 [target.'cfg(windows)'.dependencies]
 # Win32_Foundation: the TBS_E_ codes, compared with the crate's own at
 # build time. LibraryLoader: LoadLibraryExW and GetProcAddress of tbs.dll.
-windows-sys = { version = "0.61", optional = true, features = [
+windows-sys = { version = "0.101", optional = true, features = [
     "Win32_Foundation",
     "Win32_System_LibraryLoader",
     "Win32_System_TpmBaseServices",

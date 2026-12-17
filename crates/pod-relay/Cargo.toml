@@ -101,7 +101,7 @@ tracing = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 # An AF_UNIX socket of WinSock for a route to a Unix socket.
-windows-sys = { version = "0.61", features = ["Win32_Networking_WinSock"] }
+windows-sys = { version = "0.101", features = ["Win32_Networking_WinSock"] }
 
 [dev-dependencies]
 # The ring provider of the tests: pod_tls::crypto::ring_classical; the
