@@ -104,7 +104,7 @@ features = ["std"]
 default-features = false
 
 [dev-dependencies.env_logger]
-version = "0.10"
+version = "0.11"
 default-features = false
 
 [dev-dependencies.hex]
