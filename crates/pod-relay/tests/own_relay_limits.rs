@@ -136,11 +136,12 @@ async fn default_deployment_and_non_explicit_relays_keep_60_mib_budget() {
     assert!(!ctx.in_use().own);
     assert_eq!(byte_budget(&ctx, None), SESSION_BYTE_BUDGET);
 
-    // Default deployment host, even if explicit -> stays at 60 MiB.
+    // Default deployment host adopts its advertised cap (including JS_MAX_SAFE_INTEGER -> UNLIMITED).
     let default_relay = Relay { host: default_relay_host().into(), port: 443 };
-    kept::keep_now(&ctx.cache, &default_relay, &offer::of(body.as_bytes(), &default_relay));
-    assert_eq!(pod_relay::relay::adopt(&ctx, true, &default_relay), None);
-    assert!(!ctx.in_use().own);
-    assert_eq!(byte_budget(&ctx, None), SESSION_BYTE_BUDGET);
+    let js_body = format!(r#"{{"limits":{{"max_session_bytes":{}}}}}"#, pod_relay::relay::JS_MAX_SAFE_INTEGER);
+    kept::keep_now(&ctx.cache, &default_relay, &offer::of(js_body.as_bytes(), &default_relay));
+    assert_eq!(pod_relay::relay::adopt(&ctx, false, &default_relay), Some(UNLIMITED));
+    assert!(ctx.in_use().own);
+    assert_eq!(byte_budget(&ctx, None), UNLIMITED);
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -17,6 +17,7 @@ fn every_public_route_is_in_the_allow_list() {
         (Method::Any, Id::Probe, Reach::Local, "/v1/probe/drip"),
         (Method::Any, Id::Delegate, Reach::Token, "/v1/delegate"),
         (Method::Any, Id::HttpRoad, Reach::Token, "/v1/http/open/host/22"),
+        (Method::Any, Id::SplitHttp, Reach::Token, "/s/0123456789abcdef0123456789abcdef"),
         (Method::Get, Id::Connect, Reach::Token, "/connect/host/22"),
         (Method::Get, Id::Layer, Reach::Token, "/v1/layer/host/22"),
         (Method::Any, Id::Mailbox, Reach::Token, "/v1/mailbox"),

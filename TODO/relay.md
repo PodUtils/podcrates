@@ -15246,7 +15246,7 @@ podssh's glue (`podssh_relay::relay`, `6937bc8`) takes the `max_session_bytes` t
 
 ## Premise
 
-- Read: the ask; `byte_budget_under` of `crates/pod-relay/src/relay.rs` (a cap never raises the budget over `SESSION_BYTE_BUDGET`); `crates/pod-relay/src/forward_layer/offer.rs:94` says "pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {" (no `own`).
+- Read: the ask; `byte_budget_under` of `crates/pod-relay/src/relay.rs` (a cap never raises the budget over `SESSION_BYTE_BUDGET`); `crates/pod-relay/src/forward_layer/offer.rs:97` says "pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {" (no `own`).
 - T-2047 changes `byte_budget` too: do both in one change, or T-2047 first.
 - Not read: podssh's glue at `6937bc8`.
 

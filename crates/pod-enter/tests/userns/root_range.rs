@@ -134,7 +134,7 @@ fn root_range_outside_the_map_of_the_caller_is_refused() {
             })
             .max()
             .unwrap();
-        let Ok(start) = u32::try_from(top) else { return }; // the initial map holds each id
+        let Some(start) = u32::try_from(top).ok().filter(|s| s.checked_add(10).is_some()) else { return };
         let mut plan = plan("exit 0", None);
         plan.userns_range = Some(Range { start, count: 10 });
         let mut err = Vec::new();

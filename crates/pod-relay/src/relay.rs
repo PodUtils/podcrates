@@ -96,11 +96,21 @@ fn budget_of(limits: &crate::pool::Limits) -> u64 {
     under.map_or(SESSION_BYTE_BUDGET, |n| n.min(SESSION_BYTE_BUDGET))
 }
 
-/// The budget under a cap of `cap` bytes: the cap less the margin of the
-/// default deployment, or three quarters of the cap where that is more.
+/// The budget under a cap at or below `session_byte_cap()`: the cap less the
+/// margin of the default deployment, or three quarters of the cap where that
+/// is more (so small caps `<= 4 MiB` never clamp to `0`).
 fn under_cap(cap: u64) -> u64 {
     let margin = session_byte_cap() - SESSION_BYTE_BUDGET;
     cap.saturating_sub(margin).max(three_quarters(cap))
+}
+
+/// The budget under a cap above `session_byte_cap()` (non-`UNLIMITED`):
+/// overflow-free `cap.saturating_sub(margin).min(cap / 20 * 19)`, keeping at
+/// least the default 4 MiB margin and at most 95% of large caps (e.g. `1 GiB`
+/// -> `~972.8 MiB`).
+pub(super) fn under_high_cap(cap: u64) -> u64 {
+    let margin = session_byte_cap() - SESSION_BYTE_BUDGET;
+    cap.saturating_sub(margin).min(cap / 20 * 19)
 }
 
 /// `budget`, lowered by the user's session budget `given`, at least 1 MiB
@@ -173,8 +183,8 @@ pub fn url_host(host: &str) -> String {
 mod live_list;
 pub use live_list::LiveList;
 mod own;
-pub(crate) use own::spawn_offer_refresh;
-pub use own::{UNLIMITED, adopt, default_deployment, own_cap};
+pub use own::{JS_MAX_SAFE_INTEGER, UNLIMITED, adopt, default_deployment, is_unlimited, own_cap};
+pub(crate) use own::{evict_and_refresh_cap, maybe_refresh_offer, spawn_offer_refresh};
 
 /// The hosts to try, in order. The first is also the key of the cached pool
 /// of hosts; a token is cached for each deployment (`token::token_key`).

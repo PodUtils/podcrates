@@ -1,6 +1,6 @@
 //! The tests of the session budget: the field of the settings
-//! (PodUtils/podnet#821) and the cap of the user's own relay
-//! (PodUtils/podssh#381, ask 2).
+//! (PodUtils/podnet#821) and the cap of a trusted relay (user's own or default
+//! deployment; PodUtils/podssh#381, ask 2).
 
 use super::*;
 use crate::pool::Limits;
@@ -10,7 +10,7 @@ use crate::settings::Settings;
 const MIB: u64 = 1 << 20;
 
 /// A context whose settings hold `field`, under a relay that published
-/// `cap`, the user's own when `own`.
+/// `cap`, trusted when `own`.
 fn context(field: Option<u64>, cap: Option<u64>, own: bool) -> Context {
     let ctx = crate::testing::context().with_settings(Settings { session_budget: field, ..Settings::default() });
     ctx.set_in_use(Limits { max_session_bytes: cap, own, ..Limits::default() });
@@ -20,13 +20,12 @@ fn context(field: Option<u64>, cap: Option<u64>, own: bool) -> Context {
 /// One table: (the field, the published cap, own, the budget). The field
 /// lowers the budget to 1 MiB at least, never over the constant and never
 /// over the cap of the relay; a cap above the default deployment's cap
-/// raises the budget only at the user's own relay; `UNLIMITED` gives no
-/// budget there. `byte_budget` with no `env` and `RelayBudget::meter_for`
-/// give the same budget (`pod-cloudflare` has the row of the edge leg).
+/// raises the budget only when `own` is set (`cap.saturating_sub(margin).min(cap / 20 * 19)`);
+/// `UNLIMITED` and `JS_MAX_SAFE_INTEGER` give no budget there.
 #[tokio::test]
 async fn the_session_budget_of_each_field_and_cap() {
     let default = SESSION_BYTE_BUDGET;
-    let rows: [(Option<u64>, Option<u64>, bool, u64); 22] = [
+    let rows: [(Option<u64>, Option<u64>, bool, u64); 26] = [
         (None, None, false, default),
         (Some(10 * MIB), None, false, 10 * MIB),
         (Some(MIB), None, false, MIB),
@@ -42,9 +41,13 @@ async fn the_session_budget_of_each_field_and_cap() {
         (None, Some(32 * MIB), true, 28 * MIB),
         (None, Some(64 * MIB), true, default),
         (None, Some(65 * MIB), true, 61 * MIB),
-        (None, Some(256 * MIB), true, 252 * MIB),
-        (None, Some(4096 * MIB), true, 4092 * MIB),
+        (None, Some(256 * MIB), true, 256 * MIB / 20 * 19),
+        (None, Some(1024 * MIB), true, 1024 * MIB / 20 * 19),
+        (None, Some(4096 * MIB), true, 4096 * MIB / 20 * 19),
         (Some(100 * MIB), Some(256 * MIB), true, 100 * MIB),
+        (None, Some(JS_MAX_SAFE_INTEGER - 1), true, (JS_MAX_SAFE_INTEGER - 1) / 20 * 19),
+        (None, Some(JS_MAX_SAFE_INTEGER), true, UNLIMITED),
+        (None, Some(JS_MAX_SAFE_INTEGER), false, default),
         (None, Some(UNLIMITED), true, UNLIMITED),
         (None, Some(UNLIMITED), false, default),
         (Some(100 * MIB), Some(UNLIMITED), true, 100 * MIB),
@@ -100,12 +103,12 @@ fn the_session_budget_takes_units_and_names_the_flag_of_a_refusal() {
 }
 
 /// Each budget stays under its cap, and a larger cap never gets a smaller
-/// budget, at the user's own relay as at another.
+/// budget, at a trusted relay as at another.
 #[test]
 fn each_budget_is_under_its_cap_and_grows_with_it() {
     for own in [false, true] {
         let mut last = 0;
-        for mib in [1, 4, 16, 63, 64, 65, 128, 1024, 4096] {
+        for mib in [1, 4, 16, 63, 64, 65, 80, 128, 1024, 4096] {
             let limits = Limits { max_session_bytes: Some(mib * MIB), own, ..Limits::default() };
             let budget = byte_budget_under(None, &limits);
             assert!(budget < mib * MIB, "{mib} MiB, own {own}: {budget}");
@@ -115,43 +118,80 @@ fn each_budget_is_under_its_cap_and_grows_with_it() {
     }
 }
 
-/// The user's own relay is a host of a list that the user named, not of
-/// the default deployment; nothing published is nothing taken.
+/// A trusted relay is either explicitly named by the user OR part of the
+/// default deployment (`ajam-relay`); non-explicit third-party hosts are never
+/// trusted. Caps `>= JS_MAX_SAFE_INTEGER` normalize to `UNLIMITED`.
 #[test]
-fn the_own_relay_is_named_and_not_the_default_deployment() {
+fn the_own_relay_is_named_or_the_default_deployment() {
     let cap = Some(256 * MIB);
     assert_eq!(own_cap(true, "relay.example.org", cap), cap);
     assert_eq!(own_cap(true, "203.0.113.7", cap), cap);
-    assert_eq!(own_cap(false, "relay.example.org", cap), None, "the default list");
-    assert_eq!(own_cap(true, default_relay_host(), cap), None, "the default host, named");
-    assert_eq!(own_cap(true, &default_relay_host().to_ascii_uppercase(), cap), None);
+    assert_eq!(own_cap(false, "relay.example.org", cap), None, "non-explicit third-party host");
+    assert_eq!(own_cap(false, default_relay_host(), cap), cap, "default host, default list");
+    assert_eq!(own_cap(true, default_relay_host(), cap), cap, "default host, named");
+    assert_eq!(own_cap(true, &default_relay_host().to_ascii_uppercase(), cap), cap);
     for host in crate::pool::seed() {
-        assert_eq!(own_cap(true, host, cap), None, "{host}, of the default pool");
+        assert_eq!(own_cap(false, host, cap), cap, "{host}, of the default pool");
     }
-    assert_eq!(own_cap(true, "tcp-any-region.ssh.relay.ajam.dev", cap), None, "a host of the pool's domain");
+    assert_eq!(own_cap(false, "mw-lax-1.ssh.relay.ajam.dev", cap), cap, "middleware of default deployment");
+    assert_eq!(own_cap(true, "tcp-any-region.ssh.relay.ajam.dev", cap), cap, "a host of the pool's domain");
     assert_eq!(own_cap(true, "relay.example.org", None), None, "no cap published");
+    assert_eq!(own_cap(false, default_relay_host(), Some(JS_MAX_SAFE_INTEGER)), Some(UNLIMITED));
+    assert_eq!(own_cap(true, "relay.example.org", Some(JS_MAX_SAFE_INTEGER)), Some(UNLIMITED));
+    assert_eq!(own_cap(false, "relay.example.org", Some(JS_MAX_SAFE_INTEGER)), None);
 }
 
-/// `adopt` takes the cap of the kept offer of the user's own relay, with
-/// `own`; at another relay the run keeps the limits of the open.
+/// `adopt` takes the cap of the kept offer of an explicit or default-deployment
+/// relay, falling back to `ctx.in_use().max_session_bytes` for non-primary
+/// default-deployment hosts (`mw-*`) with no standalone offer/pool file.
 #[test]
-fn adopt_takes_the_cap_of_the_own_relay_alone() {
+fn adopt_takes_the_cap_of_explicit_and_default_deployment_relays() {
     let dir = std::env::temp_dir().join(format!("pod-relay-own-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
     let ctx = Context::new(crate::testing::way(), crate::cache::Cache::in_dirs(vec![dir.clone()]));
     let own = Relay { host: "relay.example.org".into(), port: 443 };
     let body = br#"{"forward":{"layer":true},"limits":{"max_session_bytes":268435456}}"#;
     crate::forward_layer::kept::keep_now(&ctx.cache, &own, &crate::forward_layer::offer::of(body, &own));
     let opened = Limits { max_session_bytes: Some(64 * MIB), ..Limits::default() };
     ctx.set_in_use(opened);
-    assert_eq!(adopt(&ctx, false, &own), None, "a list that the user did not name");
+    assert_eq!(adopt(&ctx, false, &own), None, "non-explicit third-party relay");
     assert_eq!(ctx.in_use(), opened);
     assert_eq!(byte_budget(&ctx, None), SESSION_BYTE_BUDGET);
+
     assert_eq!(adopt(&ctx, true, &own), Some(256 * MIB));
     assert_eq!(ctx.in_use(), Limits { max_session_bytes: Some(256 * MIB), own: true, ..opened });
-    assert_eq!(byte_budget(&ctx, None), 252 * MIB);
+    assert_eq!(byte_budget(&ctx, None), 256 * MIB / 20 * 19);
+
     let unknown = Relay { host: "other.example.org".into(), port: 443 };
     assert_eq!(adopt(&ctx, true, &unknown), None, "no offer kept");
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(!ctx.in_use().own, "a relay with no offer is not taken as the own one");
     assert_eq!(byte_budget(&ctx, None), SESSION_BYTE_BUDGET);
+
+    // Non-primary default-deployment host (`mw-*`) with no standalone cached
+    // offer or pool file falls back to `ctx.in_use().max_session_bytes`.
+    let mw = Relay { host: "mw-lax-1.ssh.relay.ajam.dev".into(), port: 443 };
+    ctx.set_in_use(Limits { max_session_bytes: Some(1024 * MIB), idle_timeout_ms: Some(180_000), ..Limits::default() });
+    assert_eq!(adopt(&ctx, false, &mw), Some(1024 * MIB));
+    assert!(ctx.in_use().own);
+    assert_eq!(ctx.in_use().idle_timeout_ms, Some(180_000));
+    assert_eq!(byte_budget(&ctx, None), 1024 * MIB / 20 * 19);
+
+    // Default-deployment host advertising JS_MAX_SAFE_INTEGER gets UNLIMITED.
+    let default_relay = Relay { host: default_relay_host().into(), port: 443 };
+    let js_max_body = format!(r#"{{"limits":{{"max_session_bytes":{JS_MAX_SAFE_INTEGER}}}}}"#);
+    crate::forward_layer::kept::keep_now(
+        &ctx.cache,
+        &default_relay,
+        &crate::forward_layer::offer::of(js_max_body.as_bytes(), &default_relay),
+    );
+    assert_eq!(adopt(&ctx, false, &default_relay), Some(UNLIMITED));
+    assert_eq!(byte_budget(&ctx, None), UNLIMITED);
+
+    // Rollback eviction clears kept offer and resets in-use cap to default 60 MiB.
+    evict_and_refresh_cap(ctx.clone(), default_relay.clone(), pod_ws::Trust::Default, true);
+    assert!(crate::forward_layer::kept::kept_now(&ctx.cache, &default_relay).is_none());
+    assert!(!ctx.in_use().own);
+    assert_eq!(byte_budget(&ctx, None), SESSION_BYTE_BUDGET);
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

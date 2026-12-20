@@ -413,12 +413,10 @@ async fn try_host(
     if let Some(note) = token.cache_note.take() {
         notes.push(note);
     }
-    if token.origin == Origin::Minted {
-        if !shared.explicit {
-            spawn_pool_refresh(run.clone(), relay.clone(), shared.primary.clone(), shared.trust.clone());
-        } else if !crate::relay::default_deployment(&relay.host) {
-            crate::relay::spawn_offer_refresh(run.clone(), relay.clone(), shared.trust.clone());
-        }
+    let tls = shared.wire == Wire::Tls;
+    if crate::relay::maybe_refresh_offer(run, relay, &shared.primary, &shared.trust, shared.explicit, token.origin, tls)
+    {
+        spawn_pool_refresh(run.clone(), relay.clone(), shared.primary.clone(), shared.trust.clone());
     }
     let config = WsClientConfig {
         endpoint: Endpoint { host: relay.host.clone(), port: relay.port, path: shared.path.clone() },

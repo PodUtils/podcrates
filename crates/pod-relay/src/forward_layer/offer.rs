@@ -98,16 +98,17 @@ impl Offer {
         self.fit_at(settings, false)
     }
 
-    /// [`Offer::fit`] at the user's own relay when `own`
-    /// (`crate::relay::own_cap`): there a cap above the default
-    /// deployment's cap moves a link at three quarters of it, not at
-    /// [`MOVE_BYTES`], within `move_under`; under
-    /// [`crate::relay::UNLIMITED`] no link moves for its bytes, and the
-    /// window of the settings stays. Each other cap, and each cap where not
-    /// `own`, is as [`Offer::fit`].
+    /// [`Offer::fit`] at a trusted relay when `own` (`crate::relay::own_cap`):
+    /// there a cap above the default deployment's compiled-in cap keeps
+    /// `three_quarters(cap)` (e.g. `768 MiB` at `1 GiB`) as the conservative
+    /// resumable-layer threshold, within `move_under`, leaving room for the
+    /// replay window and in-flight bytes on the old leg during a move. Under
+    /// [`crate::relay::UNLIMITED`] (or `>= JS_MAX_SAFE_INTEGER`) no link moves
+    /// for its bytes, and the window of the settings stays. Each other cap,
+    /// and each cap where not `own`, is as [`Offer::fit`].
     pub fn fit_at(&self, settings: pod_session::Settings, own: bool) -> pod_session::Settings {
         let cap = self.max_session_bytes.filter(|cap| own && *cap > crate::relay::session_byte_cap());
-        if cap == Some(crate::relay::UNLIMITED) {
+        if cap.is_some_and(crate::relay::is_unlimited) {
             return pod_session::Settings { move_bytes: 0, ..settings };
         }
         let window = match (settings.window, self.window()) {

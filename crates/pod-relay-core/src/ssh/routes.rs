@@ -20,6 +20,8 @@ pub mod path {
     pub const DELEGATE: &str = "/v1/delegate";
     /// The forward road as a WebSocket.
     pub const CONNECT: &str = "/connect/";
+    /// The Split-HTTP forward transport (`/s/<sid>`).
+    pub const SPLIT_HTTP: &str = "/s/";
     /// The HTTP road, and the paths of its sessions that need a token.
     pub const HTTP_ROAD: &str = "/v1/http/";
     pub const HTTP_OPEN: &str = "/v1/http/open/";
@@ -178,6 +180,7 @@ pub enum Id {
     Probe,
     Delegate,
     HttpRoad,
+    SplitHttp,
     Connect,
     Layer,
     Mailbox,
@@ -271,6 +274,13 @@ pub const ROUTES: &[Route] = &[
     row(Method::Any, Id::Delegate, Reach::Token, Pattern::Exact(path::DELEGATE), path::DELEGATE),
     // The roads of the contract, each with its token, its key or its pair.
     row(Method::Any, Id::HttpRoad, Reach::Token, Pattern::Fn(http_road_serves), "/v1/http/open/host/22"),
+    row(
+        Method::Any,
+        Id::SplitHttp,
+        Reach::Token,
+        Pattern::Prefix(path::SPLIT_HTTP),
+        "/s/0123456789abcdef0123456789abcdef",
+    ),
     row(Method::Get, Id::Connect, Reach::Token, Pattern::Prefix(path::CONNECT), "/connect/host/22"),
     row(Method::Get, Id::Layer, Reach::Token, Pattern::Fn(layer_serves), "/v1/layer/host/22"),
     row(Method::Any, Id::Mailbox, Reach::Token, Pattern::Fn(mailbox_serves), path::MAILBOX),
@@ -285,6 +295,7 @@ pub const ROUTES: &[Route] = &[
 pub fn serves(path: &str, served: Served) -> bool {
     matches!(path, path::HEALTH | path::MINT | path::RELAYS | path::TRACE | path::LLMS_FULL | path::LLMS)
         || path.starts_with(path::CONNECT)
+        || path.starts_with(path::SPLIT_HTTP)
         || path.starts_with("/v1/")
         || meet_serves(path, served)
 }

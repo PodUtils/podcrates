@@ -16,7 +16,7 @@ use pod_relay_core::ssh::target::{TOKEN_HEADER, path_token, token_of};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use super::mint::{BODY_MOST, mint};
-use super::{Ssh, docs, forward, http_road, layer, leg, mailbox, probe, reverse};
+use super::{Ssh, docs, forward, http_road, layer, leg, mailbox, probe, reverse, split_http};
 
 /// How long a client has to send the body of its request.
 const BODY_WAIT: Duration = Duration::from_secs(30);
@@ -126,6 +126,7 @@ where
         // The HTTP road keeps its connection for its next request, and gives
         // back a request of another path that came on it.
         Some(Id::HttpRoad) => return http_road::serve(stream, head, pending, ssh, from).await,
+        Some(Id::SplitHttp) => return split_http::serve(stream, head, pending, ssh, from).await,
         Some(_) => answer(&mut stream, refusal(501, NOT_YET, &[])).await,
         None => answer(&mut stream, refusal(404, &format!("{path}: not found"), &[])).await,
     }

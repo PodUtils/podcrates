@@ -51,6 +51,8 @@ pub fn relays(ssh: &Ssh, head: &Request) -> Value {
         connections: ssh.caps().total as u64,
         http: Some(super::http_road::limits()),
     });
+    doc["split"] = Value::Bool(true);
+    doc["transports"] = serde_json::json!(["ws", "split"]);
     if let Some(signer) = &ssh.signed {
         doc["signed"] = signer.current(i64::try_from(super::now_ms() / 1000).unwrap_or(0));
     }
@@ -153,6 +155,8 @@ mod tests {
         assert_eq!(doc["pool"][0]["host"], "relay-a.test");
         assert_eq!(doc["connect"], "wss://relay-a.test:8443/connect/github.com/22");
         assert_eq!(doc["service"], "tcp-ssh-relay");
+        assert_eq!(doc["split"], true);
+        assert_eq!(doc["transports"], json!(["ws", "split"]));
         assert!(doc["version"].as_str().is_some_and(|v| v.starts_with("podrelay ")), "{doc}");
         let body = doc.to_string();
         assert!(pod_relay::forward_layer::offer::offered(body.as_bytes()), "the resumable layer is offered: {body}");

@@ -102,6 +102,21 @@ pub fn cached_limits(cache: &Cache, primary: &str) -> Limits {
         .unwrap_or_default()
 }
 
+/// Clear only `limits.max_session_bytes` from `primary`'s cached pool file
+/// (keeping alternate hosts intact) so an immediate reconnect after a server
+/// cap rollback falls back safely to the compiled-in default budget.
+pub(crate) fn forget_session_cap(cache: &Cache, primary: &str) {
+    let name = file_name(primary);
+    let Some(mut pool) = cache.load_file(&name).and_then(|text| serde_json::from_str::<CachedPool>(&text).ok()) else {
+        return;
+    };
+    if pool.limits.max_session_bytes.take().is_some()
+        && let Ok(body) = serde_json::to_vec(&pool)
+    {
+        let _ = cache.store_file(&name, &body);
+    }
+}
+
 /// The cache file of the pool of `primary`.
 pub fn file_name(primary: &str) -> String {
     format!("relay-pool-{}.json", pod_core::files::exact_name(primary))

@@ -71,7 +71,11 @@ impl AsyncWrite for RelayStream {
     }
 }
 
-fn note_close(slot: &CloseSlot, info: CloseInfo) {
+pub(crate) fn is_byte_cap_close(info: &CloseInfo) -> bool {
+    info.code == Some(1009) || info.reason.to_ascii_lowercase().contains("byte cap")
+}
+
+fn note_close(slot: &CloseSlot, info: &CloseInfo) {
     if info.is_abnormal() {
         *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(info.describe());
     }
@@ -88,7 +92,40 @@ where
     let recorded = close.clone();
     tokio::spawn(async move {
         if let Err(e) = pod_ws::bridge_observing(session, theirs, &pod_ws::NoTally, |info| {
-            note_close(&recorded, info);
+            note_close(&recorded, &info);
+        })
+        .await
+        {
+            tracing::debug!(error = %e, "the relay session of a stream ended");
+        }
+    });
+    Box::new(RelayStream { inner: ours, close, _drop_tx: None })
+}
+
+/// [`of`], evicting the cached offer/cap and triggering a background refresh
+/// if the relay closes the session with `1009` / session byte cap.
+pub(crate) fn of_with_cap_refresh<S>(
+    session: RelaySession<S>,
+    ctx: &crate::Context,
+    relay: &crate::relay::Relay,
+    trust: &pod_ws::Trust,
+    plain_loopback: bool,
+) -> BoxedIo
+where
+    S: AsyncRead + AsyncWrite + Send + 'static,
+{
+    let (ours, theirs) = tokio::io::duplex(PIPE);
+    let close: CloseSlot = Arc::default();
+    let recorded = close.clone();
+    let ctx = ctx.clone();
+    let relay = relay.clone();
+    let trust = trust.clone();
+    tokio::spawn(async move {
+        if let Err(e) = pod_ws::bridge_observing(session, theirs, &pod_ws::NoTally, |info| {
+            note_close(&recorded, &info);
+            if is_byte_cap_close(&info) {
+                crate::relay::evict_and_refresh_cap(ctx.clone(), relay.clone(), trust.clone(), plain_loopback);
+            }
         })
         .await
         {
@@ -111,10 +148,14 @@ where
     let ctx = ctx.clone();
     let name = crate::token::relay_name(relay);
     let egress = crate::rank_list::egress_for(&ctx, &relay.host);
+    let relay_owned = relay.clone();
     tokio::spawn(async move {
         let counted = crate::rates::Counted::default();
         if let Err(e) = pod_ws::bridge_observing(session, theirs, &counted, |info| {
-            note_close(&recorded, info);
+            note_close(&recorded, &info);
+            if is_byte_cap_close(&info) {
+                crate::relay::evict_and_refresh_cap(ctx.clone(), relay_owned.clone(), pod_ws::Trust::Default, false);
+            }
         })
         .await
         {

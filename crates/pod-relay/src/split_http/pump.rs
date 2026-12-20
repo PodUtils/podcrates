@@ -6,8 +6,11 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::sync::{oneshot, watch};
 
+use crate::context::Context;
 use crate::http_road::conn::{Conn, Dial, request};
+use crate::relay::Relay;
 use crate::stream::CloseSlot;
+use pod_ws::Trust;
 
 use super::{CLOSE_TIMEOUT, EOF_HEADER, GET_WAIT_MS, MAX_CHUNK, POST_WAIT_MS, REQUEST_TIMEOUT, auth_headers};
 
@@ -24,6 +27,18 @@ pub(super) struct PumpConfig {
     pub(super) first_eof: bool,
     pub(super) close: CloseSlot,
     pub(super) drop_rx: oneshot::Receiver<()>,
+    pub(super) ctx: Context,
+    pub(super) relay: Relay,
+    pub(super) trust: Trust,
+    pub(super) plain_loopback: bool,
+}
+
+pub(super) fn is_cap_hit(status: u16, reason: &str, body: &str) -> bool {
+    if !matches!(status, 409 | 410 | 413 | 507) {
+        return false;
+    }
+    let text = format!("{reason} {body}").to_ascii_lowercase();
+    text.contains("byte cap") || text.contains("session cap") || text.contains("session_bytes") || text.contains("1009")
 }
 
 fn note_err(slot: &CloseSlot, msg: String) {
@@ -79,6 +94,14 @@ pub(super) async fn pump(io: tokio::io::DuplexStream, cfg: PumpConfig) {
             };
             if !(200..300).contains(&head.status) {
                 let body = rx_conn.drop_body(&head, Duration::from_secs(2)).await;
+                if is_cap_hit(head.status, &head.reason, &body) {
+                    crate::relay::evict_and_refresh_cap(
+                        cfg.ctx.clone(),
+                        cfg.relay.clone(),
+                        cfg.trust.clone(),
+                        cfg.plain_loopback,
+                    );
+                }
                 let msg = format!(
                     "Split-HTTP relay closed ({} {})",
                     head.status,
@@ -148,6 +171,14 @@ pub(super) async fn pump(io: tokio::io::DuplexStream, cfg: PumpConfig) {
             };
             if !(200..300).contains(&head.status) {
                 let body = tx_conn.drop_body(&head, Duration::from_secs(2)).await;
+                if is_cap_hit(head.status, &head.reason, &body) {
+                    crate::relay::evict_and_refresh_cap(
+                        cfg.ctx.clone(),
+                        cfg.relay.clone(),
+                        cfg.trust.clone(),
+                        cfg.plain_loopback,
+                    );
+                }
                 let msg = format!(
                     "Split-HTTP relay refused POST ({} {})",
                     head.status,

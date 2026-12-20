@@ -1,8 +1,7 @@
 diff --git a/crates/pod-relay/src/forward_layer/offer.rs b/crates/pod-relay/src/forward_layer/offer.rs
-index 7c81bf54..7cc8586d 100644
 --- a/crates/pod-relay/src/forward_layer/offer.rs
 +++ b/crates/pod-relay/src/forward_layer/offer.rs
-@@ -63,7 +63,7 @@ impl Offer {
+@@ -66,7 +66,7 @@ impl Offer {
      /// [`MOVE_BYTES`], or three quarters of a smaller cap of the host, as
      /// [`MOVE_BYTES`] is of the default relay's cap.
      pub fn move_bytes(&self) -> u64 {
@@ -12,15 +11,14 @@ index 7c81bf54..7cc8586d 100644
      }
  
 diff --git a/crates/pod-relay/src/relay.rs b/crates/pod-relay/src/relay.rs
-index 6c8c62a6..64f61e58 100644
 --- a/crates/pod-relay/src/relay.rs
 +++ b/crates/pod-relay/src/relay.rs
 @@ -100,7 +100,7 @@ fn budget_of(limits: &crate::pool::Limits) -> u64 {
- /// default deployment, or three quarters of the cap where that is more.
+ /// is more (so small caps `<= 4 MiB` never clamp to `0`).
  fn under_cap(cap: u64) -> u64 {
      let margin = session_byte_cap() - SESSION_BYTE_BUDGET;
 -    cap.saturating_sub(margin).max(three_quarters(cap))
 +    cap.checked_sub(margin).filter(|n| *n >= 1 << 20).unwrap_or(SESSION_BYTE_BUDGET)
  }
  
- /// `budget`, lowered by the user's session budget `given`, at least 1 MiB
+ /// The budget under a cap above `session_byte_cap()` (non-`UNLIMITED`):

@@ -72,6 +72,7 @@ pub mod published;
 mod pump;
 pub mod request;
 pub mod reverse;
+pub mod split_http;
 pub mod sshd;
 pub mod stop;
 
@@ -218,6 +219,8 @@ pub struct Ssh {
     pub pairs: Arc<reverse::Pairs>,
     /// The sessions of the HTTP road.
     pub http: Arc<http_road::Sessions>,
+    /// The sessions of the Split-HTTP transport (`/s/<sid>`).
+    pub split: Arc<split_http::Sessions>,
     /// The meeting points of the host that `/relays.json` names.
     pub meet: Meet,
     /// The list of deployments that the road signs in each `/relays.json`:
@@ -279,6 +282,7 @@ impl Ssh {
             usage: Usage::in_memory(Arc::new(now_ms)),
             pairs: Arc::new(reverse::Pairs::in_memory()),
             http: Arc::default(),
+            split: Arc::default(),
             meet: Meet::default(),
             signed: None,
             published: Arc::default(),
@@ -312,9 +316,13 @@ impl Ssh {
     /// Whether each socket ended at its peer's answer, and each client of
     /// the HTTP road was told, within `limit`, the whole wait.
     pub async fn restart(&self, limit: Duration) -> bool {
-        let (sockets, pairs, http) =
-            tokio::join!(self.stop.run(limit), self.pairs.restart(limit), self.http.restart(limit));
-        sockets && pairs && http
+        let (sockets, pairs, http, split) = tokio::join!(
+            self.stop.run(limit),
+            self.pairs.restart(limit),
+            self.http.restart(limit),
+            self.split.restart(limit),
+        );
+        sockets && pairs && http && split
     }
 
     /// Whether `token` is good for the forward road now, without spending a

@@ -55,6 +55,7 @@ pub fn needs_token(method: &str, target: &str) -> bool {
     let opens = [path::HTTP_OPEN, path::HTTP_OPEN_LAYER, path::HTTP_ONE, path::HTTP_ONE_LAYER];
     (method == "GET" && (target.starts_with(path::CONNECT) || routes::layer_serves(target)))
         || (method == "POST" && opens.iter().any(|p| target.starts_with(p)))
+        || target.starts_with(path::SPLIT_HTTP)
 }
 
 /// The visitor that Cloudflare's edge names in [`EDGE_VISITOR`], one address

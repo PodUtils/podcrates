@@ -16,7 +16,7 @@ async fn the_edge_leg_takes_the_session_budget_of_the_relay() {
         (Some(10 * MIB), None, false, 10 * MIB),
         (Some(MIB - 1), None, false, default),
         (Some(40 * MIB), Some(32 * MIB), false, 28 * MIB),
-        (None, Some(256 * MIB), true, 252 * MIB),
+        (None, Some(256 * MIB), true, 256 * MIB / 20 * 19),
         (Some(100 * MIB), Some(256 * MIB), true, 100 * MIB),
     ];
     let relay = crate::testing::relay(crate::testing::dial());

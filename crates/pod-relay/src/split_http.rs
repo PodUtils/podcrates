@@ -157,7 +157,8 @@ async fn open_stream_with(
     };
     match ws {
         Ok(opened) => {
-            let io = crate::stream::of(opened.session);
+            let io =
+                crate::stream::of_with_cap_refresh(opened.session, req.ctx, &opened.relay, req.trust, plain_loopback);
             Ok(OpenedStream { io, relay: opened.relay, transport: Transport::WebSocket, cleartext: opened.cleartext })
         }
         Err(ws_err) => {
@@ -188,15 +189,36 @@ async fn open_stream_with(
     }
 }
 
+/// Stable-sort `hosts` so relays whose cached `/relays.json` advertises
+/// Split-HTTP (`o.split == true`) are tried first, avoiding wasted RTTs on
+/// WS-only regional/middleware hosts.
+pub(crate) fn split_order(cache: &crate::cache::Cache, hosts: &[Relay]) -> Vec<Relay> {
+    let mut ordered = hosts.to_vec();
+    ordered.sort_by_key(|r| !crate::forward_layer::kept::kept_now(cache, r).is_some_and(|o| o.split));
+    ordered
+}
+
 async fn open_split_list(
     req: &Request<'_>,
     target_host: &str,
     target_port: u16,
     plain_loopback: bool,
 ) -> Result<OpenedStream, Failure> {
+    let primary = &req.relays.primary().host;
+    let hosts = split_order(&req.ctx.cache, &req.relays.hosts);
     let mut attempts = Vec::new();
-    for relay in &req.relays.hosts {
-        match open_split(req.ctx, relay, req.relays.explicit, target_host, target_port, req.trust, plain_loopback).await
+    for relay in &hosts {
+        match open_split_for(
+            req.ctx,
+            relay,
+            primary,
+            req.relays.explicit,
+            target_host,
+            target_port,
+            req.trust,
+            plain_loopback,
+        )
+        .await
         {
             Ok(opened) => return Ok(opened),
             Err(error) => {
@@ -212,9 +234,24 @@ async fn open_split_list(
 }
 
 /// Open a single Split-HTTP session to `relay` targeting `target_host:target_port`.
+#[allow(clippy::too_many_arguments)]
 pub async fn open_split(
     ctx: &Context,
     relay: &Relay,
+    explicit: bool,
+    target_host: &str,
+    target_port: u16,
+    trust: &Trust,
+    plain_loopback: bool,
+) -> Result<OpenedStream, OpenError> {
+    open_split_for(ctx, relay, &relay.host, explicit, target_host, target_port, trust, plain_loopback).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn open_split_for(
+    ctx: &Context,
+    relay: &Relay,
+    primary: &str,
     explicit: bool,
     target_host: &str,
     target_port: u16,
@@ -236,10 +273,13 @@ pub async fn open_split(
     let mut conn = Conn::new(dial.clone());
     let mut initial = send_open_post(&mut conn, &user_agent, &authority, &sid, &query, tok.secret(), &extra).await;
 
-    // A cached token rejected with 403 on TLS: forget and re-mint once.
+    // A cached token rejected with a relay 403 on TLS: forget and re-mint once.
+    // Skip re-mint on policy refusal or proxy/cover 403.
     if !plain_loopback
         && tok.origin == Origin::Cache
-        && matches!(&initial, Err(ConnectError::Refused { status: 403, .. }))
+        && let Err(refused @ ConnectError::Refused { status: 403, body, .. }) = &initial
+        && !open::is_policy_refusal(body)
+        && !crate::way_refusal::upgrade_refused(refused)
     {
         token::forget(ctx, &token::token_key(relay));
         tok = token::obtain(&mint_ctx, true).await.map_err(OpenError::Token)?;
@@ -251,11 +291,22 @@ pub async fn open_split(
     let secret = tok.secret().to_string();
     drop(tok);
 
-    // Adopt relay limits (including Limits::own / UNLIMITED for custom relays).
-    let limits = crate::pool::cached_limits(&ctx.cache, &relay.host);
-    ctx.set_in_use(limits);
+    // Adopt relay limits from primary pool while preserving any existing
+    // `ctx.in_use()` limits when dialing non-primary hosts with no standalone
+    // pool file, then apply `relay::adopt` (covering explicit & default hosts).
+    let prev = ctx.in_use();
+    let cached = crate::pool::cached_limits(&ctx.cache, primary);
+    let merged = crate::pool::Limits {
+        idle_timeout_ms: cached.idle_timeout_ms.or(prev.idle_timeout_ms),
+        max_session_ms: cached.max_session_ms.or(prev.max_session_ms),
+        max_session_bytes: cached.max_session_bytes.or(prev.max_session_bytes),
+        max_frame_bytes: cached.max_frame_bytes.or(prev.max_frame_bytes),
+        http_forms: cached.http_forms.or(prev.http_forms),
+        own: false,
+    };
+    ctx.set_in_use(merged);
     crate::relay::adopt(ctx, explicit, relay);
-    if !plain_loopback && explicit && !crate::relay::default_deployment(&relay.host) {
+    if !plain_loopback && (explicit || crate::relay::default_deployment(&relay.host)) {
         crate::relay::spawn_offer_refresh(ctx.clone(), relay.clone(), trust.clone());
     }
 
@@ -275,6 +326,10 @@ pub async fn open_split(
         first_eof,
         close: close.clone(),
         drop_rx,
+        ctx: ctx.clone(),
+        relay: relay.clone(),
+        trust: trust.clone(),
+        plain_loopback,
     };
     tokio::spawn(pump(theirs, cfg));
     let io: BoxedIo = Box::new(RelayStream { inner: ours, close, _drop_tx: Some(drop_tx) });
@@ -363,10 +418,11 @@ async fn send_open_post(
     let head = conn.ask(&head_bytes, &[], REQUEST_TIMEOUT).await?;
     if !(200..300).contains(&head.status) {
         let body = conn.drop_body(&head, Duration::from_secs(3)).await;
+        let relay = head.header(pod_ws::client::ANSWER_HEADER) == Some(pod_ws::client::ANSWER);
         return Err(ConnectError::Refused {
             status: head.status,
             body: if body.is_empty() { head.reason } else { body },
-            relay: false,
+            relay,
         });
     }
     let eof = head.header(EOF_HEADER).is_some_and(|v| v.trim() == "1");
@@ -375,35 +431,5 @@ async fn send_open_post(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_split_transport_schemes_and_queries() {
-        let (r, split) = parse_relay_with_transport("https://w.example.dev?transport=split").unwrap();
-        assert_eq!((r, split), (Relay { host: "w.example.dev".into(), port: 443 }, true));
-        let (r, split) = parse_relay_with_transport("split+https://w.example.dev:8443/").unwrap();
-        assert_eq!((r, split), (Relay { host: "w.example.dev".into(), port: 8443 }, true));
-        let (r, split) = parse_relay_with_transport("https://w.example.dev").unwrap();
-        assert_eq!((r.clone(), split), (Relay { host: "w.example.dev".into(), port: 443 }, false));
-        assert_eq!(r.prefer_split(), "https://w.example.dev?transport=split");
-        let (r, split) = parse_relay_with_transport("https://w.example.dev/?transport=ws").unwrap();
-        assert_eq!((r, split), (Relay { host: "w.example.dev".into(), port: 443 }, false));
-        assert!(parse_relay_with_transport("https://w.example.dev?transport=other").is_err());
-        assert!(parse_relay_with_transport("https://w.example.dev?transport=split&extra=1").is_err());
-    }
-
-    #[test]
-    fn detects_ws_stripped_statuses() {
-        let err = |status, body: &str, relay| OpenError::Connect {
-            error: ConnectError::Refused { status, body: body.into(), relay },
-            origin: Origin::Environment,
-        };
-        assert!(is_ws_stripped(&err(426, "Expected Upgrade: websocket", false)));
-        assert!(is_ws_stripped(&err(426, "Expected Upgrade: websocket", true)));
-        assert!(is_ws_stripped(&err(200, "OK", false)));
-        assert!(is_ws_stripped(&err(403, "WebSockets blocked by proxy", false)));
-        assert!(!is_ws_stripped(&err(403, "forward: missing or wrong token", false)));
-        assert!(!is_ws_stripped(&err(403, "blocked", true)));
-    }
-}
+#[path = "split_http/tests.rs"]
+mod tests;

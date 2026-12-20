@@ -1,9 +1,8 @@
 diff --git a/crates/pod-relay/src/forward_layer/offer.rs b/crates/pod-relay/src/forward_layer/offer.rs
-index 7c81bf54..4a4633a9 100644
 --- a/crates/pod-relay/src/forward_layer/offer.rs
 +++ b/crates/pod-relay/src/forward_layer/offer.rs
-@@ -107,10 +107,7 @@ impl Offer {
-         if cap == Some(crate::relay::UNLIMITED) {
+@@ -111,10 +111,7 @@ impl Offer {
+         if cap.is_some_and(crate::relay::is_unlimited) {
              return pod_session::Settings { move_bytes: 0, ..settings };
          }
 -        let window = match (settings.window, self.window()) {
