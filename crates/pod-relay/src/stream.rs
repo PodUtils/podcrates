@@ -4,12 +4,77 @@
 //! write. The end of the stream's writes sends a Close 1000; the relay's
 //! Close, or the end of the session, ends the stream's reads.
 
+use std::io;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
+
 use pod_core::BoxedIo;
+use pod_ws::CloseInfo;
 use pod_ws::session::RelaySession;
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncWrite, DuplexStream, ReadBuf};
 
 /// The bytes that the pipe between the stream and the session holds.
 pub const PIPE: usize = 256 * 1024;
+
+type CloseSlot = Arc<Mutex<Option<String>>>;
+
+/// A duplex stream backed by a relay WebSocket bridge: an abnormal Close from
+/// the relay (such as `1009 session byte cap`) surfaces as a `ConnectionReset`
+/// error carrying the close code and reason once buffered bytes drain.
+struct RelayStream {
+    inner: DuplexStream,
+    close: CloseSlot,
+}
+
+impl RelayStream {
+    fn abnormal_error(&self) -> Option<io::Error> {
+        self.close
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .map(|why| io::Error::new(io::ErrorKind::ConnectionReset, why))
+    }
+}
+
+impl AsyncRead for RelayStream {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+        let before = buf.filled().len();
+        let poll = Pin::new(&mut self.inner).poll_read(cx, buf);
+        if let Poll::Ready(Ok(())) = &poll
+            && buf.filled().len() == before
+            && let Some(err) = self.abnormal_error()
+        {
+            return Poll::Ready(Err(err));
+        }
+        poll
+    }
+}
+
+impl AsyncWrite for RelayStream {
+    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
+        match Pin::new(&mut self.inner).poll_write(cx, buf) {
+            Poll::Ready(Err(e)) if e.kind() == io::ErrorKind::BrokenPipe => {
+                Poll::Ready(Err(self.abnormal_error().unwrap_or(e)))
+            }
+            other => other,
+        }
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
+fn note_close(slot: &CloseSlot, info: CloseInfo) {
+    if info.is_abnormal() {
+        *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(info.describe());
+    }
+}
 
 /// The session as a byte stream. Inside a tokio runtime: a task of its own
 /// carries the bytes until either end.
@@ -18,12 +83,18 @@ where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
     let (ours, theirs) = tokio::io::duplex(PIPE);
+    let close: CloseSlot = Arc::default();
+    let recorded = close.clone();
     tokio::spawn(async move {
-        if let Err(e) = pod_ws::bridge(session, theirs, &pod_ws::NoTally).await {
+        if let Err(e) = pod_ws::bridge_observing(session, theirs, &pod_ws::NoTally, |info| {
+            note_close(&recorded, info);
+        })
+        .await
+        {
             tracing::debug!(error = %e, "the relay session of a stream ended");
         }
     });
-    Box::new(ours)
+    Box::new(RelayStream { inner: ours, close })
 }
 
 /// [`of`], counting the session's bytes and busy time: at its end, its
@@ -34,12 +105,18 @@ where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
     let (ours, theirs) = tokio::io::duplex(PIPE);
+    let close: CloseSlot = Arc::default();
+    let recorded = close.clone();
     let ctx = ctx.clone();
     let name = crate::token::relay_name(relay);
     let egress = crate::rank_list::egress_for(&ctx, &relay.host);
     tokio::spawn(async move {
         let counted = crate::rates::Counted::default();
-        if let Err(e) = pod_ws::bridge(session, theirs, &counted).await {
+        if let Err(e) = pod_ws::bridge_observing(session, theirs, &counted, |info| {
+            note_close(&recorded, info);
+        })
+        .await
+        {
             tracing::debug!(error = %e, "the relay session of a stream ended");
         }
         let (bytes, secs) = counted.taken();
@@ -49,7 +126,7 @@ where
             let _ = crate::rates::save(&ctx.cache, &kept);
         }
     });
-    Box::new(ours)
+    Box::new(RelayStream { inner: ours, close })
 }
 
 #[cfg(test)]
@@ -142,5 +219,29 @@ mod tests {
         assert_eq!(kept.len(), 1);
         assert!(kept[0].bytes >= 2 << 20 && kept[0].secs > 0.0, "{kept:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An abnormal relay Close (such as 1009 session byte cap) surfaces as a
+    /// `ConnectionReset` error naming the code and reason once buffered bytes
+    /// are read.
+    #[tokio::test]
+    async fn an_abnormal_close_surfaces_its_code_and_reason() {
+        let (client, mut relay) = tokio::io::duplex(1 << 16);
+        let session = RelaySession::new(client, Vec::new(), None, Duration::from_secs(5));
+        let mut io = of(session);
+        send(&mut relay, frame::OPCODE_BINARY, b"part").await;
+        let payload = pod_ws::close::close_payload(Some(1009), "session byte cap");
+        send(&mut relay, frame::OPCODE_CLOSE, &payload).await;
+        let mut got = [0u8; 4];
+        io.read_exact(&mut got).await.unwrap();
+        assert_eq!(&got, b"part");
+        let mut rest = Vec::new();
+        let err = tokio::time::timeout(Duration::from_secs(5), io.read_to_end(&mut rest))
+            .await
+            .expect("the close arrives")
+            .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::ConnectionReset);
+        let msg = err.to_string();
+        assert!(msg.contains("1009") && msg.contains("session byte cap"), "{msg}");
     }
 }

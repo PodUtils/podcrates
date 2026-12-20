@@ -25,16 +25,17 @@
 //! `src/warp/ip.rs`).
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use pod_core::{BoxFuture, Class, Connected, Datagrams, Dial, Event, Failure, Report, Stage, Target};
-use pod_netstack::{NetStack, StackReset};
+use pod_netstack::NetStack;
 use tokio::task::JoinHandle;
 
 mod datagrams;
 mod settings;
+mod tracked;
 use datagrams::{Families, WarpDatagrams};
 pub use pod_netstack::device::{DeviceStats, DeviceStatsSnapshot};
 pub use pod_netstack::smoltcp::socket::tcp::CongestionControl;
@@ -42,6 +43,7 @@ pub use settings::{
     NetSettings, Renew, TCP_BUFFER, TCP_BURST_MAX, TCP_KEEPALIVE, TCP_LINGER, TCP_TIMEOUT, parse_cc, parse_tcp_burst,
     tcp_burst_max,
 };
+use tracked::{Closed, TrackedStream, closed_text};
 
 use crate::session::{MasqueRx, MasqueSession, MasqueTx};
 use crate::warp::Warp;
@@ -57,42 +59,6 @@ pub const KEEPALIVE: Duration = Duration::from_secs(5);
 pub const BATCH_BYTES: usize = 16 * 1024;
 /// The time limit of a lookup of a name inside the tunnel.
 pub const DNS_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// The cause of the close of a session: the first cause stays.
-#[derive(Clone)]
-struct Closed {
-    flag: Arc<AtomicBool>,
-    reason: Arc<Mutex<Option<String>>>,
-    /// The reset of each socket of the stack at the first cause.
-    reset: StackReset,
-}
-
-impl Closed {
-    fn new(reset: StackReset) -> Closed {
-        Closed { flag: Arc::default(), reason: Arc::default(), reset }
-    }
-
-    /// Mark the session closed for `why`. At the first cause, each open
-    /// stream and UDP socket of the stack fails with it (PodUtils/podnet
-    /// issue 125): before, a read waited for data that could not come.
-    fn mark(&self, why: String) {
-        let mut slot = self.reason.lock().unwrap_or_else(|e| e.into_inner());
-        let first = slot.is_none();
-        if first {
-            *slot = Some(why.clone());
-        }
-        self.flag.store(true, Ordering::Relaxed);
-        drop(slot);
-        if first {
-            self.reset.reset(closed_text(&why));
-        }
-    }
-}
-
-/// The text of an operation on a closed session.
-fn closed_text(why: &str) -> String {
-    format!("the WARP session is closed: {why}")
-}
 
 /// A WARP session with its stack: a [`Dial`] and a source of [`Datagrams`].
 /// A clone is a handle on the same session; the session ends with the last
@@ -167,6 +133,16 @@ impl WarpNet {
     /// Why the session closed: the first cause.
     pub fn close_reason(&self) -> Option<String> {
         self.inner.closed.reason.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Active TCP flows currently open on this session.
+    pub fn open_flows(&self) -> usize {
+        self.inner.closed.open_flows.load(Ordering::Acquire)
+    }
+
+    /// Active TCP flows that were open when the session first closed.
+    pub fn cut_flows(&self) -> usize {
+        self.inner.closed.cut_flows.load(Ordering::Acquire)
     }
 
     /// Close the session on purpose for `why` (PodUtils/podnet issue 185:
@@ -269,7 +245,8 @@ impl WarpNet {
                 Failure::caused(Stage::Connect, Class::of_io(e.kind()), text, e)
             })?;
         let local = stream.local_addr();
-        Ok(Connected { io: Box::new(stream), peer: Some(addr), local: Some(local) })
+        let tracked = TrackedStream::new(stream, self.inner.closed.open_flows.clone());
+        Ok(Connected { io: Box::new(tracked), peer: Some(addr), local: Some(local) })
     }
 
     /// A UDP socket of the stack on an ephemeral port of each address.

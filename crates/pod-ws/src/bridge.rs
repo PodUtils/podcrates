@@ -80,6 +80,30 @@ where
     bridge(session, io, tally).await
 }
 
+/// The code and reason of a Close frame received from the far end of a bridge.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CloseInfo {
+    pub code: Option<u16>,
+    pub reason: String,
+}
+
+impl CloseInfo {
+    /// True when the far end sent a Close code other than 1000 (normal).
+    pub fn is_abnormal(&self) -> bool {
+        self.code.is_some_and(|c| c != code::NORMAL)
+    }
+
+    /// A single-line description naming the code, reason and relay hint.
+    pub fn describe(&self) -> String {
+        match (self.code, self.reason.is_empty()) {
+            (Some(c), false) => format!("the relay closed the session ({c} {}){}", self.reason, close_hint(c)),
+            (Some(c), true) => format!("the relay closed the session ({c}){}", close_hint(c)),
+            (None, false) => format!("the relay closed the session ({})", self.reason),
+            (None, true) => "the relay closed the session".to_string(),
+        }
+    }
+}
+
 /// Copy bytes both ways between a WebSocket session and a raw stream: each
 /// data message to one write of `io`, each read of `io` to one binary
 /// message. The end of `io` sends a Close 1000, and the bridge ends when the
@@ -92,11 +116,28 @@ where
     S: AsyncRead + AsyncWrite + Send,
     I: AsyncRead + AsyncWrite + Send,
 {
+    bridge_observing(session, io, tally, |_| {}).await
+}
+
+/// [`bridge`], invoking `on_close` with the far end's [`CloseInfo`] before
+/// shutting down the write side of `io`.
+pub async fn bridge_observing<S, I, F>(
+    session: RelaySession<S>,
+    io: I,
+    tally: &dyn Tally,
+    on_close: F,
+) -> Result<(), Failure>
+where
+    S: AsyncRead + AsyncWrite + Send,
+    I: AsyncRead + AsyncWrite + Send,
+    F: FnOnce(CloseInfo),
+{
     let (mut io_r, mut io_w) = tokio::io::split(io);
     let session = &session;
     // The end of the way from the WebSocket ends the other way too: a raw
     // stream that the far side holds open gives no end of its own.
     let ws_ended = tokio::sync::Notify::new();
+    let mut on_close = Some(on_close);
 
     let ws_to_io = async {
         let ended = loop {
@@ -105,7 +146,10 @@ where
                 Err(e) => break Err(Failure::from(e)),
             };
             if message.opcode == frame::OPCODE_CLOSE {
-                closed(&message.payload);
+                let info = closed(&message.payload);
+                if let Some(cb) = on_close.take() {
+                    cb(info);
+                }
                 break Ok(());
             }
             if let Err(e) = io_w.write_all(&message.payload).await {
@@ -148,7 +192,7 @@ where
 
 /// The code and the reason of the far end's Close, in the log: a warning
 /// for a code other than 1000 (a relay at its limit: 1009).
-fn closed(payload: &[u8]) {
+fn closed(payload: &[u8]) -> CloseInfo {
     let (code, reason) = close_code_and_reason(payload);
     match code {
         Some(code) if code != code::NORMAL => {
@@ -156,6 +200,7 @@ fn closed(payload: &[u8]) {
         }
         code => tracing::debug!(code, reason = %reason, "the WebSocket closed"),
     }
+    CloseInfo { code, reason }
 }
 
 #[cfg(test)]

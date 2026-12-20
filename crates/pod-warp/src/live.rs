@@ -18,7 +18,7 @@
 //! caller's [`pod_core::Report`] (`warp.live.*`), and each renewal a
 //! decision `warp.live`.
 
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
@@ -26,6 +26,11 @@ use std::time::Duration;
 use pod_core::{BoxFuture, Class, Dial, Event, Failure, Stage};
 use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
+
+mod drain;
+mod probe;
+
+pub use probe::{DEFAULT_PROBE, Probe, parse_probe};
 
 use crate::net::WarpNet;
 use crate::warp::Warp;
@@ -56,6 +61,14 @@ pub trait Closable: Send + Sync + 'static {
     fn renew_due(&self) -> bool {
         false
     }
+    /// Active flows currently open on this session.
+    fn open_flows(&self) -> usize {
+        0
+    }
+    /// Active flows that were open when the session first closed.
+    fn cut_flows(&self) -> usize {
+        0
+    }
     /// The TCP probe of the data path: whether a TCP connect to `target`
     /// through the session succeeds within `limit`.
     fn probe_tcp(&self, _target: SocketAddr, _limit: Duration) -> ProbeFuture<'_> {
@@ -65,40 +78,6 @@ pub trait Closable: Send + Sync + 'static {
 
 /// The result of [`Closable::probe_tcp`].
 pub type ProbeFuture<'a> = BoxFuture<'a, bool>;
-
-/// The TCP probe of the data path (PodUtils/podnet@T-068). A MASQUE session
-/// can carry ICMP and UDP but no TCP; the pongs and the UDP replies keep it
-/// alive. Each `every`, a task connects to `target` through the session.
-/// After `misses` failures in a row, the data path is `tcp-dead`, and a new
-/// session takes the new flows (the path of the relay budget).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Probe {
-    pub target: SocketAddr,
-    pub every: Duration,
-    pub limit: Duration,
-    pub misses: u32,
-}
-
-/// The default probe: TCP to 1.1.1.1:443 (the endpoint `trace` of
-/// `cloudflare-dns`) each 30 s, 5 s each, 3 misses.
-pub const DEFAULT_PROBE: Probe = Probe {
-    target: SocketAddr::new(IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1)), 443),
-    every: Duration::from_secs(30),
-    limit: Duration::from_secs(5),
-    misses: 3,
-};
-
-/// The probe of `spec`: `IP:PORT` (the target, with the rest of
-/// [`DEFAULT_PROBE`]) or `off` (no probe). Another text is `Usage`.
-pub fn parse_probe(spec: &str) -> Result<Option<Probe>, Failure> {
-    if spec == "off" {
-        return Ok(None);
-    }
-    match spec.parse() {
-        Ok(target) => Ok(Some(Probe { target, ..DEFAULT_PROBE })),
-        Err(_) => Err(Failure::new(Stage::Warp, Class::Usage, format!("{spec:?} is no probe: give IP:PORT or off"))),
-    }
-}
 
 /// The settings of a [`Live`] (podnet's `--probe` and `--session-max-age`).
 #[derive(Clone, Debug)]
@@ -220,10 +199,8 @@ impl<T: Closable> Live<T> {
                                 RENEW_DRAIN.as_secs()
                             );
                             live.events.event(Event::info("warp.live.renew", text));
-                            tokio::spawn(async move {
-                                tokio::time::sleep(RENEW_DRAIN).await;
-                                old.close(&format!("{reason}: the drain ended"));
-                            });
+                            let events = live.events.clone();
+                            tokio::spawn(drain::drain_old(old, reason, events, RENEW_DRAIN, CHECK));
                             delay = Duration::ZERO;
                         }
                         Err(err) => {
@@ -253,13 +230,15 @@ impl<T: Closable> Live<T> {
                     }
                 }
                 if delay.is_zero() {
-                    // PodUtils/podnet issues 116 and 178: each close, with its
-                    // cause.
-                    let reason = live.current.lock().await.reason();
+                    let (reason, cut) = {
+                        let current = live.current.lock().await;
+                        (current.reason(), current.cut_flows())
+                    };
                     let reason = reason.as_deref().unwrap_or("unknown");
                     live.events.decision("warp.live", "closed");
                     let text = format!("the WARP session is closed ({reason}); a new one opens");
                     live.events.event(Event::info("warp.live.closed", text));
+                    drain::emit_overflow(&live.events, false, reason, cut);
                 } else {
                     tokio::time::sleep(delay).await;
                 }
@@ -453,6 +432,12 @@ impl Closable for WarpNet {
     }
     fn renew_due(&self) -> bool {
         WarpNet::renew_due(self)
+    }
+    fn open_flows(&self) -> usize {
+        WarpNet::open_flows(self)
+    }
+    fn cut_flows(&self) -> usize {
+        WarpNet::cut_flows(self)
     }
     fn probe_tcp(&self, target: SocketAddr, limit: Duration) -> ProbeFuture<'_> {
         Box::pin(async move {

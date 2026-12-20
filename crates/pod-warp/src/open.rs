@@ -58,6 +58,13 @@ impl Warp {
             return Ok(session);
         };
         let through_way = Way { dial: relay.dial.clone(), meter: relay.meter.clone(), ..settings.way.clone() };
+        if self.direct_stopped() {
+            let session = self.open_on(&through_way, Routes::default()).await?;
+            tracing::info!(relay = %relay.name, "MASQUE goes through the relay (direct path skipped after middlebox)");
+            settings.report.decision("warp.leg", "relay-only");
+            self.note_leg(Leg::Relay);
+            return Ok(session);
+        }
         let relay_first = self.relay_first();
         let delay = relay.delay_for(relay_first);
         // The relay starts at its delay, or when the direct path failed.
@@ -75,6 +82,7 @@ impl Warp {
         tokio::pin!(through);
         let mut direct_err: Option<Failure> = None;
         let mut relay_err: Option<Failure> = None;
+        let mut direct_middlebox = false;
         while direct_err.is_none() || relay_err.is_none() {
             tokio::select! {
                 result = &mut direct, if direct_err.is_none() => match result {
@@ -84,6 +92,9 @@ impl Warp {
                         return Ok(session);
                     }
                     Err(err) => {
+                        if is_pin_mismatch(&err) && issuer_of(&err) == Issuer::Middlebox {
+                            direct_middlebox = true;
+                        }
                         if relay_err.is_none() {
                             let text = format!("the direct MASQUE path failed ({}); the relay {} is tried", err.chain(), relay.name);
                             settings.report.event(Event::warn("warp.leg", text));
@@ -96,7 +107,11 @@ impl Warp {
                     Ok(session) => {
                         tracing::info!(relay = %relay.name, "MASQUE goes through the relay");
                         settings.report.decision("warp.leg", if relay_first { "relay-first" } else { "relay" });
-                        self.note_leg(Leg::Relay);
+                        if direct_middlebox {
+                            self.note_relay_after_middlebox();
+                        } else {
+                            self.note_leg(Leg::Relay);
+                        }
                         return Ok(session);
                     }
                     Err(err) => relay_err = Some(err),
@@ -208,6 +223,15 @@ impl Warp {
         routes: Routes,
     ) -> Result<MasqueSession, Failure> {
         let settings = &self.settings;
+        // A certificate from an issuer other than Cloudflare or Let's Encrypt
+        // comes from a TLS-terminating middlebox; re-reading the device record
+        // cannot fix it.
+        if issuer_of(&err) == Issuer::Middlebox {
+            let why = why_shown(way.dial.proxy_label(shown), &err);
+            let text = format!("{why} ({})", err.chain());
+            settings.report.event(Event::warn("warp.pin", text));
+            return Err(Failure::caused(err.stage, err.class, why, err));
+        }
         if self.device.id.is_empty() {
             let provider = self.provider().unwrap_or("the provider");
             let text =
@@ -365,10 +389,15 @@ fn cause_of(e: &Failure, door: &Target) -> String {
 /// the key is pinned. `proxy` is the proxy on the way to the door, which
 /// can terminate TLS too: a line that blames a proxy that is not there
 /// sends the user to look for it (PodUtils/podssh#234).
-fn why_shown(proxy: Option<String>, failure: &Failure) -> String {
+/// Classify the issuer named in `failure` (after [`crate::tls::SHOWN`]).
+fn issuer_of(failure: &Failure) -> Issuer {
     let chain = failure.chain();
     let issuer = chain.split_once(crate::tls::SHOWN).map_or("", |(_, issuer)| issuer);
-    let words = match Issuer::of(issuer) {
+    Issuer::of(issuer)
+}
+
+fn why_shown(proxy: Option<String>, failure: &Failure) -> String {
+    let words = match issuer_of(failure) {
         Issuer::LetsEncrypt => {
             "WARP's side shows a certificate of Let's Encrypt at times in place of its key; \
                                a later try passes then"

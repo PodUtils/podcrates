@@ -49,11 +49,27 @@ pub(super) fn budget(limits: &Limits) -> Option<u64> {
 /// own. No read of the offer here: that is a second connection beside the
 /// session's. Gives the cap that the run took.
 pub fn adopt(ctx: &Context, explicit: bool, relay: &Relay) -> Option<u64> {
-    let published = crate::forward_layer::kept::kept_now(&ctx.cache, relay).and_then(|o| o.max_session_bytes);
+    let published = crate::forward_layer::kept::kept_now(&ctx.cache, relay)
+        .and_then(|o| o.max_session_bytes)
+        .or_else(|| crate::pool::cached_limits(&ctx.cache, &relay.host).max_session_bytes);
     let cap = own_cap(explicit, &relay.host, published);
     let limits = ctx.in_use();
     ctx.set_in_use(Limits { max_session_bytes: cap.or(limits.max_session_bytes), own: cap.is_some(), ..limits });
     cap
+}
+
+/// Fetch `/relays.json` in the background once a day for an explicit
+/// non-default relay so its published `limits.max_session_bytes` is kept for
+/// [`adopt`]. Silent on failure: never blocks or fails the session.
+pub(crate) fn spawn_offer_refresh(ctx: Context, relay: Relay, trust: pod_ws::Trust) {
+    if crate::forward_layer::kept::kept_now(&ctx.cache, &relay).is_some() {
+        return;
+    }
+    tokio::spawn(async move {
+        if let Ok(offer) = crate::forward_layer::offer::ask(&ctx, &relay, &trust, crate::open::CONNECT_TIMEOUT).await {
+            crate::forward_layer::kept::keep_now(&ctx.cache, &relay, &offer);
+        }
+    });
 }
 
 #[cfg(test)]

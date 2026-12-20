@@ -304,7 +304,7 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
         if let Some((i, session)) = raced.kept {
             // The address that carried it, for a run whose resolver fails.
             crate::addresses::carried(ctx, &hosts[i].host, session.peer());
-            return Ok(opened(ctx, session, hosts[i].clone(), &shared.primary, false));
+            return Ok(opened(ctx, session, hosts[i].clone(), &shared.primary, shared.explicit, false));
         }
         if raced.stopped {
             break;
@@ -315,7 +315,7 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
     if wire == Wire::Tls {
         let (session, failed) = crate::cleartext::last(ctx, hosts, &attempts, &shared.path, notes).await;
         if let Some((relay, session)) = session {
-            return Ok(opened(ctx, session, relay, &shared.primary, true));
+            return Ok(opened(ctx, session, relay, &shared.primary, shared.explicit, true));
         }
         attempts.extend(failed);
     }
@@ -325,10 +325,18 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
 /// A session that opened, under the relay's own limits, as its pool's cache
 /// keeps them: the run's budgets go under them, and the session takes in
 /// frames up to its cap (podssh T-342).
-fn opened(ctx: &Context, session: RelaySession, relay: Relay, primary: &str, cleartext: bool) -> Opened {
+fn opened(
+    ctx: &Context,
+    session: RelaySession,
+    relay: Relay,
+    primary: &str,
+    explicit: bool,
+    cleartext: bool,
+) -> Opened {
     let limits = crate::pool::cached_limits(&ctx.cache, primary);
     ctx.set_in_use(limits);
-    session.set_receive_cap(pod_ws::frame::receive_cap(limits.max_frame_bytes));
+    crate::relay::adopt(ctx, explicit, &relay);
+    session.set_receive_cap(pod_ws::frame::receive_cap(ctx.in_use().max_frame_bytes));
     Opened { session, relay, cleartext }
 }
 
@@ -405,8 +413,12 @@ async fn try_host(
     if let Some(note) = token.cache_note.take() {
         notes.push(note);
     }
-    if token.origin == Origin::Minted && !shared.explicit {
-        spawn_pool_refresh(run.clone(), relay.clone(), shared.primary.clone(), shared.trust.clone());
+    if token.origin == Origin::Minted {
+        if !shared.explicit {
+            spawn_pool_refresh(run.clone(), relay.clone(), shared.primary.clone(), shared.trust.clone());
+        } else if !crate::relay::default_deployment(&relay.host) {
+            crate::relay::spawn_offer_refresh(run.clone(), relay.clone(), shared.trust.clone());
+        }
     }
     let config = WsClientConfig {
         endpoint: Endpoint { host: relay.host.clone(), port: relay.port, path: shared.path.clone() },

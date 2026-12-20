@@ -274,14 +274,40 @@ impl Warp {
         self
     }
 
+    /// Whether the direct path is skipped because a middlebox terminated TLS
+    /// within [`crate::leg::LEG_TTL`].
+    pub fn direct_stopped(&self) -> bool {
+        self.legs.lock().unwrap_or_else(|e| e.into_inner()).direct_stopped()
+    }
+
+    /// Start with the direct path stopped for [`crate::leg::LEG_TTL`] when
+    /// `stopped` is true (a leg file read with [`crate::leg::direct_stopped_from`]).
+    pub fn with_direct_stopped(self, stopped: bool) -> Warp {
+        self.with_direct_stopped_for(stopped.then_some(crate::leg::LEG_TTL))
+    }
+
+    /// Start with the direct path stopped for `remaining`, as read from a leg
+    /// file ([`crate::leg::leg_state_from`]).
+    pub fn with_direct_stopped_for(self, remaining: Option<std::time::Duration>) -> Warp {
+        let until = remaining.filter(|d| !d.is_zero()).map(|d| tokio::time::Instant::now() + d);
+        let mut legs = self.legs.lock().unwrap_or_else(|e| e.into_inner());
+        legs.direct_stopped_until = until;
+        if until.is_some() {
+            legs.relay_first = true;
+        }
+        drop(legs);
+        self
+    }
+
     /// The leg of the last session.
     pub fn leg(&self) -> Option<Leg> {
         self.legs.lock().unwrap_or_else(|e| e.into_inner()).last
     }
 
-    /// The leg to write in the caller's leg file ([`crate::leg::leg_text`]),
-    /// once, after a session that changed [`Warp::relay_first`]: the relay
-    /// opened when the direct path went first, or the direct path opened
+    /// The leg to write in the caller's leg file ([`crate::leg::leg_text_with`]),
+    /// once, after a session that changed [`Warp::relay_first`] or
+    /// [`Warp::direct_stopped`]: the relay opened when the direct path went
+    /// first, a middlebox stopped the direct path, or the direct path opened
     /// when the relay went first.
     pub fn take_leg_change(&self) -> Option<Leg> {
         self.legs.lock().unwrap_or_else(|e| e.into_inner()).change.take()
@@ -289,6 +315,10 @@ impl Warp {
 
     pub(crate) fn note_leg(&self, leg: Leg) {
         self.legs.lock().unwrap_or_else(|e| e.into_inner()).won(leg);
+    }
+
+    pub(crate) fn note_relay_after_middlebox(&self) {
+        self.legs.lock().unwrap_or_else(|e| e.into_inner()).won_relay_after_middlebox();
     }
 
     /// The front door of the last session: the door of the WireGuard peer,

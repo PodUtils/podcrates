@@ -168,6 +168,7 @@ pub fn url_host(host: &str) -> String {
 mod live_list;
 pub use live_list::LiveList;
 mod own;
+pub(crate) use own::spawn_offer_refresh;
 pub use own::{UNLIMITED, adopt, default_deployment, own_cap};
 
 /// The hosts to try, in order. The first is also the key of the cached pool
