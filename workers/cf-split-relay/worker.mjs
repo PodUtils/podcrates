@@ -83,6 +83,39 @@ function concatBytes(chunks, total) {
   return out;
 }
 
+// Stream-read request body with a hard cap before buffering (avoids memory DoS).
+async function readBoundedBody(request, maxBytes) {
+  const cl = request.headers.get("content-length");
+  if (cl !== null) {
+    const declared = Number.parseInt(cl, 10);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      return null;
+    }
+  }
+  if (!request.body) {
+    return new Uint8Array(0);
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return concatBytes(chunks, total);
+}
+
 export class SplitTunnelDO {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -96,6 +129,7 @@ export class SplitTunnelDO {
     this.host = null;
     this.port = 0;
     this.writeChain = Promise.resolve();
+    this.readChain = Promise.resolve();
   }
 
   async ensureOpen(host, port) {
@@ -138,19 +172,19 @@ export class SplitTunnelDO {
   }
 
   // Single reusable pendingRead avoids lost chunks on poll timeout and keeps
-  // natural TCP backpressure.
+  // natural TCP backpressure. Keep pendingRead set until a serialized consumer
+  // actually consumes its result (never clear in .then() or chunks arriving
+  // between a timed-out poll and the next GET would be silently dropped).
   nextRead() {
     if (!this.pendingRead && this.reader && !this.eof) {
       this.pendingRead = this.reader.read().then(
         (res) => {
-          this.pendingRead = null;
           if (res.done) {
             this.eof = true;
           }
           return res;
         },
         () => {
-          this.pendingRead = null;
           this.eof = true;
           return { done: true, value: undefined };
         }
@@ -159,7 +193,14 @@ export class SplitTunnelDO {
     return this.pendingRead;
   }
 
-  async pullBytes(maxBytes, waitMs) {
+  // Serialize reads so overlapping GET / POST?piggyback=1 calls never duplicate chunks.
+  pullBytes(maxBytes, waitMs) {
+    const run = this.readChain.then(() => this.pullBytesLocked(maxBytes, waitMs));
+    this.readChain = run.catch(() => {});
+    return run;
+  }
+
+  async pullBytesLocked(maxBytes, waitMs) {
     const chunks = [];
     let total = 0;
 
@@ -176,7 +217,7 @@ export class SplitTunnelDO {
     }
 
     const deadline = Date.now() + waitMs;
-    while (total < maxBytes && !this.eof) {
+    while (total < maxBytes && (!this.eof || this.pendingRead)) {
       const readPromise = this.nextRead();
       if (!readPromise) break;
       const remaining = total === 0 ? Math.max(0, deadline - Date.now()) : 0;
@@ -189,6 +230,7 @@ export class SplitTunnelDO {
       if (outcome && outcome.timeout) {
         break;
       }
+      this.pendingRead = null;
       if (!outcome || outcome.done) {
         this.eof = true;
         break;
@@ -209,7 +251,7 @@ export class SplitTunnelDO {
     }
 
     const hasLeftover = this.leftover && this.leftover.byteLength > 0;
-    return { data: concatBytes(chunks, total), eof: this.eof && !hasLeftover };
+    return { data: concatBytes(chunks, total), eof: this.eof && !hasLeftover && !this.pendingRead };
   }
 
   async closeAll() {
@@ -251,8 +293,8 @@ export class SplitTunnelDO {
     }
 
     if (request.method === "POST") {
-      const body = new Uint8Array(await request.arrayBuffer());
-      if (body.byteLength > HARD_MAX_BYTES) {
+      const body = await readBoundedBody(request, HARD_MAX_BYTES);
+      if (body === null) {
         return new Response("payload too large", { status: 413 });
       }
       if (body.byteLength > 0) {
@@ -323,6 +365,7 @@ async function handleWebSocket(request, env, ctx, host, port) {
 
   const pair = new WebSocketPair();
   const [client, server] = Object.values(pair);
+  server.binaryType = "arraybuffer";
   server.accept();
 
   let writeChain = Promise.resolve();
@@ -346,9 +389,11 @@ async function handleWebSocket(request, env, ctx, host, port) {
   });
 
   server.addEventListener("close", () => {
-    writer.close().catch(() => {});
     reader.cancel().catch(() => {});
-    socket.close().catch(() => {});
+    writeChain.finally(() => {
+      writer.close().catch(() => {});
+      socket.close().catch(() => {});
+    });
   });
 
   ctx.waitUntil((async () => {
