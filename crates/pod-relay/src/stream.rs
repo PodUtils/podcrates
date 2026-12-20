@@ -17,14 +17,15 @@ use tokio::io::{AsyncRead, AsyncWrite, DuplexStream, ReadBuf};
 /// The bytes that the pipe between the stream and the session holds.
 pub const PIPE: usize = 256 * 1024;
 
-type CloseSlot = Arc<Mutex<Option<String>>>;
+pub(crate) type CloseSlot = Arc<Mutex<Option<String>>>;
 
 /// A duplex stream backed by a relay WebSocket bridge: an abnormal Close from
 /// the relay (such as `1009 session byte cap`) surfaces as a `ConnectionReset`
 /// error carrying the close code and reason once buffered bytes drain.
-struct RelayStream {
-    inner: DuplexStream,
-    close: CloseSlot,
+pub(crate) struct RelayStream {
+    pub(crate) inner: DuplexStream,
+    pub(crate) close: CloseSlot,
+    pub(crate) _drop_tx: Option<tokio::sync::oneshot::Sender<()>>,
 }
 
 impl RelayStream {
@@ -94,7 +95,7 @@ where
             tracing::debug!(error = %e, "the relay session of a stream ended");
         }
     });
-    Box::new(RelayStream { inner: ours, close })
+    Box::new(RelayStream { inner: ours, close, _drop_tx: None })
 }
 
 /// [`of`], counting the session's bytes and busy time: at its end, its
@@ -126,7 +127,7 @@ where
             let _ = crate::rates::save(&ctx.cache, &kept);
         }
     });
-    Box::new(RelayStream { inner: ours, close })
+    Box::new(RelayStream { inner: ours, close, _drop_tx: None })
 }
 
 #[cfg(test)]

@@ -106,6 +106,7 @@ pub mod relay;
 #[cfg(feature = "pair")]
 pub mod reverse;
 pub mod settings;
+pub mod split_http;
 pub mod stream;
 #[cfg(test)]
 mod testing;
@@ -119,3 +120,6 @@ pub use open::open_on_loopback;
 pub use open::{Failure, OpenError, Opened, Request, Tried, open};
 pub use relay::{Relay, default_relay_host};
 pub use settings::{Names, Settings};
+#[cfg(feature = "plain-ws")]
+pub use split_http::open_stream_on_loopback;
+pub use split_http::{OpenedStream, Transport, open_stream};

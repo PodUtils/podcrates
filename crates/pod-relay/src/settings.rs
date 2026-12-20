@@ -58,6 +58,8 @@ pub struct Settings {
     /// (`relay::byte_budget`). Parse the text with
     /// [`Settings::session_budget_from`].
     pub session_budget: Option<u64>,
+    /// Prefer the Split-HTTP transport (`/s/<sid>`) over WebSocket upgrades.
+    pub prefer_split: bool,
     /// The names that the words of the crate cite.
     pub names: Names,
 }
@@ -80,6 +82,7 @@ impl Default for Settings {
             quic: None,
             cleartext: None,
             session_budget: None,
+            prefer_split: false,
             names: Names::default(),
         }
     }

@@ -158,6 +158,11 @@ impl Relay {
     pub fn url(&self) -> String {
         format!("https://{}", self.name())
     }
+
+    /// The URL of this relay with `?transport=split` to force Split-HTTP.
+    pub fn prefer_split(&self) -> String {
+        format!("{}?transport=split", self.url())
+    }
 }
 
 /// `host` as a URL writes it: an IPv6 address in brackets.

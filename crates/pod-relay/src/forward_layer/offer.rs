@@ -49,6 +49,9 @@ pub struct Offer {
     /// Whether the document is of podssh's relay role: it has the member
     /// `forward`, which a relay of the contract does not have.
     pub role: bool,
+    /// Whether the relay advertises the Split-HTTP transport (`transports`
+    /// contains `"split"` or `split: true`).
+    pub split: bool,
 }
 
 impl Offer {
@@ -153,7 +156,12 @@ pub fn of(body: &[u8], asked: &Relay) -> Offer {
     let liveness = crate::liveness::pace(forward.and_then(|forward| forward.get(crate::liveness::MEMBER)));
     let max_session_bytes = crate::pool::parse_limits(body).max_session_bytes;
     let role = forward.is_some_and(serde_json::Value::is_object);
-    let mut offer = Offer { layer, quic, liveness, max_session_bytes, role, ..Offer::default() };
+    let split = doc.get("split") == Some(&serde_json::Value::Bool(true))
+        || doc
+            .get("transports")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|list| list.iter().any(|v| v.as_str() == Some("split")));
+    let mut offer = Offer { layer, quic, liveness, max_session_bytes, role, split, ..Offer::default() };
     match forward.and_then(|forward| forward.get("host")) {
         None | Some(serde_json::Value::Null) => {}
         Some(serde_json::Value::String(name)) => match named(asked, name) {

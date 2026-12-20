@@ -40,6 +40,9 @@ struct KeptOffer {
     /// before it.
     #[serde(default)]
     role: bool,
+    /// Whether the relay advertised Split-HTTP (`transports` contains `"split"`).
+    #[serde(default)]
+    split: bool,
 }
 
 /// The cache file of `relay`'s offer.
@@ -51,8 +54,9 @@ pub fn file_name(relay: &Relay) -> String {
 /// file is no failure of the run, which reads the offer again next time.
 pub fn keep(cache: &Cache, relay: &Relay, offered: &Offer, now_ms: i64) {
     let at = offered.at.as_ref().map(|at| pod_proxy::host::authority(&at.host, at.port));
-    let (layer, quic, max_session_bytes, role) = (offered.layer, offered.quic, offered.max_session_bytes, offered.role);
-    let kept = KeptOffer { read_ms: now_ms, layer, at, quic, max_session_bytes, role };
+    let (layer, quic, max_session_bytes, role, split) =
+        (offered.layer, offered.quic, offered.max_session_bytes, offered.role, offered.split);
+    let kept = KeptOffer { read_ms: now_ms, layer, at, quic, max_session_bytes, role, split };
     if let Ok(body) = serde_json::to_vec(&kept) {
         let _ = cache.store_file(&file_name(relay), &body);
     }
@@ -72,8 +76,9 @@ fn of_text(text: &str, relay: &Relay, now_ms: i64) -> Option<Offer> {
     if !(0..=FRESH_MS).contains(&age) {
         return None;
     }
-    let (layer, quic, max_session_bytes, role) = (kept.layer, kept.quic, kept.max_session_bytes, kept.role);
-    let mut offered = Offer { layer, quic, max_session_bytes, role, ..Offer::default() };
+    let (layer, quic, max_session_bytes, role, split) =
+        (kept.layer, kept.quic, kept.max_session_bytes, kept.role, kept.split);
+    let mut offered = Offer { layer, quic, max_session_bytes, role, split, ..Offer::default() };
     if let Some(at) = &kept.at {
         match offer::named(relay, at) {
             Ok(holder) => offered.at = Some(holder),
@@ -108,8 +113,16 @@ mod tests {
 
     fn text(read_ms: i64, layer: bool, at: Option<&str>) -> String {
         let at = at.map(String::from);
-        serde_json::to_string(&KeptOffer { read_ms, layer, at, quic: None, max_session_bytes: None, role: false })
-            .unwrap()
+        serde_json::to_string(&KeptOffer {
+            read_ms,
+            layer,
+            at,
+            quic: None,
+            max_session_bytes: None,
+            role: false,
+            split: false,
+        })
+        .unwrap()
     }
 
     #[test]
@@ -152,8 +165,15 @@ mod tests {
     fn the_port_of_quic_is_kept_with_the_offer() {
         let asked = relay("relay.example.org", 443);
         let now = 1_793_577_600_000;
-        let kept =
-            KeptOffer { read_ms: now, layer: false, at: None, quic: Some(443), max_session_bytes: None, role: false };
+        let kept = KeptOffer {
+            read_ms: now,
+            layer: false,
+            at: None,
+            quic: Some(443),
+            max_session_bytes: None,
+            role: false,
+            split: false,
+        };
         let text = serde_json::to_string(&kept).unwrap();
         assert_eq!(of_text(&text, &asked, now).unwrap().quic, Some(443));
         let before = format!(r#"{{"read_ms":{now},"layer":true}}"#);

@@ -1,0 +1,26 @@
+name = "cf-split-relay"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+# Workers VPC Network binding (open beta, free on both Free and Paid plans).
+# Deploying with vpc_networks requires Connectivity Directory Admin permission.
+[[vpc_networks]]
+binding = "EGRESS"
+network_id = "cf1:network"
+remote = true
+
+# SQLite-backed Durable Objects run on the Workers Free tier ($0/mo).
+[[durable_objects.bindings]]
+name = "TUNNEL"
+class_name = "SplitTunnelDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SplitTunnelDO"]
+
+# Configure the shared relay secret via Wrangler (never commit plaintext secrets):
+#   wrangler secret put RELAY_TOKEN
+# Optional comma-separated extra allowed TCP/443 hostnames (in addition to
+# Cloudflare WARP 162.159.192.0/18:443):
+# [vars]
+# ALLOW_HOSTS = "consumer-masque.cloudflareclient.com"
