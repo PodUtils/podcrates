@@ -20,6 +20,10 @@ use crate::failure::{Class, Failure, Stage};
 /// A boxed future, so that the traits can be used as `dyn`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
+/// The socket of one UDP flow, and the addresses of its target in their
+/// order ([`Dial::datagrams_to`]).
+pub type UdpFlow = (Arc<dyn Datagrams>, Vec<SocketAddr>);
+
 /// A stream that a dial gives.
 pub trait Io: AsyncRead + AsyncWrite + Send + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Send + Unpin + ?Sized> Io for T {}
@@ -158,12 +162,45 @@ pub trait Dial: Send + Sync {
         false
     }
 
-    /// Datagrams through this way. The default: the way carries no UDP.
+    /// False when the way knows that it carries no UDP (a proxy for TCP
+    /// alone). A group then gives a UDP flow to another member, and a router
+    /// refuses the flow at once. A wrapper gives the answer of the way in
+    /// it. The default true lets [`Dial::datagrams`] decide.
+    fn carries_udp(&self) -> bool {
+        true
+    }
+
+    /// Datagrams through this way. The classes of a failure are a contract:
+    /// a way that carries no UDP (also when it learns that only at the open,
+    /// and a wrapper or a group whose chosen way carries none) fails with
+    /// [`Class::Unsupported`]; a refusal of a policy is [`Class::Policy`];
+    /// each other class is a failure for now, and a later open can work. A
+    /// composite way keeps the class of the way that failed. The default:
+    /// the way carries no UDP ([`Class::Unsupported`]).
     fn datagrams<'a>(&'a self) -> BoxFuture<'a, Result<Arc<dyn Datagrams>, Failure>> {
         let label = self.label();
         Box::pin(
-            async move { Err(Failure::new(Stage::Connect, Class::Unavailable, format!("{label} carries no UDP"))) },
+            async move { Err(Failure::new(Stage::Connect, Class::Unsupported, format!("{label} carries no UDP"))) },
         )
+    }
+
+    /// Datagrams for one flow to `target`, and the addresses to send to, in
+    /// their order. A way that resolves a name (at its far end, or on this
+    /// host for its caller) resolves `target` here, so that the flow takes
+    /// the answer of the way that carries it. The classes of a failure are
+    /// those of [`Dial::datagrams`]. The default: an address opens
+    /// [`Dial::datagrams`]; the way resolves no name for UDP
+    /// ([`Class::Unsupported`]).
+    fn datagrams_to<'a>(&'a self, target: &'a Target) -> BoxFuture<'a, Result<UdpFlow, Failure>> {
+        Box::pin(async move {
+            match target {
+                Target::Addr(addr) => Ok((self.datagrams().await?, vec![*addr])),
+                Target::Name { host, .. } => {
+                    let text = format!("{} resolves no name for UDP ({host})", self.label());
+                    Err(Failure::new(Stage::Connect, Class::Unsupported, text))
+                }
+            }
+        })
     }
 }
 

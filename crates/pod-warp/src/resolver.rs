@@ -215,16 +215,41 @@ pub async fn udp_exchange(
     limit: Duration,
     resend: Duration,
 ) -> Result<Vec<u8>, String> {
+    udp_exchange_timed(net, server, query, limit, resend).await.map(|(answer, _)| answer)
+}
+
+/// [`udp_exchange`], and the time from the send of the question to the
+/// answer: only when the question went once, as then the answer is to that
+/// send. The clock starts when the send is done: the bind of the socket and
+/// a wait for room to send are not in the time. An answer counts when it is
+/// from `server`, holds a whole DNS header with the id of the question, and
+/// says that it is a response; any other datagram is passed over. A
+/// question shorter than a DNS header is refused.
+pub async fn udp_exchange_timed(
+    net: &dyn Dial,
+    server: SocketAddr,
+    query: &[u8],
+    limit: Duration,
+    resend: Duration,
+) -> Result<(Vec<u8>, Option<Duration>), String> {
+    if query.len() < DNS_HEADER || query.len() > usize::from(u16::MAX) {
+        return Err("not a DNS message".into());
+    }
     let socket = net.datagrams().await.map_err(|e| e.chain())?;
     let deadline = tokio::time::Instant::now() + limit;
     let mut buf = vec![0u8; 4096];
+    let mut sends = 0u32;
+    let mut first: Option<std::time::Instant> = None;
     loop {
         pod_core::datagrams::send_to(socket.as_ref(), query, server).await.map_err(|e| e.to_string())?;
+        sends += 1;
+        first.get_or_insert_with(std::time::Instant::now);
         let again = (tokio::time::Instant::now() + resend).min(deadline);
         loop {
             match tokio::time::timeout_at(again, pod_core::datagrams::recv_from(socket.as_ref(), &mut buf)).await {
-                Ok(Ok((n, from))) if from == server && n >= 2 && buf[..2] == query[..2] => {
-                    return Ok(buf[..n].to_vec());
+                Ok(Ok((n, from))) if from == server && answers(&buf[..n], query) => {
+                    let took = first.filter(|_| sends == 1).map(|at| at.elapsed());
+                    return Ok((buf[..n].to_vec(), took));
                 }
                 Ok(Ok(_)) => {}
                 Ok(Err(e)) => return Err(e.to_string()),
@@ -235,6 +260,12 @@ pub async fn udp_exchange(
             return Err(format!("no answer in {} ms", limit.as_millis()));
         }
     }
+}
+
+/// Whether `answer` is a DNS response to `query`: a whole header, the id of
+/// the question, and the bit of a response.
+fn answers(answer: &[u8], query: &[u8]) -> bool {
+    answer.len() >= DNS_HEADER && answer[..2] == query[..2] && answer[2] & 0x80 != 0
 }
 
 /// One DNS message over TLS to `addr` through `net`: an address, so no name

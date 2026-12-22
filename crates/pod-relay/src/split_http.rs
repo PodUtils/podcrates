@@ -49,6 +49,9 @@ pub struct OpenedStream {
     pub relay: Relay,
     pub transport: Transport,
     pub cleartext: bool,
+    /// The egress of the connection ([`crate::open::Opened::egress`]);
+    /// `None` on Split-HTTP, which does not say.
+    pub egress: Option<String>,
 }
 
 /// Parse a relay URL that may request Split-HTTP via `split+https://`,
@@ -159,7 +162,8 @@ async fn open_stream_with(
         Ok(opened) => {
             let io =
                 crate::stream::of_with_cap_refresh(opened.session, req.ctx, &opened.relay, req.trust, plain_loopback);
-            Ok(OpenedStream { io, relay: opened.relay, transport: Transport::WebSocket, cleartext: opened.cleartext })
+            let (relay, cleartext, egress) = (opened.relay, opened.cleartext, opened.egress);
+            Ok(OpenedStream { io, relay, transport: Transport::WebSocket, cleartext, egress })
         }
         Err(ws_err) => {
             let stripped = ws_err.attempts.iter().any(|t| is_ws_stripped(&t.error));
@@ -333,7 +337,7 @@ async fn open_split_for(
     };
     tokio::spawn(pump(theirs, cfg));
     let io: BoxedIo = Box::new(RelayStream { inner: ours, close, _drop_tx: Some(drop_tx) });
-    Ok(OpenedStream { io, relay: relay.clone(), transport: Transport::SplitHttp, cleartext: false })
+    Ok(OpenedStream { io, relay: relay.clone(), transport: Transport::SplitHttp, cleartext: false, egress: None })
 }
 
 async fn obtain_token(mint_ctx: &MintContext<'_>, plain_loopback: bool) -> Result<token::Token, OpenError> {

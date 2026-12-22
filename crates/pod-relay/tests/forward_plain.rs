@@ -254,3 +254,123 @@ async fn an_attempt_that_a_note_said_is_noted() {
     assert!(!failure.attempts[0].noted && notes.is_empty(), "{notes:?}");
     assert_eq!(failure.lines_unsaid(&shown), failure.lines(&shown));
 }
+
+/// The open names no egress on the plain wire of a stand-in (T-869): its
+/// connection does not take the dialer of the word of the caller, so no
+/// word proves its proxy: none with no word, none with a word for another
+/// port, none with a word for its own port. (The TLS wire: `rank_list`
+/// tests, `proven_egress`.)
+#[tokio::test]
+async fn the_open_names_no_egress_that_it_did_not_prove() {
+    pod_testkit::need_loopback!();
+    let echo = echo_server().await;
+    let url = format!("http://127.0.0.1:{}", stand_in(echo).await);
+    let relays = select_relays(Some(&url), None, &[]).unwrap();
+    let proxy: pod_relay::context::ProxyOf =
+        std::sync::Arc::new(|_: &str| pod_proxy::Proxy::parse("http://192.0.2.8:3128").ok());
+    let ctx = with_token(Some(GOOD)).with_proxy_of(proxy);
+    let opened = open(&ctx, &relays, echo).await.expect("a session");
+    assert_eq!(opened.egress, None, "no word that the proxy is fixed");
+    let opened = open(&ctx.clone().with_fixed_proxy(Some(443)), &relays, echo).await.expect("a session");
+    assert_eq!(opened.egress, None, "a relay on another port than the word");
+    let port = relays.hosts[0].port;
+    let fixed = ctx.clone().with_fixed_proxy(Some(port));
+    let opened = open(&fixed, &relays, echo).await.expect("a session");
+    assert_eq!(opened.egress, None, "the plain wire, also with a word for its port");
+    let again: pod_relay::context::ProxyOf =
+        std::sync::Arc::new(|_: &str| pod_proxy::Proxy::parse("http://192.0.2.8:3128").ok());
+    let opened = open(&fixed.with_proxy_of(again), &relays, echo).await.expect("a session");
+    assert_eq!(opened.egress, None, "a new selector ends the word");
+}
+
+/// A stand-in relay at `ip`, as [`stand_in`] serves, that notes the name of
+/// each connection that it takes in `log`. Its port.
+async fn logged_stand_in(ip: &str, port: u16, target: SocketAddr, log: Log) -> u16 {
+    let relay = TcpListener::bind(format!("{ip}:{port}")).await.unwrap();
+    let port = relay.local_addr().unwrap().port();
+    let expected = format!("/connect/{}/{}", target.ip(), target.port());
+    let name = format!("{ip}:{port}");
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = relay.accept().await {
+            log.lock().unwrap().push(name.clone());
+            tokio::spawn(serve(socket, expected.clone(), target));
+        }
+    });
+    port
+}
+
+type Log = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
+
+/// The connections of one open of the default list `hosts` (not named by
+/// the user) through one proxy of the caller, with its word for the port
+/// `fixed`, the data paths `paths` (by name, in ms, a minute old, confirmed)
+/// and the record of failures `records` in a new cache.
+async fn dials(
+    hosts: &[Relay],
+    echo: SocketAddr,
+    log: &Log,
+    (fixed, paths): (Option<u16>, &[(&str, f64)]),
+    records: pod_relay::failures::Records,
+) -> Vec<String> {
+    use pod_relay::rank_path::{PathSample, pair, record};
+    let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-relay-dials").unwrap();
+    let proxy: pod_relay::context::ProxyOf =
+        std::sync::Arc::new(|_: &str| pod_proxy::Proxy::parse("http://192.0.2.8:3128").ok());
+    let settings = Settings { token: Some(GOOD.into()), adaptive_order: true, ..Settings::default() };
+    let ctx =
+        support::context_in(vec![dir.clone()]).with_settings(settings).with_proxy_of(proxy).with_fixed_proxy(fixed);
+    let egress = pod_relay::rank::egress(Some(("192.0.2.8", 3128)));
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64 - 60_000;
+    let wait = pod_relay::rank_store::Wait::Up(pod_relay::rank_store::LOCK_WAIT);
+    pod_relay::rank_store::update(&ctx.cache, wait, |rank| {
+        for (i, (name, ms)) in paths.iter().enumerate() {
+            record(
+                &mut rank.paths,
+                &pair(name, &egress),
+                PathSample { at_ms: at, ms: *ms, id: i as u64 + 1, held: false },
+            );
+        }
+    })
+    .unwrap();
+    records.store(&ctx.cache);
+    log.lock().unwrap().clear();
+    let list = RelayList { hosts: hosts.to_vec(), explicit: false };
+    let opened = open(&ctx, &list, echo).await.expect("a session");
+    drop(opened);
+    let _ = std::fs::remove_dir_all(dir);
+    log.lock().unwrap().clone()
+}
+
+/// The relay that the open dials first on the plain wire of stand-ins
+/// (T-869): the plain wire reads no data path, with a word of the caller
+/// for the port of the relays or with none, so the first host of the list
+/// is dialed, once; a host that the list does not have is never dialed.
+/// The order by the data path on the TLS wire: `rank_list` tests
+/// (`run_order`).
+#[tokio::test]
+async fn the_first_dial_follows_the_data_path() {
+    pod_testkit::need_loopback!();
+    let echo = echo_server().await;
+    let log: Log = Default::default();
+    // One port on three addresses of the loopback: the word of the caller
+    // is for the port of each relay of the list.
+    let port = logged_stand_in("127.0.0.1", 0, echo, log.clone()).await;
+    let mut hosts = vec![Relay { host: "127.0.0.1".into(), port }];
+    for ip in ["127.0.0.2", "127.0.0.3"] {
+        logged_stand_in(ip, port, echo, log.clone()).await;
+        hosts.push(Relay { host: ip.into(), port });
+    }
+    let name: Vec<String> = hosts.iter().map(pod_relay::token::relay_name).collect();
+    let (a, b, c) = (name[0].as_str(), name[1].as_str(), name[2].as_str());
+    let clean = pod_relay::failures::Records::default;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    let w = Some(port);
+    let fast = [(a, 300.0), (b, 20.0), (c, 25.0)];
+    assert_eq!(dials(&hosts, echo, &log, (w, &fast), clean()).await, [a], "a word for the port of the relays");
+    assert_eq!(dials(&hosts, echo, &log, (None, &fast), clean()).await, [a], "no word");
+    let mut failed = clean();
+    failed.update(pod_relay::failures::WEBSOCKET, &[("127.0.0.1".into(), "refused".into())], None, now);
+    assert_eq!(dials(&hosts, echo, &log, (w, &fast), failed).await, [b], "the first host failed lately: the next");
+    let unlisted = [(a, 300.0), ("127.0.0.9:9", 1.0)];
+    assert_eq!(dials(&hosts, echo, &log, (w, &unlisted), clean()).await, [a], "a host that the list does not have");
+}

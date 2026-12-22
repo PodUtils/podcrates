@@ -95,13 +95,19 @@ pub struct NetSettings {
     /// with no data, and a dead session after
     /// [`crate::session::MAX_MISSED_PONGS`] intervals with no pong.
     pub keepalive: Duration,
+    /// The answers of the names that the session resolves
+    /// ([`crate::dns::DnsCache`]). None: a cache of the session alone.
+    /// Give one cache to the sessions of one view only: one device, the
+    /// same resolvers and the same rules (the lanes of a pool).
+    pub dns_cache: Option<Arc<crate::dns::DnsCache>>,
 }
 
 impl Default for NetSettings {
     /// [`MTU`], [`TCP_BUFFER`], no congestion controller, no burst limit,
     /// [`TCP_TIMEOUT`], [`TCP_KEEPALIVE`], [`TCP_LINGER`], no Nagle,
     /// counters of the session, the check of [`DataPathCheck::default`], no
-    /// relay, and the liveness check each [`super::KEEPALIVE`].
+    /// relay, the liveness check each [`super::KEEPALIVE`], and a DNS cache
+    /// of the session.
     fn default() -> NetSettings {
         NetSettings {
             mtu: MTU,
@@ -116,6 +122,7 @@ impl Default for NetSettings {
             check: Some(DataPathCheck::default()),
             renew: None,
             keepalive: super::KEEPALIVE,
+            dns_cache: None,
         }
     }
 }

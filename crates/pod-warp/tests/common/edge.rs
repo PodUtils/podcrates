@@ -16,7 +16,7 @@
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use base64::Engine as _;
@@ -55,6 +55,10 @@ pub struct Watch {
     pub dns_questions: AtomicUsize,
     /// The DNS questions on UDP to drop first, with no answer.
     pub dns_drop: AtomicUsize,
+    /// The wait of each answer on UDP, in ms; an answer with a wrong id.
+    pub dns_delay_ms: AtomicU64,
+    pub dns_wrong_id: AtomicBool,
+    pub dns_tcp_questions: AtomicUsize, // the DNS questions on TCP port 53
     /// The largest TCP window field of a packet of the client.
     pub window_max: AtomicUsize,
     /// The source and the destination of each UDP datagram of the client.
@@ -345,8 +349,10 @@ async fn far_end(ends: Ends, routes: Arc<(Vec<Route>, Vec<Route>)>, watch: Arc<W
         }));
     }
     let mut dns = stack.listen_any(53).await.unwrap();
+    let tcp_asked = watch.clone();
     tasks.push(tokio::spawn(async move {
         while let Ok(mut stream) = dns.accept().await {
+            let tcp_asked = tcp_asked.clone();
             tokio::spawn(async move {
                 let mut len = [0u8; 2];
                 if stream.read_exact(&mut len).await.is_err() {
@@ -356,6 +362,7 @@ async fn far_end(ends: Ends, routes: Arc<(Vec<Route>, Vec<Route>)>, watch: Arc<W
                 if stream.read_exact(&mut query).await.is_err() {
                     return;
                 }
+                tcp_asked.dns_tcp_questions.fetch_add(1, Ordering::SeqCst);
                 let answer = dns_answer(&query);
                 let mut framed = (answer.len() as u16).to_be_bytes().to_vec();
                 framed.extend_from_slice(&answer);
@@ -369,7 +376,13 @@ async fn far_end(ends: Ends, routes: Arc<(Vec<Route>, Vec<Route>)>, watch: Arc<W
         let mut buf = vec![0u8; 2048];
         while let Ok((n, from, to)) = udp_dns.recv_from_to(&mut buf).await {
             if !asked.drops_question() {
-                let _ = udp_dns.send_to_from(&dns_answer(&buf[..n]), from, to.ip()).await;
+                let delay = asked.dns_delay_ms.load(Ordering::SeqCst);
+                tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+                let mut answer = dns_answer(&buf[..n]);
+                if asked.dns_wrong_id.load(Ordering::SeqCst) && !answer.is_empty() {
+                    answer[0] ^= 0xff;
+                }
+                let _ = udp_dns.send_to_from(&answer, from, to.ip()).await;
             }
         }
     }));
@@ -441,32 +454,7 @@ async fn udp_route(mut inside: pod_netstack::UdpSocket, outside: SocketAddr) {
     }
 }
 
-/// The answer to a DNS question: [`NAME_IP`] for an A question, no address
-/// for another. A datagram that holds no question gets an empty answer, so
-/// that the far end does not stop.
-pub fn dns_answer(query: &[u8]) -> Vec<u8> {
-    question_answer(query).unwrap_or_default()
-}
-
-fn question_answer(query: &[u8]) -> Option<Vec<u8>> {
-    // The question ends after the name (labels to a zero byte) and the type
-    // and the class.
-    let mut end = 12;
-    while *query.get(end)? != 0 {
-        end += 1 + usize::from(query[end]);
-    }
-    let qtype = u16::from_be_bytes([*query.get(end + 1)?, *query.get(end + 2)?]);
-    let end = end + 5;
-    let a = qtype == 1;
-    let mut out = query[..2].to_vec();
-    out.extend_from_slice(&[0x81, 0x80, 0, 1, 0, u8::from(a), 0, 0, 0, 0]);
-    out.extend_from_slice(query.get(12..end)?);
-    if a {
-        out.extend_from_slice(&[0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4]);
-        out.extend_from_slice(&NAME_IP.octets());
-    }
-    Some(out)
-}
+pub use super::dns::dns_answer;
 
 /// An echo server on the loopback: the address of a route.
 pub async fn echo_server() -> SocketAddr {

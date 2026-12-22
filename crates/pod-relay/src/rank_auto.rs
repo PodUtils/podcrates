@@ -197,19 +197,20 @@ pub struct Run<'a> {
 }
 
 /// The rank after one background probe of `host`: the rank of the file for
-/// the run's egress (the samples of another file stay), with the host's
-/// figures in the entry of the run's target; a partial background entry that
-/// holds is the one that gains them, else the entry is new. The hosts are in
-/// order, and the entry is `partial` while `more` hosts of the plan wait.
+/// the run's egress (the samples and the data paths of another file stay),
+/// with the host's figures in the entry of the run's target; a partial
+/// background entry that holds is the one that gains them, else the entry
+/// is new. The hosts are in order, and the entry is `partial` while `more`
+/// hosts of the plan wait. A writer of the file calls it in
+/// [`crate::rank_store::update`].
 pub fn with_probe(kept: Option<Rank>, run: &Run, host: &str, probe: Probe, more: bool) -> Rank {
     let mut made = match kept {
         Some(k) if k.is_for(run.egress) => k,
-        old => Rank {
-            schema: rank::SCHEMA,
-            egress: run.egress.to_string(),
-            samples: old.map(|o| o.samples).unwrap_or_default(),
-            ..Rank::default()
-        },
+        old => {
+            let old = old.unwrap_or_default();
+            let (samples, paths) = (old.samples, old.paths);
+            Rank { schema: rank::SCHEMA, egress: run.egress.to_string(), samples, paths, ..Rank::default() }
+        }
     };
     let mut entry = match made.by_target.remove(run.target) {
         Some(e) if goes_on(&e, run.now_ms) => e,

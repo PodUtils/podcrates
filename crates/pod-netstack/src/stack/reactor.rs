@@ -158,6 +158,9 @@ pub(super) struct Core {
     /// The inbound queue of the device: the reactor reads the head of each
     /// packet before smoltcp takes it (`Core::admit_syn`).
     pub(super) inbound: PacketQueue,
+    /// Scratch buffers reused on each `service_conns` pass.
+    pub(super) conn_ids: Vec<u32>,
+    pub(super) reap_ids: Vec<u32>,
 }
 
 pub(super) fn new_tcp_socket(config: &StackConfig) -> tcp::Socket<'static> {
@@ -246,6 +249,8 @@ impl Core {
             gateway,
             owned: Vec::new(),
             inbound,
+            conn_ids: Vec::new(),
+            reap_ids: Vec::new(),
         }
     }
 

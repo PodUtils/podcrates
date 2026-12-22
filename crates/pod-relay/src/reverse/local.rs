@@ -41,8 +41,16 @@ impl Target {
         let port = port.parse::<u16>().ok().filter(|p| *p != 0).ok_or_else(bad)?;
         let host = match host.strip_prefix('[') {
             Some(v6) => v6.strip_suffix(']').ok_or_else(bad)?,
-            // An IPv6 address and a port, with no brackets, cannot be told apart.
-            None if host.contains(':') => return Err(format!("write the IPv6 address of {text:?} in brackets")),
+            // An IPv6 address and a port, with no brackets, cannot be told
+            // apart. Another host with a colon (`tcp:127.0.0.1:22`, a scheme
+            // with one slash less) is no IPv6 address (PodUtils/podnet#1003).
+            None if host.contains(':') => {
+                let ipv6 = |t: &str| t.parse::<std::net::Ipv6Addr>().is_ok();
+                if ipv6(host) || ipv6(rest) {
+                    return Err(format!("write the IPv6 address of {text:?} in brackets"));
+                }
+                return Err(format!("{text:?} is not a target: write host:port or unix:/path"));
+            }
             None => host,
         };
         pod_core::names::check_direct_target(host).map_err(|why| format!("{text:?}: {why}"))?;
@@ -148,6 +156,19 @@ mod tests {
         assert_eq!(Target::parse("unix:/run/x.sock"), Ok(Target::Unix(PathBuf::from("/run/x.sock"))));
         for bad in ["22", "host:", "host:x", "unix:", ":22", "host:0", "::1:22", "[::1:22", "a b:22", "a/b:22"] {
             assert!(Target::parse(bad).is_err(), "{bad}");
+        }
+        let v6 = |t: &str| Target::parse(t).unwrap_err().contains("in brackets");
+        for unbracketed in ["::1:22", "fe80::1:8080", "::ffff:192.0.2.1:22", "2001:db8::1"] {
+            assert!(v6(unbracketed), "{unbracketed}");
+        }
+        // PodUtils/podnet#1003: a scheme with a colon only is not IPv6.
+        assert_eq!(
+            Target::parse("tcp:127.0.0.1:22").unwrap_err(),
+            r#""tcp:127.0.0.1:22" is not a target: write host:port or unix:/path"#
+        );
+        for not_v6 in ["tcp:127.0.0.1:22", "tcp:host:22", "abc:def:22", "ffff:zz:22"] {
+            let err = Target::parse(not_v6).unwrap_err();
+            assert!(!err.contains("brackets") && err.contains("is not a target: write host:port"), "{not_v6}: {err}");
         }
         assert_eq!(tcp("::1", 8022).to_string(), "[::1]:8022");
         assert_eq!(Target::Unix(PathBuf::from("/run/x.sock")).to_string(), "unix:/run/x.sock");

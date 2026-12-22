@@ -20,6 +20,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
+use bytes::BytesMut;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadHalf, WriteHalf};
 
 use tokio::sync::Mutex;
@@ -28,7 +29,10 @@ use crate::client::Event;
 use crate::error::{SessionError, WsError};
 use crate::frame::{self, Frame};
 pub use crate::limits::{Limits, MAX_MESSAGE};
-use crate::wire::{next_event_from, write_frame_as};
+use crate::wire::{next_event_from_bytes, write_frame_as};
+
+/// The most bytes of one read of the socket.
+const READ_CHUNK: usize = 16 * 1024;
 
 // The constructors of the roads of the relay.
 mod roads;
@@ -96,7 +100,10 @@ struct Reader<S> {
     half: ReadHalf<S>,
     /// Bytes read off the socket and not yet decoded (the first may have
     /// arrived with the upgrade response).
-    pending: Vec<u8>,
+    pending: BytesMut,
+    /// The buffer of the reads of the socket: one for the session, made at
+    /// the first read, so that an idle session holds none.
+    read_buf: Vec<u8>,
     close_received: bool,
     /// A fragmented message being reassembled: its opcode and payload so far.
     partial: Option<(u8, Vec<u8>)>,
@@ -118,8 +125,16 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// forever); `write_timeout` bounds each write.
     pub fn new(stream: S, pending: Vec<u8>, idle: Option<Duration>, write_timeout: Duration) -> Self {
         let (read, write) = tokio::io::split(stream);
+        let buf = BytesMut::from(&pending[..]);
         RelaySession {
-            reader: Mutex::new(Reader { half: read, pending, close_received: false, partial: None, idle }),
+            reader: Mutex::new(Reader {
+                half: read,
+                pending: buf,
+                read_buf: Vec::new(),
+                close_received: false,
+                partial: None,
+                idle,
+            }),
             writer: Mutex::new(write),
             close_sent: AtomicBool::new(false),
             pongs: AtomicU64::new(0),
@@ -355,10 +370,9 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         let mut guard = self.reader.lock().await;
         // A plain `&mut` so the fields can be borrowed separately below.
         let reader = &mut *guard;
-        let mut chunk = vec![0u8; 16 * 1024];
         loop {
             let cap = self.receive_cap.load(Ordering::SeqCst);
-            let event = match next_event_from(&mut reader.pending, self.role.peer(), cap) {
+            let event = match next_event_from_bytes(&mut reader.pending, self.role.peer(), cap) {
                 Ok(event) => event,
                 Err(WsError::FrameTooLarge { len, cap }) => {
                     let why = format!("frame length {len} exceeds the forward cap of {cap}");
@@ -410,7 +424,10 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                     }
                 },
                 None => {
-                    let read = reader.half.read(&mut chunk);
+                    if reader.read_buf.is_empty() {
+                        reader.read_buf = vec![0u8; READ_CHUNK];
+                    }
+                    let read = reader.half.read(&mut reader.read_buf);
                     let n = match reader.idle {
                         Some(limit) => tokio::time::timeout(limit, read).await.map_err(|_| {
                             SessionError::Idle(format!("no data from {} for {}s", self.peer_name, limit.as_secs()))
@@ -424,7 +441,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                             self.peer_name
                         )));
                     }
-                    reader.pending.extend_from_slice(&chunk[..n]);
+                    reader.pending.extend_from_slice(&reader.read_buf[..n]);
                 }
             }
         }

@@ -15,6 +15,8 @@
 //!   [`netns::Wire`]). With the feature `syn-hold`, `syn_hold` holds each
 //!   SYN of the payload on the stack of `pod-netstack` until the consumer
 //!   dialed its upstream, then accepts it or answers a RST ([`packet`]).
+//! * [`icmp`] builds the echo reply and the unreachable error that a router
+//!   sends on the wire of its guest.
 //!
 //! The decisions (where a connect goes, the rules, the relays, the stack
 //! on the wire) are the consumer's. The crate reads no environment
@@ -28,6 +30,7 @@ pub mod abi;
 pub mod connect;
 mod failure;
 pub mod filter;
+pub mod icmp;
 pub mod level;
 pub mod listen;
 pub mod mem;

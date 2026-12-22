@@ -77,6 +77,13 @@ pub fn h2_builder() -> h2::client::Builder {
 /// the budget of the relay is spent.
 pub type Meter = Arc<dyn Fn(BoxedIo) -> (BoxedIo, Renew) + Send + Sync>;
 
+/// A value of the caller for the stream of a dial (podnet: the relay host
+/// and the egress of a relay stream), read once from the stream of the
+/// dial, before the meter: the session over that stream keeps it
+/// ([`crate::WarpNet::note`]). The stream itself, not the time of the
+/// dial, ties the value to its session.
+pub type Note = Arc<dyn Fn(&BoxedIo) -> Option<Arc<dyn std::any::Any + Send + Sync>> + Send + Sync>;
+
 /// How a session reaches the front door: the caller's dial and TLS
 /// provider, the meter of a relay, the TLS name, the `:authority`, the time
 /// limit, and HTTP/3 on the caller's UDP.
@@ -91,6 +98,8 @@ pub struct Way {
     pub h3: bool,
     /// The meter of a dial through a relay; None: no budget.
     pub meter: Option<Meter>,
+    /// The note of the stream of a dial ([`Note`]); None: no note.
+    pub note: Option<Note>,
     pub provider: Arc<CryptoProvider>,
     /// The TLS name in place of [`service::masque_sni`].
     pub sni: Option<String>,
@@ -108,6 +117,7 @@ impl Way {
             udp: None,
             h3: false,
             meter: None,
+            note: None,
             provider,
             sni: None,
             authority: service::connect_uri().into(),
@@ -134,6 +144,8 @@ pub struct MasqueSession {
     rx: MasqueRx,
     /// The budget of the relay that carries the session ([`Way::meter`]).
     budget: Option<Renew>,
+    /// The note of the stream that carries the session ([`Way::note`]).
+    note: Option<Arc<dyn std::any::Any + Send + Sync>>,
 }
 
 fn failure(class: Class, text: impl Into<String>) -> Failure {
@@ -213,7 +225,7 @@ impl MasqueSession {
     }
 
     fn of(tx: TxInner, rx: RxInner) -> MasqueSession {
-        MasqueSession { tx: MasqueTx::new(tx), rx: MasqueRx::new(rx), budget: None }
+        MasqueSession { tx: MasqueTx::new(tx), rx: MasqueRx::new(rx), budget: None, note: None }
     }
 
     /// True for a session over HTTP/3.
@@ -237,6 +249,7 @@ impl MasqueSession {
             let text = format!("TCP to the MASQUE front door {door} through {}", way.dial.label());
             Failure::caused(e.stage, e.class, text, e)
         })?;
+        let note = way.note.as_ref().and_then(|of| of(&tcp.io));
         // Through a relay, the session has a budget of bytes and time: the
         // caller replaces it before the relay ends it.
         let (io, budget) = match &way.meter {
@@ -294,6 +307,7 @@ impl MasqueSession {
         }
         let mut session = Self::from_h2(ping, send, response.into_body());
         session.budget = budget;
+        session.note = note;
         Ok(session)
     }
 
@@ -306,6 +320,12 @@ impl MasqueSession {
     /// spent. None for a way with no meter.
     pub fn relay_budget(&self) -> Option<Renew> {
         self.budget.clone()
+    }
+
+    /// The note of the stream of the dial that carries the session
+    /// ([`Way::note`]); None for a way with no note.
+    pub fn note(&self) -> Option<Arc<dyn std::any::Any + Send + Sync>> {
+        self.note.clone()
     }
 
     /// Split into a write half and a read half, so that two tasks pump the

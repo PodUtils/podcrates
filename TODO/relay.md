@@ -16960,10 +16960,10 @@ Confirmed:
   `Result<RelaySession, String>`; `opened.map_err(|e| e.to_string())`
   (`cleartext.rs:177`) drops the `pod_ws::ConnectError` that it had, and
   `mint_once` and `post` return `String` too.
-- `crates/pod-relay/src/open.rs:314` to `:322`: a comment says "its lines
+- `crates/pod-relay/src/open.rs:313` to `:321`: a comment says "its lines
   are notes, and the failure stays the TLS road's"; `Err(Failure { attempts })`
   holds the TLS attempts.
-- `crates/pod-relay/src/open.rs:162`: `Tried { host, error: OpenError,
+- `crates/pod-relay/src/open.rs:166`: `Tried { host, error: OpenError,
   noted }` has no field for the road. `OpenError::Connect { error:
   ConnectError, origin }` (`open.rs:45`) exists and has room for the
   cleartext error.
@@ -17184,7 +17184,7 @@ that machine with no change of `pod-enter` (T-3552); EXIT 1.
 
 After a session whose race another host won, the next `podssh ssh` says "trying HOST last: it failed 1 s ago (it said nothing while another host opened)", and `doctor` lists the host among the failed relays. The host passed `doctor`, `ping` and the rank in the same minutes.
 
-The cause is `crates/pod-relay/src/open.rs:281` (before this entry): each host of `raced.silent` was written to the record with the words `failures::SILENT`. `raced.silent` (`crates/pod-relay/src/failover.rs:245`) holds each host before the kept one that had neither opened nor failed when the race ended. The race cut it; it gave no error. The record then put it last for `WINDOW` (10 minutes).
+The cause is `crates/pod-relay/src/open.rs:279` (before this entry): each host of `raced.silent` was written to the record with the words `failures::SILENT`. `raced.silent` (`crates/pod-relay/src/failover.rs:245`) holds each host before the kept one that had neither opened nor failed when the race ended. The race cut it; it gave no error. The record then put it last for `WINDOW` (10 minutes).
 
 ## Premise
 
@@ -17674,3 +17674,127 @@ cargo test -p pod-quic --all-features --lib -- connect::tests::a_tls_with_ech_se
 ## Done
 
 2026-12-10, commit: `06150c38` (branch `w-echquic`). Measured: rustls 0.23.48 seals the hello of a QUIC client. The first hello of `rustls::quic::ClientConnection` over `ech::sealed_config` names the public name alone, keeps the transport parameters, and its sealed part opens with the list's key and names the host, on ring and on the pure provider (`crates/pod-tls/tests/ech_handshake.rs`, `a_quic_hello_is_sealed_with_the_list`). `pod_quic::connect::tls(provider, roots, alpn, ech: Option<EchMode>)` (`connect::tests::a_tls_with_ech_seals_the_quic_hello`). `pod-tls`: `ech::sealed_config`, `ech::mode_of`, `Cache::peek`, `Context::quic_hello` and `QuicHello`. Results: `cargo test -p pod-tls --all-features --test ech_handshake`: 4 passed; `cargo test -p pod-quic --all-features`: 37 passed, 0 failed.
+
+# T-4504: `pod-relay`: the order of the hosts follows the relay open only, not the data path of the session
+
+**Source:** PodUtils/podnet (T-869): the harness of the ToolKit path on two leases, 2026-12-21; review E16.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+`adaptive_order` compares the times of the relay opens (proxy, TLS, upgrade). Two hosts of one pool differ by only
+1.3 to 3 times in that time, while the data path of a WARP session through them differs by 8 to 14 times in round
+trip and 3 to 9 times in speed. Samples older than 2 h give no order, so a client that starts again goes to the
+preferred middleware of the pool, which is far for a client in DFW or LAX.
+
+## Premise
+
+- Read: `crates/pod-relay/src/rank_list.rs`, `crates/pod-relay/src/rank.rs`, `crates/pod-relay/src/failures.rs`.
+- The `state=preferred` of a middleware comes from the Worker; it is one verdict for each client.
+
+## Approach
+
+1. A sample of the data path for each host and proxy egress (the first validated in-tunnel UDP answer of a session),
+   in `paths` of `relay-rank.json` (schema 3; an older reader ignores the field). Names are digests.
+2. The open gives the egress only when it proved it (TLS wire, `Context::with_fixed_proxy`). The note of the stream
+   stays with its own session (`pod_warp::session::Note`). A sample counts after `confirm`; `withdraw` takes it back.
+3. A healthy host with a data path 3 times and 40 ms better goes first (24 h); a failed open still demotes a host.
+4. `rank_store` does each change under one lock. `rank::forget` returns `Result`. The data paths are Unix only.
+5. Built and tested, not committed. Open: the proof on two leases, the round trip with a `v0.94.0` consumer on one
+   cache, the writer of podssh (a COORD issue), the release.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib rank
+cargo test -p pod-warp --test first_answer
+```
+
+## Done
+
+2026-12-22, this commit; the `ci` run of the commit of the tag `v0.95.0`. Release `v0.95.0` (`docs/releases/v0.95.0.md`).
+
+- `Settings::adaptive_order` (off by default) puts a healthy host first. By the data path: its median is 3 times and
+  40 ms below the one of the first host, or it is under `PATH_MARGIN_MS` when the first host has no sample
+  (`rank_path::near_first`, `Adapted::Near`). Else by the opens: 1.5 times and 100 ms faster in the last 2 h. A
+  failed open still moves a host down.
+- `rank_path`: the time of the first answer through a session, in `paths` of `relay-rank.json` (schema 3, digests in
+  place of the names), 24 h. A sample is held until `Credited::confirm`; `Credited::withdraw` takes it back. Unix and
+  the TLS wire only.
+- `rank_store`: each change under one lock, with a read of the file again; the home is pinned before the rename and
+  the directory is synced after it; a file that does not decode is not replaced. `rank::forget` returns `Result`.
+- `Opened.egress` and `OpenedStream.egress` (an egress that the open proved), `Context::with_fixed_proxy`.
+- Tests: `the_data_path_beats_an_open_time_table`, `restart_uses_local_path_over_worker_preference`,
+  `a_near_host_goes_before_a_first_host_with_no_sample`, `restart_with_a_near_path_alone_dials_it_first`
+  (`crates/pod-relay/src/rank_path_order_tests.rs`); `rank_updates_survive_concurrent_processes`
+  (`crates/pod-relay/src/rank_store_tests.rs`); `crates/pod-relay/src/rank_store_fault_tests.rs`;
+  `the_first_dial_follows_the_data_path`, `the_open_names_no_egress_that_it_did_not_prove`
+  (`crates/pod-relay/tests/forward_plain.rs`); `crates/pod-warp/tests/first_answer.rs`.
+- Results on lease-1: `cargo test -p pod-relay --all-features --lib`: 355 passed, 1 ignored (the child writer that a
+  test of the processes starts); the fault tests of the store: 16 passed; `--test forward_plain`: 6 passed;
+  `cargo test -p pod-warp --test first_answer`: 2 passed; clippy and rustdoc with `-D warnings`: clean. These runs
+  come before `near_first` (review E48a: GO). the `ci` run of the commit of the tag `v0.95.0` runs its tests.
+- Leases (PodUtils/podnet@T-869): a restart 125 and 134 min after the last open (lease-3, lease-4) opened the near
+  host first, with the note "its data path is faster". `v0.94.0` (podnet `v0.4.0-beta.27`) and this version in turn
+  on one cache: each start passed; `v0.94.0` drops `paths` only. A sample confirmed with no reconnect, 67 s and 108 s
+  after the open.
+- Control: after the same restart on lease-4, podnet `v0.4.0-beta.27` (`v0.94.0`) dialed `mw-lax-1` first (first
+  packet 185 ms; one download at 1.26 MB/s). A copy of the cache with no `paths` did the same on both leases. Before
+  `near_first`, a router with near samples only opened its four sessions on `mw-lax-1`.
+- The change of the writer of podssh is in "Consumers must" of `docs/releases/v0.95.0.md`. It goes to podssh as a
+  COORD issue at the release.
+
+# T-4505: `pod-relay`: a withdrawal can report success after a concurrent replacement of the home directory
+
+**Source:** the reviews of T-4504 (2026-12-22).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`Credited::withdraw` compares the identity of the directory before it takes the lock, and records it after the
+write. A rename of the directory in one of these gaps can link the durable rewrite to the wrong directory, and the
+withdrawal reports success.
+
+## Premise
+
+- Read: `crates/pod-relay/src/rank_path.rs`, `crates/pod-relay/src/rank_store.rs`.
+- A failed session still does not count: its sample is not confirmed.
+
+## Approach
+
+1. Bind the receipt to the directory that the commit used, or give `false` when that identity is not certain.
+2. A test with a replacement in each gap.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib rank_store
+```
+
+## Done
+
+2026-12-22, this commit; the `ci` run of the commit of the tag `v0.95.0`. Release `v0.95.0`.
+
+- `rank_store::update_in` reads the identity (device, inode) of the lock file from the open lock, under the lock
+  (`Committed::lock_id`). `Credited` keeps the identity of its credit (`home_id`). A withdrawal is true when its
+  commit is durable and took the sample out, or when the sample was not in the file and the `lock_id` of the commit
+  is `home_id`. A file that a forget removed counts only through `rank_store::gone_in`, under the lock of the same
+  lock file. Just before the rename, the lock file at the name of the home must still have the identity of the lock
+  (`pinned`): else the change fails, and the file of the new directory stays.
+- The window between that check and the rename stays: std has no `renameat`.
+- Tests (`crates/pod-relay/src/rank_store_fault_tests.rs`): `a_gone_file_counts_only_in_its_own_directory` and
+  `a_withdrawal_is_reported_only_where_it_took_the_sample_out` (a new directory at the name of the home: false; the
+  original directory back: true), `a_home_replaced_before_the_rename_is_not_written` (a new home in the gap before
+  the rename), `a_home_that_moves_takes_no_withdrawal_or_confirm`.
+- Results on lease-1: `cargo test -p pod-relay --all-features --lib`: 355 passed, 1 ignored; the fault tests of the
+  store: 16 passed; clippy and rustdoc with `-D warnings`: clean.
+- Control: the tests read `Committed::lock_id` and the hook `faults::BEFORE_RENAME`, which the code before the fix
+  does not have, so they do not build on it. The record holds no run of the two gaps on that code.

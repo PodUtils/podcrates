@@ -146,6 +146,10 @@ pub struct Opened {
     pub relay: Relay,
     /// Whether the cleartext road carries it, as each hop reads (podssh T-326).
     pub cleartext: bool,
+    /// The egress of its connection (`rank_list::proven_egress`):
+    /// the TLS wire, a relay on [`Context::fixed_port`], the same egress
+    /// before the dial and after the upgrade; else `None`.
+    pub egress: Option<String>,
 }
 
 /// The road of an attempt: TLS first (QUIC, HTTP/2, HTTP/1.1), the cleartext
@@ -221,7 +225,8 @@ enum Wire {
 
 async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + Send)) -> Result<Opened, Failure> {
     let mut attempts: Vec<Tried> = Vec::new();
-    let ctx = req.ctx;
+    // The plain wire of a stand-in does not take the dialer of the word of the caller: no data path (T-869).
+    let ctx = &if wire == Wire::Tls { req.ctx.clone() } else { req.ctx.clone().with_fixed_proxy(None) };
     if ctx.settings.offline {
         return Err(Failure { attempts: vec![Tried::unnoted(req.relays.primary().host.clone(), OpenError::Offline)] });
     }
@@ -233,15 +238,8 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
     let mut records = Records::load(&ctx.cache);
     // The lists of the net's relay members, asked first (podssh T-617), join the list that the rank places (podssh T-607).
     let refreshed = crate::pool::members::refreshed(ctx, req.relays, req.trust).await;
-    let (listed, which) = crate::rank_list::placed_now(ctx, &refreshed, req.target);
-    if which == Some(crate::rank::Order::Other) {
-        notes(crate::rank::Order::Other.word());
-    }
-    let (order, moved) = failures::order(failures::WEBSOCKET, &listed, &records, crate::pool::now_ms());
-    for note in moved {
-        notes(&note);
-    }
-    let hosts: &Vec<Relay> = &order.iter().map(|&i| listed[i].clone()).collect();
+    let hosts: &Vec<Relay> = &crate::rank_list::run_order(ctx, req.relays, &refreshed, req.target, &records, notes);
+    let before: Vec<String> = hosts.iter().map(|r| crate::rank_list::egress_for(ctx, &r.host)).collect();
     let shared = Arc::new(Shared {
         ctx: ctx.clone(),
         path: req.path.to_string(),
@@ -283,7 +281,7 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
         // A host cut while another opened (`raced.silent`) did not fail: no record.
         let failed = failures::failed_hosts(hosts, &raced.failed);
         let opened_host = raced.kept.as_ref().map(|(i, _)| hosts[*i].host.as_str());
-        crate::rank_list::keep(ctx, &shared.samples);
+        crate::rank_list::keep_later(ctx, &shared.samples);
         if records.update(failures::WEBSOCKET, &failed, opened_host, crate::pool::now_ms()) {
             records.store(&ctx.cache);
         }
@@ -304,7 +302,8 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
         if let Some((i, session)) = raced.kept {
             // The address that carried it, for a run whose resolver fails.
             crate::addresses::carried(ctx, &hosts[i].host, session.peer());
-            return Ok(opened(ctx, session, hosts[i].clone(), &shared.primary, shared.explicit, false));
+            let (relay, egress) = (hosts[i].clone(), Some(before[i].clone()));
+            return Ok(opened(ctx, session, relay, &shared.primary, shared.explicit, false, egress));
         }
         if raced.stopped {
             break;
@@ -315,7 +314,7 @@ async fn open_on(req: &Request<'_>, wire: Wire, notes: &mut (dyn FnMut(&str) + S
     if wire == Wire::Tls {
         let (session, failed) = crate::cleartext::last(ctx, hosts, &attempts, &shared.path, notes).await;
         if let Some((relay, session)) = session {
-            return Ok(opened(ctx, session, relay, &shared.primary, shared.explicit, true));
+            return Ok(opened(ctx, session, relay, &shared.primary, shared.explicit, true, None));
         }
         attempts.extend(failed);
     }
@@ -332,12 +331,14 @@ fn opened(
     primary: &str,
     explicit: bool,
     cleartext: bool,
+    before: Option<String>,
 ) -> Opened {
     let limits = crate::pool::cached_limits(&ctx.cache, primary);
     ctx.set_in_use(limits);
     crate::relay::adopt(ctx, explicit, &relay);
     session.set_receive_cap(pod_ws::frame::receive_cap(ctx.in_use().max_frame_bytes));
-    Opened { session, relay, cleartext }
+    let egress = crate::rank_list::proven_egress(ctx, &relay, before);
+    Opened { session, relay, cleartext, egress }
 }
 
 /// What the attempts of one run share.

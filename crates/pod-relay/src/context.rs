@@ -34,6 +34,12 @@ pub struct Context {
     /// The proxy that the dialer takes for a host: a health check names
     /// it, and the QUIC road goes only where there is none.
     pub proxy_of: ProxyOf,
+    /// The word of the caller that its choice of proxy is read once for the
+    /// process, that the dial of [`Context::way`] takes it, and that
+    /// [`Context::proxy_of`] gives it for one port ([`Context::fixed_port`]),
+    /// with the selector and the dialer of that word. A new selector or a
+    /// new dialer, by a method or by the field, ends the word.
+    fixed: Option<(u16, ProxyOf, Arc<dyn pod_core::Dial>)>,
     /// The resolver under the dialer, where the caller has one of
     /// `pod-dns`: the addresses that carried a session go to its memory,
     /// and a health check names the source of an address.
@@ -81,6 +87,7 @@ impl Context {
         Context {
             way,
             proxy_of: Arc::new(|_| None),
+            fixed: None,
             resolver: None,
             cache,
             settings: Arc::new(Settings::default()),
@@ -105,7 +112,27 @@ impl Context {
     /// The same context with the proxy of each host as `proxy_of` gives it.
     pub fn with_proxy_of(mut self, proxy_of: ProxyOf) -> Context {
         self.proxy_of = proxy_of;
+        self.fixed = None;
         self
+    }
+
+    /// The same context with the word of the caller ([`Context::fixed_port`])
+    /// for the relays on `port`, for the selector and the dialer that it has
+    /// now; `None` ends the word.
+    pub fn with_fixed_proxy(mut self, port: Option<u16>) -> Context {
+        self.fixed = port.map(|port| (port, self.proxy_of.clone(), self.way.dial.clone()));
+        self
+    }
+
+    /// The port of the relays whose egress an open proves (T-869): the
+    /// caller reads its choice of proxy once for the process, its dial takes
+    /// it, and `proxy_of` gives it for this port. `None`: no word, or the
+    /// selector or the dialer of the word is not the one of the context now.
+    /// The data path of the relay hosts is kept and read for such relays
+    /// alone.
+    pub fn fixed_port(&self) -> Option<u16> {
+        let (port, proxy_of, dial) = self.fixed.as_ref()?;
+        (Arc::ptr_eq(proxy_of, &self.proxy_of) && Arc::ptr_eq(dial, &self.way.dial)).then_some(*port)
     }
 
     /// The same context with the resolver under the dialer.
@@ -117,6 +144,7 @@ impl Context {
     /// The same context with `way`, the state kept.
     pub fn with_way(mut self, way: Way) -> Context {
         self.way = way;
+        self.fixed = None;
         self
     }
 

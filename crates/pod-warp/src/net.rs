@@ -46,7 +46,6 @@ pub use settings::{
 use tracked::{Closed, TrackedStream, closed_text};
 
 use crate::session::{MasqueRx, MasqueSession, MasqueTx};
-use crate::warp::Warp;
 
 /// The interval of the liveness check of a session
 /// ([`NetSettings::keepalive`]). Over HTTP/2, a session with no data for
@@ -76,9 +75,15 @@ struct Inner {
     pumps: Vec<JoinHandle<()>>,
     next_port: AtomicU16,
     resolvers: Vec<IpAddr>,
+    dns_cache: Arc<crate::dns::DnsCache>,
     renew: Option<Renew>,
     /// The time of the answer of the check of the data path, after one.
     checked: OnceLock<Duration>,
+    /// The time of the first exchange of the check at the open, when it
+    /// alone measures the data path ([`WarpNet::first_answer`]).
+    first_answer: OnceLock<Duration>,
+    /// The note of the stream that carries the session ([`WarpNet::note`]).
+    note: OnceLock<Arc<dyn std::any::Any + Send + Sync>>,
 }
 
 impl Drop for Inner {
@@ -92,7 +97,7 @@ impl Drop for Inner {
 impl WarpNet {
     /// The stack over `session` with the addresses `v4` and `v6` of the
     /// device (one at least) and the settings `settings` (the check of the
-    /// data path is [`Warp::connect`]'s). It spawns its tasks: call it in a
+    /// data path is [`crate::Warp::connect`]'s). It spawns its tasks: call it in a
     /// runtime of tokio.
     pub fn start(
         session: MasqueSession,
@@ -109,14 +114,31 @@ impl WarpNet {
         );
         let stack = NetStack::over_link(config);
         let closed = Closed::new(stack.resetter());
-        let budget = session.relay_budget();
+        let (budget, note) = (session.relay_budget(), session.note());
         let (tx, rx) = session.split();
         let pumps = pumps(tx, rx, &stack, &closed, report, NetSettings::ours(v4, v6), settings.keepalive);
         let resolvers = crate::dns::RESOLVERS.to_vec();
+        let dns_cache = settings.dns_cache.clone().unwrap_or_else(|| Arc::new(crate::dns::DnsCache::new()));
         let next_port = AtomicU16::new(49152);
         let renew = budget.or_else(|| settings.renew.clone());
-        let checked = OnceLock::new();
-        let inner = Inner { stack, v4, v6, closed, pumps, next_port, resolvers, renew, checked };
+        let (checked, first_answer, kept) = (OnceLock::new(), OnceLock::new(), OnceLock::new());
+        if let Some(note) = note {
+            let _ = kept.set(note);
+        }
+        let inner = Inner {
+            stack,
+            v4,
+            v6,
+            closed,
+            pumps,
+            next_port,
+            resolvers,
+            dns_cache,
+            renew,
+            checked,
+            first_answer,
+            note: kept,
+        };
         Ok(WarpNet { inner: Arc::new(inner) })
     }
 
@@ -193,6 +215,26 @@ impl WarpNet {
 
     pub(crate) fn note_checked(&self, took: Duration) {
         let _ = self.inner.checked.set(took);
+    }
+
+    /// The time from the send of the question of the check at the open
+    /// ([`crate::Warp::connect`]) to its answer: only for the first server, on
+    /// UDP, when the question went once ([`crate::resolver::udp_exchange_timed`]).
+    /// `None` with no check, a resend, a second server, TLS or a carried
+    /// session. A later check changes nothing.
+    pub fn first_answer(&self) -> Option<Duration> {
+        self.inner.first_answer.get().copied()
+    }
+
+    pub(crate) fn note_first_answer(&self, took: Duration) {
+        let _ = self.inner.first_answer.set(took);
+    }
+
+    /// The note of the stream of the dial that carries the session
+    /// ([`crate::session::Way::note`]): set when the session starts, so it is
+    /// of this session alone. None for a way with no note.
+    pub fn note(&self) -> Option<&Arc<dyn std::any::Any + Send + Sync>> {
+        self.inner.note.get()
     }
 
     /// The resolvers that a name asks inside the tunnel ([`crate::dns`]).
@@ -286,7 +328,8 @@ impl Dial for WarpNet {
                 Target::Addr(addr) => vec![*addr],
                 Target::Name { host, port } => {
                     let limit = deadline.saturating_duration_since(tokio::time::Instant::now()).min(DNS_TIMEOUT);
-                    let ips = crate::dns::lookup(self, &self.inner.resolvers, host, limit).await?;
+                    let cache = Some(&*self.inner.dns_cache);
+                    let ips = crate::dns::lookup_cached(self, &self.inner.resolvers, host, limit, cache).await?;
                     ips.into_iter().map(|ip| SocketAddr::new(ip, *port)).collect()
                 }
             };
@@ -325,6 +368,30 @@ impl Dial for WarpNet {
             Ok(Arc::new(WarpDatagrams::new(inner, self.families())) as Arc<dyn Datagrams>)
         })
     }
+
+    /// A flow to a name: the resolver inside the tunnel, with its cache,
+    /// gives the addresses (each of a family of the device), as for a dial.
+    fn datagrams_to<'a>(
+        &'a self,
+        target: &'a Target,
+    ) -> BoxFuture<'a, Result<(Arc<dyn Datagrams>, Vec<SocketAddr>), Failure>> {
+        Box::pin(async move {
+            let addrs: Vec<SocketAddr> = match target {
+                Target::Addr(addr) => vec![*addr],
+                Target::Name { host, port } => {
+                    let cache = Some(&*self.inner.dns_cache);
+                    let ips = crate::dns::lookup_cached(self, &self.inner.resolvers, host, DNS_TIMEOUT, cache).await?;
+                    let addrs = ips.into_iter().map(|ip| SocketAddr::new(ip, *port));
+                    addrs.filter(|a| self.family_failure(a.ip()).is_none()).collect()
+                }
+            };
+            if addrs.is_empty() {
+                let text = format!("{} has no address of a family of the WARP device", target.host());
+                return Err(Failure::new(Stage::Dns, Class::Unavailable, text));
+            }
+            Ok((self.datagrams().await?, addrs))
+        })
+    }
 }
 
 /// The tasks of a session: the liveness check, the send loop, the receive
@@ -360,9 +427,13 @@ fn pumps(
     let outbound = stack.link_out();
     let send_closed = closed.clone();
     tasks.push(tokio::spawn(async move {
+        // One vector for each batch of the session, not one for each.
+        let mut batch: Vec<Vec<u8>> = Vec::new();
         let why = loop {
-            let mut batch = vec![outbound.recv().await];
-            let mut bytes = batch[0].len();
+            batch.clear();
+            let first = outbound.recv().await;
+            let mut bytes = first.len();
+            batch.push(first);
             while bytes < BATCH_BYTES {
                 let Some(next) = outbound.pop() else { break };
                 bytes += next.len();
@@ -406,46 +477,5 @@ fn note_assigned(report: &Report, assigned: &[(IpAddr, u8)], ours: &[IpAddr]) {
     } else {
         let text = format!("the front door assigned {} and the stack has {ours:?}", shown.join(" "));
         report.event(Event::warn("warp.address", text));
-    }
-}
-
-impl Warp {
-    /// Open a session ([`Warp::open_session`]), start the stack over it, and
-    /// check that a packet crosses it ([`NetSettings::check`],
-    /// PodUtils/podnet issue 120). A session that carries no packet is a
-    /// failure, and its door goes last for the next session
-    /// ([`Warp::mark_door_bad`], issue 133).
-    ///
-    /// With [`crate::Settings::carry`], the stack of the carried device
-    /// inside this one ([`crate::CARRY_MTU`]).
-    pub async fn connect(&self) -> Result<WarpNet, Failure> {
-        let outer = self.connect_outer().await?;
-        match &self.settings.carry {
-            None => Ok(outer),
-            Some(peer) => self.connect_carried(outer, peer).await,
-        }
-    }
-
-    async fn connect_outer(&self) -> Result<WarpNet, Failure> {
-        let session = self.open_session().await?;
-        let settings = &self.settings;
-        let (v4, v6) = self.session_addresses();
-        let net = WarpNet::start(session, v4, v6, &settings.net, settings.report.clone())?;
-        let Some(check) = &settings.net.check else {
-            tracing::debug!("no check of the data path");
-            return Ok(net);
-        };
-        match net.check_data_path(check).await {
-            Ok(took) => {
-                tracing::info!(ms = took.as_millis() as u64, "a packet crossed the MASQUE session");
-                settings.report.decision("warp.check", "answered");
-                Ok(net)
-            }
-            Err(failure) => {
-                self.mark_door_bad();
-                settings.report.decision("warp.check", "silent");
-                Err(failure)
-            }
-        }
     }
 }

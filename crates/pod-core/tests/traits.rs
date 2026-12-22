@@ -101,8 +101,17 @@ async fn dial_addrs_with_no_address_fails_at_the_dns_stage() {
 #[tokio::test]
 async fn a_dialer_with_no_udp_says_so() {
     let e = Loopback.datagrams().await.unwrap_err();
-    assert_eq!(e.text(), "loopback carries no UDP");
+    assert_eq!((e.class, e.text()), (Class::Unsupported, "loopback carries no UDP"));
     assert!(!Loopback.names_inside());
+    // The default lets `datagrams` decide: a group still tries the way.
+    assert!(Loopback.carries_udp());
+    // The default of a flow to a target: an address opens `datagrams`; a
+    // name is not resolved for UDP.
+    let addr = Target::Addr("192.0.2.1:443".parse().unwrap());
+    let e = Loopback.datagrams_to(&addr).await.err().map(|e| e.class);
+    assert_eq!(e, Some(Class::Unsupported));
+    let e = Loopback.datagrams_to(&Target::new("example.test", 443)).await.err().unwrap();
+    assert_eq!((e.class, e.text()), (Class::Unsupported, "loopback resolves no name for UDP (example.test)"));
 }
 
 #[tokio::test]

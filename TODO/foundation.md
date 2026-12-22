@@ -5897,3 +5897,90 @@ cargo todo check
 
 2026-12-09, commits `T-3994: pod-todo diff anchors a large middle on unique lines` and `T-3994: format diff.rs` of branch w-remap. `line_map` splits a middle above `MAX_CELLS` at the lines that are unique in both pieces (the longest increasing subsequence of their positions) and aligns each piece with the table; a piece with no anchor stays changed. Tests `a_large_middle_is_aligned_between_far_changes` (9000 lines with changes at 584, 3573 and 8386) and `repeated_lines_between_anchors_are_aligned` in `crates/pod-todo/src/diff.rs`. `cargo test -p pod-todo`: passed. On the real pair of the CLI document of podssh (9217 and 9232 lines), old 7917 maps to new 7932 and 13 lines map to none.
 
+# T-4506: `pod-core`: a `Dial` says when it carries no UDP
+
+**Source:** PodUtils/podnet (PodUtils/podnet@T-869, PodUtils/podnet@T-871): the work of `v0.4.0-beta.28` (2026-12-22).
+**Category:** feature
+**Milestone:** M0
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A group or a router cannot know that a way carries no UDP until an open fails, and the failure has the same class
+as a failure for now.
+
+## Premise
+
+- Read: `crates/pod-core/src/dial.rs`; the groups and the guest wire of podnet.
+
+## Approach
+
+1. `Dial::carries_udp`, default `true`; a wrapper gives the answer of its way.
+2. The default `datagrams` fails with `Class::Unsupported`. `Policy` is a refusal; each other class is for now.
+3. Built and tested, not committed. Open: the release. Keep this contract: podnet depends on it.
+
+## Prove
+
+```sh
+cargo test -p pod-core --features async --test traits
+```
+
+## Done
+
+2026-12-22, this commit; the `ci` run of the commit of the tag `v0.95.0`. Release `v0.95.0`.
+
+- `Dial::carries_udp` (default `true`); a wrapper passes on the answer of its way. The default `Dial::datagrams`
+  fails with `Class::Unsupported` (was `Class::Unavailable`); `Policy` is a refusal; each other class is a failure
+  for now. `Dial::datagrams_to(target)` and `UdpFlow` give the datagrams of one flow and the addresses to send to,
+  in order: the default opens `datagrams` for an address and fails a name with `Unsupported`.
+  `crates/pod-core/README.md`.
+- Test: `a_dialer_with_no_udp_says_so` (`crates/pod-core/tests/traits.rs`).
+- Results on lease-2: `cargo test -p pod-core --features async --test traits`: 4 passed; the lib tests of
+  `pod-core`: 190 passed; clippy with `-D warnings` of `pod-core` and `pod-warp`, and their docs with
+  `RUSTDOCFLAGS='-D warnings'`: clean.
+- Consumers: the groups and the guest wire of podnet (PodUtils/podnet@T-871, PodUtils/podnet@T-887).
+
+# T-4507: `pod-hold`: builders of ICMP unreachable and echo reply
+
+**Source:** PodUtils/podnet (PodUtils/podnet@T-869, PodUtils/podnet@T-871): the work of `v0.4.0-beta.28` (2026-12-22).
+**Category:** feature
+**Milestone:** M0
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A router that refuses a UDP flow, or that answers a ping, needs ICMP packets. Each consumer must not write its own.
+
+## Premise
+
+- Read: `crates/pod-hold/src/packet.rs`; the guest wire of podnet.
+
+## Approach
+
+1. `pod_hold::icmp`: `unreachable` (code 3 or 13, with the exact quote) and `echo_reply`, pure functions.
+2. Built and tested, not committed. Open: the release; the checksum of an all-zero echo reply (PodUtils/podnet@T-885).
+
+## Prove
+
+```sh
+cargo test -p pod-hold icmp
+```
+
+## Done
+
+2026-12-22, this commit; the `ci` run of the commit of the tag `v0.95.0`. Release `v0.95.0`.
+
+- `pod_hold::icmp`, pure functions: `unreachable` and `unreachable_of_quote` (`PORT_UNREACHABLE`,
+  `ADMIN_PROHIBITED`; the IPv4 header of the packet and 8 bytes), `quote`, `is_echo_request` and `echo_reply`. No
+  error for a packet that gets none (not IPv4, a wrong header checksum, a fragment, an ICMP packet, a source or a
+  destination that is not unicast). `crates/pod-hold/README.md`.
+- Tests (`crates/pod-hold/src/icmp/tests.rs`): `an_error_quotes_the_header_and_eight_bytes`,
+  `no_error_for_a_packet_that_gets_none`, `an_echo_reply_keeps_its_identifier_sequence_and_data`,
+  `no_echo_reply_for_another_packet`.
+- Results: `cargo test -p pod-hold icmp`: 5 passed (lease-2); clippy with `-D warnings` of `pod-core` and `pod-hold`:
+  clean. The tests of each changed crate on lease-1: 121 test binaries and the harness of `pod-hold` pass.
+- The checksum of an all-zero echo reply (0 in place of `0xffff`) is the work of PodUtils/podnet@T-885.

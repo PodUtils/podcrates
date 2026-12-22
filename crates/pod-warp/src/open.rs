@@ -57,7 +57,8 @@ impl Warp {
             self.note_leg(Leg::Direct);
             return Ok(session);
         };
-        let through_way = Way { dial: relay.dial.clone(), meter: relay.meter.clone(), ..settings.way.clone() };
+        let (dial, meter, note) = (relay.dial.clone(), relay.meter.clone(), relay.note.clone());
+        let through_way = Way { dial, meter, note, ..settings.way.clone() };
         if self.direct_stopped() {
             let session = self.open_on(&through_way, Routes::default()).await?;
             tracing::info!(relay = %relay.name, "MASQUE goes through the relay (direct path skipped after middlebox)");

@@ -96,9 +96,15 @@ impl Role {
 /// [`Role::Server`], because a masked server frame is a protocol violation and
 /// producing one is worse than ignoring a key a caller happened to pass.
 pub fn encode(frame: &Frame, role: Role, masking_key: [u8; 4]) -> Vec<u8> {
-    let len = frame.payload.len();
+    encode_slice(frame.fin, frame.opcode, &frame.payload, role, masking_key)
+}
+
+/// [`encode`] directly from a borrowed payload slice (avoids copying the
+/// payload into a temporary [`Frame`]).
+pub fn encode_slice(fin: bool, opcode: u8, payload: &[u8], role: Role, masking_key: [u8; 4]) -> Vec<u8> {
+    let len = payload.len();
     let mut out = Vec::with_capacity(len + 14);
-    out.push((if frame.fin { 0x80 } else { 0x00 }) | (frame.opcode & 0x0f));
+    out.push((if fin { 0x80 } else { 0x00 }) | (opcode & 0x0f));
 
     let mask_bit = match role {
         // The mask bit is set unconditionally on the client path. RFC 6455
@@ -120,16 +126,16 @@ pub fn encode(frame: &Frame, role: Role, masking_key: [u8; 4]) -> Vec<u8> {
 
     match role {
         Role::Server => {
-            out.extend_from_slice(&frame.payload);
+            out.extend_from_slice(payload);
         }
         Role::Client => {
             out.extend_from_slice(&masking_key);
-            for (i, byte) in frame.payload.iter().enumerate() {
-                // **`i % 4`, and the key is applied to the payload only.**
-                // Applying it to the header is the other common mistake, and
-                // the server tolerates that while every proxy does not.
-                out.push(byte ^ masking_key[i % 4]);
-            }
+            let start = out.len();
+            out.extend_from_slice(payload);
+            // **`i % 4`, and the key is applied to the payload only.**
+            // Applying it to the header is the other common mistake, and
+            // the server tolerates that while every proxy does not.
+            apply_mask(&mut out[start..], masking_key);
         }
     }
     out
@@ -267,9 +273,7 @@ pub fn decode_capped(input: &[u8], role: Role, cap: usize) -> Result<Option<(Fra
     }
     let mut payload = input[cursor..cursor + payload_len].to_vec();
     if let Some(key) = masking_key {
-        for (i, byte) in payload.iter_mut().enumerate() {
-            *byte ^= key[i % 4];
-        }
+        apply_mask(&mut payload, key);
     }
     Ok(Some((Frame { fin, opcode, payload }, cursor + payload_len)))
 }
@@ -279,14 +283,39 @@ pub fn decode_capped(input: &[u8], role: Role, cap: usize) -> Result<Option<(Fra
 /// own inverse the relay would receive different bytes than the client sent, and
 /// nothing in a unit test would notice.
 pub fn apply_mask(data: &mut [u8], key: [u8; 4]) {
-    for (i, byte) in data.iter_mut().enumerate() {
-        *byte ^= key[i % 4];
+    // Four bytes at a time: the compiler makes it a vector loop.
+    let (words, rest) = data.as_chunks_mut::<4>();
+    for word in words {
+        for (byte, key) in word.iter_mut().zip(key) {
+            *byte ^= key;
+        }
+    }
+    for (byte, key) in rest.iter_mut().zip(key) {
+        *byte ^= key;
     }
 }
 
 #[cfg(test)]
 mod cap_tests {
     use super::*;
+
+    /// The mask of four bytes at a time is the mask of RFC 6455, section
+    /// 5.3, for each length of the tail; a client frame decodes to its
+    /// payload.
+    #[test]
+    fn the_mask_is_the_byte_mask_of_the_rfc() {
+        let key = [0x37, 0xfa, 0x21, 0x3d];
+        for len in 0..12 {
+            let payload: Vec<u8> = (0..len as u8).map(|i| i.wrapping_mul(97)).collect();
+            let mut masked = payload.clone();
+            apply_mask(&mut masked, key);
+            let byte_mask: Vec<u8> = payload.iter().enumerate().map(|(i, b)| b ^ key[i % 4]).collect();
+            assert_eq!(masked, byte_mask, "length {len}");
+            let frame = encode_slice(true, OPCODE_BINARY, &payload, Role::Client, key);
+            let (decoded, used) = decode_capped(&frame, Role::Client, 1 << 20).unwrap().unwrap();
+            assert_eq!((decoded.payload, used), (payload, frame.len()), "length {len}");
+        }
+    }
 
     /// A server's frame header, unmasked, for a binary payload of `len`
     /// bytes in the 64-bit form.

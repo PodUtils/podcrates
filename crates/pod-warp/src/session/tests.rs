@@ -215,3 +215,195 @@ async fn a_full_window_makes_the_sender_wait() {
     assert!(full * 1203 <= 16 * 1024 + SEND_RESERVE + 1203, "sent {full}");
     server.abort();
 }
+
+/// An h2 server of the test that answers one CONNECT with a stream window
+/// of `window` bytes, sends the body to `body_tx`, and keeps the connection.
+async fn door_with_window(
+    server_io: tokio::io::DuplexStream,
+    window: u32,
+    body_tx: tokio::sync::oneshot::Sender<h2::RecvStream>,
+) {
+    let mut conn = h2::server::Builder::new()
+        .initial_window_size(window)
+        .initial_connection_window_size(1 << 20)
+        .handshake::<_, Bytes>(server_io)
+        .await
+        .unwrap();
+    let (request, mut respond) = conn.accept().await.unwrap().unwrap();
+    let response = http::Response::builder().status(200).body(()).unwrap();
+    let send = respond.send_response(response, false).unwrap();
+    let _ = body_tx.send(request.into_body());
+    let _keep = send;
+    while conn.accept().await.is_some() {}
+}
+
+/// A sender over an h2 server of the test with a stream window of `window`.
+async fn tx_with_window(window: u32) -> (MasqueTx, h2::RecvStream) {
+    let (client_io, server_io) = tokio::io::duplex(1 << 20);
+    let (body_tx, body_rx) = tokio::sync::oneshot::channel();
+    tokio::spawn(door_with_window(server_io, window, body_tx));
+    let (client, connection) = h2::client::handshake(client_io).await.unwrap();
+    tokio::spawn(connection);
+    let (tx, _rx) = connect_on(client).await.split();
+    (tx, body_rx.await.unwrap())
+}
+
+fn test_packet(n: u8, len: usize) -> Vec<u8> {
+    (0..len).map(|i| n.wrapping_mul(31).wrapping_add(i as u8)).collect()
+}
+
+/// A batch larger than the credit of the peer goes out in parts. The peer
+/// gets a part of the first capsule, and then the caller drops the send.
+/// No byte is lost: the next send sends the rest first, and the wire holds
+/// each capsule once, in order, with its bytes. Before, a dropped send lost
+/// the rest of a capsule, and the next capsule header went into the value
+/// of the last one.
+#[tokio::test]
+async fn a_dropped_send_keeps_the_capsules_whole() {
+    let (mut tx, mut body) = tx_with_window(1000).await;
+    let first: Vec<Vec<u8>> = (1..=3).map(|n| test_packet(n, 1200)).collect();
+    // The peer has a part of the first capsule (1000 of its 1204 bytes);
+    // then the caller drops the send while it waits for credit.
+    let prefix = {
+        let send = tx.send_packets(&first);
+        tokio::pin!(send);
+        let got = async {
+            tokio::select! {
+                got = body.data() => got.unwrap().unwrap(),
+                sent = &mut send => panic!("the send ended with no credit: {sent:?}"),
+            }
+        };
+        let prefix = tokio::time::timeout(Duration::from_secs(10), got).await.expect("a part of the batch went out");
+        let _ = tokio::time::timeout(Duration::from_millis(50), &mut send).await;
+        prefix
+    };
+    assert!(!prefix.is_empty() && prefix.len() < 1204, "{}", prefix.len());
+    assert!(tx.pending_bytes() > 0);
+    let mut wire = prefix.to_vec();
+    let _ = body.flow_control().release_capacity(wire.len());
+    let reader = tokio::spawn(async move {
+        while let Some(data) = body.data().await {
+            let data = data.unwrap();
+            let _ = body.flow_control().release_capacity(data.len());
+            wire.extend_from_slice(&data);
+        }
+        wire
+    });
+    let second: Vec<Vec<u8>> = vec![test_packet(4, 60), test_packet(5, 1280)];
+    tokio::time::timeout(Duration::from_secs(10), tx.send_packets(&second)).await.unwrap().unwrap();
+    assert_eq!(tx.pending_bytes(), 0);
+    tx.close().unwrap();
+    let wire = tokio::time::timeout(Duration::from_secs(10), reader).await.unwrap().unwrap();
+    let mut want = BytesMut::new();
+    for packet in first.iter().chain(&second) {
+        capsule::put_capsule(&mut want, capsule::CAPSULE_DATA, packet);
+    }
+    assert!(wire == want[..], "the wire holds each capsule once, in order");
+}
+
+/// A close while a part of a batch did not go out resets the stream: the
+/// peer does not take a clean end of the body inside a capsule.
+#[tokio::test]
+async fn a_close_with_a_part_of_a_capsule_out_resets_the_stream() {
+    let (mut tx, mut body) = tx_with_window(1000).await;
+    let packet = test_packet(1, 1200);
+    {
+        let send = tx.send_packet(&packet);
+        tokio::pin!(send);
+        tokio::select! {
+            got = body.data() => assert!(!got.unwrap().unwrap().is_empty()),
+            sent = &mut send => panic!("the send ended with no credit: {sent:?}"),
+        }
+    }
+    assert!(tx.pending_bytes() > 0);
+    tx.close().unwrap();
+    let end = tokio::time::timeout(Duration::from_secs(10), body.data()).await.unwrap();
+    let reason = end.expect("a reset, not a clean end").unwrap_err().reason();
+    assert_eq!(reason, Some(h2::Reason::CANCEL));
+    assert!(tx.send_packet(&packet).await.is_err(), "a closed session sends nothing");
+}
+
+/// With no credit, the stall limit counts from the first wait: a caller
+/// that drops a send and sends again does not start the time again, and
+/// the new batches do not pile up behind the rest of the first one.
+#[tokio::test(start_paused = true)]
+async fn the_stall_limit_holds_across_dropped_sends() {
+    let (mut tx, _body) = tx_with_window(100).await;
+    let start = tokio::time::Instant::now();
+    for n in 0..5u8 {
+        let batch = [test_packet(n, 1200)];
+        let send = tx.send_packets(&batch);
+        assert!(tokio::time::timeout(Duration::from_secs(5), send).await.is_err());
+        assert!(tx.pending_bytes() <= 1204, "one batch at most: {}", tx.pending_bytes());
+    }
+    let failure = tx.send_packet(&test_packet(9, 60)).await.unwrap_err();
+    assert_eq!(failure.class, Class::Timeout, "{}", failure.chain());
+    let took = start.elapsed();
+    assert!(took >= SEND_STALL && took < SEND_STALL + Duration::from_secs(1), "{took:?}");
+    assert_eq!(tx.pending_bytes(), 0, "a failed session keeps no bytes");
+}
+
+/// A reset of the peer ends the session: a send fails, and each later one
+/// too.
+#[tokio::test]
+async fn a_reset_of_the_peer_ends_the_session() {
+    let (client_io, server_io) = tokio::io::duplex(1 << 20);
+    tokio::spawn(async move {
+        let mut conn = h2::server::Builder::new().handshake::<_, Bytes>(server_io).await.unwrap();
+        let (request, mut respond) = conn.accept().await.unwrap().unwrap();
+        let response = http::Response::builder().status(200).body(()).unwrap();
+        let mut send = respond.send_response(response, false).unwrap();
+        tokio::spawn(async move { while conn.accept().await.is_some() {} });
+        // The reset comes after the first packet of the client.
+        let _ = request.into_body().data().await;
+        send.send_reset(h2::Reason::REFUSED_STREAM);
+        std::future::pending::<()>().await;
+    });
+    let (client, connection) = h2::client::handshake(client_io).await.unwrap();
+    tokio::spawn(connection);
+    let (mut tx, _rx) = connect_on(client).await.split();
+    let limit = tokio::time::Instant::now() + Duration::from_secs(10);
+    while tx.send_packet(&[0x45; 1200]).await.is_ok() {
+        assert!(tokio::time::Instant::now() < limit, "the reset never reached the sender");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(tx.send_packet(&[0x45; 60]).await.is_err(), "a failed session sends nothing");
+}
+
+/// Credit that comes before the stall limit is progress: the next wait has
+/// the full limit again.
+#[tokio::test(start_paused = true)]
+async fn credit_before_the_stall_limit_starts_the_time_again() {
+    let (mut tx, mut body) = tx_with_window(1000).await;
+    let batch = [test_packet(1, 1200), test_packet(2, 1200)];
+    let start = tokio::time::Instant::now();
+    {
+        let send = tx.send_packets(&batch);
+        tokio::pin!(send);
+        assert!(tokio::time::timeout(SEND_STALL - Duration::from_secs(1), &mut send).await.is_err());
+        let _ = body.data().await;
+        let _ = body.flow_control().release_capacity(1000);
+        // The credit moves 1000 bytes; then no credit again.
+        let failure = send.await.unwrap_err();
+        assert_eq!(failure.class, Class::Timeout);
+    }
+    let took = start.elapsed();
+    assert!(took >= 2 * SEND_STALL - Duration::from_secs(1), "a full limit after the progress: {took:?}");
+}
+
+/// Credit that comes first after the stall limit, while the caller did not
+/// poll, does not undo the timeout: the next call fails, and the session
+/// keeps no bytes.
+#[tokio::test(start_paused = true)]
+async fn credit_after_the_stall_limit_does_not_undo_it() {
+    let (mut tx, mut body) = tx_with_window(1000).await;
+    let batch = [test_packet(1, 1200)];
+    assert!(tokio::time::timeout(Duration::from_secs(1), tx.send_packets(&batch)).await.is_err());
+    tokio::time::advance(SEND_STALL + Duration::from_secs(1)).await;
+    let _ = body.data().await;
+    let _ = body.flow_control().release_capacity(1000);
+    tokio::task::yield_now().await;
+    let failure = tx.send_packet(&test_packet(2, 60)).await.unwrap_err();
+    assert_eq!(failure.class, Class::Timeout, "{}", failure.chain());
+    assert_eq!(tx.pending_bytes(), 0);
+}

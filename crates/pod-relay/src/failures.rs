@@ -101,7 +101,7 @@ impl Record {
 
     /// Why it goes last now: the time of its failure or of its last cut, and
     /// the words; a failure first.
-    fn last(&self, now_ms: i64) -> Option<(i64, String, bool)> {
+    pub(crate) fn last(&self, now_ms: i64) -> Option<(i64, String, bool)> {
         if self.failed(now_ms) {
             return Some((self.at_ms, self.reason.clone(), true));
         }

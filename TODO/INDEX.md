@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1622 entries: 212 open, 51 partial, 11 blocked, 1348 done.**
+**1627 entries: 212 open, 51 partial, 11 blocked, 1353 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 354 | 385 |
-| P2 | 97 | 18 | 7 | 724 | 846 |
-| P3 | 103 | 14 | 4 | 267 | 388 |
-| **All** | 212 | 51 | 11 | 1348 | 1622 |
+| P1 | 12 | 19 | 0 | 356 | 387 |
+| P2 | 97 | 18 | 7 | 726 | 848 |
+| P3 | 103 | 14 | 4 | 268 | 389 |
+| **All** | 212 | 51 | 11 | 1353 | 1627 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1669,3 +1669,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4500](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a join into a run whose user namespace does not map the caller changes to uid 0 or to the ids of its plan (PodUtils/podvm#826) |
 | [T-4501](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: a change of the ids leaves the child not dumpable, also with `fs.suid_dumpable` 1 |
 | [T-4502](podvm.md) | P2 | M | M6 | defect | done | `pod-enter`: the child of a run of `Plan::userns_range` stays not dumpable from its change to uid 0 to its `execve` |
+| [T-4503](adapters.md) | P1 | M | M2 | defect | done | `pod-warp`: a dropped MASQUE send can cut a capsule, and each name of a dial costs a TCP question for each family |
+| [T-4504](relay.md) | P1 | M | M2 | defect | done | `pod-relay`: the order of the hosts follows the relay open only, not the data path of the session |
+| [T-4505](relay.md) | P3 | S | M2 | defect | done | `pod-relay`: a withdrawal can report success after a concurrent replacement of the home directory |
+| [T-4506](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: a `Dial` says when it carries no UDP |
+| [T-4507](foundation.md) | P2 | S | M0 | feature | done | `pod-hold`: builders of ICMP unreachable and echo reply |

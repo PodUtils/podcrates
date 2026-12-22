@@ -23,8 +23,16 @@ pub struct MasqueTx {
     inner: TxInner,
     closed: bool,
     waits: u64,
-    /// The longest wait for send capacity ([`SEND_STALL`]).
+    /// The longest wait for send capacity with no progress ([`SEND_STALL`]).
     stall: Duration,
+    /// The capsule bytes of a batch that did not go out yet (HTTP/2).
+    pending: Bytes,
+    /// The end of the wait for credit with no progress, while one runs.
+    stalled: Option<tokio::time::Instant>,
+    /// A send failed: the stream can hold a part of a capsule.
+    failed: bool,
+    /// [`MasqueTx::close`] ran.
+    ended: bool,
 }
 
 pub(super) enum TxInner {
@@ -44,7 +52,16 @@ fn dead(class: Class, text: impl Into<String>) -> Failure {
 
 impl MasqueTx {
     pub(super) fn new(inner: TxInner) -> MasqueTx {
-        MasqueTx { inner, closed: false, waits: 0, stall: SEND_STALL }
+        MasqueTx {
+            inner,
+            closed: false,
+            waits: 0,
+            stall: SEND_STALL,
+            pending: Bytes::new(),
+            stalled: None,
+            failed: false,
+            ended: false,
+        }
     }
 
     /// True for a session over HTTP/3.
@@ -69,9 +86,17 @@ impl MasqueTx {
         self.send_packets(std::slice::from_ref(&packet)).await
     }
 
-    /// Send several packets: over HTTP/2 in one DATA frame (PodUtils/podnet
-    /// issue 122), with one reserve, one wait for capacity and one write for
-    /// all; over HTTP/3 and WireGuard, one datagram for each.
+    /// Send several packets: over HTTP/2 as one run of capsules (PodUtils/podnet
+    /// issue 122), in one DATA frame when the peer gives the credit and else
+    /// in parts as it gives credit; over HTTP/3 and WireGuard, one datagram
+    /// for each.
+    ///
+    /// Over HTTP/2, a caller can drop the future. When it drops it while the
+    /// rest of an earlier batch waits for credit, none of these packets go;
+    /// when it drops it later, the session keeps these packets and the next
+    /// call sends them first. Do not send them again. The time with no
+    /// credit counts across calls: after [`SEND_STALL`] with no progress,
+    /// the session fails, also when credit comes after the time.
     pub async fn send_packets<P: AsRef<[u8]>>(&mut self, packets: &[P]) -> Result<(), Failure> {
         if self.closed {
             return Err(dead(Class::Unavailable, "the MASQUE session is closed"));
@@ -89,43 +114,83 @@ impl MasqueTx {
     }
 
     async fn send_h2<P: AsRef<[u8]>>(&mut self, packets: &[P]) -> Result<(), Failure> {
-        let TxInner::H2 { send, .. } = &mut self.inner else {
-            unreachable!("send_h2 is for a session over HTTP/2");
-        };
+        // A CONNECT-IP capsule can cross DATA frames, so a batch goes out in
+        // parts as the peer gives credit. The unsent part stays in
+        // `self.pending`, not in this future. The rest of an earlier batch
+        // goes first: no new capsule header goes into the value of the last
+        // capsule. A call that the caller drops before its batch is encoded
+        // sends none of its packets; after that, the next call sends them.
+        self.drain().await?;
         let total: usize = packets.iter().map(|p| p.as_ref().len() + 4).sum();
         let mut buf = BytesMut::with_capacity(total);
         for packet in packets {
             capsule::put_capsule(&mut buf, capsule::CAPSULE_DATA, packet.as_ref());
         }
-        send.reserve_capacity(SEND_RESERVE.max(buf.len()));
-        while send.capacity() < buf.len() {
-            self.waits += 1;
-            let capacity = std::future::poll_fn(|cx| send.poll_capacity(cx));
-            let Ok(capacity) = tokio::time::timeout(self.stall, capacity).await else {
-                self.closed = true;
-                let text = format!("the MASQUE session gave no send capacity in {} s", self.stall.as_secs());
-                return Err(dead(Class::Timeout, text));
-            };
-            match capacity {
-                Some(Ok(_)) => {}
-                Some(Err(err)) => {
-                    self.closed = true;
-                    return Err(Failure::caused(
-                        Stage::Warp,
-                        Class::Unavailable,
-                        "waiting for MASQUE send capacity",
-                        err,
-                    ));
+        self.pending = buf.freeze();
+        self.drain().await
+    }
+
+    /// Send `self.pending` as the peer gives credit. The stall limit counts
+    /// from the last progress, also across calls that the caller dropped: a
+    /// wakeup with no credit, a small grant or a new call does not start the
+    /// time again.
+    async fn drain(&mut self) -> Result<(), Failure> {
+        let TxInner::H2 { send, .. } = &mut self.inner else {
+            unreachable!("drain is for a session over HTTP/2");
+        };
+        while !self.pending.is_empty() {
+            send.reserve_capacity(self.pending.len().min(SEND_RESERVE));
+            while send.capacity() == 0 {
+                self.waits += 1;
+                let deadline = *self.stalled.get_or_insert_with(|| tokio::time::Instant::now() + self.stall);
+                let capacity = std::future::poll_fn(|cx| send.poll_capacity(cx));
+                let failure = match tokio::time::timeout_at(deadline, capacity).await {
+                    Ok(Some(Ok(_))) => None,
+                    Err(_) => {
+                        let text = format!("the MASQUE session gave no send capacity in {} s", self.stall.as_secs());
+                        Some(dead(Class::Timeout, text))
+                    }
+                    Ok(Some(Err(err))) => {
+                        Some(Failure::caused(Stage::Warp, Class::Unavailable, "waiting for MASQUE send capacity", err))
+                    }
+                    Ok(None) => Some(dead(Class::Unavailable, "the MASQUE stream has no send capacity any more")),
+                };
+                if let Some(failure) = failure {
+                    self.fail();
+                    return Err(failure);
                 }
-                None => {
-                    self.closed = true;
-                    return Err(dead(Class::Unavailable, "the MASQUE stream has no send capacity any more"));
-                }
+                send.reserve_capacity(self.pending.len().min(SEND_RESERVE));
             }
-            send.reserve_capacity(SEND_RESERVE.max(buf.len()));
+            // A wait with no progress that ended while the caller did not
+            // poll: credit that comes later does not undo the timeout.
+            if self.stalled.is_some_and(|at| tokio::time::Instant::now() >= at) {
+                let text = format!("the MASQUE session gave no send capacity in {} s", self.stall.as_secs());
+                self.fail();
+                return Err(dead(Class::Timeout, text));
+            }
+            let take = send.capacity().min(self.pending.len());
+            let chunk = self.pending.split_to(take);
+            if let Err(err) = send.send_data(chunk, false) {
+                self.fail();
+                return Err(Failure::caused(Stage::Warp, Class::Unavailable, "writing a CONNECT-IP DATA capsule", err));
+            }
+            self.stalled = None;
         }
-        send.send_data(buf.freeze(), false)
-            .map_err(|e| Failure::caused(Stage::Warp, Class::Unavailable, "writing a CONNECT-IP DATA capsule", e))
+        Ok(())
+    }
+
+    /// The end of a session that failed: a part of a capsule can be out,
+    /// so the stream cannot carry another one. [`MasqueTx::close`] resets
+    /// the stream.
+    fn fail(&mut self) {
+        self.closed = true;
+        self.failed = true;
+        self.pending = Bytes::new();
+    }
+
+    /// The bytes of a batch that did not go out yet.
+    pub fn pending_bytes(&self) -> usize {
+        self.pending.len()
     }
 
     /// How many times a packet waited for HTTP/2 send capacity.
@@ -147,19 +212,28 @@ impl MasqueTx {
         }
     }
 
-    /// Close the session: the end of the request body (HTTP/2), the close
-    /// of the stream and of the connection (HTTP/3). WireGuard has no
-    /// close message.
+    /// Close the session: the end of the request body (HTTP/2), or a reset
+    /// of the stream when a part of a batch did not go out or a send failed;
+    /// the close of the stream and of the connection (HTTP/3). WireGuard has
+    /// no close message.
     pub fn close(&mut self) -> Result<(), Failure> {
-        if !self.closed {
-            self.closed = true;
-            match &mut self.inner {
-                TxInner::H2 { send, .. } => send
-                    .send_data(Bytes::new(), true)
-                    .map_err(|e| Failure::caused(Stage::Warp, Class::Unavailable, "closing the CONNECT-IP body", e))?,
-                TxInner::H3 { tx, .. } => tx.close(),
-                TxInner::Wg { .. } => {}
+        if self.ended {
+            return Ok(());
+        }
+        self.ended = true;
+        let was_closed = std::mem::replace(&mut self.closed, true);
+        match &mut self.inner {
+            // A part of a capsule went out, or the session failed: a reset,
+            // so that the peer does not take a clean end of the body.
+            TxInner::H2 { send, .. } if self.failed || !self.pending.is_empty() => {
+                self.pending = Bytes::new();
+                send.send_reset(h2::Reason::CANCEL);
             }
+            TxInner::H2 { send, .. } => send
+                .send_data(Bytes::new(), true)
+                .map_err(|e| Failure::caused(Stage::Warp, Class::Unavailable, "closing the CONNECT-IP body", e))?,
+            TxInner::H3 { tx, .. } if !was_closed => tx.close(),
+            TxInner::H3 { .. } | TxInner::Wg { .. } => {}
         }
         Ok(())
     }

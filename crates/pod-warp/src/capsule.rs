@@ -5,7 +5,7 @@
 //! framing is a pair of QUIC variable-length integers (RFC 9000 §16) — the
 //! capsule type and the value length — followed by the value.
 
-use bytes::{BufMut, Bytes};
+use bytes::{Buf, BufMut, Bytes, BytesMut};
 
 /// An IP packet. The only capsule type that carries traffic.
 pub const CAPSULE_DATA: u64 = 0x00;
@@ -71,7 +71,7 @@ pub fn put_capsule(out: &mut impl BufMut, capsule_type: u64, value: &[u8]) {
 /// [`error`](Self::error) then names it, and no more bytes are kept.
 #[derive(Default)]
 pub struct CapsuleDecoder {
-    buf: Vec<u8>,
+    buf: BytesMut,
     error: Option<String>,
     /// The addresses of the last ADDRESS_ASSIGN capsule (issue 121).
     assigned: Option<Vec<(std::net::IpAddr, u8)>>,
@@ -138,7 +138,8 @@ impl CapsuleDecoder {
             self.error = Some(format!(
                 "a capsule of type {capsule_type} claims {length} bytes (the limit is {MAX_CAPSULE_LEN})"
             ));
-            self.buf = Vec::new();
+            // No more bytes are kept: give the memory back.
+            self.buf = BytesMut::new();
             return None;
         }
         let header = type_len + len_len;
@@ -146,8 +147,8 @@ impl CapsuleDecoder {
         if self.buf.len() < total {
             return None;
         }
-        let value = Bytes::copy_from_slice(&self.buf[header..total]);
-        self.buf.drain(..total);
+        self.buf.advance(header);
+        let value = self.buf.split_to(length as usize).freeze();
         Some((capsule_type, value))
     }
 

@@ -96,6 +96,25 @@ async fn a_session_carries_udp_as_datagrams() {
     assert_eq!((&buf[..n], from), (&b"a datagram"[..], to));
 }
 
+/// UDP to a name (`Dial::datagrams_to`): the resolver inside the tunnel
+/// gives the address, and the echo comes back from it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_session_carries_udp_to_a_name() {
+    pod_testkit::need_loopback!();
+    let (_api, served, _edge, moved) = world(dead()).await;
+    let (settings, _) = common::settings(&format!("http://{}", served.addr()), moved);
+    let net = Warp::register(settings).await.unwrap().connect().await.unwrap();
+    let named = Target::Name { host: "echo.test".into(), port: edge::ECHO_PORT };
+    let (datagrams, addrs) = net.datagrams_to(&named).await.unwrap();
+    let to = SocketAddr::new(IpAddr::V4(edge::NAME_IP), edge::ECHO_PORT);
+    assert_eq!(addrs, [to]);
+    pod_core::datagrams::send_to(&*datagrams, b"to a name", to).await.unwrap();
+    let mut buf = [0u8; 64];
+    let got = tokio::time::timeout(limit(), pod_core::datagrams::recv_from(&*datagrams, &mut buf));
+    let (n, from) = got.await.expect("an echo").unwrap();
+    assert_eq!((&buf[..n], from), (&b"to a name"[..], to));
+}
+
 /// PodUtils/podnet issue 124: the doors of the record in order. The IPv4
 /// door fails, the IPv6 door opens, the event names the next door, and the
 /// door that opened goes first next time. With no IPv4 route, the IPv6 door

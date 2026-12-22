@@ -124,6 +124,8 @@ async fn warp_connect_over_wireguard_gives_a_network() {
     let warp = Warp::register(settings).await.unwrap();
     let net = warp.connect().await.unwrap();
     assert_eq!(net.addresses(), vec![std::net::IpAddr::V4(DEVICE)]);
+    // A carried session gives no sample of the data path (T-869).
+    assert!(net.first_answer().is_none() && net.note().is_none());
     opens(&net).await;
     assert_eq!(warp.endpoint_in_use(), Some(Target::Addr(peer.endpoint)));
     assert_eq!(dial.dials.load(std::sync::atomic::Ordering::SeqCst), 0, "no TCP to a front door");

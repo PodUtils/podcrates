@@ -14,9 +14,12 @@ impl Core {
         let now = self.clock.now();
         let linger = smol_duration(self.config.linger);
         let timeout = self.config.tcp_timeout;
-        let ids: Vec<u32> = self.conns.keys().copied().collect();
-        let mut reap: Vec<u32> = Vec::new();
-        for id in ids {
+        let mut ids = std::mem::take(&mut self.conn_ids);
+        let mut reap = std::mem::take(&mut self.reap_ids);
+        ids.clear();
+        reap.clear();
+        ids.extend(self.conns.keys().copied());
+        for &id in &ids {
             let Some(conn) = self.conns.get_mut(&id) else {
                 continue;
             };
@@ -34,7 +37,7 @@ impl Core {
             }
         }
         let mut reaped = false;
-        for id in reap {
+        for &id in &reap {
             let Some(conn) = self.conns.get(&id) else {
                 continue;
             };
@@ -58,6 +61,8 @@ impl Core {
                 reaped = true;
             }
         }
+        self.conn_ids = ids;
+        self.reap_ids = reap;
         if reaped && !self.owned.is_empty() {
             self.release_addresses();
         }
@@ -123,6 +128,10 @@ fn tell_app(conn: &Conn, event: AppEvent) -> bool {
     }
 }
 
+/// The most bytes of one event of data to the app: the app holds at most
+/// the capacity of its channel times this.
+pub(crate) const APP_CHUNK: usize = 4096;
+
 /// Move the bytes of the socket to the app, while the app reads.
 fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInstant) {
     let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
@@ -152,10 +161,15 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
             // The reader went: the next pass discards the bytes.
             Err(mpsc::error::TrySendError::Closed(())) => break,
         };
-        let mut buffer = [0u8; 4096];
-        match socket.recv_slice(&mut buffer) {
-            Ok(0) | Err(_) => break,
-            Ok(n) => permit.send(AppEvent::Data(buffer[..n].to_vec())),
+        // One copy, from the socket to the event, of at most APP_CHUNK bytes.
+        match socket.recv(|data| {
+            let take = data.len().min(APP_CHUNK);
+            let chunk = if take > 0 { data[..take].to_vec() } else { Vec::new() };
+            (take, chunk)
+        }) {
+            Ok(chunk) if chunk.is_empty() => break,
+            Ok(chunk) => permit.send(AppEvent::Data(chunk)),
+            Err(_) => break,
         }
     }
 }

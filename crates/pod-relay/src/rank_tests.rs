@@ -188,6 +188,7 @@ fn the_file_is_private_and_reads_back() {
         by_target: [("github.com:22".to_string(), entry)].into(),
         samples: Default::default(),
         background_ms: 1,
+        paths: Default::default(),
     };
     // The mode of the file is checked on Unix alone.
     #[cfg_attr(not(unix), allow(unused_variables))]
@@ -290,4 +291,17 @@ fn the_legs_are_kept_in_the_file_and_left_out_when_none() {
     assert!(with.contains("\"client_leg_ms\":100.0") && with.contains("\"target_leg_ms\":300.0"), "{with}");
     let without = serde_json::to_string(&figures("a", &[opened(100.0)])).unwrap();
     assert!(!without.contains("leg_ms"), "{without}");
+}
+
+/// Off Unix the data paths of a file are neither read nor written: an
+/// ordinary rewrite of a file from Unix keeps the other fields and drops them.
+#[cfg(not(unix))]
+#[test]
+fn off_unix_a_rewrite_drops_the_data_paths() {
+    let text = r#"{"schema":3,"egress":"direct","by_target":{},"samples":{"a.relay.test":[{"at_ms":1,"egress":"e","open_ms":2.0}]},"background_ms":7,"paths":{"k@e":[{"at_ms":1,"ms":2.0,"id":3}]}}"#;
+    let rank: Rank = serde_json::from_str(text).unwrap();
+    assert!(rank.paths.is_empty());
+    assert_eq!((rank.background_ms, rank.samples.len()), (7, 1));
+    let again = serde_json::to_string(&rank).unwrap();
+    assert!(!again.contains("paths"), "{again}");
 }

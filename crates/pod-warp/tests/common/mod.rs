@@ -4,6 +4,7 @@
 
 #![allow(dead_code)]
 
+pub mod dns;
 pub mod dot;
 pub mod edge;
 pub mod h3door;

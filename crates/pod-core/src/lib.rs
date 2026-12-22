@@ -76,7 +76,7 @@ pub mod url;
 #[cfg(feature = "async")]
 pub use datagrams::{Datagrams, RecvMeta, SystemDatagrams, Transmit};
 #[cfg(feature = "async")]
-pub use dial::{BoxFuture, BoxedIo, Connected, Dial, Found, Io, Resolve, SOURCE_WAIT, Source, Target};
+pub use dial::{BoxFuture, BoxedIo, Connected, Dial, Found, Io, Resolve, SOURCE_WAIT, Source, Target, UdpFlow};
 pub use event::{Event, Events, Level, NoEvents, NoObserver, Observer, Report};
 pub use failure::{Class, Failure, Stage};
 pub use listen::Listen;

@@ -3,11 +3,12 @@
 //! server masks none, and each side takes only the other's kind. A session
 //! is a client's unless it is made a server's ([`crate::server`]).
 
+use bytes::{Buf, BytesMut};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
 use crate::client::Event;
 use crate::error::{SessionError, WsError};
-use crate::frame::{self, Frame, Role};
+use crate::frame::{self, Role};
 
 /// Decode at most one frame of `sender`'s from the front of `buf`, leaving
 /// exactly the bytes not yet consumed (one read can carry several frames).
@@ -17,6 +18,18 @@ pub fn next_event_from(buf: &mut Vec<u8>, sender: Role, cap: usize) -> Result<Op
         return Ok(None);
     };
     buf.drain(..used);
+    if frame.opcode == frame::OPCODE_PING {
+        return Ok(Some(Event::Pong(frame.payload)));
+    }
+    Ok(Some(Event::Frame(frame)))
+}
+
+/// [`next_event_from`] backed by a [`BytesMut`] buffer for O(1) prefix advance.
+pub(crate) fn next_event_from_bytes(buf: &mut BytesMut, sender: Role, cap: usize) -> Result<Option<Event>, WsError> {
+    let Some((frame, used)) = frame::decode_capped(buf, sender, cap)? else {
+        return Ok(None);
+    };
+    buf.advance(used);
     if frame.opcode == frame::OPCODE_PING {
         return Ok(Some(Event::Pong(frame.payload)));
     }
@@ -46,7 +59,7 @@ where
         // `encode` writes no key for a server.
         Role::Server => [0; 4],
     };
-    let bytes = frame::encode(&Frame { fin: true, opcode, payload: payload.to_vec() }, role, key);
+    let bytes = frame::encode_slice(true, opcode, payload, role, key);
     stream.write_all(&bytes).await.map_err(|e| SessionError::io(&e))?;
     stream.flush().await.map_err(|e| SessionError::io(&e))
 }

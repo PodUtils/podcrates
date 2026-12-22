@@ -316,6 +316,12 @@ pub struct Rank {
     /// When the last background rank was made, in ms since the epoch; kept
     /// across ranks, as the samples are, for `status` and `doctor`.
     pub background_ms: i64,
+    /// The data path of the hosts, by host and egress ([`crate::rank_path`]):
+    /// a reader of before skips it, and a writer of before drops it. Of
+    /// Unix alone: off Unix it is never read nor written.
+    #[cfg_attr(unix, serde(skip_serializing_if = "BTreeMap::is_empty"))]
+    #[cfg_attr(not(unix), serde(skip))]
+    pub paths: crate::rank_path::Paths,
 }
 
 /// The rank of one target.
@@ -428,9 +434,10 @@ impl Rank {
     }
 }
 
-/// The rank kept in the cache, if one reads.
+/// The rank kept in the cache, if one reads: the file of the directory
+/// that writers use first ([`crate::rank_store::read`]).
 pub fn load(cache: &cache::Cache) -> Option<Rank> {
-    load_from(&cache.read_dirs())
+    crate::rank_store::read(cache.dirs(), &cache.read_dirs())
 }
 
 /// [`load`] over explicit directories (for tests).
@@ -438,7 +445,8 @@ pub fn load_from(dirs: &[PathBuf]) -> Option<Rank> {
     cache::load_file_from(dirs, FILE).and_then(|text| serde_json::from_str(&text).ok())
 }
 
-/// Keep `rank` in the cache, a private file; where it went.
+/// Keep `rank` in the cache, a private file, with no lock; where it went.
+/// A writer of the file uses [`crate::rank_store::update`].
 pub fn save(cache: &cache::Cache, rank: &Rank) -> Result<PathBuf, String> {
     save_in(cache.dirs(), rank)
 }
@@ -449,9 +457,10 @@ pub fn save_in(dirs: &[PathBuf], rank: &Rank) -> Result<PathBuf, String> {
     cache::store_file_in_first(dirs, FILE, &body)
 }
 
-/// Forget the rank, wherever it is ours to delete.
-pub fn forget(cache: &cache::Cache) {
-    cache::remove_named_from(&cache.read_dirs(), FILE);
+/// Forget the rank, each copy under the lock of its directory
+/// ([`crate::rank_store::forget`]); why it was kept, when it was.
+pub fn forget(cache: &cache::Cache) -> Result<(), String> {
+    crate::rank_store::forget(cache)
 }
 
 #[cfg(test)]

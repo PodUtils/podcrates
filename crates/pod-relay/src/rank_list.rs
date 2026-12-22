@@ -21,6 +21,18 @@ use crate::settings::Settings;
 /// The samples kept of each host.
 pub const SAMPLES: usize = 8;
 
+/// [`adapted_first`]: a host goes first when the median of its recent opens
+/// is at least this factor faster than the one of the first host...
+pub const ADAPT_FACTOR: f64 = 1.5;
+/// ... and at least this many milliseconds faster.
+pub const ADAPT_MARGIN_MS: f64 = 100.0;
+/// ... with at least this many samples of the first host (one sample is
+/// noise) and one sample of the faster host (one fast open is enough to try
+/// it again; its next samples correct it)...
+pub const ADAPT_MIN_SAMPLES: usize = 2;
+/// ... each of them younger than this, of the same egress.
+pub const ADAPT_HOLDS: Duration = Duration::from_secs(2 * 3600);
+
 /// Whether the rank and the samples order the default list: not with the
 /// word `no` of the setting of the rank (or `off`, `0`), nor with the
 /// settings file's `no` where the variable is unset or empty, as the file is
@@ -57,6 +69,15 @@ pub fn egress_for(ctx: &Context, host: &str) -> String {
         Some(proxy) => rank::egress(Some((&proxy.host, proxy.port))),
         None => rank::egress(None),
     }
+}
+
+/// The egress that an open of `relay` proved, from `before`, its egress
+/// before the dial ([`crate::open::Opened::egress`]): only for a relay on
+/// the port of the word of the caller ([`Context::fixed_port`]), with the
+/// same egress now. Else `None`.
+pub(crate) fn proven_egress(ctx: &Context, relay: &Relay, before: Option<String>) -> Option<String> {
+    let fixed = ctx.fixed_port() == Some(relay.port);
+    before.filter(|e| fixed && *e == egress_for(ctx, &relay.host))
 }
 
 /// `host` with its `:443` left out, as a pool names its hosts.
@@ -167,6 +188,161 @@ pub fn placed_now(ctx: &Context, list: &RelayList, target: &str) -> (Vec<Relay>,
     (crate::pool::middleware::first(order, &crate::pool::preferred(&ctx.cache, &list.primary().host)), which)
 }
 
+pub use crate::rank_path::Adapted;
+
+/// The index of the host of `hosts` (the order of a run, its first host
+/// first) to try first in place of the first host (`Settings::adaptive_order`),
+/// of the hosts that `healthy` marks, and why. First the data path
+/// ([`crate::rank_path::path_first`], samples of a day; with no sample of
+/// the first host, [`crate::rank_path::near_first`]); else the opens: a
+/// host whose recent opens of `egress` (one or more) have a median
+/// [`ADAPT_FACTOR`] and [`ADAPT_MARGIN_MS`] faster than those of the first
+/// host ([`ADAPT_MIN_SAMPLES`] or more), the fastest of them, but not one
+/// whose data path is decisively slower than the first host's. None when the
+/// samples are too few or too old, or no host is that much faster: the order
+/// stays. The samples are of the sessions of the runs: no connection. The
+/// data paths count only for a host on `fixed_port` ([`Context::fixed_port`])
+/// and an `egress` that is a proxy's digest: the same rule as their write,
+/// for the promotion and for the first host alike.
+pub fn adapted(
+    hosts: &[Relay],
+    healthy: &[bool],
+    kept: Option<&Rank>,
+    egress: &str,
+    fixed_port: Option<u16>,
+    now_ms: i64,
+) -> Option<(usize, Adapted)> {
+    let kept = kept?;
+    let names: Vec<String> = hosts.iter().map(crate::token::relay_name).collect();
+    names.first()?;
+    let mut eligible = crate::rank_path::Paths::new();
+    if cfg!(unix) && crate::rank_path::is_digest(egress) {
+        for (_, name) in hosts.iter().zip(&names).filter(|(r, _)| fixed_port == Some(r.port)) {
+            let key = crate::rank_path::pair(name, egress);
+            if let Some(samples) = kept.paths.get(&key) {
+                eligible.insert(key, samples.clone());
+            }
+        }
+    }
+    let paths = &eligible;
+    if let Some(i) = crate::rank_path::path_first(&names, healthy, paths, egress, now_ms) {
+        return Some((i, Adapted::Path));
+    }
+    // The first host on another port has no sample by the rule of the write:
+    // no promotion by its absence.
+    let first_on_port = hosts.first().is_some_and(|r| fixed_port == Some(r.port));
+    if let Some(i) = crate::rank_path::near_first(&names, healthy, paths, egress, now_ms).filter(|_| first_on_port) {
+        return Some((i, Adapted::Near));
+    }
+    let path = |i: usize| crate::rank_path::median(paths, &names[i], egress, now_ms);
+    let first_path = path(0);
+    // A first host with a much faster data path keeps its place.
+    let path_worse =
+        |i: usize| first_path.zip(path(i)).is_some_and(|(first, it)| crate::rank_path::decisive(it, first));
+    let holds = ADAPT_HOLDS.as_millis() as i64;
+    let median = |name: &str, least: usize| -> Option<f64> {
+        let mut opens: Vec<f64> = kept
+            .samples
+            .get(name)?
+            .iter()
+            .filter(|s| s.egress == egress && now_ms.checked_sub(s.at_ms).is_some_and(|age| (0..holds).contains(&age)))
+            .map(|s| s.open_ms)
+            .filter(|ms| ms.is_finite() && *ms >= 0.0)
+            .collect();
+        if opens.len() < least {
+            return None;
+        }
+        opens.sort_by(f64::total_cmp);
+        let mid = opens.len() / 2;
+        Some(if opens.len().is_multiple_of(2) { (opens[mid - 1] + opens[mid]) / 2.0 } else { opens[mid] })
+    };
+    let first = median(names.first()?, ADAPT_MIN_SAMPLES)?;
+    let (best, ms) = names
+        .iter()
+        .enumerate()
+        .skip(1)
+        .filter(|(i, _)| healthy.get(*i).copied().unwrap_or(false) && !path_worse(*i))
+        .filter_map(|(i, name)| median(name, 1).map(|ms| (i, ms)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))?;
+    (first >= ms * ADAPT_FACTOR && first - ms >= ADAPT_MARGIN_MS).then_some((best, Adapted::Opens))
+}
+
+/// The index of [`adapted`] alone, with no data path (no
+/// [`Context::fixed_port`]).
+pub fn adapted_first(
+    hosts: &[Relay],
+    healthy: &[bool],
+    kept: Option<&Rank>,
+    egress: &str,
+    now_ms: i64,
+) -> Option<usize> {
+    adapted(hosts, healthy, kept, egress, None, now_ms).map(|(i, _)| i)
+}
+
+/// [`adapted_first`] on the order of a run (`order`, indexes of `listed`),
+/// with `Settings::adaptive_order` on and a list that the user did not name:
+/// after each other order, so that a proven host or a preferred middleware
+/// does not keep a much slower host first. A host that failed lately (the
+/// record of failures) is not healthy.
+pub(crate) fn adapt(
+    ctx: &Context,
+    list: &RelayList,
+    listed: &[Relay],
+    order: &mut Vec<usize>,
+    records: &crate::failures::Records,
+    notes: &mut (dyn FnMut(&str) + Send),
+) {
+    // The rank off (`enabled`) leaves the samples out of the order too.
+    if !ctx.settings.adaptive_order || list.explicit || !enabled(&ctx.settings) {
+        return;
+    }
+    let now_ms = crate::pool::now_ms();
+    let hosts: Vec<Relay> = order.iter().map(|&i| listed[i].clone()).collect();
+    let Some(primary) = hosts.first() else { return };
+    let egress = egress_for(ctx, &primary.host);
+    // A host that failed lately, or that goes out through another egress
+    // now than the first host, is not a candidate: its samples are not of
+    // the way that it takes.
+    let healthy: Vec<bool> = hosts
+        .iter()
+        .map(|r| {
+            records.get(crate::failures::WEBSOCKET, &r.host).and_then(|e| e.last(now_ms)).is_none()
+                && egress_for(ctx, &r.host) == egress
+        })
+        .collect();
+    let kept = rank::load(&ctx.cache);
+    let Some((i, why)) = adapted(&hosts, &healthy, kept.as_ref(), &egress, ctx.fixed_port(), now_ms) else { return };
+    let (host, first) = (crate::token::relay_name(&hosts[i]), crate::token::relay_name(primary));
+    notes(&why.note(&host, &first));
+    let fast = order.remove(i);
+    order.insert(0, fast);
+}
+
+/// The hosts of a run to `target` in the order that it tries them: the
+/// order of the rank and of the preferred middlewares of `refreshed`
+/// ([`placed_now`]), the record of failures ([`crate::failures::order`]),
+/// then [`adapt`] for the list `relays`. Each move is a line of `notes`.
+pub(crate) fn run_order(
+    ctx: &Context,
+    relays: &RelayList,
+    refreshed: &RelayList,
+    target: &str,
+    records: &crate::failures::Records,
+    notes: &mut (dyn FnMut(&str) + Send),
+) -> Vec<Relay> {
+    let (listed, which) = placed_now(ctx, refreshed, target);
+    if which == Some(Order::Other) {
+        notes(Order::Other.word());
+    }
+    let now = crate::pool::now_ms();
+    let (mut order, moved) = crate::failures::order(crate::failures::WEBSOCKET, &listed, records, now);
+    for note in moved {
+        notes(&note);
+    }
+    adapt(ctx, relays, &listed, &mut order, records, notes);
+    order.into_iter().map(|i| listed[i].clone()).collect()
+}
+
 /// [`placed`] with the rank kept, and the order by measured rate in shadow.
 fn ranked(ctx: &Context, list: &RelayList, target: &str) -> (Vec<Relay>, Option<Order>) {
     let egress = egress_for(ctx, &list.primary().host);
@@ -193,25 +369,91 @@ pub fn sample(samples: &Samples, relay: &Relay, took: Duration) {
 
 /// Keep the samples of a run in the rank's file, the last [`SAMPLES`] of
 /// each host, with when and the egress; with or without a rank, whether
-/// the rank is on or off, as they cost nothing to keep.
+/// the rank is on or off, as they cost nothing to keep. Under the lock of
+/// the file ([`crate::rank_store::update`]), which it waits for: call it
+/// where a thread may block, or call [`keep_later`].
 pub fn keep(ctx: &Context, samples: &Samples) {
-    let taken: Vec<(String, f64)> = std::mem::take(&mut *samples.lock().unwrap_or_else(|e| e.into_inner()));
-    if taken.is_empty() {
+    let taken = Taken::of(ctx, samples);
+    taken.keep(ctx);
+}
+
+/// [`keep`] off the async workers: the time and the egress of the samples
+/// are taken now, the file work runs where a thread may block
+/// (`spawn_blocking`), and the run goes on at once. With no runtime, at
+/// once.
+pub fn keep_later(ctx: &Context, samples: &Samples) {
+    let taken = Taken::of(ctx, samples);
+    if taken.samples.is_empty() {
         return;
     }
-    let now = crate::pool::now_ms();
-    let mut kept = rank::load(&ctx.cache).unwrap_or(Rank { schema: rank::SCHEMA, ..Rank::default() });
-    if kept.schema != rank::SCHEMA {
-        kept = Rank { schema: rank::SCHEMA, samples: kept.samples, ..Rank::default() };
+    let ctx = ctx.clone();
+    match tokio::runtime::Handle::try_current() {
+        Ok(runtime) => drop(runtime.spawn_blocking(move || taken.keep(&ctx))),
+        Err(_) => taken.keep(&ctx),
     }
-    // The egress of each host by its name alone: a port is no proxy's.
-    let egress = |name: &str| egress_for(ctx, name.rsplit_once(':').map_or(name, |(host, _)| host));
-    add(&mut kept.samples, &taken, &egress, now);
-    let _ = rank::save(&ctx.cache, &kept);
+}
+
+/// The samples of a run, with their time and the egress of each host at
+/// the end of the run.
+struct Taken {
+    samples: Vec<(String, f64)>,
+    egress: BTreeMap<String, String>,
+    now_ms: i64,
+}
+
+impl Taken {
+    fn of(ctx: &Context, samples: &Samples) -> Taken {
+        let samples: Vec<(String, f64)> = std::mem::take(&mut *samples.lock().unwrap_or_else(|e| e.into_inner()));
+        // The egress of each host by its name alone: a port is no proxy's.
+        let egress_of = |name: &str| egress_for(ctx, name.rsplit_once(':').map_or(name, |(host, _)| host));
+        let egress = samples.iter().map(|(name, _)| (name.clone(), egress_of(name))).collect();
+        Taken { samples, egress, now_ms: crate::pool::now_ms() }
+    }
+
+    fn keep(&self, ctx: &Context) {
+        if self.samples.is_empty() {
+            return;
+        }
+        let egress = |name: &str| self.egress.get(name).cloned().unwrap_or_default();
+        // A file that is not kept costs the next run its order, nothing else.
+        let wait = crate::rank_store::Wait::Up(crate::rank_store::LOCK_WAIT);
+        let _ = crate::rank_store::update(&ctx.cache, wait, |kept| {
+            add(&mut kept.samples, &self.samples, &egress, self.now_ms)
+        });
+    }
+}
+
+/// Drop the oldest open samples (eight at most) of `samples`, each host
+/// with none left too: the room of a file that is too large. Whether one
+/// went.
+pub(crate) fn drop_oldest(samples: &mut BTreeMap<String, Vec<Sample>>) -> bool {
+    // The eight oldest by the time of each, a tie by the host, then by the
+    // place in the host's list: the same eight for each run.
+    let mut all: Vec<(i64, String, usize)> = samples
+        .iter()
+        .flat_map(|(host, each)| each.iter().enumerate().map(move |(i, s)| (s.at_ms, host.clone(), i)))
+        .collect();
+    if all.is_empty() {
+        return false;
+    }
+    all.sort();
+    all.truncate(8);
+    for (host, each) in samples.iter_mut() {
+        let mut i = 0;
+        each.retain(|_| {
+            let go = all.iter().any(|(_, h, at)| h == host && *at == i);
+            i += 1;
+            !go
+        });
+    }
+    samples.retain(|_, each| !each.is_empty());
+    true
 }
 
 /// `taken` into `samples`, each with the egress that `egress` names for
-/// its host, each host's last [`SAMPLES`] kept.
+/// its host, taken at `now_ms`; each host keeps its [`SAMPLES`] newest by
+/// the time of each sample (a late write of an old run evicts no newer
+/// sample).
 pub fn add(
     samples: &mut BTreeMap<String, Vec<Sample>>,
     taken: &[(String, f64)],
@@ -221,6 +463,7 @@ pub fn add(
     for (host, open_ms) in taken {
         let each = samples.entry(host.clone()).or_default();
         each.push(Sample { at_ms: now_ms, egress: egress(host), open_ms: *open_ms });
+        each.sort_by_key(|s| s.at_ms);
         let over = each.len().saturating_sub(SAMPLES);
         each.drain(..over);
     }
@@ -247,3 +490,7 @@ pub fn order_now(ctx: &Context, primary: &str, target: &str) -> &'static str {
 #[cfg(test)]
 #[path = "rank_list_tests.rs"]
 mod tests;
+
+#[cfg(all(test, unix))]
+#[path = "rank_path_order_tests.rs"]
+mod path_tests;

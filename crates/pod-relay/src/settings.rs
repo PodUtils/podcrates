@@ -60,6 +60,11 @@ pub struct Settings {
     pub session_budget: Option<u64>,
     /// Prefer the Split-HTTP transport (`/s/<sid>`) over WebSocket upgrades.
     pub prefer_split: bool,
+    /// Put a host of the default list first when its recent opens are much
+    /// faster than those of the host that the order puts first
+    /// ([`crate::rank_list::adapted_first`]). Off by default (podssh keeps
+    /// the order of the operator); podnet turns it on for WARP.
+    pub adaptive_order: bool,
     /// The names that the words of the crate cite.
     pub names: Names,
 }
@@ -83,6 +88,7 @@ impl Default for Settings {
             cleartext: None,
             session_budget: None,
             prefer_split: false,
+            adaptive_order: false,
             names: Names::default(),
         }
     }

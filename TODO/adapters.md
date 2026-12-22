@@ -3628,3 +3628,75 @@ cargo test -p pod-cloudflare --all-features parse_token
 - Tests: `crates/pod-cloudflare/src/config/token.rs::parse_token_names_each_bad_part`,
   `parse_token_errors_hold_no_part_of_the_token`, `parse_token_accepts_a_good_token`.
   `cargo test -p pod-cloudflare --all-features`, clippy `-D warnings` and fmt pass.
+
+# T-4503: `pod-warp`: a dropped MASQUE send can cut a capsule, and each name of a dial costs a TCP question for each family
+
+**Source:** PodUtils/podnet (T-860, T-862): the speed of a User-Mode Linux guest through `podnet route` and WARP.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+1. `MasqueTx::send_packets` over HTTP/2 waited for credit for the whole batch: a batch larger than the window of the
+   peer waited until `SEND_STALL`. A send in parts that keeps the rest in the future loses it when the caller drops
+   the future, and the next capsule header goes into the value of the last capsule.
+2. `WarpNet::dial` of a name asked A and then AAAA, each over a new TCP connection inside the tunnel, with no cache:
+   five to seven round trips before the SYN of each flow.
+3. A relay of a pool with a preferred middleware or a proven host that is slow from this host stays first.
+
+## Premise
+
+- Measured by podnet T-860: the in-tunnel lookup took about 80 % of the time to connect of a guest flow.
+- `pod-dns::wire::addrs` keeps its contract; the cache reads `wire::addrs_with_ttl`.
+
+## Approach
+
+1. `MasqueTx` keeps the rest of a batch (`pending`), sends it first, and keeps the time with no credit across calls;
+   a failure clears it and `close` resets the stream when a part of a capsule went out.
+2. `pod-warp::dns`: A and AAAA at the same time, each over UDP first with a random ID, over TCP after
+   `UDP_TIMEOUT`, a truncated answer or no random bytes; each resolver its share of the time; a `DnsCache` of the
+   session (`NetSettings::dns_cache` for the sessions of one view) keeps each answer for its TTL (the SOA negative TTL
+   for no address), at most 300 s, and answers only when it knows each family of the device.
+3. `pod-relay`: `Settings::adaptive_order` (off by default).
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features --lib
+cargo test -p pod-warp --all-features --test dns
+cargo test -p pod-dns --lib wire
+cargo test -p pod-relay --lib rank_list
+```
+
+## Done
+
+2026-12-22, this commit; the `ci` run of the commit of the tag `v0.95.0`. Release `v0.95.0` (`docs/releases/v0.95.0.md`).
+
+- Send: `MasqueTx` keeps the rest of a batch (`pending`) and sends it first. `SEND_STALL` counts across calls, and
+  late credit after it does not undo it. A failed send clears the rest. `close` resets the stream when a part of a
+  capsule went out (`pending_bytes`).
+- Names: `pod-warp::dns` asks A and AAAA at the same time, over UDP first with a random ID, and over TCP after
+  `dns::UDP_TIMEOUT`, a truncated answer or no random bytes. Each resolver has its share of the time. `DnsCache`
+  (`NetSettings::dns_cache`) keeps each answer for its TTL, at most `dns::MAX_TTL`, and an answer with no address for
+  the negative TTL of its SOA. It answers only when it knows each family of the device. `pod-dns`
+  `wire::addrs_with_ttl` follows the CNAME chain; `wire::addrs` keeps its contract.
+- Item 3 (`Settings::adaptive_order`) is in T-4504.
+- Tests: `a_dropped_send_keeps_the_capsules_whole`, `a_close_with_a_part_of_a_capsule_out_resets_the_stream`,
+  `the_stall_limit_holds_across_dropped_sends`, `credit_after_the_stall_limit_does_not_undo_it`
+  (`crates/pod-warp/src/session/tests.rs`); `the_cache_takes_each_answer_when_it_comes`,
+  `a_fast_family_does_not_cut_the_other` (`crates/pod-warp/src/dns/tests.rs`);
+  `a_name_goes_over_udp_and_the_session_keeps_it`, `a_lost_udp_answer_goes_over_tcp` (`crates/pod-warp/tests/dns.rs`);
+  `crates/pod-dns/src/wire/ttl/tests.rs`.
+- Results on lease-1: the lib tests of `pod-warp`: 197 passed. The tests of each changed crate: 121 test binaries
+  pass; `doh_json` of `pod-dns` fails on that host only (its system resolver gives fake addresses). Clippy with
+  `-D warnings` of `pod-relay`, `pod-warp`, `pod-core` and `pod-hold`, and the docs of the workspace with
+  `RUSTDOCFLAGS='-D warnings'`: clean.
+- Leases (PodUtils/podnet@T-860, A/B of 10 blocks): the connect phase of a new HTTPS request of a guest through WARP
+  takes 12 ms against 99 ms with `v0.94.0` (lease-3). The time to the first byte is 119 ms against 201 ms.
+- Control: with `v0.94.0`, each name cost a TCP question in the tunnel for each family: the connect phase took 669 ms
+  against 118 to 132 ms of the fix on a far relay host (lease-3, A/B r1). `a_dropped_send_keeps_the_capsules_whole`
+  pins the fault of Problem 1 for a send in parts that does not keep its rest: a dropped send lost the rest of a
+  capsule, and the next capsule header went into its value.

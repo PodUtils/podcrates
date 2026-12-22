@@ -81,6 +81,9 @@ pub struct Relay {
     /// [`crate::WarpNet`] over it ([`crate::WarpNet::renew_due`]). None:
     /// no budget.
     pub meter: Option<Meter>,
+    /// The note of a stream of the relay ([`crate::session::Note`]): the
+    /// session over the stream keeps it ([`crate::WarpNet::note`]).
+    pub note: Option<crate::session::Note>,
     /// The delay of the relay after the start of the direct path.
     pub delay: Duration,
     /// The delay when the relay worked last ([`crate::Warp::relay_first`]).
@@ -91,7 +94,7 @@ impl Relay {
     /// The relay of `dial` named `name`, with no meter, [`RELAY_DELAY`] and
     /// [`RELAY_DELAY_KNOWN`].
     pub fn new(dial: Arc<dyn Dial>, name: impl Into<String>) -> Relay {
-        Relay { dial, name: name.into(), meter: None, delay: RELAY_DELAY, delay_known: RELAY_DELAY_KNOWN }
+        Relay { dial, name: name.into(), meter: None, note: None, delay: RELAY_DELAY, delay_known: RELAY_DELAY_KNOWN }
     }
 
     /// The delay of the relay: [`Relay::delay_known`] when the relay worked

@@ -74,6 +74,9 @@ pub trait Closable: Send + Sync + 'static {
     fn probe_tcp(&self, _target: SocketAddr, _limit: Duration) -> ProbeFuture<'_> {
         Box::pin(async { true })
     }
+    /// The TCP probe found the data path of this session dead
+    /// ([`Probe::misses`] in a row): a new session takes the new flows.
+    fn data_path_dead(&self) {}
 }
 
 /// The result of [`Closable::probe_tcp`].
@@ -265,6 +268,14 @@ impl<T: Closable> Live<T> {
         live
     }
 
+    /// The current session when it is open, with no wait: None also when
+    /// another task holds the lock (a replacement, a renewal or a dial). The
+    /// session can close at once after this: a caller takes the answer as a
+    /// hint (the choice of a lane), not as a promise.
+    pub fn current_if_open(&self) -> Option<Arc<T>> {
+        self.current.try_lock().ok().and_then(|g| (!g.is_closed()).then(|| g.clone()))
+    }
+
     /// The session to renew while it is open, and why: the budget of its
     /// relay is spent, or the TCP probe found no data path.
     async fn renewal(&self) -> Option<(Arc<T>, &'static str)> {
@@ -329,6 +340,7 @@ impl<T: Closable> Live<T> {
                 let text = format!("the TCP probe of the WARP session to {} failed ({missed} in a row)", probe.target);
                 live.events.event(Event::warn("warp.live.probe", text));
                 if missed >= probe.misses {
+                    current.data_path_dead();
                     let text = "the WARP session carries no TCP; a new session takes the new flows";
                     live.events.event(Event::warn("warp.live.probe", text));
                     missed = 0;

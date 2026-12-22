@@ -12,6 +12,9 @@ use base64::Engine as _;
 
 use crate::{NXDOMAIN, Srv, dns_safe};
 
+mod ttl;
+pub use ttl::{MAX_CNAMES, addrs_with_ttl};
+
 /// The record types that the crate asks for (RFC 1035, RFC 3596, RFC 2782).
 pub const A: u16 = 1;
 pub const AAAA: u16 = 28;
@@ -21,6 +24,9 @@ pub const SRV: u16 = 33;
 pub const HTTPS: u16 = 65;
 /// The class of each question and record here: the Internet.
 const IN: u16 = 1;
+/// The types of a CNAME and of an SOA record (RFC 1035, section 3.2.2).
+const CNAME: u16 = 5;
+const SOA: u16 = 6;
 
 /// A message's header: an ID, the flags and four counts.
 const HEADER: usize = 12;
@@ -85,15 +91,20 @@ pub fn query_param(name: &str, kind: u16) -> Result<String, String> {
 pub fn addrs(msg: &[u8], name: &str, kind: u16) -> Result<Vec<IpAddr>, String> {
     let mut ips = Vec::new();
     for (start, len) in records(msg, name, kind)? {
-        let data = &msg[start..start + len];
-        let ip = match (kind, <[u8; 4]>::try_from(data), <[u8; 16]>::try_from(data)) {
-            (A, Ok(v4), _) => IpAddr::V4(Ipv4Addr::from(v4)),
-            (AAAA, _, Ok(v6)) => IpAddr::V6(Ipv6Addr::from(v6)),
-            _ => continue,
-        };
-        ips.push(ip);
+        if let Some(ip) = address(kind, &msg[start..start + len]) {
+            ips.push(ip);
+        }
     }
     Ok(ips)
+}
+
+/// The address of the data of a record of `kind`, when its length fits.
+fn address(kind: u16, data: &[u8]) -> Option<IpAddr> {
+    match (kind, <[u8; 4]>::try_from(data), <[u8; 16]>::try_from(data)) {
+        (A, Ok(v4), _) => Some(IpAddr::V4(Ipv4Addr::from(v4))),
+        (AAAA, _, Ok(v6)) => Some(IpAddr::V6(Ipv6Addr::from(v6))),
+        _ => None,
+    }
 }
 
 /// The SRV records of an answer for `name`: each one's priority, weight and

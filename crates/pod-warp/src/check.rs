@@ -14,6 +14,7 @@ use pod_dns::wire;
 
 use crate::net::WarpNet;
 use crate::resolver::{self, Resolver};
+use crate::warp::Warp;
 
 /// The time limit of the question to one server.
 pub const CHECK_LIMIT: Duration = resolver::DNS_TIMEOUT;
@@ -78,6 +79,14 @@ impl WarpNet {
     /// until one answers. The time of the answer, or an `Unavailable`
     /// failure of the stage `Warp` when no server answered.
     pub async fn check_data_path(&self, check: &DataPathCheck) -> Result<Duration, Failure> {
+        self.check_timed(check).await.map(|(took, _)| took)
+    }
+
+    /// [`WarpNet::check_data_path`], and the time of its first exchange
+    /// alone: the question to the first server on UDP, from its send to its
+    /// answer, when it went once ([`resolver::udp_exchange_timed`]). A
+    /// resend, a second server or TLS gives `None`.
+    pub(crate) async fn check_timed(&self, check: &DataPathCheck) -> Result<(Duration, Option<Duration>), Failure> {
         let start = std::time::Instant::now();
         let servers = check.servers_for(&self.addresses());
         if servers.is_empty() {
@@ -85,12 +94,12 @@ impl WarpNet {
             return Err(Failure::new(Stage::Warp, Class::Unavailable, text));
         }
         let mut reasons = Vec::new();
-        for server in &servers {
+        for (i, server) in servers.iter().enumerate() {
             match self.ask_once(server, check).await {
-                Ok(()) => {
+                Ok(alone) => {
                     let took = start.elapsed();
                     self.note_checked(took);
-                    return Ok(took);
+                    return Ok((took, alone.filter(|_| i == 0)));
                 }
                 Err(why) => reasons.push(format!("{server}: {why}")),
             }
@@ -106,11 +115,16 @@ impl WarpNet {
 
     /// One question of type A to `server`, in at most `check.limit`; on UDP
     /// it goes again each `check.resend`. Each answer with the id of the
-    /// question counts: the check is of the path, not of the name.
-    async fn ask_once(&self, server: &Resolver, check: &DataPathCheck) -> Result<(), String> {
+    /// question counts: the check is of the path, not of the name. On UDP,
+    /// the time of the exchange when the question went once.
+    async fn ask_once(&self, server: &Resolver, check: &DataPathCheck) -> Result<Option<Duration>, String> {
         // A server of a family that the device lacks gets no question.
         self.families().check(server.addr()).map_err(|e| e.to_string())?;
         let query = resolver::question(&check.name, wire::A)?;
+        if let Resolver::Udp(addr) = server {
+            let timed = resolver::udp_exchange_timed(self, *addr, &query, check.limit, check.resend).await?;
+            return Ok(timed.1);
+        }
         let resolvers = resolver::Resolvers {
             list: vec![server.clone()],
             tls: check.tls.clone(),
@@ -118,7 +132,51 @@ impl WarpNet {
             resend: check.resend,
             connect_timeout: check.limit,
         };
-        resolvers.exchange_with(self, server, &query).await.map(|_| ())
+        resolvers.exchange_with(self, server, &query).await.map(|_| None)
+    }
+}
+
+impl Warp {
+    /// Open a session ([`Warp::open_session`]), start the stack over it, and
+    /// check that a packet crosses it ([`crate::NetSettings::check`],
+    /// PodUtils/podnet issue 120). A session that carries no packet is a
+    /// failure, and its door goes last for the next session
+    /// ([`Warp::mark_door_bad`], issue 133).
+    ///
+    /// With [`crate::Settings::carry`], the stack of the carried device
+    /// inside this one ([`crate::CARRY_MTU`]).
+    pub async fn connect(&self) -> Result<WarpNet, Failure> {
+        let outer = self.connect_outer().await?;
+        match &self.settings.carry {
+            None => Ok(outer),
+            Some(peer) => self.connect_carried(outer, peer).await,
+        }
+    }
+
+    async fn connect_outer(&self) -> Result<WarpNet, Failure> {
+        let session = self.open_session().await?;
+        let settings = &self.settings;
+        let (v4, v6) = self.session_addresses();
+        let net = WarpNet::start(session, v4, v6, &settings.net, settings.report.clone())?;
+        let Some(check) = &settings.net.check else {
+            tracing::debug!("no check of the data path");
+            return Ok(net);
+        };
+        match net.check_timed(check).await {
+            Ok((took, first)) => {
+                tracing::info!(ms = took.as_millis() as u64, "a packet crossed the MASQUE session");
+                if let Some(first) = first {
+                    net.note_first_answer(first);
+                }
+                settings.report.decision("warp.check", "answered");
+                Ok(net)
+            }
+            Err(failure) => {
+                self.mark_door_bad();
+                settings.report.decision("warp.check", "silent");
+                Err(failure)
+            }
+        }
     }
 }
 
