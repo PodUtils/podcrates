@@ -321,7 +321,7 @@ kinds and the rules.
 | #338 | report | pod-derp server: the WebSocket message bound of PodUtils/podssh@T-1283 is not ported (64 KiB messages break stock clients), and the queue drops that remain | open (the bound is in `fd9fbe0c`, T-4510 done) | T-4510, T-4511 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
-#79 to #81, #232 to #235, #256, #264 to #271, #289 to #293, #329 to #333, #341, #342, #343, #345, #346, #349, #351 and #352 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962, T-4390, T-4515), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
+#79 to #81, #232 to #235, #256, #264 to #271, #289 to #293, #329 to #333, #341, #342, #343, #345, #346, #349, #351, #352 and #353 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962, T-4390, T-4515), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
 
 Each message of another repository that holds an ask of podcrates is a row of the table below. PodUtils/podforge#1 (the deferred git server) maps to T-217 to T-220.
 

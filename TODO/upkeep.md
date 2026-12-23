@@ -11439,12 +11439,12 @@ not installed on the host that made the change.
 
 # T-4515: Dependabot updates: `windows-sys` 0.101, and the minor and patch group with `tar` 0.4.47 and OpenSSL 4.1
 
-**Source:** PodUtils/podcrates#345, #346 and #349 (Dependabot)
+**Source:** PodUtils/podcrates#345, #346, #349 and #353 (Dependabot; #353 replaces #349)
 **Category:** chore
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11480,6 +11480,20 @@ not installed on the host that made the change.
 cargo test -p pod-extract -p pod-cloudflare -p pod-gsr -p pod-iroh -p pod-relay-serve -p pod-quic --all-features
 cargo deny check
 ```
+
+## Done
+
+2026-12-23, `bbc5591f` (pull request #345), `2fbfc6aa` and `f4085486` (pull request #349). Release `v0.96.0`.
+
+- `cargo test --locked --workspace --all-features` on a leased host: 707 test programs, 8574 tests pass. Three tests
+  of `pod-proxy` that need a silent address pass in a network namespace.
+- `a_global_header_between_an_extension_and_its_member_is_refused` (`crates/pod-extract/src/pax/tests.rs`): a PAX
+  header, a GNU long name and a GNU long link, in both passes.
+- `one_megabyte_crosses_the_relay` and `different_secrets_fail_the_handshake` (`crates/pod-gsr/tests/loopback.rs`) pass
+  on OpenSSL 4.1.0. The live test against a peer of another party did not run.
+- `cargo check --workspace --all-targets --all-features` passes on Windows, with no `pod-gsr` and no `static-probe`.
+- `cargo deny check` passes. #346 stays open.
+- `libc` 0.2.192 of #353 came after the test run. It comes with the next group.
 
 # T-4516: `rustls` 0.23.49 changes the key exchange groups on the wire: choose the groups before the update
 
