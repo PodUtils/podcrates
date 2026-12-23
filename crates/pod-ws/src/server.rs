@@ -73,6 +73,53 @@ pub fn check_upgrade_or_raw(head: &Request) -> Result<Upgrade, Refused> {
     Ok(upgrade)
 }
 
+/// Which `Origin` an upgrade may carry. The default refuses every request with
+/// one (a pipe that no page may reach); a browser console names its own
+/// origins instead, explicitly.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum OriginPolicy {
+    /// No `Origin` at all: the relays' and `ws-listen:`'s rule (the default).
+    #[default]
+    Refuse,
+    /// Exactly one `Origin`, byte for byte one of these (`https://host[:port]`,
+    /// as a browser serializes it: lower-case scheme and host, no path, no
+    /// trailing slash, the port only when it is not the scheme's default). A
+    /// missing `Origin` is refused too: a browser always sends one on a
+    /// WebSocket upgrade, and a console serves browsers. `null`, another
+    /// port, another case, a sub-domain or a Unicode spelling of a punycode
+    /// host are other origins. Never relaxed to same-site.
+    Exact(Vec<String>),
+}
+
+impl OriginPolicy {
+    /// Whether the request's `Origin` headers pass.
+    pub fn check(&self, head: &Request) -> Result<(), Refused> {
+        let mut origins = head.headers.iter().filter(|(n, _)| n == "origin").map(|(_, v)| v.as_str());
+        match self {
+            OriginPolicy::Refuse => no_origin(head),
+            OriginPolicy::Exact(allowed) => {
+                let (Some(origin), None) = (origins.next(), origins.next()) else {
+                    return refused(403, "a browser console takes exactly one Origin", vec![]);
+                };
+                if allowed.iter().any(|a| a == origin) {
+                    Ok(())
+                } else {
+                    refused(403, "this Origin is not one this console serves", vec![])
+                }
+            }
+        }
+    }
+}
+
+/// [`check_upgrade`] with an explicit [`OriginPolicy`]:
+/// `check_upgrade_with(head, &OriginPolicy::Refuse)` is `check_upgrade(head)`.
+pub fn check_upgrade_with(head: &Request, origins: &OriginPolicy) -> Result<String, Refused> {
+    opening(head)?;
+    let key = keyed(head)?;
+    origins.check(head)?;
+    Ok(key)
+}
+
 /// GET, HTTP/1.1 that names its Host, and the two tokens of an upgrade.
 fn opening(head: &Request) -> Result<(), Refused> {
     if head.method != "GET" {
@@ -303,5 +350,38 @@ mod tests {
         let answer = String::from_utf8(switching_raw()).unwrap();
         assert_eq!(answer, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n");
         assert_eq!(webtunnel_takes(&answer), Ok(()), "a WebTunnel client takes it");
+    }
+
+    #[test]
+    fn an_exact_origin_policy_takes_only_its_origins() {
+        let console = OriginPolicy::Exact(vec!["https://m1.example.ts.net".into(), "https://[fd7a::1]:8443".into()]);
+        let with = |extra: &str| check_upgrade_with(&head(extra), &console).map(|_| ()).map_err(|r| r.status);
+        assert_eq!(with("Origin: https://m1.example.ts.net\r\n"), Ok(()));
+        assert_eq!(with("Origin: https://[fd7a::1]:8443\r\n"), Ok(()));
+        for bad in [
+            "Origin: https://m2.example.ts.net\r\n",      // another machine on the same site
+            "Origin: https://evil.example\r\n",           // cross-site
+            "Origin: null\r\n",                           // sandboxed or opaque
+            "Origin: https://m1.example.ts.net:8443\r\n", // another port
+            "Origin: http://m1.example.ts.net\r\n",       // another scheme
+            "Origin: https://M1.example.ts.net\r\n",      // not as a browser serializes it
+            "Origin: https://m1.example.ts.net/\r\n",     // a path
+            "Origin: https://sub.m1.example.ts.net\r\n",  // a sub-domain
+            "Origin: https://xn--mnchen-3ya.example\r\n", // IDN: punycode is just another origin here
+            "Origin: https://[fd7a::1]\r\n",              // IPv6 without the port
+            "",                                           // none: a console serves browsers
+            "Origin: https://m1.example.ts.net\r\nOrigin: https://m1.example.ts.net\r\n", // twice
+        ] {
+            assert_eq!(with(bad), Err(403), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn the_default_policy_is_the_old_rule() {
+        assert_eq!(OriginPolicy::default(), OriginPolicy::Refuse);
+        let refuse = |extra: &str| check_upgrade_with(&head(extra), &OriginPolicy::Refuse).map_err(|r| r.status);
+        assert!(refuse("").is_ok());
+        assert_eq!(refuse("Origin: https://m1.example.ts.net\r\n"), Err(403));
+        assert_eq!(check_upgrade(&head("Origin: https://a\r\n")).unwrap_err().status, 403);
     }
 }
