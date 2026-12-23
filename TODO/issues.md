@@ -321,6 +321,8 @@ kinds and the rules.
 | #338 | report | pod-derp server: the WebSocket message bound of PodUtils/podssh@T-1283 is not ported (64 KiB messages break stock clients), and the queue drops that remain | open (the bound is in `fd9fbe0c`, T-4510 done) | T-4510, T-4511 |
 | #339 | report | pod-ts (T-039): what an in-process node needs on a private tailnet from a lossy 280 ms client: private DERP, WebSocket per region, rebind, deeper queue, loss-aware path | open | T-4517 |
 | #340 | report | Development setup: enforce tool pins and fail when requested tools remain missing | open | T-4518 |
+| #350 | coord | COORD-186: podcrates v0.95.0 is out: partial MASQUE sends, names in the WARP tunnel, the relay order by the data path, the rank file under a lock, Dial::datagrams_to, ICMP builders (to all) | closed (COORD-187, #354, replaces it) | none |
+| #354 | coord | COORD-187: podcrates v0.96.0 is out: the carrier mark (sockmark), pod-rdcleanpath, DERP messages of whole frames, web pages on the relay, rustls held at 0.23.48 (to all) | open | none |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
 #79 to #81, #232 to #235, #256, #264 to #271, #289 to #293, #329 to #333, #341 to #349, #351, #352 and #353 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962, T-4390, T-4515), the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`), `pod-rdcleanpath` (T-4513), and the transports of `pod-warp` and `pod-relay` (#347).

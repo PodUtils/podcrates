@@ -54,12 +54,14 @@ is done. Git and the record keep finished work.
 
 ## Releases
 
-- `v0.96.0` is the release of this commit (`docs/releases/v0.96.0.md`): the
-  carrier mark (T-4509), the bound of a DERP message (T-4510), the roads
+- `v0.96.0` is out (tag at `cc4a4220`, signed `SHA256SUMS`, the images of
+  `ghcr.io/podutils`; release run 51324059974, the run on the tag 51326674263,
+  the dry run 51321676313; the dry run of `publish.yml` on the tag
+  51329457510). It holds the carrier mark (T-4509), the bound of a DERP message (T-4510), the roads
   for a web page (T-4508), the crate `pod-rdcleanpath` (T-4513) and the
   updates of the dependencies (T-4515; `rustls` stays at 0.23.48, T-4516). `env_logger` 0.11 (#346) waits for a
-  release of `h2` with that range. Its hand-off is COORD-187. It replaces COORD-186
-  (#350) and carries the steps of `v0.95.0` that a consumer has not taken.
+  release of `h2` with that range. Its hand-off is COORD-187 (#354): amend its
+  section "Takes" at each take. It replaces COORD-186 (#350), which is closed, and carries the steps of `v0.95.0` that a consumer has not taken.
   The two leases of the last session accept a TCP connection to each
   address, so three tests of `pod-proxy` that need a silent address fail
   there: `a_silent_first_address_does_not_hold_the_dial`,
@@ -72,8 +74,8 @@ is done. Git and the record keep finished work.
   steps of `v0.94.0` (which had no hand-off) and of `v0.95.0`, and replaces
   COORD-185 (#335), which is closed. Takes: podnet at `b245fa1b` (in its
   `v0.4.0-beta.28`). The work came from the rescue of the WARP path of podnet
-  (T-4503 to T-4507). `issue-sync.yml` fails on `main` since `261102f7`: the
-  record names 118 issues that GitHub deleted (a fault before this release).
+  (T-4503 to T-4507). The record marks each issue that GitHub deleted
+  (T-4519; the text is in `docs/reports/deleted-issues-2026-12-23.md`).
 - `v0.93.0` is out (tag at `08684365`, signed `SHA256SUMS`, 20 assets, the
   images of `ghcr.io/podutils`; release run 48491341938). Its hand-off is
   COORD-185 (#335): amend its section "Takes" at each take of a consumer;
