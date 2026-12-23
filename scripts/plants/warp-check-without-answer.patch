@@ -5,7 +5,7 @@
                  Ok(Ok(_)) => {}
                  Ok(Err(e)) => return Err(e.to_string()),
 -                Err(_) => break,
-+                Err(_) => return Ok(Vec::new()),
++                Err(_) => return Ok((Vec::new(), None)),
              }
          }
          if tokio::time::Instant::now() >= deadline {
