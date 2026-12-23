@@ -109,11 +109,23 @@ pub struct Framed<R> {
     pending: Option<Member>,
     /// The `size` record of the last `x`.
     pending_size: Option<u64>,
+    /// A GNU long name or long link waits for the member after it.
+    pending_long: bool,
 }
 
 impl<R: Read> Framed<R> {
     pub fn new(inner: R, side: Side) -> Framed<R> {
-        Framed { inner, side, mode: Mode::Header, out: Vec::new(), at: 0, offset: 0, pending: None, pending_size: None }
+        Framed {
+            inner,
+            side,
+            mode: Mode::Header,
+            out: Vec::new(),
+            at: 0,
+            offset: 0,
+            pending: None,
+            pending_size: None,
+            pending_long: false,
+        }
     }
 
     fn refuse(&self, what: String, why: String) -> io::Error {
@@ -179,8 +191,17 @@ impl<R: Read> Framed<R> {
                 let why = format!("a GNU long name of {size} bytes, more than {LONG_MAX}");
                 return Err(self.refuse(what("GNU long name"), why));
             }
+            self.pending_long = true;
             return self.data(block, size);
         }
+        // Other readers apply the extension to the member after the `g`, so
+        // the two would give one member two names. The `tar` reader refuses
+        // it too, with no name.
+        if kind.is_pax_global_extensions() && (self.pending.is_some() || self.pending_long) {
+            let why = "a PAX global header between an extension header and its member".to_string();
+            return Err(self.refuse(what("PAX global header"), why));
+        }
+        self.pending_long = false;
         // A member that the `tar` reader gives: the records of the `x`
         // before it are its records. An extension type that it gives as an
         // entry (`g`, or one with no ustar header) takes no `size` record.

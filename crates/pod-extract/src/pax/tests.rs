@@ -168,19 +168,44 @@ fn a_pax_header_that_does_not_parse_is_refused() {
     assert!(matches!(&r.refusal, Refusal::Member(w) if w.contains("does not parse")), "{r:?}");
 }
 
-#[test]
-fn a_global_header_is_an_entry_and_takes_the_records_before_it() {
-    let mut b = tar::Builder::new(Vec::new());
-    b.append_pax_extensions([("SCHILY.xattr.user.a", &b"1"[..])]).unwrap();
+/// A global header with no records.
+fn global(b: &mut tar::Builder<Vec<u8>>) {
     let mut h = tar::Header::new_ustar();
     h.set_entry_type(tar::EntryType::XGlobalHeader);
     h.set_size(0);
     b.append_data(&mut h, "global", std::io::empty()).unwrap();
+}
+
+#[test]
+fn a_global_header_is_an_entry_with_no_records() {
+    let mut b = tar::Builder::new(Vec::new());
+    global(&mut b);
+    b.append_pax_extensions([("SCHILY.xattr.user.a", &b"1"[..])]).unwrap();
     file(&mut b, "f", b"x");
+    // A long name of GNU, used by its member before the next global header.
+    file(&mut b, &"n".repeat(150), b"y");
+    global(&mut b);
     let got = read_all(&b.into_inner().unwrap()).unwrap();
-    assert_eq!(got.len(), 2);
-    assert_eq!(got[0].1.xattrs.len(), 1);
-    assert_eq!((got[1].0.as_slice(), got[1].1.clone()), (&b"f"[..], Member::default()));
+    assert_eq!(got.iter().map(|e| e.1.xattrs.len()).collect::<Vec<_>>(), [0, 1, 0, 0]);
+    assert_eq!((got[1].0.as_slice(), got[2].0.len()), (&b"f"[..], 150));
+}
+
+#[test]
+fn a_global_header_between_an_extension_and_its_member_is_refused() {
+    let mut pax = tar::Builder::new(Vec::new());
+    pax.append_pax_extensions([("path", &b"g"[..])]).unwrap();
+    // A long name that is in its block, with no member of its own.
+    let mut long = bare(tar::EntryType::GNULongName, 2);
+    long.extend(b"g\0");
+    long.resize(BLOCK * 2, 0);
+    for start in [pax.into_inner().unwrap()[..BLOCK * 2].to_vec(), long] {
+        let mut b = tar::Builder::new(start);
+        global(&mut b);
+        file(&mut b, "f", b"x");
+        let f = crate::remove::collect("sha256:layer", &mut Cursor::new(b.into_inner().unwrap())).unwrap_err();
+        let r = crate::error::refused(&f).unwrap_or_else(|| panic!("no refusal: {f}"));
+        assert!(matches!(&r.refusal, Refusal::Member(w) if w.contains("PAX global header")), "{r:?}");
+    }
 }
 
 /// Where a record goes.

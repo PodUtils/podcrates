@@ -373,7 +373,8 @@ newline byte round-trips and the bytes after it are not records; a `path`
 with a newline byte comes from the side; the last `size` record frames the
 member for both readers; a PAX header of 2 MiB and a GNU long name of
 8 KiB are refused before the reader reads their data, in both passes; a
-global header is an entry. The plant: `extract-t961-pax-header-unbounded`.
+global header is an entry, and one between an extension header and its
+member is refused (T-4515). The plant: `extract-t961-pax-header-unbounded`.
 
 `pax::tests::each_class_of_pax_record_goes_to_its_reader_with_a_newline_byte_or_none`
 (PodUtils/podvm#643): a record of each class, with a newline byte in its

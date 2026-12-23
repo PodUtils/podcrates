@@ -114,15 +114,16 @@ rustls has no SRP cipher suite, so the crate links OpenSSL (call C34 of
 `docs/decisions.md`). This is an exception to rule 4 of `docs/design.md`
 (the binary gives the rustls provider): the SRP context is OpenSSL's, and
 no other crate shares it. The workspace dependency `openssl` has the feature `vendored`:
-openssl-src builds OpenSSL 3.6.3 from source, and each binary links it
+openssl-src builds OpenSSL 4.1.0 from source, and each binary links it
 static. The static probe (`examples/static-probe`) calls `check_tls`, so
 CI proves the link on each target.
 
 The context is TLS 1.2 with `SRP-AES-256-CBC-SHA` and the group of the
 service (`4096`), with no session tickets and no renegotiation. TLS 1.3 has
-no SRP suite. Both sides cap the version at TLS 1.2: on OpenSSL 3.6.3 the
-loopback tests pair with this cap, with a cap on the server alone, and with
-no cap; the live run through the relay used the cap on both sides. The
+no SRP suite. Both sides cap the version at TLS 1.2, and the loopback tests
+pair with this cap on OpenSSL 4.1.0. On 3.6.3, a cap on the server alone
+and no cap paired too, and the live run through the relay used the cap on
+both sides. The
 server sets the verifier with `SSL_set_srp_server_param_pw`; the client
 names the user and gives the password. The password is the text
 `secret-prefix`, the derived password and `secret-suffix`; the copy that

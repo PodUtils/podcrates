@@ -11436,3 +11436,46 @@ POD_CHECK_TARGET_MAX_GB=0 sh scripts/agent/check.sh notest
 2026-12-10. `scripts/agent/check.sh` removes the debug profiles of the target
 above the bound before the stale-target step. `sh -n` passes; shellcheck is
 not installed on the host that made the change.
+
+# T-4515: Dependabot updates: `windows-sys` 0.101, and the minor and patch group with `tar` 0.4.47 and OpenSSL 4.1
+
+**Source:** PodUtils/podcrates#345, #346 and #349 (Dependabot)
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+#345 moves `windows-sys` from 0.61 to 0.101 in six crates. #349 moves 13 crates (`tokio`, `tracing`, `tar`, `openssl`,
+`openssl-sys`, `rustls`, `noq`, `noq-proto`, `ml-kem`, `rcgen`, `socket2`, `iroh-dns`, `indexmap`). #346 moves
+`env_logger` from 0.10 to 0.11 in `vendor/h2`. The checks of #346 and #349 fail for reasons of their own.
+
+## Premise
+
+- Read: the lock diff of each pull request. #345 also moves crates of other parties from `windows-sys` 0.61 back to
+  0.59. #349 moves `derive-deftly-macros` from `indexmap` 2 back to 1.9.3.
+- Read: the source of `tar` 0.4.46 and 0.4.47. The new release refuses a PAX global header between an extension header
+  and its member. Other readers apply the extension to the member after it, so one member had two names.
+- Read: `openssl-sys` 0.9.119 asks for `openssl-src` `^400.0.1`. Thus the update moves OpenSSL from 3.6.3 to 4.1.0
+  (`pod-gsr` only).
+- Read: `h2` 0.4.21, the last release, asks for `env_logger` `^0.10`. `vendor/h2` must be the crate of upstream plus
+  its patches (`scripts/check-vendor.py`).
+
+## Approach
+
+1. #345: change the range in the six crates. Move only the crates of the workspace in both lock files.
+2. #349: apply its lock diff and keep `indexmap` 2 for `derive-deftly-macros`. Move the same crates of
+   `fuzz/Cargo.lock`.
+3. `rustls` 0.23.49 deprecates `ServerConfig::builder`. The stand-in of `pod-cloudflare` names its provider.
+4. `pod-extract` refuses the global header with its own named refusal, before the `tar` reader fails with an I/O error.
+5. `pod-gsr`: its version test and its README name OpenSSL 4.
+6. #346: do not take it. It waits for a release of `h2` with the new range.
+
+## Prove
+
+```sh
+cargo test -p pod-extract -p pod-cloudflare -p pod-gsr -p pod-iroh -p pod-relay-serve -p pod-quic --all-features
+cargo deny check
+```

@@ -23,7 +23,9 @@ pub async fn local_pair() -> Pair {
     let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
     let cert = rcgen::CertificateParams::new(vec!["edge.test".to_string()]).unwrap().self_signed(&key).unwrap();
     let key_der = rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into());
-    let mut server_tls = rustls::ServerConfig::builder()
+    let mut server_tls = rustls::ServerConfig::builder_with_provider(Arc::new(pod_tls::crypto::ring_classical()))
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(vec![cert.der().clone()], key_der)
         .unwrap();

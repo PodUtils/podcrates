@@ -92,9 +92,9 @@ impl Srp {
     pub(crate) fn new(settings: &Settings, identity: &Identity, side: Side) -> Result<Srp, Failure> {
         let mut builder = SslContextBuilder::new(SslMethod::tls()).map_err(setup)?;
         // TLS 1.3 has no SRP suite. Both sides are held to TLS 1.2: the
-        // loopback tests pair with this cap on OpenSSL 3.6.3, and so do a cap
-        // on the server alone and no cap; the live run through the relay used
-        // this one.
+        // loopback tests pair with this cap on OpenSSL 4.1.0. On 3.6.3, a cap
+        // on the server alone and no cap paired too; the live run through the
+        // relay used this one.
         builder.set_min_proto_version(Some(SslVersion::TLS1_2)).map_err(setup)?;
         builder.set_max_proto_version(Some(SslVersion::TLS1_2)).map_err(setup)?;
         builder.set_cipher_list(&settings.cipher).map_err(setup)?;
@@ -173,9 +173,9 @@ mod tests {
     }
 
     #[test]
-    fn the_check_names_an_openssl_3() {
+    fn the_check_names_an_openssl_4() {
         let version = check_tls(&settings()).expect("the contexts of both sides");
-        assert!(version.starts_with("OpenSSL 3."), "{version}");
+        assert!(version.starts_with("OpenSSL 4."), "{version}");
     }
 
     #[test]
