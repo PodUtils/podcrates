@@ -28,7 +28,7 @@ pub enum Kind {
 }
 
 /// One number of the list: what it is, whether it is open, whether GitHub
-/// no longer has it (an issue that its owner deleted), and its line.
+/// no longer has it, and its line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Number {
     pub kind: Kind,
@@ -90,8 +90,8 @@ pub struct Map {
     pub pulls: Option<(usize, Vec<u32>)>,
 }
 
-/// The list: `NUMBER issue|pull open|closed` on each line, or `NUMBER issue
-/// deleted` for an issue that GitHub no longer has; `#` a comment.
+/// The list: `NUMBER issue|pull open|closed|deleted` on each line (`deleted`:
+/// GitHub no longer has the number); `#` a comment.
 pub fn read_list(text: &str, p: &mut Vec<Problem>) -> BTreeMap<u32, Number> {
     let mut list = BTreeMap::new();
     for (i, raw) in text.lines().enumerate() {
@@ -102,21 +102,17 @@ pub fn read_list(text: &str, p: &mut Vec<Problem>) -> BTreeMap<u32, Number> {
         let words: Vec<&str> = line.split_whitespace().collect();
         let parsed = match words.as_slice() {
             [n, kind, state] => match (n.parse::<u32>(), *kind, *state) {
-                (Ok(n), "issue" | "pull", "open" | "closed") => {
-                    Some((n, if *kind == "issue" { Kind::Issue } else { Kind::Pull }, *state == "open", false))
+                // A pull request goes too when GitHub removes the account of its author.
+                (Ok(n), "issue" | "pull", "open" | "closed" | "deleted") => {
+                    let kind = if *kind == "issue" { Kind::Issue } else { Kind::Pull };
+                    Some((n, kind, *state == "open", *state == "deleted"))
                 }
-                // Only an issue can be deleted on GitHub; a pull request stays.
-                (Ok(n), "issue", "deleted") => Some((n, Kind::Issue, false, true)),
                 _ => None,
             },
             _ => None,
         };
         let Some((n, kind, open, deleted)) = parsed else {
-            p.push(Problem::new(
-                LIST_AT,
-                i + 1,
-                format!("not NUMBER issue|pull open|closed, or NUMBER issue deleted: {line:?}"),
-            ));
+            p.push(Problem::new(LIST_AT, i + 1, format!("not NUMBER issue|pull open|closed|deleted: {line:?}")));
             continue;
         };
         if list.insert(n, Number { kind, open, deleted, line: i + 1 }).is_some() {
@@ -351,17 +347,19 @@ mod tests {
     }
 
     /// An issue that GitHub no longer has is `deleted`, and its row says so;
-    /// a pull request cannot be.
+    /// a deleted pull request stays in the line of pull requests.
     #[test]
     fn a_deleted_issue_is_listed_and_its_row_must_say_so() {
         let mut p = Vec::new();
-        let list = read_list("15 issue deleted\n16 pull deleted\n", &mut p);
-        assert_eq!(list.len(), 1, "{p:?}");
-        assert!(list[&15].deleted && !list[&15].open);
-        assert_eq!(p.len(), 1, "a deleted pull request is no form: {p:?}");
+        let list = read_list("15 issue deleted\n16 pull deleted\n17 pull gone\n", &mut p);
+        assert_eq!(p.len(), 1, "only the word `gone` is no form: {p:?}");
+        for n in [15, 16] {
+            assert!(list[&n].deleted && !list[&n].open, "#{n}");
+        }
+        assert_eq!(list[&16].kind, Kind::Pull);
         let map = |state: &str| {
             read_map(&format!(
-                "| Issue | Subject | State | Entries |\n| --- | --- | --- | --- |\n| #15 | a | {state} | T-1 |\n"
+                "| Issue | Subject | State | Entries |\n| --- | --- | --- | --- |\n| #15 | a | {state} | T-1 |\n\n#16 are pull requests\n"
             ))
         };
         let mut p = Vec::new();

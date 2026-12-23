@@ -50,7 +50,7 @@ class Unreadable(Exception):
 
 def listed(drop):
     """The list: {number: (kind, state)}. A line is `NUMBER issue|pull
-    open|closed` or `NUMBER issue deleted`; `#` starts a comment."""
+    open|closed|deleted`; `#` starts a comment."""
     out = {}
     try:
         text = LIST.read_text(encoding="utf-8")
@@ -61,12 +61,14 @@ def listed(drop):
         if not line or line.startswith("#"):
             continue
         words = line.split()
-        ok = len(words) == 3 and words[0].isdigit() and (
-            (words[1] in ("issue", "pull") and words[2] in ("open", "closed"))
-            or (words[1] == "issue" and words[2] == "deleted")
+        ok = (
+            len(words) == 3
+            and words[0].isdigit()
+            and words[1] in ("issue", "pull")
+            and words[2] in ("open", "closed", "deleted")
         )
         if not ok:
-            raise Unreadable(f"{LIST}:{n}: not NUMBER issue|pull open|closed, or NUMBER issue deleted: {line!r}")
+            raise Unreadable(f"{LIST}:{n}: not NUMBER issue|pull open|closed|deleted: {line!r}")
         number = int(words[0])
         if number in out:
             raise Unreadable(f"{LIST}:{n}: #{number} is listed twice")
@@ -151,7 +153,7 @@ def differences(mine, theirs):
         # The record did not import a closed number before FIRST.
         if number < FIRST and here is None and there[1] != "open":
             continue
-        # A deleted issue agrees with its absence from GitHub, and only then.
+        # A deleted number agrees with its absence from GitHub, and only then.
         if there is None and here[1] == "deleted":
             continue
         if here is None:
