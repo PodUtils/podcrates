@@ -34,14 +34,14 @@ kinds and the rules.
 | #24 | report | Import `pod-gsr` and its data file | closed | T-086 |
 | #25 | report | `pod_gsr::Stream` cuts a record as a clean end | closed | T-087 |
 | #26 | report | `pod-gsr` synchronous face | closed | T-088 |
-| #27 | report | `tailscale-derp` watch checks only `/Regions` | closed | T-089 |
-| #28 | report | `ajam-relay` hosts have no watch | closed | T-090 |
-| #29 | report | `Way::lookup` skips the name check | closed | T-091 |
-| #30 | report | No `live.yml` | closed | T-092 |
-| #31 | report | README state and crate table are stale | closed | T-093 |
-| #32 | report | `docs/design.md` repository table is stale | closed | T-094 |
-| #33 | report | The static probe lacks `pod-proxy/blocking` | closed | T-095 |
-| #34 | report | `pod-proxy` README row lists 4 of 6 variables | closed | T-096 |
+| #27 | report | `tailscale-derp` watch checks only `/Regions` | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-089 |
+| #28 | report | `ajam-relay` hosts have no watch | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-090 |
+| #29 | report | `Way::lookup` skips the name check | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-091 |
+| #30 | report | No `live.yml` | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-092 |
+| #31 | report | README state and crate table are stale | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-093 |
+| #32 | report | `docs/design.md` repository table is stale | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-094 |
+| #33 | report | The static probe lacks `pod-proxy/blocking` | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-095 |
+| #34 | report | `pod-proxy` README row lists 4 of 6 variables | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-096 |
 | #35 | tracker | cfb: meta request for the tools that cfb needs from PodUtils (84 asks) | open (the owner's tracker; routed in `docs/research/fleet/asks.md`; M8 waits) | T-098, T-099 to T-120 |
 | #36 | tracker | githome: meta-meta tracker of the 14 asks of githome (rulings, trackers, index) | open (the owner's tracker; routed in `docs/research/fleet/asks.md`; M8 waits) | T-098, T-099, T-100, T-103, T-104, T-106, T-109 |
 | #37 | coord | COORD-013: podcrates v0.7.0 is released: each tag to v0.7.0 (to all) | closed | T-077, T-081 |
@@ -98,13 +98,13 @@ kinds and the rules.
 | #91 | coord | COORD-059: the answer to PodUtils/podvm#283: podcrates writes the trial of pod-relay's blocking facade in podvm (T-326); the wire is reverse-v1 (to podvm) | closed | T-326 |
 | #92 | coord | COORD-060: the answer to PodUtils/podnet#502: the crate's node and operator pass through the live relay from a runner with a direct egress; podcrates needs your log of relay connect -v (to podnet) | closed | T-327 |
 | #93 | coord | COORD-061: v0.32.0: the flush of pod-relay's operator; pod-link; TURN's integrity in pod-proxy; smee-io and hostc; podvm's trial of the blocking facade (to all) | closed | T-300, T-311, T-322, T-323, T-324, T-325, T-326, T-327, T-329, T-370 |
-| #94 | report | pod-devtunnel: add a Dev Tunnels management and relay client | open (T-386, the live run, waits for the owner's token) | T-378, T-386, T-385 |
-| #95 | report | pod-services: add SSH over 443 to the github-ssh service | closed | T-372 |
-| #96 | report | pod-services: add QSocket and Portal candidate relay entries with their measured limits | closed | T-376 |
-| #97 | report | pod-services: record Sandhole's required remote port | closed | T-373 |
-| #98 | report | pod-services: verify Serveo's URL rule and record anonymous authentication | closed | T-374 |
-| #99 | report | pod-services: add tuns.sh as an SSH tunnel entry | closed | T-375 |
-| #100 | report | pod-turn: add a TURN client on the existing STUN codec | closed | T-377 |
+| #94 | report | pod-devtunnel: add a Dev Tunnels management and relay client | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: open (T-386, the live run, waits for the owner's token) | T-378, T-386, T-385 |
+| #95 | report | pod-services: add SSH over 443 to the github-ssh service | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-372 |
+| #96 | report | pod-services: add QSocket and Portal candidate relay entries with their measured limits | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-376 |
+| #97 | report | pod-services: record Sandhole's required remote port | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-373 |
+| #98 | report | pod-services: verify Serveo's URL rule and record anonymous authentication | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-374 |
+| #99 | report | pod-services: add tuns.sh as an SSH tunnel entry | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-375 |
+| #100 | report | pod-turn: add a TURN client on the existing STUN codec | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-377 |
 | #101 | coord | COORD-062: the answer to PodUtils/podnet#510 and #512: pod-devtunnel and pod-turn in work; remote-port and Serveo's rule done; A11 and A12 in work, A13 stands as C119 (to podnet) | closed | T-373, T-374, T-377, T-378, T-390, T-391, T-392 |
 | #102 | coord | COORD-063: GNU tar with an absolute -C fails in a unit of the supervise rung; a relative -C passes (PodUtils/podrunner#70, podcrates T-328) (to podvm) (to podrunner) | closed | T-328 |
 | #103 | coord | COORD-064: v0.33.0: pod-turn, pod-devtunnel, pod-warp (first part), pod-netlab (offline part), A11 and A12 (to all) | closed | T-028, T-207, T-372, T-373, T-374, T-375, T-376, T-377, T-378, T-390, T-391 |
@@ -134,7 +134,7 @@ kinds and the rules.
 | #127 | coord | COORD-069: v0.35.0: pod-warp (relay race, HTTP/3, WireGuard, proxy, L4 door, Live, TUN), the kind file-host, an MQTT board, coturn and distribution on the loopback (to all) | closed | T-336, T-337, T-338, T-339, T-353, T-358, T-380, T-393, T-395, T-406, T-416, T-417 |
 | #128 | coord | COORD-070: the answer to PodUtils/podvm#291: the document of pod-hostprobe's own types, with its reader (T-485) (to podvm) | closed | T-485 |
 | #129 | coord | COORD-071: v0.36.0: the HTTP road's invariants 6 to 10 and its serial deadlock fixed, the report of pod-hostprobe with its reader, the trial of pod-warp in podnet (to all) | closed | T-412, T-476, T-477, T-485 |
-| #130 | deferred | [DEFERRED] Serve ECH, shape the ClientHello, and measure the handshake | open (deferred by its author) | T-490 |
+| #130 | deferred | [DEFERRED] Serve ECH, shape the ClientHello, and measure the handshake | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: open (deferred by its author) | T-490 |
 | #131 | coord | pod-git: T-217 to T-220 move to PodUtils/podforge (deferred) (to podforge) | closed | T-217, T-218, T-219, T-220 |
 | #132 | coord | COORD-072: podrunner's Q10 (a Docker Engine API socket for each job): which decision did podrunner record? (to podrunner) | closed | T-146 |
 | #133 | coord | COORD-073: the answer to PodUtils/podnet#521: the plan, the order and the tags for podnet's complete beta (to podnet) | closed | T-027, T-029, T-301, T-305, T-310, T-420, T-421, T-475, T-493, T-494, T-495, T-496, T-497, T-498, T-499, T-500, T-501, T-502 |
@@ -216,8 +216,8 @@ kinds and the rules.
 | #209 | coord | COORD-121: v0.61.0: podlab run --way-out, the rows that send a packet out, the fix of chroot_usable (podvm#443), the signed installer (to all) | closed | T-746, T-751, T-758, T-717, T-718 |
 | #210 | coord | COORD-122: v0.62.0: the servers of the command in a network lab (podssh#282), the ids inside the user namespace (podvm#447), the line of each resume (podssh#283) (to all) | closed | T-759, T-760, T-786, T-767 |
 | #211 | coord | COORD-123: v0.63.0: the ids of the plan for a foreground podvm run (podvm#452), the installer for a copy of a tree (podnet#597), the rule "needs one of" of pod-manual (to all) | closed | T-787, T-773, T-756, T-788 |
-| #212 | report | pod-turn has no STUN client, so the NAT probe lives in podssh | closed | T-802 |
-| #213 | report | the pod-link ARQ has no forward erasure code | open | T-803 |
+| #212 | report | pod-turn has no STUN client, so the NAT probe lives in podssh | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: closed | T-802 |
+| #213 | report | the pod-link ARQ has no forward erasure code | deleted (text: `docs/reports/deleted-issues-2026-12-23.md`); before: open | T-803 |
 | #214 | coord | COORD-124: v0.64.0: pod-tor and pod-iroh (the move of podssh), the SIGPIPE of the lab (podvm#455), the wire of pod-link, the line of each stall (podssh#283) (to all) | closed | T-767, T-792, T-747, T-755, T-796, T-774, T-775, T-776, T-777, T-778, T-800, T-804, T-038, T-037 |
 | #215 | coord | COORD-125: v0.65.0: the PID namespace of pod-enter (podvm#457), a node on a held lost socket (podnet#604), the layer on the HTTP road (podssh#287), four forms of pod-manual (podssh#288), the roots of a way out (podvm#455) (to all) | closed | T-806, T-805, T-801, T-797, T-807, T-808, T-810 |
 | #216 | coord | COORD-126: v0.66.0: the init of a PID namespace keeps no descriptor of the caller (podvm#460), the writes of pod-devtunnel (to all) | closed | T-811, T-378 |
@@ -315,13 +315,15 @@ kinds and the rules.
 | #327 | coord | COORD-182: podos-artifact-1: `boot_requirements` and the roles of the PVM kernels (to podos) | open | T-4190, T-4191 |
 | #328 | coord | COORD-183: podcrates v0.92.0 is out: the ssh road of podrelay, the nested lock and the proc modes of pod-enter, the handles of pod-services, the cleartext and h2 shape of pod-relay, QEMU podos-20261209-fdc1262, the podos-20261208-22f8048 kernels (to all) | closed (replaced by #335, COORD-185) | T-3858 |
 | #334 | coord | COORD-184: the two faults of the deployments that `podrelay conform` found: the iroh Worker answers `500` for its documents and the mint, and `mw-lax-1` runs podssh 1.1.0-beta.3 (to podssh) | open (podssh answered in PodUtils/podssh#437; the operator holds both faults) | T-4398, T-4399 |
-| #335 | coord | COORD-185: podcrates v0.93.0 is out (to all) | open (the hand-off of `v0.93.0` at `08684365`; it closes when each consumer names the tag, call C780) | none |
+| #335 | coord | COORD-185: podcrates v0.93.0 is out (to all) | closed (COORD-186, #350, replaces it) | none |
 | #336 | report | pod-rdcleanpath: an RDCleanPath codec and gateway crate next to pod-ws, for browser RDP | open (the crate is on `main`, T-4513 done) | T-4513, T-4514 |
 | #337 | report | Browser console pieces: an Origin allow list in pod-ws, a tailscaled LocalAPI client (whois, path, cert), single-use tickets, terminal control frames, pod-term for wasm32 | open (`OriginPolicy::Exact` is in `d74c9dba`) | T-4512 |
 | #338 | report | pod-derp server: the WebSocket message bound of PodUtils/podssh@T-1283 is not ported (64 KiB messages break stock clients), and the queue drops that remain | open (the bound is in `fd9fbe0c`, T-4510 done) | T-4510, T-4511 |
+| #339 | report | pod-ts (T-039): what an in-process node needs on a private tailnet from a lossy 280 ms client: private DERP, WebSocket per region, rebind, deeper queue, loss-aware path | open | T-4517 |
+| #340 | report | Development setup: enforce tool pins and fail when requested tools remain missing | open | T-4518 |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
-#79 to #81, #232 to #235, #256, #264 to #271, #289 to #293, #329 to #333, #341, #342, #343, #345, #346, #349, #351, #352 and #353 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962, T-4390, T-4515), and the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`).
+#79 to #81, #232 to #235, #256, #264 to #271, #289 to #293, #329 to #333, #341 to #349, #351, #352 and #353 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962, T-4390, T-4515), the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`), `pod-rdcleanpath` (T-4513), and the transports of `pod-warp` and `pod-relay` (#347).
 
 Each message of another repository that holds an ask of podcrates is a row of the table below. PodUtils/podforge#1 (the deferred git server) maps to T-217 to T-220.
 

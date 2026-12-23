@@ -175,8 +175,8 @@ no XL: make two entries.
   columns; the column Kind can be absent. The State starts with the state
   of the issue in the record: `open`, `closed` or `deleted`.
 - `TODO/github.txt` lists each number of GitHub from #1 on, one on each
-  line: `NUMBER issue|pull open|closed`, or `NUMBER issue deleted` for an
-  issue that GitHub deleted. The record sets the state: the sync
+  line: `NUMBER issue|pull open|closed|deleted`. `deleted`: GitHub no
+  longer has the number. The record sets the state: the sync
   (`scripts/issue-sync.py`, below) makes GitHub agree.
 
 ### The kind of an issue
@@ -232,7 +232,7 @@ no XL: make two entries.
   result. An issue of a project with no sync yet is closed by its session.
 - An issue that GitHub deleted stays in the list as `NUMBER issue
   deleted`. Its row's State starts with `deleted`. Its entries stay. No
-  comment goes to it.
+  comment goes to it. `docs/reports/` keeps the text that a copy gives.
 
 ## 5. Claims of "yet"
 

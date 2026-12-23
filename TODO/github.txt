@@ -1,6 +1,6 @@
 # The numbers of GitHub (issues and pull requests) of this repository, with
-# their states. One on each line: NUMBER issue|pull open|closed, or
-# NUMBER issue deleted for an issue that GitHub deleted.
+# their states. One on each line: NUMBER issue|pull open|closed|deleted
+# (deleted: GitHub no longer has the number).
 #
 # The list holds each number from 1 on. `cargo todo check` holds
 # TODO/issues.md to this list. scripts/check-github-numbers.py holds this
@@ -31,14 +31,14 @@
 24 issue closed
 25 issue closed
 26 issue closed
-27 issue closed
-28 issue closed
-29 issue closed
-30 issue closed
-31 issue closed
-32 issue closed
-33 issue closed
-34 issue closed
+27 issue deleted
+28 issue deleted
+29 issue deleted
+30 issue deleted
+31 issue deleted
+32 issue deleted
+33 issue deleted
+34 issue deleted
 35 issue open
 36 issue open
 37 issue closed
@@ -98,13 +98,13 @@
 91 issue closed
 92 issue closed
 93 issue closed
-94 issue open
-95 issue closed
-96 issue closed
-97 issue closed
-98 issue closed
-99 issue closed
-100 issue closed
+94 issue deleted
+95 issue deleted
+96 issue deleted
+97 issue deleted
+98 issue deleted
+99 issue deleted
+100 issue deleted
 101 issue closed
 102 issue closed
 103 issue closed
@@ -134,7 +134,7 @@
 127 issue closed
 128 issue closed
 129 issue closed
-130 issue open
+130 issue deleted
 131 issue closed
 132 issue closed
 133 issue closed
@@ -216,8 +216,8 @@
 209 issue closed
 210 issue closed
 211 issue closed
-212 issue closed
-213 issue open
+212 issue deleted
+213 issue deleted
 214 issue closed
 215 issue closed
 216 issue closed
@@ -260,7 +260,7 @@
 253 issue closed
 254 issue closed
 255 issue closed
-256 pull closed
+256 pull deleted
 257 issue closed
 258 issue closed
 259 issue closed
@@ -339,15 +339,20 @@
 332 pull closed
 333 pull closed
 334 issue open
-335 issue open
+335 issue closed
 336 issue open
 337 issue open
 338 issue open
+339 issue open
+340 issue open
 341 pull closed
 342 pull closed
 343 pull closed
+344 pull closed
 345 pull closed
 346 pull open
+347 pull closed
+348 pull closed
 349 pull closed
 351 pull closed
 352 pull closed

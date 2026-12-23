@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1636 entries: 216 open, 51 partial, 11 blocked, 1358 done.**
+**1639 entries: 218 open, 51 partial, 11 blocked, 1359 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 357 | 388 |
-| P2 | 101 | 18 | 7 | 730 | 856 |
-| P3 | 103 | 14 | 4 | 268 | 389 |
-| **All** | 216 | 51 | 11 | 1358 | 1636 |
+| P2 | 103 | 18 | 7 | 730 | 858 |
+| P3 | 103 | 14 | 4 | 269 | 390 |
+| **All** | 218 | 51 | 11 | 1359 | 1639 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1683,3 +1683,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4514](relay.md) | P2 | L | M4 | feature | open | `pod-rdcleanpath`: a fuzz target, vectors of real clients, the wasm build, plants and the RDPGFX tap (GitHub #336) |
 | [T-4515](upkeep.md) | P2 | S | M5 | chore | done | Dependabot updates: `windows-sys` 0.101, and the minor and patch group with `tar` 0.4.47 and OpenSSL 4.1 |
 | [T-4516](upkeep.md) | P2 | S | M5 | chore | open | `rustls` 0.23.49 changes the key exchange groups on the wire: choose the groups before the update |
+| [T-4517](roads.md) | P2 | L | M4 | feature | open | `pod-ts`: a node on a private tailnet with a long path and loss: its DERP map, WebSocket for each region, the queue and the path choice (GitHub #339) |
+| [T-4518](upkeep.md) | P2 | S | M5 | defect | open | `cloud-setup.sh`: hold the pins of zig and cargo-zigbuild, and fail when a requested tool is missing (GitHub #340) |
+| [T-4519](upkeep.md) | P3 | S | M5 | defect | done | `pod-todo`: a pull request that GitHub deleted has a line in the list of the numbers |

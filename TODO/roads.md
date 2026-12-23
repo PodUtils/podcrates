@@ -8690,3 +8690,75 @@ cargo check --workspace --all-targets --all-features --target x86_64-pc-windows-
 tests (`a_secret_file_that_others_can_read_is_refused_and_not_shown` and the
 others) run on each unix host. The job `check-os` of `ci` on Windows proves
 the build on the next push.
+
+# T-4517: `pod-ts`: a node on a private tailnet with a long path and loss: its DERP map, WebSocket for each region, the queue and the path choice (GitHub #339)
+
+**Source:** GitHub #339.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The issue gives what a node in the process (T-039) needs on a private tailnet. The client is behind a hard NAT, has an
+RTT of 280 ms and loses packets. The node of podssh has none of the parts below.
+
+1. The DERP map of the control server, with its private regions (`derper --verify-clients`). The node never sends the
+   traffic of a private tailnet to the public relays. The types hold this separation: a node whose control server is not
+   the Headscale of the public relays cannot choose the mode for the public relays.
+2. WebSocket for each DERP region, from the map or from a local list, not for all regions. The other regions use TCP with
+   `Upgrade: DERP`. A sent WebSocket message has at most 16 KiB. The receive side has no limit, or at least 64 KiB.
+3. The DERP connection over WebSocket stays across a rebind: the node pings it and does not close it.
+4. A deeper DERP queue of the client, with a bound in bytes and in time: about one RTT, and at least 256 packets. A packet
+   leaves the queue by its age. Counters give the queued and the dropped packets.
+5. A path choice that knows the loss. When the disco pings on the direct path lose more than 0.3 to 0.5 % in about 30 s,
+   the node prefers DERP. It probes the direct path again. A hysteresis prevents fast changes. The status gives the choice and the loss.
+6. More than one DERP connection for each region, or more than one stream below one carrier, for a relay with a limit for
+   each connection.
+7. Explicit buffers and congestion control of the netstack, with measurements at 60, 150 and 280 ms. The report has the
+   second run of PodUtils/podssh@T-1150.
+8. A JSON status for each peer: the path (direct, DERP or peer relay), the RTT, the loss and the bytes in each direction.
+
+## Premise
+
+- Read: GitHub #339. Its numbers are the measurements of its author on 2026-12-10. This repository did not repeat them:
+
+| Path | Result |
+| --- | --- |
+| Direct, to a host with a good place | 80 to 300 Mbit/s |
+| DERP, one stream | 4 to 11 Mbit/s |
+| `tailscaled` 1.106.4 at 280 ms, a DERP queue of 32 packets | 1.3 to 2.3 Mbit/s |
+| The same path, a queue of 256 packets | 26 to 38 Mbit/s |
+| Direct with 0.5 % loss, against a relay | 1.5 against 14 Mbit/s |
+| The DERP of Tailscale, for each client and direction | about 22.8 Mbit/s |
+| The relay of the project behind Cloudflare, no loss | 22 to 30 Mbit/s |
+| The same relay at 0.5 % loss (the DERP of Tailscale: 1.0 and 1.3) | 9.8 and 13.1 Mbit/s |
+
+- `tailscaled` closes the WebSocket DERP connection on each rebind when UDP is blocked (tailscale/tailscale#22589).
+- T-4510 has the bound of a WebSocket message of the server. T-4511 has its queue. T-4512 has the client of the
+  LocalAPI that asks for the same status.
+
+## Approach
+
+1. Do asks 1 to 3 with the import of T-039. A stand-in DNS records each lookup of the test.
+2. Then do asks 4, 5 and 8. Measure asks 6 and 7 before the code.
+3. Measure on the profiles of the issue: 135 ms in each direction, and 0, 0.5 and 2 % loss on one side.
+
+## Prove
+
+```sh
+cargo test -p pod-ts --all-features
+```
+
+The measurements must show:
+
+- Through a private `derper` over WebSocket, one stream has at least 20 Mbit/s with no loss, and at least 8 Mbit/s at 0.5 %.
+- In a run of 15 s with UDP blocked, the node does not dial DERP again.
+- A node on a private tailnet dials no public relay.
+- A direct path with 0.5 % loss moves to DERP in 30 s. It moves back when the loss stops.
+
+## Start condition
+
+T-039 is done.

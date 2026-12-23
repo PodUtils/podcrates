@@ -11536,3 +11536,78 @@ Five tests of `pod-tls` fail with it: three of `tests/tls_hybrid.rs` and two of 
 ```sh
 cargo test -p pod-tls --all-features --test tls_hybrid --test tls_resume
 ```
+
+# T-4518: `cloud-setup.sh`: hold the pins of zig and cargo-zigbuild, and fail when a requested tool is missing (GitHub #340)
+
+**Source:** GitHub #340.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`scripts/cloud-setup.sh` can end with exit 0 and the line "ready" on a host that does not have the requested tools:
+
+- It skips zig when a command `zig` exists, and `cargo-zigbuild` when its `--version` succeeds. It does not compare
+  the version with the pin (`ZIG_VERSION`, `ZIGBUILD_VERSION`).
+- With `--dev-tools`, a failed `apt-get install`, a host with no `apt-get` and a user with no root each give a message only.
+- `scripts/session-start.sh` looks for `cargo` and `zig` only. It tells the session to run the setup.
+
+## Premise
+
+- Read: GitHub #340 (its text is from the source at `af966f4d`), and both scripts. Each claim is correct.
+- PodUtils/static-pkgs#32 has the published tools and the move of the pins. It is not a part of this entry.
+
+## Approach
+
+1. Compare the version of zig and of `cargo-zigbuild` with the version in effect, also when a variable changes it. When
+   it differs, put the pinned tool first on the path of the project.
+2. After `--dev-tools`, look for each requested tool. When one is missing, name it and exit with a code that is not 0.
+3. After the setup, verify the components and the targets of Rust and each tool.
+4. Add a small build as an option. A session start does not run the release gate.
+5. Keep the start of a session apart from the result of the setup, and from the cleanup of a host.
+
+## Prove
+
+```sh
+sh scripts/agent/check.sh notest
+```
+
+The tests have these cases: no tool, a correct tool, a wrong version, a failed download, no root and a failed
+installation. A second run of a good setup changes nothing.
+
+# T-4519: `pod-todo`: a pull request that GitHub deleted has a line in the list of the numbers
+
+**Source:** `record-issues.yml`, red since 2026-12-20; the deleted issues of 2026-12-23.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+GitHub answers 404 for the pull request #256. `TODO/github.txt` has no form for it: `pod-todo` and
+`scripts/check-github-numbers.py` take `deleted` for an issue only.
+
+## Premise
+
+- Measured: the API gives 404 for #256, and gives its comments. The work of #256 is on `main` in `f9abd7bb` (T-802).
+
+## Approach
+
+Take `NUMBER pull deleted` in both readers. The number stays in the line of the pull requests.
+
+## Prove
+
+```sh
+cargo test -p pod-todo
+python3 scripts/check-github-numbers.py
+```
+
+## Done
+
+2026-12-23, `f157b069`. `a_deleted_issue_is_listed_and_its_row_must_say_so`
+(`crates/pod-todo/src/github.rs`) has a deleted pull request. `scripts/check-github-numbers.py` takes `256 pull deleted`.
