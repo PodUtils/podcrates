@@ -32,6 +32,9 @@ gives the form of the vectors, and section 8 the versions.
 - The token goes in the header `X-Relay-Token`.
 - A lease goes in the header `X-Relay-Lease`, in the place of the token (section 3, "Leases").
 - `?token=` and `/t/<token>/...` exist for a client with no headers; podssh never uses them.
+- A web page is such a client: it sends `?token=`.
+- The relay role takes an upgrade of `/connect/` and of `/v1/layer/` with each `Origin`.
+- The token is the credential there, and no road takes a cookie.
 - An IPv6 address is written bare in the path: `/connect/2001:db8::1/22`.
 - The relay dials the target before the upgrade; a target it cannot reach is a plain HTTP `502`.
 - After the `101`, binary frames carry the raw TCP stream, both ways.
@@ -51,6 +54,8 @@ gives the form of the vectors, and section 8 the versions.
 
 - `POST /v1/mint` with the body `{}` answers `200` and `{token, expires, scope}`.
 - `expires` is milliseconds since the epoch; `scope` is the scope of the host's relay.
+- Each answer of `/v1/mint`, each refusal of the relay role and `/relays.json` has `Access-Control-Allow-Origin: *`, so that a web page can read it.
+- A page sends the mint with no `Content-Type` of its own; a `POST` in that form needs no preflight.
 - Other answers: `405` method, `400` body, `413` body too large, `429` with `Retry-After`, `503` no minting.
 - A token is `ephm1.` EXPIRY `.` SCOPE `.` MAC. Each deployment and each middleware makes and takes this one form.
 - EXPIRY is the decimal milliseconds since the epoch at which it ends, with no leading zero, at most 2^53 - 1.

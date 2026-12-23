@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use pod_proxy::http::request::Request;
 
-use crate::ssh::request::refusal;
+use crate::ssh::request::{PAGE_READS, refusal};
 use pod_relay_core::contract::ssh::Limits;
 use pod_relay_core::ssh::policy::shown;
 use pod_relay_core::ssh::relays::{self, Offer, Trace, Traced};
@@ -118,9 +118,10 @@ pub fn text(body: &str) -> Vec<u8> {
 fn ok(kind: &str, body: &[u8]) -> Vec<u8> {
     let now = i64::try_from(super::now_ms() / 1000).unwrap_or(0);
     let date = pod_core::clock::http_date(now);
+    let (reads, whom) = PAGE_READS;
     let mut out = format!(
         "HTTP/1.1 200 OK\r\nDate: {date}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\
-         Connection: close\r\n\r\n",
+         {reads}: {whom}\r\nConnection: close\r\n\r\n",
         body.len()
     )
     .into_bytes();

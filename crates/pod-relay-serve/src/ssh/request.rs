@@ -24,12 +24,22 @@ const BODY_WAIT: Duration = Duration::from_secs(30);
 /// serve yet.
 pub const NOT_YET: &str = "this middleware does not serve this road of the ssh contract yet";
 
+/// The field with which a page of each origin can read an answer (CORS): the
+/// answers of the mint and the documents hold no secret of a visitor, and no
+/// road takes a cookie.
+pub const PAGE_READS: (&str, &str) = ("Access-Control-Allow-Origin", "*");
+
 /// A refusal of the role: [`http_request::refusal`] with the role's mark
 /// ([`pod_ws::client::ANSWER_HEADER`]), so that a client tells the relay's
-/// own answer from a proxy's page on the way (PodUtils/podssh#438).
+/// own answer from a proxy's page on the way (PodUtils/podssh#438). A page
+/// can read it ([`PAGE_READS`]), with the wait of a `429`.
 pub fn refusal(status: u16, words: &str, headers: &[(&str, &str)]) -> Vec<u8> {
     let mut all = headers.to_vec();
     all.push((pod_ws::client::ANSWER_HEADER, pod_ws::client::ANSWER));
+    all.push(PAGE_READS);
+    if headers.iter().any(|(name, _)| *name == "Retry-After") {
+        all.push(("Access-Control-Expose-Headers", "Retry-After"));
+    }
     http_request::refusal(status, words, &all)
 }
 

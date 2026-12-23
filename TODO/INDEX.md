@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1627 entries: 212 open, 51 partial, 11 blocked, 1353 done.**
+**1628 entries: 212 open, 51 partial, 11 blocked, 1354 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 356 | 387 |
-| P2 | 97 | 18 | 7 | 726 | 848 |
+| P2 | 97 | 18 | 7 | 727 | 849 |
 | P3 | 103 | 14 | 4 | 268 | 389 |
-| **All** | 212 | 51 | 11 | 1353 | 1627 |
+| **All** | 212 | 51 | 11 | 1354 | 1628 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1674,3 +1674,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4505](relay.md) | P3 | S | M2 | defect | done | `pod-relay`: a withdrawal can report success after a concurrent replacement of the home directory |
 | [T-4506](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: a `Dial` says when it carries no UDP |
 | [T-4507](foundation.md) | P2 | S | M0 | feature | done | `pod-hold`: builders of ICMP unreachable and echo reply |
+| [T-4508](relay.md) | P2 | S | M2 | feature | done | `pod-relay-serve`: a web page can use the forward road of a middleware and read the mint and the pool |

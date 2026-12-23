@@ -72,9 +72,10 @@ client of version 3 signs the URL that it dialed: https://NAME of each
 .PP
 The forward road of the ssh relay has /connect/HOST/PORT and /v1/mint.
 \-\-forward\-secret turns it on. A token comes in the X\-Relay\-Token header,
-in ?token= or in the path /t/TOKEN/connect/HOST/PORT. The road dials public
-targets alone, port 25 never; \-\-allow\-private and \-\-route add other
-targets.
+in ?token= or in the path /t/TOKEN/connect/HOST/PORT. A web page of each
+origin can use the road, as the token is the credential. A page can also read
+the answers of the mint and of /relays.json. The road dials public targets
+alone, port 25 never; \-\-allow\-private and \-\-route add other targets.
 .PP
 /v1/layer/HOST/PORT is the forward road in the resumable layer: a session
 outlives its link, and the target stays open while the client connects again.

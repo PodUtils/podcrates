@@ -39,6 +39,33 @@ async fn a_minted_token_opens_the_forward_road_and_a_get_of_the_mint_is_405() {
     assert_eq!(role.raw("POST", "/v1/mint", "", &big).await.0, 413, "a body past 4096 bytes");
 }
 
+/// A page reads the token, each refusal with its wait, and the pool.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_can_read_the_mint_its_refusals_and_the_pool() {
+    const READS: &str = "\r\nAccess-Control-Allow-Origin: *\r\n";
+    let page = "Origin: https://pages.example\r\n";
+    let role = Role::start(|_| {}).await;
+    let table = [
+        ("POST", "/v1/mint", "{}", 200),
+        ("POST", "/v1/mint?once=1", "{}", 200),
+        ("GET", "/v1/mint", "", 405),
+        ("GET", "/relays.json", "", 200),
+        ("GET", "/connect/example.com/22", "", 403),
+    ];
+    for (method, path, body, wanted) in table {
+        let (status, text) = role.raw(method, path, page, body).await;
+        assert_eq!((status, text.matches(READS).count()), (wanted, 1), "{method} {path}: {text}");
+    }
+    let nobody = Role::start(|ssh| ssh.mint = Mint::Nobody).await;
+    let (status, text) = nobody.raw("POST", "/v1/mint", page, "{}").await;
+    assert_eq!((status, text.contains(READS)), (503, true), "{text}");
+    // The wait of the brake is a field that a page reads only when it is named.
+    while role.raw("POST", "/v1/mint", page, "{}").await.0 != 429 {}
+    let (_, text) = role.raw("POST", "/v1/mint", page, "{}").await;
+    assert!(text.contains(READS) && text.contains("\r\nRetry-After: "), "{text}");
+    assert!(text.contains("\r\nAccess-Control-Expose-Headers: Retry-After\r\n"), "{text}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_token_of_one_session_takes_one_upgrade() {
     let target = greeting(LINE).await;
