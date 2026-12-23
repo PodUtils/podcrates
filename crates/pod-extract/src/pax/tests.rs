@@ -194,17 +194,33 @@ fn a_global_header_is_an_entry_with_no_records() {
 fn a_global_header_between_an_extension_and_its_member_is_refused() {
     let mut pax = tar::Builder::new(Vec::new());
     pax.append_pax_extensions([("path", &b"g"[..])]).unwrap();
-    // A long name that is in its block, with no member of its own.
-    let mut long = bare(tar::EntryType::GNULongName, 2);
-    long.extend(b"g\0");
-    long.resize(BLOCK * 2, 0);
-    for start in [pax.into_inner().unwrap()[..BLOCK * 2].to_vec(), long] {
+    // A long name and a long link, with no member of their own.
+    let long = |kind| {
+        let mut d = bare(kind, 2);
+        d.extend(b"g\0");
+        d.resize(BLOCK * 2, 0);
+        d
+    };
+    let cases = [
+        ("a PAX header", pax.into_inner().unwrap()[..BLOCK * 2].to_vec()),
+        ("a GNU long name", long(tar::EntryType::GNULongName)),
+        ("a GNU long link", long(tar::EntryType::GNULongLink)),
+    ];
+    for (what, start) in cases {
         let mut b = tar::Builder::new(start);
         global(&mut b);
         file(&mut b, "f", b"x");
-        let f = crate::remove::collect("sha256:layer", &mut Cursor::new(b.into_inner().unwrap())).unwrap_err();
-        let r = crate::error::refused(&f).unwrap_or_else(|| panic!("no refusal: {f}"));
-        assert!(matches!(&r.refusal, Refusal::Member(w) if w.contains("PAX global header")), "{r:?}");
+        let data = b.into_inner().unwrap();
+        // The pass of the members.
+        let side = Side::default();
+        let mut ar = tar::Archive::new(Framed::new(Cursor::new(data.clone()), side.clone()));
+        let e = ar.entries().unwrap().next().unwrap().err().expect(what);
+        // The pass of the whiteouts.
+        let whiteouts = crate::remove::collect("sha256:layer", &mut Cursor::new(data)).unwrap_err();
+        for f in [failed(&side, "sha256:layer", e), whiteouts] {
+            let r = crate::error::refused(&f).unwrap_or_else(|| panic!("{what}: no refusal: {f}"));
+            assert!(matches!(&r.refusal, Refusal::Member(w) if w.contains("PAX global header")), "{what}: {r:?}");
+        }
     }
 }
 
