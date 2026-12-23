@@ -4,7 +4,8 @@
 
 ## State
 
-- Last release: `v0.93.0` at `08684365` (`docs/releases/v0.93.0.md`): the
+- The release of this commit is `v0.96.0` (`docs/releases/v0.96.0.md`), with the hand-off COORD-187.
+- An earlier release: `v0.93.0` at `08684365` (`docs/releases/v0.93.0.md`): the
   GitHub release, the signed `SHA256SUMS`, 20 assets and the images of
   `ghcr.io/podutils` (release run 48491341938). Its hand-off is COORD-185
   (#335); it replaces COORD-183 (#328, closed). The hand-off of the test

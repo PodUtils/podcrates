@@ -54,6 +54,16 @@ is done. Git and the record keep finished work.
 
 ## Releases
 
+- `v0.96.0` is the release of this commit (`docs/releases/v0.96.0.md`): the
+  carrier mark (T-4509), the bound of a DERP message (T-4510) and the roads
+  for a web page (T-4508). Its hand-off is COORD-187. It replaces COORD-186
+  (#350) and carries the steps of `v0.95.0` that a consumer has not taken.
+  The two leases of the last session accept a TCP connection to each
+  address, so three tests of `pod-proxy` that need a silent address fail
+  there: `a_silent_first_address_does_not_hold_the_dial`,
+  `a_silent_address_does_not_hold_the_dial` and
+  `dial_addrs_races_the_addresses_of_a_direct_dial`. Run them in a network
+  namespace with a default route to a dummy device.
 - `v0.95.0` is out (tag at `2528c040`, signed `SHA256SUMS`, the images of
   `ghcr.io/podutils`; release run 51133165153, the run on the tag 51135412798,
   the dry run 51130142676). Its hand-off is COORD-186 (#350): it carries the
@@ -158,8 +168,9 @@ full check. The owner deletes the `wip/` branches after the merge.
 
 ## Draft lines for the hand-off of the next tag
 
-Each change of `main` after `v0.95.0` (`2528c040`) that a consumer must act on gets
-one line here, by consumer. None yet: COORD-186 (#350) carries the lines of `v0.94.0` and `v0.95.0`.
+Each change of `main` after `v0.96.0` that a consumer must act on gets one
+line here, by consumer. None: COORD-187 carries the lines of `v0.94.0`,
+`v0.95.0` and `v0.96.0`.
 
 ## Answers to post at the next tag
 
