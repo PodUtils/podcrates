@@ -40,13 +40,18 @@ const FORBIDDEN: [&str; 3] = ["ServerCertVerifier for", "set_certificate_verifie
 /// Syncthing relay in `pod-link` (T-2045, feature `syncthing`): it takes
 /// the one certificate whose SHA-256 is the device ID, and its
 /// `tests/syncthing.rs` fails when the pin is skipped (plant
-/// `link-syncthing-pin-skipped`).
+/// `link-syncthing-pin-skipped`). The pin of an RDP server's leaf
+/// certificate in `pod-rdcleanpath` (PodUtils/podcrates#336): it takes the
+/// one certificate whose SHA-256 the caller read from the server's own
+/// configuration, and its `tests/proxy.rs` fails when the pin is skipped
+/// (`another_certificate_is_refused_and_named`).
 const PINNED: &[(&str, &str)] = &[
     ("pod-tls/src/mutual.rs", "self.pins.holds(&pin)"),
     ("pod-tls/src/peer.rs", "self.keys.admits(&key)"),
     ("pod-warp/src/tls.rs", "if got != self.expected"),
     ("pod-acme/src/standin/validate.rs", "check_certificate(end_entity.as_ref(), &self.name, &self.key_authorization)"),
     ("pod-link/src/syncthing/pin.rs", "if got != self.device"),
+    ("pod-rdcleanpath/src/verify.rs", "if seen != self.pin"),
 ];
 
 /// Each file that calls `dangerous()`, and the build of the WebPKI verifier
@@ -60,6 +65,7 @@ const DANGEROUS: &[(&str, &str)] = &[
     ("pod-warp/src/tls.rs", "if got != self.expected"),
     ("pod-acme/src/standin/validate.rs", "check_certificate(end_entity.as_ref(), &self.name, &self.key_authorization)"),
     ("pod-link/src/syncthing/pin.rs", "if got != self.device"),
+    ("pod-rdcleanpath/src/verify.rs", "if seen != self.pin"),
 ];
 
 /// What the scan read and found.

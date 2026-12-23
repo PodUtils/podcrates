@@ -17952,3 +17952,88 @@ The browser consoles of podssh and podshell need the same pieces. The issue asks
 ```sh
 cargo test -p pod-ws --all-features
 ```
+
+# T-4513: `pod-rdcleanpath`: the server side of RDCleanPath for browser RDP (GitHub #336)
+
+**Source:** GitHub #336, asks 1 to 4 (pull request #341).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+A browser speaks RDP through a WebSocket. Its first message is an RDCleanPath request: the destination, a token and the
+X.224 connection request. No crate reads it. The console of podssh (PodUtils/podssh#443) and a desktop server need the
+same code for two topologies: a gateway in front of an RDP server, and a server that is its own gateway.
+
+## Premise
+
+- Read: GitHub #336 and each file of the pull request #341.
+- Read: `poll_write` of `tokio-rustls` 0.26.6. It returns the count of the bytes that it took, also when its socket is
+  full and the bytes stay in the session. Only a flush or a later write sends them.
+- Not measured here: a session with a real RDP server. The author of the pull request ran the gateway against
+  TermService of Windows on 2026-12-11.
+
+## Approach
+
+1. The crate of the pull request: the acceptor, the policy, the pin, `flow::serve_own` and `flow::serve_gateway`.
+2. `io::splice` flushes the stream of the server after each message.
+3. `flow::serve_own` opens its pipe within `Limits::deadline`, as `flow::serve_gateway` dials.
+4. The choice of the codec is call C2429.
+
+## Prove
+
+```sh
+cargo test -p pod-rdcleanpath --all-features
+cargo test -p pod-tls --all-features --test no_permissive_verifier
+```
+
+## Done
+
+2026-12-23, the commit of this entry (pull request #341). Release `v0.96.0`.
+
+- `cargo test -p pod-rdcleanpath --all-features`: 40 tests pass.
+- `the_splice_flushes_each_message_to_the_server` and `serve_own_gives_the_pipe_a_deadline`
+  (`crates/pod-rdcleanpath/tests/io.rs`) prove steps 2 and 3. The first fails with no flush.
+- `another_certificate_is_refused_and_named` and `the_pinned_certificate_without_its_key_is_refused`
+  (`crates/pod-rdcleanpath/tests/proxy.rs`) prove the pin.
+
+# T-4514: `pod-rdcleanpath`: a fuzz target, vectors of real clients, the wasm build, plants and the RDPGFX tap (GitHub #336)
+
+**Source:** GitHub #336, asks 5 and 6 and its section "Tests".
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The issue asks for more than T-4513:
+
+- A tap of the RDPGFX channel that finds `StartFrame`, `EndFrame` and `FrameAcknowledge`, with a bounded state. It keeps
+  no copy of the bitmap data. A gateway can then count the frames and change `queueDepth`.
+- Counters of the frames, the acknowledgements, and the time from `EndFrame` to its acknowledgement.
+- The DER bytes of a request and a response of the web client of IronRDP and of Devolutions Gateway, from a real
+  session. The tests decode and encode them again byte for byte.
+- A fuzz target of `Acceptor::push`.
+- Two plants: a policy that dials the destination of the request, and a verifier that takes each certificate.
+- A build of the codec for `wasm32-unknown-unknown` in CI.
+
+## Premise
+
+- Read: GitHub #336 and the crate of T-4513. The default build has no tokio and no rustls.
+
+## Approach
+
+1. Add the plants, the fuzz target and the wasm build.
+2. Capture the vectors from a real session.
+3. Give the tap its own entry when its work starts.
+
+## Prove
+
+```sh
+cargo test -p pod-rdcleanpath --all-features
+```

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1632 entries: 214 open, 51 partial, 11 blocked, 1356 done.**
+**1634 entries: 215 open, 51 partial, 11 blocked, 1357 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 357 | 388 |
-| P2 | 99 | 18 | 7 | 728 | 852 |
+| P2 | 100 | 18 | 7 | 729 | 854 |
 | P3 | 103 | 14 | 4 | 268 | 389 |
-| **All** | 214 | 51 | 11 | 1356 | 1632 |
+| **All** | 215 | 51 | 11 | 1357 | 1634 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1679,3 +1679,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4510](relay.md) | P1 | S | M2 | defect | done | `pod-derp`: a WebSocket message of the server is larger than the read limit of the client of Tailscale (GitHub #338) |
 | [T-4511](relay.md) | P2 | M | M2 | defect | open | `pod-derp`: the queue drops of the server, the message bound in the contract, and its check in `podrelay conform` (GitHub #338) |
 | [T-4512](relay.md) | P2 | L | M2 | feature | open | The shared pieces of a browser console: a LocalAPI client, tickets, terminal control frames and `pod-term` for wasm32 (GitHub #337) |
+| [T-4513](relay.md) | P2 | M | M4 | feature | done | `pod-rdcleanpath`: the server side of RDCleanPath for browser RDP (GitHub #336) |
+| [T-4514](relay.md) | P2 | L | M4 | feature | open | `pod-rdcleanpath`: a fuzz target, vectors of real clients, the wasm build, plants and the RDPGFX tap (GitHub #336) |

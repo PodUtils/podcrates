@@ -1,0 +1,48 @@
+[package]
+name = "pod-rdcleanpath"
+description = "RDCleanPath (the preamble of browser RDP over a WebSocket), server side: a sans-IO acceptor, a destination policy, the X.224 confirm, a SHA-256 pin of the RDP server's certificate, and the tokio helpers of a gateway and of a server that is its own gateway."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+# The tokio helpers: read a request from a stream of messages with a time
+# bound, the X.224 confirm of a local server, the splice of messages and a
+# byte stream.
+io = ["dep:tokio", "dep:futures-util"]
+# The gateway: TLS to the RDP server with the certificate pinned, through
+# the provider that the caller gives.
+proxy = ["io", "dep:rustls", "dep:tokio-rustls"]
+
+[dependencies]
+# The DER codec of the PDU (MIT OR Apache-2.0, pure Rust over `der`): the
+# codec that IronRDP's web client and Devolutions Gateway use, so that the
+# bytes are the same on each side.
+ironrdp-rdcleanpath = "0.3.1"
+# The SHA-256 of a certificate (the pin).
+sha2 = { workspace = true }
+tokio = { workspace = true, optional = true, features = ["io-util", "time"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"], optional = true }
+rustls = { workspace = true, optional = true }
+tokio-rustls = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "net", "time", "rt", "macros", "test-util"] }
+# The tests of TLS run on ring: pod_tls::crypto::ring_classical.
+pod-tls = { workspace = true, default-features = false, features = ["ring"] }
+rustls = { workspace = true, features = ["ring"] }
+tokio-rustls = { workspace = true }
+# The stream and the sink that stand in for a WebSocket.
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+pod-testkit = { workspace = true }
+
+[[test]]
+name = "proxy"
+required-features = ["proxy"]
+
+[[test]]
+name = "io"
+required-features = ["io"]
