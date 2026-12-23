@@ -3,7 +3,9 @@
 //! queue grows without a bound: a slow client slows the target's reads, as
 //! TCP would. The client's Close shuts the target's writing side, and the
 //! target's bytes still go to the client until it closes or is silent for
-//! the half-close idle. Each session counts its payload each way for its
+//! the half-close idle. A client of `?end=frame` says the end of its side in
+//! a frame, and its session stays as it is: the limits hold, and the end of
+//! the target closes it. Each session counts its payload each way for its
 //! token's key, which its end charges. A planned stop closes it with `1012
 //! relay restarting` (`super::stop`).
 
@@ -11,7 +13,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use pod_relay_core::ssh::asked::{half_closed, oversize};
+use pod_relay_core::ssh::asked::{end_frame, half_closed, oversize};
 use pod_relay_core::ssh::said::Of;
 use pod_relay_core::ssh::stop;
 use pod_relay_core::ssh::usage::Meter;
@@ -39,8 +41,20 @@ pub(super) enum AfterClose {
     /// The target's bytes go on until it closes, or is silent this long
     /// after its last byte or the Close; the session's Close is the answer.
     /// Its session holds the answer
-    /// ([`RelaySession::holding_close_answer`]).
-    Drains(Duration),
+    /// ([`RelaySession::holding_close_answer`]). `end_frame`: the client can
+    /// say the end of its side in a frame before that
+    /// ([`pod_relay_core::ssh::asked::end_frame`]).
+    Drains { idle: Duration, end_frame: EndFrame },
+}
+
+/// The end frame of a session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum EndFrame {
+    /// The client did not ask for it: a text frame is refused.
+    Off,
+    Asked,
+    /// It came before the target was dialed.
+    Came,
 }
 
 /// How a session ended, and the Close that says so.
@@ -88,13 +102,21 @@ pub(super) async fn pump<S, R, W>(
     let up = {
         let (session, moved, heard, meter, of, ssh) =
             (session.clone(), moved.clone(), heard.clone(), meter.clone(), &of, &ssh);
+        let asked = match after {
+            AfterClose::Drains { end_frame, .. } => end_frame,
+            AfterClose::Ends => EndFrame::Off,
+        };
         async move {
+            let mut ended = asked == EndFrame::Came;
             loop {
                 let Ok(f) = session.read_frame().await else { return End::Gone };
                 match f.opcode {
                     frame::OPCODE_BINARY | frame::OPCODE_CONTINUATION => {
                         if f.payload.is_empty() {
                             continue;
+                        }
+                        if ended {
+                            return End::Close(1003, end_frame::AFTER_END.into());
                         }
                         if f.payload.len() > frame::FORWARD_MAX_FRAME {
                             return End::Close(1009, oversize());
@@ -113,6 +135,14 @@ pub(super) async fn pump<S, R, W>(
                         ssh.event_of(of, &format!("close {}", close_code(&f.payload)));
                         let _ = to_target.shutdown().await;
                         return End::Client;
+                    }
+                    frame::OPCODE_TEXT if asked != EndFrame::Off && end_frame::is_end(&f.payload) => {
+                        if !ended {
+                            ssh.event_of(of, "end frame");
+                            // A target that is gone says so on the way down.
+                            let _ = to_target.shutdown().await;
+                            ended = true;
+                        }
                     }
                     _ => return End::Close(1003, "text frames are not accepted".into()),
                 }
@@ -188,7 +218,7 @@ pub(super) async fn pump<S, R, W>(
     };
     let end = match (end, after) {
         // The target's writing side is shut; its answer still comes.
-        (End::Client, AfterClose::Drains(idle)) => {
+        (End::Client, AfterClose::Drains { idle, .. }) => {
             let quiet = until_quiet(started, started.elapsed(), &heard, idle);
             tokio::select! {
                 end = &mut down => end,

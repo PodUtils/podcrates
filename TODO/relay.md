@@ -18044,3 +18044,46 @@ The issue asks for more than T-4513:
 ```sh
 cargo test -p pod-rdcleanpath --all-features
 ```
+
+# T-4520: `pod-relay-serve`: a client that cannot read after its own Close says the end of its side in a frame
+
+**Source:** bunix, a Linux in a web page (its `net/README.md`, "What each way can do"). It follows T-4508.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The Close of a client is the half-close of the forward road: the relay shuts the writing side of the target, and the
+bytes of the target still come. A web page cannot use it. After its own Close a page gets no message, so it loses the
+answer. A page also cannot learn whether the target took all of an upload.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/ssh/{forward,pump}.rs`, `crates/pod-relay-core/src/ssh/{asked,layer,relays}.rs`.
+- Measured, 2026-12-23, Chromium 161: after `close()` a `WebSocketStream` gives no more bytes. `echo x | nc HOST PORT`
+  in a guest of the page so has no answer that comes after the end of its input.
+- A subprotocol cannot carry the option: a browser fails the connection when a server does not select one.
+
+## Approach
+
+1. `?end=frame` asks for it. The relay then says a hello as its first frame, so a client never uses it with a relay
+   that does not know it, also in a pool of mixed versions.
+2. The text frame `{"type":"end"}` shuts the writing side of the target. The session goes on with its limits.
+3. `/relays.json` has `forward.end`, beside the contract. The contract of the default relay does not change.
+4. `docs/wire.md` and the document `llms-full.txt` of a middleware say so.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core -p pod-relay-serve --all-features
+```
+
+## Done
+
+2026-12-23, the commit of this entry. Tests in `crates/pod-relay-serve/tests/ssh_forward.rs`:
+`the_end_frame_is_a_half_close_and_the_answer_has_the_time_of_the_session`,
+`the_end_frame_before_the_first_byte_dials_a_lazy_target` and
+`the_end_frame_is_for_a_client_that_asked_and_for_the_end_alone`.

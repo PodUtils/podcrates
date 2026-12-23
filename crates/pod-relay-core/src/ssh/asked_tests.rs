@@ -61,3 +61,23 @@ fn a_half_closed_session_ends_in_the_contracts_words() {
     let idle = Duration::from_millis(HALF_CLOSE_IDLE_MS);
     assert_eq!(half_closed(idle), "client half-closed, target idle for 15s");
 }
+
+/// `?end=frame` alone asks for the end frame. A text frame is the end by its
+/// `type`, with members that are not known, and nothing else is.
+#[test]
+fn the_end_frame_is_asked_for_by_its_value_and_read_by_its_type() {
+    for (query, wanted) in [("?end=frame", true), ("?dial=lazy&end=frame", true), ("?end=1", false), ("", false)] {
+        let read = asked(&format!("/connect/h.test/22{query}")).expect("a target");
+        assert_eq!(read.end_frame, wanted, "{query}");
+    }
+    for good in [end_frame::END, r#"{ "type": "end", "later": 1 }"#] {
+        assert!(end_frame::is_end(good.as_bytes()), "{good}");
+    }
+    for bad in
+        ["end", "", "[]", r#"{"type":"END"}"#, end_frame::HELLO, &format!("{}{}", " ".repeat(2000), end_frame::END)]
+    {
+        assert!(!end_frame::is_end(bad.as_bytes()), "{bad}");
+    }
+    let hello: serde_json::Value = serde_json::from_str(end_frame::HELLO).expect("JSON");
+    assert_eq!((hello["type"].as_str(), hello["end"].as_str()), (Some("hello"), Some("frame")));
+}

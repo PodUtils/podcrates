@@ -16,6 +16,9 @@ pub struct Asked {
     pub family: Option<u8>,
     pub lazy: bool,
     pub precheck: Duration,
+    /// `?end=frame`: the client says the end of its side in a frame, and not
+    /// with its Close ([`end_frame`]).
+    pub end_frame: bool,
 }
 
 /// The target and options of a request-target `/connect/<host>/<port>?...`;
@@ -34,12 +37,13 @@ pub fn asked(target: &str) -> Option<Asked> {
     };
     let port: u16 = port.parse().ok().filter(|p| *p != 0)?;
     let host = host_of(host)?;
-    let mut asked = Asked { host, port, family: None, lazy: false, precheck: Duration::ZERO };
+    let mut asked = Asked { host, port, family: None, lazy: false, precheck: Duration::ZERO, end_frame: false };
     for pair in query.split('&').filter(|p| !p.is_empty()) {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
         match key {
             "family" => asked.family = value.parse().ok().filter(|f| *f == 4 || *f == 6),
             "dial" => asked.lazy = value == "lazy",
+            "end" => asked.end_frame = value == "frame",
             // A value that is not a number is 0, as the default relay reads it.
             "precheck" => asked.precheck = Duration::from_millis(value.parse().unwrap_or(0)).min(PRECHECK_CAP),
             _ => {}
@@ -76,6 +80,33 @@ fn host_of(raw: &str) -> Option<String> {
         return None;
     }
     Some(raw.to_string())
+}
+
+/// The two text frames of `?end=frame`, beside the contract.
+///
+/// A client that closes its WebSocket can read no more of it when it is a web
+/// page, so the Close cannot be its half-close. Such a client asks for
+/// `?end=frame`. The relay says [`HELLO`] as its first frame. A relay that
+/// does not know the option says nothing, and the client does not use it.
+/// The client then sends a text frame whose `type` is `end`: the relay shuts
+/// the writing side of the target after the bytes before it, and the bytes
+/// of the target still come until its own end.
+pub mod end_frame {
+    /// The first frame of the relay on a session of `?end=frame`.
+    pub const HELLO: &str = r#"{"type":"hello","end":"frame"}"#;
+    /// The end of the client's side.
+    pub const END: &str = r#"{"type":"end"}"#;
+    /// The reason of the Close `1003` for bytes after [`END`].
+    pub const AFTER_END: &str = "data after the end frame";
+    /// The largest text frame that is read as one.
+    const MAX: usize = 1024;
+
+    /// Whether a text frame is the end of the client's side. A member that is
+    /// not known is no fault.
+    pub fn is_end(payload: &[u8]) -> bool {
+        payload.len() <= MAX
+            && serde_json::from_slice::<serde_json::Value>(payload).is_ok_and(|v| v["type"].as_str() == Some("end"))
+    }
 }
 
 /// The contract's Close of a client frame past `max_frame_bytes`.

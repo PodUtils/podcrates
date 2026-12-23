@@ -40,6 +40,7 @@ fn relays_json_names_this_host_the_target_and_the_five_limits() {
     assert_eq!(doc["reverse"]["pair_once"], true, "pairs of one upgrade are offered");
     assert_eq!((&doc["reverse"]["leg_tokens"], &doc["reverse"]["rotate"]), (&json!(true), &json!(true)));
     assert_eq!(doc["forward"]["layer"], true, "the resumable layer is offered: {doc}");
+    assert_eq!(doc["forward"]["end"], "frame", "the end of the client's side in a frame: {doc}");
     assert_eq!(doc["service"], "tcp-ssh-relay");
     assert_eq!(doc["limits"]["probe"]["body_max_bytes"], crate::ssh::probe::BODY_MAX, "{doc}");
     // The default relay's `auth`: a token, its three forms.

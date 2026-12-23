@@ -26,6 +26,14 @@ can use the road, as the token is the credential. The relay writes the binary fr
 bytes of the target come back as binary frames. A target can use any TCP protocol. The relay
 refuses the port 25 on each road.
 
+The end of one side: after the Close of a client the bytes of the target still come. A web page
+can read nothing after its own Close, so it asks for `?end=frame`. This host then sends the text
+frame `{"type":"hello","end":"frame"}` first. The text frame `{"type":"end"}` of the client
+ends its side: the target reads the end of the stream after the bytes before it, and its answer
+still comes, until the target closes (`1000 target closed`). Bytes after it close `1003 data after the end frame`.
+`/relays.json` of a host with this option has `forward.end` with the value `frame`. A host
+without it ignores the query and sends no such frame: do not send the end frame then.
+
 ## Getting a token
 
 - `POST https://mw-lax-1.ssh.relay.ajam.dev/v1/mint` with an empty body (or `{}`) answers `{token, expires, scope}`.
