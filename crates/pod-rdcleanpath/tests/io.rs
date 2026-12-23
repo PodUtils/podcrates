@@ -181,6 +181,85 @@ async fn serve_own_gives_the_pipe_a_deadline() {
     assert!(matches!(&e, FlowError::Connect(e) if e.kind() == io::ErrorKind::TimedOut), "{e:?}");
 }
 
+/// A client that reads nothing: its sink takes no message.
+struct Blocked;
+
+impl futures_util::Sink<Vec<u8>> for Blocked {
+    type Error = io::Error;
+
+    fn poll_ready(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Pending
+    }
+
+    fn start_send(self: Pin<&mut Self>, _: Vec<u8>) -> io::Result<()> {
+        unreachable!("the sink is never ready")
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Pending
+    }
+
+    fn poll_close(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Pending
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_reads_nothing_is_cut_at_the_deadline() {
+    use pod_rdcleanpath::flow::{FlowError, serve_own};
+    for status in [None, Some(401)] {
+        let (ours, mut server) = duplex(4096);
+        // The confirm waits in the pipe: only the answer can block.
+        server.write_all(&[3, 0, 0, 19, 14, 0xD0, 0, 0, 0, 0, 0, 2, 0, 8, 0, 1, 0, 0, 0]).await.unwrap();
+        let rx = futures_util::stream::iter(vec![Ok(request())]);
+        let (limits, counters) = (Limits::default(), Counters::default());
+        let run = serve_own(
+            rx,
+            Blocked,
+            limits,
+            |_| status.map_or(Ok(()), Err),
+            || async move { Ok(ours) },
+            vec![],
+            "127.0.0.1:3389",
+            &counters,
+        );
+        let ended = tokio::time::timeout(limits.deadline * 2, run).await;
+        let e = ended.expect("the answer waits with no limit").unwrap_err();
+        match status {
+            None => assert!(matches!(&e, FlowError::Io(e) if e.kind() == io::ErrorKind::TimedOut), "{e:?}"),
+            Some(_) => assert!(matches!(e, FlowError::Token(401)), "{e:?}"),
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_message_over_the_bound_is_refused_with_413() {
+    use pod_rdcleanpath::flow::{FlowError, serve_own};
+    let sent = Arc::new(Mutex::new(Vec::<Vec<u8>>::new()));
+    let sink_sent = Arc::clone(&sent);
+    let tx = Box::pin(futures_util::sink::unfold((), move |(), m: Vec<u8>| {
+        sink_sent.lock().unwrap().push(m);
+        async { io::Result::Ok(()) }
+    }));
+    let limits = Limits::default();
+    let rx = futures_util::stream::iter(vec![Ok([request(), vec![0; limits.max_message()]].concat())]);
+    let e = serve_own(
+        rx,
+        tx,
+        limits,
+        |_| unreachable!("the check of the token"),
+        || async { Err::<tokio::io::DuplexStream, _>(io::Error::other("the pipe must not open")) },
+        vec![],
+        "127.0.0.1:3389",
+        &Counters::default(),
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(e, FlowError::Accept(AcceptError::TooLarge { .. })), "{e:?}");
+    let err = RDCleanPathPdu::from_der(&sent.lock().unwrap()[0]).unwrap().error.unwrap();
+    assert_eq!(err.http_status_code, Some(413));
+}
+
 #[tokio::test]
 async fn serve_own_runs_a_whole_connection_into_a_local_server() {
     use pod_rdcleanpath::flow::serve_own;

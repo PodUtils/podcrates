@@ -19,7 +19,8 @@ use crate::x224::{X224Error, tpkt_len};
 const DOWN_CHUNK: usize = 64 * 1024;
 
 /// Reads one request from the client's binary messages, within
-/// `limits.deadline`.
+/// `limits.deadline`. A message is whole in memory before this reads it: set
+/// the bound of the WebSocket reader to `limits.max_message()`.
 pub async fn read_request<S>(rx: &mut S, limits: Limits) -> Result<Request, AcceptError>
 where
     S: Stream<Item = io::Result<Vec<u8>>> + Unpin,

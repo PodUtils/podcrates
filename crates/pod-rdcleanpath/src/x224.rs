@@ -75,6 +75,16 @@ pub fn tpkt_len(header: [u8; 4], max: usize) -> Result<usize, X224Error> {
     Ok(len)
 }
 
+/// True when `x224` is exactly one connection request: one TPKT of that
+/// length, with one TPDU of the type CR that fills it.
+pub fn is_connection_request(x224: &[u8]) -> bool {
+    x224.len() >= CC_HEADER
+        && x224[0] == TPKT_VERSION
+        && usize::from(u16::from_be_bytes([x224[2], x224[3]])) == x224.len()
+        && usize::from(x224[4]) + 5 == x224.len()
+        && x224[5] & 0xF0 == 0xE0
+}
+
 /// The negotiation result of a whole connection confirm (a TPKT).
 pub fn negotiation(confirm: &[u8]) -> Result<Negotiation, X224Error> {
     if confirm.len() < CC_HEADER {

@@ -28,7 +28,7 @@ small and has no C. VMConnect requests (no X.224) are refused.
 
 | item | what |
 | --- | --- |
-| `Acceptor::new(Limits)`, `push(bytes)` | sans-IO: bytes in, `Ok(None)` until a whole `Request`; refuses a PDU over `Limits::max_pdu` from its DER header, before its body comes |
+| `Acceptor::new(Limits)`, `push(bytes)` | sans-IO: bytes in, `Ok(None)` until a whole `Request`; refuses a PDU over `Limits::max_pdu` from its DER header, before its body comes; refuses each message over a bound before it copies a byte |
 | `Request` | `destination`, `token`, `server_auth`, `preconnection_blob`, `x224`, `leftover` (the RDP bytes after the PDU); `Debug` shows the length of the token, not the token |
 | `Policy::local_only(addr)`, `with_names(..)`, `check(destination)` | the address to dial, or a `Refusal`; the destination of a request is never dialled as is |
 | `reply::{response, http_error, negotiation_error, tls_error, wsa_error, general_error, wsa_of}` | the bytes of each answer |
@@ -68,9 +68,16 @@ with a map.
 * **No dial.** The caller dials the address of its `Policy` and gives the
   stream, with `TCP_NODELAY` set. The crate never dials the destination of
   a request.
-* **Bounds.** `Limits::max_pdu` (64 KiB), `Limits::max_tpkt` (1 KiB),
-  `Limits::deadline` (15 s) for the request, for the X.224 exchange and for
-  the TLS handshake, each.
+* **Bounds.** `Limits::max_pdu` (64 KiB), `Limits::max_leftover` (16 KiB,
+  the bytes after the PDU), `Limits::max_tpkt` (1 KiB), `Limits::deadline`
+  (15 s) for the request, for the pipe or the dial, for the X.224 exchange,
+  for the TLS handshake and for each answer.
+* **The WebSocket reader has a bound too.** A message is whole in memory
+  before the crate reads it, and the client has no credential then. Set the
+  largest message of the reader to `Limits::max_message()` (80 KiB) or less.
+* **One X.224 request.** The gateway sends the X.224 field to the server
+  before it knows the certificate. The field must be exactly one connection
+  request (`x224::is_connection_request`); each other field is refused.
 * **The plaintext of RDP.** A gateway holds it between the WebSocket and the
   TLS stream. The crate does not log it, and `Request`'s `Debug` hides the
   token and the preconnection blob.

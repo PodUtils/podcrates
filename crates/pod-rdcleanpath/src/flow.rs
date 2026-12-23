@@ -10,6 +10,7 @@
 use std::fmt;
 use std::future::Future;
 use std::io;
+use std::time::Duration;
 
 use futures_util::{Sink, SinkExt as _, Stream};
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -59,20 +60,23 @@ impl fmt::Display for FlowError {
 
 impl std::error::Error for FlowError {}
 
-async fn answer<W>(tx: &mut W, pdu: Result<Vec<u8>, ReplyError>) -> Result<(), FlowError>
+/// Sends one answer within `limit`: a client that reads nothing must not
+/// hold the connection.
+async fn answer<W>(tx: &mut W, limit: Duration, pdu: Result<Vec<u8>, ReplyError>) -> Result<(), FlowError>
 where
     W: Sink<Vec<u8>, Error = io::Error> + Unpin,
 {
     let pdu = pdu.map_err(FlowError::Reply)?;
-    tx.send(pdu).await.map_err(FlowError::Io)
+    let sent = tokio::time::timeout(limit, tx.send(pdu)).await;
+    sent.unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into())).map_err(FlowError::Io)
 }
 
 /// Answers `err` with its PDU (best effort), and gives it back.
-async fn refuse<W>(tx: &mut W, pdu: Result<Vec<u8>, ReplyError>, err: FlowError) -> FlowError
+async fn refuse<W>(tx: &mut W, limit: Duration, pdu: Result<Vec<u8>, ReplyError>, err: FlowError) -> FlowError
 where
     W: Sink<Vec<u8>, Error = io::Error> + Unpin,
 {
-    let _ = answer(tx, pdu).await;
+    let _ = answer(tx, limit, pdu).await;
     err
 }
 
@@ -106,21 +110,25 @@ where
 {
     let mut req = match read_request(&mut rx, limits).await {
         Ok(r) => r,
-        Err(e) => return Err(refuse(&mut tx, reply::http_error(e.http_status()), FlowError::Accept(e)).await),
+        Err(e) => {
+            return Err(
+                refuse(&mut tx, limits.deadline, reply::http_error(e.http_status()), FlowError::Accept(e)).await
+            );
+        }
     };
     if let Err(status) = check(&req) {
-        return Err(refuse(&mut tx, reply::http_error(status), FlowError::Token(status)).await);
+        return Err(refuse(&mut tx, limits.deadline, reply::http_error(status), FlowError::Token(status)).await);
     }
     let opened = tokio::time::timeout(limits.deadline, connect()).await;
     let mut pipe = match opened.unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into())) {
         Ok(p) => p,
-        Err(e) => return Err(refuse(&mut tx, reply::http_error(503), FlowError::Connect(e)).await),
+        Err(e) => return Err(refuse(&mut tx, limits.deadline, reply::http_error(503), FlowError::Connect(e)).await),
     };
     let confirm = match exchange_x224(&mut pipe, &req.x224, limits).await {
         Ok(c) => c,
-        Err(e) => return Err(refuse(&mut tx, reply::http_error(502), FlowError::Confirm(e)).await),
+        Err(e) => return Err(refuse(&mut tx, limits.deadline, reply::http_error(502), FlowError::Confirm(e)).await),
     };
-    answer(&mut tx, reply::response(server_addr, confirm, cert_chain)).await?;
+    answer(&mut tx, limits.deadline, reply::response(server_addr, confirm, cert_chain)).await?;
     let leftover = std::mem::take(&mut req.leftover);
     let ended = splice(rx, tx, pipe, &leftover, counters).await.map_err(FlowError::Io)?;
     Ok((req, ended))
@@ -156,28 +164,46 @@ where
     let limits = upstream.limits;
     let mut req = match read_request(&mut rx, limits).await {
         Ok(r) => r,
-        Err(e) => return Err(refuse(&mut tx, reply::http_error(e.http_status()), FlowError::Accept(e)).await),
+        Err(e) => {
+            return Err(
+                refuse(&mut tx, limits.deadline, reply::http_error(e.http_status()), FlowError::Accept(e)).await
+            );
+        }
     };
     if let Err(status) = check(&req) {
-        return Err(refuse(&mut tx, reply::http_error(status), FlowError::Token(status)).await);
+        return Err(refuse(&mut tx, limits.deadline, reply::http_error(status), FlowError::Token(status)).await);
     }
     let addr = match policy.check(&req.destination) {
         Ok(a) => a,
-        Err(r) => return Err(refuse(&mut tx, reply::http_error(403), FlowError::Destination(r.destination)).await),
+        Err(r) => {
+            return Err(refuse(
+                &mut tx,
+                limits.deadline,
+                reply::http_error(403),
+                FlowError::Destination(r.destination),
+            )
+            .await);
+        }
     };
     let stream = match tokio::time::timeout(limits.deadline, dial(addr)).await {
         Ok(Ok(s)) => s,
-        Ok(Err(e)) => return Err(refuse(&mut tx, reply::wsa_error(reply::wsa_of(&e)), FlowError::Connect(e)).await),
+        Ok(Err(e)) => {
+            return Err(
+                refuse(&mut tx, limits.deadline, reply::wsa_error(reply::wsa_of(&e)), FlowError::Connect(e)).await
+            );
+        }
         Err(_) => {
             let e = io::Error::from(io::ErrorKind::TimedOut);
-            return Err(refuse(&mut tx, reply::wsa_error(reply::wsa_of(&e)), FlowError::Connect(e)).await);
+            return Err(
+                refuse(&mut tx, limits.deadline, reply::wsa_error(reply::wsa_of(&e)), FlowError::Connect(e)).await
+            );
         }
     };
     let opened = match crate::proxy::open(stream, &req.x224, upstream).await {
         Ok(o) => o,
-        Err(e) => return Err(refuse(&mut tx, e.reply(), FlowError::Proxy(e)).await),
+        Err(e) => return Err(refuse(&mut tx, limits.deadline, e.reply(), FlowError::Proxy(e)).await),
     };
-    answer(&mut tx, opened.reply()).await?;
+    answer(&mut tx, limits.deadline, opened.reply()).await?;
     let leftover = std::mem::take(&mut req.leftover);
     let ended = splice(rx, tx, opened.tls, &leftover, counters).await.map_err(FlowError::Io)?;
     Ok((req, ended))

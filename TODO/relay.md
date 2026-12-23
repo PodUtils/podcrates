@@ -17981,7 +17981,11 @@ same code for two topologies: a gateway in front of an RDP server, and a server 
 1. The crate of the pull request: the acceptor, the policy, the pin, `flow::serve_own` and `flow::serve_gateway`.
 2. `io::splice` flushes the stream of the server after each message.
 3. `flow::serve_own` opens its pipe within `Limits::deadline`, as `flow::serve_gateway` dials.
-4. The choice of the codec is call C2429.
+4. `Acceptor::push` checks the size of the message, of the PDU and of the bytes after it before it copies a byte. The
+   client has no credential then. `Limits::max_message` is the bound for the WebSocket reader of the caller.
+5. Each answer has the bound `Limits::deadline`.
+6. The X.224 field must be exactly one connection request, because it goes to the server before the certificate.
+7. The choice of the codec is call C2429.
 
 ## Prove
 
@@ -17992,9 +17996,12 @@ cargo test -p pod-tls --all-features --test no_permissive_verifier
 
 ## Done
 
-2026-12-23, the commit of this entry (pull request #341). Release `v0.96.0`.
+2026-12-23, `f75456ef` (pull request #341) and the commit of steps 4 to 6. Release `v0.96.0`.
 
-- `cargo test -p pod-rdcleanpath --all-features`: 40 tests pass.
+- `cargo test -p pod-rdcleanpath --all-features`: 44 tests pass.
+- `a_message_over_a_bound_is_refused_before_a_copy` and
+  `an_x224_field_that_is_not_one_connection_request_is_refused` (`crates/pod-rdcleanpath/src/accept.rs`) prove steps 4
+  and 6. `a_client_that_reads_nothing_is_cut_at_the_deadline` (`crates/pod-rdcleanpath/tests/io.rs`) proves step 5.
 - `the_splice_flushes_each_message_to_the_server` and `serve_own_gives_the_pipe_a_deadline`
   (`crates/pod-rdcleanpath/tests/io.rs`) prove steps 2 and 3. The first fails with no flush.
 - `another_certificate_is_refused_and_named` and `the_pinned_certificate_without_its_key_is_refused`
