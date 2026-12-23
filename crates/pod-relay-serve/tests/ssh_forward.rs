@@ -35,6 +35,25 @@ async fn a_target_carries_its_bytes_both_ways_and_its_end() {
     role.until_said("close 1000").await;
 }
 
+/// A page's WebSocket has an `Origin` and cannot set a header: the token of
+/// the query opens the forward road and the layer, and only the token does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_of_each_origin_opens_the_road_with_its_token_and_not_without() {
+    let target = greeting(LINE).await;
+    let role = Role::private().await;
+    let good = token();
+    for origin in ["https://pages.example", "http://localhost:8000", "null"] {
+        let origin = format!("Origin: {origin}\r\n");
+        for road in ["connect", "v1/layer"] {
+            let path = format!("/{road}/127.0.0.1/{target}");
+            let (status, text) = role.upgrade(&format!("{path}?token={good}"), &origin).await;
+            assert_eq!(status, 101, "{path} {origin}: {text}");
+            let (status, text) = role.upgrade(&path, &origin).await;
+            assert_eq!(status, 403, "{path} with no token: {text}");
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_bad_target_by_its_form_is_400_before_any_resolver() {
     let role = Role::start(|_| {}).await;

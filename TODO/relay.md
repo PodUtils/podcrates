@@ -17798,3 +17798,47 @@ cargo test -p pod-relay --all-features --lib rank_store
   store: 16 passed; clippy and rustdoc with `-D warnings`: clean.
 - Control: the tests read `Committed::lock_id` and the hook `faults::BEFORE_RENAME`, which the code before the fix
   does not have, so they do not build on it. The record holds no run of the two gaps on that code.
+
+# T-4508: `pod-relay-serve`: a web page can use the forward road of a middleware and read the mint and the pool
+
+**Source:** the ruling "Pages at the relays" (`docs/decisions.md`, 2026-12-23), for bunix.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A Linux that runs in a web page needs TCP. The page can open a WebSocket, but it sends an `Origin` and cannot set a
+header. A middleware refuses each `Origin` with 403. The answers of `/v1/mint` that refuse, and `/relays.json`, have no
+CORS header, so a page cannot read the wait of a `429` or the pool.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/ssh/{forward,layer,mint,docs,request}.rs`, `crates/pod-ws/src/server.rs`.
+- Measured, 2026-12-23, Chromium 161: the default relay (its Cloudflare deployment) opens `/connect/` for a page with
+  `?token=`. `mw-lax-1.ssh.relay.ajam.dev` refuses the same request. The mint of the default relay sends no CORS header;
+  its source is not in this repository.
+- `pod_ws::server::OriginPolicy` comes from pull request 342.
+
+## Approach
+
+1. `OriginPolicy::Any` for a road that takes its own credential with each request, on `/connect/`, `/v1/layer/` and
+   `/derp`.
+2. The CORS header in the one function of the refusals and the one of the documents.
+3. The documents of the contract, the manual and `docs/wire.md` say so.
+
+## Prove
+
+```sh
+cargo test -p pod-ws -p pod-derp -p pod-relay-core -p pod-relay-serve --all-features
+```
+
+## Done
+
+2026-12-23, the commit of this entry (pull request of the branch `wip/bunix-page-relay`). Tests:
+`a_page_of_each_origin_opens_the_road_with_its_token_and_not_without` (`crates/pod-relay-serve/tests/ssh_forward.rs`),
+`a_page_can_read_the_mint_its_refusals_and_the_pool` (`crates/pod-relay-serve/tests/ssh_mint.rs`) and
+`any_origin_opens_a_road_of_its_own_credential_and_a_broken_upgrade_stays_refused` (`crates/pod-ws/src/server.rs`).
+The first two fail on the code before.

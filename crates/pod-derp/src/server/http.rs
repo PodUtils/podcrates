@@ -7,6 +7,7 @@ use pod_core::http1::{Request, refusal};
 use super::path;
 use crate::key::Key;
 use pod_relay_core::contract::ts::SUBPROTOCOL;
+use pod_ws::server::OriginPolicy;
 
 /// The header of the challenge of `/generate_204`, and of its answer.
 pub const CHALLENGE: &str = "X-Tailscale-Challenge";
@@ -86,10 +87,8 @@ fn connection(head: &Request) -> Asked {
         return Asked::Answer(refusal(426, why, &[("Sec-WebSocket-Protocol", SUBPROTOCOL)]));
     }
     // A browser's WebSocket carries an Origin; the node key admits it, as
-    // derper admits it, so the check of the upgrade does not see it.
-    let mut checked = head.clone();
-    checked.headers.retain(|(name, _)| name != "origin");
-    match pod_ws::server::check_upgrade(&checked) {
+    // derper admits it.
+    match pod_ws::server::check_upgrade_with(head, &OriginPolicy::Any) {
         Ok(key) => Asked::Ws { key },
         Err(refused) => Asked::Answer(refused.answer()),
     }

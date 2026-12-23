@@ -47,7 +47,7 @@ use pod_session::budget::{Census, Tell, holders};
 use pod_session::far::{self, TARGET_LIMIT};
 use pod_session::keep::Keeper;
 use pod_session::{OsEntropy, Role, Settings};
-use pod_ws::server;
+use pod_ws::server::{self, OriginPolicy};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, DuplexStream};
 use tokio::net::TcpStream;
 
@@ -179,7 +179,7 @@ where
         Ok(meter) => meter,
         Err(why) => return answer(&mut stream, ssh.refused(&client, 403, &format!("layer: {why}"), None)).await,
     };
-    let key = match server::check_upgrade(&head) {
+    let key = match server::check_upgrade_with(&head, &OriginPolicy::Any) {
         Ok(key) => key,
         Err(refused) => return answer(&mut stream, refused.answer()).await,
     };

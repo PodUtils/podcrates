@@ -4,7 +4,8 @@
 //! target, its policy and its route come before the `426` of a GET with no
 //! upgrade, as the default relay checks them; a bad target by its form is a
 //! `400` before any resolver. A client frame past `max_frame_bytes` gets the
-//! contract's Close, `1009 frame larger than 262144 bytes`.
+//! contract's Close, `1009 frame larger than 262144 bytes`. The token is the
+//! credential of each upgrade, so a page of each origin can open one.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -17,7 +18,7 @@ use pod_relay_core::ssh::policy::shown;
 use pod_relay_core::ssh::stop;
 use pod_relay_core::ssh::target::{TOKEN_HEADER, token_of};
 use pod_ws::frame;
-use pod_ws::server;
+use pod_ws::server::{self, OriginPolicy};
 use pod_ws::session::RelaySession;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -72,7 +73,7 @@ where
             let said = ssh.refused(&of, refused.status(), &refused.answer(), refused.logged());
             return answer(&mut stream, said).await;
         }
-        if let Err(refused) = server::check_upgrade(&head) {
+        if let Err(refused) = server::check_upgrade_with(&head, &OriginPolicy::Any) {
             return answer(&mut stream, refused.answer()).await;
         }
     }
@@ -83,7 +84,7 @@ where
             return answer(&mut stream, said).await;
         }
     };
-    let key = match server::check_upgrade(&head) {
+    let key = match server::check_upgrade_with(&head, &OriginPolicy::Any) {
         Ok(key) => key,
         Err(refused) => return answer(&mut stream, refused.answer()).await,
     };

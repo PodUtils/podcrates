@@ -89,6 +89,10 @@ pub enum OriginPolicy {
     /// port, another case, a sub-domain or a Unicode spelling of a punycode
     /// host are other origins. Never relaxed to same-site.
     Exact(Vec<String>),
+    /// Any `Origin`, or none: a road that each request opens with its own
+    /// credential (a token, a key), and never with a cookie. A page can do no
+    /// more there than any program that holds the credential.
+    Any,
 }
 
 impl OriginPolicy {
@@ -97,6 +101,7 @@ impl OriginPolicy {
         let mut origins = head.headers.iter().filter(|(n, _)| n == "origin").map(|(_, v)| v.as_str());
         match self {
             OriginPolicy::Refuse => no_origin(head),
+            OriginPolicy::Any => Ok(()),
             OriginPolicy::Exact(allowed) => {
                 let (Some(origin), None) = (origins.next(), origins.next()) else {
                     return refused(403, "a browser console takes exactly one Origin", vec![]);
@@ -374,6 +379,17 @@ mod tests {
         ] {
             assert_eq!(with(bad), Err(403), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn any_origin_opens_a_road_of_its_own_credential_and_a_broken_upgrade_stays_refused() {
+        let any = |extra: &str| check_upgrade_with(&head(extra), &OriginPolicy::Any).map(|_| ()).map_err(|r| r.status);
+        for good in ["", "Origin: https://pages.example\r\n", "Origin: null\r\n"] {
+            assert_eq!(any(good), Ok(()), "{good:?}");
+        }
+        let mut post = head("Origin: https://pages.example\r\n");
+        post.method = "POST".into();
+        assert!(check_upgrade_with(&post, &OriginPolicy::Any).is_err(), "the form of the upgrade is checked");
     }
 
     #[test]

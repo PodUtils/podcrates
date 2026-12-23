@@ -25,7 +25,8 @@ This host: the Cloudflare deployment of the relay, the fallback route.
 ## Forward transport (generic TCP)
 
 Open a WebSocket to `wss://tcp.ssh.relay.ajam.dev/connect/<public-host>/<port>` with the forward token in
-`X-Relay-Token`. The relay writes the binary frames to the TCP socket of the target in order; the
+`X-Relay-Token`. A web page cannot set a header: it sends the token as `?token=`. Each origin
+can use the road, as the token is the credential. The relay writes the binary frames to the TCP socket of the target in order; the
 bytes of the target come back as binary frames. A target can use any TCP protocol. The relay
 refuses the port 25 on each road.
 
