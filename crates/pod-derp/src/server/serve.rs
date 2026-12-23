@@ -44,6 +44,11 @@ const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::stop::WAIT_MS)
 /// flush for many packets, as derper's writer flushes only when its queue
 /// is empty.
 const BATCH: usize = 64 * 1024;
+/// The most bytes of whole frames in one WebSocket message. Tailscale's
+/// WebSocket client (`derp/derphttp/websocket.go`, coder/websocket) reads
+/// each message with that library's default limit of 32768 bytes, and ends
+/// the link with 1009 above it.
+const BATCH_WS: usize = 16 * 1024;
 
 /// A client's queue: its channel, and the bytes that wait in it now.
 #[derive(Clone)]
@@ -319,6 +324,15 @@ enum More {
 }
 
 impl<S: AsyncRead + AsyncWrite + Send> Link<S> {
+    /// The most bytes of whole frames that one send carries: a WebSocket
+    /// message stays under the reader's limit of Tailscale's client.
+    fn batch_most(&self) -> usize {
+        match self {
+            Link::Ws(_) => BATCH_WS,
+            Link::Raw { .. } => BATCH,
+        }
+    }
+
     /// Send one frame; `false` when the link is gone.
     async fn send(&self, frame: &[u8]) -> bool {
         match self {
@@ -377,10 +391,34 @@ impl<S: AsyncRead + AsyncWrite + Send> Link<S> {
     }
 }
 
+/// Fill `batch` with `first` and then each frame that `next` gives, while the
+/// batch stays within `most` bytes; a frame that does not fit is given back,
+/// for the next batch. `first` goes alone when it is larger than `most`.
+/// Returns the frames in the batch and the frame given back.
+fn fill(
+    batch: &mut Vec<u8>,
+    first: Vec<u8>,
+    most: usize,
+    mut next: impl FnMut() -> Option<Vec<u8>>,
+) -> (u64, Option<Vec<u8>>) {
+    batch.clear();
+    batch.extend_from_slice(&first);
+    let mut frames = 1u64;
+    while batch.len() < most {
+        let Some(more) = next() else { return (frames, None) };
+        if batch.len() + more.len() > most {
+            return (frames, Some(more));
+        }
+        batch.extend_from_slice(&more);
+        frames += 1;
+    }
+    (frames, None)
+}
+
 /// The frames of a client's queue to its link, and a keepalive each
 /// [`KEEPALIVE`]; ends when the queue's sender goes, or a write fails. Each
-/// write carries each frame that waits, up to [`BATCH`]: a write for each
-/// packet held the road to one record, one syscall and one segment a packet.
+/// write carries each frame that waits, up to [`Link::batch_most`]: one packet
+/// a write held the road to one record, one syscall and one segment a packet.
 /// At a planned stop, the restart frame and the close of the stop end it,
 /// after the write that runs: no frame is cut.
 async fn write_queue<S>(link: Arc<Link<S>>, mut waiting: Waiting, counts: Arc<Counts>, mut stop: Socket)
@@ -389,21 +427,24 @@ where
 {
     let mut tick = tokio::time::interval(KEEPALIVE);
     tick.tick().await;
-    let mut batch = Vec::with_capacity(BATCH);
+    let most = link.batch_most();
+    let mut batch = Vec::with_capacity(most);
+    // A frame that did not fit the last batch: the first of the next.
+    let mut carried: Option<Vec<u8>> = None;
     loop {
         tokio::select! {
-            frame = waiting.recv() => match frame {
+            // A planned stop and a keepalive that is due come also in a row of full batches.
+            frame = async {
+                match carried.take() {
+                    Some(frame) => Some(frame),
+                    None => waiting.recv().await,
+                }
+            } => match frame {
                 Some(frame) => {
-                    batch.clear();
-                    batch.extend_from_slice(&frame);
-                    let mut frames = 1u64;
-                    while batch.len() < BATCH {
-                        let Some(more) = waiting.try_recv() else { break };
-                        batch.extend_from_slice(&more);
-                        frames += 1;
-                    }
+                    let (frames, back) = fill(&mut batch, frame, most, || waiting.try_recv());
+                    carried = back;
                     if !link.send(&batch).await {
-                        add(&counts.dropped_write, frames);
+                        add(&counts.dropped_write, frames + u64::from(carried.is_some()));
                         return;
                     }
                 }
