@@ -17842,3 +17842,113 @@ cargo test -p pod-ws -p pod-derp -p pod-relay-core -p pod-relay-serve --all-feat
 `a_page_can_read_the_mint_its_refusals_and_the_pool` (`crates/pod-relay-serve/tests/ssh_mint.rs`) and
 `any_origin_opens_a_road_of_its_own_credential_and_a_broken_upgrade_stays_refused` (`crates/pod-ws/src/server.rs`).
 The first two fail on the code before.
+
+# T-4510: `pod-derp`: a WebSocket message of the server is larger than the read limit of the client of Tailscale (GitHub #338)
+
+**Source:** GitHub #338, section 1 (the port of PodUtils/podssh@T-1283).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The WebSocket client of Tailscale reads a message of at most 32768 bytes. It ends the link with 1009 above that. The
+writer of `pod-derp` put up to 64 KiB of frames into one message, so a client under load dialled again and again.
+
+## Premise
+
+- Read: `crates/pod-derp/src/server/serve.rs`, and the fix of podssh (`3e35153`).
+
+## Approach
+
+1. A batch for a WebSocket holds at most 16 KiB of whole frames. A batch for `Upgrade: DERP` keeps 64 KiB.
+2. A frame that does not fit is the first frame of the next batch. A frame larger than the bound goes alone.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features
+```
+
+## Done
+
+2026-12-23, `fd9fbe0c` (pull request #352). Release `v0.96.0`.
+
+- `Link::batch_most` and `fill` (`crates/pod-derp/src/server/serve.rs`).
+- Tests: `a_batch_keeps_whole_frames_within_its_bound_and_gives_back_the_one_that_does_not_fit` and
+  `the_writer_loses_no_frame_when_the_queue_is_larger_than_one_batch`.
+- A single frame above 32 KiB still makes a message that this client refuses.
+
+# T-4511: `pod-derp`: the queue drops of the server, the message bound in the contract, and its check in `podrelay conform` (GitHub #338)
+
+**Source:** GitHub #338, sections 1 to 3; split from T-4510.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The issue asks for more than the bound of T-4510:
+
+- The bound as a named constant of `pod-relay-core::contract::ts`, for the role, the Worker core and the tests.
+- A check in `podrelay conform`: a WebSocket client with a read limit of 32 KiB gets no larger message under load.
+- The queue drops that stay: `/health` counted 931 `queue_full` in 15 minutes on a host with 1 vCPU.
+- The drops, the high-water marks and the longest write of each client in `/health`.
+- Profiles of a long path with loss in the test bed of T-3111.
+- The bound and the policy of the queue in the documents of the contract.
+
+## Premise
+
+- Read: GitHub #338, and `QUEUE` and `QUEUE_BYTES` in `crates/pod-derp/src/server/hub.rs`. The drops are the
+  measurement of the author of the issue.
+
+## Approach
+
+1. Move the bound to the contract. Add the check to `podrelay conform` and the text to the documents.
+2. Add the counters of each client. Then measure the drops with the profiles of the long path.
+3. Change the queue only with the numbers of step 2.
+
+## Prove
+
+```sh
+cargo test -p pod-derp -p pod-relay-core -p pod-relay-serve --all-features
+```
+
+# T-4512: The shared pieces of a browser console: a LocalAPI client, tickets, terminal control frames and `pod-term` for wasm32 (GitHub #337)
+
+**Source:** GitHub #337.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+The browser consoles of podssh and podshell need the same pieces. The issue asks for them in shared crates:
+
+1. `pod-ws`: an Origin allow list, `SameHost`, and the choice of a subprotocol.
+2. A client of the LocalAPI of tailscaled: `whois`, `status`, `ping`, `cert` and `serve_config`.
+3. Single-use tickets with an identity, a target and an expiry.
+4. One table of control frames for a terminal in a WebSocket.
+5. `pod-term` for `wasm32-unknown-unknown`, with the same boundaries and modes as the native build.
+
+## Premise
+
+- Read: GitHub #337. `OriginPolicy::Exact` of piece 1 is on `main` (`d74c9dba`, pull request #342).
+
+## Approach
+
+1. Finish piece 1: `SameHost` and the subprotocol.
+2. Search each sibling for pieces 2 to 4 before new code (the ruling "Shared code").
+3. Give each piece its own entry when its work starts.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+```

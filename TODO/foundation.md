@@ -2601,7 +2601,7 @@ cargo test -p pod-core --all-features --test files
 
 ## Problem
 
-T-910 holds a bound socket that does not listen. The kernel of macOS drops a SYN to it with no RST, so each connect waits for its timeout. `crates/pod-proxy/src/race.rs:306` (`a_dial_of_one_refused_address_twice_names_it_once`) passes there only because it checks the text, and each dial waits 10 s. podnet takes `refused()` in place of its `dead_port` helpers (PodUtils/podnet#653).
+T-910 holds a bound socket that does not listen. The kernel of macOS drops a SYN to it with no RST, so each connect waits for its timeout. `crates/pod-proxy/src/race.rs:309` (`a_dial_of_one_refused_address_twice_names_it_once`) passes there only because it checks the text, and each dial waits 10 s. podnet takes `refused()` in place of its `dead_port` helpers (PodUtils/podnet#653).
 
 ## Premise
 
@@ -5984,3 +5984,45 @@ cargo test -p pod-hold icmp
 - Results: `cargo test -p pod-hold icmp`: 5 passed (lease-2); clippy with `-D warnings` of `pod-core` and `pod-hold`:
   clean. The tests of each changed crate on lease-1: 121 test binaries and the harness of `pod-hold` pass.
 - The checksum of an all-zero echo reply (0 in place of `0xffff`) is the work of PodUtils/podnet@T-885.
+
+# T-4509: `pod-core`: a carrier mark of the process, so that a router on the same host does not send the carrier into its own tunnel
+
+**Source:** PodUtils/podnet#1005, ask 1 (PodUtils/podnet@T-908).
+**Category:** feature
+**Milestone:** M0
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+`podnet warp tun` and the kernel mode of `podnet route` run on one host. The rule that sends each packet into the tunnel
+also sends the carrier of the tunnel there. The tunnel then has no path out and stops.
+
+## Premise
+
+- Read: the sockets that the dial crates open (`pod-proxy`, `pod-core`, `pod-quic`), and the users of them.
+- Measured by the author of the pull request #343: with the tunnel as the one WAN, the MASQUE session ended 24 s after
+  the start of the route.
+
+## Approach
+
+1. `pod_core::sockmark` keeps one fwmark and one device for the process. `apply` sets them on a socket before its
+   connect or its first send.
+2. The TCP dial of `pod-proxy` (also Multipath TCP), `SystemDatagrams` and the UDP sockets of `pod-quic` call it.
+
+## Prove
+
+```sh
+cargo test -p pod-core -p pod-proxy -p pod-quic --all-features
+```
+
+## Done
+
+2026-12-23, `8140f495` (pull request #343). Release `v0.96.0`.
+
+- `sockmark::set`, `set_device`, `mark`, `device`, `apply` and `tcp_connect`. With no mark and no device, nothing
+  changes. Linux only: `set` and `set_device` refuse on another system.
+- A name that the system resolver looks up takes no mark (`crates/pod-core/README.md`).
+- Tests: `sockmark_refuses_a_bad_mark_or_device_and_keeps_none` and
+  `sockmark_reaches_the_dial_and_the_datagrams_in_a_namespace` (`crates/pod-core/src/sockmark_tests.rs`).

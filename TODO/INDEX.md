@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1628 entries: 212 open, 51 partial, 11 blocked, 1354 done.**
+**1632 entries: 214 open, 51 partial, 11 blocked, 1356 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 19 | 0 | 356 | 387 |
-| P2 | 97 | 18 | 7 | 727 | 849 |
+| P1 | 12 | 19 | 0 | 357 | 388 |
+| P2 | 99 | 18 | 7 | 728 | 852 |
 | P3 | 103 | 14 | 4 | 268 | 389 |
-| **All** | 212 | 51 | 11 | 1354 | 1628 |
+| **All** | 214 | 51 | 11 | 1356 | 1632 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1675,3 +1675,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4506](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: a `Dial` says when it carries no UDP |
 | [T-4507](foundation.md) | P2 | S | M0 | feature | done | `pod-hold`: builders of ICMP unreachable and echo reply |
 | [T-4508](relay.md) | P2 | S | M2 | feature | done | `pod-relay-serve`: a web page can use the forward road of a middleware and read the mint and the pool |
+| [T-4509](foundation.md) | P2 | S | M0 | feature | done | `pod-core`: a carrier mark of the process, so that a router on the same host does not send the carrier into its own tunnel |
+| [T-4510](relay.md) | P1 | S | M2 | defect | done | `pod-derp`: a WebSocket message of the server is larger than the read limit of the client of Tailscale (GitHub #338) |
+| [T-4511](relay.md) | P2 | M | M2 | defect | open | `pod-derp`: the queue drops of the server, the message bound in the contract, and its check in `podrelay conform` (GitHub #338) |
+| [T-4512](relay.md) | P2 | L | M2 | feature | open | The shared pieces of a browser console: a LocalAPI client, tickets, terminal control frames and `pod-term` for wasm32 (GitHub #337) |
