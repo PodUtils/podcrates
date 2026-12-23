@@ -86,7 +86,7 @@ fn host_of(raw: &str) -> Option<String> {
 ///
 /// A client that closes its WebSocket can read no more of it when it is a web
 /// page, so the Close cannot be its half-close. Such a client asks for
-/// `?end=frame`. The relay says [`HELLO`] as its first frame. A relay that
+/// `?end=frame`. The relay says [`end_frame::HELLO`] first. A relay that
 /// does not know the option says nothing, and the client does not use it.
 /// The client then sends a text frame whose `type` is `end`: the relay shuts
 /// the writing side of the target after the bytes before it, and the bytes
