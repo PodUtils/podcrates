@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1635 entries: 216 open, 51 partial, 11 blocked, 1357 done.**
+**1636 entries: 217 open, 51 partial, 11 blocked, 1357 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 19 | 0 | 357 | 388 |
-| P2 | 101 | 18 | 7 | 729 | 855 |
+| P2 | 102 | 18 | 7 | 729 | 856 |
 | P3 | 103 | 14 | 4 | 268 | 389 |
-| **All** | 216 | 51 | 11 | 1357 | 1635 |
+| **All** | 217 | 51 | 11 | 1357 | 1636 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1682,3 +1682,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4513](relay.md) | P2 | M | M4 | feature | done | `pod-rdcleanpath`: the server side of RDCleanPath for browser RDP (GitHub #336) |
 | [T-4514](relay.md) | P2 | L | M4 | feature | open | `pod-rdcleanpath`: a fuzz target, vectors of real clients, the wasm build, plants and the RDPGFX tap (GitHub #336) |
 | [T-4515](upkeep.md) | P2 | S | M5 | chore | open | Dependabot updates: `windows-sys` 0.101, and the minor and patch group with `tar` 0.4.47 and OpenSSL 4.1 |
+| [T-4516](upkeep.md) | P2 | S | M5 | chore | open | `rustls` 0.23.49 changes the key exchange groups on the wire: choose the groups before the update |

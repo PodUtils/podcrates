@@ -11468,7 +11468,8 @@ not installed on the host that made the change.
 1. #345: change the range in the six crates. Move only the crates of the workspace in both lock files.
 2. #349: apply its lock diff and keep `indexmap` 2 for `derive-deftly-macros`. Move the same crates of
    `fuzz/Cargo.lock`.
-3. `rustls` 0.23.49 deprecates `ServerConfig::builder`. The stand-in of `pod-cloudflare` names its provider.
+3. Keep `rustls` at 0.23.48 (T-4516). The stand-in of `pod-cloudflare` names its provider, because 0.23.49 deprecates
+   `ServerConfig::builder`.
 4. `pod-extract` refuses the global header with its own named refusal, before the `tar` reader fails with an I/O error.
 5. `pod-gsr`: its version test and its README name OpenSSL 4.
 6. #346: do not take it. It waits for a release of `h2` with the new range.
@@ -11478,4 +11479,46 @@ not installed on the host that made the change.
 ```sh
 cargo test -p pod-extract -p pod-cloudflare -p pod-gsr -p pod-iroh -p pod-relay-serve -p pod-quic --all-features
 cargo deny check
+```
+
+# T-4516: `rustls` 0.23.49 changes the key exchange groups on the wire: choose the groups before the update
+
+**Source:** PodUtils/podcrates#349 (Dependabot); the lease run of T-4515.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`rustls` 0.23.49 is a patch release that changes two defaults of TLS 1.3:
+
+- A server takes the group that `rustls` ranks first (post-quantum, then P-384, P-521 and X448, then the others). It
+  took the first group of the client before. A client with an X25519 share gets a HelloRetryRequest for P-384, so each
+  such handshake costs one more round trip.
+- A client sends a share of its first post-quantum group and of its first classical group. With the defaults of
+  aws-lc-rs these are `X25519MLKEM768` and P-384. `ClientConfig::kx_selector` sets the shares.
+
+Five tests of `pod-tls` fail with it: three of `tests/tls_hybrid.rs` and two of `tests/tls_resume.rs`.
+
+## Premise
+
+- Read: the release notes of `rustls` 0.23.49 and the diff of its source to 0.23.48.
+- Measured: with 0.23.49, a server of `pod-tls` with the pure provider and a client with the ring provider take
+  `secp384r1` with `FullWithHelloRetryRequest`. With 0.23.48 they take X25519 with no retry.
+- 0.23.49 has no security fix. It takes back a check of the second ClientHello (since 0.23.45) that refused a hello
+  with no `pre_shared_key`.
+- A consumer has its own `Cargo.lock`. An update of that lock can take 0.23.49.
+
+## Approach
+
+1. Choose the groups of a server and the shares of a client. Look at the hello that `pod-cover` and `pod-warp` copy.
+2. Set them in `pod-tls` (the groups of the provider, `kx_selector`), so that a release of `rustls` does not change them.
+3. Move `rustls` in both lock files.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features --test tls_hybrid --test tls_resume
 ```

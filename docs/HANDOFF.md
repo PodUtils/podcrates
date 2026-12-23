@@ -57,7 +57,7 @@ is done. Git and the record keep finished work.
 - `v0.96.0` is the release of this commit (`docs/releases/v0.96.0.md`): the
   carrier mark (T-4509), the bound of a DERP message (T-4510), the roads
   for a web page (T-4508), the crate `pod-rdcleanpath` (T-4513) and the
-  updates of the dependencies (T-4515). `env_logger` 0.11 (#346) waits for a
+  updates of the dependencies (T-4515; `rustls` stays at 0.23.48, T-4516). `env_logger` 0.11 (#346) waits for a
   release of `h2` with that range. Its hand-off is COORD-187. It replaces COORD-186
   (#350) and carries the steps of `v0.95.0` that a consumer has not taken.
   The two leases of the last session accept a TCP connection to each
