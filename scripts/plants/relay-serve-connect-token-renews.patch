@@ -8,6 +8,6 @@ index f1e19bbd..369fce01 100644
      // A node renews its own pair; the connect token renews none.
 -    let found = find(role).or_else(|| if kind == "renew" { find(Role::Node) } else { None });
 +    let found = find(role).or_else(|| if kind == "renew" { find(Role::Node).or_else(|| find(Role::Connect)) } else { None });
-     // A token of one leg that the pair's node registered, for the upgrade of
-     // an operator alone.
+     // A token of one leg that the pair's node registered, or that a member of
+     // its net drew, for the upgrade of an operator alone.
      let (found, leg) = match (found, kind) {
