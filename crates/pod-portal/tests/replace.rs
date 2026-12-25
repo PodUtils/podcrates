@@ -100,6 +100,43 @@ async fn a_request_that_is_not_whole_at_the_replacement_gets_its_answer() {
     assert_eq!(&got, b"HTTP/1.1 101");
 }
 
+/// The first signal after a hand-over does not cut the open connections of the
+/// old server, and the second one ends it.
+#[tokio::test]
+async fn the_first_signal_after_a_hand_over_keeps_the_drain() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-replace-signal");
+    let (socket, log) = (dir.path("status.sock"), dir.path("log"));
+    let target = format!("vm={}", echo("hello").await);
+    let args = ["--target", &target, "--status-socket", &socket, "--replace", "--drain", "7d", "--log-file", &log];
+    let mut old = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+    made(&socket).await;
+    let client = ask(old.at, "/ws", &good()).await.unwrap();
+    assert_eq!(soon("the banner", client.read_frame()).await.unwrap().payload, b"hello");
+    let new = Server::after(old.at, &args);
+    answers(&socket, new.child.id()).await;
+    let line = async |event: &str| {
+        soon(event, async {
+            while !std::fs::read_to_string(&log).unwrap().contains(event) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await;
+    };
+    // The old server heard of the hand-over.
+    line("\"portal.stopping\"").await;
+    old.signal(libc::SIGTERM);
+    tokio::select! {
+        () = line("\"portal.drains\"") => {}
+        ended = client.read_frame() => panic!("the first signal cut the connection: {ended:?}"),
+    }
+    client.send_binary(b"still here").await.unwrap();
+    assert_eq!(soon("the echo", client.read_frame()).await.unwrap().payload, b"still here");
+    old.signal(libc::SIGTERM);
+    assert_eq!(old.end().0, Some(0));
+    assert_eq!(soon("a server at the port", ask(new.at, "/ws", &good())).await.map(drop).map_err(|e| e.status), Ok(()));
+}
+
 /// A server with `--wait-port` starts once another program leaves the port,
 /// and ends with the code to try again when the time is over.
 #[tokio::test]

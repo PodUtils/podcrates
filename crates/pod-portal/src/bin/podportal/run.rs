@@ -110,10 +110,21 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
             .with("drain_seconds", flags.drain.as_secs())
             .with("replaced", replaced),
     );
+    // The first signal after a hand-over is the stop of a server that ends
+    // already, as a supervisor sends it to each server that it started: the
+    // open connections keep their time.
+    let hurried = async {
+        if replaced {
+            signals.next().await;
+            let open = portal.status().open;
+            log.note(&Note::info("portal.drains").with("open", open));
+        }
+        signals.next().await;
+    };
     let ended = async { if replaced { portal.hand_over().await } else { portal.stop().await } };
     let each = tokio::select! {
         each = ended => each,
-        () = signals.next() => false,
+        () = hurried => false,
     };
     log.note(&Note::info("portal.down").with("each_connection_ended", each));
     Ok(())
