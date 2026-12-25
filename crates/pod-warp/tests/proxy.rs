@@ -370,12 +370,14 @@ async fn a_udp_association_survives_a_closed_port_of_its_client() {
     let mut client = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let at = client.local_addr().unwrap();
     let mut buf = [0u8; 1024];
-    // The answer can come before the close: some rounds make it come after.
-    for id in 1..=8u16 {
+    for id in 1..=3u16 {
         let served = net_questions(&edge);
         client.send_to(&ask(id), relay).await.unwrap();
         drop(client);
         asked_since(&edge, served).await;
+        // Time for the answer to come to the closed port: with less of it the
+        // round proves less, and passes.
+        tokio::time::sleep(Duration::from_millis(200)).await;
         client = tokio::net::UdpSocket::bind(at).await.unwrap();
         let last = 0x100 + id;
         client.send_to(&ask(last), relay).await.unwrap();
