@@ -102,8 +102,28 @@ pub fn encode(frame: &Frame, role: Role, masking_key: [u8; 4]) -> Vec<u8> {
 /// [`encode`] directly from a borrowed payload slice (avoids copying the
 /// payload into a temporary [`Frame`]).
 pub fn encode_slice(fin: bool, opcode: u8, payload: &[u8], role: Role, masking_key: [u8; 4]) -> Vec<u8> {
-    let len = payload.len();
-    let mut out = Vec::with_capacity(len + 14);
+    let mut out = Vec::with_capacity(payload.len() + 14);
+    push_head(&mut out, fin, opcode, payload.len(), role);
+    match role {
+        Role::Server => {
+            out.extend_from_slice(payload);
+        }
+        Role::Client => {
+            out.extend_from_slice(&masking_key);
+            let start = out.len();
+            out.extend_from_slice(payload);
+            // **`i % 4`, and the key is applied to the payload only.**
+            // Applying it to the header is the other common mistake, and
+            // the server tolerates that while every proxy does not.
+            apply_mask(&mut out[start..], masking_key);
+        }
+    }
+    out
+}
+
+/// The first bytes of a frame, up to its length: the masking key of a client
+/// and the payload come after them.
+pub(crate) fn push_head(out: &mut Vec<u8>, fin: bool, opcode: u8, len: usize, role: Role) {
     out.push((if fin { 0x80 } else { 0x00 }) | (opcode & 0x0f));
 
     let mask_bit = match role {
@@ -123,22 +143,6 @@ pub fn encode_slice(fin: bool, opcode: u8, payload: &[u8], role: Role, masking_k
         out.push(mask_bit | LENGTH_64_MARKER);
         out.extend_from_slice(&(len as u64).to_be_bytes());
     }
-
-    match role {
-        Role::Server => {
-            out.extend_from_slice(payload);
-        }
-        Role::Client => {
-            out.extend_from_slice(&masking_key);
-            let start = out.len();
-            out.extend_from_slice(payload);
-            // **`i % 4`, and the key is applied to the payload only.**
-            // Applying it to the header is the other common mistake, and
-            // the server tolerates that while every proxy does not.
-            apply_mask(&mut out[start..], masking_key);
-        }
-    }
-    out
 }
 
 /// **Decode one frame from `input`, returning it and the bytes consumed.**

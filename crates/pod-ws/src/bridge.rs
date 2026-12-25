@@ -15,9 +15,11 @@ use std::time::Duration;
 use pod_core::{Failure, Stage};
 use pod_tls::Trust;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::sync::Notify;
 
 use crate::client::{ConnectError, DEFAULT_TIMEOUT};
 use crate::close::{close_code_and_reason, close_hint, code};
+use crate::error::SessionError;
 use crate::frame;
 use crate::limits::Limits;
 use crate::session::RelaySession;
@@ -27,8 +29,35 @@ use crate::way::Way;
 /// The bound of each step (TCP, TLS, the upgrade) of a client WebSocket.
 pub const DIAL_TIMEOUT: Duration = DEFAULT_TIMEOUT;
 
-/// The size of one read of the raw stream, and so of one message.
+/// The size of one read of the raw stream, and so of one message, by
+/// default.
 const CHUNK: usize = 16 * 1024;
+
+/// How [`bridge_with`] copies and ends. The default is what [`bridge`] does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Copying {
+    /// The most bytes of one read of the raw stream, and so of one message.
+    /// The bridge holds one buffer of this size.
+    pub chunk: usize,
+    /// The longest time that one way goes on after the other way ended.
+    ///
+    /// With none, a Close of the far end stops the way out of the raw stream
+    /// at once, and the Close that the end of the raw stream sends is waited
+    /// for with no bound.
+    ///
+    /// With a time, the raw stream is read until its end or for this time
+    /// after the far end ended: its last bytes still go to a far end that
+    /// waits ([`RelaySession::holding_close_answer`]), and a socket that is
+    /// read to its end is not reset, so that its peer keeps the bytes that it
+    /// did not read yet. The Close of the far end is waited for as long.
+    pub linger: Option<Duration>,
+}
+
+impl Default for Copying {
+    fn default() -> Copying {
+        Copying { chunk: CHUNK, linger: None }
+    }
+}
 
 /// The counter of the bytes of a bridge: in from the WebSocket to the raw
 /// stream, out from the raw stream to the WebSocket.
@@ -132,30 +161,56 @@ where
     I: AsyncRead + AsyncWrite + Send,
     F: FnOnce(CloseInfo),
 {
+    bridge_with(&session, io, Copying::default(), tally, on_close).await
+}
+
+/// [`bridge_observing`] over a session that the caller keeps: it can ping,
+/// close and watch the session in the meantime. `how` gives the size of a
+/// message and the bound of the end. With a [`Copying::linger`], a session
+/// that takes no more bytes is an error too.
+pub async fn bridge_with<S, I, F>(
+    session: &RelaySession<S>,
+    io: I,
+    how: Copying,
+    tally: &dyn Tally,
+    on_close: F,
+) -> Result<(), Failure>
+where
+    S: AsyncRead + AsyncWrite + Send,
+    I: AsyncRead + AsyncWrite + Send,
+    F: FnOnce(CloseInfo),
+{
     let (mut io_r, mut io_w) = tokio::io::split(io);
-    let session = &session;
     // The end of the way from the WebSocket ends the other way too: a raw
     // stream that the far side holds open gives no end of its own.
-    let ws_ended = tokio::sync::Notify::new();
+    let ws_ended = Notify::new();
+    // The end of the way to the WebSocket, for the bound of the other way.
+    let io_ended = Notify::new();
     let mut on_close = Some(on_close);
 
     let ws_to_io = async {
-        let ended = loop {
-            let message = match session.read_frame().await {
-                Ok(message) => message,
-                Err(e) => break Err(Failure::from(e)),
-            };
-            if message.opcode == frame::OPCODE_CLOSE {
-                let info = closed(&message.payload);
-                if let Some(cb) = on_close.take() {
-                    cb(info);
+        let copied = async {
+            loop {
+                let message = match session.read_frame().await {
+                    Ok(message) => message,
+                    Err(e) => break Err(Failure::from(e)),
+                };
+                if message.opcode == frame::OPCODE_CLOSE {
+                    let info = closed(&message.payload);
+                    if let Some(cb) = on_close.take() {
+                        cb(info);
+                    }
+                    break Ok(());
                 }
-                break Ok(());
+                if let Err(e) = io_w.write_all(&message.payload).await {
+                    break Err(Failure::io(Stage::Connect, "writing to the local stream", e));
+                }
+                tally.add_in(message.payload.len() as u64);
             }
-            if let Err(e) = io_w.write_all(&message.payload).await {
-                break Err(Failure::io(Stage::Connect, "writing to the local stream", e));
-            }
-            tally.add_in(message.payload.len() as u64);
+        };
+        let ended = tokio::select! {
+            ended = copied => ended,
+            () = overdue(&io_ended, how.linger) => Ok(()),
         };
         let _ = io_w.shutdown().await;
         ws_ended.notify_one();
@@ -163,31 +218,54 @@ where
     };
 
     let io_to_ws = async {
-        let mut buf = vec![0u8; CHUNK];
+        let mut buf = vec![0u8; how.chunk.max(1)];
+        let mut over = std::pin::pin!(overdue(&ws_ended, Some(how.linger.unwrap_or(Duration::ZERO))));
+        // The session took no more: the bytes of `io` go nowhere from here.
+        let mut lost: Option<SessionError> = None;
         let ended = loop {
             let read = tokio::select! {
                 read = io_r.read(&mut buf) => read,
-                () = ws_ended.notified() => break Ok(()),
+                () = &mut over => break Ok(()),
             };
             let n = match read {
                 Ok(0) => break Ok(()),
                 Ok(n) => n,
                 Err(e) => break Err(Failure::io(Stage::Connect, "reading the local stream", e)),
             };
+            if lost.is_some() {
+                continue;
+            }
             tally.add_out(n as u64);
             // A session that ended (a Close came, or the link broke) takes
             // no more: the other way says why.
-            if session.send_binary(&buf[..n]).await.is_err() {
-                break Ok(());
+            if let Err(e) = session.send_binary(&buf[..n]).await {
+                if how.linger.is_none() {
+                    break Ok(());
+                }
+                lost = Some(e);
+                io_ended.notify_one();
             }
         };
         let _ = session.send_close(code::NORMAL, "").await;
-        ended
+        io_ended.notify_one();
+        match lost {
+            Some(e) if ended.is_ok() => Err(Failure::from(e)),
+            _ => ended,
+        }
     };
 
     let (to_io, to_ws) = tokio::join!(ws_to_io, io_to_ws);
     to_io?;
     to_ws
+}
+
+/// Until `wait` passed after `ended`; for ever with no `wait`.
+async fn overdue(ended: &Notify, wait: Option<Duration>) {
+    let Some(wait) = wait else { return std::future::pending().await };
+    ended.notified().await;
+    if !wait.is_zero() {
+        tokio::time::sleep(wait).await;
+    }
 }
 
 /// The code and the reason of the far end's Close, in the log: a warning

@@ -3,12 +3,19 @@
 //! server masks none, and each side takes only the other's kind. A session
 //! is a client's unless it is made a server's ([`crate::server`]).
 
+use std::io::{self, IoSlice};
+
 use bytes::{Buf, BytesMut};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
 use crate::client::Event;
 use crate::error::{SessionError, WsError};
 use crate::frame::{self, Role};
+
+/// A server's payload of this size or more goes out from its own buffer: the
+/// head and the payload are two parts of one write, with no copy of the
+/// payload. The bytes on the wire are the same.
+const UNCOPIED: usize = 64 * 1024;
 
 /// Decode at most one frame of `sender`'s from the front of `buf`, leaving
 /// exactly the bytes not yet consumed (one read can carry several frames).
@@ -51,6 +58,12 @@ pub async fn write_frame_as<S>(
 where
     S: AsyncWrite + Unpin,
 {
+    if role == Role::Server && payload.len() >= UNCOPIED {
+        let mut head = Vec::with_capacity(10);
+        frame::push_head(&mut head, true, opcode, payload.len(), role);
+        write_parts(stream, &head, payload).await.map_err(|e| SessionError::io(&e))?;
+        return stream.flush().await.map_err(|e| SessionError::io(&e));
+    }
     let key = match role {
         // The mask bit stays; the bytes read the same, unmasked or not.
         Role::Client if zero_mask => [0; 4],
@@ -64,6 +77,55 @@ where
     stream.flush().await.map_err(|e| SessionError::io(&e))
 }
 
+/// Write `head`, then `payload`, in one call where the stream takes both.
+async fn write_parts<S>(stream: &mut S, head: &[u8], payload: &[u8]) -> io::Result<()>
+where
+    S: AsyncWrite + Unpin,
+{
+    let mut sent = 0;
+    while sent < head.len() {
+        let n = stream.write_vectored(&[IoSlice::new(&head[sent..]), IoSlice::new(payload)]).await?;
+        if n == 0 {
+            return Err(io::ErrorKind::WriteZero.into());
+        }
+        sent += n;
+    }
+    stream.write_all(&payload[sent - head.len()..]).await
+}
+
 fn no_key(e: WsError) -> SessionError {
-    SessionError::Io { kind: std::io::ErrorKind::Other, text: e.to_string() }
+    SessionError::Io { kind: io::ErrorKind::Other, text: e.to_string() }
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::io::AsyncReadExt as _;
+
+    use super::*;
+
+    /// A large payload of a server goes out uncopied, and the wire holds the
+    /// bytes that `encode_slice` gives: also through a stream that takes a
+    /// few bytes at a time, which cuts the head.
+    #[tokio::test]
+    async fn an_uncopied_frame_of_a_server_is_the_encoded_frame() {
+        let payload: Vec<u8> = (0..UNCOPIED + 3).map(|n| (n % 251) as u8).collect();
+        for room in [3, 7, 1 << 20] {
+            for len in [UNCOPIED - 1, UNCOPIED, UNCOPIED + 3] {
+                let (mut near, mut far) = tokio::io::duplex(room);
+                let part = &payload[..len];
+                let (sent, got) = tokio::join!(
+                    async move {
+                        write_frame_as(&mut near, Role::Server, false, frame::OPCODE_BINARY, part).await
+                    },
+                    async move {
+                        let mut got = Vec::new();
+                        far.read_to_end(&mut got).await.map(|_| got)
+                    }
+                );
+                sent.unwrap();
+                let want = frame::encode_slice(true, frame::OPCODE_BINARY, part, Role::Server, [0; 4]);
+                assert!(got.unwrap() == want, "a payload of {len} bytes through {room} bytes of room");
+            }
+        }
+    }
 }

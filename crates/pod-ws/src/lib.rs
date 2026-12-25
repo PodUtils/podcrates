@@ -61,7 +61,7 @@ mod wire;
 #[cfg(test)]
 mod testing;
 
-pub use bridge::{CloseInfo, NoTally, Tally, bridge, bridge_observing, connect_bridge};
+pub use bridge::{CloseInfo, Copying, NoTally, Tally, bridge, bridge_observing, bridge_with, connect_bridge};
 pub use client::{
     ConnectError, DEFAULT_IDLE_TIMEOUT, DEFAULT_TIMEOUT, Endpoint, LIVENESS_ALLOWED, LIVENESS_EVERY, WsClientConfig,
     connect, doctor,
