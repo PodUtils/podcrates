@@ -114,9 +114,7 @@ mod tests {
                 let (mut near, mut far) = tokio::io::duplex(room);
                 let part = &payload[..len];
                 let (sent, got) = tokio::join!(
-                    async move {
-                        write_frame_as(&mut near, Role::Server, false, frame::OPCODE_BINARY, part).await
-                    },
+                    async move { write_frame_as(&mut near, Role::Server, false, frame::OPCODE_BINARY, part).await },
                     async move {
                         let mut got = Vec::new();
                         far.read_to_end(&mut got).await.map(|_| got)

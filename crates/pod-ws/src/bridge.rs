@@ -222,6 +222,8 @@ where
         let mut over = std::pin::pin!(overdue(&ws_ended, Some(how.linger.unwrap_or(Duration::ZERO))));
         // The session took no more: the bytes of `io` go nowhere from here.
         let mut lost: Option<SessionError> = None;
+        // A message was cut in its middle.
+        let mut cut = false;
         let ended = loop {
             let read = tokio::select! {
                 read = io_r.read(&mut buf) => read,
@@ -236,9 +238,22 @@ where
                 continue;
             }
             tally.add_out(n as u64);
+            let send = session.send_binary(&buf[..n]);
+            let sent = if how.linger.is_none() {
+                send.await
+            } else {
+                tokio::select! {
+                    sent = send => sent,
+                    // A far end that ended takes no bytes: its time is over.
+                    () = &mut over => {
+                        cut = true;
+                        break Ok(());
+                    }
+                }
+            };
             // A session that ended (a Close came, or the link broke) takes
             // no more: the other way says why.
-            if let Err(e) = session.send_binary(&buf[..n]).await {
+            if let Err(e) = sent {
                 if how.linger.is_none() {
                     break Ok(());
                 }
@@ -246,7 +261,10 @@ where
                 io_ended.notify_one();
             }
         };
-        let _ = session.send_close(code::NORMAL, "").await;
+        // No Close goes after a part of a frame.
+        if !cut {
+            let _ = session.send_close(code::NORMAL, "").await;
+        }
         io_ended.notify_one();
         match lost {
             Some(e) if ended.is_ok() => Err(Failure::from(e)),

@@ -120,6 +120,29 @@ async fn a_far_end_that_vanished_is_an_error_and_its_bytes_arrive() {
     assert_eq!(failure.stage, pod_core::Stage::WebSocket, "{}", failure.chain());
 }
 
+/// A far end that closed and takes no more bytes does not hold the bridge in
+/// the write of a message, and gets no Close in the middle of it.
+#[tokio::test(start_paused = true)]
+async fn a_message_that_nobody_takes_is_cut_after_the_linger() {
+    let (io, mut target) = tokio::io::duplex(ROOM);
+    target.write_all(&vec![7u8; 200 << 10]).await.unwrap();
+    // The stream of the session holds 1 KiB: the message does not fit.
+    let (near, far) = tokio::io::duplex(1024);
+    let how = Copying { chunk: 256 << 10, linger: Some(LINGER) };
+    let task = tokio::spawn(async move {
+        let session = server::session(near, Vec::new(), None).holding_close_answer();
+        bridge_with(&session, io, how, &NoTally, |_| {}).await
+    });
+    let client = RelaySession::new(far, Vec::new(), None, Duration::from_secs(60));
+    let start = Instant::now();
+    client.send_close(1000, "").await.unwrap();
+    task.await.unwrap().unwrap();
+    let took = start.elapsed();
+    assert!(took >= LINGER && took < LINGER * 2, "{took:?}");
+    let left = next(&client).await.unwrap_err();
+    assert!(matches!(left, SessionError::ClosedWithoutClose(_)), "{left:?}");
+}
+
 /// A read of a size of the caller's gives the same messages.
 #[tokio::test]
 async fn a_session_with_a_larger_read_reads_the_same_messages() {
