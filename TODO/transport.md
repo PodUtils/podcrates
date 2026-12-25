@@ -10641,8 +10641,8 @@ The node of the reverse road has its own watch since then
   `crates/pod-wormhole/src/mqtt/broker.rs`,
   `crates/pod-wormhole/src/nostr/relay.rs` and
   `crates/pod-wormhole/src/tracker/link.rs`: the watch starts again at each
-  message. The mailbox dials with no idle bound, so the time limit of the
-  exchange is its only end. Not read: the limit of each of the four.
+  message, and they dial with no idle bound. A deadline of the caller bounds
+  each wait for an answer, so the exchange ends late, and it does end.
 - `crates/pod-egress/src/carry.rs`, `crates/pod-egress/src/vless/ws.rs`,
   `crates/pod-egress/src/wisp/mux.rs` and `crates/pod-transit/src/meet.rs`:
   the idle bound of 90 s ends the session, where the caller keeps the
