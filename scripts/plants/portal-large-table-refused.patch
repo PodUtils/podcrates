@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/listeners.rs b/crates/pod-portal/src/listeners.rs
+index 3c892fbf..093acc35 100644
+--- a/crates/pod-portal/src/listeners.rs
++++ b/crates/pod-portal/src/listeners.rs
+@@ -103,7 +103,7 @@ pub(crate) fn on_port(root: &Path, port: u16, order: Order) -> Result<Vec<(IpAdd
+     let mut out = Vec::new();
+     for (file, family) in [(TCP_V4, Family::V4), (TCP_V6, Family::V6)] {
+         let table = match pod_core::files::open_public(&root.join(file.trim_start_matches('/'))) {
+-            Ok((table, _)) => BufReader::new(table),
++            Ok((table, _)) => BufReader::new(std::io::Read::take(table, 8 << 20)),
+             Err(e) if family == Family::V6 && e.kind() == ErrorKind::NotFound => continue,
+             Err(_) => return Err(Code::OwnerUnreadable),
+         };

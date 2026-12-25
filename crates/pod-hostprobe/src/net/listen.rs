@@ -8,8 +8,10 @@
 //! timeout inode`. Only the state `0A` (LISTEN) is kept. A line that does not
 //! parse is counted in [`Parsed::bad`] and passed over; the other lines still
 //! count. A bound limits the rows kept, the bytes read and the bytes of one
-//! line, so a file of any size costs a bounded amount of work.
+//! line, so a file of any size costs a bounded amount of work. [`scan`] streams
+//! a table of any size in the memory of one line, and its caller stops it.
 
+use std::io::{BufRead, Read as _};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 #[cfg(target_os = "linux")]
@@ -21,7 +23,7 @@ pub const TCP_V4: &str = "/proc/net/tcp";
 pub const TCP_V6: &str = "/proc/net/tcp6";
 
 /// The state of a listening socket in the column `st`.
-const LISTEN: &str = "0A";
+const LISTEN: u8 = 0x0A;
 /// The most bytes of one line. A real line has about 150.
 pub const MAX_LINE: usize = 512;
 /// The most bytes of a file that [`parse`] reads. A host with 100000 sockets
@@ -140,24 +142,67 @@ pub fn parse_with(text: &[u8], family: Family, bound: usize, order: Order) -> Pa
     out
 }
 
+/// One line of a table: a socket in any state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Line {
+    /// The local address and port.
+    pub addr: IpAddr,
+    pub port: u16,
+    /// The column `st`: `0x0A` is LISTEN.
+    pub state: u8,
+    pub inode: u64,
+}
+
+/// Give each line of the table `text` of this host to `each`, until `each`
+/// gives false or the text ends. It returns the count of the lines that did
+/// not parse, as [`Parsed::bad`].
+///
+/// Linux lists the listening sockets of a family before each other socket
+/// (`tcp_get_idx` of `net/ipv4/tcp_ipv4.c`, for `tcp` and `tcp6`), so a caller
+/// that wants them alone can stop early. Another kernel, such as gVisor, can
+/// mix the states.
+pub fn scan(mut text: impl BufRead, family: Family, mut each: impl FnMut(Line) -> bool) -> std::io::Result<usize> {
+    let (mut bytes, mut bad, mut first) = (Vec::with_capacity(MAX_LINE + 1), 0, true);
+    loop {
+        bytes.clear();
+        // The rest of a line that is too long is one more line that does not
+        // parse.
+        if text.by_ref().take(MAX_LINE as u64 + 1).read_until(b'\n', &mut bytes)? == 0 {
+            return Ok(bad);
+        }
+        let line = bytes.trim_ascii();
+        let head = std::mem::take(&mut first) && line.starts_with(b"sl");
+        if head || line.is_empty() {
+            continue;
+        }
+        match columns(line, family, Order::HOST) {
+            Some(line) if !each(line) => return Ok(bad),
+            Some(_) => {}
+            None => bad += 1,
+        }
+    }
+}
+
 /// `None`: the line does not parse. `Some(None)`: it parses and is not LISTEN.
 fn line_row(line: &[u8], family: Family, order: Order) -> Option<Option<Listener>> {
-    if line.len() > MAX_LINE {
-        return None;
-    }
-    let line = std::str::from_utf8(line).ok()?;
-    let cols: Vec<&str> = line.split_ascii_whitespace().collect();
-    if cols.len() < 10 {
-        return None;
-    }
-    let (addr, port) = address(cols[1], family, order)?;
-    let inode: u64 = cols[9].parse().ok()?;
-    // The state must be two hex digits, also on a row that is passed over.
-    hex(cols[3], 2)?;
-    if cols[3] != LISTEN {
+    let Line { addr, port, state, inode } = columns(line, family, order)?;
+    if state != LISTEN {
         return Some(None);
     }
     Some(Some(Listener { family, addr, port, state: State::Listen, inode, owner: None }))
+}
+
+/// The columns of a line that a caller needs; `None`: it does not parse.
+fn columns(line: &[u8], family: Family, order: Order) -> Option<Line> {
+    if line.len() > MAX_LINE {
+        return None;
+    }
+    let mut cols = std::str::from_utf8(line).ok()?.split_ascii_whitespace();
+    let (addr, port) = address(cols.nth(1)?, family, order)?;
+    // The state must be two hex digits, also on a row that is passed over.
+    let state = u8::try_from(hex(cols.nth(1)?, 2)?).ok()?;
+    let inode: u64 = cols.nth(5)?.parse().ok()?;
+    Some(Line { addr, port, state, inode })
 }
 
 /// `len` hex digits and no sign, as the number.

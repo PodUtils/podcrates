@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/listeners.rs b/crates/pod-portal/src/listeners.rs
+index 3c892fbf..f42e517c 100644
+--- a/crates/pod-portal/src/listeners.rs
++++ b/crates/pod-portal/src/listeners.rs
+@@ -111,7 +111,7 @@ pub(crate) fn on_port(root: &Path, port: u16, order: Order) -> Result<Vec<(IpAdd
+             if state == LISTEN && at == port {
+                 out.push((addr, inode));
+             }
+-            out.len() <= MAX_ROWS && (order == Order::Any || among_listeners(state))
++            out.len() <= MAX_ROWS && (order == Order::Any && port == 0 || among_listeners(state))
+         };
+         let bad = scan(table, family, each).map_err(|_| Code::OwnerUnreadable)?;
+         if bad > 0 || out.len() > MAX_ROWS {

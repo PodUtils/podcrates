@@ -52,7 +52,7 @@ impl Owner {
     /// of the port is its own and on the loopback.
     #[cfg(target_os = "linux")]
     pub fn check(&self) -> Result<SocketAddr, Code> {
-        linux::check_at(Path::new("/"), self)
+        linux::check_at(Path::new("/"), self, crate::listeners::Order::of_host())
     }
 
     /// This system has no `/proc` of Linux.
@@ -70,30 +70,31 @@ mod linux {
     use std::path::Path;
 
     use pod_hostprobe::net::listen::host::socket_link_inode;
-    use pod_hostprobe::net::listen::{Family, Listener, MAX_BYTES, MAX_ROWS, TCP_V4, TCP_V6, parse};
 
     use super::Owner;
     use crate::code::Code;
+    use crate::listeners::{Order, on_port};
 
     /// The index of field 22 in the fields after the name, which starts at
     /// field 3.
     const START: usize = 22 - 3;
 
-    /// [`Owner::check`] with the `/proc` under `root`.
-    pub(super) fn check_at(root: &Path, owner: &Owner) -> Result<SocketAddr, Code> {
+    /// [`Owner::check`] with the `/proc` under `root`, whose tables have
+    /// `order`.
+    pub(super) fn check_at(root: &Path, owner: &Owner, order: Order) -> Result<SocketAddr, Code> {
         let process = root.join(format!("proc/{}", owner.pid));
         same_process(&process, &owner.start)?;
-        let rows = listeners(root, owner.port)?;
-        let Some(first) = rows.first() else { return Err(Code::NoListener) };
+        let rows = on_port(root, owner.port, order)?;
+        let Some((first, _)) = rows.first() else { return Err(Code::NoListener) };
         let held = held(&process.join("fd"))?;
-        if rows.iter().any(|row| !held.contains(&row.inode)) {
+        if rows.iter().any(|(_, inode)| !held.contains(inode)) {
             return Err(Code::ForeignListener);
         }
         // An IPv4 address in its IPv6 form is judged as the IPv4 address.
-        if rows.iter().any(|row| !row.addr.to_canonical().is_loopback()) {
+        if rows.iter().any(|(addr, _)| !addr.to_canonical().is_loopback()) {
             return Err(Code::BeyondLoopback);
         }
-        Ok(SocketAddr::new(first.addr.to_canonical(), owner.port))
+        Ok(SocketAddr::new(first.to_canonical(), owner.port))
     }
 
     /// The process lives and started at `start`. A process that ended and
@@ -104,26 +105,6 @@ mod linux {
         let fields = pod_core::proc_stat::after_name(&stat).ok_or(Code::OwnerChanged)?;
         let ended = matches!(fields.first(), None | Some(&"Z" | &"X" | &"x"));
         if ended || fields.get(START) != Some(&start) { Err(Code::OwnerChanged) } else { Ok(()) }
-    }
-
-    /// The sockets that listen on `port`, IPv4 first. A host with IPv6 off
-    /// has no second table. A table that is cut could hide a socket.
-    fn listeners(root: &Path, port: u16) -> Result<Vec<Listener>, Code> {
-        let mut out = Vec::new();
-        for (file, family) in [(TCP_V4, Family::V4), (TCP_V6, Family::V6)] {
-            let path = root.join(file.trim_start_matches('/'));
-            let text = match pod_core::files::read_public(&path, MAX_BYTES as u64) {
-                Ok(text) => text,
-                Err(e) if family == Family::V6 && e.kind() == ErrorKind::NotFound => continue,
-                Err(_) => return Err(Code::OwnerUnreadable),
-            };
-            let table = parse(&text, family, MAX_ROWS);
-            if table.truncated {
-                return Err(Code::OwnerUnreadable);
-            }
-            out.extend(table.rows.into_iter().filter(|row| row.port == port));
-        }
-        Ok(out)
     }
 
     /// The inodes of the sockets that the process holds, from the links of

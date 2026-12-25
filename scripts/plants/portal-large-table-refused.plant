@@ -1,0 +1,6 @@
+# The owner check of podportal reads 8 MiB of the sockets of the host: the
+# test of a host with more must fail.
+ENTRY=T-4535
+GROUP=relay
+EXPECT='test owner::tests::a_host_with_many_sockets_has_its_answer \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- owner::tests::a_host_with_many_sockets_has_its_answer'

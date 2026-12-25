@@ -69,6 +69,9 @@ fn shape(raw: &str) -> Result<Shape, String> {
     }
 }
 
+/// The most bytes of the path of a Unix socket: `sun_path` without its NUL.
+const SOCKET_PATH: usize = if cfg!(any(target_os = "linux", target_os = "android")) { 107 } else { 103 };
+
 /// The flags of the server.
 #[derive(clap::Args, Debug, Clone)]
 pub struct Flags {
@@ -136,7 +139,7 @@ pub struct Flags {
     pub max_message: usize,
     /// A Unix socket of mode 0600 that answers podportal status. A new server
     /// takes the place of the old one there. A server that cannot make the
-    /// socket goes on with no status.
+    /// socket goes on with no status. The path has 107 bytes at most.
     #[arg(long, value_name = "PATH")]
     pub status_socket: Option<PathBuf>,
     /// The form of the log: json for one JSON object on each line, or text.
@@ -252,6 +255,17 @@ impl Flags {
 
     /// The settings of the server.
     pub fn settings(&self, given: Given) -> Result<Settings, Failure> {
+        // A server can make a socket at a longer path, and nobody can connect
+        // to it: neither `status` nor the next server with `--replace`.
+        if let Some(path) = &self.status_socket
+            && path.as_os_str().len() > SOCKET_PATH
+        {
+            return Err(usage(format!(
+                "the path of --status-socket has {} bytes, and a program can connect to {SOCKET_PATH} at most: give a \
+                 shorter path, or a relative one",
+                path.as_os_str().len()
+            )));
+        }
         let mut targets = Vec::new();
         for text in &self.targets {
             targets.push(Target::parse(text, self.allow_remote_target).map_err(usage)?);

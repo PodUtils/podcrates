@@ -148,6 +148,20 @@ fn the_flags_have_the_defaults_of_the_contract() {
     assert_eq!((f.log, f.allow_remote_target), (Shape::Json, false));
 }
 
+/// A status socket whose path no program can connect to stops the start.
+#[test]
+fn a_status_socket_with_a_long_path_is_refused() {
+    let start = |bytes: usize| {
+        let path = format!("/{}", "s".repeat(bytes - 1));
+        let given = super::args::Given::of("a-made-up-token-of-a-test");
+        flags(&["--status-socket", &path]).unwrap().settings(given).map(drop)
+    };
+    assert!(start(103).is_ok());
+    let refused = start(108).unwrap_err();
+    assert_eq!(refused.class, Class::Usage);
+    assert!(refused.chain().contains("--status-socket has 108 bytes"), "{}", refused.chain());
+}
+
 #[test]
 fn a_flag_with_a_bad_value_is_refused() {
     assert_eq!(flags(&["--max-message", "4MiB", "--drain", "7d"]).unwrap().max_message, 4 << 20);
