@@ -61,6 +61,22 @@ impl<H: Handler> Layered<H> {
         }
     }
 
+    /// The far end of the same node at one relay more, for a node socket of
+    /// its own: the targets, the sessions and their budget are the same, so a
+    /// session whose relay is gone resumes on a link of another relay
+    /// ([`super::several`]). Each relay's liveness offer is its own, so each
+    /// node socket takes its own handler.
+    pub fn beside(&self) -> Layered<H> {
+        Layered {
+            inner: self.inner.clone(),
+            keeper: self.keeper.clone(),
+            settings: self.settings,
+            budget: self.budget,
+            sweeping: AtomicBool::new(false),
+            quiet: AtomicBool::new(false),
+        }
+    }
+
     /// The sessions kept, with a link or waiting for one.
     pub fn kept(&self) -> usize {
         self.keeper.kept()

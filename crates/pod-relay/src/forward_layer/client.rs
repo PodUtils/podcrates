@@ -98,7 +98,7 @@ pub enum Missed {
 
 /// A refusal, or an end of the stream, that a new link of the same host
 /// gets again.
-fn refused_for_good(e: &ConnectError) -> bool {
+pub(crate) fn refused_for_good(e: &ConnectError) -> bool {
     matches!(e, ConnectError::Refused { status: 401 | 403 | 404 | 410, .. } | ConnectError::Ended(_))
 }
 
