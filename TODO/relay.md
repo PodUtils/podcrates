@@ -18247,16 +18247,21 @@ each fault of a target, and does not say how many connections are open. The cons
 ## Approach
 
 1. `pod-ws`: `bridge_with` over a session of the caller, with `Copying { chunk, linger }`; `with_read_chunk`; a large
-   frame of a server with no copy of its payload. The present callers of `bridge` keep what they get.
+   frame of a server with no copy of its payload. The present callers of `bridge` keep what they get. After a write that
+   passed its bound, a session sends no frame: the far end would read it as the rest of the frame that was cut.
 2. The crate `pod-portal`: the owner check over the socket parser of `pod-hostprobe`, the codes, the token, the
    targets, the slots, the line of the connections with no token, the copy, the stop.
 3. The server sends its pings with `watch_liveness` and no count of the missed answers. The idle bound of a read finds a
-   dead client; `TCP_USER_TIMEOUT` ends a connection whose bytes nobody acknowledges.
-4. The binary `podportal`. The status socket is a socket of `pod-control` with the tier `read`.
-5. The static job, the release assets, the installer, and `scripts/portal-compare.py` against `dbrelay`.
+   dead client; `TCP_USER_TIMEOUT` ends a connection whose bytes nobody acknowledges. A write to a target fails when the
+   target took no byte for `--stall-after` (by default two times `--dead-after`): the Close 1011 and `target_stalled`.
+4. The binary `podportal`. The status socket is a socket of `pod-control` with the tier `read`. A start binds it beside
+   its path and renames it over the socket of a server that drains; a socket that cannot be made does not stop a start.
+   The start compares the most memory of the connections with the limit of the cgroup.
+5. The owner of a target is checked before the connect and after it; both checks and the connect share one time.
+6. The static job, the release assets, the installer, and `scripts/portal-compare.py` against `dbrelay`.
 
-What is written: each step. What is open: the first build, the generated manual (crates/pod-portal/man), the run of the tests
-and of the two plants, the numbers of `scripts/portal-compare.py`, the size of the binary, and the trial of the consumer.
+What is written: each step. What is open: the generated manual of the present flags (crates/pod-portal/man), the run of the
+tests and of the five plants, one bound for the buffers of all the connections together, the numbers of `scripts/portal-compare.py`, the size of the binary, and the trial of the consumer.
 
 ## Prove
 
@@ -18264,6 +18269,8 @@ and of the two plants, the numbers of `scripts/portal-compare.py`, the size of t
 cargo test -p pod-ws --all-features
 cargo test -p pod-portal --all-features -- --ignored write_the_generated_files
 cargo test -p pod-portal --all-features
-sh scripts/plant-each.sh portal-foreign-listener-passes portal-any-token-opens
+cargo test -p pod-hostprobe --lib memory
+sh scripts/plant-each.sh portal-foreign-listener-passes portal-any-token-opens portal-owner-checked-one-time
+sh scripts/plant-each.sh portal-stalled-target-kept portal-full-line-cuts-nobody
 sh scripts/install/test-podportal.sh --strict
 ```

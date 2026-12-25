@@ -10582,3 +10582,40 @@ cargo test -p pod-identity --all-features net
 ## Done
 
 2026-12-10, the commit of T-4370 on the branch `w-netdoc`. The API is call C2419. Ask 1: `net::Program { name, update, clear }` and `net::PROGRAM`; `Doc::parse_as`, `sign::verify_as` and `sign::verify_signed_as` word the refusals of the form and of `requires` as "which this NAME does not read; UPDATE" and "UPDATE, then take it again"; a `Doc` keeps its program for the next document and for `policy::checked`. Ask 2: `Doc::new` (with a `Program`), `Doc::to_bytes`, `Doc::next`, `Doc::next_whole`, `Doc::program` and `net::member_value` are public. Ask 3: `sign::check_owner` reads the type of the signer's key from the armour, and refuses a certificate with "WHAT is signed with a certificate; a net's owner signs with a plain key"; before, ssh-key read the certificate as another key, and the refusal named a wrong key. Ask 4: `policy::Want` has `Node`, `AnyOf`, `Exit`, `Egress` and `Addr` beside `Relay`, with podssh's words; `Src` and `Dest` (`net::policy_words`) read each word of podssh; `policy::checked`, `FROM_FORMS` and `TO_FORMS` are public. Fix in place: `pod_core::deny::Net::parse` refused no sign in the prefix (`10.0.0.0/+8`); it takes digits alone now, as `Range::parse` does. Tests: `crates/pod-identity/src/net/owner_tests.rs` (`the_refusals_of_the_form_and_of_requires_name_the_caller_s_program`, `the_owner_writes_the_next_document_and_keeps_each_field_it_does_not_know`, `a_signature_made_with_a_certificate_is_refused_with_its_own_cause`), `crates/pod-identity/src/net/policy_tests.rs` (`a_node_a_route_an_exit_and_a_range_are_reached_by_their_words`, `the_owner_s_check_refuses_each_word_that_it_does_not_read_in_the_caller_s_words`), `a_net_clears_its_host_bits_and_holds_its_range` (`crates/pod-core/src/deny/tests.rs`). The plant `identity-net-signed-with-a-certificate` lets a certificate through, and the test of ask 3 fails. Ask 5 stays podssh's (`Member::ranges`, `TICKETS`).
+
+# T-4528: `pod-ws`: `watch_liveness` counts a client that nobody reads as silent, and the default `bridge` cuts its raw stream at a Close
+
+**Source:** the work of T-4522.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+1. `RelaySession::watch_liveness` counts an interval with no frame as a missed answer, also while its caller does not call `read_frame`. A caller that waits in a write to a stalled target reads nothing, so after the permitted intervals the watch ends a session whose far end answers each Ping.
+2. `bridge` and `bridge_observing` (`Copying::linger` is none) drop the raw stream at once after a Close of the far end. A TCP socket that closes with unread bytes is reset, and its peer can lose bytes that it did not read.
+3. With no linger, the bridge waits with no bound for the answer to its own Close. A session with no idle bound and a far end that never answers hold the bridge and its raw stream for ever.
+
+## Premise
+
+- Read: `crates/pod-ws/src/session.rs`, `crates/pod-ws/src/bridge.rs`, and the callers `crates/pod-cloudflare/src/ws.rs`, `crates/pod-devtunnel/src/live.rs` and `crates/pod-relay/src/stream.rs`. The watch has callers in `pod-egress`, `pod-relay`, `pod-relay-serve`, `pod-session`, `pod-transit` and `pod-wormhole`.
+- Read: `crates/pod-cloudflare/src/ws.rs` bridges a session with no idle bound to a TCP or Unix socket, so parts 2 and 3 reach it. `crates/pod-relay/src/stream.rs` bridges to memory, which has no reset: a linger makes only its end later there.
+- A watch that does not count while nobody reads finds a dead link later: a caller whose target stalls on a dead link then waits for the retransmission limit of TCP, in place of the permitted intervals. That caller gets a worse behaviour, so the change is not safe for each present caller.
+- Not measured: how often a caller stalls past the permitted intervals.
+
+## Approach
+
+1. Keep the time when a read last waited for the socket. Count an interval as missed only when a read waited for the whole interval. Give the watch a second bound for a session that nobody reads, so that a dead link still ends.
+2. Move `crates/pod-cloudflare/src/ws.rs` and `crates/pod-devtunnel/src/live.rs` to `bridge_with` with a linger and `holding_close_answer`. Keep the default for the callers that bridge to memory.
+3. Bound the wait for the answer to a Close in the default too, with a time that is longer than a slow far end needs.
+4. A test for each part that fails on the present code, and the tests of each caller.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+cargo test -p pod-cloudflare --all-features
+cargo test -p pod-relay --all-features
+```
