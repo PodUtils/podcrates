@@ -18957,6 +18957,11 @@ Measured on 2026-12-25 with the static binary on a host of 5 processors (Linux 6
   18.7 ms with 6920, 51.9 and 60.5 ms with 59520. The build `06e0f7b4` takes 48.4 and 55.0 ms with 5014, and 152.8 and 160.1 ms
   with 35422. The first login of a process is dearer (18 to 163 ms), as it proves the order of the table.
 
+- The copy did not change: 13 rounds in turn with the build before this entry (`e6d65e67`) give 1150 and 1178 MiB/s down, 529
+  and 526 MiB/s up, and a p50 of 46.7 and 47.4 us for an echo.
+- The tests of `pod-ws` and `pod-portal` pass, those of `ahead`, `replace` and the library ten times more, and the four plants
+  are caught.
+
 What is open: the trial of the consumer behind the entry of its platform. The owner check costs what the kernel needs to end
 the read of `/proc/net/tcp6`: after the last listener it looks through each bucket of its table of connections (524288 on
 the measured host) for the next socket of IPv6. 16 open pairs of IPv6 sockets on the loopback made one read 0.3 ms in place
