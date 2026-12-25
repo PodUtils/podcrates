@@ -16,6 +16,9 @@
 //! * each ordered pair of hosts of one relay, a host with itself too: the
 //!   token that host A minted opens a session on host B (the first job of
 //!   GitHub #312, a Worker and a middleware both ways);
+//! * each host of the ssh relay with a reverse road: a pair that its node
+//!   token renews and its connect token does not (`renewal`); a relay with
+//!   no renewal is not seen;
 //! * the ts relay: a DERP exchange between two keys, which the run admits
 //!   at the origin of the deployment first (`derp`);
 //! * the iroh relay: an exchange of datagrams between two endpoints;
@@ -26,6 +29,7 @@
 
 mod derp;
 mod doc;
+mod renewal;
 mod roads;
 mod web;
 
@@ -243,7 +247,8 @@ fn row(host: &Host, case: &'static str, required: bool, verdict: Verdict) -> Row
 
 /// Run each case against `hosts`, in order: the admission of the keys of
 /// DERP, the documents and the health of each host, its mint and its
-/// refusals, each pair of hosts of one relay, then the exchanges and the UDP
+/// refusals, each pair of hosts of one relay, the renewal of a pair of the
+/// reverse road, then the exchanges and the UDP
 /// of each host.
 pub async fn run(hosts: &[Host], options: &Options) -> Report {
     let web = web::Web::new(options);
@@ -274,6 +279,9 @@ pub async fn run(hosts: &[Host], options: &Options) -> Report {
         for b in hosts.iter().filter(|b| b.relay == hosts[*a].relay) {
             report.rows.push(roads::opens(&web, &hosts[*a], b, token).await);
         }
+    }
+    for host in hosts.iter().filter(|h| h.relay == Relay::Ssh) {
+        report.rows.push(renewal::renews(&web, host).await);
     }
     for host in hosts {
         let token = minted.iter().find(|(n, _)| hosts[*n].relay == host.relay).map(|(_, t)| t.as_str());

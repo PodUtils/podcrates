@@ -80,6 +80,7 @@ fn limits() -> BTreeMap<&'static str, String> {
         ("reverse-open", time(ms(reverse::OPEN_WAIT))),
         ("reverse-messages", messages.to_string()),
         ("pair-life", time(pairs::LIFETIME_MS)),
+        ("node-replace", time(contract::REPLACE_EVERY_MS)),
         ("token-life", time(TOKEN_LIFE_MS)),
         ("node-sessions", reverse::MAX_SESSIONS.to_string()),
         ("node-streams", (NODE_BUDGET / replay::DEFAULT_CAPACITY).to_string()),
@@ -167,6 +168,7 @@ fn a_page_that_differs_is_found() {
 #[test]
 fn the_daemon_keeps_the_values_of_the_contract() {
     assert_eq!(reverse::outbox::BOUND as u64, contract::BACKPRESSURE_BYTES);
+    assert_eq!(reverse::link::REPLACE_EVERY.as_millis() as u64, contract::REPLACE_EVERY_MS);
     assert_eq!(reverse::OPEN_WAIT.as_secs(), contract::OPEN_TIMEOUT_S);
     assert_eq!(pod_relay::relay::three_quarters(UNPUBLISHED_SESSION_BYTES), resume::MOVE_BYTES);
 }
