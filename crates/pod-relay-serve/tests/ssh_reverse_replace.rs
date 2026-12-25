@@ -26,7 +26,7 @@ use pod_ws::frame::OPCODE_BINARY;
 use pod_ws::session::RelaySession;
 use relays_harness::reverse_harness::{Role, closed, context, echo, next, next_text};
 use relays_harness::{
-    Bytes, Door, LIMIT, LOSS, Lines, assert_ended_well, layer, over, sessions, start, stream_counted, until_line,
+    Bytes, Door, LIMIT, LOSS, Lines, SHORT, assert_ended_well, layer, over, sessions, start, stream_counted, until_line,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::net::TcpStream;
@@ -169,15 +169,28 @@ async fn node<H: Handler>(
     Box::pin(reverse::run(&mut config, Arc::new(handler), stopped)).await
 }
 
+/// A link that dies before the relay answered a Ping: the node has no Pong to
+/// miss yet, and finds the silence all the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stream_goes_on_whole_when_the_link_of_its_node_dies_before_the_first_pong() {
+    // The first Ping goes after 1 s, and half of 1 MiB takes less.
+    goes_on_past_a_dead_link(SHORT, Duration::ZERO).await;
+}
+
+/// A link that dies after the relay answered a Ping.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stream_goes_on_whole_when_its_node_takes_the_place_of_its_own_dead_socket() {
+    goes_on_past_a_dead_link(LOSS, Duration::from_millis(2_500)).await;
+}
+
 /// The bound on the stream whose node takes the place of its own socket.
 const INNER: Duration = Duration::from_secs(40);
 
-/// The link of the node goes silent in the middle of a stream, and the role
-/// still holds its socket: the node finds that in 3 s, takes the place of its
-/// own socket, and the stream goes on, each byte once, long before the role
-/// finds the silence (30 s to 40 s).
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_stream_goes_on_whole_when_its_node_takes_the_place_of_its_own_dead_socket() {
+/// The link of the node goes silent in the middle of a stream of `size` bytes
+/// each way, `after` its half, and the role still holds its socket: the node
+/// finds that in 3 s, takes the place of its own socket, and the stream goes
+/// on, each byte once, long before the role finds the silence (30 s to 40 s).
+async fn goes_on_past_a_dead_link(size: usize, after: Duration) {
     let role = Role::start().await;
     let pair = role.pair();
     let way = Door::before(role.relay.port).await;
@@ -197,11 +210,12 @@ async fn a_stream_goes_on_whole_when_its_node_takes_the_place_of_its_own_dead_so
         let heard = steps.clone();
         let hear = move |note: &Note| heard.lock().unwrap().push(format!("{note:?}"));
         let half = async || {
+            tokio::time::sleep(after).await;
             way.silence_open();
             silent = Some(Instant::now());
             mark(format!("the way is silent, with {} connection(s) of the node", way.opened().len()));
         };
-        let carried = stream_counted(session, LOSS, &bytes, half, hear).await;
+        let carried = stream_counted(session, size, &bytes, half, hear).await;
         mark("the stream ended".into());
         let _ = stop.send(true);
         (carried, silent.expect("the time of the silence"))
@@ -239,7 +253,7 @@ async fn a_stream_goes_on_whole_when_its_node_takes_the_place_of_its_own_dead_so
     assert!(role.said("reverse node replaced"), "{trace}");
     assert!(carried.losses() >= 1 && carried.resumes() >= 1, "a loss, then a resume: {:?}", carried.notes);
     let took = carried.resumed_at().duration_since(silent);
-    assert!(took < Duration::from_secs(25), "the stream resumed after {took:?}: {:?}", carried.notes);
+    assert!(took < Duration::from_secs(10), "the stream resumed after {took:?}:\n{trace}");
     for (_, note) in &carried.notes {
         if let Note::Lost { why } = note {
             assert!(!why.contains("1001") && !why.contains("node replaced"), "the operator hears 1011 alone: {why}");

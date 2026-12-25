@@ -39,6 +39,7 @@ pub mod state;
 pub mod tcp;
 pub mod udp;
 pub mod unix_target;
+mod watch;
 pub mod wire;
 
 pub use closes::RelayClose;

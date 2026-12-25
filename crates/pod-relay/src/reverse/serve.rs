@@ -32,6 +32,7 @@ use super::node::Handler;
 use super::route::{self, Copies, Pending, Routes};
 use super::sessions::Sessions;
 use super::state::NodeState;
+use super::watch::Answers;
 
 /// How one socket ended.
 #[derive(Debug)]
@@ -57,8 +58,9 @@ pub struct Settings {
     /// after which the relay ends the session itself.
     pub open_limit: Duration,
     /// How often to ping the relay, and how many silent intervals mean the
-    /// socket is dead. The relay answers a Ping on a node socket (as
-    /// measured).
+    /// socket is dead, also before the first Pong. The relay answers a Ping
+    /// on a node socket (as measured); a relay that never answered one gets
+    /// more intervals with each socket that ended so.
     pub ping_every: Duration,
     pub pings_allowed: u32,
     /// How long a node that lost its socket connects again when the relay
@@ -214,6 +216,23 @@ where
     H: Handler,
     F: Future<Output = ()> + Unpin,
 {
+    serve_on(session, handler, settings, stop, &Answers::default()).await
+}
+
+/// [`serve`] for a node that knows the relay's `answers` to its Pings from
+/// the sockets before.
+pub(super) async fn serve_on<S, H, F>(
+    session: RelaySession<S>,
+    handler: Arc<H>,
+    settings: Settings,
+    stop: &mut F,
+    answers: &Answers,
+) -> End
+where
+    S: AsyncRead + AsyncWrite + Send + 'static,
+    H: Handler,
+    F: Future<Output = ()> + Unpin,
+{
     let session = Arc::new(session);
     let ((control, control_rx), data) = (mpsc::channel(1024), Fair::new(SESSION_READS, SOCKET_READS));
     let tx = Outbox { control, data: data.clone() };
@@ -222,7 +241,7 @@ where
     let chunk = settings.chunk.clamp(1, CHUNK_BYTES);
     let copies = Copies { open_limit: settings.open_limit, half_close: settings.half_close, chunk };
     let mut limits = NodeLimits::conservative();
-    let liveness = session.watch_liveness(settings.ping_every, settings.pings_allowed);
+    let liveness = answers.lost(&session, settings.ping_every, settings.pings_allowed);
     tokio::pin!(liveness);
     let end = loop {
         let frame = tokio::select! {
@@ -250,7 +269,7 @@ where
                     // (podssh T-712): the watch starts again at that pace.
                     let pace = super::liveness::pace(hello.extra.get(super::liveness::MEMBER));
                     if let Some(every) = pace {
-                        liveness.set(session.watch_liveness(every, settings.pings_allowed));
+                        liveness.set(answers.lost(&session, every, settings.pings_allowed));
                     }
                     handler.liveness(pace);
                     // A role that registers tokens of one leg (podssh T-615): the

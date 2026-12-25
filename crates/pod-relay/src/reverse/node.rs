@@ -17,7 +17,8 @@ use super::closes::RelayClose;
 use super::framing::SessionId;
 pub use super::node_words::{held_line, is_no_road, no_road_line, refused_upgrade};
 use super::older::{Older, STANDS_BACK};
-use super::serve::{End, Settings, serve};
+use super::serve::{End, Settings, serve_on};
+use super::watch::Answers;
 use super::wire::{self, Socket, Wire};
 use crate::pair::Pair;
 use crate::pair::renew::own::{Own, Renewer};
@@ -276,6 +277,7 @@ where
     // When the node last connected again at once (podssh T-255).
     let mut at_once: Option<Instant> = None;
     let mut older = Older::new(config.settings.replace);
+    let mut answers = Answers::default();
     loop {
         own.sync(&mut config.pair);
         // How the socket ended, when one served this time: the words of the
@@ -318,16 +320,18 @@ where
                     let again = if lost.is_some() { " again" } else { "" };
                     say(format!("online{again}: the relay takes this pair's sessions"));
                 }
+                let (own_side, set) = (handler.clone(), config.settings.clone());
                 let end = match socket {
-                    Socket::Tls(session) => serve(session, handler.clone(), config.settings.clone(), &mut stop).await,
+                    Socket::Tls(session) => serve_on(session, own_side, set, &mut stop, &answers).await,
                     #[cfg(feature = "plain-ws")]
-                    Socket::Plain(session) => serve(session, handler.clone(), config.settings.clone(), &mut stop).await,
+                    Socket::Plain(session) => serve_on(session, own_side, set, &mut stop, &answers).await,
                     // A carrier's role takes no node's path (podssh T-595): never
                     // here, but a socket is a socket.
-                    Socket::Carrier(session) => {
-                        serve(session, handler.clone(), config.settings.clone(), &mut stop).await
-                    }
+                    Socket::Carrier(session) => serve_on(session, own_side, set, &mut stop, &answers).await,
                 };
+                if let (Some(say), Some(line)) = (config.say, answers.line()) {
+                    say(line.to_string());
+                }
                 lost = Some(Instant::now());
                 ended = ended_words(&end);
                 if older.ended(&end) {
@@ -429,6 +433,9 @@ where
             Next::Repair => {
                 let Some(hook) = config.repair.clone() else { return Exit::PairExpired };
                 let Some(pair) = hook().await else { return Exit::PairExpired };
+                if pair.relay != config.pair.relay {
+                    answers = Answers::default();
+                }
                 config.pair = pair;
                 older = Older::new(config.settings.replace);
             }
