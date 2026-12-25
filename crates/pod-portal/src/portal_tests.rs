@@ -68,8 +68,15 @@ fn the_token_comes_before_each_other_check() {
 #[test]
 fn an_upgrade_with_a_body_or_two_keys_is_refused() {
     let settings = settings();
+    let empty = "Content-Length: 0\r\n";
+    assert_eq!(asked(&settings, "/ws", &format!("{SHOWN}{UPGRADE}{empty}")), Ok(0), "an empty body is none");
     for more in [
-        "Content-Length: 0\r\n",
+        "Content-Length: 0\r\nContent-Length: 0\r\n",
+        "Content-Length: 0\r\nTransfer-Encoding: chunked\r\n",
+        "Content-Length: 0, 0\r\n",
+        "Content-Length: 00\r\n",
+        "Content-Length: +0\r\n",
+        "Content-Length:\r\n",
         "Content-Length: 5\r\n",
         "Transfer-Encoding: chunked\r\n",
         "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n",

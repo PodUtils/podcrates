@@ -186,12 +186,14 @@ impl Settings {
 
 /// An upgrade has no body and one key. The bytes after its head are frames
 /// here; a proxy that believes `Content-Length` or `Transfer-Encoding` sees a
-/// body there. The rule is of this server alone: `pod_ws::server` permits
-/// both, as a proxy in front of its other callers can add a length of 0.
+/// body there. One `Content-Length: 0` says that there is none, and an entry
+/// in front can add it. The rule is of this server alone: `pod_ws::server`
+/// permits each of them.
 fn two_readings(head: &Request) -> Result<(), Refusal> {
-    let said = if head.has("content-length") || head.has("transfer-encoding") {
-        "An upgrade has no Content-Length and no Transfer-Encoding."
-    } else if head.headers.iter().filter(|(name, _)| name == "sec-websocket-key").count() > 1 {
+    let all = |name: &str| head.headers.iter().filter(|(n, _)| n == name).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
+    let said = if head.has("transfer-encoding") || !matches!(all("content-length")[..], [] | ["0"]) {
+        "An upgrade has no body: no Transfer-Encoding, and no Content-Length but one of 0."
+    } else if all("sec-websocket-key").len() > 1 {
         "An upgrade has one Sec-WebSocket-Key."
     } else {
         return Ok(());
