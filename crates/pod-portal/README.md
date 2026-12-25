@@ -25,6 +25,9 @@ podportal check-owner /run/portal/vm.json
 2. The token and the `Origin` are checked together. One answer alone comes
    before them: `not_websocket` for a head that is too large or malformed,
    which has no token to check. It tells nothing of the state of the server.
+   A line that ends with a bare LF is malformed. After the token, an upgrade
+   with `Content-Length`, `Transfer-Encoding` or two `Sec-WebSocket-Key`
+   fields is refused too: a proxy in front could read it another way.
 3. `PATH/NAME` or the header of `--target-header` selects the target. The
    first target is the default. A path and a header that name two targets are
    refused.
@@ -33,22 +36,79 @@ podportal check-owner /run/portal/vm.json
    upgrade is answered, and the first byte goes.
 5. Each read of the target, at most 256 KiB, is one binary message. Each
    message of the client is one write. Both sockets have `TCP_NODELAY`.
-6. The server pings each `--ping`. A client that sends nothing for
-   `--dead-after`, no pong either, is dead, and so is one that takes no bytes
-   for 60 s. While the target takes no bytes the client is not read, and its
-   silence does not count.
-7. A target that takes no byte for `--stall-after`, while bytes for it wait,
-   ends the connection with the Close 1011. The default is two times
+6. The server pings each `--ping`, also while the target takes no bytes. A
+   client that sends nothing for `--dead-after`, no pong either, is dead, and
+   so is one that takes no bytes for 60 s.
+7. A target that acknowledges no byte for `--stall-after`, while bytes for it
+   wait, ends the connection with the Close 1011. The default is two times
    `--dead-after`: 120 s. A guest whose disk is busy can stand still for
-   minutes and then go on: give a longer time for it. The client gets no pong
-   while the target takes nothing, so a client with a limit of its own can
-   leave first.
+   minutes and then go on: give a longer time for it. "A target that stands
+   still", below, has the details.
 8. The end of one side ends the other. The bytes that came before the end
    go on for at most 5 s: after a Close of the client, the last bytes of the
    target still go out before the answer to the Close.
 9. At SIGTERM or SIGINT the port is free at once. Each connection goes on
-   for `--drain` and then gets the Close 1001. The process ends at most 3 s
-   after the drain, and at once at a second signal.
+   for `--drain` (7 days at most) and then gets the Close 1001. The process
+   ends at most 3 s after the drain, and at once at a second signal.
+
+## A target that stands still
+
+* The buffers of the sockets take some MB first. The server reads the client
+  in that time, and answers its pings. A session that sends little is thus not
+  held at all, and never stalls.
+* When the buffers are full, a write to the target waits. The server then takes
+  no frame of the client, and the client gets no pong. The pings of the
+  server go on. A client that counts each byte of the server as life can wait
+  for the target and still notice a dead network.
+* The time of `--stall-after` runs while a write waits. It starts again only
+  when the target acknowledged a byte: the send queue of the socket
+  (`SIOCOUTQ`) tells it. The room of the send buffer does not count. The server
+  looks each second (at `--stall-after` under 8 s, eight times in it), so the
+  end comes at most two looks late.
+* A target that acknowledges slowly is not cut. The kernel of a target
+  acknowledges in parts, on the loopback of 64 KiB and more: a target that
+  reads less than one part in `--stall-after` counts as one that stands still.
+* A system other than Linux does not tell what the target acknowledged. There
+  the bytes that the send buffer takes count. The server tries the buffer at
+  each look, so that it is full after some looks, and the time runs from there.
+* A silent client is found in this time too. After `--dead-after` with no byte
+  of it, the server reads what it sent into memory, and waits for
+  `--dead-after` again. A client that sends nothing then is `client_dead`,
+  after two to three times `--dead-after`.
+* The server does not judge a client that it cannot read to its end: one that
+  sent its Close or ended its stream, which owes no pong, and one that sent
+  more than the 12 MiB that the server keeps for all such clients. Their slots
+  are free after `--stall-after` at the latest.
+
+## The replacement of a server
+
+```sh
+podportal serve ... --listen 0.0.0.0:8080 --status-socket /run/portal/status.sock --replace
+```
+
+1. The new server asks the old one at the status socket for its listener. The
+   old one passes the descriptor (`SCM_RIGHTS`). Both have one socket with one
+   backlog: no connect is refused, and no connection of the backlog is reset.
+2. The new server accepts, takes the path of the status socket, and tells the
+   old one. The old one stops its accepts, and answers each request that it
+   accepted. It goes on for its own `--drain` and ends with the exit code 0.
+3. Do not stop the old server first, and do not let a supervisor start it
+   again.
+
+* When the new server ends before it serves, the old one goes on.
+* With no server at the status socket, `--replace` does nothing. When the old
+  server keeps its listener (it listens on another address, or it does not
+  have this method), the log has `portal.not_replaced`, and the new server
+  tries the port itself.
+* `SO_REUSEPORT` is not used. It gives each server a backlog of its own, which
+  the kernel resets at the close. It also lets each program of the same user
+  bind beside the server, and take a part of the connections with their tokens.
+* Only a program of the same user can replace the server: the status socket has
+  the mode 0600, and each side checks the user of the other.
+* `--wait-port TIME` (1 hour at most) waits for a port that another program
+  has. The log has one line `portal.waits`. With no wait, and past it, the start
+  ends with `port_in_use` and the exit code 75.
+* Linux only. Another system has `--wait-port` alone.
 
 ## The answers before the upgrade
 
@@ -58,7 +118,7 @@ secret, an address or a path of the host.
 | Code | Status | When |
 | --- | --- | --- |
 | `forbidden` | 403 | the token or the `Origin` is wrong; the answer never says which one |
-| `not_websocket` | 400 | the request is not an upgrade of version 13, or its head is too large or malformed |
+| `not_websocket` | 400 | the request is not an upgrade of version 13, it has a body or two keys, or its head is too large or malformed |
 | `unknown_target` | 404 | no target has the path or the name |
 | `busy` | 429 | each slot is taken; the body has `open` and `limit`, and a header `Retry-After` |
 | `no_listener` | 502 | nothing listens on the port of the owner file |
@@ -98,10 +158,12 @@ Computed from the sizes of the buffers, not measured:
 
 * The connections with no token: 64 with at most 20 KiB each. The program
   itself counts as 8 MiB, an estimate.
+* The clients that the server reads while their targets stand still: 12 MiB for
+  all of them together.
 * 32 connections with the default `--max-message` of 1 MiB: 138 MiB, and
-  147 MiB for the whole server. This is the worst case, when 32 clients with a
+  160 MiB for the whole server. This is the worst case, when 32 clients with a
   token each send a message of 1 MiB in fragments at the same time.
-* 32 connections with `--max-message 256KiB`: 42 MiB, and 51 MiB for the whole
+* 32 connections with `--max-message 256KiB`: 42 MiB, and 64 MiB for the whole
   server.
 * A client that sends messages of 32 KiB: less than 0.5 MiB for each
   connection.
@@ -109,8 +171,8 @@ Computed from the sizes of the buffers, not measured:
 At the start, the server compares its worst case with the memory limit of its
 cgroup (cgroup2 or cgroup v1). When the limit is smaller, the log has one line
 `portal.memory` with the value of `--max-connections` and the value of
-`--max-message` that fit, each one alone. For a limit of 64 MiB they are 12 and
-358 KiB.
+`--max-message` that fit, each one alone. For a limit of 64 MiB they are 9 and
+262 KiB.
 
 **A smaller `--max-message` ends sessions.** A client that sends a larger
 message gets the Close 1009. Lower it only when you know the largest message of
@@ -122,9 +184,11 @@ unsent for a client at 256 KiB (`TCP_NOTSENT_LOWAT`).
 ## The status
 
 `--status-socket PATH` is a control socket of `pod-control` with the mode
-0600 and the tier `read`: `status` and `metrics` answer, and the methods
-that change a program are not there. The result of `status` is `Status`:
-`version`, `pid`, `since`, `listen`, `limit`, `open`, `opened_total`,
+0600: `status`, `metrics` and `hand-over` answer. `hand-over` gives the listener
+to a new server ("The replacement of a server"). `reload`, `drain` and `stop`
+answer `unknown-method`: a signal stops the server.
+
+The result of `status` is `Status`: `version`, `pid`, `since`, `listen`, `limit`, `open`, `opened_total`,
 `refused` (each code with its count), `accepts_failed` (the accepts that
 failed, as with no descriptor left), `draining`, `targets` (`name`,
 `kind`, `open`, `last_error`, `last_error_at`) and `connections` (`id`,
@@ -134,9 +198,8 @@ client to the target. `last_error` is the code of the last connection that the
 target did not take, or `target_stalled`.
 
 The server that starts last has the path. It puts its socket in the place of
-the old one in one step, so that a new version can start as soon as the old one
-freed the port. `status` then shows the new server, while the old one ends its
-connections. A server that cannot make its socket writes `portal.no_status` and
+the old one in one step. `status` then shows the new server, while the old one
+ends its connections. A server that cannot make its socket writes `portal.no_status` and
 goes on: the port alone decides whether it starts.
 
 ## The log
@@ -144,17 +207,17 @@ goes on: the port alone decides whether it starts.
 Each line is one JSON object of `schemas/log.v1.schema.json`, on the error
 output or in `--log-file`. The events: `portal.up`, `portal.refused`,
 `portal.open`, `portal.close` (with `why`), `portal.accept_failed`,
-`portal.memory`, `portal.no_status`, `portal.stopping`, `portal.down` and
-`portal.failed`. No line has a token or a header. The refusals of one code give
-at most one line in 10 s, with their count, and so do the failed accepts. A
+`portal.memory`, `portal.no_status`, `portal.not_replaced`, `portal.waits`,
+`portal.stopping` (with `replaced`), `portal.down` and `portal.failed`. No line
+has a token or a header. The refusals of one code give at most one line in 10 s, with their count, and so do the failed accepts. A
 thread of its own writes the lines, and drops lines when 1024 wait.
 
 | `why` | The end of a connection |
 | --- | --- |
 | `client_closed`, `target_closed` | that side ended first |
-| `client_dead` | the client sent nothing for `--dead-after`, or took no bytes for 60 s |
+| `client_dead` | the client sent nothing for `--dead-after` (up to three times as long while its target stands still), or took no bytes for 60 s |
 | `client_lost`, `target_lost` | the socket of that side failed |
-| `target_stalled` | the target took no bytes for `--stall-after` |
+| `target_stalled` | the target acknowledged no byte for `--stall-after` |
 | `client_broke_the_protocol` | a frame that RFC 6455 forbids |
 | `message_too_large` | a message over `--max-message` |
 | `stopped` | the server stopped |
@@ -164,7 +227,7 @@ thread of its own writes the lines, and drops lines when 1024 wait.
 | Item | What |
 | --- | --- |
 | `Settings`, `Settings::new(token, targets)`, `check`, `Bounds`, `MESSAGE_MOST`, `memory_most()`, `memory_over(limit)`, `Fits` | the settings of a server and the bounds that the command line does not set |
-| `Portal::new(settings, notes)`, `serve(listener)`, `stop()`, `status()` | the server: the accept loop runs until its future is dropped, and `stop` ends the connections |
+| `Portal::new(settings, notes)`, `serve(listener)`, `stop()`, `hand_over()`, `status()` | the server: the accept loop runs until its future is dropped, and `stop` ends the connections; `hand_over` is `stop` for a server whose listener another one has, and lets each accepted request have its answer |
 | `Token::new(header, form, token)`, `Token::of_digest(header, form, digest)`, `opens(&request)`, `Form` | the token: the server keeps its SHA-256 alone and compares in constant time |
 | `Target::parse(text, remote)`, `To` | a target of `NAME=ADDR:PORT` or `NAME=@FILE` |
 | `Owner::read(file)`, `check()` | the owner file and its check (Linux; `owner_unreadable` on another system) |
@@ -173,7 +236,8 @@ thread of its own writes the lines, and drops lines when 1024 wait.
 | `Note`, `Notes` | one line of the log for the sink of the caller |
 
 The library reads no variable, prints nothing and starts no thread of its
-own. Feature `cli`: the binary, with clap, `pod-manual` and `pod-control`.
+own. Feature `cli`: the binary, with clap, `pod-manual`,
+`pod-control` and `pod-hold` (the pass of a descriptor, Linux).
 
 ## From `dbrelay ws-serve`
 
