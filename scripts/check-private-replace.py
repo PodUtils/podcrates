@@ -48,6 +48,7 @@ EXCEPTIONS: dict[str, str] = {
     "crates/pod-hostprobe/src/probes/scratch_dir.rs": "the scratch directory of a census that holds a node that stays moves aside to a stale name; a directory, not a file",
     "crates/pod-guest/src/warm/line.rs": "the stream of a saved state of a machine line, written by the emulator, and its record: each synced, then moved, then the directory synced",
     "crates/pod-guest/src/fetch.rs": "a download streamed to its part file, synced, then moved: too large for a body in memory",
+    "crates/pod-portal/src/bin/podportal/board.rs": "the status socket of a new server takes the place of the old one: a socket holds no data, and a restart of the host makes it again",
     "crates/pod-relay/src/rank_store.rs": "the rank file of a relay: written to a private temporary file, synced, moved under the lock of its directory, then the directory synced; the caller gets the result of the directory sync (a withdrawal counts only after a durable move)",
     "crates/pod-release/src/keep.rs": "the kept binary and a rollback: a hard link or a copy of a binary, not a private file; the directory is synced",
     "crates/pod-release/src/tool.rs": "the directory of a fetched tool, each member checked by SHA-256, moves into the store in one rename; a tool is public executables, not a private file",
