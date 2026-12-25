@@ -1,7 +1,8 @@
 diff --git a/crates/pod-relay/src/pair.rs b/crates/pod-relay/src/pair.rs
+index 25dd1123..f2287509 100644
 --- a/crates/pod-relay/src/pair.rs
 +++ b/crates/pod-relay/src/pair.rs
-@@ -390,7 +390,7 @@
+@@ -395,7 +395,7 @@ fn stored_body(pair: &Pair) -> Result<Zeroizing<Vec<u8>>, PairError> {
          connect_token: pair.connect_token(),
          stop_token: pair.stop_token(),
          expires: pair.expires_ms,
@@ -9,4 +10,4 @@ diff --git a/crates/pod-relay/src/pair.rs b/crates/pod-relay/src/pair.rs
 +        once: false,
          layered: pair.layered,
      };
-     let body = Zeroizing::new(serde_json::to_vec(&stored).map_err(|e| PairError::Store(e.to_string()))?);
+     serde_json::to_vec(&stored).map(Zeroizing::new).map_err(|e| PairError::Store(e.to_string()))

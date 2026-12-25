@@ -22,6 +22,7 @@ mod memory;
 mod note;
 mod owner;
 mod portal;
+mod quiet;
 mod stall;
 mod state;
 mod target;

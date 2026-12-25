@@ -81,11 +81,17 @@ fn malformed(why: impl Into<String>) -> RequestError {
 
 /// Where the head of a request is in `buf`, as [`head_bounds`] finds it:
 /// `None` while it has not ended within `bounds`, and
-/// [`RequestError::TooLarge`] past them. A reader reads more bytes into
-/// `buf` after a `None`.
+/// [`RequestError::TooLarge`] past them. With [`Bounds::crlf`], a bare LF in
+/// the head or before it is malformed. A reader reads more bytes into `buf`
+/// after a `None`.
 pub fn find_request(buf: &[u8], bounds: Bounds) -> Result<Option<(usize, usize)>, RequestError> {
     let lines = |bytes: &[u8]| bytes.iter().filter(|&&b| b == b'\n').count();
-    match head_bounds(buf) {
+    let found = head_bounds(buf);
+    // The bytes after the head are not lines of it.
+    if bounds.crlf && bare_lf(&buf[..found.map_or(buf.len(), |(_, end)| end)]) {
+        return Err(malformed("a line that ends with a bare LF"));
+    }
+    match found {
         // The empty line at the end is one LF more than the lines.
         Some((start, end)) => {
             if end - start > bounds.bytes || lines(&buf[start..end]) > bounds.lines.saturating_add(1) {
@@ -98,6 +104,11 @@ pub fn find_request(buf: &[u8], bounds: Bounds) -> Result<Option<(usize, usize)>
         }
         None => Ok(None),
     }
+}
+
+/// An LF with no CR before it.
+fn bare_lf(bytes: &[u8]) -> bool {
+    bytes.iter().enumerate().any(|(at, &b)| b == b'\n' && (at == 0 || bytes[at - 1] != b'\r'))
 }
 
 /// A request's head: its request line, then its headers, each line ended by

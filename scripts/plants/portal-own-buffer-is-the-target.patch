@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/stall.rs b/crates/pod-portal/src/stall.rs
+index 56220f99..8c5ac2f0 100644
+--- a/crates/pod-portal/src/stall.rs
++++ b/crates/pod-portal/src/stall.rs
+@@ -150,7 +150,7 @@ impl<I: Up> AsyncWrite for Watched<'_, I> {
+             ready!(wait.look.as_mut().poll(cx));
+             let now = Instant::now();
+             wait.look.as_mut().reset(now + every);
+-            let queued = this.up.queued();
++            let queued: Option<u64> = None;
+             let acked = queued.map(|queued| this.sent.saturating_sub(queued));
+             // With none queued, the target has all that this host sent: the
+             // bytes that wait are in the memory of this program alone.

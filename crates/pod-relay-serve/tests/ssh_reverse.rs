@@ -1,8 +1,9 @@
 //! `pod-relay`'s own node and operator against the reverse road of the
 //! daemon, as podssh's tests of its relay role run them: two sessions at
 //! once carry their bytes whole; a slow operator meets the contract's bound,
-//! `1011 relay backpressure` at 1 MiB, while the node's other session goes
-//! on; a renewal by the stop token keeps the pair past its old end; a
+//! `1011 relay backpressure` at 8 MiB, while the node's other session goes
+//! on; a renewal by the node token or the stop token keeps the pair past its
+//! old end; a node renews its pair by itself; a
 //! planned stop's `1012` sends the node back to its pair; a node's `close`
 //! of a session comes back to it.
 
@@ -67,8 +68,14 @@ impl Handler for Local {
     }
 }
 
-/// `pod-relay`'s node for `pair`, on the plain wire, until `stop`.
+/// `pod-relay`'s node for `pair`, on the plain wire, until `stop`. It does
+/// not renew its pair.
 async fn node(pair: Pair, handler: Local, stop: oneshot::Receiver<()>) -> (Exit, Pair) {
+    node_with(pair, handler, Settings { renew: false, ..Settings::default() }, stop).await
+}
+
+/// [`node`] with `settings`.
+async fn node_with(pair: Pair, handler: Local, settings: Settings, stop: oneshot::Receiver<()>) -> (Exit, Pair) {
     let (trust, ctx) = (Trust::Default, context());
     let mut config = NodeConfig {
         pair,
@@ -76,7 +83,7 @@ async fn node(pair: Pair, handler: Local, stop: oneshot::Receiver<()>) -> (Exit,
         trust: &trust,
         ctx: &ctx,
         timeout: LIMIT,
-        settings: Settings::default(),
+        settings,
         repair: None,
         wire: Wire::PlainLoopback,
         say: None,
@@ -186,7 +193,7 @@ async fn a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on() {
     let test = async {
         role.until_said("reverse node").await;
         // The first session floods 48 MiB to an operator that reads 16 KiB
-        // each 5 ms, about 3 MiB/s: more than 1 MiB waits at the role.
+        // each 5 ms, about 3 MiB/s: more than 8 MiB wait at the role.
         let slow = operate(&role, &name, &token, Vec::new(), Some(Duration::from_millis(5)));
         let slow = tokio::time::timeout(2 * LIMIT, slow);
         let (slow, ()) = tokio::join!(slow, role.until_said("reverse backpressure"));
@@ -211,15 +218,17 @@ async fn a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on() {
     assert!(!role.said("reverse node closed"), "no 1003 for the node: {:?}", role.events.lock().unwrap());
 }
 
-/// PodUtils/podssh@T-592: the pair's owner renews it by its stop token, and each token
+/// PodUtils/podssh@T-592: the pair's owner renews it by its stop token, or its
+/// node by the node token, and each token
 /// holds past the end that it had, on the role's wall clock, which a paused
 /// clock of tokio does not move: so the pair is one made 72 h less 3 s
-/// before. The node's socket, joined before the renewal, is not ended at the
+/// before. The node's socket and a stream that runs hear nothing of the
+/// renewal and are not ended at the
 /// old end; the status names the new one; an operator's session opens after
-/// it. Another token gets the 403 of each failed authentication, and a GET
+/// it. The connect token gets the 403 of each failed authentication, and a GET
 /// the 405 of a POST.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_renewal_by_the_stop_token_extends_the_pair_and_keeps_its_tokens() {
+async fn a_renewal_by_the_stop_or_the_node_token_extends_the_pair_and_keeps_its_tokens() {
     let role = Role::start().await;
     let (lifetime, now) = (pod_relay_core::ssh::pairs::LIFETIME_MS, pod_relay_serve::ssh::now_ms());
     let pair = role.pair_made_at(now + 3_000 - lifetime);
@@ -229,13 +238,28 @@ async fn a_renewal_by_the_stop_token_extends_the_pair_and_keeps_its_tokens() {
     let (stop, stopped) = oneshot::channel();
     let test = async {
         role.until_said("reverse node").await;
-        for other in [connect.as_str(), node_token.as_str()] {
-            assert_eq!(role.http("POST", &path, Some(other)).await.0, 403, "the stop token alone renews");
+        for other in [Some(connect.as_str()), None] {
+            let (status, body) = role.http("POST", &path, other).await;
+            assert_eq!((status, body.trim_end()), (403, "reverse: forbidden"), "the connect token renews nothing");
         }
         assert_eq!(role.http("GET", &path, Some(stop_token.as_str())).await.0, 405, "a renewal is a POST");
-        let renewed = role.http("POST", &path, Some(stop_token.as_str())).await;
-        // Past the old end.
-        tokio::time::sleep(Duration::from_secs(4)).await;
+        let renewals = async {
+            role.until_said("reverse open").await;
+            let by_node = role.http("POST", &path, Some(node_token.as_str())).await;
+            let by_stop = role.http("POST", &path, Some(stop_token.as_str())).await;
+            for (token, (status, body)) in [("node", &by_node), ("stop", &by_stop)] {
+                assert_eq!(*status, 200, "the {token} token: {body}");
+                let answer: serde_json::Value = serde_json::from_str(body).unwrap();
+                assert_eq!(answer["name"], name.as_str(), "the {token} token: {body}");
+            }
+            assert!(expires(&by_stop.1) >= expires(&by_node.1), "never earlier: {by_node:?} {by_stop:?}");
+            // Past the old end.
+            tokio::time::sleep(Duration::from_secs(4)).await;
+            by_stop
+        };
+        let (held, held_end) = tokio::io::duplex(64 * 1024);
+        let (renewed, stream) = tokio::join!(renewals, across(&role, &name, &connect, held, held_end));
+        assert_eq!(stream, "a stream that runs", "the stream across the renewals");
         let status = role.http("GET", &format!("/v1/status/{name}"), Some(connect.as_str())).await;
         let session = operate(&role, &name, &connect, pattern(64 * 1024, 5), None).await;
         let _ = stop.send(());
@@ -247,7 +271,7 @@ async fn a_renewal_by_the_stop_token_extends_the_pair_and_keeps_its_tokens() {
     .await
     .expect("in time");
     assert_eq!(renewed.0, 200, "{}", renewed.1);
-    let until = serde_json::from_str::<serde_json::Value>(&renewed.1).unwrap()["expires"].as_u64().unwrap();
+    let until = expires(&renewed.1);
     assert!(until >= now + lifetime, "72 h from the renewal: {}", renewed.1);
     role.assert_named("reverse renew", &[("client", "127.0.0.1"), ("pair", name.as_str())]);
     assert!(!role.said("reverse expired"), "the role ended the renewed pair at its old end");
@@ -257,6 +281,104 @@ async fn a_renewal_by_the_stop_token_extends_the_pair_and_keeps_its_tokens() {
     assert_eq!(Sha256::digest(&got), Sha256::digest(pattern(64 * 1024, 5)), "{outcome:?}");
     assert!(outcome.is_success(), "{outcome:?}");
     assert!(matches!(exit, Exit::Stopped), "{exit:?}");
+}
+
+/// The `expires` of an answer of the road.
+fn expires(body: &str) -> u64 {
+    let answer: serde_json::Value = serde_json::from_str(body).unwrap_or_else(|e| panic!("{e}: {body}"));
+    answer["expires"].as_u64().unwrap_or_else(|| panic!("no end: {body}"))
+}
+
+/// One session that is open for 5 s: the first half of its text goes at its
+/// start, and the second half at its end. The echo of the whole.
+async fn across(role: &Role, name: &str, token: &str, app: DuplexStream, leg: DuplexStream) -> String {
+    let ctx = context();
+    let config = OperatorConfig {
+        relay: &role.relay,
+        name,
+        connect_token: token,
+        trust: &Trust::Default,
+        ctx: &ctx,
+        timeout: LIMIT,
+        limits: OperatorLimits::default(),
+        wire: Wire::PlainLoopback,
+    };
+    let (mut r, mut w) = tokio::io::split(app);
+    let carry = async {
+        let mut got = [0u8; 18];
+        w.write_all(b"a stream ").await.unwrap();
+        r.read_exact(&mut got[..9]).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        w.write_all(b"that runs").await.unwrap();
+        r.read_exact(&mut got[9..]).await.unwrap();
+        w.shutdown().await.unwrap();
+        String::from_utf8_lossy(&got).into_owned()
+    };
+    let (outcome, got) = tokio::join!(operator::run(&config, leg), carry);
+    assert!(outcome.expect("the operator's socket").is_success());
+    got
+}
+
+/// A pair that ended is renewed by none of its tokens: a stopped one, and one
+/// whose time passed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pair_that_ended_is_renewed_by_no_token() {
+    let role = Role::start().await;
+    let (lifetime, now) = (pod_relay_core::ssh::pairs::LIFETIME_MS, pod_relay_serve::ssh::now_ms());
+    let stopped = role.pair();
+    let stop = format!("/v1/stop/{}", stopped.name);
+    assert_eq!(role.http("POST", &stop, Some(stopped.stop_token())).await.0, 200);
+    for pair in [stopped, role.pair_made_at(now - lifetime)] {
+        let path = format!("/v1/renew/{}", pair.name);
+        for token in [pair.node_token(), pair.stop_token(), pair.connect_token()] {
+            let (status, body) = role.http("POST", &path, Some(token)).await;
+            assert_eq!((status, body.trim_end()), (403, "reverse: forbidden"));
+        }
+    }
+    assert!(!role.said("reverse renew"), "{:?}", role.events.lock().unwrap());
+}
+
+/// A node whose pair is past the half of its life renews it by itself while
+/// it runs, and writes the new end into the file of the pair, whose tokens
+/// stay; its caller gets the pair with the new end.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_node_renews_its_pair_by_itself_and_keeps_the_new_end_in_its_file() {
+    let role = Role::start().await;
+    let (lifetime, now) = (pod_relay_core::ssh::pairs::LIFETIME_MS, pod_relay_serve::ssh::now_ms());
+    // 20 s left: the random wait is 2 s at most.
+    let pair = role.pair_made_at(now + 20_000 - lifetime);
+    let dir = std::env::temp_dir().join(format!("pod-relay-serve-renew-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    pod_relay::cache::private_dir(&dir).unwrap();
+    let file = pod_relay::pair::store_in_first(std::slice::from_ref(&dir), "lab", &pair).unwrap();
+    let (stop, stopped) = oneshot::channel();
+    let test = async {
+        role.until_said("reverse renew").await;
+        // The node writes the file once it read the answer.
+        let deadline = std::time::Instant::now() + LIMIT;
+        let kept = loop {
+            let kept = pod_relay::pair::read_file(&file).unwrap();
+            if kept.expires_ms > pair.expires_ms {
+                break kept;
+            }
+            assert!(std::time::Instant::now() < deadline, "the file has the old end");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        };
+        let _ = stop.send(());
+        kept
+    };
+    let settings = Settings { pair_file: Some(file.clone()), ..Settings::default() };
+    let own = pair.with_expiry(pair.expires_ms);
+    let node = node_with(own, Local { opened: 0.into(), flood: None }, settings, stopped);
+    let (kept, (exit, ended)) =
+        tokio::time::timeout(2 * LIMIT, async { tokio::join!(test, node) }).await.expect("in time");
+    assert!(kept.expires_ms as u64 >= now + lifetime, "72 h from the renewal");
+    assert_eq!(kept.node_token(), pair.node_token());
+    assert_eq!(kept.connect_token(), pair.connect_token());
+    assert_eq!(kept.stop_token(), pair.stop_token());
+    assert_eq!(ended.expires_ms, kept.expires_ms, "the pair that the caller gets back");
+    assert!(matches!(exit, Exit::Stopped), "{exit:?}");
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

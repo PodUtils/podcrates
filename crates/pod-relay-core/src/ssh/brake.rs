@@ -75,6 +75,9 @@ pub enum Who {
     /// The first 64 bits of an IPv6 address: a host is commonly given a /64,
     /// whose 2^64 addresses would else each count apart.
     V6([u8; 8]),
+    /// A key that signed the request, whatever its address: the owner of a
+    /// net.
+    Key([u8; 32]),
     /// A request whose caller gave no address. Such requests share one
     /// count, so that a road that loses the address is braked as a whole,
     /// never not at all.

@@ -90,6 +90,14 @@ after 12 hours, or after \-\-session\-hours. \-\-idle, \-\-keepalive and
 max_session_bytes is the cap of the forward road and max_reverse_session_bytes
 is the cap of the reverse road; 9007199254740991 is no cap.
 .PP
+The relay holds the bytes that an operator of the reverse road does not read
+in time. \-\-reverse\-queue\-mib sets how many for one operator. A session
+past it ends with the close code 1011 (relay backpressure). /relays.json gives
+the value as reverse_queue_bytes, and a client of the resumable layer keeps
+three quarters of it in flight. All operators together hold half of
+\-\-memory\-ceiling. Past that, the session with the most bytes ends first. A
+session with 1 MiB or less goes on up to three quarters of the ceiling.
+.PP
 The cleartext road is on the HTTPS port beside TLS, for a client whose proxy
 cuts TLS: a connection whose first byte begins no TLS handshake. It has
 /health, POST /v1/mint?once=1, which mints a token of one session, and
@@ -165,10 +173,31 @@ file in their place.
 The reverse road of the ssh relay comes on with the forward road. It has
 /v1/pair, /v1/node/NAME, /v1/connect/NAME, /v1/status/NAME and /v1/stop/NAME,
 with /v1/renew, /v1/rotate, /v1/halt and /v1/resume. /v1/mailbox is the
-mailbox of the pairing by a code. The pairs are in memory: a restart of
-podrelay ends them. With \-\-mint nobody, /v1/pair makes no pair, and /health
-says reverse: false. Another path of the ssh contract gets 501: this daemon
-does not serve it yet.
+mailbox of the pairing by a code. The pairs are in memory, and a restart of
+podrelay ends them, unless \-\-state names a directory. With \-\-mint nobody,
+/v1/pair makes no pair, and /health says reverse: false. Another path of the
+ssh contract gets 501: this daemon does not serve it yet.
+.PP
+\-\-state DIR keeps the pairs in a directory of mode 0700. podrelay writes
+each change whole before it answers, and reads the directory at its start. A
+node then joins again with its old pair. One podrelay alone uses a directory:
+a second one does not start. A file of the pairs that podrelay cannot read
+stops the start. A bad file of one net is set aside with a warning, and the
+other nets go on.
+.PP
+\-\-nets lets this relay keep nets that it does not know before. The owner of
+a net signs a list of the keys of its machines, and gives it to
+/v1/net/OWNER/put. The members of the list read it, and make the pairs of
+their nodes. They draw legs to each other by key, also while the computer of
+the owner is off. A new list ends the legs and the pairs of each key that it
+does not name. \-\-nets anyone takes the lists of each owner. \-\-nets
+keys:FILE takes those of the owners whose keys are in the file, in the format
+of a node's allowlist. podrelay reads the file again for each list and each
+hour, and drops the lists of the other owners. A member signs a name of this
+relay, so give each of them with \-\-name. A relay that is full refuses a new
+owner, and keeps each owner that is there. \-\-nets\-lists sets the most
+lists. \-\-nets needs \-\-state, and it turns the default cover off.
+/relays.json gives the limits of the nets, and /health counts them.
 .PP
 Each name has /llms.txt and /llms\-full.txt: the documents of the relay of the
 name, made from the facts of the relays and the roads that are on. Each name
@@ -298,6 +327,20 @@ How often the list of keys of a URL is fetched again, in seconds.
 How long past its time the copy of a list of keys of a URL is read while its
 server fails, in seconds.
 .TP
+\fB\-\-state\fR \fIDIR\fR
+The directory of the pairs of the reverse road and of the nets, made when it
+is missing. A restart reads it, so that each node joins again with its old
+pair. With none, the pairs are in memory.
+.TP
+\fB\-\-nets\fR \fIWHOM\fR
+Keep the signed member lists of nets, and let the members of one list reach
+each other: the lists of anyone, or of the owners whose keys are in a file,
+keys:FILE. It needs \-\-state.
+.TP
+\fB\-\-nets\-lists\fR \fIN\fR
+The most lists of \-\-nets at once, 256 by default. A new owner past it is
+refused, and no owner that is there loses its list.
+.TP
 \fB\-\-deployment\fR \fINAME=HOSTS\fR
 A deployment of the list that the ssh road signs in /relays.json: NAME=HOSTS,
 each host HOST or HOST:PORT, apart by commas. Give one flag for each
@@ -358,6 +401,11 @@ too, though they are not public.
 \fB\-\-max\-session\-mib\fR \fIMIB\fR
 End a session of any road after this many MiB of payload, both ways together:
 from 1 to 4096, or unlimited for no cap. The default is unlimited.
+.TP
+\fB\-\-reverse\-queue\-mib\fR \fIMIB\fR
+Hold this many MiB for each operator of the reverse road that reads slowly,
+from 1 to 64. The default is 8. The memory ceiling bounds the sum for all
+operators.
 .TP
 \fB\-\-session\-hours\fR \fIHOURS\fR
 End a session of the forward road after this many hours, from 1 to 168. The
@@ -521,6 +569,20 @@ How often the list of keys of a URL is fetched again, in seconds.
 How long past its time the copy of a list of keys of a URL is read while its
 server fails, in seconds.
 .TP
+\fB\-\-state\fR \fIDIR\fR
+The directory of the pairs of the reverse road and of the nets, made when it
+is missing. A restart reads it, so that each node joins again with its old
+pair. With none, the pairs are in memory.
+.TP
+\fB\-\-nets\fR \fIWHOM\fR
+Keep the signed member lists of nets, and let the members of one list reach
+each other: the lists of anyone, or of the owners whose keys are in a file,
+keys:FILE. It needs \-\-state.
+.TP
+\fB\-\-nets\-lists\fR \fIN\fR
+The most lists of \-\-nets at once, 256 by default. A new owner past it is
+refused, and no owner that is there loses its list.
+.TP
 \fB\-\-deployment\fR \fINAME=HOSTS\fR
 A deployment of the list that the ssh road signs in /relays.json: NAME=HOSTS,
 each host HOST or HOST:PORT, apart by commas. Give one flag for each
@@ -581,6 +643,11 @@ too, though they are not public.
 \fB\-\-max\-session\-mib\fR \fIMIB\fR
 End a session of any road after this many MiB of payload, both ways together:
 from 1 to 4096, or unlimited for no cap. The default is unlimited.
+.TP
+\fB\-\-reverse\-queue\-mib\fR \fIMIB\fR
+Hold this many MiB for each operator of the reverse road that reads slowly,
+from 1 to 64. The default is 8. The memory ceiling bounds the sum for all
+operators.
 .TP
 \fB\-\-session\-hours\fR \fIHOURS\fR
 End a session of the forward road after this many hours, from 1 to 168. The

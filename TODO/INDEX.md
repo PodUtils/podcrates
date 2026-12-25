@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1648 entries: 219 open, 58 partial, 11 blocked, 1360 done.**
+**1653 entries: 217 open, 61 partial, 11 blocked, 1364 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 26 | 0 | 357 | 395 |
-| P2 | 104 | 18 | 7 | 731 | 860 |
-| P3 | 103 | 14 | 4 | 269 | 390 |
-| **All** | 219 | 58 | 11 | 1360 | 1648 |
+| P1 | 12 | 27 | 0 | 359 | 398 |
+| P2 | 104 | 18 | 7 | 733 | 862 |
+| P3 | 101 | 16 | 4 | 269 | 390 |
+| **All** | 217 | 61 | 11 | 1364 | 1653 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1301,8 +1301,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2045](relay.md) | P3 | M | M2 | feature | done | The Syncthing Relay Protocol v1 codec of podnet's third-party road, with its stand-in (PodUtils/podnet#819, ask 2) |
 | [T-2046](roads.md) | P2 | M | M4 | feature | done | `pod-egress`: a stand-in proxy that refuses IP literals, maps names, and has plain TCP, SOCKS5 and MITM TLS faces (PodUtils/podnet#820) |
 | [T-2047](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: a session budget in `Settings` that `byte_budget`, `meter_for` and the edge leg of `pod-cloudflare` read (PodUtils/podnet#821) |
-| [T-2048](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve`: a state file that a second host of the deployment reads, so that it serves the pairs of the first (PodUtils/podnet#822, asks 1, 2 and 5) |
-| [T-2049](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4) |
+| [T-2048](roads.md) | P3 | M | M4 | feature | partial | `pod-relay-serve`: a state file that a second host of the deployment reads, so that it serves the pairs of the first (PodUtils/podnet#822, asks 1, 2 and 5) |
+| [T-2049](roads.md) | P3 | M | M4 | feature | partial | `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4) |
 | [T-2050](relay.md) | P2 | M | M2 | feature | done | `pod-link` and `pod-session`: a link profile from which each timeout comes, with the profiles `default` and `degraded` (PodUtils/podnet#823) |
 | [T-2051](relay.md) | P2 | M | M2 | feature | done | `pod-offline`: a queue of jobs over the spool, run one time with no shell and collected by id (PodUtils/podnet#824) |
 | [T-2052](relay.md) | P2 | S | M2 | defect | done | `pod-link`: the text of a key that the pin refused names the key two times and keeps a Debug dump as its source (PodUtils/podnet#868, ask 1) |
@@ -1692,6 +1692,11 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4523](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream past the limits of a relay's session and past the loss of a relay, and the limits as a document |
 | [T-4524](adapters.md) | P1 | S | M3 | defect | partial | `pod-warp`: a new TUN session sends TCP at once, and the caller filters its packets (PodUtils/podnet#1075) |
 | [T-4525](relay.md) | P1 | M | M2 | defect | partial | `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json` |
+| [T-4526](relay.md) | P1 | M | M2 | feature | done | `pod-relay`: one stream over the reverse road carries 10 MB/s and more: the relay publishes its queue, and the window follows it |
 | [T-4527](relay.md) | P1 | S | M2 | feature | partial | `pod-relay`: a pair says that its node serves the resumable layer (PodUtils/podnet, item N4) |
 | [T-4528](transport.md) | P2 | M | M1 | defect | open | `pod-ws`: `watch_liveness` counts a client that nobody reads as silent, and the default `bridge` cuts its raw stream at a Close |
+| [T-4529](roads.md) | P1 | L | M4 | feature | partial | `podrelay`: nets that the relay does not know before: a signed list for each owner's key, legs by key between its members, and pairs that survive a restart |
+| [T-4530](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the squashfs reader makes room for the size that an inode states before a block reads |
+| [T-4531](adapters.md) | P2 | S | M5 | defect | done | `pod-cloudflare`: cloudflared 2026.12.2: the edge gets TLS 1.3 alone, and the pin moves |
 | [T-4532](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`, `pod-relay-serve`: an upload through a relay waits for a slow target, by the count of the bytes that it took |
+| [T-4534](relay.md) | P1 | M | M4 | defect | done | `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client |

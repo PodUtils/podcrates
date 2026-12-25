@@ -17,7 +17,7 @@ use tokio::net::TcpListener;
 
 use super::args::{self, DERP_TOKEN, FORWARD_SECRET, Flags, IROH_SECRET, TLS_KEY};
 use super::way::{Vars, Way};
-use super::{cover, door, list, mint, resumes};
+use super::{cover, door, list, mint, resumes, state};
 
 /// The whole wait of a planned stop for the sockets to end.
 const STOP_WAIT: Duration = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
@@ -92,8 +92,11 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     let ssh_on = args::secret_path(&flags.forward_secret, FORWARD_SECRET).is_some();
     let iroh_on = flags.iroh_open || args::secret_path(&flags.iroh_secret, IROH_SECRET).is_some();
     let derp_on = flags.derp_open || flags.derp_keys.is_some() || flags.derp_keys_url.is_some();
-    cover::check(&flags, ssh_on, iroh_on || derp_on)?;
-    let covered = cover::open(&flags, cover::applies(&flags, ssh_on, iroh_on || derp_on))?;
+    state::check(&flags, ssh_on)?;
+    // A member of a net carries no credential of a cover.
+    let others = iroh_on || derp_on || flags.nets.is_some();
+    cover::check(&flags, ssh_on, others)?;
+    let covered = cover::open(&flags, cover::applies(&flags, ssh_on, others))?;
     if covered.is_none() {
         events.event(Event::info("relay.up", cover::absent(&flags).to_string()));
     }
@@ -110,6 +113,9 @@ pub async fn serve(flags: Flags) -> Result<(), Failure> {
     let per_address = flags.max_connections_per_address;
     let budget = Budget::new(Limits { connections: flags.max_connections, per_address, memory: flags.ceiling() });
     let daemon = Daemon::new(roads, budget, acceptor, events.clone());
+    if let Some(ssh) = &daemon.roads().ssh {
+        state::keep_tidy(ssh.clone());
+    }
 
     let bind = |addr: std::net::SocketAddr| async move {
         TcpListener::bind(addr).await.map_err(|e| unavailable(format!("TCP {addr}: {e}")))
@@ -236,6 +242,8 @@ fn roads(
         ssh.iroh = iroh_secrets;
         let lists = mint::Lists::of(&flags.mint, flags.list_ttl, flags.list_stale)?;
         ssh.mint = mint::mint_of(&flags.mint, lists, flags.net.as_deref(), way)?;
+        // A proof of a key names this relay by one of these.
+        ssh.names = flags.names.clone();
         ssh.policy.private = flags.allow_private;
         ssh.cleartext = !flags.no_cleartext;
         ssh.sshd = door::sshd_of(flags.sshd.as_deref()).map_err(usage)?;
@@ -247,7 +255,8 @@ fn roads(
         // each client of PodUtils reaches its relay.
         let proxy = Egress::from_vars(|name| vars.get(name));
         ssh.egress = proxy.map_err(|why| config(format!("the proxy of this host: {why}")))?;
-        let limited = flags.limits.put(&mut ssh).map_err(usage)?;
+        let limited = flags.limits.put(&mut ssh, flags.ceiling()).map_err(usage)?;
+        let kept = state::install(flags, &mut ssh, events.clone())?;
         let (deadline, budget, host) =
             (flags.resume_deadline.as_deref(), flags.resume_budget.as_deref(), flags.resume_host.as_deref());
         let (resumes, resumed) = resumes::of(deadline, budget, host).map_err(usage)?;
@@ -270,7 +279,7 @@ fn roads(
         let sshd = door::sshd_shown(ssh.sshd, &ssh.egress);
         // The words of the egress, of the limits, of the sessions and of the
         // sshd, where a variable or a flag gave them.
-        let words = format!("{through}{limited}{resumed}{sshd}");
+        let words = format!("{through}{limited}{kept}{resumed}{sshd}");
         if !words.is_empty() {
             events.event(Event::info("relay.up", format!("the ssh road{words}")));
         }

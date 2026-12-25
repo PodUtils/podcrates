@@ -11,7 +11,8 @@ use pod_core::http1::{Bounds, Framing, find_request, keeps, parse_head, parse_re
 /// same from the head that `request_head` writes of it. A response head of
 /// the same bytes gives a framing with no panic.
 pub fn http_request(data: &[u8]) {
-    let bounds = Bounds { bytes: usize::from(data.first().copied().unwrap_or(0)) * 64, lines: 8 };
+    let bounds =
+        Bounds { bytes: usize::from(data.first().copied().unwrap_or(0)) * 64, lines: 8, crlf: data.len() % 2 == 1 };
     if let Ok(Some((start, end))) = find_request(data, bounds) {
         assert!(start <= end && end <= data.len(), "{start}..{end} of {}", data.len());
         assert!(end - start <= bounds.bytes, "{} bytes past {}", end - start, bounds.bytes);

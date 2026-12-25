@@ -76,6 +76,8 @@ pub enum SessionAction {
     ParseReasonNotCode,
     /// `1000 session ended`: the answer to a Close of the client.
     NormalEnd,
+    /// `1001 node replaced`: a newer socket of the pair's node took the name.
+    StandBack,
     /// No row matched. Not a default action: there is nothing to be right
     /// about for a close that no table gives.
     Unknown,
@@ -105,6 +107,7 @@ impl SessionAction {
             SessionAction::BackOff => "the per-name rate fuse tripped; back off",
             SessionAction::ParseReasonNotCode => "a node close or reject relayed this; read the reason",
             SessionAction::NormalEnd => "answer to a client-initiated close",
+            SessionAction::StandBack => "a newer node of this pair took the name; wait for it, and never replace it",
             SessionAction::Unknown => "no published row matches this close",
         }
     }
@@ -130,7 +133,8 @@ pub struct CloseRow {
     pub observed_by: Leg,
     pub action: SessionAction,
     /// The line of the row in the pinned copy of the contract, which a
-    /// message cites; a test reads that line back.
+    /// message cites; a test reads that line back. 0 for a row that the
+    /// pinned copy does not have.
     pub spec_line: u16,
 }
 
@@ -179,6 +183,7 @@ pub const CLOSE_ROWS: &[CloseRow] = &[
     row!(22, Leg::Operator, SessionAction::ParseReasonNotCode, 192),
     row!(23, Leg::Operator, SessionAction::ParseReasonNotCode, 192),
     row!(24, Leg::Either, SessionAction::NormalEnd, 193),
+    row!(25, Leg::Node, SessionAction::StandBack, 0),
 ];
 
 /// A close as podssh received it.
@@ -215,7 +220,7 @@ impl Classified {
         let reason = if self.reason.is_empty() { "(no reason)" } else { self.reason.as_str() };
         match self.row {
             Some(row) => format!(
-                "relay closed {} {} ({}, spec line {}): {}",
+                "relay closed {} {} ({}{}): {}",
                 self.code,
                 reason,
                 match row.observed_by {
@@ -223,7 +228,7 @@ impl Classified {
                     Leg::Node => "node leg, possibly forwarded to the operator",
                     Leg::Operator => "operator leg",
                 },
-                row.spec_line,
+                if row.spec_line == 0 { String::new() } else { format!(", spec line {}", row.spec_line) },
                 row.action.explain()
             ),
             None => format!(
@@ -285,6 +290,7 @@ pub fn classify(close: &RelayClose) -> Classified {
         | SessionAction::Reconnect
         | SessionAction::ReconnectNode
         | SessionAction::ReconnectSocket
+        | SessionAction::StandBack
         | SessionAction::BackOff => Retry::Reconnect,
     };
 
@@ -326,6 +332,9 @@ pub fn resumes(close: &RelayClose) -> bool {
         | SessionAction::ReconnectSocket
         | SessionAction::ReadyDeadlineMissed
         | SessionAction::BackOff
+        // The relay gives an operator `1011 node disconnected` here; one that
+        // hears the row itself has a node to resume on.
+        | SessionAction::StandBack
         // A node's `close` or `reject`, or a normal end, with no `CLOSE`
         // record of the layer before it: the far end may still keep the
         // session, and its handshake says whether it does.

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/ssh/nets.rs b/crates/pod-relay-serve/src/ssh/nets.rs
+index 2a77f77a..57c0fd8f 100644
+--- a/crates/pod-relay-serve/src/ssh/nets.rs
++++ b/crates/pod-relay-serve/src/ssh/nets.rs
+@@ -211,7 +211,7 @@ pub fn part(held: &Nets, pairs: &Pairs, owner: &OwnerId) -> usize {
+         let (gone, node) = {
+             let mut state = pair.lock();
+             let sessions = &state.sockets.sessions;
+-            let left = sessions.iter().filter(|(_, session)| session.by.is_some_and(|key| !stays(&key)));
++            let left = sessions.iter().filter(|(_, session)| session.by.is_some_and(|_| false));
+             let left: Vec<SessionId> = left.map(|(id, _)| *id).collect();
+             let gone: Vec<(SessionId, Session)> =
+                 left.into_iter().filter_map(|id| state.sockets.forget(&id).map(|session| (id, session))).collect();

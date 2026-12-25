@@ -17,11 +17,12 @@
 //! its caller answers it later ([`RelaySession::holding_close_answer`]). It
 //! returns data frames and the Close; nothing else reaches the caller.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use bytes::BytesMut;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadHalf, WriteHalf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, WriteHalf};
 
 use tokio::sync::Mutex;
 
@@ -29,20 +30,28 @@ use crate::client::Event;
 use crate::error::{SessionError, WsError};
 use crate::frame::{self, Frame};
 pub use crate::limits::{Limits, MAX_MESSAGE};
-use crate::taken::{Ahead, Window};
+use crate::taken::Window;
 use crate::wire::next_event_from_bytes;
 
 /// The most bytes of one read of the socket, unless its caller sets them.
 const READ_CHUNK: usize = 16 * 1024;
 
+// What is read while nobody takes a frame.
+mod ahead;
 // The messages both ways, and the window of an upload.
 mod flow;
+// The reading half: its buffers and the fragments of a message.
+mod reader;
 // The constructors of the roads of the relay.
 mod roads;
 // One frame on its way out.
 mod sending;
 // The settings of one session.
 mod settings;
+
+use ahead::Ahead;
+pub use ahead::ReadAhead;
+use reader::Reader;
 
 /// The stream of a dial, boxed, as the roads of `pod-tls` take it.
 pub use pod_core::BoxedIo;
@@ -56,6 +65,8 @@ pub type RelayStream = tokio_rustls::client::TlsStream<BoxedIo>;
 /// either road goes to each caller of the relay's session unchanged.
 pub struct RelaySession<S = crate::url::Stream> {
     reader: Mutex<Reader<S>>,
+    /// The one count of what the reader keeps ahead ([`RelaySession::ahead`]).
+    ahead: Arc<AtomicUsize>,
     writer: Mutex<WriteHalf<S>>,
     close_sent: AtomicBool,
     /// Pongs received, and frames of any kind received, for
@@ -108,26 +119,6 @@ pub struct RelaySession<S = crate::url::Stream> {
 /// The Pongs that [`RelaySession::take_pongs`] keeps for the one who reads.
 pub const PONGS_KEPT: usize = 64;
 
-struct Reader<S> {
-    half: ReadHalf<S>,
-    /// Bytes read off the socket and not yet decoded (the first may have
-    /// arrived with the upgrade response).
-    pending: BytesMut,
-    /// The buffer of the reads of the socket: one for the session, made at
-    /// the first read, so that an idle session holds none.
-    read_buf: Vec<u8>,
-    /// The size of `read_buf` ([`RelaySession::with_read_chunk`]).
-    read_chunk: usize,
-    close_received: bool,
-    /// A fragmented message being reassembled: its opcode and payload so far.
-    partial: Option<(u8, Vec<u8>)>,
-    /// What a sender that waited for its window read for the reader.
-    ahead: Ahead,
-    /// How long a read may wait for the next frame. The relay sends a
-    /// keepalive every 25 s, so anything above that only fires on a dead link.
-    idle: Option<Duration>,
-}
-
 impl<S> std::fmt::Debug for RelaySession<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // Opaque: a session is a credential in use.
@@ -142,6 +133,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     pub fn new(stream: S, pending: Vec<u8>, idle: Option<Duration>, write_timeout: Duration) -> Self {
         let (read, write) = tokio::io::split(stream);
         let buf = BytesMut::from(&pending[..]);
+        let ahead = Arc::new(AtomicUsize::new(0));
         RelaySession {
             reader: Mutex::new(Reader {
                 half: read,
@@ -150,9 +142,10 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 read_chunk: READ_CHUNK,
                 close_received: false,
                 partial: None,
-                ahead: Ahead::default(),
+                ahead: Ahead::counted_by(ahead.clone()),
                 idle,
             }),
+            ahead,
             writer: Mutex::new(write),
             close_sent: AtomicBool::new(false),
             pongs: AtomicU64::new(0),
@@ -412,9 +405,13 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         }
     }
 
-    /// One read of the socket, within the idle bound. A drop of its future
-    /// loses no byte.
+    /// The oldest bytes that were read ahead, else one read of the socket,
+    /// within the idle bound. A drop of its future loses no byte.
     async fn fill(&self, reader: &mut Reader<S>) -> Result<(), SessionError> {
+        if let Some(part) = reader.ahead.take() {
+            reader.pending.extend_from_slice(&part);
+            return Ok(());
+        }
         if reader.read_buf.is_empty() {
             reader.read_buf = vec![0u8; reader.read_chunk];
         }
@@ -443,37 +440,6 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     async fn fail(&self, code: u16, error: SessionError) -> SessionError {
         let _ = self.send_close(code, "").await;
         error
-    }
-}
-
-impl<S> Reader<S> {
-    /// Feed one data or continuation frame; returns a whole message when one
-    /// is complete. An error carries the close code that it fails the
-    /// connection with: 1002 for a protocol error, 1009 for a message too big.
-    fn assemble(&mut self, f: Frame, peer: &str, max: usize) -> Result<Option<Frame>, (u16, String)> {
-        match (f.opcode, self.partial.take()) {
-            (frame::OPCODE_CONTINUATION, None) => {
-                Err((1002, format!("{peer} sent a continuation frame with no message to continue")))
-            }
-            (frame::OPCODE_CONTINUATION, Some((opcode, mut payload))) => {
-                if payload.len() + f.payload.len() > max {
-                    return Err((1009, format!("a fragmented message exceeded {max} bytes")));
-                }
-                payload.extend_from_slice(&f.payload);
-                if f.fin {
-                    Ok(Some(Frame { fin: true, opcode, payload }))
-                } else {
-                    self.partial = Some((opcode, payload));
-                    Ok(None)
-                }
-            }
-            (_, Some(_)) => Err((1002, format!("{peer} started a new message inside a fragmented one"))),
-            (opcode, None) if !f.fin => {
-                self.partial = Some((opcode, f.payload));
-                Ok(None)
-            }
-            (_, None) => Ok(Some(f)),
-        }
     }
 }
 

@@ -1,0 +1,7 @@
+# A deletion removes the record of the net with its serial: after a restart
+# the relay takes an old list, with the machine that was thrown out. The test
+# of a restart after a deletion must fail.
+ENTRY=T-4529
+GROUP=relay
+EXPECT='test the_serial_of_a_deleted_list_survives_a_restart \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test nets_state -- the_serial_of_a_deleted_list_survives_a_restart --exact'

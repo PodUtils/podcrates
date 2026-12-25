@@ -19,13 +19,11 @@
 //! has not.
 
 use std::borrow::Cow;
-use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard};
 
 use serde_json::Value;
 use tokio::sync::Notify;
 
-use crate::error::SessionError;
 use crate::frame::{self, Frame};
 use crate::handshake::is_lease;
 
@@ -47,9 +45,6 @@ pub const READ_AHEAD: usize = 4 << 20;
 const ROAD: &str = "/connect/";
 /// The largest text frame that is read as one of the relay.
 const TEXT_MAX: usize = 1024;
-/// What a kept frame costs beside its payload, so that empty frames have a
-/// bound too.
-const KEPT_COST: usize = 64;
 
 /// What an upgrade asked of the option, and what its answer said.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -92,10 +87,12 @@ pub(crate) struct Window {
     pub(crate) room: Notify,
     /// One message at a time: a sender that waits keeps its place.
     pub(crate) turn: tokio::sync::Mutex<()>,
-    texts: bool,
 }
 
 struct State {
+    /// The caller reads the texts that are not of the count: it asked for
+    /// `?end=frame`, and no hello said that the relay does not take it.
+    texts: bool,
     /// The relay counts.
     on: bool,
     /// No frame of the relay came: the next one can be the hello.
@@ -134,14 +131,9 @@ impl Window {
     /// did not.
     pub(crate) fn of(offer: Offer) -> Option<Box<Window>> {
         let (on, window) = (offer.window.is_some(), offer.window);
-        let state = State { on, first: true, window, sent: 0, taken: 0, ended: false };
+        let state = State { texts: offer.texts, on, first: true, window, sent: 0, taken: 0, ended: false };
         offer.asked.then(|| {
-            Box::new(Window {
-                state: Mutex::new(state),
-                room: Notify::new(),
-                turn: tokio::sync::Mutex::new(()),
-                texts: offer.texts,
-            })
+            Box::new(Window { state: Mutex::new(state), room: Notify::new(), turn: tokio::sync::Mutex::new(()) })
         })
     }
 
@@ -216,50 +208,25 @@ impl Window {
             Some("hello") if first && said["taken"] == "frame" => {
                 state.on = true;
                 state.window = said["window"].as_u64().filter(|n| *n >= LEAST_WINDOW).or(state.window);
+                // A relay can count and not take the end frame. Its hello then
+                // says so, and the caller gets no hello, as from a relay that
+                // does not know the end frame.
+                state.texts &= said["end"] == "frame";
             }
             _ => {}
         }
         // A text of a type that is not known is no fault. The caller that
         // asked for texts of its own reads each one but the counts.
-        if state.on && !self.texts { Heard::Own } else { Heard::Data }
+        if state.on && !state.texts { Heard::Own } else { Heard::Data }
     }
-}
-
-/// The frames that a sender read ahead of the reader of the session.
-#[derive(Default)]
-pub(crate) struct Ahead {
-    kept: VecDeque<Result<Frame, SessionError>>,
-    bytes: usize,
-}
-
-impl Ahead {
-    pub(crate) fn full(&self) -> bool {
-        self.bytes >= READ_AHEAD
-    }
-
-    pub(crate) fn push(&mut self, read: Result<Frame, SessionError>) {
-        self.bytes += cost(&read);
-        self.kept.push_back(read);
-    }
-
-    pub(crate) fn pop(&mut self) -> Option<Result<Frame, SessionError>> {
-        let read = self.kept.pop_front()?;
-        self.bytes -= cost(&read);
-        if self.kept.is_empty() {
-            // The memory of a long wait goes with its last frame.
-            self.kept = VecDeque::new();
-        }
-        Some(read)
-    }
-}
-
-fn cost(read: &Result<Frame, SessionError>) -> usize {
-    KEPT_COST + read.as_ref().map_or(0, |f| f.payload.len())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The window of the default relay.
+    const WORKER: u64 = 3 << 20;
 
     fn text(said: &str) -> Frame {
         Frame { fin: true, opcode: frame::OPCODE_TEXT, payload: said.as_bytes().to_vec() }
@@ -344,6 +311,19 @@ mod tests {
         assert_eq!(window.taken(), Some(5));
     }
 
+    /// A Worker counts and takes no end frame: its hello is the count's alone,
+    /// also when both were asked. The caller then reads no hello, which is
+    /// its word that there is no end frame here, and the window holds.
+    #[test]
+    fn a_hello_with_no_end_frame_is_no_hello_for_the_caller() {
+        let window = asked("/connect/h/22?end=frame", None);
+        window.sends(WORKER as usize);
+        let hello = r#"{"type":"hello","taken":"frame","window":3145728}"#;
+        assert_eq!(window.heard(&text(hello)), Heard::Own);
+        assert_eq!(window.heard(&text(r#"{"type":"later"}"#)), Heard::Own);
+        assert_eq!((window.taken(), window.room_for(1)), (Some(0), Room::Full));
+    }
+
     /// The least window, with the most that a relay leaves uncounted, still
     /// has room for a part of any message; a smaller window is none.
     #[test]
@@ -353,18 +333,5 @@ mod tests {
         assert_eq!(least.room_for(1 << 20), Room::For(64 * 1024));
         let less = asked("/connect/h/22", Some("131071"));
         assert_eq!((less.taken(), less.room_for(1 << 20)), (None, Room::For(1 << 20)));
-    }
-
-    #[test]
-    fn the_frames_read_ahead_have_a_bound_that_empty_frames_meet_too() {
-        let mut ahead = Ahead::default();
-        let empty = || Ok(Frame { fin: true, opcode: frame::OPCODE_BINARY, payload: Vec::new() });
-        for _ in 0..READ_AHEAD / KEPT_COST {
-            assert!(!ahead.full());
-            ahead.push(empty());
-        }
-        assert!(ahead.full());
-        while ahead.pop().is_some() {}
-        assert_eq!(ahead.bytes, 0);
     }
 }

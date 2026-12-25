@@ -197,6 +197,12 @@ jobs:
         run: |
           python3 -I scripts/check-wire-vectors.py
           python3 -I scripts/check-wire-vectors.py --plant
+      # The second reader of the index of a net, from docs/relay-nets.md
+      # alone; with --plant, a changed index must be refused.
+      - name: The vectors of the nets agree with docs/relay-nets.md
+        run: |
+          python3 -I scripts/net-index-vectors.py
+          python3 -I scripts/net-index-vectors.py --plant
       - name: Each planted defect applies to the tree
         run: sh scripts/plant-each.sh --apply
 

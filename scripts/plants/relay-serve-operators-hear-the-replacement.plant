@@ -1,0 +1,8 @@
+# The operators of a replaced node hear the 1001 of its socket, which a
+# released client takes for the end of its session: the test on raw sockets
+# must fail at the Close of the operator.
+ENTRY=T-2049
+GROUP=relay
+EXPECT='test a_replacement_closes_the_older_node_and_its_operators_hear_a_node_that_went \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_replace a_replacement_closes_the_older_node_and_its_operators_hear_a_node_that_went -- --exact'
+LIMIT=1800

@@ -35,8 +35,9 @@ pub const END_WAIT_MS: u64 = 2_000;
 /// first.
 pub const ANSWER_WAIT_MS: u64 = 30_000;
 
-/// The largest body of a request that is taken whole: the mint's is 4 KiB.
-pub const BODY: usize = 64 * 1024;
+/// The largest body of a request that is taken whole: the put of a net's
+/// list (`ssh::nets::REQUEST_MOST`); the mint's is 4 KiB.
+pub const BODY: usize = 96 * 1024;
 /// The largest answer that is read whole.
 pub const ANSWER: usize = 1 << 20;
 /// The longest head of an answer of the router.

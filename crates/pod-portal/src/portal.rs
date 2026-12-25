@@ -3,6 +3,7 @@
 
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use pod_core::http1::Request;
@@ -13,6 +14,7 @@ use tokio::net::TcpListener;
 
 use crate::code::{Code, Refusal};
 use crate::note::{Note, Notes};
+use crate::quiet::{self, Room};
 use crate::state::{State, Status};
 use crate::target::Target;
 use crate::token::{Token, check_header, sole};
@@ -151,6 +153,7 @@ impl Settings {
             return Err(Code::Forbidden.into());
         }
         let target = self.target_of(head).ok_or(Code::UnknownTarget)?;
+        two_readings(head)?;
         match server::check_upgrade_with(head, &OriginPolicy::Any) {
             Ok(key) => Ok((target, key)),
             Err(refused) => Err(Refusal::saying(Code::NotWebsocket, format!("{}.", refused.why))),
@@ -181,12 +184,31 @@ impl Settings {
     }
 }
 
+/// An upgrade has no body and one key. The bytes after its head are frames
+/// here; a proxy that believes `Content-Length` or `Transfer-Encoding` sees a
+/// body there. The rule is of this server alone: `pod_ws::server` permits
+/// both, as a proxy in front of its other callers can add a length of 0.
+fn two_readings(head: &Request) -> Result<(), Refusal> {
+    let said = if head.has("content-length") || head.has("transfer-encoding") {
+        "An upgrade has no Content-Length and no Transfer-Encoding."
+    } else if head.headers.iter().filter(|(name, _)| name == "sec-websocket-key").count() > 1 {
+        "An upgrade has one Sec-WebSocket-Key."
+    } else {
+        return Ok(());
+    };
+    Err(Refusal::saying(Code::NotWebsocket, said))
+}
+
 /// A server.
 pub struct Portal {
     pub(crate) settings: Settings,
     pub(crate) state: Arc<State>,
     pub(crate) waiting: Arc<Waiting>,
     pub(crate) stop: Stop,
+    /// A stop lets a request that came before it have its answer.
+    pub(crate) patient: AtomicBool,
+    /// The memory for the clients whose target takes no bytes.
+    pub(crate) room: Room,
     notes: Notes,
 }
 
@@ -204,6 +226,8 @@ impl Portal {
             state: State::new(settings.max_connections, &settings.targets),
             waiting: Waiting::new(settings.bounds.waiting),
             stop: Stop::default(),
+            patient: AtomicBool::new(false),
+            room: Room::new(quiet::MOST),
             notes,
             settings,
         }))
@@ -228,7 +252,9 @@ impl Portal {
         loop {
             match listener.accept().await {
                 Ok((tcp, from)) => {
-                    tokio::spawn(conn::serve(self.clone(), tcp, from));
+                    // Counted before its task runs: a stop waits for it.
+                    let socket = self.stop.socket();
+                    tokio::spawn(conn::serve(self.clone(), socket, tcp, from));
                 }
                 Err(e) => {
                     self.refused_accept(&e);
@@ -256,10 +282,21 @@ impl Portal {
         self.stop.run(self.settings.drain + self.settings.bounds.close + Duration::from_secs(1)).await
     }
 
+    /// [`Portal::stop`] of a server whose listener another server has now: a
+    /// connection that this one accepted, and that has no answer to its
+    /// request, still gets it. The bounds of the head and of the dial hold.
+    pub async fn hand_over(&self) -> bool {
+        self.patient.store(true, Ordering::SeqCst);
+        self.state.drains();
+        let Bounds { head, dial, close, .. } = self.settings.bounds;
+        self.stop.run(self.settings.drain + head + dial + close + Duration::from_secs(1)).await
+    }
+
     /// The times of one connection.
     pub(crate) fn times(&self) -> carry::Times {
-        let Settings { ping, stall_after: stall, drain, bounds, .. } = &self.settings;
-        carry::Times { ping: *ping, stall: *stall, linger: bounds.linger, drain: *drain, close: bounds.close }
+        let Settings { ping, dead_after, stall_after, drain, bounds, .. } = &self.settings;
+        let (linger, close) = (bounds.linger, bounds.close);
+        carry::Times { ping: *ping, dead: *dead_after, stall: *stall_after, linger, drain: *drain, close }
     }
 
     /// Count a refusal and tell it, where the log is due a line.

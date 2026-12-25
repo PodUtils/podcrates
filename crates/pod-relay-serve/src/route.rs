@@ -18,7 +18,7 @@ pub enum Road {
     IrohPing,
     /// A road of the ssh contract that this daemon serves: `/connect/`,
     /// the path form of a token, `/v1/mint`, the resumable layer, the
-    /// reverse road and the mailbox.
+    /// reverse road, the legs by key, the nets and the mailbox.
     Ssh,
     /// `/llms.txt` and `/llms-full.txt` of the relay of the name asked for.
     Docs,
@@ -42,6 +42,7 @@ pub fn road(target: &str) -> Road {
         ssh::path::MINT => Road::Ssh,
         _ if path.starts_with(CONNECT) || path.starts_with(TOKEN_FORM) => Road::Ssh,
         _ if routes::layer_serves(path) || routes::reverse_serves(path) || routes::mailbox_serves(path) => Road::Ssh,
+        _ if routes::leg_serves(path) || routes::net_serves(path) => Road::Ssh,
         _ if routes::http_road_serves(path) => Road::Ssh,
         ssh::path::TRACE => Road::Ssh,
         _ if routes::probe_serves(path) => Road::Ssh,
@@ -97,6 +98,8 @@ mod tests {
             "/v1/resume/a",
             "/v1/pair",
             "/v1/mailbox",
+            "/v1/leg/a",
+            "/v1/net/a/get",
             "/v1/layer/example.com/22",
             "/v1/http/open/example.com/22",
             "/v1/http/s/0123456789abcdef0123456789abcdef/down?at=0",

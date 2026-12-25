@@ -93,7 +93,10 @@ pub fn answer(roads: &Roads, head: &Request) -> Vec<u8> {
 mod tests {
     use std::sync::Arc;
 
+    use pod_relay_core::contract::ssh::{LIMITS, Limits};
+
     use super::*;
+    use crate::ssh::reverse::queues::QUEUE;
 
     fn ssh(shape: impl FnOnce(&mut crate::ssh::Ssh)) -> Roads {
         let mut road = crate::ssh::Ssh::new(Vec::new(), Arc::new(pod_core::NoEvents)).unwrap();
@@ -109,7 +112,9 @@ mod tests {
         let got = files(&roads, Some("mw-lax-1.ssh.relay.ajam.dev")).expect("the ssh road is on");
         let all = facts::own();
         let site = docs::site(&all, Some("mw-lax-1.ssh.relay.ajam.dev")).unwrap();
-        let live = Live { mint: true, reverse: true, server: Some(crate::SERVER), ..Live::default() };
+        // The queue of the daemon, not the one of the contract.
+        let limits = Limits { reverse_queue_bytes: QUEUE as u64, ..LIMITS };
+        let live = Live { mint: true, reverse: true, server: Some(crate::SERVER), limits, ..Live::default() };
         assert_eq!(got, docs::files(&site, &live));
         assert!(got.full.contains(crate::SERVER), "the program that serves the host");
         assert!(got.full.contains("It has no cap of bytes."), "{}", got.full);

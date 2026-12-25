@@ -146,5 +146,5 @@ receive stalled`. After the Close of a client, the relay reads the target until 
   count as payload.
 - A session ends after 720 min (`1001 session time cap`). It has no cap of bytes.
 - A frame of a client has at most 262144 bytes.
-- `/relays.json` gives the limits as `limits`: `connect_timeout_ms` 10000, `idle_timeout_ms` 180000, `max_session_ms` 43200000, `max_session_bytes` 9007199254740991, `max_frame_bytes` 262144, `max_reverse_session_bytes` 9007199254740991.
+- `/relays.json` gives the limits as `limits`: `connect_timeout_ms` 10000, `idle_timeout_ms` 180000, `max_session_ms` 43200000, `max_session_bytes` 9007199254740991, `max_frame_bytes` 262144, `max_reverse_session_bytes` 9007199254740991, `reverse_queue_bytes` 1048576.
 - A limit of bytes of 9007199254740991 or more is no cap.

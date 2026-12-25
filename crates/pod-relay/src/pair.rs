@@ -27,11 +27,14 @@ pub mod given;
 pub mod halt;
 /// A leg to a member's node at a member's relay role, by its key (podssh T-434).
 pub mod leg;
+/// The nets of a public relay: the signed list of an owner, the pair of a
+/// member's node, and a leg by key (`docs/relay-nets.md`).
+pub mod nets;
 /// A pair whose connect token takes one upgrade alone (podssh T-226).
 pub mod once;
 /// The operator's part kept under a label on an operator's host (podssh T-086).
 pub mod part;
-/// A pair that its owner renews in podssh's relay role, and its end (podssh T-592).
+/// A pair that its owner or its node renews, and its end (podssh T-592).
 pub mod renew;
 /// A pair's stop token, rotated in podssh's relay role (podssh T-615).
 pub mod rotate;
@@ -383,6 +386,11 @@ pub fn store(cache: &Cache, label: &str, pair: &Pair) -> Result<PathBuf, PairErr
 /// [`store`] over explicit directories (for tests).
 pub fn store_in_first(dirs: &[PathBuf], label: &str, pair: &Pair) -> Result<PathBuf, PairError> {
     let name = file_name(label)?;
+    cache::store_file_in_first(dirs, &name, &stored_body(pair)?).map_err(PairError::Store)
+}
+
+/// `pair` as its file holds it.
+fn stored_body(pair: &Pair) -> Result<Zeroizing<Vec<u8>>, PairError> {
     let stored = StoredRef {
         relay: relay_name(&pair.relay),
         name: &pair.name,
@@ -393,8 +401,7 @@ pub fn store_in_first(dirs: &[PathBuf], label: &str, pair: &Pair) -> Result<Path
         once: pair.once,
         layered: pair.layered,
     };
-    let body = Zeroizing::new(serde_json::to_vec(&stored).map_err(|e| PairError::Store(e.to_string()))?);
-    cache::store_file_in_first(dirs, &name, &body).map_err(PairError::Store)
+    serde_json::to_vec(&stored).map(Zeroizing::new).map_err(|e| PairError::Store(e.to_string()))
 }
 
 /// The pair kept under `label`, if any, also in a place passed over (podssh T-593).

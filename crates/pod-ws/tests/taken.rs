@@ -44,10 +44,12 @@ struct How {
     stalls: bool,
     /// The target sends back what it takes.
     echoes: bool,
+    /// It takes the end frame of `?end=frame`; the Worker does not.
+    ends: bool,
 }
 
 /// A relay that knows the option, and the slow target.
-const KNOWS: How = How { header: true, hello: Some(0), rate: RATE, stalls: false, echoes: false };
+const KNOWS: How = How { header: true, hello: Some(0), rate: RATE, stalls: false, echoes: false, ends: true };
 /// A relay of today, and the slow target.
 const TODAY: How = How { header: false, hello: None, ..KNOWS };
 
@@ -96,7 +98,7 @@ fn relay(how: How, query: &str) -> (RelaySession<DuplexStream>, Arc<Mutex<Seen>>
     });
     tokio::spawn(target(how, seen.clone(), more.clone(), down.clone()));
     let kept = seen.clone();
-    let both = query.contains("end=frame");
+    let both = how.ends && query.contains("end=frame");
     tokio::spawn(async move {
         let (mut read, mut hello) = (0, how.hello);
         loop {
@@ -246,6 +248,18 @@ async fn both_options_give_the_caller_the_hello_and_keep_the_window() {
     assert_eq!(close.0, Some(1000));
     whole(&seen);
     assert_eq!(texts, [r#"{"type":"hello","end":"frame","taken":"frame","window":3145728}"#]);
+}
+
+/// The Worker of the default relay counts and takes no end frame. A caller
+/// that asked for both reads no hello, as from a relay that does not know the
+/// end frame, so it ends its side with its Close; the window holds.
+#[tokio::test(start_paused = true)]
+async fn a_relay_that_counts_and_takes_no_end_frame_says_no_hello_to_the_caller() {
+    let (seen, texts, close, counted) = both_ways(How { ends: false, ..KNOWS }, "?end=frame").await;
+    assert_eq!(close.0, Some(1000));
+    whole(&seen);
+    assert!(texts.is_empty(), "the caller would send an end frame: {texts:?}");
+    assert!(counted.is_some());
 }
 
 /// A proxy that takes the header away: the client sends with no wait until

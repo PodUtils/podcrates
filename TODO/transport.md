@@ -2911,7 +2911,7 @@ The remote mint and the unit host of podrunner use mutual TLS with pinned keys o
 
 ## Premise
 
-- Read: `with_no_client_auth` is at `crates/pod-tls/src/context.rs:265`, `crates/pod-tls/src/server.rs:70`, `crates/pod-tls/src/kept.rs:104`, `crates/pod-tls/src/ech/config.rs:98` and `crates/pod-tls/src/fragment.rs:339`. This agrees with the issue.
+- Read: `with_no_client_auth` is at `crates/pod-tls/src/context.rs:267`, `crates/pod-tls/src/server.rs:70`, `crates/pod-tls/src/kept.rs:104`, `crates/pod-tls/src/ech/config.rs:98` and `crates/pod-tls/src/fragment.rs:339`. This agrees with the issue.
 - Not measured: a handshake with a client certificate. Not read: the contract of the design review.
 
 ## Approach
@@ -10619,3 +10619,37 @@ cargo test -p pod-ws --all-features
 cargo test -p pod-cloudflare --all-features
 cargo test -p pod-relay --all-features
 ```
+
+## Correction
+
+2026-12-25, a fourth part (T-2049). `watch_liveness` ends no session before
+the first Pong, so a link that dies before it is never found by the watch.
+The node of the reverse road has its own watch since then
+(`crates/pod-relay/src/reverse/watch.rs`). The other callers, by reading:
+
+- `crates/pod-relay/src/reverse/operator.rs`: no idle bound, so a plain
+  session on such a link waits until TCP gives up. A session of the
+  resumable layer finds it by the `PING` of the layer.
+- `crates/pod-relay-serve/src/ssh/reverse/operator.rs`: no idle bound, so an
+  operator that went away keeps its place at the node until TCP gives up or
+  the pair ends.
+- `crates/pod-relay-serve/src/ssh/reverse/node.rs`, a carrier: the watch
+  waits by intent, as the stream of the user can be slow.
+- `crates/pod-session/src/ws_link.rs`: the dead time of the layer (30 s) ends
+  the link.
+- `crates/pod-wormhole/src/mailbox.rs`,
+  `crates/pod-wormhole/src/mqtt/broker.rs`,
+  `crates/pod-wormhole/src/nostr/relay.rs` and
+  `crates/pod-wormhole/src/tracker/link.rs`: the watch starts again at each
+  message, and they dial with no idle bound. A deadline of the caller bounds
+  each wait for an answer, so the exchange ends late, and it does end.
+- `crates/pod-egress/src/carry.rs`, `crates/pod-egress/src/vless/ws.rs`,
+  `crates/pod-egress/src/wisp/mux.rs` and `crates/pod-transit/src/meet.rs`:
+  the idle bound of 90 s ends the session, where the caller keeps the
+  default.
+- `crates/pod-portal/src/carry.rs`: it counts no missed answer by intent, and
+  the idle bound of its read finds a dead client.
+
+The first two need the repair: end a session with no first Pong after a
+longer time, as the node does. Decide it with part 1, as both change the
+count of the same function.

@@ -1,5 +1,5 @@
 diff --git a/crates/pod-relay/src/reverse/node.rs b/crates/pod-relay/src/reverse/node.rs
-index a2a2d3b2..f8b84a91 100644
+index f2f19797..80fb337f 100644
 --- a/crates/pod-relay/src/reverse/node.rs
 +++ b/crates/pod-relay/src/reverse/node.rs
 @@ -418,7 +418,6 @@ where
@@ -8,5 +8,5 @@ index a2a2d3b2..f8b84a91 100644
              // A stream that ended for good: a new socket meets the same end.
 -            Err(ConnectError::Ended(why)) => return Exit::Unusable(why),
              Err(e) => {
+                 asked = e.retry_after();
                  failed = Some(unreached(&e));
-                 Next::Reconnect

@@ -1,12 +1,14 @@
+diff --git a/crates/pod-session/src/link/parts.rs b/crates/pod-session/src/link/parts.rs
+index 3702c986..382bdcf7 100644
 --- a/crates/pod-session/src/link/parts.rs
 +++ b/crates/pod-session/src/link/parts.rs
-@@ -48,11 +48,7 @@
+@@ -48,11 +48,7 @@ impl Link {
              received: self.inbound.received(),
              sent: self.outbound.sent(),
              acknowledged: self.outbound.acknowledged(),
 -            replay: self.replay.as_ref().map(|replay| ReplayParts {
 -                start: replay.start(),
--                capacity: replay.capacity(),
+-                capacity: replay.capacity_alone(),
 -                bytes: replay.contents(),
 -            }),
 +            replay: None,

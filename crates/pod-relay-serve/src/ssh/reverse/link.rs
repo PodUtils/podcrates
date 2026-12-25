@@ -12,12 +12,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use pod_relay::reverse::SessionId;
+use pod_relay_core::contract::ssh::reverse as contract;
 use pod_relay_core::ssh::mailbox::Table;
 use pod_relay_core::ssh::pairs::{self, Random, Sockets};
 use tokio::sync::oneshot;
 
 use super::halt::Halt;
 use super::outbox::{Outbox, Writers};
+use super::queues::Queues;
 use super::spares::{Spacing, Spares};
 
 /// How long after a session's close a frame of the node for it is one that
@@ -39,6 +41,24 @@ pub struct NodeLink {
     pub since: Instant,
 }
 
+/// A name takes one replacement of its node in this time.
+pub const REPLACE_EVERY: Duration = Duration::from_millis(contract::REPLACE_EVERY_MS);
+
+/// What a node's upgrade found at its name ([`Link::claim`]).
+pub enum Claim {
+    /// The name was free: the socket has it.
+    Taken,
+    /// The socket has the name of an older one: that one's writer, once it
+    /// had one, and the sessions of its operators, for the caller to close.
+    Replaced(Option<Outbox>, Vec<Session>),
+    /// A socket of this age holds the name, and the upgrade asked for no
+    /// replacement.
+    Held(Duration),
+    /// The name took a replacement a moment ago; the next one is taken after
+    /// this wait.
+    TooSoon(Duration),
+}
+
 /// What the node answered to an `open`.
 #[derive(Debug)]
 pub enum Answer {
@@ -53,6 +73,8 @@ pub struct Session {
     pub answer: Option<oneshot::Sender<Answer>>,
     /// Payload both ways, for the pair's cap of the bytes of a session.
     pub bytes: u64,
+    /// The member of the pair's net that drew the leg.
+    pub by: Option<[u8; 32]>,
 }
 
 /// The sockets of one pair.
@@ -67,9 +89,45 @@ pub struct Link {
     pub halted: Option<Halt>,
     /// The sessions readied ahead, which its node's socket asked for.
     pub spares: Spares,
+    /// When a node's socket last replaced an older one.
+    pub replaced: Option<tokio::time::Instant>,
 }
 
 impl Link {
+    /// Take the name for the node's socket `serial`; with `replace`, also
+    /// from an older socket, once in [`REPLACE_EVERY`].
+    pub fn claim(&mut self, serial: u64, replace: bool) -> Claim {
+        if let Some(older) = &self.node {
+            if !replace {
+                return Claim::Held(older.since.elapsed());
+            }
+            let wait = self.replaced.map_or(Duration::ZERO, |at| REPLACE_EVERY.saturating_sub(at.elapsed()));
+            if !wait.is_zero() {
+                return Claim::TooSoon(wait);
+            }
+        }
+        match self.node.replace(NodeLink { serial, outbox: None, since: Instant::now() }) {
+            None => Claim::Taken,
+            Some(older) => {
+                self.replaced = Some(tokio::time::Instant::now());
+                Claim::Replaced(older.outbox, self.orphans())
+            }
+        }
+    }
+
+    /// Whether the node's socket `serial` holds the name.
+    pub fn holds(&self, serial: u64) -> bool {
+        self.node.as_ref().is_some_and(|node| node.serial == serial)
+    }
+
+    /// The sessions of a node's socket that is gone, each one forgotten. The
+    /// next socket asks for its own spares.
+    pub fn orphans(&mut self) -> Vec<Session> {
+        self.spares = Default::default();
+        let ids: Vec<SessionId> = self.sessions.keys().copied().collect();
+        ids.iter().filter_map(|id| self.forget(id)).collect()
+    }
+
     /// Forget `id`, and keep it for the grace of a frame in flight.
     pub fn forget(&mut self, id: &SessionId) -> Option<Session> {
         let now = Instant::now();
@@ -135,6 +193,8 @@ pub struct Pairs {
     /// Close: a planned stop ends no socket before that, as a reset can lose
     /// the Close on its way.
     pub live: Arc<Writers>,
+    /// The queues of the operators of each pair, under one bound.
+    pub queues: Arc<Queues>,
     /// The mailbox of the pairing by a code: one table for each role.
     pub mailbox: Table,
     /// The times of the nodes' spares, or a test's.
@@ -152,8 +212,8 @@ impl Deref for Pairs {
 impl Pairs {
     /// The pairs of `table`, and a mailbox, drawn from `random`.
     pub fn of(table: pairs::Pairs<Link>, random: Random) -> Pairs {
-        let (writers, live, spacing) = Default::default();
-        Pairs { table, writers, live, mailbox: Table::new(random), spacing }
+        let (writers, live, queues, spacing) = Default::default();
+        Pairs { table, writers, live, queues, mailbox: Table::new(random), spacing }
     }
 
     /// No pairs, in memory alone, drawn from the system's randomness.
@@ -179,6 +239,13 @@ impl Pairs {
     /// together. `/relays.json` publishes it.
     pub fn with_session_bytes(mut self, bytes: u64) -> Pairs {
         self.table = self.table.with_session_bytes(bytes);
+        self
+    }
+
+    /// The same pairs whose operators' sockets have `queues`. `/relays.json`
+    /// publishes the bound of one.
+    pub fn with_queues(mut self, queues: Queues) -> Pairs {
+        self.queues = Arc::new(queues);
         self
     }
 

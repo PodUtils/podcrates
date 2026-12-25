@@ -34,6 +34,8 @@ pub mod path {
     pub const STATUS: &str = "/v1/status/{name}";
     /// `POST`: stop an admitted node and its sessions.
     pub const STOP: &str = "/v1/stop/{name}";
+    /// `POST`: renew a pair with the token of its node or of its stop.
+    pub const RENEW: &str = "/v1/renew/{name}";
     /// `POST`: a pair of the reverse road made by an agent.
     pub const PAIR: &str = "/v1/pair";
 }
@@ -62,6 +64,13 @@ pub const UNPUBLISHED_SESSION_BYTES: u64 = 64 * 1024 * 1024;
 /// session of the reverse road. The default relay does not give it.
 pub const REVERSE_BYTES: &str = "max_reverse_session_bytes";
 
+/// The member of `limits` of `/relays.json` that gives the bytes that can
+/// wait at the relay for one receiver of the reverse road. A receiver is one
+/// socket: an operator's, or the node's, which carries each session of the
+/// node. A relay that does not give it holds
+/// [`reverse::BACKPRESSURE_BYTES`].
+pub const REVERSE_QUEUE: &str = "reverse_queue_bytes";
+
 /// The limits of a session: the member `limits` of `/relays.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -77,6 +86,9 @@ pub struct Limits {
     /// The byte cap of a session of the reverse road, in the same form
     /// ([`REVERSE_BYTES`]).
     pub max_reverse_session_bytes: u64,
+    /// The bytes that wait for one receiver of the reverse road at most
+    /// ([`REVERSE_QUEUE`]).
+    pub reverse_queue_bytes: u64,
     /// The largest frame of a client.
     pub max_frame_bytes: u64,
 }
@@ -87,6 +99,7 @@ pub const LIMITS: Limits = Limits {
     max_session_ms: 43_200_000,
     max_session_bytes: NO_BYTE_CAP,
     max_reverse_session_bytes: NO_BYTE_CAP,
+    reverse_queue_bytes: reverse::BACKPRESSURE_BYTES,
     max_frame_bytes: 256 * 1024,
 };
 
@@ -109,8 +122,8 @@ impl Limits {
     }
 
     /// Each limit that the default relay publishes, with its name in
-    /// `/relays.json`, in the order of the document. [`REVERSE_BYTES`] is
-    /// beside them.
+    /// `/relays.json`, in the order of the document. Those of the reverse
+    /// road are beside them ([`Limits::reverse`]).
     pub fn named(&self) -> [(&'static str, u64); 5] {
         [
             ("connect_timeout_ms", self.connect_timeout_ms),
@@ -121,10 +134,15 @@ impl Limits {
         ]
     }
 
-    /// Each limit, [`REVERSE_BYTES`] too.
+    /// Each limit of the reverse road, with its name in `/relays.json`.
+    pub fn reverse(&self) -> [(&'static str, u64); 2] {
+        [(REVERSE_BYTES, self.max_reverse_session_bytes), (REVERSE_QUEUE, self.reverse_queue_bytes)]
+    }
+
+    /// Each limit, those of the reverse road too.
     pub fn json(&self) -> Value {
-        let reverse = (REVERSE_BYTES, self.max_reverse_session_bytes);
-        Value::Object(self.named().into_iter().chain([reverse]).map(|(k, v)| (k.to_string(), json!(v))).collect())
+        let each = self.named().into_iter().chain(self.reverse());
+        Value::Object(each.map(|(k, v)| (k.to_string(), json!(v))).collect())
     }
 }
 
@@ -172,13 +190,27 @@ pub mod reverse {
     /// A node answers `open` with `ready` in this time.
     pub const OPEN_TIMEOUT_S: u64 = 15;
     /// The queue for a slow receiver over which the relay closes `1011
-    /// relay backpressure`.
+    /// relay backpressure`, at a relay that does not publish its own
+    /// ([`super::REVERSE_QUEUE`]). A relay that publishes one holds as much
+    /// at least.
     pub const BACKPRESSURE_BYTES: u64 = 1024 * 1024;
     /// The bytes that a client counts on for one session of the reverse
     /// road at a relay that does not publish its cap.
     pub const SESSION_BYTES_MAX: u64 = super::UNPUBLISHED_SESSION_BYTES;
-    /// The life of a pair.
+    /// The life of a pair, from its make and from each renewal.
     pub const PAIR_LIFE_MS: u64 = crate::token::LIFE_MAX_MS;
+    /// The query of a node's upgrade that asks the relay to close the older
+    /// socket of the name and to take this one.
+    pub const REPLACE: &str = "replace=1";
+    /// A name takes one replacement in this time; the next one gets `429`
+    /// with `Retry-After`.
+    pub const REPLACE_EVERY_MS: u64 = 5_000;
+    /// The header of a `409` to a node's upgrade: the age of the socket that
+    /// holds the name, in whole seconds.
+    pub const NODE_AGE_HEADER: &str = "X-Relay-Node-Age";
+    /// The Close of a node's socket that a newer one replaced. The operators
+    /// of the older node get `1011 node disconnected`.
+    pub const REPLACED: super::Close = super::Close { code: 1001, reason: "node replaced", side: "node" };
 }
 
 /// Each Close of the forward road after `101`, in the order of the contract.
@@ -233,6 +265,7 @@ pub const REVERSE_CLOSES: &[Close] = &[
     Close { code: 1000, reason: "node-supplied", side: "operator" },
     Close { code: 1011, reason: "node-supplied", side: "operator" },
     Close { code: 1000, reason: "session ended", side: "either" },
+    reverse::REPLACED,
 ];
 
 /// The contract of the ssh relay as JSON.
@@ -253,6 +286,7 @@ pub fn json() -> Value {
             "operator": path::OPERATOR,
             "status": path::STATUS,
             "stop": path::STOP,
+            "renew": path::RENEW,
             "pair": path::PAIR,
         },
         "token": TOKEN.json(),
@@ -281,6 +315,9 @@ pub fn json() -> Value {
             "backpressure_bytes": reverse::BACKPRESSURE_BYTES,
             "session_bytes_max": LIMITS.max_reverse_session_bytes,
             "pair_life_ms": reverse::PAIR_LIFE_MS,
+            "replace_query": reverse::REPLACE,
+            "replace_every_ms": reverse::REPLACE_EVERY_MS,
+            "node_age_header": reverse::NODE_AGE_HEADER,
         },
         "closes": {"forward": closes_json(FORWARD_CLOSES), "reverse": closes_json(REVERSE_CLOSES)},
     })

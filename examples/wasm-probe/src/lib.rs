@@ -28,7 +28,7 @@ pub extern "C" fn probe_pod_relay_core(now_ms: u64) -> u32 {
     };
     let taken = verify(std::slice::from_ref(&secret), Scope::Forward, &token, now_ms).is_ok();
     let other = verify(std::slice::from_ref(&secret), Scope::Iroh, &token, now_ms).is_err();
-    u32::from(taken && other && middlewares(now_ms) && docs() && ssh(now_ms) && ssh_state(now_ms))
+    u32::from(taken && other && middlewares(now_ms) && docs() && ssh(now_ms) && ssh_state(now_ms) && nets())
 }
 
 /// Read a list, judge two answers of `/health`, and give the order and the
@@ -111,6 +111,31 @@ fn ssh(now_ms: u64) -> bool {
     let held = slots.admit(core::net::IpAddr::from([192, 0, 2, 1]), now_ms);
     let refused = slots.admit(core::net::IpAddr::from([192, 0, 2, 1]), now_ms).is_err();
     route == Some(routes::Id::Connect) && dialed && bad && braked && held.is_ok() && refused
+}
+
+/// Check the signature of a net's index and decide its put, as a Worker does
+/// for one request: a deletion of `vectors/net-index.json`, at its own time.
+#[cfg(feature = "pod-relay-core")]
+fn nets() -> bool {
+    use pod_relay_core::ssh::nets::OwnerId;
+    use pod_relay_core::ssh::nets::record::{Checked, Decided, Put, decide};
+    const INDEX: &str = concat!(
+        "podssh-net-index 1\n",
+        "owner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\n",
+        "serial 8\nissued 1793577600\ndeleted\n"
+    );
+    const SIGNATURE: &str = concat!(
+        "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AA",
+        "AAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECMR2sJkhBlT9Df",
+        "v2NGPHPwBJHRJiqBAuuOAIPZ7bnQD8E7qdba4eo0G6b/MJclwp9L/Va10QyHKv4rDGvwRjYK"
+    );
+    let Some(owner) = OwnerId::parse("f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8") else {
+        return false;
+    };
+    let put = Put { index: INDEX.into(), signature: SIGNATURE.into(), body: None };
+    let changed = Put { index: INDEX.replace("serial 8", "serial 9"), ..put.clone() };
+    let taken = Checked::of(put, &owner).and_then(|checked| decide(None, checked, 1_793_577_600_000));
+    matches!(taken, Ok(Decided::Taken(_))) && Checked::of(changed, &owner).is_err()
 }
 
 /// Make a pair and find it by its tokens, meet two sides at a nameplate of

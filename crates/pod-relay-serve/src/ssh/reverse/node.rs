@@ -1,6 +1,9 @@
 //! The node's socket at `/v1/node/<name>`: one for each pair, a
 //! second one refused with `409` before the upgrade, so that the node that
-//! holds the name and its sessions go on. The role sends `hello`, then
+//! holds the name and its sessions go on. With `?replace=1`, which a node
+//! sends for its own older socket, the second one takes the name: the older
+//! socket gets `1001 node replaced`, and its operators `1011 node
+//! disconnected`, as when a node goes. The role sends `hello`, then
 //! `open {id}` and `close {id}`, and reads the node's `ready`, `reject` and
 //! `close` and its binary frames, each the session's 32 hex characters and
 //! the payload; a fault of the node's bytes closes its socket with the row of
@@ -24,6 +27,7 @@ use crate::ssh::request::refusal;
 use pod_relay::reverse::control;
 use pod_relay::reverse::framing::legs::decode_node_frame;
 use pod_relay::reverse::framing::{CONTROL_FRAME_MAX, CodecError, SessionId};
+use pod_relay_core::contract::ssh::reverse::{NODE_AGE_HEADER, REPLACE, REPLACED};
 use pod_relay_core::ssh::said::Of;
 use pod_ws::frame;
 use pod_ws::server;
@@ -33,7 +37,7 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
-use super::link::{Answer, NodeLink, Pair};
+use super::link::{Answer, Claim, NodeLink, Pair, Session};
 use super::outbox::{Outbox, frames_of};
 use super::{CLOSE_WAIT, PING_EVERY, PINGS_ALLOWED, close, hello};
 use crate::ssh::request::answer;
@@ -41,6 +45,9 @@ use crate::ssh::{Ssh, now_ms};
 
 /// A fault of the node's bytes: the code and the reason of the table's row.
 type Fault = (u16, &'static str);
+/// What the operators of a node hear when its socket ended for no cause that
+/// the role can name.
+const GONE: Fault = (1011, "node disconnected");
 
 /// How the node's socket came to the role.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,20 +71,33 @@ where
         Err(refused) => return answer(&mut stream, refused.answer()).await,
     };
     let serial = ssh.pairs.serial();
-    let held = {
-        let mut state = pair.lock();
-        let held = state.sockets.node.as_ref().map(|node| node.since.elapsed().as_secs());
-        if held.is_none() {
-            state.sockets.node = Some(NodeLink { serial, outbox: None, since: std::time::Instant::now() });
+    let claim = pair.lock().sockets.claim(serial, replaces(&head.target));
+    match claim {
+        Claim::Taken => {}
+        // The age of the socket that holds the name, so that a node can tell
+        // its own lost socket from another node.
+        Claim::Held(age) => {
+            let age = age.as_secs().to_string();
+            let why = format!("reverse: a node holds this name; its socket is {age} s old");
+            ssh.event_of(&of, &format!("refused 409 reverse: a node holds this name ({age} s)"));
+            return answer(&mut stream, refusal(409, &why, &[(NODE_AGE_HEADER, age.as_str())])).await;
         }
-        held
-    };
-    // The age of the socket that holds the name, so that a node can tell its
-    // own lost socket from another node.
-    if let Some(age) = held {
-        let why = format!("reverse: a node holds this name; its socket is {age} s old");
-        ssh.event_of(&of, &format!("refused 409 reverse: a node holds this name ({age} s)"));
-        return answer(&mut stream, refusal(409, &why, &[])).await;
+        Claim::TooSoon(wait) => {
+            let wait = wait.as_millis().div_ceil(1000).to_string();
+            let why = format!("reverse: a node of this name was replaced a moment ago; ask again in {wait} s");
+            ssh.event_of(&of, "refused 429 reverse: a node of this name was replaced a moment ago");
+            return answer(&mut stream, refusal(429, &why, &[("Retry-After", wait.as_str())])).await;
+        }
+        Claim::Replaced(older, sessions) => {
+            // The operators hear a node that went, and resume; the `1001` is
+            // the older node's alone.
+            let_go(sessions, GONE);
+            // Before what waits for it: a frozen node takes none of it.
+            if let Some(older) = older {
+                older.abort(REPLACED.code, REPLACED.reason);
+            }
+            ssh.event_of(&of, "reverse node replaced");
+        }
     }
     if stream.write_all(&server::switching(&key)).await.is_err() {
         detach(&pair, serial, None);
@@ -86,11 +106,17 @@ where
     let session = Arc::new(server::session(stream, pending, None));
     let outbox = Outbox::start(session.clone(), ssh.pairs.writers.clone());
     if !joined(&pair, serial, &outbox) {
-        // Stopped or expired while the upgrade was answered.
-        outbox.close(1001, "pair expired");
+        // Stopped, expired or replaced while the upgrade was answered.
+        let why = if pair.lock().ended { "pair expired" } else { REPLACED.reason };
+        outbox.close(1001, why);
         return;
     }
     socket(session, outbox, pair, ssh, serial, Came::Upgraded, of).await
+}
+
+/// Whether the upgrade of `target` asks to take the name of an older socket.
+fn replaces(target: &str) -> bool {
+    target.split_once('?').is_some_and(|(_, query)| query.split('&').any(|pair| pair == REPLACE))
 }
 
 /// Serve the node's socket on `session`, which came with no upgrade before
@@ -148,7 +174,9 @@ async fn socket<S>(
 {
     // Until the node answered a Close: a planned stop waits for it.
     let _live = ssh.pairs.live.counted();
-    outbox.text(hello(came == Came::Upgraded));
+    // A pair of a net has no token of one leg of its node's: the role could
+    // not know whose it is.
+    outbox.text(hello(came == Came::Upgraded, pair.net().is_none()));
     // A node that joins a halted pair hears so at once.
     if let Some(halt) = super::halt::halted(&pair) {
         outbox.text(halt.frame());
@@ -180,9 +208,12 @@ async fn socket<S>(
             read = frames.recv() => match read {
                 Some(Ok(f)) if cause.is_none() => {
                     let fault = match f.opcode {
+                        frame::OPCODE_CLOSE => break,
+                        // A newer socket has the name: this one's frames are
+                        // for nobody.
+                        _ if !pair.lock().sockets.holds(serial) => Ok(()),
                         frame::OPCODE_TEXT => control_frame(&pair, &f.payload, &ssh, &of),
                         frame::OPCODE_BINARY => data(&pair, &outbox, &f.payload, &ssh, &of),
-                        frame::OPCODE_CLOSE => break,
                         _ => Ok(()),
                     };
                     if let Err((code, why)) = fault {
@@ -268,16 +299,17 @@ pub(super) fn renewed(pair: &Pair) -> Option<Instant> {
 fn detach(pair: &Pair, serial: u64, cause: Option<Fault>) {
     let sessions = {
         let mut state = pair.lock();
-        if !state.sockets.node.as_ref().is_some_and(|n| n.serial == serial) {
+        if !state.sockets.holds(serial) {
             return;
         }
         state.sockets.node = None;
-        // The node asks again on its next socket.
-        state.sockets.spares = Default::default();
-        let ids: Vec<SessionId> = state.sockets.sessions.keys().copied().collect();
-        ids.iter().filter_map(|id| state.sockets.forget(id)).collect::<Vec<_>>()
+        state.sockets.orphans()
     };
-    let (code, why) = cause.unwrap_or((1011, "node disconnected"));
+    let_go(sessions, cause.unwrap_or(GONE));
+}
+
+/// Close each operator of `sessions` with `why`, after what waits for it.
+fn let_go(sessions: Vec<Session>, (code, why): Fault) {
     for session in sessions {
         session.operator.close(code, why);
     }
@@ -292,7 +324,7 @@ fn control_frame(pair: &Pair, text: &[u8], ssh: &Ssh, of: &Of) -> Result<(), Fau
     let message: Value = serde_json::from_slice(text).map_err(|_| (1003, "invalid control json"))?;
     let kind = message.get("type").and_then(Value::as_str).unwrap_or_default();
     // A token of one leg that the node registers, or withdraws.
-    if kind == "token" {
+    if kind == "token" && pair.net().is_none() {
         return register(pair, &message);
     }
     // The sessions that the node asks the role to ready ahead.

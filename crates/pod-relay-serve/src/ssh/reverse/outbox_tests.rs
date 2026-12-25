@@ -116,3 +116,25 @@ async fn text_first_a_close_after_its_bytes_a_dropped_session_never_and_the_clos
     assert_eq!(close_code_and_reason(&payload), (Some(1000), "done".to_string()));
     assert!(outbox.binary_or_full(b"late".to_vec()).is_ok(), "a frame after the Close is never written");
 }
+
+/// An operator's queue holds what the road publishes, eight times the bound of
+/// a node's, and its bytes go back at once when the road ends its session,
+/// though the operator reads nothing.
+#[tokio::test]
+async fn an_operators_queue_holds_what_the_road_publishes_and_goes_back_at_its_end() {
+    const FRAME: usize = 64 * 1024;
+    let (ours, _unread) = tokio::io::duplex(1024);
+    let session = Arc::new(pod_ws::server::session(ours, Vec::new(), None));
+    let queues = Arc::new(Queues::default());
+    let outbox = Outbox::to_operator(session, Arc::default(), queues.clone());
+    let mut queued = 0;
+    while outbox.binary_or_full(vec![7u8; FRAME]).is_ok() {
+        queued += FRAME;
+        assert!(queued <= queues.one(), "the bound held nothing back");
+    }
+    assert_eq!((queued, queues.held()), (8 * BOUND, 8 * BOUND));
+    // The writer takes a frame in hand, which the pipe does not take whole.
+    tokio::task::yield_now().await;
+    outbox.abort(1011, "relay backpressure");
+    assert!(queues.held() <= FRAME, "{} bytes stay with an operator that ended", queues.held());
+}

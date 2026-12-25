@@ -58,7 +58,7 @@ pub async fn ask(ctx: &PairContext<'_>, node: &PublicKey, identity: Option<&Iden
 
 /// The role's answer: a name that cannot change the path, and a token of a
 /// token's shape. No error quotes the body, which holds the token.
-fn parse(body: &[u8]) -> Result<Drawn, PairError> {
+pub(super) fn parse(body: &[u8]) -> Result<Drawn, PairError> {
     let Answer { name, token, expires } =
         serde_json::from_slice(body).map_err(|_| PairError::BadAnswer("not the expected JSON of a leg"))?;
     let token = Zeroizing::new(token);

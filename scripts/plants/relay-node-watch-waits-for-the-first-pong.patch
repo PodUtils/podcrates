@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/watch.rs b/crates/pod-relay/src/reverse/watch.rs
+index 091a05f2..52dc1eef 100644
+--- a/crates/pod-relay/src/reverse/watch.rs
++++ b/crates/pod-relay/src/reverse/watch.rs
+@@ -58,7 +58,7 @@ impl Answers {
+             } else if sent > 0 {
+                 missed = missed.saturating_add(1);
+             }
+-            if missed >= self.permitted(allowed) {
++            if session.pongs_received() > 0 && missed >= self.permitted(allowed) {
+                 if !self.seen.load(Ordering::SeqCst) {
+                     self.silent.fetch_add(1, Ordering::SeqCst);
+                 }

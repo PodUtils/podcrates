@@ -12,6 +12,12 @@ mod log;
 mod manual;
 #[path = "podportal/memory.rs"]
 mod memory;
+#[cfg(target_os = "linux")]
+#[path = "podportal/replace.rs"]
+mod replace;
+#[cfg(not(target_os = "linux"))]
+#[path = "podportal/replace_none.rs"]
+mod replace;
 #[path = "podportal/run.rs"]
 mod run;
 

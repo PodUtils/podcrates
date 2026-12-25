@@ -187,6 +187,36 @@ fn the_configuration_offers_the_alpn_of_the_caller() {
     }
 }
 
+/// The versions that the first hello of `config` offers (the extension
+/// `supported_versions`).
+fn offered_versions(config: rustls::ClientConfig) -> Vec<[u8; 2]> {
+    let name = rustls_pki_types::ServerName::try_from(NAME).unwrap();
+    let mut client = rustls::ClientConnection::new(Arc::new(config), name).unwrap();
+    let mut hello = Vec::new();
+    client.write_tls(&mut hello).unwrap();
+    // The type 43, the length of the extension, the length of the list, and
+    // TLS 1.3 first.
+    let at =
+        hello.windows(7).position(|w| w[..3] == [0, 43, 0] && w[3].checked_sub(1) == Some(w[4]) && w[5..] == [3, 4]);
+    let at = at.expect("the extension supported_versions");
+    let len = usize::from(hello[at + 4]);
+    hello[at + 5..at + 5 + len].chunks(2).map(|v| [v[0], v[1]]).collect()
+}
+
+/// `client_config_tls13` offers TLS 1.3 alone, with the ALPN of the caller;
+/// `client_config_with` offers TLS 1.2 too.
+#[test]
+fn a_tls13_configuration_does_not_offer_tls12() {
+    for (name, provider) in tls::providers() {
+        let context = context(provider, None, None);
+        let config = context.client_config_tls13(&[], &[b"argotunnel"]).unwrap();
+        assert_eq!(config.alpn_protocols, vec![b"argotunnel".to_vec()], "{name}");
+        assert_eq!(offered_versions(config), [[3, 4]], "{name}");
+        let both = context.client_config_with(&[], &[]).unwrap();
+        assert_eq!(offered_versions(both), [[3, 4], [3, 3]], "{name}");
+    }
+}
+
 /// One handshake with a server that the test CA signs, with `config`; the
 /// bytes that the server wrote.
 async fn handshake(config: rustls::ClientConfig) -> Result<String, String> {

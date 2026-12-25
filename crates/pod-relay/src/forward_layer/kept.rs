@@ -39,6 +39,9 @@ struct KeptOffer {
     /// `limits.max_reverse_session_bytes`, the same for the reverse road.
     #[serde(default)]
     max_reverse_session_bytes: Option<u64>,
+    /// `limits.reverse_queue_bytes`, for the window of the reverse road.
+    #[serde(default)]
+    reverse_queue_bytes: Option<u64>,
     /// Whether the document is of podssh's relay role; `false` in a file of
     /// before it.
     #[serde(default)]
@@ -64,6 +67,7 @@ pub fn keep(cache: &Cache, relay: &Relay, offered: &Offer, now_ms: i64) {
         quic: offered.quic,
         max_session_bytes: offered.max_session_bytes,
         max_reverse_session_bytes: offered.max_reverse_session_bytes,
+        reverse_queue_bytes: offered.reverse_queue_bytes,
         role: offered.role,
         split: offered.split,
     };
@@ -91,6 +95,7 @@ fn of_text(text: &str, relay: &Relay, now_ms: i64) -> Option<Offer> {
         quic: kept.quic,
         max_session_bytes: kept.max_session_bytes,
         max_reverse_session_bytes: kept.max_reverse_session_bytes,
+        reverse_queue_bytes: kept.reverse_queue_bytes,
         role: kept.role,
         split: kept.split,
         ..Offer::default()
@@ -136,6 +141,7 @@ mod tests {
             quic: None,
             max_session_bytes: None,
             max_reverse_session_bytes: None,
+            reverse_queue_bytes: None,
             role: false,
             split: false,
         })
@@ -189,6 +195,7 @@ mod tests {
             quic: Some(443),
             max_session_bytes: None,
             max_reverse_session_bytes: None,
+            reverse_queue_bytes: None,
             role: false,
             split: false,
         };

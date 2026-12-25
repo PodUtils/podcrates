@@ -198,10 +198,10 @@ pub(super) async fn look(waits: &Waits, state: &Mutex<Link>, watch: &Watch) -> s
         tokio::time::sleep(LOOK).await;
         let (wait, since) = *lock(&waits.up);
         let took = waits.took.load(Ordering::Relaxed).saturating_sub(waits.took_at_read.load(Ordering::Relaxed));
-        sink.once(Wait::Up(wait, took), since, &mut told_up, state, watch.window);
+        sink.once(Wait::Up(wait, took), since, &mut told_up, state, watch.window_now());
         let down = *lock(&waits.down);
         if let Some(since) = down {
-            sink.once(Wait::Held, since, &mut told_down, state, watch.window);
+            sink.once(Wait::Held, since, &mut told_down, state, watch.window_now());
         }
     }
 }

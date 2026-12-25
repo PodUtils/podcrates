@@ -1,0 +1,6 @@
+# podportal counts the bytes that its own send buffer took as bytes of the
+# target: the test of a target that acknowledges nothing must fail.
+ENTRY=T-4534
+GROUP=relay
+EXPECT='test stall::tests::room_in_the_own_buffer_is_no_byte_of_the_target \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- stall::tests::room_in_the_own_buffer_is_no_byte_of_the_target'

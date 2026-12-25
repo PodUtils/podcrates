@@ -4,7 +4,7 @@
 //! The counts of the relay come behind the bytes of the target, in the one
 //! stream that the reader of the session reads. So a sender that waits for
 //! its window reads too while nobody else does, and keeps what is not its own
-//! for the reader, up to [`crate::taken::READ_AHEAD`].
+//! for the reader (the module `ahead`), up to [`READ_AHEAD`].
 
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -12,7 +12,7 @@ use super::RelaySession;
 use crate::close::code;
 use crate::error::SessionError;
 use crate::frame::{self, Frame};
-use crate::taken::{Heard, Offer, Room, Window};
+use crate::taken::{Heard, Offer, READ_AHEAD, Room, Window};
 
 impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// Keep the window of an upload whose upgrade asked with `offer`.
@@ -35,12 +35,12 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// texts of [`crate::taken`].
     pub async fn read_frame(&self) -> Result<Frame, SessionError> {
         let mut reader = self.reader.lock().await;
-        let Some(window) = &self.window else { return self.message(&mut reader).await };
         loop {
-            if let Some(kept) = reader.ahead.pop() {
+            if let Some(kept) = reader.ahead.message() {
                 return kept;
             }
             let read = self.message(&mut reader).await;
+            let Some(window) = &self.window else { return read };
             if let Some(given) = self.sorted(window, read).await {
                 return given;
             }
@@ -115,7 +115,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 biased;
                 () = &mut woken => {}
                 mut reader = self.reader.lock() => {
-                    if reader.ahead.full() {
+                    if reader.ahead.room(READ_AHEAD) == 0 {
                         // The caller reads nothing, so no count can come: an
                         // upload with no window is better than none.
                         return Ok(want);
@@ -138,7 +138,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                     if let Some(read) = read
                         && let Some(given) = self.sorted(window, read).await
                     {
-                        reader.ahead.push(given);
+                        reader.ahead.keep(given);
                     }
                 }
             }

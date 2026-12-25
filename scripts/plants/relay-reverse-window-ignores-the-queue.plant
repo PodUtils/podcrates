@@ -1,0 +1,8 @@
+# pod-relay: the window of a link of the reverse road does not follow the
+# bytes that the relay published, so one stream stays at 768 KiB for each
+# round trip; the test of the window by the published queue must fail.
+ENTRY=T-4526
+GROUP=relay
+EXPECT='test relay::own::tests::the_window_of_the_reverse_road_follows_the_published_queue \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- relay::own::tests::the_window_of_the_reverse_road_follows_the_published_queue --exact'
+LIMIT=1800

@@ -37,6 +37,8 @@
 //!   times, for a spare link; [`once`]: a session that ends with its
 //!   link, at its client's ask; [`half_close`]: the end of one
 //!   direction, `END`, where both sides name it;
+//! - [`pace`]: the bytes in flight of a link as its path takes them, under the
+//!   window of its road;
 //! - [`shell`]: the record of a shell session that a reboot keeps, and the
 //!   store of the records;
 //! - [`sessions`]: the secrets and offsets that a far end keeps, by id;
@@ -70,6 +72,7 @@ pub mod keep;
 pub mod link;
 pub mod offset;
 pub mod once;
+pub mod pace;
 pub mod profile;
 pub mod pump;
 pub mod race;
@@ -133,8 +136,21 @@ pub struct Settings {
     pub window: Option<usize>,
     /// The window of a link on the pair's road ([`Settings::on_the_pair`]):
     /// under what the relay holds for a slow receiver. The default
-    /// [`replay::PAIR_WINDOW`] is for the relay of podssh's contract (1 MiB).
+    /// [`replay::PAIR_WINDOW`] is for the relay of podssh's contract (1 MiB);
+    /// [`replay::pair_window`] gives the one of a relay that publishes what
+    /// it holds.
     pub pair_window: usize,
+    /// Whether the bytes in flight of a link follow its path ([`pace`]) under
+    /// a window of the pair's road that is larger than
+    /// [`replay::PAIR_WINDOW`]; `false` keeps the whole window in flight. A
+    /// smaller window, the caller's own window and another road follow
+    /// nothing ([`Settings::follows_path`]).
+    pub paced: bool,
+    /// The number that the caller gives the relay of a far end's links: two
+    /// links with the same one go over the same relay, and the second one of a
+    /// move goes on with the pace of the first ([`pace`]). 0: not known. A
+    /// client's links have it from [`resume::Next::SameRelay`].
+    pub road: u64,
     /// How long after a loss the session waits for a new link: a
     /// far end keeps a lost session this long, and names it in its
     /// `GREETING`; a client waits this long when the far end names none
@@ -202,6 +218,8 @@ impl Default for Settings {
             replay_capacity: replay::DEFAULT_CAPACITY,
             window: None,
             pair_window: replay::PAIR_WINDOW,
+            paced: true,
+            road: 0,
             resume_deadline: resume::RESUME_DEADLINE,
             client_deadline: None,
             wall_clock: std::time::SystemTime::now,
@@ -225,6 +243,29 @@ impl Settings {
     /// relay's bound for a slow receiver.
     pub fn on_the_pair(self) -> Settings {
         Settings { window: Some(self.pair_window), ..self }
+    }
+
+    /// These settings with `window` as the window of the pair's road, for a
+    /// client on that road: its replay buffer is as large as the window at
+    /// least. A client carries one session, so the buffer is of that one
+    /// alone. A far end keeps its capacity, which its budget counts for each
+    /// session, and lends the rest ([`keep`]).
+    pub fn with_pair_window(self, window: usize) -> Settings {
+        let replay_capacity = self.replay_capacity.max(window);
+        Settings { pair_window: window, replay_capacity, ..self }.on_the_pair()
+    }
+
+    /// Whether the window is the caller's own, not the one of the pair's road
+    /// ([`Settings::on_the_pair`]): what a relay publishes then changes
+    /// nothing.
+    pub fn has_own_window(&self) -> bool {
+        self.window.is_some_and(|window| window != self.pair_window)
+    }
+
+    /// Whether the window of a link is the most, and the bytes in flight follow
+    /// the path under it ([`Settings::paced`]).
+    pub fn follows_path(&self) -> bool {
+        self.paced && self.window.is_some() && self.pair_window > replay::PAIR_WINDOW
     }
 
     /// These settings on a road with no relay of the contract between the
@@ -252,6 +293,12 @@ impl Settings {
         Settings { heartbeat: false, ..self }
     }
 
+    /// What the window can use past the capacity of the replay buffer, which
+    /// a far end lends while its budget has room.
+    pub(crate) fn wanted(&self) -> usize {
+        self.window.map_or(0, |window| window.saturating_sub(self.replay_capacity))
+    }
+
     /// The state of a new session: a replay buffer and acknowledgements when
     /// both sides named `replay.v1`, else neither, since a peer that does not
     /// acknowledge would fill the buffer and stop the session; a heartbeat
@@ -262,6 +309,7 @@ impl Settings {
         let mut link = Link::new(established.received, established.peer_received);
         if named("replay.v1") {
             link = link.with_replay(self.replay_capacity);
+            link.want(self.wanted());
         }
         if named(HEARTBEAT) {
             link = link.with_heartbeat();

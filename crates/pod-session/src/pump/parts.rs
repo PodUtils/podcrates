@@ -34,8 +34,8 @@ impl Carry {
     /// The session's state between two links, as values.
     pub fn parts(&self) -> (LinkParts, CarryParts) {
         let link = lock(&self.state).parts();
-        let carry =
-            CarryParts { undelivered: self.undelivered.clone(), app_ended: self.app_ended, app_shut: self.app_shut };
+        let undelivered = self.undelivered.iter().copied().collect();
+        let carry = CarryParts { undelivered, app_ended: self.app_ended, app_shut: self.app_shut };
         (link, carry)
     }
 
@@ -44,11 +44,12 @@ impl Carry {
         let CarryParts { undelivered, app_ended, app_shut } = parts;
         Carry {
             state: Arc::new(std::sync::Mutex::new(link)),
-            undelivered,
+            undelivered: undelivered.into(),
             again: Vec::new(),
             app_ended,
             hearing: Arc::default(),
             app_shut,
+            pace: None,
         }
     }
 }

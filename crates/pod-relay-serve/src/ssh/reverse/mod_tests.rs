@@ -40,7 +40,7 @@ fn a_token_comes_from_its_header_first_then_from_the_query() {
 #[test]
 fn podssh_s_node_reads_each_frame_that_the_role_sends_it() {
     let mut limits = NodeLimits::conservative();
-    match control::parse_inbound(hello(true).as_bytes()).unwrap() {
+    match control::parse_inbound(hello(true, true).as_bytes()).unwrap() {
         NodeInbound::Hello(hello) => {
             limits.apply(&hello);
             assert!(pod_e2e::legs::offered(&hello.extra), "the tokens of one leg");
@@ -49,7 +49,7 @@ fn podssh_s_node_reads_each_frame_that_the_role_sends_it() {
         other => panic!("{other:?}"),
     }
     assert_eq!(limits, NodeLimits { max_sessions: 64, max_frame_bytes: 65536 });
-    match control::parse_inbound(hello(false).as_bytes()).unwrap() {
+    match control::parse_inbound(hello(false, true).as_bytes()).unwrap() {
         NodeInbound::Hello(hello) => assert!(!pod_e2e::legs::offered(&hello.extra), "a carrier's offers none"),
         other => panic!("{other:?}"),
     }

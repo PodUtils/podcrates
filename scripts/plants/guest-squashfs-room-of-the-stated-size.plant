@@ -1,0 +1,8 @@
+# A read of the squashfs reader that makes room for the size that the inode
+# states, before the blocks read: an image of some KiB gets 64 MiB. The test
+# of the memory of a size that the image does not hold must fail.
+ENTRY=T-4530
+GROUP=guest
+EXPECT='test squashfs::tests::a_size_that_the_image_does_not_hold_allocates_little \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib -- squashfs::tests::a_size_that_the_image_does_not_hold_allocates_little'
+LIMIT=1800

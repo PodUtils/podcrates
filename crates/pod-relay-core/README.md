@@ -205,9 +205,17 @@ is data of `pod-services` (`ajam-relay.toml`, `ajam-ts-relay.toml`,
 `ssh::LIMITS` has no cap of the bytes of a session: `ssh::NO_BYTE_CAP`,
 9007199254740991, for the forward road and for the reverse one
 (`ssh::REVERSE_BYTES`, the member `max_reverse_session_bytes`).
+`ssh::REVERSE_QUEUE` is the member `reverse_queue_bytes`: the bytes that can
+wait at the relay for one receiver of the reverse road. The contract has 1 MiB
+(`ssh::reverse::BACKPRESSURE_BYTES`), and a relay can publish more.
 `ssh::UNPUBLISHED_SESSION_BYTES`, 64 MiB, is what a client counts on at a
 relay that does not publish its cap. `Limits::published` gives the limits as
 a document writes them.
+
+`ssh::path::RENEW` is the renewal of a pair, by the node token or the stop
+token. `ssh::reverse` has the replacement of a node: `REPLACE` (the query
+`replace=1`), `REPLACE_EVERY_MS`, `NODE_AGE_HEADER` and `REPLACED`, the
+Close of the older socket.
 
 `contract::facts::document` makes one JSON document from the constants
 and the facts of each deployment that the caller gives:
@@ -292,6 +300,14 @@ tokio call them; a Worker can call them too.
   is a strike.
 * `slots`: the open connections of a listener, by address and in all; a
   `Slot` gives its place back when it drops. `now_ms` is the caller's.
+* `proof` (feature `proof`): the proof of an Ed25519 key for a request: the
+  bytes that it signs, and the check. The mint for keys and the nets take it.
+* `nets` (feature `nets`, on by default): the nets of a public relay
+  (`docs/relay-nets.md`). `nets::index` reads and writes the signed text,
+  `nets::sshsig` checks its signature, `nets::record` decides a put and has
+  the file of a record, and `nets::table::Nets` holds the records with their
+  limits. `pairs::Net` is the net of a pair: `Pairs::make_in`, `draw_in` and
+  `part`. The vectors are `vectors/net-index.json`.
 * `keys` (feature `keys`): the mint for keys, the proof of a key of a
   challenge, a list of keys and the members of a net. `keys::net` (feature
   `net`): the verdict of a net's document (`pod_identity::net`) on a key:

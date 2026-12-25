@@ -108,6 +108,16 @@ pub async fn daemon(derp: Admission, connections: usize) -> Running {
 /// iroh road admits the endpoints of those keys alone, as `podrelay serve`
 /// builds it.
 pub async fn daemon_with(derp: Admission, connections: usize, mint: Mint) -> Running {
+    daemon_shaped(derp, connections, mint, |_| {}).await
+}
+
+/// [`daemon_with`] whose ssh road is as `shape` changes it.
+pub async fn daemon_shaped(
+    derp: Admission,
+    connections: usize,
+    mint: Mint,
+    shape: impl FnOnce(&mut pod_relay_serve::ssh::Ssh),
+) -> Running {
     let (cert, key) = certificate();
     let pair = pod_tls::server::certified(cert.as_bytes(), key.as_bytes()).unwrap();
     let served = Served::new(None);
@@ -133,6 +143,7 @@ pub async fn daemon_with(derp: Admission, connections: usize, mint: Mint) -> Run
         None => Relay::new(gate),
     });
     ssh.mint = mint;
+    shape(&mut ssh);
     let roads = Roads { derp: Some(derp), iroh, ssh: Some(Arc::new(ssh)), qad_port: Some(7842), ..Roads::default() };
     let memory = Arc::new(AtomicU64::new(0));
     let read = memory.clone();

@@ -5218,6 +5218,7 @@ dependencies = [
  "libc",
  "pod-control",
  "pod-core",
+ "pod-hold",
  "pod-hostprobe",
  "pod-manual",
  "pod-proxy",
@@ -5342,6 +5343,7 @@ name = "pod-relay-core"
 version = "0.97.0"
 dependencies = [
  "base64 0.23.1",
+ "ed25519-dalek",
  "hmac 0.13.0",
  "pod-identity",
  "serde",
@@ -5390,6 +5392,7 @@ dependencies = [
  "ssh-key",
  "tokio",
  "tokio-rustls",
+ "tracing",
  "zeroize",
 ]
 
@@ -5490,6 +5493,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "tokio",
+ "tracing",
  "x25519-dalek",
  "zeroize",
 ]

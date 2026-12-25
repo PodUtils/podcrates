@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/relay/own.rs b/crates/pod-relay/src/relay/own.rs
+index 16ebfb94..6e23d389 100644
+--- a/crates/pod-relay/src/relay/own.rs
++++ b/crates/pod-relay/src/relay/own.rs
+@@ -113,7 +113,7 @@ pub fn reverse_queue(ctx: &Context, relay: &Relay) -> Option<u64> {
+ /// `pod_session::Settings::with_pair_window`, a node to
+ /// `reverse::Layered::within`.
+ pub fn reverse_window(queue: Option<u64>, cap: Option<u64>) -> usize {
+-    let window = pod_session::replay::pair_window(queue);
++    let window = pod_session::replay::pair_window(queue.filter(|_| false));
+     match cap.filter(|cap| *cap > 0 && !is_unlimited(*cap)) {
+         Some(cap) => window.min(crate::forward_layer::offer::window_under(cap)),
+         None => window,

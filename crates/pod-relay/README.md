@@ -52,6 +52,7 @@ and prints nothing.
 | `rank`, `rank_list`, `rank_auto`, `rates` | the rank of the hosts, the order of the default list, the rank in a session's background (`Races`; `Figures` keeps the lazy open `open_p50_ms` and the medians `client_leg_ms` and `target_leg_ms` of the rounds (`Round`: the connect and TLS and the first byte of a session to the target, the upgrade of a lazy one), `Basis` and `Entry::basis` name the figure of the order; `rank_auto::{legs_due, with_round}` give a round to each host that opened, `TARGET_PROBES` for each run, T-3695; `Rank` keeps an `Entry` for each target, `HOLDS` and `MOST_TARGETS` bound them, `Rank::for_target` gives the own entry or the last one with `Order::Other`, T-3696); the delivered rate of each host (`stream::of_measured`, `rates::order`), an order in shadow (T-814) |
 | `h2_road`, `quic_road`, `http_road`, `cleartext`, `forward_layer` | the roads to a relay; `http_road`: `Form` (`Split`, `Serial`, `One`; `name`, `parse`), `Forms`, `client::{open, open_layer, Road (dial, dial_alpn, with_forms, in_run), Opened}`, `OPEN_LAYER`, `ONE_LAYER`, `layer_route`; `forward_layer`: `Dialer` (`link`, `link_or_road`, `over_road`, `with_road_form`, `by_road`), `Link` (`Ws`, `Road`), `carry`, `carry_or_road`, `Missed::Road`; `way_refusal::upgrade_refused`, `conn::{Dial, DialAlpn, Dialed, ALPN_OFFER, H2}`, `one::{Learned, MARK_WAIT}` (`Context::http_road_learned`) |
 | `health`, `addresses`, `keyed` | `/health` of a host; the addresses that carried a session; a request that the relay asks this client's key to sign |
+| `pair::nets` (feature `pair`) | the nets of a public relay (`docs/relay-nets.md`): `put` gives a list that its owner signed, and `Member` has `get` (`Got::Same`, `Newer`, `Older` or `Gone`, each list checked by the owner's key), `pair` for the node of the member, and `leg` to the node of another one by its key. `NetError::retry` says whether the same request can work later. `offered` reads `/relays.json`. |
 | `pair` (feature `pair`) | `PairContext`, `create`, `status`, `stop`, `revoke`, `halt`, `rotate`, the stores of a pair and of an operator's part, `newest` (the stored pair with the most time left, or the next one), `Pair::for_node` (a node's part of the name and the node token that its user gives, call C130); `Pair::once` and `OperatorPart::once` (the relay said that the connect token takes one upgrade; the stores and the operator's file keep the mark, and a `403` of such a token names a spent token); `Pair::layered`, `OperatorPart::layered`, `OperatorPart::token_text`, `read_token_text` and `LAYER_MARK` ("The sign of the resumable layer") |
 | `reverse` (feature `pair`) | `run` (the node), `NodeConfig`, `NodeState`, `Handler`, `TcpHandler`, `UdpHandler`, `local::{Target, LocalHandler}`, `channel` and `ChannelHandler` (each session to a service of the process, T-150), `Layered` (`beside`: the same far end for a node socket at one relay more), `several::{Several, Config, Place, Session, Legs}` (an operator's sessions over the node's pairs at several relays; `Several::replace`, a new pair for the sessions that run), `E2e`, `routes::Routes`, `operator` (`OperatorLimits::eof_idle`, `EOF_IDLE`; a drop of the future of `exchange`, as an abort of its task, closes the socket and the local stream at once), `serve`, `Settings` (`half_close`, `drain`, `lost_hold`), `HALF_CLOSE_IDLE`, `DRAIN`, `FIRST_CONFLICT`, `LOST_HOLD`, `held_line`, `wire::{Wire, Door, Carrier}`, the codecs; `closes::pending` (the relay's Close behind a failed ping, read for `closes::LOOK_WAIT`, 1 s, and `closes::LOOK_BYTES`, 4 MiB of payload, at most) |
 | `cover` (feature `cover`) | `request_and_verify`: `POST /v1/delegate` on an authenticated TLS connection to a covered relay, and the credential of its answer checked by `pod_cover::delegate`; `exporter`, the TLS exporter that the credential binds; `connect`, the session of a covered relay: the credential of the caller's subject key, then the upgrade on the same connection with the credential in `X-Cover-Credential`, and `CoverError` |
@@ -162,6 +163,39 @@ a relay that answers `409` for the node's own socket for longer than
 drop the socket, and an operator's connection reaches it and stops. A new
 pair or another relay of the pool serves; podssh's wait of `rejoin` is
 `lost_hold: Settings::default().rejoin`.
+
+### The older socket of a node, and the renewal of its pair
+
+A relay takes one node socket for a name. A node whose link was lost with no
+Close joins again with `/v1/node/NAME?replace=1`: the relay closes the older
+socket `1001 node replaced` and takes the new one at once, and the operators
+get `1011 node disconnected`. A relay that does not know the ask answers
+`409`, and the node waits as before. A `429` is waited for (`Retry-After`,
+`ConnectError::retry_after`).
+
+The node pings its relay each `Settings::ping_every` and takes a link with no
+frame for `Settings::pings_allowed` intervals for a dead one, also before the
+first Pong. At a relay that never answered a ping, each such link makes the
+next wait 4 times longer, and the node says so in one line.
+
+A node that was replaced says so in one line, asks for no replacement again
+and waits for the name as after a `409`: `Settings::first_conflict`, then
+`Exit::NameInUse`. So two programs with one pair end with one of them.
+
+A node that runs renews its pair by itself (`POST /v1/renew/NAME`) at half of
+the life of the pair, up to a tenth of the wait sooner, with the stop token,
+or with the node token where the pair has no stop token. After a failure it
+tries again after 1 min, then less and less often, at least once in 90 min. It
+says one line at the first failure, and one line with the end of the pair at a
+relay that renews no pair (`404`, `405`) or refuses (`403`). `NodeConfig::pair`
+has the new end when the node ends. An operator hears nothing and needs
+nothing.
+
+| Setting of `reverse::Settings` | Default | What |
+| --- | --- | --- |
+| `replace` | `false` | an older socket of the name is this node's own, also at the start: for a service that holds the lock of its pair file |
+| `renew` | `true` | the node renews its pair |
+| `pair_file` | `None` | the file of `pair::read_file`, which gets each new end; the file of `NodeConfig::label` gets it too |
 
 ### The HTTP road
 
@@ -361,6 +395,46 @@ the far end sends its window at most. The old link then carries seven
 eighths of the cap and the records in flight at most (T-958).
 `tests/layer_cap.rs` moves a session at the rate of a loopback, with a
 handshake of 30 ms for each new link, and no link meets the cap.
+
+## The window of the reverse road
+
+A relay ends a session past the bytes that it holds for a slow receiver. It
+publishes them as `limits.reverse_queue_bytes`, and `relay::reverse_queue`
+gives them from the kept offer or the cached pool. Nothing here reads the
+document for this alone: a program that wants the larger window calls
+`forward_layer::offer::ask` and `forward_layer::kept::keep_now` one time a day.
+
+`relay::reverse_window(queue, cap)` gives the window of a link: three quarters
+of the queue, 6 MiB at most, and an eighth of a known cap of the bytes at most.
+With nothing published it is 768 KiB. Each end keeps the window of what it
+sends:
+
+| End | Where the window comes from |
+| --- | --- |
+| The operator | `Place::queue_bytes`, else `relay::reverse_queue`. A session over relays that hold different amounts takes the smallest one, and a relay that published nothing counts as 1 MiB |
+| The node | `reverse::run` gives `Handler::window` at each socket, or `Layered::within`. Each relay has its own handler, so each one has its own window |
+
+* The window is the most. Over 768 KiB, the bytes in flight follow the path
+  under it (`pod-session`, "The window follows the path"). `Settings::paced`
+  turns that off.
+* A session that moves to a new link over the same relay keeps the pace of the
+  old one. `Several` moves for bytes only where a relay has a cap, or where
+  nobody knows it: `Place::byte_cap`, else the kept offer or the cached pool
+  (`relay::reverse_cap`).
+* The two ends do not have to agree. An operator of before sends 768 KiB to a
+  node that sends 6 MiB, and the other way round. A node holds 8 MiB for a
+  target that reads slowly, so it takes the largest window of an operator.
+* A window of the caller's own (`Settings::window` that is not the road's)
+  stays.
+* The relay ends a session of a slow operator with `1011 relay backpressure`.
+  The node then opens each new link with 768 KiB for 60 s
+  (`reverse::layered::CROWDED`), which each relay holds.
+* The node is one receiver: all operators together share its queue. `podrelay`
+  waits for room there. The default relay closes the node past 1 MiB. A
+  program that sends on N sessions at once to one node there calls
+  `Several::sharing(N)`: each session gets a part of N of the window. Two
+  programs that do not know of each other need a change of the layer or of
+  the relay (T-4526).
 
 ## A session over several relays
 

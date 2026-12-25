@@ -366,7 +366,9 @@ Links are not followed; xattrs are not read.
 The reader trusts nothing in the image: each offset and each size is
 checked against `bytes_used`, a name of a listing is one part of a path,
 and a ceiling holds before each allocation (a file 64 MiB, a listing 16
-MiB, a link 4 KiB, the cache of metadata 8 MiB, a set 256 MiB). Each
+MiB, a link 4 KiB, the cache of metadata 8 MiB, a set 256 MiB). The memory
+of a file and of a listing grows with the blocks that read, at most to
+double, so a size that the image does not hold allocates little. Each
 failure is a `pod_core::Failure` with a cause `squashfs::Fault` or
 `modloop::Fault` (its text starts with `modules: `): `NotFound` for a path, a release or a name that is not
 there, `Unsupported` for a version or a compressor, `Policy` for a

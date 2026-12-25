@@ -1,0 +1,6 @@
+# podportal does not look at a client while its target takes no bytes: the
+# test of a stopped client must fail.
+ENTRY=T-4534
+GROUP=relay
+EXPECT='test quiet::tests::a_stopped_client_of_a_target_that_stands_still_is_dead \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- quiet::tests::a_stopped_client_of_a_target_that_stands_still_is_dead'

@@ -23,7 +23,9 @@
 
 mod admit;
 mod handover;
+mod lend;
 mod resumed;
+mod roads;
 mod sweep;
 
 pub use admit::{Admitted, UNADMITTED_WAIT, admitted_at_once};
@@ -61,7 +63,7 @@ enum Slot<A> {
     /// buffer. `number` is the link's resume, 0 for the first link.
     Live { watch: Arc<Watch>, done: Arc<Notify>, state: Arc<Mutex<Link>>, admitted: Admitted, number: u64 },
     /// No link: the target and the state wait until `until`.
-    Idle { app: A, carry: Carry, until: Instant, admitted: Admitted },
+    Idle { app: A, carry: Box<Carry>, until: Instant, admitted: Admitted },
     /// The session ended at this side and its client had each byte, but its
     /// answer to the `CLOSE` was lost with the link: no target and no
     /// buffer, only the id, whose secret the handshake of a resume proves,
@@ -116,6 +118,7 @@ pub struct Keeper<A> {
     told: Mutex<Told>,
     /// Where the budget's lines go.
     tell: Tell,
+    roads: roads::Roads,
 }
 
 impl<A> Keeper<A>
@@ -131,6 +134,7 @@ where
             deadline,
             told: Mutex::new(Told::default()),
             tell: Tell::default(),
+            roads: roads::Roads::default(),
         }
     }
 
@@ -194,6 +198,7 @@ where
             return false;
         }
         admitted.store(true, Ordering::SeqCst);
+        lend::lend(&slots, each, budget);
         true
     }
 
@@ -228,6 +233,7 @@ where
     where
         L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
+        let budget = accepted.budget();
         let (link, decoder, established, settings) = accepted.into_parts();
         let carry = Carry::new(settings.link(&established));
         lock(&self.sessions).attach(&established.id, carry.state.clone());
@@ -240,6 +246,7 @@ where
             number: 0,
         };
         lock(&self.slots).insert(established.id, live);
+        self.lend(settings.replay_capacity, budget);
         self.carry(established.id, app, link, decoder, carry, &watch, &done, admitted).await
     }
 
@@ -251,7 +258,7 @@ where
     where
         L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
-        let (number, by) = (accepted.resume(), accepted.link_name().to_string());
+        let (number, by, budget) = (accepted.resume(), accepted.link_name().to_string(), accepted.budget());
         let (mut link, decoder, established, settings) = accepted.into_parts();
         let id = established.id;
         // Only raised: an older resume whose task starts late gives way.
@@ -294,6 +301,10 @@ where
         let room = (lock(&carry.state).room(), settings.window);
         let taken = Taken { number, by, client, accepted, received, held, again: again_bytes, stopped, room };
         resumed::took(&self.tell, &id, &taken);
+        // The window of this link's road, which can be larger than the last
+        // one's.
+        lock(&carry.state).want(settings.wanted());
+        self.lend(settings.replay_capacity, budget);
         // The pump sends the bytes that the client lacks while it reads the
         // client's.
         carry.send_again(again);
@@ -328,7 +339,7 @@ where
                     Some(Slot::Idle { app, carry, admitted, .. }) => {
                         let (watch, done, state) = (watch.clone(), done.clone(), carry.state.clone());
                         slots.insert(*id, Slot::Live { watch, done, state, admitted: admitted.clone(), number });
-                        return Ok((app, carry, admitted, stopped));
+                        return Ok((app, *carry, admitted, stopped));
                     }
                     Some(Slot::Live { watch, done, state, admitted, number: older }) => {
                         watch.stop.notify_one();
@@ -428,7 +439,7 @@ where
     /// The session waits for a resume.
     fn idle(&self, id: SessionId, app: A, carry: Carry, admitted: Admitted) {
         let until = Instant::now() + self.wait(&admitted);
-        lock(&self.slots).insert(id, Slot::Idle { app, carry, until, admitted });
+        lock(&self.slots).insert(id, Slot::Idle { app, carry: Box::new(carry), until, admitted });
     }
 
     /// The session ended, and only its id waits, as long as a lost session

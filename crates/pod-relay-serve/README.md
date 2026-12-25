@@ -205,8 +205,31 @@ hears `open`, and its `ready` comes before any byte. A CA's validation of
 a published name (`acme-tls/1`) goes to the node too. Each other
 connection goes on as before: another name, an address, a hello cut
 short, and the cleartext road. A pair that ended, or no node, closes the
-connection, and a line says why. The flag `--publish` waits for a file of
-the pairs (T-3370): a pair of `podrelay` lives in memory alone.
+connection, and a line says why. The flag `--publish` is not there
+(T-3370); `--state` has the file of the pairs that it needs.
+
+## The state and the nets
+
+`podrelay serve --state DIR` keeps the pairs of the reverse road in a
+directory of mode 0700 (`ssh::state::State`), so that a restart ends no pair:
+a node joins again with its old one. Each file has the mode 0600, and each
+write is whole and durable (`pod_core::files::replace`). A lock keeps a second
+`podrelay` off the directory. A `pairs.json` that is damaged and each file
+that the host does not let `podrelay` read (its mode, its user) stop the start
+(78), with the repair. A damaged file of one net is set aside as `FILE.bad` with a warning:
+each other net goes on, and that net takes no index from before the file was
+written. With no `--state` the pairs are in memory.
+
+`--nets WHOM` serves the nets of owners that the relay does not know before
+(`docs/relay-nets.md`, `ssh::nets`): the signed list of each owner, read by its
+members, whose nodes pair in the net and reach each other by legs that the
+relay draws by key. WHOM is `anyone`, or `keys:FILE` with the keys of the
+owners, read again for each list and each hour. A proof of a member names this
+relay by a name of `--name`, so give each one (`Ssh::names`); the mint for keys
+checks the same names. It is off by default, as it lets strangers use the relay. It needs
+`--state`, turns the default cover off and is refused with `--cover`.
+`--nets-lists N` (256) bounds the lists. `/relays.json` has the offer in
+`nets`, and `/health` counts the lists, the floors and the pairs.
 
 ## The signed list
 
@@ -223,6 +246,7 @@ takes the deployments of the list after its default list.
 | Flag of `podrelay serve` | What | Default | Member of `limits` of `/relays.json` |
 | --- | --- | --- | --- |
 | `--max-session-mib MIB` | the payload of a session, both ways together, 1 to 4096, or `unlimited` | no cap | `max_session_bytes`, and `max_reverse_session_bytes` for the reverse road |
+| `--reverse-queue-mib MIB` | the bytes that wait for one slow operator of the reverse road, 1 to 64 | 8 | `reverse_queue_bytes` |
 | `--session-hours HOURS` | the age of a forward session, 1 to 168 | 12 | `max_session_ms` |
 | `--idle SECONDS` | the time of a forward connection with no payload, 1 to 86400 | 180 | `idle_timeout_ms` |
 | `--connect SECONDS` | the dial of a target, 1 to 120 | 10 | `connect_timeout_ms` |
@@ -238,6 +262,39 @@ takes the deployments of the list after its default list.
 * `Ssh::limits` holds the limits of the forward road, and
   `reverse::Pairs::with_session_bytes` the cap of the reverse road.
 * `docs/relay-limits.md` gives each limit, and what a client does at it.
+
+### The queues of the reverse road
+
+The road reads a node's socket at once, as it carries each session of the node.
+So the bytes that an operator does not read wait in the daemon
+(`reverse::queues`). Three bounds hold them, with the default ceiling of 640
+MiB:
+
+| Bound | Value | At the bound |
+| --- | --- | --- |
+| One operator | 8 MiB (`--reverse-queue-mib`), or what the sum leaves free under 320 MiB, and 1 MiB at least | its session ends: `1011 relay backpressure` |
+| All operators, first mark | 320 MiB, half of `--memory-ceiling` | the bound of one operator falls to 1 MiB, so the slowest readers end first |
+| All operators, second mark | 480 MiB, three quarters of `--memory-ceiling` | a frame that would wait behind another one ends its session; an empty queue still takes one frame |
+
+| Operators that read nothing, each with a window of 6 MiB | Bytes that wait at most |
+| --- | --- |
+| 1 | 6 MiB |
+| 16 | 96 MiB |
+| 64 | about 330 MiB: past 52 full queues, a session ends when it holds more than the rest under 320 MiB, and 1 MiB stays for each other one |
+
+A slow reader holds its own bytes alone, and never those of a node's other
+session: each operator has a queue, and the writer to a node takes a turn for
+each session. What the operators send to a node waits in 1 MiB for each node,
+and the road stops to read an operator whose turn has not come.
+`Pairs::with_queues` sets the queues of an embedder.
+
+`tests/reverse_rate.rs` measures one stream and four, each way, with 75 ms from
+end to end, at the window of 768 KiB and at the published one. It takes about a
+minute, needs no root and connects to the loopback alone:
+
+```sh
+cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- --ignored --nocapture the_rate_of_one_stream_and_of_four
+```
 
 ## `/health`
 
@@ -365,6 +422,7 @@ failed and each required row passed, else 1.
 | `wrong token refused` | ssh, iroh | a token with a MAC of zeros gets `403` or `401` |
 | `wrong scope refused` | ssh, iroh | the token of a host of the other relay is refused |
 | `token opens a session` | ssh, iroh | the token of host A on host B, for each pair of one relay: `426` before the upgrade, a whole session with `--target`, an iroh login |
+| `node token renews a pair` | ssh | a new pair: its node token renews it, its connect token gets `403`; the run stops the pair (optional: a relay with no pairs, or with no renewal, is not seen) |
 | `DERP exchange` | ts | two new keys log in and a link carries bytes (`pod-derp`) |
 | `iroh exchange` | iroh | two endpoints exchange a datagram (iroh-relay's client) |
 | `STUN` | ts | a Binding success with a mapped address (a Worker: not seen) |
@@ -425,10 +483,16 @@ object.
   `relay_serve_reverse_cap.rs`, `relay_serve_halt.rs`,
   `relay_serve_lost.rs`, `relay_serve_spares.rs`): `pod-relay`'s own node
   and operator, and raw sockets, against the reverse road
-  (`tests/reverse_harness/`): two sessions whole, the bound of 1 MiB of a
-  slow operator, the renewal, a planned stop's `1012`, a node's `close`
+  (`tests/reverse_harness/`): two sessions whole, the bound of the queue of a
+  slow operator, the renewal by each token and by the node itself, a
+  planned stop's `1012`, a node's `close`
   that comes back to it, the byte cap in the node's line, a session of
   80 MiB at a road with no cap, the halt, a node whose TCP reset, the spares.
+* `tests/ssh_reverse_replace.rs`: `?replace=1`: the older node hears `1001
+  node replaced` and its operators `1011 node disconnected`; the `409` with
+  its age and the `429` of a second replacement within 5 s; a stream of the
+  layer that goes on whole when its node takes the place of its own dead
+  socket; two nodes that both may replace, for a minute of a paused clock.
 * `tests/ssh_keys.rs` (podssh's
   `a_key_past_its_share_hears_its_own_words_and_each_other_key_still_pairs`
   of `relay_serve_reverse.rs`): a road that mints for the keys of a list:
@@ -521,6 +585,9 @@ object.
   and keeps its sockets: the dropped leg, a spare past a relay whose way to
   the node is dead, two streams of one operator, and the backoff of legs
   that end soon.
+* `tests/nets.rs`, `tests/nets_state.rs` and `tests/nets_client.rs`: the nets
+  of a public relay request by request, their state across a restart, and
+  `pod-relay`'s client over TLS.
 * `tests/relay_limits.rs`: `docs/relay-limits.md` against the constants.
 * `tests/ssh_mailbox.rs` (podssh's `pair_code.rs` at the role's mailbox):
   two ends of a code agree, a wrong code, a second use, a third end, an

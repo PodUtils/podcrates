@@ -18,6 +18,10 @@
 //! * [`mailbox`]: the nameplates and the mailboxes of the pairing by a code.
 //! * `keys` (feature `keys`): the mint for keys: a key's proof of a
 //!   challenge, whom a list or a net lets mint, the challenges answered.
+//! * `proof` (feature `proof`): the proof of an Ed25519 key for a request,
+//!   which the mint for keys and the nets take.
+//! * `nets` (feature `nets`): the nets that a public relay keeps: the signed
+//!   index, the put, and the table with its limits.
 //! * [`once`]: the tokens of one session of the cleartext road and the
 //!   challenges of a key.
 //! * [`usage`]: what each key carried, and its budget for a day.
@@ -52,10 +56,14 @@ pub mod ipv6;
 pub mod keys;
 pub mod layer;
 pub mod mailbox;
+#[cfg(feature = "nets")]
+pub mod nets;
 pub mod once;
 pub mod pairs;
 pub mod policy;
 pub mod probe;
+#[cfg(feature = "proof")]
+pub mod proof;
 pub mod proxy_header;
 pub mod published;
 pub mod ranges;

@@ -10,6 +10,7 @@ use super::offset::{Inbound, OffsetError, Outbound};
 use super::record::{MAX_DATA, Record, RefuseCode};
 use super::replay::{Full, NotKept, Replay};
 
+mod buffer;
 // The records in flight, whose heads the window counts.
 mod flight;
 use flight::Flight;

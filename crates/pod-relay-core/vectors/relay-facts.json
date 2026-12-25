@@ -279,6 +279,11 @@
               "code": 1000,
               "reason": "session ended",
               "side": "either"
+            },
+            {
+              "code": 1001,
+              "reason": "node replaced",
+              "side": "node"
             }
           ]
         },
@@ -299,7 +304,8 @@
           "max_frame_bytes": 262144,
           "max_reverse_session_bytes": 9007199254740991,
           "max_session_bytes": 9007199254740991,
-          "max_session_ms": 43200000
+          "max_session_ms": 43200000,
+          "reverse_queue_bytes": 1048576
         },
         "paths": {
           "connect": "/connect/{host}/{port}",
@@ -312,6 +318,7 @@
           "operator": "/v1/connect/{name}",
           "pair": "/v1/pair",
           "relays": "/relays.json",
+          "renew": "/v1/renew/{name}",
           "status": "/v1/status/{name}",
           "stop": "/v1/stop/{name}",
           "trace": "/trace"
@@ -322,11 +329,14 @@
           "close_reason_max_bytes": 123,
           "close_reason_max_chars": 100,
           "control_frame_max_bytes": 4096,
+          "node_age_header": "X-Relay-Node-Age",
           "node_frame_max_bytes": 65568,
           "node_payload_max_bytes": 65536,
           "open_timeout_s": 15,
           "operator_payload_max_bytes": 65536,
           "pair_life_ms": 259200000,
+          "replace_every_ms": 5000,
+          "replace_query": "replace=1",
           "session_bytes_max": 9007199254740991,
           "session_id_len": 32
         },

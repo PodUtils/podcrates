@@ -23,6 +23,9 @@ use crate::way::Way;
 // The failure of a request of pod-proxy's client, as a ConnectError.
 mod get;
 pub use get::request_error;
+// The checks of a path.
+mod path;
+pub use path::{check_path, relay_knobs_only};
 // The WebSocket upgrade over a stream of the caller.
 mod refusal;
 pub use refusal::{ANSWER, ANSWER_HEADER, is_policy_refusal, markup, plain_words, relay_words};
@@ -92,44 +95,6 @@ impl WsClientConfig {
     pub fn validate(&self) -> Result<(), String> {
         check_path(&self.endpoint.path, &self.server_name)
     }
-}
-
-/// The checks of [`WsClientConfig::validate`] on a path of the relay and the
-/// name that its certificate must carry.
-pub fn check_path(path: &str, server_name: &str) -> Result<(), String> {
-    if let Some((_, query)) = path.split_once('?')
-        && !relay_knobs_only(query)
-    {
-        return Err("the WebSocket path carries a query string other than the relay's connect \
-             knobs; the token belongs in the X-Relay-Token header, and a query string \
-             ends up in proxy access logs"
-            .to_string());
-    }
-    if !path.starts_with('/') {
-        return Err(format!("the WebSocket path must begin with '/': {path:?}"));
-    }
-    if path.contains(['\r', '\n', ' ']) {
-        return Err("the WebSocket path contains whitespace".into());
-    }
-    if server_name.is_empty() {
-        return Err("a server name is required: hostname verification has no bypass".into());
-    }
-    Ok(())
-}
-
-/// Whether `query` holds only the relay's documented connect knobs
-/// (`family=4|6`, `dial=lazy`, `path=vpc|direct`, `precheck=<ms>`,
-/// `end=frame`, `taken=frame`), none of which can carry a secret.
-pub fn relay_knobs_only(query: &str) -> bool {
-    !query.is_empty()
-        && query.split('&').all(|pair| match pair.split_once('=') {
-            Some(("family", v)) => v == "4" || v == "6",
-            Some(("dial", v)) => v == "lazy",
-            Some(("path", v)) => v == "vpc" || v == "direct",
-            Some(("end" | "taken", v)) => v == "frame",
-            Some(("precheck", v)) => !v.is_empty() && v.len() <= 7 && v.bytes().all(|b| b.is_ascii_digit()),
-            _ => false,
-        })
 }
 
 /// Why [`connect`] failed.
@@ -289,8 +254,23 @@ pub async fn https_post_json(
     trust: &Trust,
     timeout: Duration,
 ) -> Result<http::Response, ConnectError> {
+    https_post_json_up_to(way, host, port, path, body, 64 * 1024, trust, timeout).await
+}
+
+/// [`https_post_json`] whose answer has a body of `max_body` bytes at most.
+#[allow(clippy::too_many_arguments)]
+pub async fn https_post_json_up_to(
+    way: &Way,
+    host: &str,
+    port: u16,
+    path: &str,
+    body: &[u8],
+    max_body: usize,
+    trust: &Trust,
+    timeout: Duration,
+) -> Result<http::Response, ConnectError> {
     let headers = [("Content-Type", "application/json"), ("Accept", "application/json")];
-    https_request(way, "POST", host, port, path, &headers, body, 64 * 1024, trust, timeout).await
+    https_request(way, "POST", host, port, path, &headers, body, max_body, trust, timeout).await
 }
 
 /// A request over HTTPS with a relay token in its `X-Relay-Token` header, as

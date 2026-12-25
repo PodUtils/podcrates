@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/pump/paced.rs b/crates/pod-session/src/pump/paced.rs
+index 1acb4f51..35912f9a 100644
+--- a/crates/pod-session/src/pump/paced.rs
++++ b/crates/pod-session/src/pump/paced.rs
+@@ -33,7 +33,7 @@ impl Watch {
+     /// path takes less.
+     pub fn window_now(&self) -> Option<usize> {
+         match &self.pace {
+-            Some(paced) => Some(lock(paced).pace.window()),
++            Some(_) => self.window,
+             None => self.window,
+         }
+     }

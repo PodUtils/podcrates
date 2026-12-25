@@ -50,6 +50,10 @@ pub struct Offer {
     /// (`limits.max_reverse_session_bytes`), for
     /// [`crate::relay::reverse_move_bytes`]; `None`: the host gave none.
     pub max_reverse_session_bytes: Option<u64>,
+    /// The bytes that can wait at the host for one receiver of the reverse
+    /// road (`limits.reverse_queue_bytes`), for
+    /// [`crate::relay::reverse_window`]; `None`: the host gave none.
+    pub reverse_queue_bytes: Option<u64>,
     /// Whether the document is of podssh's relay role: it has the member
     /// `forward`, which a relay of the contract does not have.
     pub role: bool,
@@ -159,14 +163,19 @@ pub fn of(body: &[u8], asked: &Relay) -> Offer {
     let quic = forward.and_then(|forward| forward.get("quic")).and_then(serde_json::Value::as_u64);
     let quic = quic.and_then(|port| u16::try_from(port).ok()).filter(|port| *port != 0);
     let liveness = crate::liveness::pace(forward.and_then(|forward| forward.get(crate::liveness::MEMBER)));
-    let crate::pool::Limits { max_session_bytes, max_reverse_session_bytes, .. } = crate::pool::parse_limits(body);
+    let limits = crate::pool::parse_limits(body);
     let role = forward.is_some_and(serde_json::Value::is_object);
     let split = doc.get("split") == Some(&serde_json::Value::Bool(true))
         || doc
             .get("transports")
             .and_then(serde_json::Value::as_array)
             .is_some_and(|list| list.iter().any(|v| v.as_str() == Some("split")));
-    let caps = Offer { max_session_bytes, max_reverse_session_bytes, ..Offer::default() };
+    let caps = Offer {
+        max_session_bytes: limits.max_session_bytes,
+        max_reverse_session_bytes: limits.max_reverse_session_bytes,
+        reverse_queue_bytes: limits.reverse_queue_bytes,
+        ..Offer::default()
+    };
     let mut offer = Offer { layer, quic, liveness, role, split, ..caps };
     match forward.and_then(|forward| forward.get("host")) {
         None | Some(serde_json::Value::Null) => {}

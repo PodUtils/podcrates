@@ -1,0 +1,6 @@
+# The TLS configuration of the edge offers TLS 1.2 beside TLS 1.3, which
+# cloudflared 2026.12.2 does not: the test of the first hello must fail.
+ENTRY=T-4531
+GROUP=cloudflare
+EXPECT='test cloudflare::tests::the_edge_gets_an_offer_of_tls_1_3_alone \.\.\. FAILED'
+RUN='cargo test -p pod-cloudflare --all-features --lib -- cloudflare::tests::the_edge_gets_an_offer_of_tls_1_3_alone --exact'

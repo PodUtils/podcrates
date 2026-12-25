@@ -13,7 +13,7 @@
 use std::time::Duration;
 
 use pod_proxy::http::Response;
-use pod_ws::client::https_post_json;
+use pod_ws::client::{https_post_json, https_post_json_up_to};
 use pod_ws::{ConnectError, Trust};
 use serde_json::Value;
 
@@ -38,9 +38,12 @@ pub fn challenge_of(response: &Response) -> Option<String> {
         return None;
     }
     let body: Value = serde_json::from_slice(&response.body).ok()?;
-    let challenge = body.get("challenge")?.as_str()?;
-    // Shown in no message, and sent back as it came: a bound on its size
-    // and its characters is all that it needs.
+    usable(body.get("challenge")?.as_str()?)
+}
+
+/// A challenge that can be sent back: it is shown in no message, so a bound
+/// on its size and its characters is all that it needs.
+pub(crate) fn usable(challenge: &str) -> Option<String> {
     (challenge.len() <= 512 && challenge.bytes().all(|b| b.is_ascii_graphic())).then(|| challenge.to_string())
 }
 
@@ -100,6 +103,37 @@ pub async fn post_by(
     };
     let body = proof(identity, &host_header(host, port), path, &challenge);
     https_post_json(&ctx.way, host, port, &target, &body, trust, timeout).await
+}
+
+/// `POST path` that proves `identity` and sends the fields of `extra` beside
+/// the proof. `next`, the challenge that the relay gave with its last answer,
+/// saves the round trip of the `401`: with none, or one that ended, the relay
+/// gives a new one, which is signed once. The answer has `most` bytes at most.
+#[allow(clippy::too_many_arguments)]
+pub async fn post_proven(
+    ctx: &Context,
+    identity: &pod_identity::Identity,
+    host: &str,
+    port: u16,
+    path: &str,
+    extra: &Value,
+    next: Option<String>,
+    most: usize,
+    trust: &Trust,
+    timeout: Duration,
+) -> Result<Response, ConnectError> {
+    let signed = |challenge: &str| {
+        let mut body: Value =
+            serde_json::from_slice(&proof(identity, &host_header(host, port), path, challenge)).unwrap_or_default();
+        if let (Some(body), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
+            body.extend(extra.clone());
+        }
+        body.to_string().into_bytes()
+    };
+    let body = next.map_or_else(|| b"{}".to_vec(), |challenge| signed(&challenge));
+    let first = https_post_json_up_to(&ctx.way, host, port, path, &body, most, trust, timeout).await?;
+    let Some(challenge) = challenge_of(&first) else { return Ok(first) };
+    https_post_json_up_to(&ctx.way, host, port, path, &signed(&challenge), most, trust, timeout).await
 }
 
 #[cfg(test)]

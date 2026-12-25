@@ -89,6 +89,9 @@ pub struct Accepted<L> {
     /// The caller's name of the link, for the line of a resume: empty, or
     /// as `relay session ID`.
     by: String,
+    /// The budget of the far end's sessions, whose rest is lent to their
+    /// replay buffers; 0 lends nothing.
+    budget: usize,
 }
 
 /// Greet the client on `link`, and accept the session that it opens or
@@ -137,7 +140,7 @@ where
         Ok(result) => result?,
         Err(_) => return Err(FarError::Timeout),
     };
-    Ok(Accepted { link, decoder, established, settings, resume, by: String::new() })
+    Ok(Accepted { link, decoder, established, settings, resume, by: String::new(), budget: 0 })
 }
 
 async fn shake<L>(
@@ -278,7 +281,7 @@ pub async fn serve_admitted_by<L, A, O, F>(
     F: Future<Output = Result<A, String>>,
 {
     let accepted = match accept(link, role, settings, &keeper.sessions, &mut OsEntropy).await {
-        Ok(accepted) => accepted.by(by),
+        Ok(accepted) => Accepted { by, budget, ..accepted },
         // A link that never completed its handshake: nothing to keep.
         Err(_) => return,
     };
@@ -349,6 +352,11 @@ where
     pub fn by(mut self, by: impl Into<String>) -> Accepted<L> {
         self.by = by.into();
         self
+    }
+
+    /// The budget whose rest is lent ([`serve_admitted_by`]).
+    pub(crate) fn budget(&self) -> usize {
+        self.budget
     }
 
     /// The caller's name of the link: empty when it gave none.

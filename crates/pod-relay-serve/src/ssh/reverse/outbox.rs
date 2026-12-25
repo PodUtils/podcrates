@@ -1,9 +1,10 @@
 //! One reverse socket's writer: the only task that writes to the
 //! socket, so that frames keep their order and a `ready` goes before the
-//! session's first byte. What waits for it is counted against the contract's
-//! bound for a slow receiver, 1 MiB (its row `1011 relay backpressure`): a
-//! sender to an operator gets a refusal past it, a sender to a node waits for
-//! room (`super::node`, `super::operator`). Text goes first; binary frames
+//! session's first byte. What waits for it is counted against a bound for a
+//! slow receiver (the contract's row `1011 relay backpressure`): a sender to
+//! an operator gets a refusal past the bound of the operators' queues
+//! (`super::queues`), a sender to a node waits for room in 1 MiB
+//! (`super::node`, `super::operator`). Text goes first; binary frames
 //! wait in a line for each session, a turn each, so that one session's
 //! backlog to a node delays no other session's bytes
 //! (`pod_relay::reverse::fair`), and a session's `close` goes after its
@@ -22,8 +23,12 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::JoinHandle;
 
-/// The contract's bound for a slow receiver: past it, `1011 relay
-/// backpressure`, and the frame that would pass it is dropped.
+use super::queues::{Queues, Room};
+
+/// The contract's bound for a slow receiver. It is the queue of a node, whose
+/// senders wait for room, and the least queue of an operator: past an
+/// operator's, `1011 relay backpressure`, and the frame that would pass it is
+/// dropped.
 pub const BOUND: usize = 1 << 20;
 
 /// A queued write ahead of the sessions' lines: a text frame, or the Close,
@@ -36,7 +41,8 @@ enum Item {
 /// A piece of a session's line: a binary frame, which holds its room until
 /// it is written, or the text that ends the session after its bytes.
 enum Piece {
-    Binary(Vec<u8>),
+    /// The frame, and its room in the queues of all operators, to an operator.
+    Binary(Vec<u8>, Option<Room>),
     Text(String),
 }
 
@@ -133,6 +139,8 @@ impl Writers {
 pub struct Outbox {
     tx: mpsc::UnboundedSender<Item>,
     lines: Fair<Line, Piece>,
+    /// The queues of all operators, for an operator's socket.
+    queues: Option<Arc<Queues>>,
     abort: Arc<Abort>,
     done: watch::Receiver<bool>,
     /// A write failed: the socket is dead, and no Close of its peer's comes.
@@ -140,15 +148,33 @@ pub struct Outbox {
 }
 
 impl Outbox {
-    /// Start the writer of `session`, counted in `writers`.
+    /// Start the writer of `session`, counted in `writers`: a node's, whose
+    /// queue is [`BOUND`].
     pub fn start<S>(session: Arc<RelaySession<S>>, writers: Arc<Writers>) -> Outbox
+    where
+        S: AsyncRead + AsyncWrite + Send + 'static,
+    {
+        Outbox::with(session, writers, None)
+    }
+
+    /// Start the writer of an operator's `session`, counted in `writers`,
+    /// whose queue is one of `queues`.
+    pub fn to_operator<S>(session: Arc<RelaySession<S>>, writers: Arc<Writers>, queues: Arc<Queues>) -> Outbox
+    where
+        S: AsyncRead + AsyncWrite + Send + 'static,
+    {
+        Outbox::with(session, writers, Some(queues))
+    }
+
+    fn with<S>(session: Arc<RelaySession<S>>, writers: Arc<Writers>, queues: Option<Arc<Queues>>) -> Outbox
     where
         S: AsyncRead + AsyncWrite + Send + 'static,
     {
         let (tx, mut rx) = mpsc::unbounded_channel::<Item>();
         // Each line may hold the whole bound, as one session did before;
         // a line that holds nothing takes one frame past it.
-        let lines = Fair::new(BOUND, BOUND);
+        let bound = queues.as_ref().map_or(BOUND, |queues| queues.one());
+        let lines = Fair::new(bound, bound);
         let abort = Arc::new(Abort::default());
         let (ended, done) = watch::channel(false);
         let broken = Arc::new(AtomicBool::new(false));
@@ -186,7 +212,7 @@ impl Outbox {
                     }
                     Next::Turn(Some(turn)) => {
                         let sent = match turn.piece {
-                            Piece::Binary(frame) => session.send_binary(&frame).await,
+                            Piece::Binary(frame, _room) => session.send_binary(&frame).await,
                             Piece::Text(text) => session.send_text(&text).await,
                         };
                         drop(turn.slot);
@@ -211,7 +237,7 @@ impl Outbox {
             let _ = ended.send(true);
             writers.leave();
         });
-        Outbox { tx, lines, abort, done, broken }
+        Outbox { tx, lines, queues, abort, done, broken }
     }
 
     /// A text frame, before the sessions' bytes that wait; control is small
@@ -231,16 +257,22 @@ impl Outbox {
     /// for: the node, whose one socket carries each session, a turn each.
     pub async fn binary_waiting(&self, id: SessionId, frame: Vec<u8>) -> Result<(), Gone> {
         let cost = cost(frame.len());
-        self.lines.push(Some(id), Piece::Binary(frame), cost).await.map_err(|_| Gone)
+        self.lines.push(Some(id), Piece::Binary(frame, None), cost).await.map_err(|_| Gone)
     }
 
-    /// A binary frame, or [`Full`] when it would put more than [`BOUND`] in
-    /// the queue: the contract's `1011 relay backpressure`. A socket that
-    /// ends, after its Close was asked for, takes it as each frame after a
-    /// Close: it is never written.
+    /// A binary frame, or [`Full`] when it would put more in the queue than
+    /// its bound, or than the queues of all operators have room for: the
+    /// contract's `1011 relay backpressure`. A socket that ends, after its
+    /// Close was asked for, takes it as each frame after a Close: it is never
+    /// written.
     pub fn binary_or_full(&self, frame: Vec<u8>) -> Result<(), Full> {
         let cost = cost(frame.len());
-        match self.lines.try_push(None, Piece::Binary(frame), cost) {
+        let room = match &self.queues {
+            Some(_) if self.lines.is_shut() => return Ok(()),
+            Some(queues) => Some(queues.take(self.lines.used(), cost).ok_or(Full)?),
+            None => None,
+        };
+        match self.lines.try_push(None, Piece::Binary(frame, room), cost) {
             Ok(()) | Err(Refused::Shut) => Ok(()),
             Err(Refused::Full) => Err(Full),
         }
@@ -263,8 +295,10 @@ impl Outbox {
     }
 
     /// A Close before what waits, which is dropped, as for a receiver that
-    /// fell behind.
+    /// fell behind. The queue of an operator goes at once: the frame that the
+    /// writer has in hand can wait long for a receiver that reads nothing.
     pub fn abort(&self, code: u16, why: &str) {
+        self.lines.drop_line(&None);
         *self.abort.with.lock().unwrap_or_else(|e| e.into_inner()) = Some((code, why.to_string()));
         self.abort.now.notify_one();
     }

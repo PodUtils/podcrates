@@ -307,6 +307,15 @@ mod tests {
         squashfs_image(&img);
     }
 
+    /// The seed `size-past-the-image` is an input of libFuzzer: its file `one`
+    /// states 64 MiB in an image of 14 KiB (T-4530). The read ends at the
+    /// first size word.
+    #[test]
+    fn a_size_past_the_image_is_a_fault() {
+        let walk = squashfs_walk(&seed("squashfs_image", "size-past-the-image"));
+        assert!(walk.iter().any(|l| l.starts_with("/one: ") && l.contains("bytes on disk")), "{walk:?}");
+    }
+
     /// The seeds of `squashfs_image` reach past the superblock: each image
     /// walks with no fault, and the seed `modloop` gives its module set.
     #[test]

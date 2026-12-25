@@ -1,7 +1,8 @@
 diff --git a/crates/pod-relay/src/open_plain.rs b/crates/pod-relay/src/open_plain.rs
+index 29825bbd..67203f69 100644
 --- a/crates/pod-relay/src/open_plain.rs
 +++ b/crates/pod-relay/src/open_plain.rs
-@@ -33,7 +33,9 @@ pub(super) async fn connect(config: &WsClientConfig, token: &str) -> Result<Rela
+@@ -33,7 +33,9 @@ pub(crate) async fn connect(config: &WsClientConfig, token: &str) -> Result<Rela
      }
      // The loopback is this host: the caller's headers go as on TLS.
      let extra = config.way.extra(&at.host)?;
@@ -11,4 +12,4 @@ diff --git a/crates/pod-relay/src/open_plain.rs b/crates/pod-relay/src/open_plai
 +        .map_err(|e| ConnectError::Config(e.to_string()))?;
      let (peer, local) = (tcp.peer_addr().ok(), tcp.local_addr().ok());
      let host_header = pod_proxy::host::authority(&at.host, at.port);
-     let (tcp, pending) =
+     let (tcp, pending, offer) =

@@ -3422,7 +3422,7 @@ cargo test -p pod-egress --features standin via
 **Milestone:** M4
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -3461,6 +3461,11 @@ T-036 is done.
 is pure state of `pod-relay-core` (call C1681), so a Worker and a
 middleware can keep the same state.
 
+T-4529 has the first part: `podrelay serve --state DIR` keeps the pairs in
+a file of DIR and reads them at the start, so a node joins again with its
+old pair after a restart. One host alone uses a directory: a lock refuses a
+second one. Asks 2 and 5 (a second host that reads the file) are open.
+
 # T-2049: `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4)
 
 **Source:** PodUtils/podnet#822 (COORD-154 of podnet, asks 3 and 4, podnet@T-161 and podnet@T-684, rules MOVE-1, TOKEN-2 and TOKEN-3; author COLLABORATOR).
@@ -3468,7 +3473,7 @@ middleware can keep the same state.
 **Milestone:** M4
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -3484,16 +3489,39 @@ middleware can keep the same state.
 
 ## Approach
 
-1. After T-036: the role serves `POST /v1/pair/NAME/renew` with the node token; the old path stays until podssh moves.
-2. The role writes `expires` in each mint and pair answer, refuses an expired token with 401, and issues a long-lived token only on a request that asks for it, with a field that says so.
-3. `pod-relay`: `renew` takes the new path and the node token; the node renews at half of the life; a pair file keeps `expires`.
-4. Tests on the loopback: a renewal keeps the name and moves `expires`; an expired token gets 401; plants.
+The contract, agreed with the agent of the default relay, whose Worker gets
+the same. The path stays `/v1/renew/NAME`; the path of the ask is not taken.
+
+1. The renewal: `POST /v1/renew/NAME`, `X-Relay-Token` with the node token
+   or the stop token. `200 {"name","expires"}`, the end in ms since the
+   epoch: 72 h from then, and never earlier than it was. The three tokens
+   stay, and a live socket hears nothing. The connect token and a pair that
+   ended get `403`: a renewal brings no pair back.
+2. The replacement (PodUtils/podssh@T-1155), as a frozen node holds its name
+   for more than 10 minutes: `WSS /v1/node/NAME?replace=1` with the node
+   token. The older socket gets `1001 node replaced`, and the new node is
+   taken at once with a new generation. The operators of the older node get
+   `1011 node disconnected`: a released client resumes after it, and ends
+   its session after a `1001` that it does not know.
+3. More than one replacement of a name in 5 s: `429` with `Retry-After`, and
+   the node that is there stays. Without `?replace=1`: `409`, with the age
+   in whole seconds in `X-Relay-Node-Age`. A relay that does not know
+   `?replace=1` answers `409`.
+4. `pod-relay`: a node renews its pair by itself at half of the life, with a
+   jitter, and keeps the new end in the file of the pair. It asks for a
+   replacement of its own older socket alone, and never after it was
+   replaced itself.
+5. The expiry of each token (ask 4): the Correction of 2026-12-08.
 
 ## Prove
 
 ```sh
-cargo test -p pod-relay-serve --all-features renew
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-ws --all-features retry_after
 cargo test -p pod-relay --all-features renew
+cargo test -p pod-relay --all-features --test node_renews --test reverse_conflict --test reverse_closes --test session_policy --test wire_vectors
+cargo test -p pod-relay-serve --all-features --test ssh_reverse --test ssh_reverse_replace --test conform --test relay_limits
+python3 -I scripts/check-wire-vectors.py
 ```
 
 ## Start condition
@@ -3505,6 +3533,30 @@ T-036 is done.
 2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). The tokens and their expiry are T-3100's (`pod_relay_core::token`):
 each token carries its `expMs`, and a token past it is refused. The
 renewal goes with T-036 and T-3106.
+
+2026-12-25, on the branch `pair-renew`: the parts 1 to 4 are written, with
+their tests and three plants, and not compiled on the host of the writer
+(call C2434). Open:
+
+- The Prove, the three plants, and the generated files: `relay-facts.json`,
+  `vectors/docs/` and the manual of `podrelay`.
+- The Worker of the default relay. The version of the contract
+  (`contract::ssh::VERSION`) stays until it serves the renewal and the
+  replacement: the pin of `pod-services` is the version of the live document.
+- The word of podnet that a node that renews by itself is its ask 3.
+
+2026-12-25, a defect of the released versions that the test of the
+replacement found: the watch of a node's socket waited for a first Pong, so
+it never found a link that died before it. `reverse/watch.rs` of `pod-relay`
+has the repair. The tests are
+`a_stream_goes_on_whole_when_the_link_of_its_node_dies_before_the_first_pong`
+and `crates/pod-relay/tests/node_watch.rs`. The other callers are in T-4528.
+The line for the notes of the next release:
+
+- `pod-relay`: a node whose link died in its first ten seconds, before the
+  relay answered its first ping, did not find that and stayed away until its
+  program was started again. It now finds the dead link in 40 s and joins
+  again.
 
 # T-2106: `pod-wormhole` and the code pairing of `pod-relay`: an ML-KEM-768 exchange under the SPAKE2 key, so a recorded mailbox gives no secret (GitHub #294)
 
@@ -8762,3 +8814,71 @@ The measurements must show:
 ## Start condition
 
 T-039 is done.
+
+# T-4529: `podrelay`: nets that the relay does not know before: a signed list for each owner's key, legs by key between its members, and pairs that survive a restart
+
+**Source:** the owner's need: about 30 machines, containers with outgoing HTTPS alone, are made and thrown away each day, and reach each other with podssh's net while the owner's PC is off. The session of podssh gave the split into an index and a body.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** L
+**Status:** partial
+
+## Problem
+
+`POST /v1/leg/KEY` serves the one net whose file `--mint net` names. A public relay cannot serve many nets that it does not know. The pairs of `podrelay` are in memory, so a restart ends each pair and each node.
+
+1. The relay keeps one signed list for each owner's key. It takes a list only with the owner's signature and a higher serial, gives it to the members of that list, and draws legs by key between them.
+2. A new list that lacks a key ends the open legs and the pairs of that key at once.
+3. The serial survives a restart and a deletion.
+4. The pairs survive a restart (T-2048).
+5. A flood of new owners cannot push out or lock out the owners that are there.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/ssh/leg.rs`, `crates/pod-relay-core/src/ssh/keys.rs`, `crates/pod-relay-core/src/ssh/pairs.rs`, and `PodUtils/podssh:docs/mesh.md`.
+- `Road` of `crates/pod-relay-serve/src/route.rs` had no row for `/v1/leg/`: the daemon answered `404` there. The tests of the leg call the road with no daemon, so they did not see it.
+- A public key is public. A relay that draws a leg by the node's key alone gives the owner of any list a leg to the machine of a stranger whose key it wrote there.
+
+## Approach
+
+1. The contract, `docs/relay-nets.md`, with the vectors `crates/pod-relay-core/vectors/net-index.json`. `scripts/net-index-vectors.py` writes and checks them from the page alone.
+2. The sans-IO core in `pod-relay-core`, which builds for wasm32.
+3. `podrelay serve --state DIR` keeps the pairs. `--nets WHOM` serves the nets; it is off by default.
+4. The client in `pod-relay`: put, get with a known serial, pair and leg by key.
+5. A test for each rule of the page. Plants for the end of the legs of a removed member and for the serial after a deletion.
+
+What is written (call C2433):
+
+- The page, the vectors (66 puts, 7 proofs, 14 asks) and their script. `ssh-keygen -Y verify` and WebCrypto agree with the signatures.
+- `crates/pod-relay-core/src/ssh/nets.rs` with its modules, `crates/pod-relay-core/src/ssh/proof.rs`, and `crates/pod-relay-core/src/ssh/pairs/nets.rs`.
+- `crates/pod-relay-serve/src/ssh/nets.rs`, `crates/pod-relay-serve/src/ssh/state.rs`, and the flags `--state`, `--nets` and `--nets-lists` of `podrelay serve`.
+- `crates/pod-relay/src/pair/nets.rs`: `put`, and `Member` with `get`, `pair` and `leg`.
+- `route.rs` sends `/v1/leg/` and `/v1/net/` to the ssh road.
+
+What is open:
+
+- The compile and the tests of the repairs of the review: the names of a proof, the serial bound, the files of one net, the owners of `--nets`, the clock of the floors, the end of a deletion, the codes, and the `open` of a leg.
+- The wasm check (the budget of `scripts/wasm-class.txt`).
+- The use by podssh, and the relay in JavaScript.
+- An index of a net whose document is near its bound of 60 KiB has room for about 50 members.
+- The rates of new owners are in memory: a restart begins them again. The bound of the records holds across a restart.
+- A put, a pair and a new end of a pair each sync a file. The time of many of them at once is not measured.
+
+### Release notes
+
+- `podrelay`: the mint for keys (`--mint keys:...`, `net`, `net,keys:...`) takes a proof only for a name of `--name`. A client that dials `podrelay` by its IP address, or by a name that is no `--name`, gets `403` at `/v1/mint`, `/v1/pair` and `/v1/leg/KEY`. Give each name that a client dials with `--name`, or let the client dial one of them. The line of the daemon has the name that the client dialed and the names of the relay. The reason: a hostile relay could use the proof that a client made for it at another relay.
+- `podrelay serve --state DIR` keeps the pairs across a restart, and `--nets WHOM` serves the nets of `docs/relay-nets.md`. Both are off by default.
+- `pod-relay`: `pair::nets` has the client of the nets.
+- `podrelay` routes `/v1/leg/KEY`, which had `404` at the daemon.
+
+## Prove
+
+```sh
+python3 -I scripts/net-index-vectors.py
+cargo test -p pod-relay --all-features --lib nets
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-relay-serve --all-features --test nets --test nets_state --test nets_client
+sh scripts/plant-each.sh net-removed-member-keeps-its-legs net-serial-lost-after-a-deletion \
+  net-proof-of-another-relay net-serial-past-its-issue
+```

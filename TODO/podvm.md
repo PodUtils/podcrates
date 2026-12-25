@@ -24159,3 +24159,47 @@ sh scripts/plant-each.sh enter-range-child-dumpable enter-writer-misses-dumpable
 ## Done
 
 2026-12-10, commit 06b67aa3 (code, tests, plants) and the next commit (record). Result: the child of a range run changes to uid 0 inside after the fork of the writer (`first` of `of_range`), with the flag 0 from the change to the `execve`; `ns_range::become_root` is gone, and no code of `pod-enter` sets the flag to 1. The writer refuses a child whose `uid_map` shows it as dumpable (call C2427). On the test machine as root (not host root of the initial namespace, `fs.suid_dumpable` 0) with `/bin/busybox`: `cargo test -p pod-enter --all-features --test userns` passes (47, with the 8 tests of `root_range`), and the lib tests pass (409, with `ns_lock::tests::the_writer_sees_a_dumpable_child_of_other_ids` as root). With the patch of `enter-range-child-dumpable`, 5 tests of `root_range` fail with the text of the plant; with the patch of `enter-writer-misses-dumpable`, the unit test fails. `root-enter-confine-tests.sh` stops on that machine at the skip of `tests/locked.rs` (a second seccomp listener), as for T-4501, so the plants run in full on the runner of GitHub.
+
+# T-4530: `pod-guest`: the squashfs reader makes room for the size that an inode states before a block reads
+
+**Source:** the scheduled run 51568197774 of `fuzz.yml` on `main`, the target `squashfs_image`.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+libFuzzer stops the target `squashfs_image` with out-of-memory after 218,511 runs: one allocation of 64 MiB from an image of 14,231 bytes (`-malloc_limit_mb=64` of `scripts/fuzz.sh` refuses an allocation of 64 MiB or more).
+
+## Premise
+
+- Read, by hand from the bytes of the input: the inode table starts at 13482. Its first inode is the basic file `/one`, and its size word (byte 28 of the inode) is `0x04000000`, which is `MAX_FILE`. The check of the ceiling takes it, and `Image::read` made a `Vec::with_capacity` of that size. The first size word of its block list is `0x70000000`, a fault that came only after the allocation.
+- Read: the other lengths that the reader takes from an image.
+  - A listing (at most 16 MiB) had the same fault: its buffer came before its first block.
+  - The cache of metadata counted the length of a block alone. A decoded block of one byte keeps 8 KiB, and a stored block of one byte keeps its entry in the map.
+  - A block took its buffer (at most 1 MiB, or 8 KiB of metadata) before the check of the end of the image.
+  - The dictionary of xz, a link, a name and the entries under one header have their bounds, and a table reads one entry at a time.
+- Measured, 2026-12-25, `edb06205` on Linux x86_64: `scripts/fuzz.sh 120 squashfs_image` ends with no fault, with the input as a seed. The tests of the reader pass, and each of the three plants is caught.
+
+## Approach
+
+1. `Image::fill` and `Image::meta_fill` make room as the blocks read (`grow`): the capacity doubles at most, and stays at or below the stated size. The faults keep their names (`BlockLength`, `Past`, `Length`, `MetadataSize`).
+2. The cache counts the capacity of a block and `BLOCK_COST`.
+3. `Image::bytes_at` checks the end of the image before it allocates.
+4. Each ceiling stays. A valid sparse file of exactly `MAX_FILE` still takes one allocation of 64 MiB, which `-malloc_limit_mb=64` refuses: an input of the target that is such a file is no defect of the reader.
+5. The input is the seed `size-past-the-image` of the target.
+
+## Prove
+
+```sh
+cargo test -p pod-guest --all-features --lib -- squashfs:: modloop::
+cargo test --manifest-path fuzz/Cargo.toml --lib
+sh scripts/fuzz.sh 300 squashfs_image
+sh scripts/plant-each.sh guest-squashfs-room-of-the-stated-size guest-squashfs-cache-counts-bytes-alone guest-squashfs-read-past-the-end
+```
+
+## Done
+
+2026-12-25, `c12b98df`, on Linux x86_64: `cargo test -p pod-guest --all-features --lib -- squashfs:: modloop::` and the tests of `fuzz` pass. `scripts/fuzz.sh 120 squashfs_image` ends with no fault, with the input of the run as a seed. The plants `guest-squashfs-room-of-the-stated-size`, `guest-squashfs-cache-counts-bytes-alone` and `guest-squashfs-read-past-the-end` are caught.

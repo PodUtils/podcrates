@@ -219,7 +219,12 @@ async fn whole(request: http::Request<RecvStream>, mut respond: SendResponse<Byt
         return refuse(&mut respond, 400, "a request names its :authority");
     };
     let Some(taken) = taken(&mut body).await else {
-        return refuse(&mut respond, 413, "a body of 64 KiB at most, whole within 30 s");
+        // A net's client reads a code in each refusal.
+        let nets = daemon.roads().ssh.as_ref().is_some_and(|ssh| ssh.nets.is_some());
+        if nets && target.as_deref().is_some_and(pod_relay_core::ssh::routes::net_serves) {
+            return written(&crate::ssh::nets::too_large(), respond).await;
+        }
+        return refuse(&mut respond, 413, "a body of 96 KiB at most, whole within 30 s");
     };
     let target = target.unwrap_or_default();
     let head = core::whole_head(parts.method.as_str(), &authority, &target, sent(&parts.headers), taken.len());
@@ -228,6 +233,14 @@ async fn whole(request: http::Request<RecvStream>, mut respond: SendResponse<Byt
     let Some(mut pipe) = route(request, daemon, at).await else {
         return refuse(&mut respond, 502, "relay: the request reached no route");
     };
+    answer(&mut pipe, Vec::new(), respond).await
+}
+
+/// Give `reply`, an answer of HTTP/1.1 that this end wrote, on the stream.
+async fn written(reply: &[u8], respond: SendResponse<Bytes>) {
+    let (mut pipe, mut far) = tokio::io::duplex(reply.len().max(1));
+    let _ = far.write_all(reply).await;
+    drop(far);
     answer(&mut pipe, Vec::new(), respond).await
 }
 

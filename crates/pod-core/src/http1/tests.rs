@@ -91,7 +91,7 @@ fn the_end_of_a_head_is_after_its_empty_line() {
 /// empty line; empty lines before it are passed over.
 #[test]
 fn a_request_head_is_found_within_its_bounds() {
-    let bounds = Bounds { bytes: 64, lines: 3 };
+    let bounds = Bounds { bytes: 64, lines: 3, crlf: false };
     let table: [(&[u8], Found); 7] = [
         (b"GET / HTTP/1.1\r\nA: 1\r\nB: 2\r\n\r\nrest", Ok(Some((0, 30)))),
         (b"\r\n\nGET / HTTP/1.1\r\n\r\n", Ok(Some((3, 21)))),
@@ -106,6 +106,25 @@ fn a_request_head_is_found_within_its_bounds() {
     }
     let endless = b"\n".repeat(10);
     assert_eq!(find_request(&endless, Bounds::DEFAULT), Ok(None), "empty lines alone are no head");
+}
+
+/// A reader that asks for CRLF refuses a bare LF at each place of a head, and
+/// also before the head ends. The bytes after the head are not looked at.
+#[test]
+fn a_bare_lf_is_malformed_where_a_reader_asks_for_crlf() {
+    let strict = Bounds { crlf: true, ..Bounds::DEFAULT };
+    for bad in [
+        &b"GET / HTTP/1.1\nHost: h\r\n\r\n"[..],
+        b"GET / HTTP/1.1\r\nHost: h\n\r\n",
+        b"GET / HTTP/1.1\r\nHost: h\r\n\n",
+        b"\nGET / HTTP/1.1\r\nHost: h\r\n\r\n",
+        b"GET / HTTP/1.1\nHost",
+    ] {
+        let shown = String::from_utf8_lossy(bad);
+        assert_eq!(find_request(bad, strict).unwrap_err().status(), Some(400), "{shown:?}");
+        assert!(find_request(bad, Bounds::DEFAULT).is_ok(), "{shown:?}");
+    }
+    assert_eq!(find_request(b"\r\nGET / HTTP/1.1\r\nHost: h\r\n\r\nre\nst", strict), Ok(Some((2, 29))));
 }
 
 /// A status line, as a proxy or a server sends it: the reason is made safe
