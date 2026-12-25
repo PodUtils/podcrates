@@ -1,0 +1,8 @@
+# podrelay conform calls a relay with a newer contract a failure, so each
+# new version of a relay breaks the checks of its consumers: the test of a
+# newer contract whose parts hold must fail.
+ENTRY=T-4536
+GROUP=relay
+EXPECT='test conform::parts::tests::a_newer_contract_passes_with_a_remark_while_its_parts_hold \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --lib conform::parts::tests::a_newer_contract_passes_with_a_remark_while_its_parts_hold -- --exact'
+LIMIT=1800

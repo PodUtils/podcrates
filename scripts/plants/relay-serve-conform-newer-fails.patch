@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/conform/parts.rs b/crates/pod-relay-serve/src/conform/parts.rs
+index 415b2809..8e04d34e 100644
+--- a/crates/pod-relay-serve/src/conform/parts.rs
++++ b/crates/pod-relay-serve/src/conform/parts.rs
+@@ -73,7 +73,7 @@ pub fn version(relay: Relay, text: &str) -> Verdict {
+         return Verdict::Pass;
+     }
+     if order(named) > order(want) {
+-        return Verdict::Noted(format!(
++        return Verdict::Fail(format!(
+             "the contract version {named} is newer than this build ({want}); the other rows check each part that a \
+              client uses"
+         ));
