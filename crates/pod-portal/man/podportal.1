@@ -1,0 +1,377 @@
+.TH PODPORTAL 1 "" "podportal" "podportal manual"
+.nh
+.ad l
+.SH NAME
+podportal \- Copy each WebSocket to a fixed local TCP target
+.SH SYNOPSIS
+\fBpodportal COMMAND [OPTIONS]\fR
+.PP
+\fBStart here:\fR
+.TP
+\fBpodportal serve \-\-target NAME=127.0.0.1:PORT \-\-token\-file FILE\fR
+Serve one target.
+.TP
+\fBpodportal man\fR
+Read the manual.
+.PP
+\fBServe WebSockets:\fR
+.TP
+\fBserve\fR
+Serve WebSockets until SIGTERM or SIGINT
+.PP
+\fBLook at a server and its targets:\fR
+.TP
+\fBstatus\fR
+Show the state of a server: its targets, its connections and its refusals
+.TP
+\fBcheck\-owner\fR
+Check one owner file as a connection does, and write the code: ok, or the code
+of the refusal
+.PP
+\fBRead the manual:\fR
+.TP
+\fBman\fR
+The manual: each command, exit code and variable. A pager shows it on a
+terminal
+.PP
+\fBOptions:\fR
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help.
+.SH DESCRIPTION
+podportal takes WebSockets on a plain HTTP/1.1 port and copies each one to a
+TCP target that its start names. A client cannot name an address. TLS ends in
+front of podportal.
+.PP
+Each target has a name. The path PATH/NAME or the header of \-\-target\-header
+selects a target. With no name, a connection goes to the first target.
+.PP
+A target NAME=@FILE has an owner file: one JSON object with port, pid and
+start. start is field 22 of /proc/PID/stat, as text. podportal reads the file
+again for each connection. A supervisor writes a new file when the process
+starts again, and podportal does not start again. Write the new file beside
+the old one, then rename it.
+.PP
+For an owner file, podportal checks that the process still has the start time.
+Then it checks that the process holds each socket that listens on the port,
+and that each one is on the loopback.
+.PP
+Each request must carry the token. Give the token, or its SHA\-256, in exactly
+one place: \-\-token\-file, \-\-token\-sha256\-file, PODPORTAL_TOKEN or
+PODPORTAL_TOKEN_SHA256. No flag takes the token itself. \-\-token\-header
+names the header of the token. With \-\-token\-form hex, the header has 64 hex
+digits and the SHA\-256 covers their 32 bytes.
+.PP
+A refusal is a JSON object with error and message. The code forbidden is for a
+wrong token or a wrong Origin, and the answer does not say which one.
+not_websocket, unknown_target and busy are about the request and the limit.
+The other codes are about the target: no_listener, foreign_listener,
+beyond_loopback, owner_file_missing, owner_file_bad, owner_changed,
+owner_unreadable and refused.
+.PP
+Past \-\-max\-connections, a request gets 429 with the open connections, the
+limit and Retry\-After. A connection that did not show a token takes no place
+of this limit. 64 of them wait at most, 5 seconds each. A new one then takes
+the place of the oldest one.
+.PP
+Each binary message has the bytes of one read of the target, at most 256 KiB.
+There is no compression. podportal sends a ping each \-\-ping. A client that
+sends nothing for \-\-dead\-after, no pong either, loses its place.
+.PP
+The end of one side ends the other side. The bytes that came before the end
+still go out, for 5 seconds at most.
+.PP
+At SIGTERM or SIGINT, podportal frees its port at once. Open connections go on
+for \-\-drain and then get the close code 1001. A second signal ends podportal
+at once.
+.PP
+podportal status asks the server at its \-\-status\-socket. podportal
+check\-owner does the check of one owner file and writes its code.
+.SH COMMANDS
+.SS "podportal serve"
+Serve WebSockets until SIGTERM or SIGINT.
+.PP
+Usage: \fBpodportal serve [OPTIONS]\fR
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-listen\fR \fIADDR:PORT\fR
+The address of the listener. It speaks plain HTTP/1.1. Default: 0.0.0.0:8080.
+.TP
+\fB\-\-path\fR \fIPATH\fR
+The path of the upgrade. PATH/NAME selects the target NAME. Default: /ws.
+.TP
+\fB\-\-target\fR \fINAME=TO\fR
+A target: NAME=ADDR:PORT, or NAME=@FILE with an owner file. Give the flag
+again for each target. The first target is the default. Required.
+.TP
+\fB\-\-allow\-remote\-target\fR
+Permit a target that is not on the loopback.
+.TP
+\fB\-\-target\-header\fR \fINAME\fR
+A request header that names the target.
+.TP
+\fB\-\-token\-header\fR \fINAME\fR
+The request header that carries the token. Authorization has the form Bearer
+TOKEN. Default: Authorization.
+.TP
+\fB\-\-token\-file\fR \fIFILE\fR
+The file of the token. The file must be private.
+.TP
+\fB\-\-token\-sha256\-file\fR \fIFILE\fR
+The file of the SHA\-256 of the token, in 64 hex digits.
+.TP
+\fB\-\-token\-form\fR \fIFORM\fR
+What the SHA\-256 covers: text for the text of the header, or hex for the 32
+bytes that its hex digits give. Default: text.
+.TP
+\fB\-\-origin\fR \fIURL\fR
+An exact Origin that a request can have. Give the flag again for each one. A
+request with no Origin is then refused too.
+.TP
+\fB\-\-max\-connections\fR \fIN\fR
+The most open connections. Default: 32.
+.TP
+\fB\-\-ping\fR \fITIME\fR
+The time between two pings of the server. Default: 20s.
+.TP
+\fB\-\-dead\-after\fR \fITIME\fR
+End a client that sends nothing for this time, no pong either. Default: 60s.
+.TP
+\fB\-\-max\-message\fR \fISIZE\fR
+The most bytes of one message of a client, 4 MiB at most. Default: 1MiB.
+.TP
+\fB\-\-status\-socket\fR \fIPATH\fR
+A Unix socket of mode 0600 that answers podportal status.
+.TP
+\fB\-\-log\fR \fIFORM\fR
+The form of the log: json for one JSON object on each line, or text. Default:
+json.
+.TP
+\fB\-\-log\-file\fR \fIFILE\fR
+Append the log to this file. The default is the error output.
+.TP
+\fB\-\-drain\fR \fITIME\fR
+The time that open connections get after a signal to stop. Default: 0s.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBExamples:\fR
+.PP
+Serve one target at /ws, with the token in Authorization.
+.RS 4
+.nf
+$ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token
+.fi
+.RE
+.PP
+Serve two targets, one with an owner file, and a status socket.
+.RS 4
+.nf
+$ podportal serve \-\-target vm=@/run/portal/vm.json \-\-target host=127.0.0.1:2222 \-\-target\-header X\-Plane \-\-token\-header X\-Lease\-Token \-\-token\-sha256\-file /run/portal/token.sha256 \-\-status\-socket /run/portal/status.sock
+.fi
+.RE
+.SS "podportal status"
+Show the state of a server: its targets, its connections and its refusals.
+.PP
+Usage: \fBpodportal status [OPTIONS]\fR
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-socket\fR \fIPATH\fR
+The path that \-\-status\-socket of the server has. Required.
+.TP
+\fB\-\-json\fR
+Write the state as one JSON object.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBExamples:\fR
+.PP
+Write the state of the server as JSON.
+.RS 4
+.nf
+$ podportal status \-\-socket /run/portal/status.sock \-\-json
+.fi
+.RE
+.SS "podportal check\-owner"
+Check one owner file as a connection does, and write the code: ok, or the code
+of the refusal.
+.PP
+Usage: \fBpodportal check\-owner [OPTIONS] FILE\fR
+.PP
+\fBArguments:\fR
+.TP
+\fIFILE\fR
+The owner file.
+.PP
+\fBOptions:\fR
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBExamples:\fR
+.PP
+Check the process of one owner file.
+.RS 4
+.nf
+$ podportal check\-owner /run/portal/vm.json
+.fi
+.RE
+.SS "podportal man"
+The manual: each command, exit code and variable. A pager shows it on a
+terminal.
+.PP
+Usage: \fBpodportal man [OPTIONS] [SECTION]...\fR
+.PP
+\fBArguments:\fR
+.TP
+\fI[SECTION]...\fR
+One section: a command, a topic, a table of facts.
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-no\-pager\fR
+Write the text with no pager, also on a terminal.
+.TP
+\fB\-\-roff\fR
+Write the manual as a man(7) page.
+.TP
+\fB\-\-json\fR
+Write the manual as one JSON object.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBRules:\fR
+.PP
+Give only one of \-\-json, \-\-roff.
+.PP
+\fBExamples:\fR
+.PP
+Write the section of podportal serve, with no pager.
+.RS 4
+.nf
+$ podportal man \-\-no\-pager serve
+.fi
+.RE
+.SH "ENVIRONMENT"
+\fBThe token:\fR
+.TP
+\fBPODPORTAL_TOKEN\fR
+The token. podportal removes the variable from its environment. Used by:
+serve.
+.TP
+\fBPODPORTAL_TOKEN_SHA256\fR
+The SHA\-256 of the token, in 64 hex digits. podportal removes the variable
+from its environment. Used by: serve.
+.PP
+\fBThe pager:\fR
+.TP
+\fBPAGER\fR
+The pager of the manual on a terminal. An empty value or cat writes the text
+with no pager. Used by: man.
+.TP
+\fBTERM\fR
+With no PAGER, less is used only when TERM names a terminal that is not dumb.
+Used by: man.
+.TP
+\fBPATH\fR
+The directories where the probe looks for less. Used by: man.
+.TP
+\fBLINES\fR
+The lines of a screen of the built\-in pager, when the terminal size is not
+known. Used by: man.
+.TP
+\fBLESS\fR
+The options of less. When it is not set, the pager sets FRX. Used by: man.
+podportal reads it and sets it.
+.SH "EXIT STATUS"
+.TP
+\fB0\fR (ok)
+The server stopped at SIGTERM or SIGINT, or the command wrote its text.
+.TP
+\fB64\fR (usage)
+A usage error of the command line.
+.TP
+\fB65\fR (data)
+The owner file is not valid (owner_file_bad).
+.TP
+\fB66\fR (notfound)
+The owner file does not exist (owner_file_missing).
+.TP
+\fB69\fR (unavailable)
+No server answers at the status socket, the address cannot be used, or no
+process listens (no_listener).
+.TP
+\fB70\fR (internal)
+The host gave the program no thread or no signal.
+.TP
+\fB71\fR (permission)
+This user cannot listen on the port, or cannot read the process of the owner
+file (owner_unreadable).
+.TP
+\fB73\fR (cantcreate)
+The log file or the status socket cannot be made.
+.TP
+\fB74\fR (ioerr)
+A write to the standard output failed.
+.TP
+\fB75\fR (tempfail)
+Try again: the port is in use (port_in_use), or the process of the owner file
+changed (owner_changed).
+.TP
+\fB76\fR (protocol)
+The answer at the status socket is not one of podportal.
+.TP
+\fB78\fR (config)
+The token, its digest or its file is not valid. Do not start again.
+.TP
+\fB79\fR (policy)
+The port has another owner (foreign_listener), or it is not on the loopback
+(beyond_loopback).
+.TP
+\fB80\fR (unsupported)
+This system has no status socket.
+.SH "EXAMPLES"
+Serve one target at /ws, with the token in Authorization.
+.RS 4
+.nf
+$ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token
+.fi
+.RE
+.PP
+Serve two targets, one with an owner file, and a status socket.
+.RS 4
+.nf
+$ podportal serve \-\-target vm=@/run/portal/vm.json \-\-target host=127.0.0.1:2222 \-\-target\-header X\-Plane \-\-token\-header X\-Lease\-Token \-\-token\-sha256\-file /run/portal/token.sha256 \-\-status\-socket /run/portal/status.sock
+.fi
+.RE
+.PP
+Write the state of the server as JSON.
+.RS 4
+.nf
+$ podportal status \-\-socket /run/portal/status.sock \-\-json
+.fi
+.RE
+.PP
+Check the process of one owner file.
+.RS 4
+.nf
+$ podportal check\-owner /run/portal/vm.json
+.fi
+.RE
+.PP
+Write the section of podportal serve, with no pager.
+.RS 4
+.nf
+$ podportal man \-\-no\-pager serve
+.fi
+.RE
+.SH "SEE ALSO"
+https://github.com/PodUtils/podcrates

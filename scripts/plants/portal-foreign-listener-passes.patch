@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/owner.rs b/crates/pod-portal/src/owner.rs
+index 18f6e44c..bd20a067 100644
+--- a/crates/pod-portal/src/owner.rs
++++ b/crates/pod-portal/src/owner.rs
+@@ -86,7 +86,7 @@ mod linux {
+         let rows = listeners(root, owner.port)?;
+         let Some(first) = rows.first() else { return Err(Code::NoListener) };
+         let held = held(&process.join("fd"))?;
+-        if rows.iter().any(|row| !held.contains(&row.inode)) {
++        if held.is_empty() {
+             return Err(Code::ForeignListener);
+         }
+         // An IPv4 address in its IPv6 form is judged as the IPv4 address.

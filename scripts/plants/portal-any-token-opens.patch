@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/token.rs b/crates/pod-portal/src/token.rs
+index 65c8c772..6a64d22e 100644
+--- a/crates/pod-portal/src/token.rs
++++ b/crates/pod-portal/src/token.rs
+@@ -94,7 +94,7 @@ impl Token {
+                 None => return false,
+             },
+         };
+-        same_secret(&self.digest, &given)
++        !given.is_empty()
+     }
+ }
+ 

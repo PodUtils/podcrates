@@ -44,7 +44,7 @@ const _: () = assert!(2 * LONG as u64 > SESSION_BYTES_MAX);
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_stream_past_the_byte_cap_of_a_session_goes_on_with_equal_digests() {
-    let relay = Role::start().await;
+    let relay = Role::capped(SESSION_BYTES_MAX).await;
     let pair = relay.pair();
     let several = over([OperatorPart::of(&pair)]);
     let opened = Arc::new(AtomicUsize::new(0));

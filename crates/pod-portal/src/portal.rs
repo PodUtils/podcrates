@@ -1,0 +1,267 @@
+//! The settings of a server, its accept loop, its decision about a request
+//! and its planned stop.
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use pod_core::http1::Request;
+use pod_core::stop::Stop;
+use pod_core::{Class, Failure, Stage};
+use pod_ws::server::{self, OriginPolicy};
+use tokio::net::TcpListener;
+
+use crate::code::{Code, Refusal};
+use crate::note::{Note, Notes};
+use crate::state::{State, Status};
+use crate::target::Target;
+use crate::token::{Token, check_header, sole};
+use crate::waiting::Waiting;
+use crate::{carry, conn};
+
+/// The most that [`Settings::max_message`] can be: 4 MiB.
+pub const MESSAGE_MOST: usize = 4 << 20;
+
+/// The pause after a failed accept (no descriptor is left), so that the loop
+/// does not spin.
+const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
+
+/// The bounds that a user does not set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bounds {
+    /// The whole head of a request, from the accept.
+    pub head: Duration,
+    /// The connections that have not shown a token.
+    pub waiting: usize,
+    /// The connection to a target.
+    pub dial: Duration,
+    /// The time that one way of a connection goes on after the other way
+    /// ended.
+    pub linger: Duration,
+    /// The wait for the answer to the Close of a stop.
+    pub close: Duration,
+}
+
+impl Default for Bounds {
+    fn default() -> Bounds {
+        let secs = Duration::from_secs;
+        Bounds { head: secs(5), waiting: 64, dial: secs(5), linger: secs(5), close: secs(2) }
+    }
+}
+
+/// The settings of a server.
+#[derive(Clone, Debug)]
+pub struct Settings {
+    /// The path of the upgrade. `PATH/NAME` selects the target `NAME`.
+    pub path: String,
+    /// The targets; the first one is the default.
+    pub targets: Vec<Target>,
+    /// A header of the request that names the target.
+    pub target_header: Option<String>,
+    pub token: Token,
+    /// The exact origins. With none, the `Origin` of a request is not
+    /// looked at.
+    pub origins: Vec<String>,
+    pub max_connections: usize,
+    /// The time between two pings of the server.
+    pub ping: Duration,
+    /// A client that sends nothing for this time, no pong either, is dead.
+    pub dead_after: Duration,
+    /// The most bytes of one message of a client.
+    pub max_message: usize,
+    /// The time that open connections get after the start of a stop.
+    pub drain: Duration,
+    pub bounds: Bounds,
+}
+
+fn usage(why: impl Into<String>) -> Failure {
+    Failure::new(Stage::Host, Class::Usage, why)
+}
+
+impl Settings {
+    /// The defaults with `token` and `targets`.
+    pub fn new(token: Token, targets: Vec<Target>) -> Settings {
+        Settings {
+            path: "/ws".into(),
+            targets,
+            target_header: None,
+            token,
+            origins: Vec::new(),
+            max_connections: 32,
+            ping: Duration::from_secs(20),
+            dead_after: Duration::from_secs(60),
+            max_message: 1 << 20,
+            drain: Duration::ZERO,
+            bounds: Bounds::default(),
+        }
+    }
+
+    /// The settings agree with each other; the failure is a usage error.
+    pub fn check(&self) -> Result<(), Failure> {
+        let graphic = self.path.bytes().all(|b| b.is_ascii_graphic() && !matches!(b, b'?' | b'#'));
+        if !self.path.starts_with('/') || !graphic {
+            return Err(usage(format!("the path {:?} is not a path that starts with /", self.path)));
+        }
+        if self.targets.is_empty() {
+            return Err(usage("give a target"));
+        }
+        for (n, target) in self.targets.iter().enumerate() {
+            if self.targets[..n].iter().any(|before| before.name == target.name) {
+                return Err(usage(format!("the target {} is given twice", target.name)));
+            }
+        }
+        if let Some(header) = &self.target_header {
+            check_header(header).map_err(usage)?;
+        }
+        for origin in &self.origins {
+            let host = origin.split_once("://").map(|(_, host)| host).unwrap_or_default();
+            if host.is_empty() || host.contains('/') || !origin.bytes().all(|b| b.is_ascii_graphic()) {
+                return Err(usage(format!("the origin {origin:?} is not SCHEME://HOST or SCHEME://HOST:PORT")));
+            }
+        }
+        if self.max_connections == 0 {
+            return Err(usage("the most connections are 1 or more"));
+        }
+        if self.ping.is_zero() || self.dead_after <= self.ping {
+            return Err(usage("the time of a dead client is longer than the time between two pings"));
+        }
+        if !(1..=MESSAGE_MOST).contains(&self.max_message) {
+            return Err(usage(format!("a message has 1 to {MESSAGE_MOST} bytes")));
+        }
+        Ok(())
+    }
+
+    /// The target of `head`, and the key of its upgrade. The token and the
+    /// origin come first, and both are looked at: neither the answer nor its
+    /// time says which one was wrong.
+    pub(crate) fn admit(&self, head: &Request) -> Result<(usize, String), Refusal> {
+        let origins = match self.origins.is_empty() {
+            true => OriginPolicy::Any,
+            false => OriginPolicy::Exact(self.origins.clone()),
+        };
+        let (token, origin) = (self.token.opens(head), origins.check(head).is_ok());
+        if !(token & origin) {
+            return Err(Code::Forbidden.into());
+        }
+        let target = self.target_of(head).ok_or(Code::UnknownTarget)?;
+        match server::check_upgrade_with(head, &OriginPolicy::Any) {
+            Ok(key) => Ok((target, key)),
+            Err(refused) => Err(Refusal::saying(Code::NotWebsocket, format!("{}.", refused.why))),
+        }
+    }
+
+    /// The target that the path or the header names; the first one when
+    /// neither does. A path and a header that name two targets name none.
+    fn target_of(&self, head: &Request) -> Option<usize> {
+        let path = head.target.split('?').next().unwrap_or_default();
+        let rest = path.strip_prefix(self.path.trim_end_matches('/'))?;
+        let by_path = match rest.strip_prefix('/') {
+            Some(name) => Some(name).filter(|name| !name.is_empty()),
+            None if rest.is_empty() => None,
+            None => return None,
+        };
+        let header = self.target_header.as_ref().map(|name| name.to_ascii_lowercase());
+        let by_header = match header.filter(|name| head.has(name)) {
+            Some(name) => Some(sole(head, &name)?).filter(|name| !name.is_empty()),
+            None => None,
+        };
+        let name = match (by_path, by_header) {
+            (Some(one), Some(other)) if one != other => return None,
+            (None, None) => return Some(0),
+            (one, other) => one.or(other)?,
+        };
+        self.targets.iter().position(|target| target.name == name)
+    }
+}
+
+/// A server.
+pub struct Portal {
+    pub(crate) settings: Settings,
+    pub(crate) state: Arc<State>,
+    pub(crate) waiting: Arc<Waiting>,
+    pub(crate) stop: Stop,
+    notes: Notes,
+}
+
+impl std::fmt::Debug for Portal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Portal").field("settings", &self.settings).finish_non_exhaustive()
+    }
+}
+
+impl Portal {
+    /// A server with checked settings, whose log lines go to `notes`.
+    pub fn new(settings: Settings, notes: Notes) -> Result<Arc<Portal>, Failure> {
+        settings.check()?;
+        Ok(Arc::new(Portal {
+            state: State::new(settings.max_connections, &settings.targets),
+            waiting: Waiting::new(settings.bounds.waiting),
+            stop: Stop::default(),
+            notes,
+            settings,
+        }))
+    }
+
+    pub(crate) fn note(&self, note: Note) {
+        (self.notes)(&note);
+    }
+
+    /// The state of the server now.
+    pub fn status(&self) -> Status {
+        self.state.status()
+    }
+
+    /// Accept on `listener` until this future is dropped, which closes the
+    /// listener. Each connection runs in a task of its own, and lives past
+    /// the drop: [`Portal::stop`] ends it.
+    pub async fn serve(self: Arc<Portal>, listener: TcpListener) {
+        if let Ok(at) = listener.local_addr() {
+            self.state.listens(at);
+        }
+        loop {
+            match listener.accept().await {
+                Ok((tcp, from)) => {
+                    tokio::spawn(conn::serve(self.clone(), tcp, from));
+                }
+                Err(e) => {
+                    self.refused_accept(&e);
+                    tokio::time::sleep(ACCEPT_PAUSE).await;
+                }
+            }
+        }
+    }
+
+    /// A failed accept has no peer to answer; its line goes to `tracing`,
+    /// as it can come 20 times in a second.
+    fn refused_accept(&self, e: &std::io::Error) {
+        tracing::debug!(error = %e, "an accept failed");
+    }
+
+    /// End each connection: at once a connection with no token yet, and each
+    /// open one after [`Settings::drain`] with a Close 1001. True when each
+    /// one ended in time. The listener is the caller's to close first.
+    pub async fn stop(&self) -> bool {
+        self.state.drains();
+        self.stop.run(self.settings.drain + self.settings.bounds.close + Duration::from_secs(1)).await
+    }
+
+    /// The times of one connection.
+    pub(crate) fn times(&self) -> carry::Times {
+        let Settings { ping, drain, bounds, .. } = &self.settings;
+        carry::Times { ping: *ping, linger: bounds.linger, drain: *drain, close: bounds.close }
+    }
+
+    /// Count a refusal and tell it, where the log is due a line.
+    pub(crate) fn refused(&self, refusal: &Refusal, target: Option<usize>, from: SocketAddr) {
+        let Some(count) = self.state.refused(refusal.code, target) else { return };
+        let mut note = Note::warn("portal.refused").with("code", refusal.code.name()).with("count", count);
+        if let Some(target) = target.and_then(|n| self.settings.targets.get(n)) {
+            note = note.with("target", target.name.as_str());
+        }
+        self.note(note.with("from", from.to_string()));
+    }
+}
+
+#[cfg(test)]
+#[path = "portal_tests.rs"]
+mod tests;

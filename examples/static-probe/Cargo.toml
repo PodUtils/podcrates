@@ -71,6 +71,8 @@ pod-offline = { workspace = true }
 pod-opentunnel = { workspace = true }
 # `fuzzing` is out: it is for the fuzz targets of fuzz/, and no consumer turns it on.
 pod-piping = { workspace = true }
+# `cli`: the parser, the manual and the status socket of the binary podportal.
+pod-portal = { workspace = true, features = ["cli"] }
 # `fuzzing` is out: it is for the fuzz targets of fuzz/, and no consumer turns it on.
 pod-proxy = { workspace = true, features = ["blocking", "ech"] }
 pod-qga = { workspace = true }

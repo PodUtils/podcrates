@@ -132,7 +132,22 @@ sh podrelay-install.sh
 `sh scripts/install/test-podrelay.sh [--strict]` tests this installer: the
 tree copy that refuses, a first and a second run, a target with no asset,
 the offline bundle, and the install in the labs of `podlab`. The job
-`install` of `ci.yml` runs it with `--strict`.
+`install` of `ci.yml` runs it with `--strict`. `scripts/install/test-daemon.sh`
+has the test of `podrelay` and of `podportal`.
+
+## podportal
+
+`release.yml` builds `podportal` of `pod-portal` (feature `cli`), and makes
+`podportal-install.sh` and `podportal-VERSION.tar.gz`, as it does for
+`podrelay`. There is no image and no unit. The self-check is
+`podportal check-owner` of a file that is not there.
+
+```sh
+curl -fsSLO https://github.com/PodUtils/podcrates/releases/download/vVERSION/podportal-install.sh
+sh podportal-install.sh
+```
+
+`sh scripts/install/test-podportal.sh [--strict]` tests this installer.
 
 ## The test
 

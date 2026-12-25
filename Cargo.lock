@@ -5211,6 +5211,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "pod-portal"
+version = "0.97.0"
+dependencies = [
+ "clap",
+ "libc",
+ "pod-control",
+ "pod-core",
+ "pod-hostprobe",
+ "pod-manual",
+ "pod-proxy",
+ "pod-testkit",
+ "pod-ws",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "socket2",
+ "tokio",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
 name = "pod-proxy"
 version = "0.97.0"
 dependencies = [
@@ -7505,6 +7527,7 @@ dependencies = [
  "pod-offline",
  "pod-opentunnel",
  "pod-piping",
+ "pod-portal",
  "pod-proxy",
  "pod-qga",
  "pod-quic",

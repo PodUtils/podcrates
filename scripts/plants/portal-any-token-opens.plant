@@ -1,0 +1,6 @@
+# podportal takes each token that a request sends: the test of the wrong
+# tokens must fail.
+ENTRY=T-4522
+GROUP=relay
+EXPECT='test token::tests::authorization_carries_a_bearer_and_another_header_the_text \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- token::tests::authorization_carries_a_bearer_and_another_header_the_text'

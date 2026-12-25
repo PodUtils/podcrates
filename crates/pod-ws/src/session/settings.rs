@@ -1,0 +1,32 @@
+//! The settings of one session that its caller gives at the start: the size
+//! of a read, the size of a message that goes out, and the mask of zero.
+
+use super::RelaySession;
+
+impl<S> RelaySession<S> {
+    /// Read the socket in pieces of at most `bytes`, in place of 16 KiB: a
+    /// large message then takes fewer reads. The session keeps one buffer of
+    /// this size from its first read on.
+    pub fn with_read_chunk(mut self, bytes: usize) -> Self {
+        self.reader.get_mut().read_chunk = bytes.max(1);
+        self
+    }
+
+    /// Mask each frame with a key of zero, which a peer reads the same
+    /// whether it applies the mask or not: wstunnel's server, by default,
+    /// takes a payload without its mask, so a fresh key would change each
+    /// byte. The frames keep the mask bit that RFC 6455 asks of a
+    /// client.
+    pub fn with_zero_mask(mut self) -> Self {
+        self.zero_mask = true;
+        self
+    }
+
+    /// Send no binary message over `max` bytes: a larger payload goes as
+    /// several messages, never as fragments of one, as a peer that cuts each
+    /// message at a size of its own needs (the origin of `cloudflared`).
+    pub fn with_max_message(mut self, max: usize) -> Self {
+        self.max_message = Some(max.max(1));
+        self
+    }
+}

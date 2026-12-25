@@ -440,8 +440,8 @@ fourth argument of the script names the list when it is elsewhere.
    `pod-fake-github`, `pod-fake-githome` and `pod-release` to
    `ghcr.io/podutils/NAME:vX.Y.Z` (call C789). The
    dry run builds these images too, and pushes nothing. The release also
-   holds `podrelay` (two static binaries, `podrelay-install.sh` and its
-   bundle); it has no image.
+   holds `podrelay` and `podportal` (for each one two static binaries, its
+   installer and its bundle); they have no image.
    The dry run does not run the steps that run on a tag only: the
    signature, `pod-release verify --all`, the changed-copy checks, the
    release, the push of the images and the notes. After a change of one of

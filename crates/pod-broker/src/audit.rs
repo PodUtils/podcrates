@@ -14,8 +14,7 @@ use pod_core::{Class, Stage};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-/// One audit line. `schemas/log.v1.schema.json` comes from this type: it
-/// is the one writer of JSON log lines in podcrates.
+/// One audit line. `schemas/log.v1.schema.json` comes from this type.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
 #[cfg_attr(

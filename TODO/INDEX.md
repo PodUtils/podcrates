@@ -1687,6 +1687,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4518](upkeep.md) | P2 | S | M5 | defect | open | `cloud-setup.sh`: hold the pins of zig and cargo-zigbuild, and fail when a requested tool is missing (GitHub #340) |
 | [T-4519](upkeep.md) | P3 | S | M5 | defect | done | `pod-todo`: a pull request that GitHub deleted has a line in the list of the numbers |
 | [T-4521](adapters.md) | P1 | S | M3 | defect | partial | `pod-warp`: a team account has a word in `managed`, and a field of an unknown form costs the device (PodUtils/podnet#1075) |
+| [T-4522](relay.md) | P1 | M | M4 | feature | partial | `pod-portal`: a server of WebSockets that copies each one to a fixed local target, and `podportal` |
 | [T-4523](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream past the limits of a relay's session and past the loss of a relay, and the limits as a document |
 | [T-4524](adapters.md) | P1 | S | M3 | defect | partial | `pod-warp`: a new TUN session sends TCP at once, and the caller filters its packets (PodUtils/podnet#1075) |
 | [T-4525](relay.md) | P1 | M | M2 | defect | partial | `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json` |

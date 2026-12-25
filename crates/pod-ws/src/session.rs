@@ -31,11 +31,13 @@ use crate::frame::{self, Frame};
 pub use crate::limits::{Limits, MAX_MESSAGE};
 use crate::wire::{next_event_from_bytes, write_frame_as};
 
-/// The most bytes of one read of the socket.
+/// The most bytes of one read of the socket, unless its caller sets them.
 const READ_CHUNK: usize = 16 * 1024;
 
 // The constructors of the roads of the relay.
 mod roads;
+// The settings of one session.
+mod settings;
 
 /// The stream of a dial, boxed, as the roads of `pod-tls` take it.
 pub use pod_core::BoxedIo;
@@ -104,6 +106,8 @@ struct Reader<S> {
     /// The buffer of the reads of the socket: one for the session, made at
     /// the first read, so that an idle session holds none.
     read_buf: Vec<u8>,
+    /// The size of `read_buf` ([`RelaySession::with_read_chunk`]).
+    read_chunk: usize,
     close_received: bool,
     /// A fragmented message being reassembled: its opcode and payload so far.
     partial: Option<(u8, Vec<u8>)>,
@@ -131,6 +135,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 half: read,
                 pending: buf,
                 read_buf: Vec::new(),
+                read_chunk: READ_CHUNK,
                 close_received: false,
                 partial: None,
                 idle,
@@ -191,27 +196,9 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         self
     }
 
-    /// Mask each frame with a key of zero, which a peer reads the same
-    /// whether it applies the mask or not: wstunnel's server, by default,
-    /// takes a payload without its mask, so a fresh key would change each
-    /// byte. The frames keep the mask bit that RFC 6455 asks of a
-    /// client.
-    pub fn with_zero_mask(mut self) -> Self {
-        self.zero_mask = true;
-        self
-    }
-
     /// Name the other end in the words of an error, such as `the server`.
     pub fn naming(mut self, peer: &'static str) -> Self {
         self.peer_name = peer;
-        self
-    }
-
-    /// Send no binary message over `max` bytes: a larger payload goes as
-    /// several messages, never as fragments of one, as a peer that cuts each
-    /// message at a size of its own needs (the origin of `cloudflared`).
-    pub fn with_max_message(mut self, max: usize) -> Self {
-        self.max_message = Some(max.max(1));
         self
     }
 
@@ -425,7 +412,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 },
                 None => {
                     if reader.read_buf.is_empty() {
-                        reader.read_buf = vec![0u8; READ_CHUNK];
+                        reader.read_buf = vec![0u8; reader.read_chunk];
                     }
                     let read = reader.half.read(&mut reader.read_buf);
                     let n = match reader.idle {

@@ -1,0 +1,33 @@
+//! A server of plain WebSockets (RFC 6455) that copies each one to a TCP
+//! target that its start names. TLS ends in front of it.
+//!
+//! * [`Settings`] and [`Portal`]: the server, its accept loop and its
+//!   planned stop;
+//! * [`Token`]: the header of the token and the compare of its digest;
+//! * [`Target`]: a name with a fixed address or with an [`Owner`] file, which
+//!   each connection reads again;
+//! * [`Code`]: the stable word of each answer before the upgrade;
+//! * [`Status`]: the counts, the targets and the open connections;
+//! * [`Note`]: one line of the log, which the caller writes.
+//!
+//! A request shows its token before the server tells anything of its state.
+//! A connection with no token yet takes no slot of the open connections.
+
+mod carry;
+mod code;
+mod conn;
+mod note;
+mod owner;
+mod portal;
+mod state;
+mod target;
+mod token;
+mod waiting;
+
+pub use code::Code;
+pub use note::{Note, Notes};
+pub use owner::Owner;
+pub use portal::{Bounds, MESSAGE_MOST, Portal, Settings};
+pub use state::{ConnectionStatus, Status, TargetStatus};
+pub use target::{Target, To};
+pub use token::{Form, Token};

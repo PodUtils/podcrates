@@ -1,0 +1,157 @@
+//! The exit codes and the manual of `podportal`, from the command tree of
+//! its parser, read by `pod_manual::clap`.
+
+use pod_core::Class;
+use pod_manual::{Example, Exit, Group, Manual, Var, VarGroup};
+
+/// The server stopped at a signal, or the command wrote its text.
+pub const EXIT_OK: i32 = 0;
+/// A usage error of the command line.
+pub const EXIT_USAGE: i32 = 64;
+/// An owner file is not valid.
+pub const EXIT_DATA: i32 = 65;
+/// An owner file does not exist.
+pub const EXIT_NOT_FOUND: i32 = 66;
+/// No server answers, or nothing listens on the port of an owner file.
+pub const EXIT_UNAVAILABLE: i32 = 69;
+/// A fault of the host inside the program.
+pub const EXIT_INTERNAL: i32 = 70;
+/// A port that this user cannot take, or a process that cannot be read.
+pub const EXIT_PERMISSION: i32 = 71;
+/// The log file or the status socket cannot be made.
+pub const EXIT_CANT_CREATE: i32 = 73;
+/// The standard output took no text.
+pub const EXIT_IO: i32 = 74;
+/// A port in use, or a process that started again: try again.
+pub const EXIT_TEMP: i32 = 75;
+/// The answer at the status socket is not one of podportal.
+pub const EXIT_PROTOCOL: i32 = 76;
+/// The token or its file is not valid.
+pub const EXIT_CONFIG: i32 = 78;
+/// Another process listens, or the target is beyond the loopback.
+pub const EXIT_POLICY: i32 = 79;
+/// This system has no status socket.
+pub const EXIT_UNSUPPORTED: i32 = 80;
+
+/// The exit code of a failure of `class`.
+pub fn code(class: Class) -> i32 {
+    i32::from(class.exit_code())
+}
+
+fn facts() -> pod_manual::Facts {
+    let exits = vec![
+        Exit::new(EXIT_OK, "ok", "The server stopped at SIGTERM or SIGINT, or the command wrote its text."),
+        Exit::new(EXIT_USAGE, "usage", "A usage error of the command line."),
+        Exit::new(EXIT_DATA, "data", "The owner file is not valid (owner_file_bad)."),
+        Exit::new(EXIT_NOT_FOUND, "notfound", "The owner file does not exist (owner_file_missing)."),
+        Exit::new(
+            EXIT_UNAVAILABLE,
+            "unavailable",
+            "No server answers at the status socket, the address cannot be used, or no process listens (no_listener).",
+        ),
+        Exit::new(EXIT_INTERNAL, "internal", "The host gave the program no thread or no signal."),
+        Exit::new(
+            EXIT_PERMISSION,
+            "permission",
+            "This user cannot listen on the port, or cannot read the process of the owner file (owner_unreadable).",
+        ),
+        Exit::new(EXIT_CANT_CREATE, "cantcreate", "The log file or the status socket cannot be made."),
+        Exit::new(EXIT_IO, "ioerr", "A write to the standard output failed."),
+        Exit::new(
+            EXIT_TEMP,
+            "tempfail",
+            "Try again: the port is in use (port_in_use), or the process of the owner file changed (owner_changed).",
+        ),
+        Exit::new(EXIT_PROTOCOL, "protocol", "The answer at the status socket is not one of podportal."),
+        Exit::new(EXIT_CONFIG, "config", "The token, its digest or its file is not valid. Do not start again."),
+        Exit::new(
+            EXIT_POLICY,
+            "policy",
+            "The port has another owner (foreign_listener), or it is not on the loopback (beyond_loopback).",
+        ),
+        Exit::new(EXIT_UNSUPPORTED, "unsupported", "This system has no status socket."),
+    ];
+    let var = |names: &[&str], meaning: &str| Var { used_by: "serve".to_string(), ..Var::reads(names, meaning) };
+    let token = VarGroup {
+        name: "The token".to_string(),
+        vars: vec![
+            var(&["PODPORTAL_TOKEN"], "The token. podportal removes the variable from its environment."),
+            var(
+                &["PODPORTAL_TOKEN_SHA256"],
+                "The SHA-256 of the token, in 64 hex digits. podportal removes the variable from its environment.",
+            ),
+        ],
+    };
+    pod_manual::Facts { variables: vec![token, pod_manual::pager::variables()], exits, ..pod_manual::Facts::default() }
+}
+
+const DESCRIPTION: &[&str] = &[
+    "podportal takes WebSockets on a plain HTTP/1.1 port and copies each one to a TCP target that its start names. A client cannot name an address. TLS ends in front of podportal.",
+    "Each target has a name. The path PATH/NAME or the header of --target-header selects a target. With no name, a connection goes to the first target.",
+    "A target NAME=@FILE has an owner file: one JSON object with port, pid and start. start is field 22 of /proc/PID/stat, as text. podportal reads the file again for each connection. A supervisor writes a new file when the process starts again, and podportal does not start again. Write the new file beside the old one, then rename it.",
+    "For an owner file, podportal checks that the process still has the start time. Then it checks that the process holds each socket that listens on the port, and that each one is on the loopback.",
+    "Each request must carry the token. Give the token, or its SHA-256, in exactly one place: --token-file, --token-sha256-file, PODPORTAL_TOKEN or PODPORTAL_TOKEN_SHA256. No flag takes the token itself. --token-header names the header of the token. With --token-form hex, the header has 64 hex digits and the SHA-256 covers their 32 bytes.",
+    "A refusal is a JSON object with error and message. The code forbidden is for a wrong token or a wrong Origin, and the answer does not say which one. not_websocket, unknown_target and busy are about the request and the limit. The other codes are about the target: no_listener, foreign_listener, beyond_loopback, owner_file_missing, owner_file_bad, owner_changed, owner_unreadable and refused.",
+    "Past --max-connections, a request gets 429 with the open connections, the limit and Retry-After. A connection that did not show a token takes no place of this limit. 64 of them wait at most, 5 seconds each. A new one then takes the place of the oldest one.",
+    "Each binary message has the bytes of one read of the target, at most 256 KiB. There is no compression. podportal sends a ping each --ping. A client that sends nothing for --dead-after, no pong either, loses its place.",
+    "The end of one side ends the other side. The bytes that came before the end still go out, for 5 seconds at most.",
+    "At SIGTERM or SIGINT, podportal frees its port at once. Open connections go on for --drain and then get the close code 1001. A second signal ends podportal at once.",
+    "podportal status asks the server at its --status-socket. podportal check-owner does the check of one owner file and writes its code.",
+];
+
+fn s(t: &str) -> String {
+    t.to_string()
+}
+
+/// The manual of the command tree `cmd`.
+pub fn manual(cmd: clap::Command) -> Manual {
+    let mut m = pod_manual::clap::read(cmd).with_help_flags();
+    m.version = env!("CARGO_PKG_VERSION").to_string();
+    let epoch = option_env!("SOURCE_DATE_EPOCH").and_then(|s| s.trim().parse().ok());
+    m.date = epoch.map(pod_manual::model::date_of).unwrap_or_default();
+    m.description = DESCRIPTION.iter().map(|p| s(p)).collect();
+    m.facts = facts();
+    let example = |command: &str, meaning: &str| Example { command: s(command), meaning: s(meaning) };
+    m.examples = vec![
+        example(
+            "podportal serve --target vm=127.0.0.1:2022 --token-file /run/portal/token",
+            "Serve one target at /ws, with the token in Authorization.",
+        ),
+        example(
+            "podportal serve --target vm=@/run/portal/vm.json --target host=127.0.0.1:2222 --target-header X-Plane --token-header X-Lease-Token --token-sha256-file /run/portal/token.sha256 --status-socket /run/portal/status.sock",
+            "Serve two targets, one with an owner file, and a status socket.",
+        ),
+        example("podportal status --socket /run/portal/status.sock --json", "Write the state of the server as JSON."),
+        example("podportal check-owner /run/portal/vm.json", "Check the process of one owner file."),
+        example("podportal man --no-pager serve", "Write the section of podportal serve, with no pager."),
+    ];
+    m.see_also = vec![s("https://github.com/PodUtils/podcrates")];
+    if let Some(root) = m.commands.iter_mut().find(|c| c.path.is_empty()) {
+        root.lead = vec![
+            example("podportal serve --target NAME=127.0.0.1:PORT --token-file FILE", "Serve one target."),
+            example("podportal man", "Read the manual."),
+        ];
+        let group =
+            |title: &str, words: &[&str]| Group { title: s(title), commands: words.iter().map(|w| s(w)).collect() };
+        root.groups = vec![
+            group("Serve WebSockets", &["serve"]),
+            group("Look at a server and its targets", &["status", "check-owner"]),
+            group("Read the manual", &["man"]),
+        ];
+    }
+    m
+}
+
+/// The documents of `llms.txt`. Their text is not in the binary.
+#[cfg(test)]
+pub fn docs() -> Vec<pod_manual::llms::Doc> {
+    vec![pod_manual::llms::Doc {
+        path: s("README.md"),
+        meaning: s("The server: its answers, its owner files, its memory and the library under it."),
+        body: String::new(),
+    }]
+}
+
+/// The base of the links of `llms.txt`.
+#[cfg(test)]
+pub const DOCS_BASE: &str = "https://github.com/PodUtils/podcrates/blob/main/crates/pod-portal/";
