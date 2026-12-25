@@ -5,7 +5,9 @@
 //! `pod-relay` work against this daemon with no other relay. Beyond the
 //! contract, as podssh's relay role:
 //!
-//! * a bound of 1 MiB for a slow receiver ([`outbox`]);
+//! * a bound of 1 MiB for a node, whose senders wait for room ([`outbox`]), and
+//!   a larger one for each slow operator, under one bound for all
+//!   ([`queues`]);
 //! * a frame in flight for a session just closed is dropped, not the node's
 //!   socket ([`link::IN_FLIGHT`]);
 //! * `1012` to each socket before a planned stop, after the frames that wait
@@ -37,6 +39,7 @@ mod node;
 pub(crate) mod operator;
 pub mod outbox;
 pub mod proto;
+pub mod queues;
 pub mod spares;
 
 use std::net::IpAddr;

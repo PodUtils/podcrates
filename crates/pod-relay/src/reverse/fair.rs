@@ -222,6 +222,11 @@ impl<K: Eq + Hash + Clone, T> Fair<K, T> {
         self.shared.freed.notify_waiters();
     }
 
+    /// Whether the queue was shut ([`Fair::shut`]).
+    pub fn is_shut(&self) -> bool {
+        lock(&self.shared.state).shut
+    }
+
     /// The room taken now, the pieces in flight too.
     pub fn used(&self) -> usize {
         lock(&self.shared.state).used

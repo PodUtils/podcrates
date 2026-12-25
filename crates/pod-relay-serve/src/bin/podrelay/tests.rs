@@ -137,7 +137,7 @@ fn print_unit_keeps_each_secret_file_out_of_exec_start() {
 /// with a cap has it after each start.
 #[test]
 fn print_unit_keeps_each_limit_of_a_session() {
-    let limits = "--max-session-mib 64 --session-hours 24 --idle 60 --keepalive 20 --connect 5";
+    let limits = "--max-session-mib 64 --reverse-queue-mib 16 --session-hours 24 --idle 60 --keepalive 20 --connect 5";
     let line = format!("print-unit --name mw-1.ssh.example --acme {limits}");
     let words: Vec<&str> = line.split(' ').collect();
     let super::Cmd::PrintUnit { program, flags } = parse(&words) else { panic!("not print-unit") };
