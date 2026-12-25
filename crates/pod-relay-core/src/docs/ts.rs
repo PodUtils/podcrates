@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use super::text::{self, row};
 use super::{Kind, Live, Site};
-use crate::contract::ts::{CLOSES, DERP_PORT, REGION_ID, SUBPROTOCOL, VERSION, admit, limits, path};
+use crate::contract::ts::{CLOSES, DERP_PORT, REGION_ID, SUBPROTOCOL, VERSION, WORKER_CLOSES, admit, limits, path};
 use crate::middleware::Relay;
 
 /// The URL of DERP over WebSocket on a host.
@@ -120,7 +120,7 @@ pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
     row(&mut out, "Live keys (the middlewares only; bearer)", &format!("https://{origin}{}", path::MIDDLEWARE_KEYS));
     out.push_str("\n## Middlewares (the default route)\n\n");
     text::middlewares(&mut out, site, live, str::to_string);
-    text::probe_rule(&mut out, Relay::Ts.road());
+    text::probe_rule(&mut out, Relay::Ts);
     out.push_str("## Hosts in order (`/relays.json`)\n\n");
     text::order_table(&mut out, &text::order(site, live), derp);
     out.push_str(
@@ -199,7 +199,8 @@ fn protocol(out: &mut String, planned_stop: bool) {
         limits::KEEPALIVE_MS / 1000
     );
     out.push_str("| Code | Reason |\n| --- | --- |\n");
-    for c in CLOSES {
+    let of_the_worker = if planned_stop { &[] } else { WORKER_CLOSES };
+    for c in CLOSES.iter().chain(of_the_worker) {
         let _ = writeln!(out, "| {} | {} |", c.code, c.reason);
     }
     if planned_stop {
@@ -218,10 +219,23 @@ fn protocol(out: &mut String, planned_stop: bool) {
         out,
         "\n## Limits\n\n\
          - A DERP frame has at most {} bytes; a packet has at most {} bytes.\n\
-         - A receiver with over {} MiB that it did not get loses its packets; the relay does not queue them.\n\
+         - {}\n\
          - The Worker has no UDP: no STUN there. The middlewares serve STUN.",
         limits::FRAME_MAX_BYTES,
         limits::PACKET_MAX_BYTES,
-        limits::UNSENT_MAX_BYTES >> 20,
+        unsent(planned_stop),
     );
+}
+
+/// What a slow receiver meets at a middleware or at the Worker.
+fn unsent(middleware: bool) -> String {
+    if middleware {
+        return "A receiver that reads too slowly loses its packets; its connection stays.".to_string();
+    }
+    format!(
+        "A receiver with over {} MiB that it did not get loses its packets; the relay does not queue them.\n  \
+         Over {} MiB for all receivers, the relay closes the slowest ones (`1011 relay backpressure`).",
+        limits::UNSENT_MAX_BYTES >> 20,
+        limits::UNSENT_TOTAL_MAX_BYTES >> 20
+    )
 }

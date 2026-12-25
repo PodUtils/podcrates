@@ -59,7 +59,12 @@ fn generated() -> PathBuf {
 #[test]
 fn each_limit_of_the_ssh_relay_is_the_contract_constant() {
     let s = service("ajam-relay");
-    for (name, want) in ssh::LIMITS.named() {
+    // The Worker publishes a larger queue than a relay that publishes none.
+    let reverse = [
+        (ssh::REVERSE_BYTES, ssh::LIMITS.max_reverse_session_bytes),
+        (ssh::REVERSE_QUEUE, ssh::reverse::WORKER_QUEUE_BYTES),
+    ];
+    for (name, want) in ssh::LIMITS.named().into_iter().chain(reverse) {
         let fact = name.replace('_', "-");
         let got = s.int(&fact).unwrap_or_else(|| panic!("ajam-relay has no fact {fact}"));
         assert_eq!(

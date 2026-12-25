@@ -8,7 +8,7 @@ use super::{Close, closes_json};
 use crate::middleware::shape;
 
 /// The version of the contract that these constants give.
-pub const VERSION: &str = "2026-12-08-r8";
+pub const VERSION: &str = "2026-12-25-r1";
 
 /// The WebSocket subprotocol of DERP.
 pub const SUBPROTOCOL: &str = "derp";
@@ -65,8 +65,12 @@ pub mod limits {
     pub const FRAME_MAX_BYTES: u64 = 1024 * 1024;
     /// The largest packet.
     pub const PACKET_MAX_BYTES: u64 = 64 * 1024;
-    /// A receiver with more unsent bytes than this gets its packets dropped.
-    pub const UNSENT_MAX_BYTES: u64 = 1024 * 1024;
+    /// At the Worker, a receiver with more unsent bytes than this gets its
+    /// packets dropped.
+    pub const UNSENT_MAX_BYTES: u64 = 2 * 1024 * 1024;
+    /// At the Worker, the slowest receivers are closed when the unsent bytes
+    /// of all of them pass this.
+    pub const UNSENT_TOTAL_MAX_BYTES: u64 = 32 * 1024 * 1024;
     /// The time between two keepalive frames of the server.
     pub const KEEPALIVE_MS: u64 = 60_000;
 }
@@ -80,6 +84,10 @@ pub const CLOSES: &[Close] = &[
     Close { code: 1009, reason: "frame too large", side: "client" },
     Close { code: 1003, reason: "binary frames only", side: "client" },
 ];
+
+/// Each Close that the Worker sends beside [`CLOSES`]; a middleware drops
+/// packets and closes nobody for them.
+pub const WORKER_CLOSES: &[Close] = &[Close { code: 1011, reason: "relay backpressure", side: "client" }];
 
 /// The contract of the DERP relay as JSON.
 pub fn json() -> Value {
@@ -113,8 +121,10 @@ pub fn json() -> Value {
             "frame_max_bytes": limits::FRAME_MAX_BYTES,
             "packet_max_bytes": limits::PACKET_MAX_BYTES,
             "unsent_max_bytes": limits::UNSENT_MAX_BYTES,
+            "unsent_total_max_bytes": limits::UNSENT_TOTAL_MAX_BYTES,
             "keepalive_ms": limits::KEEPALIVE_MS,
         },
         "closes": closes_json(CLOSES),
+        "worker_closes": closes_json(WORKER_CLOSES),
     })
 }

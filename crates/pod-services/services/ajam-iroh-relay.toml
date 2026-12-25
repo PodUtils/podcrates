@@ -40,8 +40,8 @@ source = { url = "https://iroh.relay.ajam.dev/llms-full.txt", read = 2026-12-09,
 # pod-services ties the two.
 [[fact]]
 name = "measured-version"
-value = "2026-12-08-r6"
-source = { url = "https://iroh.relay.ajam.dev/health", read = 2026-12-08, note = "the member version" }
+value = "2026-12-25-r1"
+source = { url = "https://iroh.relay.ajam.dev/health", read = 2026-12-25, note = "the member version" }
 
 # The place of each middleware: the members region and colo of the
 # MIDDLEWARES list of the Worker (pod_relay_core::middleware::Middleware).
@@ -82,14 +82,14 @@ source = { measured = "the lines of GET https://iroh.relay.ajam.dev/llms-full.tx
 
 [[fact]]
 name = "contract-sha256"
-value = "154c2ca440c9e98b73012778b9e4ed3be012bcf6447e9eb7a4972aa6696d365d"
-source = { measured = "the SHA-256 of GET https://iroh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines; ten reads gave the same", read = 2026-12-09 }
+value = "b4391330f5ee3dc24a790f6203114e3eb1c82800e1e22d54fb2f4d9f40ab55fe"
+source = { measured = "the SHA-256 of GET https://iroh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines; one read", read = 2026-12-25 }
 
 [[fact]]
 name = "contract-bytes"
 value = 4793
 unit = "bytes"
-source = { measured = "the length of GET https://iroh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines", read = 2026-12-09 }
+source = { measured = "the length of GET https://iroh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines", read = 2026-12-25 }
 
 # A change of the contract: services.yml runs it each day.
 [[watch]]

@@ -124,10 +124,23 @@ value = 262144
 unit = "bytes"
 source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json?host=github.com&port=22", read = 2026-11-06, note = "the member max_frame_bytes of limits; podssh relay-limits.toml read the same on 2026-10-31" }
 
+# The limits of the reverse road, which the relay publishes beside the others.
+[[fact]]
+name = "max-reverse-session-bytes"
+value = 9007199254740991
+unit = "bytes"
+source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json", read = 2026-12-25, note = "the member max_reverse_session_bytes of limits, which is no cap" }
+
+[[fact]]
+name = "reverse-queue-bytes"
+value = 8388608
+unit = "bytes"
+source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json", read = 2026-12-25, note = "the member reverse_queue_bytes of limits" }
+
 # The version of the relay that podssh's doctor names.
 [[fact]]
 name = "measured-version"
-value = "2026-12-20-r1"
+value = "2026-12-25-r2"
 source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json", read = 2026-12-25, note = "the member version" }
 
 # The place of each middleware: the members region and colo of the
@@ -160,21 +173,21 @@ source = { measured = "the line of each middleware under Configured here in GET 
 
 [[fact]]
 name = "contract-sha256"
-value = "4d1e8671ee116c824e3dddead86fd0a1e9a02a694cf34ff8dac3a048bc1fa0c4"
-source = { measured = "the SHA-256 of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines; five reads gave the same", read = 2026-12-08 }
+value = "55324e04694e290c47368631323c40543f20ea6e27da80e4975f2cdad863b36f"
+source = { measured = "the SHA-256 of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines; one read", read = 2026-12-25 }
 
 [[fact]]
 name = "contract-bytes"
-value = 25240
+value = 28140
 unit = "bytes"
-source = { measured = "the length of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines", read = 2026-12-08 }
+source = { measured = "the length of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines", read = 2026-12-25 }
 
 [[watch]]
 kind = "http-json"
 url = "https://tcp.ssh.relay.ajam.dev/relays.json?host=github.com&port=22"
 pointer = "/limits"
-facts = ["connect-timeout-ms", "idle-timeout-ms", "max-session-ms", "max-session-bytes", "max-frame-bytes"]
-members = ["connect_timeout_ms", "idle_timeout_ms", "max_session_ms", "max_session_bytes", "max_frame_bytes"]
+facts = ["connect-timeout-ms", "idle-timeout-ms", "max-session-ms", "max-session-bytes", "max-frame-bytes", "max-reverse-session-bytes", "reverse-queue-bytes"]
+members = ["connect_timeout_ms", "idle_timeout_ms", "max_session_ms", "max_session_bytes", "max_frame_bytes", "max_reverse_session_bytes", "reverse_queue_bytes"]
 
 [[watch]]
 kind = "http-json"

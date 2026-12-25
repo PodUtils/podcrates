@@ -8,7 +8,7 @@ use super::TokenUse;
 use crate::token::Scope;
 
 /// The version of the contract that these constants give.
-pub const VERSION: &str = "2026-12-08-r6";
+pub const VERSION: &str = "2026-12-25-r1";
 
 /// The WebSocket subprotocols, newest first; the relay takes the newest
 /// that a client offers.

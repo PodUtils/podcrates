@@ -430,7 +430,8 @@ sends:
   The node then opens each new link with 768 KiB for 60 s
   (`reverse::layered::CROWDED`), which each relay holds.
 * The node is one receiver: all operators together share its queue. `podrelay`
-  waits for room there. The default relay closes the node past 1 MiB. A
+  waits for room there. The default relay closes the slowest operator past
+  its queue, and the node stays. A
   program that sends on N sessions at once to one node there calls
   `Several::sharing(N)`: each session gets a part of N of the window. Two
   programs that do not know of each other need a change of the layer or of
