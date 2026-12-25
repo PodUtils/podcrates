@@ -171,3 +171,53 @@ async fn text_that_a_node_reads_has_no_bound() {
         assert_eq!(next(&client).await.0, frame::OPCODE_TEXT, "text {n}");
     }
 }
+
+/// The payload as the frames of a client, cut in pieces of `piece` bytes.
+fn fragments(opcode: u8, payload: &[u8], piece: usize) -> Vec<u8> {
+    let last = payload.len().div_ceil(piece) - 1;
+    let frames = payload.chunks(piece).enumerate().flat_map(|(n, bytes)| {
+        let opcode = if n == 0 { opcode } else { frame::OPCODE_CONTINUATION };
+        frame::encode_slice(n == last, opcode, bytes, frame::Role::Client, [1, 2, 3, 4])
+    });
+    frames.collect()
+}
+
+/// Each message that the contract allows comes whole, in one frame or in
+/// fragments, and so does one a byte too large, which gets the contract's
+/// Close from the road.
+#[tokio::test]
+async fn each_lawful_message_passes_the_limits_of_a_reverse_socket() {
+    use tokio::io::AsyncWriteExt;
+    let (mut client, ours) = tokio::io::duplex(1 << 20);
+    let (mut frames, reader) = frames_of(Arc::new(session(ours, Vec::new())));
+    let sizes = [
+        (frame::OPCODE_BINARY, NODE_FRAME_MAX),
+        (frame::OPCODE_BINARY, NODE_FRAME_MAX + 1),
+        (frame::OPCODE_BINARY, OPERATOR_PAYLOAD_MAX),
+        (frame::OPCODE_TEXT, CONTROL_FRAME_MAX),
+        (frame::OPCODE_TEXT, CONTROL_FRAME_MAX + 1),
+    ];
+    for (opcode, size) in sizes {
+        for piece in [size, 1000] {
+            client.write_all(&fragments(opcode, &vec![b'x'; size], piece)).await.unwrap();
+            let got = tokio::time::timeout(LIMIT, frames.recv()).await.expect("in time").expect("open").expect("read");
+            assert_eq!((got.opcode, got.payload.len()), (opcode, size), "in pieces of {piece}");
+        }
+    }
+    reader.abort();
+}
+
+/// Sixteen messages that nobody takes hold 4 MiB at most: fragments past
+/// [`READS`] end the socket, and do not join to 16 MiB.
+#[tokio::test]
+async fn fragments_past_the_limit_end_a_reverse_socket() {
+    use tokio::io::AsyncWriteExt;
+    let (client, ours) = tokio::io::duplex(1 << 20);
+    let (mut frames, _reader) = frames_of(Arc::new(session(ours, Vec::new())));
+    let (_answers, mut client) = tokio::io::split(client);
+    let sent = fragments(frame::OPCODE_BINARY, &vec![b'x'; READS.message + 1], 64 * 1024);
+    client.write_all(&sent).await.unwrap();
+    let got = tokio::time::timeout(LIMIT, frames.recv()).await.expect("in time").expect("the end");
+    assert!(matches!(got, Err(SessionError::TooLarge(_))), "{:?}", got.map(|f| f.payload.len()));
+    const { assert!(WAITING * READS.message <= 4 << 20) };
+}

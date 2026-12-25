@@ -16,9 +16,10 @@ use std::time::Duration;
 
 use pod_relay::reverse::SessionId;
 use pod_relay::reverse::fair::{Fair, Refused, Turn};
-use pod_ws::SessionError;
-use pod_ws::frame::{self, Frame};
+use pod_relay_core::contract::ssh::reverse::{CONTROL_FRAME_MAX, NODE_FRAME_MAX, OPERATOR_PAYLOAD_MAX};
+use pod_ws::frame::{self, FORWARD_MAX_FRAME, Frame};
 use pod_ws::session::RelaySession;
+use pod_ws::{Limits, SessionError};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::JoinHandle;
@@ -352,6 +353,30 @@ fn cost(len: usize) -> usize {
     len.clamp(1, BOUND)
 }
 
+/// The largest frame and message that a reverse socket reads: more than each
+/// lawful one of the contract (a frame of a node, [`NODE_FRAME_MAX`]; the
+/// payload of an operator; a text), so that one a little too large still
+/// gets the contract's Close, and little enough for the messages that wait
+/// ([`WAITING`]). Without it, fragments join to a message of 16 MiB.
+pub const READS: Limits = Limits { message: FORWARD_MAX_FRAME, frame: FORWARD_MAX_FRAME };
+
+const _: () = {
+    assert!(READS.message >= NODE_FRAME_MAX && READS.message >= OPERATOR_PAYLOAD_MAX);
+    assert!(READS.message >= CONTROL_FRAME_MAX);
+};
+
+/// The messages of one socket that wait for its task.
+const WAITING: usize = 16;
+
+/// The role's session of a reverse socket on `stream`, after its upgrade:
+/// a server's, which reads at most [`READS`].
+pub fn session<S>(stream: S, pending: Vec<u8>) -> RelaySession<S>
+where
+    S: AsyncRead + AsyncWrite,
+{
+    pod_ws::server::session(stream, pending, None).with_limits(READS)
+}
+
 /// The socket's messages, read by a task of its own: a read that a `select!`
 /// dropped could stop in the middle of the Pong that it writes. The last is
 /// the Close, or the error that ended the socket.
@@ -359,7 +384,7 @@ pub fn frames_of<S>(session: Arc<RelaySession<S>>) -> (mpsc::Receiver<Result<Fra
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
-    let (tx, rx) = mpsc::channel(16);
+    let (tx, rx) = mpsc::channel(WAITING);
     let task = tokio::spawn(async move {
         loop {
             let read = session.read_frame().await;
