@@ -200,22 +200,39 @@ one that 95 of 100 messages stay under. The numbers are of a simulation.
 | 100 Mbit/s, 40 ms, now 190 ms | 3.9 MB/s, 155 ms | 12.5 MB/s, 410 ms | 12.2 MB/s, 177 ms |
 | 100 Mbit/s, 150 ms, 2 % lost | 4.1 MB/s, 223 ms | 12.5 MB/s, 559 ms | 10.7 MB/s, 412 ms |
 
+Measured on one machine with 5 CPUs over the loopback, with 75 ms each way
+(`crates/pod-relay-serve/tests/reverse_rate.rs`), the delay after the first
+second of the copy:
+
+| Path | 768 KiB | 6 MiB | The rule |
+| --- | --- | --- | --- |
+| 10 Mbit/s | 1.3 MB/s, 596 ms | 1.2 MB/s, over 4 s | 1.2 MB/s, 323 ms |
+| 100 Mbit/s | 4.7 MB/s, 131 ms | 12.5 MB/s, 434 ms | 12.5 MB/s, 167 ms |
+| No limit, one stream | 4.6 MB/s | 38.7 MB/s | 38.7 MB/s |
+| No limit, four streams | 18.8 MB/s | 158.0 MB/s | 151.2 MB/s |
+
+It is not measured between two machines over a real relay.
+
 What remains:
 
 * The bytes of a stream are in order, so nothing overtakes. A key press behind a
   copy takes one way of the path, the queue of 40 ms to 75 ms, and up to 64 KiB
   at the speed of the path: 52 ms at 10 Mbit/s, and 524 ms at 1 Mbit/s. With a
   loss it waits for the lost bytes too.
+* In the first second of a copy a key press waits longer. On 10 Mbit/s it waits
+  for the first 768 KiB, about 0.6 s, as with the fixed window. On 100 Mbit/s the
+  window doubles one time too much before the first sign of a queue: 95 of 100
+  messages took 374 ms at most over the whole run.
 * When a path becomes slower, the bytes that are in flight then go first: 2 s
-  from 100 to 10 Mbit/s at 150 ms. In the first second of a copy, a small
-  message waits as long as with 768 KiB: 0.7 s to 0.8 s on 10 Mbit/s. When its round trip becomes longer by more
+  from 100 to 10 Mbit/s at 150 ms. When its round trip becomes longer by more
   than the queue, the stream is slow for some seconds, until two measures show
   it.
+* A move holds the stream while the new link opens. With two moves in 4 s, a
+  stream carried 27 MB/s to 33 MB/s, and 38 MB/s with none.
 * Streams that share a path can share it unevenly. Each one gets a fifth of its
   fair part at least in the tests; the least in the model is 0.31, with four on
   10 Mbit/s. Each one adds its own queue: with four on 100 Mbit/s, a small
-  message waits 338 ms to 488 ms,
-  and 279 ms with 768 KiB for each.
+  message waits 338 ms to 488 ms in the model, and 279 ms with 768 KiB for each.
 * A program that can use a stream of its own for its keys does so. That stream
   does not wait behind the lost bytes of the copy, nor behind those that a slow
   target did not take.

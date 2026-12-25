@@ -175,9 +175,12 @@ the node.
 The larger window is the most, not what a stream always has in flight. The
 sender measures its path with one `PING` for each round trip, and keeps what the
 path delivers in that time and a queue of 40 ms to 75 ms. A link starts at
-768 KiB, and doubles in each round trip once that much came back with no queue. A path of
-10 Mbit/s and 40 ms then holds about 160 KiB and not 6 MiB: in the simulation,
-an echo behind a bulk copy in the same session takes 0.14 s and not 5 s.
+768 KiB, and doubles in each round trip once that much came back with no queue.
+Measured with a round trip of 150 ms, an echo behind a bulk copy in the same
+session took 0.32 s one way on 10 Mbit/s, where 6 MiB took over 4 s and 768 KiB
+0.6 s. In the first second of a copy it takes as long as with 768 KiB there, and
+0.37 s on 100 Mbit/s. A stream with no limit carried 38 MB/s. These numbers are
+of one machine over the loopback, not of two machines over a real relay.
 `crates/pod-session/README.md`, "The window follows the path", has the rule, its
 table and what remains. `Settings::paced` turns the rule off. At a relay that
 publishes no queue, or 1 MiB, the window is 768 KiB at each moment.

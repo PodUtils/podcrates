@@ -18217,7 +18217,7 @@ cargo test -p pod-relay-serve --all-features --test relay_limits --test ssh_forw
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -18285,9 +18285,27 @@ Changed after it: the window grows with the acknowledged bytes at the start, a m
 
 There was no loss. In these lines one stream and four carry 97 percent and more of the 6 MiB.
 
-On 10 Mbit/s the start put 300 KiB on top of the first 768 KiB, and the first second was worse than with 768 KiB. So nothing grows now before a first full window came back with no queue. In the simulation the first second is then the same as with 768 KiB, and 20 MB at 1 Gbit/s and 150 ms take 0.87 s. That change is not measured.
+On 10 Mbit/s the start put 300 KiB on top of the first 768 KiB, and the first second was worse than with 768 KiB. So nothing grows now before a first full window came back with no queue. In the simulation the first second is then the same as with 768 KiB, and 20 MB at 1 Gbit/s and 150 ms take 0.87 s. Measured at `06226628` on the same kind of machine:
 
-What stays on 10 Mbit/s: the base was 214 ms, and the path has 155 ms. The first `PING` can share a frame of 64 KiB with the first `DATA`, which takes 52 ms at that rate (read, not proven). The allowed queue is then longer by as much, until a measure of the empty path after 5 s. 345 ms is accepted: the 768 KiB of now give 605 ms.
+| Run | 768 KiB | 6 MiB | The rule |
+| --- | --- | --- | --- |
+| 10 Mbit/s: MB/s, p50 / p95 | 1.3, 555 / 614 | 1.2, 2371 / 4334 | 1.2, 258 / 576 |
+| The same, after the first second | 558 / 596 | none came | 254 / 323 |
+| 100 Mbit/s: MB/s, p50 / p95 | 4.7, 91 / 131 | 12.5, 425 / 436 | 12.5, 161 / 374 |
+| The same, after the first second | 90 / 131 | 426 / 434 | 160 / 167 |
+| No limit, the operator sends, with the messages: MB/s, p50 / p95 | 4.4, 82 / 130 | 39.0, 80 / 103 | 38.4, 79 / 107 |
+| No limit, one from the node | 4.9 | 37.8 | 37.9 |
+| No limit, four from the node | 18.9 | 150.9 | 154.5 |
+| No limit, one from the operator | 4.6 | 38.7 | 38.7 |
+| No limit, four from the operator | 18.8 | 158.0 | 151.2 |
+| One stream that moves two times, from the node and from the operator | not run | not run | 33.3 and 27.2 |
+
+There was no loss. The rule carries 95.7 percent of the 6 MiB at least, and the whole run on 10 Mbit/s has a shorter queue than with 768 KiB. Two numbers are not good, and stay:
+
+- On 100 Mbit/s the start doubles one time too much: 4.5 MiB go where 2.9 MiB fit. So the p95 of the whole run is 374 ms, 278 ms in the run before, and 131 ms with 768 KiB. After the first second it is 167 ms.
+- A stream that moves loses speed at each move: 33.3 MB/s and 27.2 MB/s, where one that does not move carries 38 MB/s. The old link holds while the new one opens. A stream moves only where a relay has a cap, or where nobody knows it.
+
+What stays on 10 Mbit/s: the base was 214 ms and 181 ms in the two runs, and the path has 155 ms. The first `PING` can share a frame of 64 KiB with the first `DATA`, which takes 52 ms at that rate (read, not proven). The allowed queue is then longer by as much, until a measure of the empty path after 5 s. The p95 of 345 ms and 323 ms is accepted: 768 KiB give 605 ms and 596 ms.
 
 Not taken for the other roads and for the 768 KiB of a relay that publishes nothing. In the simulation 768 KiB on 10 Mbit/s also hold a small message for 0.6 s, so the rule can help there. But the rule only makes a window of 768 KiB smaller, and no measure on the default relay shows that it loses no speed.
 
@@ -18296,15 +18314,6 @@ Not written, as the layer has no word for it: a bound for all uploads to one nod
 - a feature name `window.v1` in the `GREETING` and the `OPEN`. A sender that reads it starts with 64 KiB in flight, and an end that does not know it keeps the window of now;
 - a record `WINDOW` with a count of bytes, from the receiver, at any time: the most that the sender has in flight from now on. It goes only to a peer that named the feature, as a decoder of before ends the link at a type that it does not know;
 - the rule of the node: the sum of the windows that it gave stays under three quarters of the queue. For a new session it lowers the windows of the others first, and gives the new one its part once their acknowledged offsets show that the bytes in flight fell. A session that sends nothing for a round trip goes back to 64 KiB.
-
-To do:
-
-1. Compile the work, run the Prove, and correct what fails.
-2. Compare `man/`, `vectors/docs/` and `vectors/relay-facts.json` with their models: they were written by hand.
-3. Run the measure on one machine, and one stream between two machines over a `podrelay`. Write the numbers here.
-4. The default relay: its owner publishes `reverse_queue_bytes` after the repair of its queue, and measures again.
-5. A consumer reads `/relays.json` one time a day (`offer::ask`, `kept::keep_now`) before its first stream. Else its window stays at 768 KiB.
-6. Run the two measures with the changed start, and write the numbers in the table above. What has to hold: the p95 of the whole run at 10 Mbit/s is not above that of 768 KiB in the same run, and each line with no limit has 95 percent of the 6 MiB of the same run. If one does not hold, the start goes back to that of `8080b33a`.
 
 A known limit, which stays (call C2432): the relay sends the close `relay backpressure` of a session to the node after the bytes that the session's operator sent, 1 MiB at most (`text_after`), and the `open` of the next link before them. It shows when the operator uploads while it reads too slowly, and the node takes longer for those bytes than the operator for a new link. The node then opens that link with the large window, and the session can meet the bound one more time. The next link has the 768 KiB. With the rule of 9 a slow operator seldom meets the bound at all.
 
@@ -18352,6 +18361,27 @@ cargo test -p pod-relay-serve --all-features --test relay_limits --test ssh_reve
 sh scripts/plant-each.sh relay-reverse-window-ignores-the-queue session-window-ignores-the-path session-t152-no-capacity session-t668-replay-dropped
 cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- --ignored --nocapture --test-threads=1 the_
 ```
+
+## Done
+
+2026-12-25, `b08b5f5e` for the code, `06226628` for the tree that was measured. Branch `reverse-window`.
+
+- The relay publishes its queue, and the window follows it: `the_window_of_the_reverse_road_follows_the_published_queue` (`crates/pod-relay/src/relay/own_tests.rs`), `the_window_follows_what_the_daemon_publishes` (`crates/pod-relay-serve/tests/ssh_reverse_queue.rs`).
+- A slow operator ends its own session alone: `a_slow_reader_ends_only_its_own_session` in the same file: 20 runs of 20, on the tree before the changes of the start and of the move (`da2d26e4`).
+- The bytes in flight follow the path: the table of `crates/pod-session/tests/session_pace.rs` (`the_rule_keeps_the_rate_and_takes_the_queue_away`, `the_start_brings_a_slow_path_no_more_queue_than_768_kib`, `a_far_end_that_answers_late_or_never_stops_no_stream`, `streams_that_share_a_path_leave_each_one_a_fifth_of_its_part`), and in the pump `a_small_message_behind_a_copy_waits_a_short_queue_and_not_a_whole_window` (`crates/pod-session/tests/session_paced.rs`).
+- A move over the same relay keeps the pace: `only_a_move_over_the_same_relay_goes_on_with_the_pace` (`crates/pod-session/src/pump/paced.rs`), and the steps `moved` of the measure.
+- `Several` takes the cap from the kept document: `the_kept_document_of_a_relay_gives_its_cap_and_its_queue` (`crates/pod-relay/src/reverse/several/tests.rs`).
+- The measure of the Prove at `06226628`: 3 tests pass, and its table is above. One stream with no limit carries 38 MB/s, and 768 KiB carry 4.6 MB/s to 4.9 MB/s.
+- The complete tests, the plants and the lint of `06226628` ran beside this text. Their result is not in it.
+
+Not proven, and not part of this entry's result:
+
+- Two real machines over a real relay. Each number above is of one machine of 5 CPUs over the loopback, with a delay and a limit that the measure makes: no TCP with loss, no TLS, and no other traffic. The 2 percent of loss are of the simulation alone.
+- The default relay. It publishes no queue, so its streams keep 768 KiB and the 5.4 MB/s of the Problem. Its owner publishes `reverse_queue_bytes` after the repair of its queue.
+- A consumer that does not read `/relays.json` one time a day (`offer::ask`, `kept::keep_now`) before its first stream: its window stays at 768 KiB.
+- A bound for all uploads to one node of operators that do not know of each other. It needs the record `WINDOW` of the Approach.
+- The rule on the other roads, and under 768 KiB.
+- The cause of the 1.1 cores of podnet. The sizes above are read, not measured.
 
 # T-4522: `pod-portal`: a server of WebSockets that copies each one to a fixed local target, and `podportal`
 
