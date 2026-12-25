@@ -18304,7 +18304,7 @@ To do:
 3. Run the measure on one machine, and one stream between two machines over a `podrelay`. Write the numbers here.
 4. The default relay: its owner publishes `reverse_queue_bytes` after the repair of its queue, and measures again.
 5. A consumer reads `/relays.json` one time a day (`offer::ask`, `kept::keep_now`) before its first stream. Else its window stays at 768 KiB.
-6. Run `the_delay_of_a_small_message_during_a_copy`, and write its numbers here beside the table of the simulation. The least that has to hold: 90 percent of the 6 MiB of the same run in each line with no limit, and a p95 under 300 ms at 10 Mbit/s after the first second.
+6. Run the two measures with the changed start, and write the numbers in the table above. What has to hold: the p95 of the whole run at 10 Mbit/s is not above that of 768 KiB in the same run, and each line with no limit has 95 percent of the 6 MiB of the same run. If one does not hold, the start goes back to that of `8080b33a`.
 
 A known limit, which stays (call C2432): the relay sends the close `relay backpressure` of a session to the node after the bytes that the session's operator sent, 1 MiB at most (`text_after`), and the `open` of the next link before them. It shows when the operator uploads while it reads too slowly, and the node takes longer for those bytes than the operator for a new link. The node then opens that link with the large window, and the session can meet the bound one more time. The next link has the 768 KiB. With the rule of 9 a slow operator seldom meets the bound at all.
 
