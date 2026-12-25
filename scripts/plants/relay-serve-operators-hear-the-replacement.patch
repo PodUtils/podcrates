@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/ssh/reverse/node.rs b/crates/pod-relay-serve/src/ssh/reverse/node.rs
+index e574a437..6bed76fe 100644
+--- a/crates/pod-relay-serve/src/ssh/reverse/node.rs
++++ b/crates/pod-relay-serve/src/ssh/reverse/node.rs
+@@ -91,7 +91,7 @@ where
+         Claim::Replaced(older, sessions) => {
+             // The operators hear a node that went, and resume; the `1001` is
+             // the older node's alone.
+-            let_go(sessions, GONE);
++            let_go(sessions, (REPLACED.code, REPLACED.reason));
+             // Before what waits for it: a frozen node takes none of it.
+             if let Some(older) = older {
+                 older.abort(REPLACED.code, REPLACED.reason);

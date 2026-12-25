@@ -1,0 +1,7 @@
+# The connect token of a pair renews it, so each operator can keep a pair
+# that its owner lets end: the test of the renewal by each token must fail.
+ENTRY=T-2049
+GROUP=relay
+EXPECT='the connect token renews nothing'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse a_renewal_by_the_stop_or_the_node_token_extends_the_pair_and_keeps_its_tokens -- --exact'
+LIMIT=1800

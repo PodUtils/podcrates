@@ -1,0 +1,8 @@
+# A node that was replaced asks for the name again, so two programs with one
+# pair throw each other out for ever: the test of two nodes for a minute of a
+# paused clock must fail.
+ENTRY=T-2049
+GROUP=relay
+EXPECT='test two_nodes_that_both_may_replace_end_with_one_of_them \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_replace two_nodes_that_both_may_replace_end_with_one_of_them -- --exact'
+LIMIT=1800

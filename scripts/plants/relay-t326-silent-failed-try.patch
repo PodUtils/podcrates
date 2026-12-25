@@ -1,11 +1,11 @@
 diff --git a/crates/pod-relay/src/reverse/node.rs b/crates/pod-relay/src/reverse/node.rs
-index 736fdba6..1d1d6c0e 100644
+index f2f19797..8e2a5250 100644
 --- a/crates/pod-relay/src/reverse/node.rs
 +++ b/crates/pod-relay/src/reverse/node.rs
-@@ -417,7 +417,7 @@ where
-                 }
+@@ -446,7 +446,7 @@ where
                  retry = retry.saturating_add(1);
-                 let wait = crate::open::backoff(retry).min(window.unwrap_or(Duration::MAX));
+                 let asked = asked.map_or(Duration::ZERO, |a| a.min(crate::gate::RETRY_AFTER_MOST));
+                 let wait = crate::open::backoff(retry).max(asked).min(window.unwrap_or(Duration::MAX));
 -                if let (Some(say), Some(why)) = (config.say, ended.as_ref().or(failed.as_ref())) {
 +                if let (Some(say), Some(why)) = (config.say, ended.as_ref()) {
                      say(format!("{why}; connecting again in {:.1} s", wait.as_secs_f64()));

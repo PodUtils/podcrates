@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/older.rs b/crates/pod-relay/src/reverse/older.rs
+index 62786cd6..0e855158 100644
+--- a/crates/pod-relay/src/reverse/older.rs
++++ b/crates/pod-relay/src/reverse/older.rs
+@@ -38,7 +38,7 @@ impl Older {
+     /// replacement when an older socket is this node's own.
+     pub fn path(&self, name: &str) -> Result<String, String> {
+         let path = crate::relay::node_path(name)?;
+-        let own = (self.said || self.lost) && !self.replaced;
++        let own = self.said || self.lost;
+         Ok(if own { format!("{path}?{REPLACE}") } else { path })
+     }
+ 

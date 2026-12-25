@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/ssh/reverse.rs b/crates/pod-relay-serve/src/ssh/reverse.rs
+index f1e19bbd..369fce01 100644
+--- a/crates/pod-relay-serve/src/ssh/reverse.rs
++++ b/crates/pod-relay-serve/src/ssh/reverse.rs
+@@ -129,7 +129,7 @@ pub async fn request<S>(
+     let token = token_of(head.header(TOKEN_HEADER), &head.target);
+     let find = |role| check_node_name(name).ok().and_then(|()| ssh.pairs.find(name, role, token.as_deref(), now));
+     // A node renews its own pair; the connect token renews none.
+-    let found = find(role).or_else(|| if kind == "renew" { find(Role::Node) } else { None });
++    let found = find(role).or_else(|| if kind == "renew" { find(Role::Node).or_else(|| find(Role::Connect)) } else { None });
+     // A token of one leg that the pair's node registered, for the upgrade of
+     // an operator alone.
+     let (found, leg) = match (found, kind) {
