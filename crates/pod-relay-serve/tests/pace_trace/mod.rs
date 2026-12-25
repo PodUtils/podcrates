@@ -83,9 +83,10 @@ fn read(line: &str) -> Option<(u64, &str, [u64; 6])> {
     Some((at, why, numbers))
 }
 
-/// The steps of one run: the count of each reason over all its links, and of
-/// its first link the window each 100 ms, and each step where `each`.
-pub fn told(lines: &[String], each: bool) -> String {
+/// The steps of one run: the count of each reason over all its links, and the
+/// window each 100 ms. With `one` stream, each step of all its links, one after
+/// the other; else the window is that of the first link.
+pub fn told(lines: &[String], one: bool) -> String {
     let steps: Vec<_> = lines.iter().filter_map(|line| read(line)).collect();
     let Some(&(start, _, [link, ..])) = steps.first() else { return "no step\n".into() };
     let mut reasons = BTreeMap::new();
@@ -93,14 +94,14 @@ pub fn told(lines: &[String], each: bool) -> String {
         *reasons.entry(*why).or_insert(0) += 1;
     }
     let mut out = format!("  reasons: {reasons:?}\n  window in MiB each {EACH} ms:");
-    let first: Vec<_> = steps.iter().filter(|(_, _, numbers)| numbers[0] == link).collect();
+    let first: Vec<_> = steps.iter().filter(|(_, _, numbers)| one || numbers[0] == link).collect();
     let end = first.last().map_or(start, |(at, ..)| *at);
     for at in (start..=end).step_by(EACH as usize) {
         let now = first.iter().rev().find(|(then, ..)| *then <= at);
         let _ = write!(out, " {:.1}", now.map_or(0.0, |(_, _, numbers)| numbers[1] as f64 / 1024.0));
     }
     out.push('\n');
-    if each {
+    if one {
         out.push_str("  ms | why | window KiB | round trip | base | KB/s | in flight KiB\n");
         for (at, why, [_, window, took, base, rate, flight]) in first {
             let _ = writeln!(out, "  {} | {why} | {window} | {took} | {base} | {rate} | {flight}", at - start);
