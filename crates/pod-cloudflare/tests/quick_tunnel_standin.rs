@@ -314,6 +314,13 @@ fn standin_with_udp() -> Option<(Standin, std::net::UdpSocket)> {
 #[test]
 fn quick_tunnel_standin_goes_through_an_exec_proxy() {
     pod_testkit::need_loopback!();
+    // A run, not a look: a Windows with no Python has a python3.exe that
+    // only names the Microsoft Store.
+    let python = std::process::Command::new("python3").args(["-I", "-c", ""]).output();
+    if !python.is_ok_and(|out| out.status.success()) {
+        pod_testkit::host::skip_line("this host has no python3 that runs");
+        return;
+    }
     let standin = Standin::start();
     let (proxy, log) = standin.proxy();
     let pipe = standin.dir.path().join("pipe.py");
