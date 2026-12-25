@@ -18747,3 +18747,33 @@ cargo test --release -p pod-portal --all-features --test memory -- --ignored --n
 sh scripts/plant-each.sh portal-large-table-refused portal-order-not-proven portal-foreign-listener-passes
 sh scripts/plant-each.sh hostprobe-listen-table-keeps-each-state
 ```
+
+# T-4550: `pod-relay`: the first bytes of a session at a node can go before its `ready`, and are lost
+
+**Source:** podnet (PodUtils/podnet@T-963): 4 of 1300 real ssh sessions over a pair with the resumable layer waited 30 s for the greeting of the node.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The writer of a node drops the bytes of a session that is not readied. One poll of its two queues can miss a `ready` and find the bytes behind it, when another thread queues both between the two looks.
+
+## Premise
+
+- Proven by a test: the poll finds the bytes alone when the `ready` comes between its two looks.
+- Not proven: that this is the cause of the 4 sessions of podnet.
+
+## Approach
+
+The writer looks at the control queue again behind each turn of a session, and the turn waits until that queue is empty (`crates/pod-relay/src/reverse/serve/pick.rs`).
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib pick
+```
+
+podnet repeats its 1300 sessions with the tag.
