@@ -12,8 +12,10 @@
 //!   serial (`pod_relay_core::ssh::nets::record`).
 //! * `nets/OWNER.pairs.json`: the pairs of that net.
 //!
-//! A file of one net that cannot be read is set aside, `FILE.bad`, with a
-//! warning, and each other net goes on. The nodes of that net pair again. A
+//! A file of one net that was read and is no record, or that is too large, is
+//! set aside, `FILE.bad`, with a warning, and each other net goes on. A file
+//! that the host does not let the daemon read (its mode, its user, the disk)
+//! stops the start: its content is good, and the operator repairs it. The nodes of that net pair again. A
 //! net whose record is set aside has the floor [`Record::unknown`]: the relay
 //! takes no index of it that was issued before the file was written. The file
 //! that is set aside keeps that floor across a restart, until the record is
@@ -83,7 +85,7 @@ impl State {
         now_ms: u64,
     ) -> Result<(Pairs, Option<Arc<Nets>>), String> {
         let path = self.dir.join("pairs.json");
-        let kept = text(&path, PAIRS_MOST)?;
+        let kept = text(&path, PAIRS_MOST).map_err(Fault::words)?;
         let (state, random) = (self.clone(), system());
         let keep: Keep = Arc::new(move |body: &[u8]| state.write(&state.dir.join("pairs.json"), Some(body)));
         let table = pairs::Pairs::open(random.clone(), kept.as_deref(), keep, &path.display().to_string(), now_ms)?;
@@ -165,12 +167,13 @@ impl State {
             } else if let Some(owner) = owner_of(PAIRS_END) {
                 match text(&path, NET_FILE_MOST) {
                     Ok(text) => found.pairs.extend(text.map(|text| (owner.0, text))),
-                    Err(why) => self.set_aside(&path, &why),
+                    Err(fault) => self.set_aside(&path, &fault.bad()?),
                 }
             } else if let Some(owner) = owner_of(RECORD_END) {
                 match record(&path, &owner) {
                     Ok(record) => found.records.extend(record.map(|record| (owner, record))),
-                    Err(why) => {
+                    Err(fault) => {
+                        let why = fault.bad()?;
                         found.aside.insert(owner, written_ms(&path));
                         self.set_aside(&path, &why);
                     }
@@ -204,19 +207,56 @@ impl State {
     }
 }
 
-/// The text of the private file at `path`, `most` bytes at most; none where
-/// there is no file.
-fn text(path: &Path, most: u64) -> Result<Option<String>, String> {
-    let Some(bytes) = files::read_own_bytes(path, Others::NoAccess, most)? else { return Ok(None) };
-    String::from_utf8(bytes).map(Some).map_err(|_| format!("{}: not UTF-8", path.display()))
+/// Why a file of the state gave nothing.
+enum Fault {
+    /// It was read, and is not what it must be, or is too large to be it.
+    Bad(String),
+    /// The host did not let it be read.
+    Unread(String),
 }
 
-/// The record of `owner` at `path`; none where the file went.
-fn record(path: &Path, owner: &OwnerId) -> Result<Option<Record>, String> {
-    let Some(bytes) = files::read_own_bytes(path, Others::NoAccess, RECORD_MOST)? else { return Ok(None) };
-    let (named, record) = Record::from_file(&bytes)?;
+impl Fault {
+    /// Why the file is bad; `Err` stops the start, with the file and the
+    /// repair.
+    fn bad(self) -> Result<String, String> {
+        match self {
+            Fault::Bad(why) => Ok(why),
+            unread => Err(unread.words()),
+        }
+    }
+
+    fn words(self) -> String {
+        match self {
+            Fault::Bad(why) => why,
+            Fault::Unread(why) => format!(
+                "{why}; give each file of the state to the user of podrelay alone (chown, chmod 600) and start \
+                 again; do not remove a file, as it holds the serial of a net"
+            ),
+        }
+    }
+}
+
+/// The bytes of the private file at `path`; none where there is no file.
+fn bytes(path: &Path, most: u64) -> Result<Option<Vec<u8>>, Fault> {
+    let large = std::fs::symlink_metadata(path).is_ok_and(|file| file.is_file() && file.len() > most);
+    if large {
+        return Err(Fault::Bad(format!("{}: more than {most} bytes", path.display())));
+    }
+    files::read_own_bytes(path, Others::NoAccess, most).map_err(Fault::Unread)
+}
+
+/// The text of the private file at `path`, `most` bytes at most.
+fn text(path: &Path, most: u64) -> Result<Option<String>, Fault> {
+    let Some(bytes) = bytes(path, most)? else { return Ok(None) };
+    String::from_utf8(bytes).map(Some).map_err(|_| Fault::Bad(format!("{}: not UTF-8", path.display())))
+}
+
+/// The record of `owner` at `path`.
+fn record(path: &Path, owner: &OwnerId) -> Result<Option<Record>, Fault> {
+    let Some(bytes) = bytes(path, RECORD_MOST)? else { return Ok(None) };
+    let (named, record) = Record::from_file(&bytes).map_err(Fault::Bad)?;
     if named != *owner {
-        return Err("the record of another owner".into());
+        return Err(Fault::Bad("the record of another owner".into()));
     }
     Ok(Some(record))
 }

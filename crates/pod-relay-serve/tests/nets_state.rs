@@ -138,6 +138,7 @@ async fn a_bad_file_of_one_net_stops_no_other_and_brings_no_old_list_back() {
     let written = std::time::SystemTime::now() - Duration::from_secs(1_000);
     std::fs::File::options().write(true).open(&record).unwrap().set_modified(written).unwrap();
     std::fs::write(file(&dir, OWNER, ".pairs.json"), vec![b' '; 300 * 1024]).unwrap();
+    // The size alone decides for a large file, whatever its mode.
 
     for start in ["the first start", "the next one"] {
         let run = Run::start(&dir).await;
@@ -154,6 +155,44 @@ async fn a_bad_file_of_one_net_stops_no_other_and_brings_no_old_list_back() {
     let run = Run::start(&dir).await;
     taken(&run.role, OWNER, &list(OWNER, 9, &[LAPTOP])).await;
     assert!(record.exists() && !file(&dir, OWNER, ".json.bad").exists(), "the record is known again");
+}
+
+/// An operator copies the directory, and each file has another mode: the
+/// relay does not start, names a file and the repair, and sets nothing aside.
+/// After the repair each net is there.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_with_a_wrong_mode_stops_the_start_and_loses_no_net() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = Dir::new("copied");
+    let run = Run::start(&dir).await;
+    taken(&run.role, OWNER, &list(OWNER, 7, &[LAPTOP, LAB])).await;
+    let (pair, _node) = node(&run.role, OWNER, LAB).await;
+    run.kill();
+    let files = [file(&dir, OWNER, ".json"), file(&dir, OWNER, ".pairs.json")];
+    let set = |path: &std::path::Path, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    for path in &files {
+        set(path, 0o644);
+        let deadline = Instant::now() + LIMIT;
+        let why = loop {
+            let mut ssh = pod_relay_serve::ssh::Ssh::new(Vec::new(), std::sync::Arc::new(pod_core::NoEvents)).unwrap();
+            let why = keep_in(&mut ssh, &dir.0).expect_err("a start with a file that others can read");
+            if !why.contains("another podrelay") {
+                break why;
+            }
+            assert!(Instant::now() < deadline, "{why}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        };
+        assert!(why.contains(&path.display().to_string()) && why.contains("chmod 600"), "{why}");
+        assert!(files.iter().all(|path| path.exists()), "nothing is set aside: {why}");
+        set(path, 0o600);
+    }
+    let run = Run::start(&dir).await;
+    let (status, got) = ask(&run.role, OWNER, Ask::Get, LAPTOP, json!({})).await;
+    assert_eq!((status, &got["serial"]), (200, &json!(7)));
+    join(&run.role, &pair).await;
 }
 
 /// The operator names its owners after lists of others came: the start drops

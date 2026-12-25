@@ -398,13 +398,17 @@ the clock of its platform, which the platform sets.
 The relay writes the record to disk before it answers a put, whole and in
 one step, and it reads the records at its start.
 
-**A record that cannot be read** stops no other net. The relay sets the file
-aside with a warning, and does not know the serial of that owner. It then
-refuses each index whose `issued` is not more than 600 s later than the time
+**A record that is damaged** stops no other net. The relay read the file, and
+it is no record, or it is too large to be one. The relay sets it aside with a
+warning, and does not know the serial of that owner. A file that the host does
+not let the relay read (its mode, its user, a fault of the disk) is not
+damaged: the relay does not start, and names the file and the repair. Else a
+copy of the directory with other modes would lose each net.
+
+For a damaged record the relay refuses each index whose `issued` is not more than 600 s later than the time
 at which the file was written (`422 clock`): the record held no index that
 was issued later, so no older list comes back. The members have no list
-until the owner signs a new one. A file of pairs that cannot be read is set
-aside too, and the nodes of that net pair again.
+until the owner signs a new one. A damaged file of pairs is set aside too, and the nodes of that net pair again.
 
 A restart keeps the pairs too: the name, the end, the digests of the tokens,
 the net and the key of each one. A node comes back with its node token, and

@@ -214,8 +214,9 @@ connection, and a line says why. The flag `--publish` is not there
 directory of mode 0700 (`ssh::state::State`), so that a restart ends no pair:
 a node joins again with its old one. Each file has the mode 0600, and each
 write is whole and durable (`pod_core::files::replace`). A lock keeps a second
-`podrelay` off the directory. A `pairs.json` that cannot be read stops the
-start (78). A bad file of one net is set aside as `FILE.bad` with a warning:
+`podrelay` off the directory. A `pairs.json` that is damaged and each file
+that the host does not let `podrelay` read (its mode, its user) stop the start
+(78), with the repair. A damaged file of one net is set aside as `FILE.bad` with a warning:
 each other net goes on, and that net takes no index from before the file was
 written. With no `--state` the pairs are in memory.
 
