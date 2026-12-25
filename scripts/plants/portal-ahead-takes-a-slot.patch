@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/conn.rs b/crates/pod-portal/src/conn.rs
+index f705549b..8bf87af7 100644
+--- a/crates/pod-portal/src/conn.rs
++++ b/crates/pod-portal/src/conn.rs
+@@ -133,6 +133,7 @@ async fn opened(portal: &Portal, mut tcp: TcpStream, request: Admitted) -> Optio
+ /// that is not reached is a Close with the word of its refusal.
+ async fn opened_ahead(portal: &Portal, mut tcp: TcpStream, request: Admitted, socket: &mut Socket) -> Option<Ready> {
+     let Admitted { target, key, pending, from } = request;
++    let _slot = portal.state.take(target).ok()?;
+     let place = match portal.state.ahead() {
+         Ok(place) => place,
+         Err(open) => {

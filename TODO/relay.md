@@ -18906,3 +18906,73 @@ cargo test -p pod-broker --all-features --test tls_clients -- node_takes_the_bun
 ## Done
 
 2026-12-25, on the host that failed, with Node.js 24.24.0: 0 of 60 runs of `node_takes_the_bundle` failed, four at a time. Before, 3 of 9 runs of the whole program and 4 of 32 runs of the test failed.
+
+# T-4556: `pod-portal`: a connection that a client opens ahead of its login, whose target is dialed at the first data
+
+**Source:** dot-bridge (Azathothas/ToolKit), its message of 2026-12-25, points 3 and 4.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+A login through `podportal` takes 4.8 s at a round trip of 290 ms, and 2.4 s of them pass before the first byte of the SSH
+server. A client that holds a connection open ahead hides TCP, TLS and the upgrade. `podportal` dials the target at the
+upgrade, so a connection that waits holds an unfinished login of sshd (`LoginGraceTime` 120 s, `MaxStartups`). The consumer
+also wants a login of less than 100 ms on the machine, with the owner check.
+
+## Premise
+
+- Read: `?dial=lazy` is the option of the ssh relays for a dial at the first bytes
+  (`crates/pod-relay-core/src/ssh/asked.rs`).
+- Measured by the consumer: the entry of its platform ends a connection with no byte for 300 s.
+- Not measured: whether that entry keeps a connection open for minutes with the pings, and whether it passes the header of the
+  `101`.
+
+## Approach
+
+1. `RelaySession::first_data` of `pod-ws` waits for the first byte of a message and takes nothing. A connection that waits
+   thus holds no message of its client.
+2. `?dial=lazy` in the query asks, and `X-Podportal-Dial: lazy` in the `101` says that the server waits. The token, the
+   `Origin` and the target name are checked before it. The slot, the owner check and the dial come at the first byte. A
+   failure is a Close with the word of the refusal.
+3. `--max-ahead` (32) and `--ahead-life` (30 minutes). The places are not slots of `--max-connections`. With 0 places, each
+   target is dialed at the upgrade.
+4. A stop and a hand-over end each connection that waits at once with 1001. One whose first byte came is a session, and
+   keeps the drain.
+5. `ahead`, `ahead_limit` and `ahead_total` in the status, and `portal.ahead` and `portal.ahead_close` in the log.
+6. `scripts/portal-login.py` measures the memory, the owner check and a login with ssh.
+
+Measured on 2026-12-25 with the static binary on a host of 5 processors (Linux 6.18.64), over the loopback with no TLS:
+
+- Memory: 12.2 KiB for each of 1000 connections that wait ahead, after 5 pings each; 347 KiB for each of 1000 idle logins.
+- `ssh HOST true` at a simulated round trip of 290 ms (each byte waits 145 ms, and TCP, TLS and the upgrade are one round
+  trip each): 3292 ms with a connection that is opened at the login, 2418 ms with one that waits ahead. The median of 10.
+- The same with no distance, the median of 30: 101 ms direct to sshd, 109 ms through `podportal`, 113 ms ahead. So ssh and sshd
+  take the 100 ms by themselves on this host.
+- A login to a target that greets at once, 300 logins, the p50 and the processor time of the server for each one. A fixed
+  address: 0.4 to 1.7 ms, and 0.5 to 1.9 ms. An owner file: 12.6 ms and 13.1 ms with 115 lines in `/proc/net/tcp`, 17.0 and
+  18.7 ms with 6920, 51.9 and 60.5 ms with 59520. The build `06e0f7b4` takes 48.4 and 55.0 ms with 5014, and 152.8 and 160.1 ms
+  with 35422. The first login of a process is dearer (18 to 163 ms), as it proves the order of the table.
+
+- The copy did not change: 13 rounds in turn with the build before this entry (`e6d65e67`) give 1150 and 1178 MiB/s down, 529
+  and 526 MiB/s up, and a p50 of 46.7 and 47.4 us for an echo.
+- The tests of `pod-ws` and `pod-portal` pass, those of `ahead`, `replace` and the library ten times more, and the four plants
+  are caught.
+
+What is open: the trial of the consumer behind the entry of its platform. The owner check costs what the kernel needs to end
+the read of `/proc/net/tcp6`: after the last listener it looks through each bucket of its table of connections (524288 on
+the measured host) for the next socket of IPv6. 16 open pairs of IPv6 sockets on the loopback made one read 0.3 ms in place
+of 9 ms there. A server could hold some pairs for that; it does not.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features --lib session::first
+cargo test -p pod-portal --all-features
+sh scripts/plant-each.sh portal-ahead-dials-at-upgrade portal-ahead-waits-for-ever
+sh scripts/plant-each.sh portal-ahead-kept-by-a-drain portal-ahead-takes-a-slot
+python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/release/podportal --part memory
+```

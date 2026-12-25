@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/conn.rs b/crates/pod-portal/src/conn.rs
+index f705549b..32eda60b 100644
+--- a/crates/pod-portal/src/conn.rs
++++ b/crates/pod-portal/src/conn.rs
+@@ -241,7 +241,7 @@ async fn admitted(portal: &Portal, tcp: &mut TcpStream) -> Result<(usize, String
+         }
+     };
+     let (target, key) = portal.settings.admit(&head).map_err(Some)?;
+-    Ok((target, key, pending, portal.settings.max_ahead > 0 && ahead::asked(&head)))
++    Ok((target, key, pending, portal.settings.max_ahead > 4096 && ahead::asked(&head)))
+ }
+ 
+ /// Write the refusal and end the connection. The bytes that the client still

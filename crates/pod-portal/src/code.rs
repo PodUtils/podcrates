@@ -18,6 +18,8 @@ pub enum Code {
     UnknownTarget,
     /// Each slot of the open connections is taken.
     Busy,
+    /// Each place of the connections that are opened ahead is taken.
+    AheadFull,
     /// Nothing listens on the port of the target.
     NoListener,
     /// Another process holds a listening socket on the port of the target.
@@ -38,11 +40,12 @@ pub enum Code {
 }
 
 impl Code {
-    pub const ALL: [Code; 12] = [
+    pub const ALL: [Code; 13] = [
         Code::Forbidden,
         Code::NotWebsocket,
         Code::UnknownTarget,
         Code::Busy,
+        Code::AheadFull,
         Code::NoListener,
         Code::ForeignListener,
         Code::BeyondLoopback,
@@ -60,6 +63,7 @@ impl Code {
             Code::NotWebsocket => "not_websocket",
             Code::UnknownTarget => "unknown_target",
             Code::Busy => "busy",
+            Code::AheadFull => "ahead_full",
             Code::NoListener => "no_listener",
             Code::ForeignListener => "foreign_listener",
             Code::BeyondLoopback => "beyond_loopback",
@@ -77,7 +81,7 @@ impl Code {
             Code::Forbidden => 403,
             Code::NotWebsocket => 400,
             Code::UnknownTarget => 404,
-            Code::Busy => 429,
+            Code::Busy | Code::AheadFull => 429,
             _ => 502,
         }
     }
@@ -89,6 +93,7 @@ impl Code {
             Code::NotWebsocket => "This server takes the upgrade of a WebSocket only.",
             Code::UnknownTarget => "No target has this path or this name.",
             Code::Busy => "Each connection of the limit is in use.",
+            Code::AheadFull => "Each place of the connections that are opened ahead is in use.",
             Code::NoListener => "Nothing listens on the port of the target.",
             Code::ForeignListener => "Another process listens on the port of the target.",
             Code::BeyondLoopback => "The target listens on an address that is not the loopback.",
@@ -106,7 +111,7 @@ impl Code {
         match self {
             Code::Forbidden => Class::Refused,
             Code::NotWebsocket | Code::UnknownTarget => Class::Usage,
-            Code::Busy | Code::OwnerChanged => Class::TempFail,
+            Code::Busy | Code::AheadFull | Code::OwnerChanged => Class::TempFail,
             Code::NoListener | Code::Refused => Class::Unavailable,
             Code::ForeignListener | Code::BeyondLoopback => Class::Policy,
             Code::OwnerFileMissing => Class::NotFound,
@@ -122,7 +127,7 @@ impl std::fmt::Display for Code {
     }
 }
 
-/// The seconds of `Retry-After` in a `busy` answer.
+/// The seconds of `Retry-After` in the answer of a full server.
 const RETRY_AFTER: &str = "5";
 
 /// One answer before the upgrade.
@@ -131,7 +136,7 @@ pub(crate) struct Refusal {
     pub(crate) code: Code,
     /// The sentence, where it says more than the one of the code.
     said: Option<Cow<'static, str>>,
-    /// The open connections and their limit, for `busy`.
+    /// The places in use and their limit, for a full server.
     full: Option<(usize, usize)>,
 }
 
@@ -158,9 +163,9 @@ impl Refusal {
         Refusal { code, said: Some(said.into()), full: None }
     }
 
-    /// `busy`, with the open connections and their limit.
-    pub(crate) fn busy(open: usize, limit: usize) -> Refusal {
-        Refusal { code: Code::Busy, said: None, full: Some((open, limit)) }
+    /// `code` of a full server, with the places in use and their limit.
+    pub(crate) fn full(code: Code, open: usize, limit: usize) -> Refusal {
+        Refusal { code, said: None, full: Some((open, limit)) }
     }
 
     /// The whole answer, after which the connection closes.
@@ -179,7 +184,7 @@ impl Refusal {
             ("Cache-Control", "no-store"),
             ("Connection", "close"),
         ];
-        if self.code == Code::Busy {
+        if self.full.is_some() {
             headers.push(("Retry-After", RETRY_AFTER));
         }
         // No header holds a line break: the head is always made.
@@ -206,7 +211,7 @@ mod tests {
 
     #[test]
     fn a_busy_answer_has_the_count_the_limit_and_the_time_to_wait() {
-        let text = String::from_utf8(Refusal::busy(32, 32).answer()).unwrap();
+        let text = String::from_utf8(Refusal::full(Code::Busy, 32, 32).answer()).unwrap();
         assert!(text.starts_with("HTTP/1.1 429 Too Many Requests\r\n"), "{text}");
         assert!(text.contains("\r\nRetry-After: 5\r\n"), "{text}");
         let body = text.split_once("\r\n\r\n").unwrap().1;

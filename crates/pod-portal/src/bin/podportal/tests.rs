@@ -127,8 +127,8 @@ fn a_memory_limit_under_the_most_gives_values_that_fit() {
     let text = note.fields["text"].as_str().unwrap();
     let faults = pod_manual::rules::faults(text, pod_manual::rules::Kind::Description);
     assert!(faults.is_empty(), "{faults:?}");
-    assert!(text.contains("Give --max-connections 9, or --max-message 262KiB."), "{text}");
-    for fits in [["--max-connections", "9"], ["--max-message", "262KiB"]] {
+    assert!(text.contains("Give --max-connections 9, or --max-message 257KiB."), "{text}");
+    for fits in [["--max-connections", "9"], ["--max-message", "257KiB"]] {
         assert!(super::memory::over(&settings(&fits), limit).is_none(), "{fits:?}");
     }
     assert!(super::memory::over(&settings(&[]), 1 << 30).is_none());
@@ -140,6 +140,7 @@ fn the_flags_have_the_defaults_of_the_contract() {
     assert_eq!((f.listen.to_string().as_str(), f.path.as_str()), ("0.0.0.0:8080", "/ws"));
     assert_eq!((f.token_header.as_str(), f.token_form), ("Authorization", Form::Text));
     assert_eq!((f.max_connections, f.max_message), (32, 1 << 20));
+    assert_eq!((f.max_ahead, f.ahead_life), (32, Duration::from_secs(1800)));
     let secs = Duration::from_secs;
     assert_eq!((f.ping, f.dead_after, f.drain, f.wait_port), (secs(20), secs(60), secs(0), secs(0)));
     assert_eq!(settings(&[]).stall_after, secs(120));
@@ -169,6 +170,7 @@ fn a_flag_with_a_bad_value_is_refused() {
         ["--max-message", "5MiB"],
         ["--max-message", "0"],
         ["--max-connections", "0"],
+        ["--ahead-life", "0s"],
         ["--ping", "20"],
         ["--ping", "0s"],
         ["--dead-after", "1m30"],
@@ -218,7 +220,7 @@ fn a_line_of_the_log_is_valid_under_the_schema_of_each_tool() {
 fn the_status_for_a_person_has_one_line_for_each_part() {
     let status: Status = serde_json::from_value(serde_json::json!({
         "version": "1.2.3", "pid": 7, "since": "2027-01-15T08:00:00Z", "listen": "0.0.0.0:8080", "limit": 32,
-        "open": 1, "opened_total": 5, "refused": { "busy": 2, "forbidden": 0 }, "accepts_failed": 3,
+        "open": 1, "opened_total": 5, "ahead": 2, "ahead_limit": 32, "ahead_total": 9, "refused": { "busy": 2, "forbidden": 0 }, "accepts_failed": 3,
         "draining": false,
         "targets": [
             { "name": "vm", "kind": "owner_file", "open": 1, "last_error": "no_listener",
@@ -231,6 +233,7 @@ fn the_status_for_a_person_has_one_line_for_each_part() {
     .unwrap();
     let want = "podportal 1.2.3 (pid 7) on 0.0.0.0:8080 since 2027-01-15T08:00:00Z\n\
                 connections: 1 of 32 open, 5 opened\n\
+                ahead: 2 of 32 wait, 9 opened\n\
                 target vm (owner_file): 1 open, last error no_listener at 2027-01-15T08:00:01Z\n\
                 target host (address): 0 open\n\
                 refused busy: 2\n\

@@ -30,6 +30,16 @@ pub struct Status {
     pub open: usize,
     /// The connections that opened since the start.
     pub opened_total: u64,
+    /// The connections that are opened ahead and wait for their first data
+    /// now. They take no slot.
+    #[serde(default)]
+    pub ahead: usize,
+    /// The most connections that wait ahead.
+    #[serde(default)]
+    pub ahead_limit: usize,
+    /// The connections that were opened ahead since the start.
+    #[serde(default)]
+    pub ahead_total: u64,
     /// The refusals since the start, for each code.
     pub refused: BTreeMap<String, u64>,
     /// The accepts that failed since the start: no descriptor is left, or
@@ -102,6 +112,7 @@ const TELL_EVERY: Duration = Duration::from_secs(10);
 pub(crate) struct State {
     since: SystemTime,
     limit: usize,
+    ahead_limit: usize,
     targets: Vec<(String, &'static str)>,
     listen: OnceLock<SocketAddr>,
     inner: Mutex<Inner>,
@@ -111,6 +122,8 @@ pub(crate) struct State {
 struct Inner {
     next: u64,
     opened: u64,
+    ahead: usize,
+    ahead_total: u64,
     draining: bool,
     live: BTreeMap<u64, Live>,
     refused: BTreeMap<Code, Told>,
@@ -148,6 +161,12 @@ impl Told {
     }
 }
 
+/// One place of the connections that are opened ahead, until its drop.
+pub(crate) struct Place {
+    state: Arc<State>,
+    pub(crate) id: u64,
+}
+
 /// One slot of the open connections, until its drop.
 pub(crate) struct Slot {
     state: Arc<State>,
@@ -156,10 +175,11 @@ pub(crate) struct Slot {
 }
 
 impl State {
-    pub(crate) fn new(limit: usize, targets: &[Target]) -> Arc<State> {
+    pub(crate) fn new(limit: usize, ahead_limit: usize, targets: &[Target]) -> Arc<State> {
         Arc::new(State {
             since: SystemTime::now(),
             limit,
+            ahead_limit,
             targets: targets.iter().map(|t| (t.name.clone(), t.kind())).collect(),
             listen: OnceLock::new(),
             inner: Mutex::default(),
@@ -190,6 +210,19 @@ impl State {
         let (id, counts) = (inner.next, Arc::new(Counts::default()));
         inner.live.insert(id, Live { target, since: SystemTime::now(), counts: counts.clone(), heard: None });
         Ok(Slot { state: self.clone(), id, counts })
+    }
+
+    /// A place for a connection that is opened ahead, or the count of the
+    /// places in use when each is taken.
+    pub(crate) fn ahead(self: &Arc<State>) -> Result<Place, usize> {
+        let mut inner = self.inner();
+        if inner.ahead >= self.ahead_limit {
+            return Err(inner.ahead);
+        }
+        inner.next += 1;
+        inner.ahead += 1;
+        inner.ahead_total += 1;
+        Ok(Place { state: self.clone(), id: inner.next })
     }
 
     /// Count a refusal, and the fault of its target where it has one. The
@@ -247,6 +280,9 @@ impl State {
             limit: self.limit,
             open: inner.live.len(),
             opened_total: inner.opened,
+            ahead: inner.ahead,
+            ahead_limit: self.ahead_limit,
+            ahead_total: inner.ahead_total,
             refused: Code::ALL
                 .iter()
                 .map(|code| (code.name().to_string(), inner.refused.get(code).map_or(0, |r| r.count)))
@@ -270,6 +306,12 @@ impl Slot {
     }
 }
 
+impl Drop for Place {
+    fn drop(&mut self) {
+        self.state.inner().ahead -= 1;
+    }
+}
+
 impl Drop for Slot {
     fn drop(&mut self) {
         // The session in `heard` ends outside the lock.
@@ -286,7 +328,7 @@ mod tests {
 
     fn state(limit: usize) -> Arc<State> {
         let targets = ["vm=127.0.0.1:2022", "host=@/run/host.json"];
-        State::new(limit, &targets.map(|t| Target::parse(t, false).unwrap()))
+        State::new(limit, 1, &targets.map(|t| Target::parse(t, false).unwrap()))
     }
 
     #[test]
@@ -297,6 +339,20 @@ mod tests {
         drop(first);
         let third = state.take(0).expect("a free slot");
         assert_ne!(third.id, second.id);
+    }
+
+    /// The places ahead have a count of their own: they take no slot.
+    #[test]
+    fn a_place_ahead_takes_no_slot() {
+        let state = state(1);
+        let place = state.ahead().unwrap();
+        assert_eq!(state.ahead().err(), Some(1));
+        let slot = state.take(0).expect("a free slot");
+        assert_ne!(place.id, slot.id);
+        let status = state.status();
+        assert_eq!((status.open, status.ahead, status.ahead_limit, status.ahead_total), (1, 1, 1, 1));
+        drop(place);
+        assert_eq!((state.status().ahead, state.ahead().is_ok(), state.status().ahead_total), (0, true, 2));
     }
 
     #[test]
@@ -323,7 +379,7 @@ mod tests {
         assert!(connection.last_heard < connection.since, "{connection:?}");
         // The names and their order are the contract of a reader.
         let json = serde_json::to_string(&status).unwrap();
-        let counts = ["limit", "open", "opened_total", "refused", "accepts_failed", "draining"];
+        let counts = ["limit", "open", "opened_total", "ahead", "refused", "accepts_failed", "draining"];
         let names = ["version", "pid", "since", "listen"].into_iter().chain(counts);
         let at: Vec<_> = names.map(|n| json.find(&format!("\"{n}\":")).expect(n)).collect();
         assert!(at.is_sorted(), "{json}");

@@ -1,6 +1,7 @@
 //! One connection of the listener: the head of its request within a time
 //! and a size, the decision, the slot, the dial of its target, the upgrade,
-//! and the copy of its bytes.
+//! and the copy of its bytes. For a client that opens it ahead of its login
+//! ([`crate::ahead`]), the upgrade comes before the slot and the dial.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -10,14 +11,15 @@ use std::time::{Duration, Instant};
 use pod_core::http1::{Bounds, Request, RequestError};
 use pod_core::stop::Socket;
 use pod_proxy::http::request::read_request_within;
-use pod_ws::{Limits, server};
+use pod_ws::{Limits, RelaySession, server};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
-use crate::carry;
 use crate::code::{Code, Refusal};
 use crate::note::Note;
 use crate::portal::Portal;
+use crate::state::Slot;
+use crate::{ahead, carry};
 
 /// The bounds of the head of a request. A line ends with CRLF alone: a proxy
 /// in front could take a bare LF for a part of a value.
@@ -43,7 +45,7 @@ pub(crate) async fn serve(portal: Arc<Portal>, mut socket: Socket, mut tcp: TcpS
         () = hurried(&portal, &mut socket) => return,
         head = tokio::time::timeout(portal.settings.bounds.head, admitted(&portal, &mut tcp)) => head,
     };
-    let (target, key, pending) = match head {
+    let (target, key, pending, lazy) = match head {
         Ok(Ok(admitted)) => admitted,
         Ok(Err(Some(refusal))) => {
             portal.refused(&refusal, None, from);
@@ -58,37 +60,129 @@ pub(crate) async fn serve(portal: Arc<Portal>, mut socket: Socket, mut tcp: TcpS
         Ok(Err(None)) | Err(_) => return,
     };
     drop(ticket);
-    let slot = match portal.state.take(target) {
-        Ok(slot) => slot,
-        Err(open) => {
-            let refusal = Refusal::busy(open, portal.settings.max_connections);
-            portal.refused(&refusal, None, from);
-            return refuse(tcp, &refusal).await;
-        }
+    let request = Admitted { target, key, pending, from };
+    let ready = match lazy {
+        true => opened_ahead(&portal, tcp, request, &mut socket).await,
+        false => opened(&portal, tcp, request).await,
     };
-    let up = match portal.settings.targets[target].dial(portal.settings.bounds.dial).await {
-        Ok(up) => up,
+    // Boxed: a connection that waits ahead does not hold the room of a copy.
+    if let Some(ready) = ready {
+        Box::pin(run(&portal, ready, target, from, socket)).await;
+    }
+}
+
+/// A request that passed its checks.
+struct Admitted {
+    target: usize,
+    key: String,
+    /// The bytes that came after the head.
+    pending: Vec<u8>,
+    from: SocketAddr,
+}
+
+/// An open connection with its slot and its target.
+struct Ready {
+    session: RelaySession<TcpStream>,
+    slot: Slot,
+    up: TcpStream,
+    /// The number of the place where it waited, and the time.
+    ahead: Option<(u64, Duration)>,
+}
+
+fn session(portal: &Portal, tcp: TcpStream, pending: Vec<u8>, read: usize) -> RelaySession<TcpStream> {
+    let most = portal.settings.max_message;
+    server::session(tcp, pending, Some(portal.settings.dead_after))
+        .with_limits(Limits { message: most, frame: most })
+        .with_read_chunk(read)
+        .holding_close_answer()
+}
+
+/// A slot and the connection to the target; else the refusal, which is counted.
+async fn reached(portal: &Portal, target: usize, from: SocketAddr) -> Result<(Slot, TcpStream), Refusal> {
+    let slot = portal.state.take(target).map_err(|open| {
+        let refusal = Refusal::full(Code::Busy, open, portal.settings.max_connections);
+        portal.refused(&refusal, None, from);
+        refusal
+    })?;
+    match portal.settings.targets[target].dial(portal.settings.bounds.dial).await {
+        Ok(up) => Ok((slot, up)),
         Err(code) => {
             drop(slot);
             let refusal = Refusal::from(code);
             portal.refused(&refusal, Some(target), from);
-            return refuse(tcp, &refusal).await;
+            Err(refusal)
+        }
+    }
+}
+
+/// Dial the target, then answer the upgrade.
+async fn opened(portal: &Portal, mut tcp: TcpStream, request: Admitted) -> Option<Ready> {
+    let Admitted { target, key, pending, from } = request;
+    let (slot, up) = match reached(portal, target, from).await {
+        Ok(reached) => reached,
+        Err(refusal) => {
+            refuse(tcp, &refusal).await;
+            return None;
         }
     };
-    if tcp.write_all(&server::switching(&key)).await.is_err() {
-        return;
+    tcp.write_all(&server::switching(&key)).await.ok()?;
+    Some(Ready { session: session(portal, tcp, pending, READ), slot, up, ahead: None })
+}
+
+/// Answer the upgrade, wait for the first data, then dial the target. A target
+/// that is not reached is a Close with the word of its refusal.
+async fn opened_ahead(portal: &Portal, mut tcp: TcpStream, request: Admitted, socket: &mut Socket) -> Option<Ready> {
+    let Admitted { target, key, pending, from } = request;
+    let place = match portal.state.ahead() {
+        Ok(place) => place,
+        Err(open) => {
+            let refusal = Refusal::full(Code::AheadFull, open, portal.settings.max_ahead);
+            portal.refused(&refusal, None, from);
+            refuse(tcp, &refusal).await;
+            return None;
+        }
+    };
+    tcp.write_all(&server::switching_with(&key, &[ahead::HEADER])).await.ok()?;
+    let session = session(portal, tcp, pending, ahead::READ);
+    let (start, times) = (Instant::now(), portal.times());
+    let name = portal.settings.targets[target].name.as_str();
+    let line = |event| Note::info(event).with("id", place.id).with("target", name);
+    portal.note(line("portal.ahead").with("from", from.to_string()));
+    let waited = ahead::wait(&session, times, portal.settings.ahead_life, socket.stopped()).await;
+    let took = start.elapsed();
+    if let Err(ended) = waited {
+        let mut note = line("portal.ahead_close").with("why", ended.why).with("seconds", took.as_secs());
+        if let Some(failure) = &ended.failure {
+            note = note.failed(failure);
+        }
+        drop(place);
+        portal.note(note);
+        return None;
     }
-    let most = portal.settings.max_message;
-    let session = server::session(tcp, pending, Some(portal.settings.dead_after))
-        .with_limits(Limits { message: most, frame: most })
-        .with_read_chunk(READ)
-        .holding_close_answer();
+    let id = place.id;
+    drop(place);
+    match reached(portal, target, from).await {
+        Ok((slot, up)) => Some(Ready { session: session.with_read_chunk(READ), slot, up, ahead: Some((id, took)) }),
+        Err(refusal) => {
+            ahead::refuse(&session, times.close, refusal.code).await;
+            None
+        }
+    }
+}
+
+/// Copy the bytes of an open connection until its end.
+async fn run(portal: &Portal, ready: Ready, target: usize, from: SocketAddr, mut socket: Socket) {
+    let Ready { session, slot, up, ahead } = ready;
     let session = Arc::new(session);
     let heard = session.clone();
     slot.opened(Arc::new(move || heard.last_heard().elapsed()));
     let name = portal.settings.targets[target].name.as_str();
     let line = |note: Note| note.with("id", slot.id).with("target", name);
-    portal.note(line(Note::info("portal.open")).with("from", from.to_string()));
+    let mut open = line(Note::info("portal.open")).with("from", from.to_string());
+    if let Some((id, waited)) = ahead {
+        open = open.with("ahead", id).with("ahead_seconds", waited.as_secs());
+    }
+    portal.note(open);
     let start = Instant::now();
     let ended = carry::carry(&session, up, &*slot.counts, portal.times(), &portal.room, socket.stopped()).await;
     let (bytes_in, bytes_out) = slot.counts.both();
@@ -131,10 +225,11 @@ fn tune(tcp: &TcpStream, dead_after: Duration) {
 }
 
 /// Read the head of the request and decide: the target, the key of the
-/// upgrade and the bytes after the head; else the refusal, or none for a
-/// client that left. A head that is too large or malformed has no token to
-/// check: its answer tells nothing of the state of the server.
-async fn admitted(portal: &Portal, tcp: &mut TcpStream) -> Result<(usize, String, Vec<u8>), Option<Refusal>> {
+/// upgrade, the bytes after the head, and whether the target is dialed at the
+/// first data; else the refusal, or none for a client that left. A head that
+/// is too large or malformed has no token to check: its answer tells nothing of
+/// the state of the server.
+async fn admitted(portal: &Portal, tcp: &mut TcpStream) -> Result<(usize, String, Vec<u8>, bool), Option<Refusal>> {
     let (head, pending): (Request, Vec<u8>) = match read_request_within(tcp, Vec::new(), HEAD).await {
         Ok(read) => read,
         Err(RequestError::Gone(_)) => return Err(None),
@@ -146,7 +241,7 @@ async fn admitted(portal: &Portal, tcp: &mut TcpStream) -> Result<(usize, String
         }
     };
     let (target, key) = portal.settings.admit(&head).map_err(Some)?;
-    Ok((target, key, pending))
+    Ok((target, key, pending, portal.settings.max_ahead > 0 && ahead::asked(&head)))
 }
 
 /// Write the refusal and end the connection. The bytes that the client still

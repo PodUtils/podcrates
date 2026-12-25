@@ -38,6 +38,8 @@ const READ_CHUNK: usize = 16 * 1024;
 
 // What is read while nobody takes a frame.
 mod ahead;
+// The wait for the first data of the far end.
+mod first;
 // The messages both ways, and the window of an upload.
 mod flow;
 // The reading half: its buffers and the fragments of a message.
@@ -51,6 +53,7 @@ mod settings;
 
 use ahead::Ahead;
 pub use ahead::ReadAhead;
+pub use first::First;
 use reader::Reader;
 
 /// The stream of a dial, boxed, as the roads of `pod-tls` take it.
