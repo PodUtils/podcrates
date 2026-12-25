@@ -1,0 +1,183 @@
+# The limits of the relay
+
+This page is for a consumer whose machines reach each other through a relay
+of the ssh contract. It gives each limit, its value, its scope, what the
+client sees at the limit, and what the client does then. The values are
+those of `podrelay serve` with its default flags, and of the clients of
+`pod-relay` and `pod-session`. The test
+`crates/pod-relay-serve/tests/relay_limits.rs` makes each value of a table
+with an `Id` from the constants of the code, and fails when this page
+differs.
+
+A relay can have other values. `/relays.json` of a relay gives, in
+`limits`, the values that are in force there: read them before a long run.
+The owner of a `podrelay` changes the caps of a relay with
+`--max-connections`, `--max-connections-per-address`, `--memory-ceiling`
+and `--resume-budget`.
+
+No limit of this page is a rate in bytes. The relay does not slow a
+session on purpose, and each stream has the speed of its path.
+
+## 1. What happens to one stream
+
+The forward road (`/connect/HOST/PORT`) reaches a target that the relay
+dials. The reverse road (`/v1/node/NAME`, `/v1/connect/NAME`) reaches a
+machine with outgoing HTTPS alone: use it between two such machines. The
+resumable layer of `pod-session` runs on both.
+
+| Event | Forward, no layer | Reverse, no layer | Forward, layer (`/v1/layer/`) | Reverse, layer |
+| --- | --- | --- | --- | --- |
+| 64 MiB, both ways together | the stream ends: `1009 session byte cap` | the stream ends: `1009 session byte cap` | goes on: the client moves the session to a new link before the cap | goes on, the same |
+| 12 h | the stream ends: `1001 session time cap` | no cap of a session's age; the pair ends 72 h after it was made: `1001 pair expired` | goes on: the client moves the session before the cap | goes on, until the pair ends. Renew the pair |
+| The relay dies | the stream ends | the stream ends | the stream ends: the relay held the connection to the target | goes on over another relay where the node has a pair (section 4); with one relay, the client tries it again for 600 s |
+| The relay restarts by plan | the stream ends: `1012 relay restarting` | the stream ends: `1012 relay restarting` | the stream ends | as when the relay dies: `podrelay` keeps the pairs in memory, so a restart ends them |
+
+A program on top of the layer sees no gap, no repeated byte and no end.
+It sees a pause.
+
+## 2. The limits of the relay
+
+An exit code of this page is the code of the class of a failure of
+`pod-core`. A Close after the `101` has no class: the program that uses
+the library gives the code.
+
+### One session
+
+A session is one operator's leg, or one `/connect/` WebSocket.
+
+| Id | Limit | Value | At the limit | What to do |
+| --- | --- | --- | --- | --- |
+| `forward-bytes` | payload of a forward session, both ways | 64 MiB | `1009 session byte cap` | use the layer |
+| `reverse-bytes` | payload of a reverse session, both ways | 64 MiB | `1009 session byte cap` | use the layer |
+| `forward-age` | age of a forward session | 12 h | `1001 session time cap` | use the layer |
+| `forward-idle` | time of a forward session with no payload; an empty frame is not payload | 180 s | `1001 idle timeout` | use the layer: its `PING` is payload |
+| `forward-connect` | dial of the target | 10 s | HTTP `502`, exit code 69 | check the target |
+| `forward-frame` | one frame of a forward client | 256 KiB | `1009 frame larger than <n> bytes` | send smaller frames |
+| `reverse-frame` | payload of one frame of an operator | 64 KiB | `1009 frame byte cap` | send smaller frames |
+| `reverse-queue` | bytes that wait for a slow operator | 1 MiB | `1011 relay backpressure` | read faster, or use the layer with `Settings::on_the_pair` |
+| `reverse-open` | answer of the node to a new session | 15 s | `1013 node open timeout` | try again |
+| `reverse-messages` | messages of a name in a minute | off | `1013 reverse message rate cap` | wait, then connect again |
+
+`podrelay` has no cap of messages. The default relay has one as an option,
+and its contract says that production leaves it off.
+
+### One pair, and its node
+
+A pair is one name and three tokens at one relay. One node socket holds a
+name: a second one gets HTTP `409`.
+
+| Id | Limit | Value | At the limit | What to do |
+| --- | --- | --- | --- | --- |
+| `pair-life` | life of a pair | 72 h | `1001 pair expired`, then HTTP `403`, exit code 77 | renew it with `POST /v1/renew/NAME` before its end, where the relay offers it; else make a new pair |
+| `token-life` | life of a forward token | 72 h | HTTP `403`, exit code 77 | mint again; `pod-relay` does this |
+| `node-sessions` | sessions of one node at once | 64 | `1011 node unavailable` | wait, or use fewer streams |
+| `node-streams` | sessions of the layer that one node keeps, with a link or waiting for one | 16 | the layer ends the new session: `this node keeps 16 resumable sessions` and what holds them | raise the budget of `Layered` (4 MiB for each session) |
+
+`node-streams` is the smaller one: a node with the default budget takes 16
+streams of the layer, not 64. A session whose client is lost holds its
+place until the client comes back, 600 s at most.
+
+### One source address
+
+An address is one IPv4 address, or one /64 of IPv6. Machines behind one
+proxy or one NAT share one address, and share each limit of this table.
+
+| Id | Limit | Value | At the limit | What to do |
+| --- | --- | --- | --- | --- |
+| `address-connections` | open connections of one address | 256 | the relay closes the connection before TLS: an exit code 69 | use fewer streams, a second relay, or ask the owner of the relay for a larger cap |
+| `address-requests` | requests of `/v1/mint`, `/v1/pair`, `/v1/mailbox` and `/v1/leg`, and upgrades with a wrong forward token, together | 120 | HTTP `429` with `Retry-After`, exit code 75 | wait for the time of `Retry-After` |
+| `address-window` | time over which `address-requests` counts | 60 s | | |
+
+A new session, a move and a resume on the reverse road do not count
+against `address-requests`. A relay that mints for keys (`--mint keys:FILE`)
+takes two requests for each mint and each pair: the challenge and the proof.
+
+A `podrelay` behind a balancer sees the address of the balancer. Then all
+clients share one count of requests. The owner names the balancer with
+`--proxy-protocol`.
+
+### The whole relay
+
+| Id | Limit | Value | At the limit | What to do |
+| --- | --- | --- | --- | --- |
+| `relay-connections` | open connections | 2048 | the relay closes the connection before TLS: an exit code 69 | use another relay |
+| `relay-memory` | resident memory of the daemon | 640 MiB | a new session gets `1013 the relay is over its memory ceiling`, or HTTP `503`; the sessions that are up go on | use another relay |
+| `relay-pairs` | pairs at once | 4096 | HTTP `429` with `Retry-After`, exit code 75 | wait, or use another relay; stop the pairs that you do not use |
+| `relay-forward-streams` | sessions of the layer on the forward road | 64 | the layer refuses the new session (`BUSY`) | use `/connect/`, or another relay |
+| `relay-http-sessions` | sessions of the HTTP road at once | 256 | HTTP `503` with `Retry-After`, exit code 75 | wait |
+| `relay-stop` | time that a planned stop waits for its Closes | 3 s | `1012 relay restarting` | connect again |
+
+## 3. The limits of the client
+
+The layer moves a session before the relay's caps. Each move is one new leg,
+and the old one ends after it: a stream has two legs for a moment.
+
+| Id | Limit | Value | At the limit | What to do |
+| --- | --- | --- | --- | --- |
+| `layer-move-bytes` | bytes of one link, both ways, before a move | 48 MiB | the session moves | nothing |
+| `layer-move-age` | age of one link before a move | 11 h | the session moves | nothing |
+| `layer-window` | bytes in flight on the pair's road, with `Settings::on_the_pair` | 768 KiB | the sender waits | nothing |
+| `layer-dead` | silence of a link after which it is lost | 30 s | the session resumes on a new link | set `Settings::spare_links` for a new link after 1 s to 3 s |
+| `layer-wait` | wait of both ends for a new link | 600 s | the stream ends, exit code 69 | start again; raise `Settings::resume_deadline` at the node |
+
+## 4. A second relay
+
+A pair is of one relay alone: a relay that dies takes its pairs with it.
+So the node makes a pair at each of two relays and joins both. The session of
+the layer is the node's, not the relay's, and it goes on over either relay.
+
+1. The node makes one pair at each relay, and gives the operator's part of
+   both to the operator. A relay that is down gives no pair: make that
+   pair when the relay is back.
+2. The node makes one `Layered` handler, and one more with
+   `Layered::beside` for the second relay. It runs `reverse::run` for each
+   pair.
+3. The operator gives both parts to `reverse::several::Several`. It calls
+   `Several::start`, then `several::carry`.
+
+| Event | What the operator does |
+| --- | --- |
+| The first relay is down at the start | the second relay starts at once when the first one refuses, or after 2 s of silence |
+| The relay takes the leg, and the node is not joined there | the session starts on the next relay |
+| The relay of a stream dies and its connection ends | the stream resumes on the other relay at once |
+| The relay of a stream goes silent, with no end of its connection | the stream resumes after `layer-dead`, or after 3 s to 5 s with `Settings::spare_links`: the silent relay is asked first, for 2 s |
+| The pair ends at one relay | that relay is not asked again; the stream goes on over the other one |
+| No relay answers | the operator tries again until `layer-wait` |
+
+After a restart of a `podrelay`, its pairs are gone, and `reverse::run`
+ends with `Exit::Forbidden`. The node then makes a new pair there and
+gives the new part to the operator. The other relay carries the streams
+meanwhile.
+
+Use two relays on two hosts. Two names of one host are one relay.
+
+## 5. The load of 49 machines
+
+The numbers are for 29 machines of one team and 20 of a second one, all at
+one relay and all behind one address. That is the worst case.
+
+| Id | What | Value | Limit |
+| --- | --- | --- | --- |
+| `load-node-sockets` | node sockets of 49 machines | 49 | 256 of the address |
+| `load-legs-left` | legs that then fit, all machines together | 207 | 256 of the address |
+| `load-pairs` | requests when each machine makes one pair in one minute | 49 | 120 of the address |
+| `load-pairs-keys` | the same at a relay that mints for keys | 98 | 120 of the address |
+| `load-pairs-mints-keys` | the same, and each machine mints a forward token too | 196 | 120 of the address: over it |
+| `load-mesh-20` | connections when each two of 20 machines hold one stream | 210 | 256 of the address |
+| `load-mesh-29` | connections when each two of 29 machines hold one stream | 435 | 256 of the address: over it |
+| `load-mesh-most` | the most machines behind one address that can do that | 22 | 256 of the address |
+| `load-queues` | bytes that can wait in the relay for one address, 1 MiB for each connection | 256 MiB | 640 MiB of the relay |
+
+- The caps of the whole relay are not near: 49 pairs of 4096, and 256
+  connections of 2048.
+- The cap of 256 connections is near only when many streams stay open at
+  once. Open a stream when it is needed, and close it after.
+- A start of all machines in one minute is near the brake at a relay that
+  mints for keys. Spread the start over two minutes, and keep the pairs.
+- One machine takes 16 streams of the layer (`node-streams`). A machine
+  that all 28 others of its team use at once needs a larger budget.
+- With two relays, each machine holds one node socket at each relay, so
+  the numbers of one relay stay as they are. When one relay dies, its
+  streams go to the other one: keep the sum of both under 256.
+- A copy of 1 GiB moves about 22 times. The moves do not count against
+  the brake.
