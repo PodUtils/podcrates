@@ -31,7 +31,7 @@ pub enum Code {
     /// The process of the owner file ended, or another one has its id.
     OwnerChanged,
     /// The descriptors of the process, or the sockets of the host, cannot be
-    /// read: a process that is not dumpable gives this.
+    /// read, or not in time: a process that is not dumpable gives this.
     OwnerUnreadable,
     /// The connection to the target failed.
     Refused,

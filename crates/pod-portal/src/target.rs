@@ -3,9 +3,11 @@
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::net::TcpStream;
+use tokio::time::{Instant, timeout_at};
 
 use crate::code::Code;
 use crate::owner::Owner;
@@ -49,26 +51,58 @@ impl Target {
         }
     }
 
-    /// A connection to the target within `limit`, after the check of its
-    /// owner where it has one.
+    /// A connection to the target, with the checks of its owner where it has
+    /// one: all of it within `limit`.
     pub(crate) async fn dial(&self, limit: Duration) -> Result<TcpStream, Code> {
-        let at = match &self.to {
-            To::Address(at) => *at,
+        let deadline = Instant::now() + limit;
+        let tcp = match &self.to {
+            To::Address(at) => connect(*at, deadline).await?,
             To::OwnerFile(file) => {
                 let file = file.clone();
-                // Reads of files: not on a thread that carries connections.
-                let checked = tokio::task::spawn_blocking(move || Owner::read(&file)?.check()).await;
-                checked.map_err(|_| Code::OwnerUnreadable)??
+                let check = move || -> Result<(Owner, SocketAddr), Code> {
+                    let owner = Owner::read(&file)?;
+                    let at = owner.check()?;
+                    Ok((owner, at))
+                };
+                checked(check, deadline).await?
             }
-        };
-        let tcp = match tokio::time::timeout(limit, TcpStream::connect(at)).await {
-            Ok(Ok(tcp)) => tcp,
-            Ok(Err(_)) | Err(_) => return Err(Code::Refused),
         };
         // A key press must not wait for the acknowledgement of the one before.
         let _ = tcp.set_nodelay(true);
         Ok(tcp)
     }
+}
+
+async fn connect(at: SocketAddr, deadline: Instant) -> Result<TcpStream, Code> {
+    match timeout_at(deadline, TcpStream::connect(at)).await {
+        Ok(Ok(tcp)) => Ok(tcp),
+        Ok(Err(_)) | Err(_) => Err(Code::Refused),
+    }
+}
+
+/// A connection to the address that `check` gives, which must give the same
+/// owner and address again after the connect: between a check and a connect
+/// the process can end, and another one can take its port. No byte goes
+/// before the second check.
+async fn checked<C>(check: C, deadline: Instant) -> Result<TcpStream, Code>
+where
+    C: Fn() -> Result<(Owner, SocketAddr), Code> + Send + Sync + 'static,
+{
+    let check = Arc::new(check);
+    let run = || {
+        let check = check.clone();
+        // Reads of files: not on a thread that carries connections.
+        let ran = tokio::task::spawn_blocking(move || check());
+        async move {
+            match timeout_at(deadline, ran).await {
+                Ok(Ok(found)) => found,
+                Ok(Err(_)) | Err(_) => Err(Code::OwnerUnreadable),
+            }
+        }
+    };
+    let before = run().await?;
+    let tcp = connect(before.1, deadline).await?;
+    if run().await? == before { Ok(tcp) } else { Err(Code::OwnerChanged) }
 }
 
 fn address(name: &str, text: &str, remote: bool) -> Result<SocketAddr, String> {
@@ -84,7 +118,65 @@ fn address(name: &str, text: &str, remote: bool) -> Result<SocketAddr, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use tokio::io::AsyncReadExt as _;
+    use tokio::net::TcpListener;
+
     use super::*;
+
+    const LIMIT: Duration = Duration::from_secs(20);
+
+    fn owner(pid: u32) -> Owner {
+        Owner { port: 2022, pid, start: "777".into() }
+    }
+
+    /// The owner changes between the check and the connect: the connection
+    /// ends with its code, and the target gets no byte.
+    #[tokio::test]
+    async fn the_owner_is_checked_again_after_the_connect() {
+        pod_testkit::need_loopback!();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let at = listener.local_addr().unwrap();
+        for (second, want) in [
+            (Ok((owner(1), at)), None),
+            (Err(Code::ForeignListener), Some(Code::ForeignListener)),
+            (Ok((owner(2), at)), Some(Code::OwnerChanged)),
+        ] {
+            let asked = Arc::new(AtomicUsize::new(0));
+            let count = asked.clone();
+            let check = move || match count.fetch_add(1, Ordering::SeqCst) {
+                0 => Ok((owner(1), at)),
+                _ => second.clone(),
+            };
+            let got = checked(check, Instant::now() + LIMIT).await;
+            assert_eq!(asked.load(Ordering::SeqCst), 2);
+            assert_eq!(got.as_ref().err(), want.as_ref());
+            drop(got);
+            let (mut far, _) = listener.accept().await.unwrap();
+            let mut bytes = Vec::new();
+            let read = tokio::time::timeout(pod_testkit::host::scaled(LIMIT), far.read_to_end(&mut bytes));
+            read.await.expect("the end of the connection").unwrap();
+            assert!(bytes.is_empty(), "{bytes:?}");
+        }
+    }
+
+    /// A check that hangs, as on a file system that does not answer, ends
+    /// with the time of the dial.
+    #[tokio::test]
+    async fn a_check_that_hangs_ends_with_the_time_of_the_dial() {
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let held = Mutex::new(held);
+        let check = move || {
+            let _ = held.lock().unwrap().recv();
+            Err(Code::NoListener)
+        };
+        let dial = checked(check, Instant::now() + Duration::from_millis(100));
+        let got = tokio::time::timeout(pod_testkit::host::scaled(LIMIT), dial).await.expect("in time");
+        assert_eq!(got.err(), Some(Code::OwnerUnreadable));
+        drop(release);
+    }
 
     #[test]
     fn a_target_is_a_name_with_an_address_or_a_file() {
