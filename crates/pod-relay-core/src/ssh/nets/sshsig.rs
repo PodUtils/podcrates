@@ -15,6 +15,8 @@ use super::Key;
 pub const NAMESPACE: &str = "podssh-net-index";
 const MAGIC: &[u8] = b"SSHSIG";
 const HASH: &str = "sha512";
+/// The most characters of a signature that are decoded: one has 248.
+const TEXT_MOST: usize = 1024;
 
 /// The bytes that the key signs for `message` in `namespace`: for a signer
 /// that holds the key itself, or an agent.
@@ -45,6 +47,9 @@ pub fn blob(key: &Key, namespace: &str, signature: &[u8; 64]) -> Vec<u8> {
 /// Whether `text`, the base64 of an SSHSIG blob, is `key`'s signature of
 /// `message` in `namespace`.
 pub fn verify(text: &str, key: &Key, namespace: &str, message: &[u8]) -> bool {
+    if text.len() > TEXT_MOST {
+        return false;
+    }
     let Ok(raw) = STANDARD.decode(text) else { return false };
     let signature = raw.len().checked_sub(64).and_then(|at| <[u8; 64]>::try_from(raw.get(at..)?).ok());
     let Some(signature) = signature else { return false };

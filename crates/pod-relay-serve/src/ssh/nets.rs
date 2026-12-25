@@ -20,7 +20,8 @@ use pod_relay::reverse::SessionId;
 use pod_relay_core::ssh::brake::Who;
 pub use pod_relay_core::ssh::nets::table::{Admits, Keep, Limits, Nets};
 use pod_relay_core::ssh::nets::{
-    Ask, Code, GONE, GONE_CODE, Key, NEXT_MS, OwnerId, REQUEST_MOST, Refusal, asked, lower_hex, not_listed, record::Put,
+    Ask, Code, GONE, GONE_CODE, Key, NEXT_MS, OwnerId, REQUEST_MOST, Refusal, asked, have, lower_hex, not_listed,
+    record::Put,
 };
 use pod_relay_core::ssh::pairs::{Net, NoLeg, NoPair};
 use pod_relay_core::ssh::proof::{self, Asked, Names, Read};
@@ -32,8 +33,8 @@ use super::mint::{BODY_MOST, json_answer};
 use super::request::{PAGE_READS, answer, body, refusal};
 use super::reverse::Pairs;
 use super::reverse::link::{Pair, Session};
-use super::{Ssh, now_ms};
 use super::reverse::outbox::Outbox;
+use super::{Ssh, now_ms};
 
 /// Serve one request of a net on `stream`, of a client at `from`; `sni` is
 /// the name that its TLS asked for, which a proof names.
@@ -55,7 +56,6 @@ pub async fn request<S>(
     };
     // A request past the bound is read whole up to twice of it, so that its
     // client reads the answer, and not a reset.
-    let too_large = || refused(&Refusal::new(Code::TooLarge, format!("a request of {REQUEST_MOST} bytes at most")));
     let reply = match body(stream, head, pending, 2 * REQUEST_MOST, &path).await {
         Ok(sent) if sent.len() > REQUEST_MOST => too_large(),
         Ok(sent) => served(&held, ssh, head, sni, from, &path, sent).await.unwrap_or_else(|why| refused(&why)),
@@ -83,6 +83,8 @@ async fn served(
     if ask == Ask::Put {
         return Ok(json_answer(&put(held, ssh, owner, Put::read(&sent)?, Who::of(from)).await?));
     }
+    // The form of the request first: a wrong one is no request with no proof.
+    let have = have(&sent)?;
     let now = now_ms();
     let (challenge, ends) = next(ssh, now)?;
     let host = head.header("host").unwrap_or_default();
@@ -112,16 +114,10 @@ async fn served(
             leg(ssh, &owner, &node, &key)?
         }
         // A put has no proof: it was answered above.
-        Ask::Get | Ask::Put => held.read(&owner, &key, have(&sent), now)?,
+        Ask::Get | Ask::Put => held.read(&owner, &key, have, now)?,
     };
     out["next"] = json!({ "challenge": challenge, "expires": ends });
     Ok(json_answer(&out))
-}
-
-/// The serial that the member holds: 0 for none.
-fn have(sent: &[u8]) -> u64 {
-    let sent: Value = serde_json::from_slice(sent).unwrap_or(Value::Null);
-    sent.get("have").and_then(Value::as_u64).unwrap_or(0)
 }
 
 /// A challenge for the next request of a key, and its end.
@@ -191,6 +187,10 @@ fn leg(ssh: &Ssh, owner: &OwnerId, node: &Key, key: &Key) -> Result<Value, Refus
 /// Whether the newest list of the net of `pair` names `key`, so that what it
 /// opened stays.
 pub(super) fn stays(ssh: &Ssh, pair: &Pair, key: &Key) -> bool {
+    let (Some(held), Some(net)) = (&ssh.nets, pair.net()) else { return false };
+    held.names(&OwnerId(net.owner), key)
+}
+
 /// Send the `open` of the session `id` to `node`, unless the session went
 /// meanwhile. It goes under the lock of the pair: whoever ends the session
 /// takes it out of the table first, and then tells the node, so that the node
@@ -203,10 +203,6 @@ pub(super) fn open_unless_gone(pair: &Pair, node: &Outbox, id: &SessionId, open:
         node.text(open);
     }
     there
-}
-
-    let (Some(held), Some(net)) = (&ssh.nets, pair.net()) else { return false };
-    held.names(&OwnerId(net.owner), key)
 }
 
 /// Whether `key` may begin a leg to `pair` now: its list names it, and has
@@ -258,8 +254,14 @@ pub fn tidy(ssh: &Ssh) {
         ssh.event(&format!("net: {} lists dropped, not used or ended", done.dropped.len()));
     }
     if let Some(why) = done.failed.first() {
-        ssh.event(&format!("net: {} records not written, the first: {why}", done.failed.len()));
+        ssh.event(&format!("net: {} records not changed, the first: {why}", done.failed.len()));
     }
+}
+
+/// The answer of a request past the bound, also of one that HTTP/2 did not
+/// take whole.
+pub(crate) fn too_large() -> Vec<u8> {
+    refused(&Refusal::new(Code::TooLarge, format!("a request of {REQUEST_MOST} bytes at most")))
 }
 
 /// The answer of `refusal`: its status, its JSON, and when to try again.
@@ -298,15 +300,13 @@ pub fn health(held: &Nets, pairs: &Pairs) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    use pod_relay_core::ssh::pairs::Role;
+    use pod_ws::session::RelaySession;
+
     use super::*;
 
-    #[test]
-    fn a_refusal_has_its_status_its_code_and_its_wait() {
-        let text = String::from_utf8(refused(&Refusal::new(Code::SlowDown, "slow").wait(7))).unwrap();
-        assert!(text.starts_with("HTTP/1.1 429 Too Many Requests\r\n"), "{text}");
-        assert!(text.contains("\r\nRetry-After: 7\r\n") && text.contains("\"code\":\"slow_down\""), "{text}");
-        let text = String::from_utf8(refused(&Refusal::new(Code::Full, "full"))).unwrap();
-        assert!(text.starts_with("HTTP/1.1 507 ") && !text.contains("Retry-After"), "{text}");
     /// A list that lacks the member comes after the leg looked at it, and
     /// before its `open`: the node hears no `open` of the session that went.
     #[tokio::test]
@@ -333,6 +333,13 @@ mod tests {
         assert_eq!(heard().await, "after");
     }
 
+    #[test]
+    fn a_refusal_has_its_status_its_code_and_its_wait() {
+        let text = String::from_utf8(refused(&Refusal::new(Code::SlowDown, "slow").wait(7))).unwrap();
+        assert!(text.starts_with("HTTP/1.1 429 Too Many Requests\r\n"), "{text}");
+        assert!(text.contains("\r\nRetry-After: 7\r\n") && text.contains("\"code\":\"slow_down\""), "{text}");
+        let text = String::from_utf8(refused(&Refusal::new(Code::Full, "full"))).unwrap();
+        assert!(text.starts_with("HTTP/1.1 507 ") && !text.contains("Retry-After"), "{text}");
         assert!(text.contains("\"retry\":false"), "{text}");
         assert!(
             pod_relay_core::ssh::nets::path(&OwnerId([0; 32]), &Ask::Put)

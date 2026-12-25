@@ -186,6 +186,19 @@ async fn the_documents_and_the_mint_answer_over_http2_and_another_request_asks_f
     assert_eq!(tls.accepted.load(Ordering::SeqCst), 1);
 }
 
+/// A list past the bound of a request, over HTTP/2: the refusal has its code,
+/// as over HTTP/1.1.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_list_that_is_too_large_gets_its_code_over_h2() {
+    let tls = Tls::start(&[H2, HTTP1], "nets").await;
+    let sender = h2_client(&tls).await;
+    let uri = format!("https://{NAME}:{}/v1/net/{}/put", tls.port, "0".repeat(64));
+    let put = http::Request::builder().method("POST").uri(uri).body(()).unwrap();
+    let (status, body) = ask(&sender, put, &vec![b' '; 100_000]).await.expect("an answer");
+    let answer: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
+    assert!(status == 413 && answer["code"] == "too_large" && answer["retry"] == false, "{status}: {body}");
+}
+
 /// With `h2` not offered, as `--no-http2`, the road's TLS chooses
 /// HTTP/1.1, and the upgrade goes on that one connection.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

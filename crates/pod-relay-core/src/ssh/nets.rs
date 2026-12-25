@@ -81,6 +81,27 @@ pub fn lower_hex(text: &str) -> Option<[u8; 32]> {
 /// The prefix of the paths of the nets.
 const PREFIX: &str = super::routes::path::NET;
 
+/// Read the fields of a `get`, `pair` or `leg`: the serial that the member
+/// holds (0 for none). The proof is all there, or not there: a field of
+/// another form is a fault of the request, never a request with no proof.
+pub fn have(sent: &[u8]) -> Result<u64, Refusal> {
+    let bad = |what: &str| Refusal::new(Code::BadRequest, what.to_string());
+    let value: Value = serde_json::from_slice(sent).map_err(|_| bad("the request is not JSON"))?;
+    let fields = value.as_object().ok_or_else(|| bad("the request is not a JSON object"))?;
+    let proof = ["key", "challenge", "signature"].map(|name| fields.get(name));
+    let given = proof.iter().filter(|field| field.is_some_and(Value::is_string)).count();
+    if given != 3 && proof.iter().any(Option::is_some) {
+        return Err(bad("a proof is the texts \"key\", \"challenge\" and \"signature\""));
+    }
+    match fields.get("have") {
+        None => Ok(0),
+        Some(have) => have
+            .as_u64()
+            .filter(|have| *have <= EXACT_MOST)
+            .ok_or_else(|| bad("\"have\" is a serial: a whole number from 0 to 9007199254740991")),
+    }
+}
+
 /// What a request of a net asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ask {
@@ -255,6 +276,27 @@ mod tests {
     #[test]
     fn a_refusal_says_whether_to_try_again_and_when() {
         let busy = Refusal::new(Code::SlowDown, "busy").wait(0);
+    #[test]
+    fn a_request_of_a_wrong_form_is_no_request_with_no_proof() {
+        assert_eq!(have(b"{}"), Ok(0));
+        assert_eq!(have(br#"{"have":7}"#), Ok(7));
+        assert_eq!(have(br#"{"key":"a","challenge":"b","signature":"c","have":9007199254740991}"#), Ok(EXACT_MOST));
+        for bad in [
+            "",
+            "{",
+            "[]",
+            r#"{"have":"7"}"#,
+            r#"{"have":-1}"#,
+            r#"{"have":1.5}"#,
+            r#"{"have":null}"#,
+            r#"{"have":9007199254740992}"#,
+            r#"{"key":"a"}"#,
+            r#"{"key":"a","challenge":"b","signature":7}"#,
+        ] {
+            assert_eq!(have(bad.as_bytes()).unwrap_err().code, Code::BadRequest, "{bad}");
+        }
+    }
+
         assert_eq!((busy.wait_s, busy.json()["retry"].as_bool()), (Some(1), Some(true)));
         assert!(Refusal::new(Code::NoNode, "x").wait_s.is_some(), "a wait with no caller's value");
         let old = Refusal { known: Some((9, true)), ..Refusal::new(Code::OldSerial, "old") };
