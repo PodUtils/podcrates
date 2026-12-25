@@ -16,8 +16,10 @@ pub const HEAD: usize = HEADER + 8;
 
 /// The most runs that a link keeps. Past it, the last run takes each new
 /// record: its records count until the last of them is acknowledged, so the
-/// count stays at or above the true one, and the memory stays bounded.
-const MOST_RUNS: usize = 1024;
+/// count stays at or above the true one, and the memory stays bounded: 128
+/// KiB. The largest window of the pair's road then holds records of 768 bytes
+/// with a true count.
+const MOST_RUNS: usize = 8192;
 
 /// The ends of the records in flight, in runs of records: each run is the
 /// end offset of its last record and the count of its records.

@@ -35,6 +35,7 @@ mod watch;
 
 pub use parts::CarryParts;
 
+use std::collections::VecDeque;
 use std::future::Future;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -195,8 +196,10 @@ pub struct Carry {
     /// The offsets, the replay buffer and the acknowledgements.
     pub state: Arc<Mutex<Link>>,
     /// Bytes received and counted, not yet written to the application: a link
-    /// that ends while it writes them leaves the rest here, for the next.
-    undelivered: Vec<u8>,
+    /// that ends while it writes them leaves the rest here, for the next. A
+    /// ring: a write takes its bytes from the front with no move of the rest,
+    /// which can be a whole window.
+    undelivered: VecDeque<u8>,
     /// The `DATA` records of a resume, which the next link sends before the
     /// application's new bytes.
     again: Vec<u8>,
@@ -215,7 +218,7 @@ impl Carry {
     pub fn new(link: Link) -> Carry {
         Carry {
             state: Arc::new(Mutex::new(link)),
-            undelivered: Vec::new(),
+            undelivered: VecDeque::new(),
             again: Vec::new(),
             app_ended: false,
             hearing: Arc::default(),

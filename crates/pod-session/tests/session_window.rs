@@ -6,7 +6,7 @@
 
 use pod_session::link::HEAD;
 use pod_session::record::MAX_DATA;
-use pod_session::replay::{DEFAULT_CAPACITY, PAIR_WINDOW};
+use pod_session::replay::{DEFAULT_CAPACITY, PAIR_WINDOW, pair_window};
 use pod_session::{Link, Record, Settings};
 
 const MIB: usize = 1 << 20;
@@ -42,6 +42,18 @@ fn the_pairs_road_takes_a_window_under_the_relays_bound() {
     assert_eq!(pair.replay_capacity, DEFAULT_CAPACITY, "the buffer keeps its capacity");
     assert_eq!(pair.off_the_pair().window, None);
     assert_eq!(Settings::default().window, None, "the library's default is the buffer alone");
+}
+
+/// At a relay that holds more, the client's buffer grows with its window; a
+/// window that the caller set is no window of the road.
+#[test]
+fn a_larger_window_of_the_road_takes_a_buffer_as_large() {
+    let wide = Settings::default().with_pair_window(pair_window(Some(8 * MIB as u64)));
+    assert_eq!((wide.window, wide.replay_capacity), (Some(6 * MIB), 6 * MIB));
+    let small = Settings::default().with_pair_window(PAIR_WINDOW);
+    assert_eq!((small.window, small.replay_capacity), (Some(PAIR_WINDOW), DEFAULT_CAPACITY));
+    assert!(!Settings::default().has_own_window() && !wide.has_own_window() && !small.has_own_window());
+    assert!(Settings { window: Some(64 << 10), ..wide }.has_own_window());
 }
 
 /// The window bounds what a link sends with no acknowledgement, below the

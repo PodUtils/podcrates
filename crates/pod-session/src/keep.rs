@@ -23,6 +23,7 @@
 
 mod admit;
 mod handover;
+mod lend;
 mod resumed;
 mod sweep;
 
@@ -194,6 +195,7 @@ where
             return false;
         }
         admitted.store(true, Ordering::SeqCst);
+        lend::lend(&slots, each, budget);
         true
     }
 
@@ -228,6 +230,7 @@ where
     where
         L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
+        let budget = accepted.budget();
         let (link, decoder, established, settings) = accepted.into_parts();
         let carry = Carry::new(settings.link(&established));
         lock(&self.sessions).attach(&established.id, carry.state.clone());
@@ -240,6 +243,7 @@ where
             number: 0,
         };
         lock(&self.slots).insert(established.id, live);
+        self.lend(settings.replay_capacity, budget);
         self.carry(established.id, app, link, decoder, carry, &watch, &done, admitted).await
     }
 
@@ -251,7 +255,7 @@ where
     where
         L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
-        let (number, by) = (accepted.resume(), accepted.link_name().to_string());
+        let (number, by, budget) = (accepted.resume(), accepted.link_name().to_string(), accepted.budget());
         let (mut link, decoder, established, settings) = accepted.into_parts();
         let id = established.id;
         // Only raised: an older resume whose task starts late gives way.
@@ -294,6 +298,10 @@ where
         let room = (lock(&carry.state).room(), settings.window);
         let taken = Taken { number, by, client, accepted, received, held, again: again_bytes, stopped, room };
         resumed::took(&self.tell, &id, &taken);
+        // The window of this link's road, which can be larger than the last
+        // one's.
+        lock(&carry.state).want(settings.wanted());
+        self.lend(settings.replay_capacity, budget);
         // The pump sends the bytes that the client lacks while it reads the
         // client's.
         carry.send_again(again);

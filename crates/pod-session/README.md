@@ -23,16 +23,16 @@ handshake and what the layer defends against.
 | Module | What |
 | --- | --- |
 | (root) | `Settings` (what one end offers and keeps), `FEATURES`, `KEEP`, `SHELL_FEATURES`; re-exports of the main types of the modules below |
-| `Settings` | `features`, `replay_capacity`, `window`, `pair_window`, `resume_deadline`, `client_deadline`, `wall_clock`, `chunk`, `move_bytes`, `move_age`, `spare_links`, `resumes`, `half_close`, `ping_every`, `dead_after` (the heartbeat of each link: 10 s and 30 s by default), `heartbeat`, `require_layer` (a client that needs the layer: a far end with no layer is `ClientError::NoLayer(Found)`, of the class `Protocol`); `quiet()`, `names()`, `beat()`, `for_profile(&Profile)` (module `profile`: the chunk, the heartbeat and the resume deadline under a `pod_core::Profile`; `SMALLEST_CHUNK`, `DATA_HEAD`), `on_the_pair()`, `off_the_pair()`, `link(&Established)`, `under_cap(cap)` (a failure of the class `Usage` when `move_bytes` is above `resume::move_under` of the relay's cap) |
+| `Settings` | `features`, `replay_capacity`, `window`, `pair_window`, `resume_deadline`, `client_deadline`, `wall_clock`, `chunk`, `move_bytes`, `move_age`, `spare_links`, `resumes`, `half_close`, `ping_every`, `dead_after` (the heartbeat of each link: 10 s and 30 s by default), `heartbeat`, `require_layer` (a client that needs the layer: a far end with no layer is `ClientError::NoLayer(Found)`, of the class `Protocol`); `quiet()`, `names()`, `beat()`, `for_profile(&Profile)` (module `profile`: the chunk, the heartbeat and the resume deadline under a `pod_core::Profile`; `SMALLEST_CHUNK`, `DATA_HEAD`), `on_the_pair()`, `with_pair_window(window)` (a client's window and a buffer as large), `has_own_window()`, `off_the_pair()`, `link(&Established)`, `under_cap(cap)` (a failure of the class `Usage` when `move_bytes` is above `resume::move_under` of the relay's cap) |
 | `record`, `decode` | the records (`Record`, `Hello`, `Opening`, `Acceptance`, `Role`, `RefuseCode`), `Record::encode`, `Decoder` (whole records out of the bytes of a link), `decode_body`, the limits (`HEADER`, `MAX_BODY`, `MAX_DATA`, `MAX_REASON`, `MAGIC`, `VERSION`) |
-| `offset`, `replay` | `Inbound`, `Outbound`; `Replay`, `capacity(value)`, `DEFAULT_CAPACITY`, `MAX_CAPACITY`, `PAIR_WINDOW`, `NotKept` |
+| `offset`, `replay` | `Inbound`, `Outbound`; `Replay`, `capacity(value)`, `DEFAULT_CAPACITY`, `MAX_CAPACITY`, `PAIR_WINDOW`, `PAIR_WINDOW_MAX`, `pair_window(queue)` (the window at a relay that publishes how much it holds for a slow receiver), `NotKept` |
 | `secret` | `SessionId`, `Nonce`, `Proof`, `Secret`, `derive`, `prove`, `verify`; `Entropy`, `OsEntropy`, `NoRandom` of `pod-core` |
 | `handshake` | `ClientHandshake`, `FarHandshake`, `Established`, `Ask`, `Step`, `HandshakeError` (sans-IO) |
 | `link` | `Link` (a session past its handshake, record by record), `Event`, `LinkError`, `LinkParts` |
 | `client`, `far` | the two ends over tokio streams: `client::start`, `Client`, `Found`, `ClientError` (`NoLayer(Found)` with `Settings::require_layer`), `Outcome`, `Rewound` (`Rewound::new(first, link)`: the link with bytes that a router read given back first); `client::greeted` and `Greeted::unheard()` (`client::Unheard::Closed`, a read of 0 bytes before the first byte, of the class `Unavailable`; `Unheard::Silent`, no byte within `FIRST_BYTE_WAIT`, of the class `Timeout`); `far::accept`, `accept_with_room`, `serve`, `serve_admitted`, `serve_admitted_by` (the link named for the line of a resume), `Accepted` (`by(name)`, `link_name`), `FarError` |
 | `pump` | one link of a session: `run`, `Carry`, `Watch` (`settled(&Settings)`, `beating(Beat)`), `Beat` (`ping_every`, `dead_after`, `spare_quiet`), `End`, `Ended`, `PING_EVERY`, `DEAD_AFTER`, `PING_ANSWER` (the defaults of `Beat`) (a link whose far end answers no `PING` for 30 s while the session does not move is lost, also while the far end's own records come: PodUtils/podssh#283, ask 4) |
 | `resume`, `beside`, `race` | the client's session across links (`resume::run`, `Next`, `Note`, `RESUME_DEADLINE`, `MOVE_BYTES`, `MOVE_AGE`; `after_mark(window)` and `move_under(cap, window)`: the bytes of the old leg of a move, below); the spare link (`spare_after`, `SpareWait`, `Position`, `SPARE_AFTER`, `SPARE_SOONEST`, `SPARE_QUIET`, `SPARE_EVERY`); the race of roads to one far end (`race`, `in_turn`, `each_timed`): a far end that closes the link before its first byte is "the far end closed the link before it said anything", and one that keeps silent for `client::FIRST_BYTE_WAIT` is "the far end said nothing within 30 s" |
-| `keep`, `budget`, `sessions` | `Keeper` (the far end's sessions across links: `new`, `with_tell`, `census`, `admit`, `run_new`, `run_resumed`, `hand_over`, `hand_over_with`, `take_over`), `keep::RESUME` (the kind of the line of each resume); `Census`, `Told`, `Tell`, `refusal`, `filling`, `holders` |
+| `keep`, `budget`, `sessions` | `Keeper` (the far end's sessions across links: `new`, `with_tell`, `census`, `admit`, `lent`, `run_new`, `run_resumed`, `hand_over`, `hand_over_with`, `take_over`), `keep::RESUME` (the kind of the line of each resume); `Census`, `Told`, `Tell`, `refusal`, `filling`, `holders` |
 | `deadline`, `hearing`, `round_trip`, `once`, `half_close` | the deadline of each end, what the client heard, the round trip of a link, `once.v1`, `end.v1` |
 | `handover` | `LayerState::{encode, decode}`, `Handed`, `Moved`, `Movable` (for `tokio::net::TcpStream`), `Moving`, `scope`, `current` |
 | `shell` | `Record` (`new`, `allow_env`, `push_replay`, `check`, `encode`, `decode`), `Exit`, `Store` (`open`, `save`, `load`, `remove`, `list`, `adopt`), `Adopted`, `Restored`, `Refused`, `VERSION`, the bounds (`MAX_NAME`, `MAX_PATH`, `MAX_SOCKET`, `MAX_ENV`, `MAX_VAR_NAME`, `MAX_VAR_VALUE`, `MAX_REPLAY`, `MAX_RECORDS`, `MAX_FILE`) |
@@ -125,6 +125,32 @@ state, except the task-local id of `handover::scope`.
 | The resolver of a UDP flow | `udp::flow::connect(&dyn Resolve, ..)`, `probe(&dyn Resolve, ..)` |
 | The move of a target at a handover | `Movable` for a TCP stream, or `Keeper::hand_over_with(move_out)` |
 | The random bytes | an `Entropy` to each handshake |
+
+## The window and the memory
+
+On the pair's road a relay holds the bytes of a slow receiver, and ends the
+link past its bound. So each end keeps a window of bytes with no
+acknowledgement. The window is of the sender alone: the two ends of a session
+can have different ones, and no record names it.
+
+| What the relay publishes as `limits.reverse_queue_bytes` | `replay::pair_window` |
+| --- | --- |
+| Nothing, or 1 MiB | 768 KiB |
+| 4 MiB | 3 MiB |
+| 8 MiB or more | 6 MiB (`PAIR_WINDOW_MAX`) |
+
+A window needs a replay buffer as large. A client carries one session, and
+`Settings::with_pair_window` gives it the buffer. A far end charges each
+session 4 MiB of its budget. It lends what the budget has left to the
+sessions with a larger window (`Keeper::lent`), and takes a loan back when a
+new session needs the bytes. With the budget of 64 MiB of a node:
+
+| Sessions | Buffers of 6 MiB | Buffers of 4 MiB | In all |
+| --- | --- | --- | --- |
+| 1 | 1 | 0 | 6 MiB |
+| 10 | 10 | 0 | 60 MiB |
+| 12 | 8 | 4 | 64 MiB |
+| 16 | 0 | 16 | 64 MiB |
 
 ## The line of each resume
 

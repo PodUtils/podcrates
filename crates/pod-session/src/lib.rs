@@ -133,7 +133,9 @@ pub struct Settings {
     pub window: Option<usize>,
     /// The window of a link on the pair's road ([`Settings::on_the_pair`]):
     /// under what the relay holds for a slow receiver. The default
-    /// [`replay::PAIR_WINDOW`] is for the relay of podssh's contract (1 MiB).
+    /// [`replay::PAIR_WINDOW`] is for the relay of podssh's contract (1 MiB);
+    /// [`replay::pair_window`] gives the one of a relay that publishes what
+    /// it holds.
     pub pair_window: usize,
     /// How long after a loss the session waits for a new link: a
     /// far end keeps a lost session this long, and names it in its
@@ -227,6 +229,23 @@ impl Settings {
         Settings { window: Some(self.pair_window), ..self }
     }
 
+    /// These settings with `window` as the window of the pair's road, for a
+    /// client on that road: its replay buffer is as large as the window at
+    /// least. A client carries one session, so the buffer is of that one
+    /// alone. A far end keeps its capacity, which its budget counts for each
+    /// session, and lends the rest ([`keep`]).
+    pub fn with_pair_window(self, window: usize) -> Settings {
+        let replay_capacity = self.replay_capacity.max(window);
+        Settings { pair_window: window, replay_capacity, ..self }.on_the_pair()
+    }
+
+    /// Whether the window is the caller's own, not the one of the pair's road
+    /// ([`Settings::on_the_pair`]): what a relay publishes then changes
+    /// nothing.
+    pub fn has_own_window(&self) -> bool {
+        self.window.is_some_and(|window| window != self.pair_window)
+    }
+
     /// These settings on a road with no relay of the contract between the
     /// ends (iroh, DERP, a quick tunnel): the replay buffer alone bounds the
     /// bytes in flight.
@@ -252,6 +271,12 @@ impl Settings {
         Settings { heartbeat: false, ..self }
     }
 
+    /// What the window can use past the capacity of the replay buffer, which
+    /// a far end lends while its budget has room.
+    pub(crate) fn wanted(&self) -> usize {
+        self.window.map_or(0, |window| window.saturating_sub(self.replay_capacity))
+    }
+
     /// The state of a new session: a replay buffer and acknowledgements when
     /// both sides named `replay.v1`, else neither, since a peer that does not
     /// acknowledge would fill the buffer and stop the session; a heartbeat
@@ -262,6 +287,7 @@ impl Settings {
         let mut link = Link::new(established.received, established.peer_received);
         if named("replay.v1") {
             link = link.with_replay(self.replay_capacity);
+            link.want(self.wanted());
         }
         if named(HEARTBEAT) {
             link = link.with_heartbeat();

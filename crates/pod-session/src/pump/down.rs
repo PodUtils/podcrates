@@ -11,6 +11,7 @@
 //! each byte before the end, and the reader goes on: the application's own
 //! bytes still go, and the peer's acknowledgements of them still come.
 
+use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::Ordering;
 
@@ -33,20 +34,31 @@ use super::{ACK_DELAY, End, Watch, lock};
 /// window (once more after a resume, whose offset covers the bytes held) is
 /// never met; a peer with no replay buffer meets it, and waits.
 const HOLD_MAX: usize = 2 * MAX_CAPACITY + (1 << 20);
+/// The memory that the bytes held keep once the application took them all: a
+/// slow application held a window, and a fast one holds a read or two.
+const HOLD_KEPT: usize = 1 << 20;
+
+/// `n` bytes from the front reached the application.
+fn taken(undelivered: &mut VecDeque<u8>, n: usize) {
+    undelivered.drain(..n);
+    if undelivered.is_empty() && undelivered.capacity() > HOLD_KEPT {
+        *undelivered = VecDeque::new();
+    }
+}
 
 /// Write the bytes kept for the application in steps that a cancel cannot
 /// cut: each byte written leaves the buffer before the next await.
 async fn deliver<W: AsyncWrite + Unpin>(
     app: &mut W,
-    undelivered: &mut Vec<u8>,
+    undelivered: &mut VecDeque<u8>,
     state: &Mutex<Link>,
 ) -> std::io::Result<()> {
     while !undelivered.is_empty() {
-        let n = app.write(undelivered).await?;
+        let n = app.write(undelivered.as_slices().0).await?;
         if n == 0 {
             return Err(std::io::ErrorKind::WriteZero.into());
         }
-        undelivered.drain(..n);
+        taken(undelivered, n);
         lock(state).holding(undelivered.len() as u64);
     }
     app.flush().await
@@ -58,7 +70,7 @@ async fn deliver<W: AsyncWrite + Unpin>(
 /// and its own end says why.
 async fn after_delivery<W: AsyncWrite + Unpin>(
     app: &mut W,
-    undelivered: &mut Vec<u8>,
+    undelivered: &mut VecDeque<u8>,
     state: &Mutex<Link>,
     end: End,
 ) -> End {
@@ -95,7 +107,7 @@ pub(super) async fn run<W, R>(
     outbox: &Outbox,
     state: &Mutex<Link>,
     (room, waits): (&Notify, &super::stall::Waits),
-    undelivered: &mut Vec<u8>,
+    undelivered: &mut VecDeque<u8>,
     heard: &Mutex<Instant>,
     hearing: &Hearing,
     watch: &Watch,
@@ -148,7 +160,7 @@ where
             match event {
                 // Held for the application, which takes it below, while the
                 // link is read on.
-                Ok(Event::Deliver(bytes)) => undelivered.extend_from_slice(&bytes),
+                Ok(Event::Deliver(bytes)) => undelivered.extend(&bytes),
                 Ok(Event::Reply(record)) => outbox.reply(record),
                 Ok(Event::Closed(reason)) => {
                     return after_delivery(app, undelivered, state, End::Closed(reason)).await;
@@ -192,13 +204,13 @@ where
         // The application first: bytes wait here only while it is slow.
         let next = tokio::select! {
             biased;
-            wrote = app.write(undelivered), if !undelivered.is_empty() => Next::Wrote(wrote),
+            wrote = app.write(undelivered.as_slices().0), if !undelivered.is_empty() => Next::Wrote(wrote),
             read = link.read(&mut buf), if reading => Next::Read(read),
             () = sleep_until_some(ack_at) => Next::AckDue,
         };
         match next {
             Next::Wrote(Ok(n)) if n > 0 => {
-                undelivered.drain(..n);
+                taken(undelivered, n);
                 waits.took(n, undelivered.len());
                 lock(state).holding(undelivered.len() as u64);
                 if undelivered.is_empty()
