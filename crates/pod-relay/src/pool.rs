@@ -66,6 +66,10 @@ pub struct Limits {
     /// not give it, which the cap of a forward session does not replace.
     #[serde(default)]
     pub max_reverse_session_bytes: Option<u64>,
+    /// The bytes that can wait at the relay for one receiver of the reverse
+    /// road; none where the relay does not give them.
+    #[serde(default)]
+    pub reverse_queue_bytes: Option<u64>,
     pub max_frame_bytes: Option<u64>,
     /// The forms of the HTTP road that `limits.http.forms` names; none when
     /// the body names no list.
@@ -89,6 +93,7 @@ pub fn parse_limits(body: &[u8]) -> Limits {
         max_session_ms: get("max_session_ms"),
         max_session_bytes: get("max_session_bytes"),
         max_reverse_session_bytes: get(pod_relay_core::contract::ssh::REVERSE_BYTES),
+        reverse_queue_bytes: get(pod_relay_core::contract::ssh::REVERSE_QUEUE),
         max_frame_bytes: get("max_frame_bytes"),
         http_forms: doc
             .pointer("/limits/http/forms")
@@ -418,6 +423,7 @@ mod tests {
                 max_session_ms: Some(43_200_000),
                 max_session_bytes: Some(64 << 20),
                 max_reverse_session_bytes: None,
+                reverse_queue_bytes: None,
                 max_frame_bytes: Some(262_144),
                 http_forms: None,
                 own: false,

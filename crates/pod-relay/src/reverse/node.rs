@@ -71,7 +71,21 @@ pub trait Handler: Send + Sync + 'static {
     /// socket, or `None` for no offer. Only the resumable layer reads it: it
     /// sends no `PING` of its own while an offer holds.
     fn liveness(&self, _pace: Option<std::time::Duration>) {}
+
+    /// The window of a link of the layer at the relay of the node's socket
+    /// ([`crate::relay::reverse_window`]), before each socket serves; `None`
+    /// where the relay published nothing. Only the resumable layer reads it.
+    fn window(&self, _published: Option<usize>) {}
+
+    /// The relay ended a session of the node's socket with [`BACKPRESSURE`]:
+    /// more bytes waited for its operator than the relay holds. Only the
+    /// resumable layer reads it.
+    fn backpressure(&self) {}
 }
+
+/// The reason of a relay's close of a session whose operator reads too slowly
+/// for what the relay holds.
+pub const BACKPRESSURE: &str = "relay backpressure";
 
 /// The bytes that may wait for a local side with no flow control of its own:
 /// the relay has none for one session, so a stalled one ends.
@@ -325,6 +339,10 @@ where
                     let again = if lost.is_some() { " again" } else { "" };
                     say(format!("online{again}: the relay takes this pair's sessions"));
                 }
+                let (ctx, relay) = (config.ctx, &config.pair.relay);
+                let queue = crate::relay::reverse_queue(ctx, relay);
+                let window = |queue| crate::relay::reverse_window(Some(queue), crate::relay::reverse_cap(ctx, relay));
+                handler.window(queue.map(window));
                 let end = match socket {
                     Socket::Tls(session) => serve(session, handler.clone(), config.settings.clone(), &mut stop).await,
                     #[cfg(feature = "plain-ws")]

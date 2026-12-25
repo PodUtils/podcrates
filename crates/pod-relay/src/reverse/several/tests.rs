@@ -164,6 +164,52 @@ fn a_session_takes_the_window_of_the_pair_s_road_and_the_smallest_known_cap() {
     assert!(small.under_cap(MIB).is_ok(), "the window goes under a small cap too: {:?}", small.window);
 }
 
+/// The window of a session is that of the relay that holds the least, as its
+/// legs go to each of them; one that published nothing counts as 1 MiB.
+#[test]
+fn the_window_of_a_session_follows_the_smallest_published_queue() {
+    let of = |queues: &[Option<u64>]| settled(following(Settings::default(), window_of(queues)), None);
+    let window = |queues: &[Option<u64>]| of(queues).window;
+    assert_eq!(window(&[None]), Some(PAIR_WINDOW), "nothing published");
+    assert_eq!(window(&[None, None]), Some(PAIR_WINDOW));
+    assert_eq!(window(&[Some(8 * MIB)]), Some(6 << 20));
+    assert_eq!(window(&[Some(8 * MIB), Some(4 * MIB)]), Some(3 << 20));
+    assert_eq!(window(&[Some(8 * MIB), None]), Some(PAIR_WINDOW), "one that nobody knows holds 1 MiB");
+    assert_eq!(window(&[Some(MIB / 2), None]), Some(384 << 10));
+    assert_eq!(of(&[Some(8 * MIB)]).replay_capacity, 6 << 20, "a buffer as large as the window");
+    assert_eq!(of(&[Some(4 * MIB)]).replay_capacity, Settings::default().replay_capacity);
+    // The pair's road that the caller named is the road's window too, and
+    // one of the caller's own stays.
+    let named = following(Settings::default().on_the_pair(), window_of(&[Some(8 * MIB)]));
+    assert_eq!(named.window, Some(6 << 20));
+    let own = Settings { window: Some(64 << 10), ..Settings::default() };
+    assert_eq!(following(own, window_of(&[Some(8 * MIB)])).window, Some(64 << 10));
+    // A small cap of the bytes still lowers it.
+    let capped = settled(following(Settings::default(), window_of(&[Some(8 * MIB)])), under(&[Some(8 * MIB)]));
+    assert_eq!(capped.window, Some(1 << 20));
+    assert!(capped.under_cap(8 * MIB).is_ok());
+}
+
+/// The operator's part says what each relay published, and the sessions of a
+/// caller that sends on many at once share the window.
+#[test]
+fn the_sessions_that_share_a_queue_stay_under_it_together() {
+    let place = |queue_bytes| Place { queue_bytes, ..Place::from(part("a.example", false)) };
+    let several = |queue_bytes| {
+        let config = Config { places: vec![place(queue_bytes)], ..config(Vec::new()) };
+        Several::new(config).unwrap_or_else(|why| panic!("{why}"))
+    };
+    assert_eq!((several(None).window, several(Some(8 * MIB)).window), (None, Some(6 << 20)));
+    for streams in [4, 16] {
+        let sharing = several(None).sharing(streams);
+        let settings = shared(settled(Settings::default(), None), sharing.streams);
+        let each = settings.window.expect("a window");
+        assert!(streams * each <= PAIR_WINDOW, "{streams} sessions of {each} bytes");
+        assert!(streams * each > PAIR_WINDOW / 2, "the queue is of use: {streams} sessions of {each} bytes");
+    }
+    assert_eq!(several(None).sharing(0).streams, 1);
+}
+
 #[test]
 fn legs_that_end_soon_after_a_loss_count_and_one_that_lived_does_not() {
     let start = Instant::now();

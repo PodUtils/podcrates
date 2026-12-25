@@ -362,6 +362,39 @@ eighths of the cap and the records in flight at most (T-958).
 `tests/layer_cap.rs` moves a session at the rate of a loopback, with a
 handshake of 30 ms for each new link, and no link meets the cap.
 
+## The window of the reverse road
+
+A relay ends a session past the bytes that it holds for a slow receiver. It
+publishes them as `limits.reverse_queue_bytes`, and `relay::reverse_queue`
+gives them from the kept offer or the cached pool. Nothing here reads the
+document for this alone: a program that wants the larger window calls
+`forward_layer::offer::ask` and `forward_layer::kept::keep_now` one time a day.
+
+`relay::reverse_window(queue, cap)` gives the window of a link: three quarters
+of the queue, 6 MiB at most, and an eighth of a known cap of the bytes at most.
+With nothing published it is 768 KiB. Each end keeps the window of what it
+sends:
+
+| End | Where the window comes from |
+| --- | --- |
+| The operator | `Place::queue_bytes`, else `relay::reverse_queue`. A session over relays that hold different amounts takes the smallest one, and a relay that published nothing counts as 1 MiB |
+| The node | `reverse::run` gives `Handler::window` at each socket, or `Layered::within`. Each relay has its own handler, so each one has its own window |
+
+* The two ends do not have to agree. An operator of before sends 768 KiB to a
+  node that sends 6 MiB, and the other way round. A node holds 8 MiB for a
+  target that reads slowly, so it takes the largest window of an operator.
+* A window of the caller's own (`Settings::window` that is not the road's)
+  stays.
+* The relay ends a session of a slow operator with `1011 relay backpressure`.
+  The node then opens each new link with 768 KiB for 60 s
+  (`reverse::layered::CROWDED`), which each relay holds.
+* The node is one receiver: all operators together share its queue. `podrelay`
+  waits for room there. The default relay closes the node past 1 MiB. A
+  program that sends on N sessions at once to one node there calls
+  `Several::sharing(N)`: each session gets a part of N of the window. Two
+  programs that do not know of each other need a change of the layer or of
+  the relay (T-4526).
+
 ## A session over several relays
 
 A pair is of one relay. A node that must live on the loss of a relay makes

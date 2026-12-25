@@ -62,12 +62,17 @@ pub struct Place {
     /// the caller knows it: [`crate::relay::UNLIMITED`] for a relay with no
     /// cap, `None` for a cap that nobody knows.
     pub byte_cap: Option<u64>,
+    /// The bytes that can wait at the relay for one receiver, where the
+    /// caller knows them ([`crate::relay::reverse_queue`]): the window of a
+    /// session follows them. `None`: the relay's kept offer or cached pool
+    /// says it, else nobody.
+    pub queue_bytes: Option<u64>,
 }
 
 impl From<OperatorPart> for Place {
-    /// A pair at a relay whose cap nobody knows.
+    /// A pair at a relay whose cap and queue the caller does not know.
     fn from(part: OperatorPart) -> Place {
-        Place { part, byte_cap: None }
+        Place { part, byte_cap: None, queue_bytes: None }
     }
 }
 
@@ -93,6 +98,28 @@ pub struct Config {
 pub struct Several {
     relays: Arc<Relays>,
     under: Option<Under>,
+    /// The window that the relays published, when one of them did.
+    window: Option<usize>,
+    /// How many sessions share the window ([`Several::sharing`]).
+    streams: usize,
+}
+
+/// The window of a session over relays that hold `queues` for a slow
+/// receiver: the smallest one, as each leg can go to each relay and a session
+/// has one window for them all. A relay that published nothing counts as the
+/// 768 KiB of the pair's road; `None` when none did.
+fn window_of(queues: &[Option<u64>]) -> Option<usize> {
+    queues.iter().flatten().next()?;
+    queues.iter().map(|queue| pod_session::replay::pair_window(*queue)).min()
+}
+
+/// `given` with `window` as that of the pair's road, where a relay published
+/// one; a window that the caller set for itself stays.
+fn following(given: Settings, window: Option<usize>) -> Settings {
+    match window {
+        Some(window) if !given.has_own_window() => given.with_pair_window(window),
+        _ => given,
+    }
 }
 
 /// What the known caps of the relays ask of the layer.
@@ -122,6 +149,11 @@ fn settled(given: Settings, under: Option<Under>) -> Settings {
         },
         None => settings,
     }
+}
+
+/// `settings` of one of `streams` sessions that share a relay's queue.
+fn shared(settings: Settings, streams: usize) -> Settings {
+    Settings { window: settings.window.map(|window| (window / streams).max(1)), ..settings }
 }
 
 /// Why no leg of one relay reached the node.
@@ -216,7 +248,23 @@ impl Several {
         }
         config.limits.node_ends.get_or_insert(NODE_ENDS);
         let caps: Vec<Option<u64>> = config.places.iter().map(|place| place.byte_cap).collect();
-        Ok(Several { relays: Arc::new(Relays::new(config)), under: under(&caps) })
+        let queue =
+            |place: &Place| place.queue_bytes.or_else(|| crate::relay::reverse_queue(&config.ctx, &place.part.relay));
+        let window = window_of(&config.places.iter().map(queue).collect::<Vec<_>>());
+        Ok(Several { relays: Arc::new(Relays::new(config)), under: under(&caps), window, streams: 1 })
+    }
+
+    /// These relays for a caller that sends on `streams` sessions at once to
+    /// the node, at a relay whose queue for the node is one for all of them:
+    /// each session gets its part of the window, so that all of them together
+    /// stay under the queue. The default relay has such a queue of 1 MiB, and
+    /// closes the node past it; `podrelay` waits for room, and needs no such
+    /// part. The window is of what the operator sends: what the node sends
+    /// has the node's. Under 128 KiB for each, a session waits up to 200 ms
+    /// for each acknowledgement, so take few streams there.
+    pub fn sharing(mut self, streams: usize) -> Several {
+        self.streams = streams.max(1);
+        self
     }
 
     /// Start a new session of the layer, on the first relay that reaches the
@@ -225,11 +273,13 @@ impl Several {
     /// asked in one round, with no retry after it: the caller starts again.
     ///
     /// `settings` with no window take the window of the pair's road
-    /// ([`Settings::on_the_pair`]). A known cap ([`Place::byte_cap`]) sets
+    /// ([`Settings::on_the_pair`]), which follows what the relays hold for a
+    /// slow receiver ([`Place::queue_bytes`]): three quarters of the smallest
+    /// one, with a replay buffer as large. A known cap ([`Place::byte_cap`]) sets
     /// [`Settings::move_bytes`]: the smallest of the relays, 0 where none has
     /// a cap.
     pub async fn start(&self, settings: Settings) -> Result<Session, NotStarted> {
-        let settings = settled(settings, self.under);
+        let settings = shared(settled(following(settings, self.window), self.under), self.streams);
         let legs = Arc::new(Legs::new(self.relays.clone()));
         let mut last = None;
         for _ in 0..self.relays.count() {

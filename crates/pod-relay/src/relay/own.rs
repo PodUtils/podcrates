@@ -95,6 +95,31 @@ pub fn reverse_cap(ctx: &Context, relay: &Relay) -> Option<u64> {
         .or_else(|| crate::pool::cached_limits(&ctx.cache, &relay.host).max_reverse_session_bytes)
 }
 
+/// The bytes that can wait at `relay` for one receiver of the reverse road, as
+/// it published them (`limits.reverse_queue_bytes`), from the same two places
+/// as [`reverse_cap`]; `None` where neither holds the member.
+pub fn reverse_queue(ctx: &Context, relay: &Relay) -> Option<u64> {
+    crate::forward_layer::kept::kept_now(&ctx.cache, relay)
+        .and_then(|offer| offer.reverse_queue_bytes)
+        .or_else(|| crate::pool::cached_limits(&ctx.cache, &relay.host).reverse_queue_bytes)
+}
+
+/// The window of each end of the layer on a link of the reverse road, at a
+/// relay that published `queue` ([`reverse_queue`]) and whose cap of a session
+/// is `cap` ([`reverse_cap`]): three quarters of the queue, from
+/// `pod_session::replay::pair_window`, and an eighth of a cap at most, as on
+/// the forward road (`forward_layer::offer::window_under`). With nothing
+/// published it is 768 KiB. An operator gives it to
+/// `pod_session::Settings::with_pair_window`, a node to
+/// `reverse::Layered::within`.
+pub fn reverse_window(queue: Option<u64>, cap: Option<u64>) -> usize {
+    let window = pod_session::replay::pair_window(queue);
+    match cap.filter(|cap| *cap > 0 && !is_unlimited(*cap)) {
+        Some(cap) => window.min(crate::forward_layer::offer::window_under(cap)),
+        None => window,
+    }
+}
+
 /// The bytes of one link, both ways, at which the layer moves a session of
 /// the reverse road to a new link (`pod_session::Settings::move_bytes`), at a
 /// relay whose cap of a session the caller knows: published by the relay
@@ -104,9 +129,9 @@ pub fn reverse_cap(ctx: &Context, relay: &Relay) -> Option<u64> {
 /// whose cap nobody knows: `pod_session::resume::MOVE_BYTES`, which is safe
 /// under the cap of 64 MiB that a relay can have.
 ///
-/// Under a cap of less than 4 MiB, give the settings the window of the
-/// forward road too (`forward_layer::offer::window_under`): the window of the
-/// pair's road alone (768 KiB) is more than the quarter that this move leaves.
+/// Give the settings the window of [`reverse_window`] under the same cap: the
+/// window of the pair's road alone can be more than the quarter that this move
+/// leaves.
 pub fn reverse_move_bytes(cap: Option<u64>) -> u64 {
     let max_session_bytes = cap.filter(|cap| *cap > 0);
     let offer = crate::forward_layer::Offer { max_session_bytes, ..Default::default() };
