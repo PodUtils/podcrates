@@ -2,6 +2,7 @@
 //! stopped with full buffers, slow, and one that sends with no end.
 
 use std::future::pending;
+use std::sync::Arc;
 
 use pod_core::Class;
 use pod_ws::frame::{OPCODE_BINARY, Role, encode_slice};
@@ -19,13 +20,19 @@ const PING: Duration = Duration::from_secs(20);
 /// A connection whose target has room for 16 bytes: the raw stream of the
 /// client, the far side of the target, and the task.
 fn stands_still(room: usize, stall: Duration) -> (DuplexStream, DuplexStream, JoinHandle<Ended>) {
+    shares(&Arc::new(Room::new(room)), stall)
+}
+
+/// [`stands_still`] with a room that other connections use too.
+fn shares(room: &Arc<Room>, stall: Duration) -> (DuplexStream, DuplexStream, JoinHandle<Ended>) {
+    let room = room.clone();
     let (near, far) = tokio::io::duplex(64 << 10);
     let (up, target) = tokio::io::duplex(16);
     let secs = Duration::from_secs;
     let times = Times { ping: PING, dead: DEAD, stall, linger: secs(5), drain: secs(0), close: secs(2) };
     let task = tokio::spawn(async move {
         let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
-        carry(&session, up, &NoTally, times, &Room::new(room), pending()).await
+        carry(&session, up, &NoTally, times, &room, pending()).await
     });
     (far, target, task)
 }
@@ -57,6 +64,70 @@ async fn a_stopped_client_of_a_target_that_stands_still_is_dead() {
         assert!(took >= DEAD && took <= DEAD * 5 / 2, "{messages}: {took:?}");
         drop(kernel.await);
     }
+}
+
+/// A stopped client that sent `messages`: the reading half of its stream, and
+/// the task that stands for the send buffer of its kernel.
+fn stopped(far: DuplexStream, messages: usize) -> (impl Sized, JoinHandle<impl Sized>) {
+    let (unread, mut writes) = tokio::io::split(far);
+    let kernel = tokio::spawn(async move {
+        let _ = writes.write_all(&message().repeat(messages)).await;
+        writes
+    });
+    (unread, kernel)
+}
+
+/// Stopped clients that sent more together than the room holds, and less than
+/// it each: every one is judged by itself, and gives its share to the next.
+#[tokio::test(start_paused = true)]
+async fn stopped_clients_that_fill_the_room_together_are_all_dead() {
+    for clients in [3, 5] {
+        // 500 messages are 504000 bytes: the room holds two of them.
+        let (start, room) = (Instant::now(), Arc::new(Room::new(1_200_000)));
+        let mut held = Vec::new();
+        let mut tasks = Vec::new();
+        for _ in 0..clients {
+            let (far, target, task) = shares(&room, DEAD * 15);
+            held.push((stopped(far, 500), target));
+            tasks.push(task);
+        }
+        for task in tasks {
+            assert_eq!(task.await.unwrap().why, "client_dead", "{clients} clients");
+        }
+        assert!(start.elapsed() <= DEAD * 5, "{clients}: {:?}", start.elapsed());
+        assert_eq!(room.free.load(Ordering::SeqCst), 1_200_000);
+    }
+}
+
+/// While one client fills the room with no end, a stopped client that sent
+/// little is dead after its time, and a quiet one that answers the pings lives.
+#[tokio::test(start_paused = true)]
+async fn a_full_room_does_not_hide_a_client_with_nothing_left() {
+    let room = Arc::new(Room::new(128 << 10));
+    let (far, _first, flooded) = shares(&room, DEAD * 10);
+    let flood = RelaySession::new(far, Vec::new(), None, DEAD * 20);
+    let load = tokio::spawn(async move {
+        while flood.send_binary(&[7; 10_000]).await.is_ok() {
+            sleep(Duration::from_millis(10)).await;
+        }
+    });
+    // The room is full from here on.
+    sleep(DEAD * 2).await;
+    assert!(room.free.load(Ordering::SeqCst) < READ);
+    let start = Instant::now();
+    let (far, _second, dead) = shares(&room, DEAD * 15);
+    let _quiet = stopped(far, 1);
+    let (far, _third, lives) = shares(&room, DEAD * 15);
+    let client = client(far);
+    client.send_binary(&[7; 1000]).await.unwrap();
+    let reads = tokio::spawn(async move { client.read_frame().await.map(drop) });
+    assert_eq!(dead.await.unwrap().why, "client_dead");
+    assert!(start.elapsed() <= DEAD * 5 / 2, "{:?}", start.elapsed());
+    assert!(!lives.is_finished() && !flooded.is_finished());
+    sleep(DEAD * 4).await;
+    assert!(!lives.is_finished() && !reads.is_finished());
+    assert_eq!(flooded.await.unwrap().why, "target_stalled");
+    load.await.unwrap();
 }
 
 /// A client that stands still for less than its time, again and again, keeps
@@ -133,5 +204,5 @@ fn a_share_of_the_room_comes_back() {
     drop(one);
     assert!(two.hold(10));
     drop(two);
-    assert_eq!(room.0.load(Ordering::SeqCst), 10);
+    assert_eq!(room.free.load(Ordering::SeqCst), 10);
 }

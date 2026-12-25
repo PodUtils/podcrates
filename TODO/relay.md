@@ -18728,14 +18728,20 @@ sh scripts/plant-each.sh relay-serve-conform-newer-fails relay-serve-conform-clo
    `tests/memory.rs` compares the memory after 10000 and after 40000 logins.
 3. One `Content-Length: 0` passes. Another value, two of them and `Transfer-Encoding` stay refused.
 4. The start refuses the path with 64 and the reason.
-5. Not changed. A fair share is cheap and does not help: the bytes that were read cannot go back to the kernel, and a client
-   is judged only when it is read to its end. A third of 12 MiB is less than what one such client sent (9 to 23 MB). To judge
-   one client after the other needs an owner of the room and a queue. Then 20 small clients, which end together in about
-   a minute now, would wait for each other. The manual says it.
+5. Each client is judged by itself. One client at a time takes the room and is read to its end, so that some of them end and
+   give their share to the next, and not each one holds a part. A look of 64 bytes needs no share: it finds a client with
+   nothing more to read while the room is full. A client with more to read than the free room is not judged.
 6. After a hand-over the first signal is a line of the log (`portal.drains`), and the second one ends the server.
 
 What is written: each step. What is open: the compile and the run of the Prove, the generated manual, and the numbers of the
 memory.
+
+Measured for part 5 on 2026-12-26, with the static binary, `--dead-after 6s`, `--stall-after 15m`, a target that is stopped
+while the clients flood it, and the clients stopped 3 s later. The seconds until each slot is free:
+
+- 2 clients: 10.2 and 11.2. 3 clients: 9.6, 9.6 and 14.9. 5 clients: 9.7 to 16.8. 8 clients: 9.7 to 29.0. The memory was 23 MiB
+  at the most.
+- The build before (`38f3b2f6`), with 3 and with 5 clients: no slot in 75 s.
 
 ## Prove
 
@@ -18745,6 +18751,7 @@ cargo test -p pod-portal --all-features -- --ignored write_the_generated_files
 cargo test -p pod-portal --all-features
 cargo test --release -p pod-portal --all-features --test memory -- --ignored --nocapture
 sh scripts/plant-each.sh portal-large-table-refused portal-order-not-proven portal-foreign-listener-passes
+sh scripts/plant-each.sh portal-full-room-judges-nobody portal-full-room-in-parts portal-silent-client-kept
 sh scripts/plant-each.sh hostprobe-listen-table-keeps-each-state
 ```
 
