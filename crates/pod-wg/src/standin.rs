@@ -158,7 +158,7 @@ async fn serve_with(
     let mut sessions = HashMap::new();
     let mut buf = vec![0u8; 2048];
     loop {
-        let Ok((n, from)) = sock.recv_from(&mut buf).await else {
+        let Ok((n, from)) = pod_core::datagrams::recv_from_socket(&sock, &mut buf).await else {
             return;
         };
         let m = &buf[..n];

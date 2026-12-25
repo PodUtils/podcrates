@@ -62,7 +62,14 @@ impl Proxy {
         let proxy = self.clone();
         tokio::spawn(async move {
             let mut buf = vec![0u8; 4096];
-            while let Ok((n, from)) = socket.recv_from(&mut buf).await {
+            loop {
+                let (n, from) = match pod_core::datagrams::recv_from_socket(&socket, &mut buf).await {
+                    Ok(got) => got,
+                    Err(e) => {
+                        tracing::warn!(error = %pod_core::text::io_words(&e), "the DNS forwarder through WARP ended: its socket failed");
+                        return;
+                    }
+                };
                 let Some(permit) = gate.admit(n) else { continue };
                 let query = buf[..n].to_vec();
                 let (socket, proxy) = (socket.clone(), proxy.clone());

@@ -118,19 +118,42 @@ async fn the_check_of_the_data_path_asks_a_resolver_over_tls() {
     assert!(failure.chain().contains("DNS over TLS needs the TLS settings of the caller"), "{}", failure.chain());
 }
 
+/// The DNS questions that the far end of the tunnel got.
+fn net_questions(edge: &Edge) -> usize {
+    edge.watch.dns_questions.load(Ordering::SeqCst)
+}
+
+/// Wait until the far end got one more question than `served`.
+async fn asked_since(edge: &Edge, served: usize) {
+    let asked = async {
+        while net_questions(edge) == served {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(limit(), asked).await.expect("the question of the client that is gone");
+}
+
 /// PodUtils/podnet issue 117: the DNS forwarder gives the answer of the
 /// resolver through the tunnel, with the id of the question; a datagram
 /// that is no DNS message gets nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_dns_forwarder_gives_the_answer() {
     pod_testkit::need_loopback!();
-    let (_edge, net, _, _served) = session(true).await;
+    let (edge, net, _, _served) = session(true).await;
     let mut proxy = Proxy::new(Arc::new(Fixed(Arc::new(net.clone()))), Arc::new(net.clone()));
     proxy.names.resolvers = Resolvers::new(vec![Resolver::Udp(PEER_DNS.parse().unwrap())]);
     let proxy = Arc::new(proxy);
     let socket = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let at = socket.local_addr().unwrap();
     let _forwarder = proxy.serve_dns(socket);
+    // A client that is gone before its answer does not end the forwarder,
+    // and a datagram larger than its buffer does not (Windows).
+    let served = net_questions(&edge);
+    let gone = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    gone.send_to(&question(0x6666), at).await.unwrap();
+    gone.send_to(&[0; 8192], at).await.unwrap();
+    drop(gone);
+    asked_since(&edge, served).await;
     let client = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
     client.send_to(b"short", at).await.unwrap();
     client.send_to(&question(0x7777), at).await.unwrap();
@@ -330,6 +353,40 @@ async fn a_udp_association_survives_a_datagram_to_ipv6() {
         assert!(n > 12);
         assert!(!net.is_closed());
         drop(control);
+    }
+}
+
+/// A client that closes its port before the answer comes does not end its
+/// association: the client binds the port again, and gets the next answer.
+/// Windows fails one receive of the relay for the answer that nobody took.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_udp_association_survives_a_closed_port_of_its_client() {
+    pod_testkit::need_loopback!();
+    let (edge, net, _, _served) = session(true).await;
+    let (proxy, _) = proxy_of(&net, Arc::new(net.clone()), Rules::default());
+    let (_control, reply) = socks5(&proxy, 3, &by_ip([0, 0, 0, 0], 0)).await;
+    let relay = SocketAddr::from(([127, 0, 0, 1], u16::from_be_bytes([reply[8], reply[9]])));
+    let ask = |id: u16| pod_proxy::udp::wrap(&question(id), PEER_DNS.parse::<SocketAddr>().unwrap().ip(), 53);
+    let mut client = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let at = client.local_addr().unwrap();
+    let mut buf = [0u8; 1024];
+    // The answer can come before the close: some rounds make it come after.
+    for id in 1..=8u16 {
+        let served = net_questions(&edge);
+        client.send_to(&ask(id), relay).await.unwrap();
+        drop(client);
+        asked_since(&edge, served).await;
+        client = tokio::net::UdpSocket::bind(at).await.unwrap();
+        let last = 0x100 + id;
+        client.send_to(&ask(last), relay).await.unwrap();
+        loop {
+            let got = tokio::time::timeout(limit(), client.recv_from(&mut buf)).await.expect("the next answer");
+            // The reset of this client's own datagram, not of the relay.
+            let Ok((n, _)) = got else { continue };
+            if n > 12 && buf[10..12] == last.to_be_bytes() {
+                break;
+            }
+        }
     }
 }
 

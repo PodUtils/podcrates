@@ -191,6 +191,7 @@ where
                     None => carried.dropped += 1,
                 },
                 Err(e) if refused(&e) => carried.refused += 1,
+                Err(e) if pod_core::datagrams::of_one_datagram(&e, || true) => {}
                 Err(e) => break FlowEnd::Socket(e.to_string()),
             },
             () = &mut quiet => break FlowEnd::Idle,

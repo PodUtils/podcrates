@@ -121,7 +121,13 @@ async fn read(socket: Arc<dyn AddressedDatagrams>, pending: Pending, mut stop: o
         tokio::select! {
             _ = &mut stop => return,
             got = pod_core::datagrams::recv_from(&*socket, &mut buf) => {
-                let Ok((n, _)) = got else { return };
+                let n = match got {
+                    Ok((n, _)) => n,
+                    Err(e) => {
+                        tracing::warn!(error = %pod_core::text::io_words(&e), "a dns link gets no more answers: its socket failed");
+                        return;
+                    }
+                };
                 if n < 2 {
                     continue;
                 }

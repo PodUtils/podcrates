@@ -55,9 +55,12 @@ pub(super) async fn run(socket: Arc<UdpSocket>, accept: mpsc::Sender<tokio::io::
     let mut types = Types::new(seed());
     let mut buffer = vec![0u8; 2048];
     loop {
-        let (bytes, from) = match socket.recv_from(&mut buffer).await {
+        let (bytes, from) = match pod_core::datagrams::recv_from_socket(&socket, &mut buffer).await {
             Ok(pair) => pair,
-            Err(_) => return,
+            Err(e) => {
+                tracing::warn!(error = %pod_core::text::io_words(&e), "the ntp listener ended: its socket failed");
+                return;
+            }
         };
         if let std::collections::hash_map::Entry::Vacant(slot) = peers.entry(from) {
             let (near, far) = tokio::io::duplex(ring);
