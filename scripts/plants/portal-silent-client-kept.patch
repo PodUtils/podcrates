@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/quiet.rs b/crates/pod-portal/src/quiet.rs
+index 76fdeed4..973ba637 100644
+--- a/crates/pod-portal/src/quiet.rs
++++ b/crates/pod-portal/src/quiet.rs
+@@ -80,7 +80,7 @@ where
+         pause = dead / 8;
+         // What the copy took since the last look is free again.
+         share.hold(session.ahead());
+-        if !held.waits() {
++        if !held.waits() || !dead.is_zero() {
+             empty = None;
+             continue;
+         }
