@@ -118,14 +118,15 @@ pub fn check_path(path: &str, server_name: &str) -> Result<(), String> {
 }
 
 /// Whether `query` holds only the relay's documented connect knobs
-/// (`family=4|6`, `dial=lazy`, `path=vpc|direct`, `precheck=<ms>`), none of
-/// which can carry a secret.
+/// (`family=4|6`, `dial=lazy`, `path=vpc|direct`, `precheck=<ms>`,
+/// `end=frame`), none of which can carry a secret.
 pub fn relay_knobs_only(query: &str) -> bool {
     !query.is_empty()
         && query.split('&').all(|pair| match pair.split_once('=') {
             Some(("family", v)) => v == "4" || v == "6",
             Some(("dial", v)) => v == "lazy",
             Some(("path", v)) => v == "vpc" || v == "direct",
+            Some(("end", v)) => v == "frame",
             Some(("precheck", v)) => !v.is_empty() && v.len() <= 7 && v.bytes().all(|b| b.is_ascii_digit()),
             _ => false,
         })

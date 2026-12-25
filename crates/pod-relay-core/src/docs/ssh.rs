@@ -7,6 +7,7 @@ use super::{Kind, Live, Site};
 use crate::contract::Close;
 use crate::contract::ssh::{FORWARD_CLOSES, NO_BYTE_CAP, PROTOCOL, REVERSE_BYTES, REVERSE_CLOSES};
 use crate::contract::ssh::{TOKEN, TOKEN_HEADER, UNPUBLISHED_SESSION_BYTES, VERSION, flow, path, reverse};
+use crate::ssh::asked;
 
 /// The URL of the forward road of a host.
 fn connect(host: &str) -> String {
@@ -73,7 +74,7 @@ pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
     text::this_host(&mut out, site, live);
     out.push('\n');
     addresses(&mut out, site, live);
-    forward(&mut out, h);
+    forward(&mut out, h, site.kind == Kind::Middleware);
     out.push_str("## Getting a token\n\n");
     text::token(&mut out, site, live, &TOKEN);
     out.push_str(
@@ -143,7 +144,8 @@ fn addresses(out: &mut String, site: &Site<'_>, live: &Live<'_>) {
     out.push('\n');
 }
 
-fn forward(out: &mut String, h: &str) {
+/// `end_frame`: this host takes `?end=frame`, which the Worker does not.
+fn forward(out: &mut String, h: &str, end_frame: bool) {
     out.push_str("## Forward transport (generic TCP)\n\n");
     let _ = writeln!(
         out,
@@ -154,6 +156,21 @@ fn forward(out: &mut String, h: &str) {
          refuses the port {} on each road.\n",
         flow::DENIED_PORT
     );
+    if end_frame {
+        let _ = writeln!(
+            out,
+            "The end of one side: after the Close of a client the bytes of the target still come. A web page\n\
+             can read nothing after its own Close, so it asks for `?end=frame`. This host then sends the text\n\
+             frame `{}` first. The text frame `{}` of the client\n\
+             ends its side: the target reads the end of the stream after the bytes before it, and its answer\n\
+             still comes, until the target closes (`1000 target closed`). Bytes after it close `1003 {}`.\n\
+             `/relays.json` of a host with this option has `forward.end` with the value `frame`. A host\n\
+             without it ignores the query and sends no such frame: do not send the end frame then.\n",
+            asked::end_frame::HELLO,
+            asked::end_frame::END,
+            asked::end_frame::AFTER_END,
+        );
+    }
 }
 
 fn reverse_road(out: &mut String, h: &str) {

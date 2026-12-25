@@ -5,7 +5,8 @@
 //! not resolve gets the one `403` of a refused name, and the line keeps the
 //! cause; a private target that a range holds is dialed; the idle cut and
 //! the byte cap close with the contract's words; the target's answer after
-//! the client's Close reaches the client; a frame past 262144 bytes gets
+//! the client's Close reaches the client; with `?end=frame` it does so after
+//! the end frame, with no limit but the idle cut; a frame past 262144 bytes gets
 //! `1009`; an IPv6 target with no route out gets `502` before the upgrade,
 //! and `/trace` and `/relays.json` say so; a target on `::1` is carried, by
 //! `/trace` too, where the host has an IPv6 loopback; each refusal carries
@@ -15,9 +16,10 @@ mod ssh_harness;
 
 use std::time::Duration;
 
+use pod_relay_core::ssh::asked::end_frame;
 use pod_relay_core::ssh::ranges::Range;
 use pod_relay_serve::ssh::{Ipv6Out, Limits};
-use pod_ws::frame::OPCODE_BINARY;
+use pod_ws::frame::{OPCODE_BINARY, OPCODE_TEXT};
 use ssh_harness::{Role, greeting, next, refusal, relays, token, until_close};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::Instant;
@@ -238,6 +240,67 @@ async fn a_silent_target_after_the_clients_close_ends_the_session_in_the_contrac
     assert_eq!(String::from_utf8_lossy(&answer), "took 3 bytes");
     assert_eq!(close, (Some(1000), "client half-closed, target idle for 1s".to_string()));
     assert!(sent.elapsed() >= Duration::from_millis(1500), "silent since its last byte: {:?}", sent.elapsed());
+}
+
+/// `?end=frame`: a client that cannot read after its own Close (a web page)
+/// says the end of its side in a frame. The target reads its end of file, and
+/// its answer comes later than the drain after a Close would wait.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_end_frame_is_a_half_close_and_the_answer_has_the_time_of_the_session() {
+    let port = late(Duration::from_millis(2500), true).await;
+    let limits = Limits { half_closed: Duration::from_secs(1), ..Limits::default() };
+    let role = Role::start(|ssh| {
+        ssh.policy.private = true;
+        ssh.limits = limits;
+    })
+    .await;
+    let path = format!("/connect/127.0.0.1/{port}?end=frame");
+    let client = role.socket(&path, &token()).await.expect("a forward session");
+    assert_eq!(next(&client).await, Some((OPCODE_TEXT, end_frame::HELLO.as_bytes().to_vec())), "the hello comes first");
+    for part in [&b"the "[..], b"question"] {
+        client.send_binary(part).await.unwrap();
+    }
+    client.send_text(end_frame::END).await.unwrap();
+    let (answer, close) = until_close(&client, Duration::from_secs(15)).await;
+    assert_eq!(String::from_utf8_lossy(&answer), "took 12 bytes");
+    assert_eq!(close, (Some(1000), "target closed".to_string()));
+    assert!(role.said("end frame"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_end_frame_before_the_first_byte_dials_a_lazy_target() {
+    let port = late(Duration::ZERO, true).await;
+    let role = Role::private().await;
+    let path = format!("/connect/127.0.0.1/{port}?dial=lazy&end=frame");
+    let client = role.socket(&path, &token()).await.expect("a lazy session");
+    assert_eq!(next(&client).await.map(|f| f.0), Some(OPCODE_TEXT), "the hello comes before the dial");
+    client.send_text(end_frame::END).await.unwrap();
+    let (answer, close) = until_close(&client, Duration::from_secs(15)).await;
+    assert_eq!((String::from_utf8_lossy(&answer).as_ref(), close.0), ("took 0 bytes", Some(1000)));
+}
+
+/// Without the option nothing changes: no hello, and the frame is refused. A
+/// client that sends on after its end gets a Close that says so.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_end_frame_is_for_a_client_that_asked_and_for_the_end_alone() {
+    let target = greeting(LINE).await;
+    let role = Role::private().await;
+    let client = role.socket(&format!("/connect/127.0.0.1/{target}"), &token()).await.expect("a session");
+    assert_eq!(next(&client).await.map(|f| f.0), Some(OPCODE_BINARY), "no hello");
+    client.send_text(end_frame::END).await.unwrap();
+    let (_, close) = until_close(&client, Duration::from_secs(15)).await;
+    assert_eq!(close, (Some(1003), "text frames are not accepted".to_string()));
+    for query in ["?end=frame", "?end=frame&dial=lazy"] {
+        let port = late(Duration::from_secs(5), true).await;
+        let client = role.socket(&format!("/connect/127.0.0.1/{port}{query}"), &token()).await.expect("a session");
+        client.send_text(end_frame::END).await.unwrap();
+        client.send_binary(b"more").await.unwrap();
+        let (_, close) = until_close(&client, Duration::from_secs(15)).await;
+        assert_eq!(close, (Some(1003), end_frame::AFTER_END.to_string()), "{query}");
+    }
+    let other = role.socket(&format!("/connect/127.0.0.1/{target}?end=frame"), &token()).await.expect("a session");
+    other.send_text(r#"{"type":"other"}"#).await.unwrap();
+    assert_eq!(until_close(&other, Duration::from_secs(15)).await.1.0, Some(1003), "another text frame");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

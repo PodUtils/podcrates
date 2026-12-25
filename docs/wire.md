@@ -38,7 +38,7 @@ gives the form of the vectors, and section 8 the versions.
 - An IPv6 address is written bare in the path: `/connect/2001:db8::1/22`.
 - The relay dials the target before the upgrade; a target it cannot reach is a plain HTTP `502`.
 - After the `101`, binary frames carry the raw TCP stream, both ways.
-- There is no prefix, no control message and no subprotocol.
+- There is no prefix and no subprotocol, and no control message but the two of `?end=frame`.
 - Frame boundaries mean nothing; the receiver joins the bytes.
 - A client masks each frame it sends, with a fresh key (RFC 6455, section 5.3).
 - A server masks no frame.
@@ -47,6 +47,15 @@ gives the form of the vectors, and section 8 the versions.
 - A zero-length binary frame is a keepalive; the receiver skips it.
 - The relay's largest frame is 262144 bytes; podssh sends 32 KiB at most in one.
 - A Close payload is a u16 code, then a reason of 123 bytes at most.
+- After the client's Close, the relay shuts the writing side of the target, and the target's bytes still come.
+- A web page reads nothing after its own Close, so it asks for `?end=frame` in the upgrade.
+- The relay role's first frame is then the text `{"type":"hello","end":"frame"}`, before a lazy dial too.
+- A relay that does not know the option sends no such frame; the client then sends no end frame.
+- The client's text frame `{"type":"end"}` shuts the writing side of the target, after the bytes before it.
+- The session goes on: the target's bytes come until its own end, which closes `1000 target closed`.
+- Payload after the end frame closes `1003 data after the end frame`; a second end frame is skipped.
+- A reader of each of the two frames ignores the members that it does not know.
+- `/relays.json` has `forward.end` with the value `frame` where the relay takes the option.
 - A normal end is `1000`; the other forward codes are in `PodUtils/podssh:docs/relay.md`, "Errors and close codes".
 - The relay role also serves `/v1/layer/<host>/<port>`: the same upgrade, and each link carries the layer of section 5.
 
