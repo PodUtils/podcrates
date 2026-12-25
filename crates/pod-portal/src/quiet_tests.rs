@@ -76,6 +76,9 @@ async fn a_client_that_stands_still_for_less_than_its_time_lives() {
     target.read_exact(&mut got).await.unwrap();
     assert_eq!(got, [7; 1000]);
     client.send_close(1000, "").await.unwrap();
+    // The Close comes to the target before the target ends its side: else
+    // both ends are ready at one time.
+    assert_eq!(target.read_to_end(&mut Vec::new()).await.unwrap(), 0);
     drop(target);
     assert_eq!(task.await.unwrap().why, "client_closed");
 }
@@ -106,8 +109,15 @@ async fn the_pings_go_on_while_the_target_stands_still() {
 async fn a_client_that_cannot_be_read_to_its_end_is_not_judged() {
     let start = Instant::now();
     let (far, _target, task) = stands_still(128 << 10, DEAD * 6);
-    let client = client(far);
-    let load = tokio::spawn(async move { while client.send_binary(&[7; 10_000]).await.is_ok() {} });
+    // Its write waits for longer than the test: a client that gives up a write
+    // and leaves is lost.
+    let client = RelaySession::new(far, Vec::new(), None, DEAD * 20);
+    let load = tokio::spawn(async move {
+        while client.send_binary(&[7; 10_000]).await.is_ok() {
+            // The paused clock moves only while each task waits.
+            sleep(Duration::from_millis(10)).await;
+        }
+    });
     assert_eq!(task.await.unwrap().why, "target_stalled");
     assert!(start.elapsed() >= DEAD * 6);
     load.await.unwrap();
