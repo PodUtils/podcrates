@@ -8,11 +8,15 @@
 
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use super::RelaySession;
+use std::sync::Arc;
+
+use super::{Message, RelaySession};
+use crate::body::{Body, Pool};
 use crate::close::code;
 use crate::error::SessionError;
-use crate::frame::{self, Frame};
+use crate::frame::{self, Frame, Role};
 use crate::taken::{Heard, Offer, READ_AHEAD, Room, Window};
+use crate::wire::UNCOPIED;
 
 impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// Keep the window of an upload whose upgrade asked with `offer`.
@@ -34,12 +38,30 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// Pings are answered and Pongs skipped along the way, and so are the
     /// texts of [`crate::taken`].
     pub async fn read_frame(&self) -> Result<Frame, SessionError> {
+        self.next(false).await.map(Frame::from)
+    }
+
+    /// [`RelaySession::read_frame`], whose payload is in a buffer that the
+    /// session uses again once the caller drops it, with room in front of it
+    /// for a head ([`Body::prepend`]). A stream of large messages then asks the
+    /// allocator for no block of its size for each.
+    pub async fn read_message(&self) -> Result<Message, SessionError> {
+        self.next(true).await
+    }
+
+    /// The buffers of the session: for the reads of an application whose bytes
+    /// go out with [`RelaySession::send_body`].
+    pub fn pool(&self) -> &Arc<Pool> {
+        &self.pool
+    }
+
+    async fn next(&self, pooled: bool) -> Result<Message, SessionError> {
         let mut reader = self.reader.lock().await;
         loop {
             if let Some(kept) = reader.ahead.message() {
                 return kept;
             }
-            let read = self.message(&mut reader).await;
+            let read = self.message(&mut reader, pooled).await;
             let Some(window) = &self.window else { return read };
             if let Some(given) = self.sorted(window, read).await {
                 return given;
@@ -56,24 +78,46 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// holds the wait: poll it beside the send, or drop it.
     pub async fn send_binary(&self, payload: &[u8]) -> Result<(), SessionError> {
         self.no_data_after_close()?;
-        let most = self.max_message.unwrap_or(usize::MAX);
-        let Some(window) = self.window.as_ref().filter(|_| !payload.is_empty()) else {
-            if payload.len() <= most {
-                return self.write(frame::OPCODE_BINARY, payload).await;
-            }
-            for part in payload.chunks(most) {
+        // A server masks nothing: a large payload goes out from its own buffer.
+        if self.role == Role::Server && self.window.is_none() && payload.len() >= UNCOPIED {
+            for part in payload.chunks(self.max_message.unwrap_or(usize::MAX)) {
                 self.write(frame::OPCODE_BINARY, part).await?;
             }
             return Ok(());
-        };
-        let _turn = window.turn.lock().await;
-        let mut rest = payload;
-        while !rest.is_empty() {
-            let part = self.room(window, rest.len().min(most)).await?;
-            self.write(frame::OPCODE_BINARY, &rest[..part]).await?;
-            rest = &rest[part..];
         }
-        Ok(())
+        // The copy that the mask needs goes into a buffer of the session.
+        let mut body = self.pool.take(payload.len());
+        body.copy_from_slice(payload);
+        self.send_body(body).await
+    }
+
+    /// [`RelaySession::send_binary`] of a payload that is the session's from now
+    /// on: its mask and its head go into its buffer, with no copy of it. A body
+    /// of [`Pool::take`] or of [`RelaySession::read_message`] has the room.
+    pub async fn send_body(&self, mut body: Body) -> Result<(), SessionError> {
+        self.no_data_after_close()?;
+        let most = self.max_message.unwrap_or(usize::MAX);
+        let window = self.window.as_ref().filter(|_| !body.is_empty());
+        let _turn = match window {
+            Some(window) => Some(window.turn.lock().await),
+            None => None,
+        };
+        let (bytes, start, end) = body.placed();
+        let mut at = start;
+        loop {
+            let want = (end - at).min(most);
+            let part = match window {
+                Some(window) => self.room(window, want).await?,
+                None => want,
+            };
+            // The head of a part goes over the end of the one before it, which
+            // went.
+            self.write_placed(frame::OPCODE_BINARY, (&mut *bytes, at, at + part)).await?;
+            at += part;
+            if at >= end {
+                return Ok(());
+            }
+        }
     }
 
     /// Send one text frame.
@@ -121,7 +165,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                         return Ok(want);
                     }
                     let read = loop {
-                        if let Some(read) = self.buffered(&mut reader).await.transpose() {
+                        if let Some(read) = self.buffered(&mut reader, true).await.transpose() {
                             break Some(read);
                         }
                         // The socket can be silent for ever, so the wait for
@@ -146,16 +190,20 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     }
 
     /// What of `read` is for the caller: `None` for a text of the window.
-    async fn sorted(&self, window: &Window, read: Result<Frame, SessionError>) -> Option<Result<Frame, SessionError>> {
-        let frame = match read {
-            Ok(frame) if frame.opcode != frame::OPCODE_CLOSE => frame,
+    async fn sorted(
+        &self,
+        window: &Window,
+        read: Result<Message, SessionError>,
+    ) -> Option<Result<Message, SessionError>> {
+        let message = match read {
+            Ok(message) if message.opcode != frame::OPCODE_CLOSE => message,
             ended => {
                 window.end();
                 return Some(ended);
             }
         };
-        match window.heard(&frame) {
-            Heard::Data => Some(Ok(frame)),
+        match window.hears(message.opcode, &message.body) {
+            Heard::Data => Some(Ok(message)),
             Heard::Own => None,
             Heard::Fault(why) => {
                 window.end();

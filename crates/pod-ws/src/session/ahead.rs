@@ -20,9 +20,9 @@ use std::task::Poll;
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
-use super::RelaySession;
+use super::{Message, RelaySession};
 use crate::error::SessionError;
-use crate::frame::{self, Frame};
+use crate::frame;
 
 /// What [`RelaySession::read_ahead`] found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,7 +47,7 @@ const MESSAGE_COST: usize = 64;
 /// What was read ahead: the messages come before the bytes that the reader
 /// has not decoded, and the parts after them.
 pub(super) struct Ahead {
-    messages: VecDeque<Result<Frame, SessionError>>,
+    messages: VecDeque<Result<Message, SessionError>>,
     parts: VecDeque<Vec<u8>>,
     /// Where the end of the parts is in the frames; none once the reader
     /// reads the socket itself.
@@ -68,13 +68,14 @@ impl Ahead {
     }
 
     /// Keep a message that a waiting sender read.
-    pub(super) fn keep(&mut self, read: Result<Frame, SessionError>) {
+    pub(super) fn keep<M: Into<Message>>(&mut self, read: Result<M, SessionError>) {
+        let read = read.map(Into::into);
         self.held.fetch_add(cost(&read), Ordering::SeqCst);
         self.messages.push_back(read);
     }
 
     /// The oldest message that was kept.
-    pub(super) fn message(&mut self) -> Option<Result<Frame, SessionError>> {
+    pub(super) fn message(&mut self) -> Option<Result<Message, SessionError>> {
         let read = self.messages.pop_front()?;
         self.held.fetch_sub(cost(&read), Ordering::SeqCst);
         if self.messages.is_empty() {
@@ -95,8 +96,8 @@ impl Ahead {
     }
 }
 
-fn cost(read: &Result<Frame, SessionError>) -> usize {
-    MESSAGE_COST + read.as_ref().map_or(0, |f| f.payload.len())
+fn cost(read: &Result<Message, SessionError>) -> usize {
+    MESSAGE_COST + read.as_ref().map_or(0, |message| message.body.len())
 }
 
 /// A walk over the heads of the frames, which keeps no payload.
@@ -206,7 +207,7 @@ mod tests {
     use tokio::io::AsyncWriteExt as _;
 
     use super::*;
-    use crate::frame::{OPCODE_BINARY, OPCODE_CLOSE, OPCODE_PONG, Role, encode_slice};
+    use crate::frame::{Frame, OPCODE_BINARY, OPCODE_CLOSE, OPCODE_PONG, Role, encode_slice};
     use crate::server;
 
     const MOST: usize = 1 << 20;

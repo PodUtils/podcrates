@@ -24,7 +24,7 @@ use std::sync::{Mutex, MutexGuard};
 use serde_json::Value;
 use tokio::sync::Notify;
 
-use crate::frame::{self, Frame};
+use crate::frame;
 use crate::handshake::is_lease;
 
 /// The header of a `101` that says the window of the relay, in bytes.
@@ -179,15 +179,15 @@ impl Window {
         self.room.notify_waiters();
     }
 
-    /// Read `frame`, a whole message of the relay that is no Close.
-    pub(crate) fn heard(&self, frame: &Frame) -> Heard {
+    /// Read a whole message of the relay that is no Close.
+    pub(crate) fn hears(&self, opcode: u8, payload: &[u8]) -> Heard {
         let mut state = self.state();
         let first = std::mem::replace(&mut state.first, false);
-        if frame.opcode != frame::OPCODE_TEXT || !(first || state.on) {
+        if opcode != frame::OPCODE_TEXT || !(first || state.on) {
             return Heard::Data;
         }
-        let said: Value = match frame.payload.len() {
-            0..=TEXT_MAX => serde_json::from_slice(&frame.payload).unwrap_or_default(),
+        let said: Value = match payload.len() {
+            0..=TEXT_MAX => serde_json::from_slice(payload).unwrap_or_default(),
             _ => Value::Null,
         };
         match said["type"].as_str() {
@@ -224,6 +224,13 @@ impl Window {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frame::Frame;
+
+    impl Window {
+        fn heard(&self, frame: &Frame) -> Heard {
+            self.hears(frame.opcode, &frame.payload)
+        }
+    }
 
     /// The window of the default relay.
     const WORKER: u64 = 3 << 20;

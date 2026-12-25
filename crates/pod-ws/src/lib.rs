@@ -4,7 +4,8 @@
 //!   [`handshake`]: the opening handshake of a client;
 //! * [`session`]: an open session ([`RelaySession`]), usable from two
 //!   tasks at once, with its [`Limits`]; [`close`]: what a Close carries,
-//!   its codes and a hint for each; [`taken`]: the window of an upload
+//!   its codes and a hint for each; [`body`]: the bytes of a message in a
+//!   buffer that the session uses again; [`taken`]: the window of an upload
 //!   through a relay;
 //! * [`client`]: the client of the relay (TCP, TLS and the upgrade, with
 //!   the token in a header); [`h2_road`]: the same over HTTP/2's extended
@@ -38,6 +39,7 @@
 //! in front of the relay, go after it ([`headers`]); a refusal masks
 //! each of their values.
 
+pub mod body;
 pub mod bridge;
 pub mod cleartext;
 pub mod client;
@@ -63,6 +65,7 @@ mod wire;
 #[cfg(test)]
 mod testing;
 
+pub use body::{Body, Pool, Reads};
 pub use bridge::{CloseInfo, Copying, NoTally, Tally, bridge, bridge_observing, bridge_with, connect_bridge};
 pub use client::{
     ConnectError, DEFAULT_IDLE_TIMEOUT, DEFAULT_TIMEOUT, Endpoint, LIVENESS_ALLOWED, LIVENESS_EVERY, WsClientConfig,
@@ -79,5 +82,5 @@ pub use headers::{Extra, Headers};
 pub use limits::Limits;
 pub use pod_proxy::{Cut, DialError, Missed, TlsFailure};
 pub use pod_tls::Trust;
-pub use session::{ReadAhead, RelaySession};
+pub use session::{Message, ReadAhead, RelaySession};
 pub use way::Way;

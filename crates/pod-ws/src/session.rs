@@ -22,16 +22,16 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use bytes::BytesMut;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, WriteHalf};
+use tokio::io::{AsyncRead, AsyncWrite, WriteHalf};
 
 use tokio::sync::Mutex;
 
-use crate::client::Event;
+use crate::body::{Pool, REST};
 use crate::error::{SessionError, WsError};
-use crate::frame::{self, Frame};
+use crate::frame;
 pub use crate::limits::{Limits, MAX_MESSAGE};
 use crate::taken::Window;
-use crate::wire::next_event_from_bytes;
+use crate::wire::next_frame;
 
 /// The most bytes of one read of the socket, unless its caller sets them.
 const READ_CHUNK: usize = 16 * 1024;
@@ -51,6 +51,7 @@ mod settings;
 
 use ahead::Ahead;
 pub use ahead::ReadAhead;
+pub use reader::Message;
 use reader::Reader;
 
 /// The stream of a dial, boxed, as the roads of `pod-tls` take it.
@@ -68,6 +69,8 @@ pub struct RelaySession<S = crate::url::Stream> {
     /// The one count of what the reader keeps ahead ([`RelaySession::ahead`]).
     ahead: Arc<AtomicUsize>,
     writer: Mutex<WriteHalf<S>>,
+    /// The buffers of the messages both ways, used again and again.
+    pool: Arc<Pool>,
     close_sent: AtomicBool,
     /// Pongs received, and frames of any kind received, for
     /// [`RelaySession::watch_liveness`].
@@ -140,6 +143,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 pending: buf,
                 read_buf: Vec::new(),
                 read_chunk: READ_CHUNK,
+                awake: false,
                 close_received: false,
                 partial: None,
                 ahead: Ahead::counted_by(ahead.clone()),
@@ -147,6 +151,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
             }),
             ahead,
             writer: Mutex::new(write),
+            pool: Arc::default(),
             close_sent: AtomicBool::new(false),
             pongs: AtomicU64::new(0),
             heard: AtomicU64::new(0),
@@ -334,9 +339,9 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
 
     /// The next data message off the socket, or the Close
     /// ([`RelaySession::read_frame`]).
-    async fn message(&self, reader: &mut Reader<S>) -> Result<Frame, SessionError> {
+    async fn message(&self, reader: &mut Reader<S>, pooled: bool) -> Result<Message, SessionError> {
         loop {
-            if let Some(message) = self.buffered(reader).await? {
+            if let Some(message) = self.buffered(reader, pooled).await? {
                 return Ok(message);
             }
             self.fill(reader).await?;
@@ -346,11 +351,12 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// The next message, or the Close, of the bytes that were read already.
     /// It can write (a Pong, the answer to a Close), so a caller that may
     /// stop its wait stops it in [`RelaySession::fill`].
-    async fn buffered(&self, reader: &mut Reader<S>) -> Result<Option<Frame>, SessionError> {
+    async fn buffered(&self, reader: &mut Reader<S>, pooled: bool) -> Result<Option<Message>, SessionError> {
+        let pool = pooled.then_some(&self.pool);
         loop {
             let cap = self.receive_cap.load(Ordering::SeqCst);
-            let event = match next_event_from_bytes(&mut reader.pending, self.role.peer(), cap) {
-                Ok(event) => event,
+            let next = match next_frame(&mut reader.pending, self.role.peer(), cap, pool) {
+                Ok(next) => next,
                 Err(WsError::FrameTooLarge { len, cap }) => {
                     let why = format!("frame length {len} exceeds the forward cap of {cap}");
                     let reason = format!("frame larger than {cap} bytes");
@@ -359,39 +365,38 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 }
                 Err(e) => return Err(self.fail(1002, SessionError::Protocol(e.to_string())).await),
             };
-            if event.is_some() {
-                *self.last_heard.lock().unwrap_or_else(|e| e.into_inner()) = tokio::time::Instant::now();
-                self.heard.fetch_add(1, Ordering::SeqCst);
-            }
-            match event {
-                Some(Event::Pong(payload)) => {
-                    // A Ping: answered unless a Close already arrived, and never
-                    // echoed when it breaks the control-frame size limit.
-                    if payload.len() <= frame::MAX_CONTROL_PAYLOAD && !reader.close_received {
-                        self.write(frame::OPCODE_PONG, &payload).await?;
+            let Some((fin, opcode, body)) = next else { return Ok(None) };
+            *self.last_heard.lock().unwrap_or_else(|e| e.into_inner()) = tokio::time::Instant::now();
+            self.heard.fetch_add(1, Ordering::SeqCst);
+            match opcode {
+                frame::OPCODE_PING => {
+                    // Answered unless a Close already arrived, and never echoed
+                    // when it breaks the control-frame size limit.
+                    if body.len() <= frame::MAX_CONTROL_PAYLOAD && !reader.close_received {
+                        self.write(frame::OPCODE_PONG, &body).await?;
                     }
                 }
-                Some(Event::Frame(f)) if f.opcode == frame::OPCODE_PONG => {
+                frame::OPCODE_PONG => {
                     self.pongs.fetch_add(1, Ordering::SeqCst);
                     let mut log = self.pong_log.lock().unwrap_or_else(|e| e.into_inner());
                     if log.len() == PONGS_KEPT {
                         log.pop_front();
                     }
-                    log.push_back((f.payload, std::time::Instant::now()));
+                    log.push_back((body.into_vec(), std::time::Instant::now()));
                     drop(log);
                     self.pong_seen.notify_one();
                 }
-                Some(Event::Frame(f)) if f.opcode == frame::OPCODE_CLOSE => {
+                frame::OPCODE_CLOSE => {
                     reader.close_received = true;
                     // A held answer is the caller's, with its own code.
                     if !self.hold_close && !self.close_sent.swap(true, Ordering::SeqCst) {
                         // Echo the status code, as RFC 6455 §5.5.1 requires.
-                        let (code, _) = close_code_and_reason(&f.payload);
+                        let (code, _) = close_code_and_reason(&body);
                         let _ = self.write(frame::OPCODE_CLOSE, &close_payload(code, "")).await;
                     }
-                    return Ok(Some(f));
+                    return Ok(Some(Message { opcode, body }));
                 }
-                Some(Event::Frame(f)) => match reader.assemble(f, self.peer_name, self.max_received) {
+                _ => match reader.assemble((fin, opcode, body), self.peer_name, self.max_received) {
                     Ok(Some(message)) => return Ok(Some(message)),
                     Ok(None) => {}
                     Err((code, why)) => {
@@ -400,27 +405,36 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                         return Err(self.fail(code, error).await);
                     }
                 },
-                None => return Ok(None),
             }
         }
     }
 
     /// The oldest bytes that were read ahead, else one read of the socket,
-    /// within the idle bound. A drop of its future loses no byte.
+    /// within the idle bound. A drop of its future loses no byte. After [`REST`]
+    /// with no byte the buffers of the session go.
     async fn fill(&self, reader: &mut Reader<S>) -> Result<(), SessionError> {
         if let Some(part) = reader.ahead.take() {
             reader.pending.extend_from_slice(&part);
             return Ok(());
         }
-        if reader.read_buf.is_empty() {
-            reader.read_buf = vec![0u8; reader.read_chunk];
+        let idle = |limit: Duration| {
+            move |_| SessionError::Idle(format!("no data from {} for {}s", self.peer_name, limit.as_secs()))
+        };
+        let started = tokio::time::Instant::now();
+        let mut read = None;
+        if reader.idle.is_none_or(|limit| limit > REST) && (reader.awake || self.pool.kept() > 0) {
+            read = tokio::time::timeout(REST, reader.read()).await.ok();
+            if read.is_none() {
+                reader.rest();
+                self.pool.rest();
+            }
         }
-        let read = reader.half.read(&mut reader.read_buf);
-        let n = match reader.idle {
-            Some(limit) => tokio::time::timeout(limit, read)
-                .await
-                .map_err(|_| SessionError::Idle(format!("no data from {} for {}s", self.peer_name, limit.as_secs())))?,
-            None => read.await,
+        let n = match (read, reader.idle) {
+            (Some(read), _) => read,
+            (None, Some(limit)) => {
+                tokio::time::timeout_at(started + limit, reader.read()).await.map_err(idle(limit))?
+            }
+            (None, None) => reader.read().await,
         }
         .map_err(|e| SessionError::io(&e))?;
         if n == 0 {
@@ -429,7 +443,6 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 self.peer_name
             )));
         }
-        reader.pending.extend_from_slice(&reader.read_buf[..n]);
         Ok(())
     }
 
