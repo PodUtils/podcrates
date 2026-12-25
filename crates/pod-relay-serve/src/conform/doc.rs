@@ -152,14 +152,14 @@ mod tests {
     #[test]
     fn a_version_is_a_whole_word_in_a_heading_or_in_bold() {
         // The ssh Worker names its version in headings, the ts Worker in bold.
-        let heading = "## Forward close codes (version 2026-12-08-r8)\n";
+        let heading = "## Forward close codes (version 2026-12-20-r1)\n";
         assert_eq!(version(Relay::Ssh, heading), Ok(()));
         assert_eq!(version(Relay::Ts, &format!("Version **{}**; region", ts::VERSION)), Ok(()));
-        assert!(version(Relay::Ssh, "version 2026-12-08-r80").is_err());
-        assert!(version(Relay::Ssh, "version x2026-12-08-r8").is_err());
+        assert!(version(Relay::Ssh, "version 2026-12-20-r10").is_err());
+        assert!(version(Relay::Ssh, "version x2026-12-20-r1").is_err());
         let old = "serving the contract of version 2026-10-03-r2.\n## Reverse (version 2026-10-03-r2)";
         let words = version(Relay::Ssh, old).unwrap_err();
-        assert!(words.contains("names the contract version 2026-10-03-r2, not 2026-12-08-r8"), "{words}");
+        assert!(words.contains("names the contract version 2026-10-03-r2, not 2026-12-20-r1"), "{words}");
         assert!(version(Relay::Iroh, "no version").unwrap_err().contains("names no contract version"));
         assert_eq!(versions_in("a 2026-12-08-r6 b 2026-12-08-r6 2026-1-08-r6"), vec!["2026-12-08-r6"]);
     }

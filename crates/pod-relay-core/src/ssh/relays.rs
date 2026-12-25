@@ -9,7 +9,7 @@
 use serde_json::{Value, json};
 
 use super::policy::Policy;
-use crate::contract::ssh::{LIMITS, TOKEN_HEADER};
+use crate::contract::ssh::{LIMITS, REVERSE_BYTES, TOKEN_HEADER};
 use crate::docs;
 
 /// What a road gives to its `/relays.json` now.
@@ -32,7 +32,8 @@ pub struct Offer<'a> {
     pub forward: Value,
     /// The meeting points that the host serves.
     pub meet: Meet,
-    /// The five limits of the contract, as they are in force.
+    /// The limits of a session, as they are in force. The document gives
+    /// them by `Limits::published`.
     pub limits: crate::contract::ssh::Limits,
     /// The cap of open connections of one address, 0 for none.
     pub per_address: u64,
@@ -81,7 +82,7 @@ pub fn relays(offer: &Offer<'_>) -> Value {
         ),
         _ => (Value::Null, Value::Null),
     };
-    let l = &offer.limits;
+    let l = offer.limits.published();
     let mut doc = json!({
         "service": offer.service,
         "version": offer.version,
@@ -106,6 +107,7 @@ pub fn relays(offer: &Offer<'_>) -> Value {
             "idle_timeout_ms": l.idle_timeout_ms,
             "max_session_ms": l.max_session_ms,
             "max_session_bytes": l.max_session_bytes,
+            (REVERSE_BYTES): l.max_reverse_session_bytes,
             "max_frame_bytes": LIMITS.max_frame_bytes,
             "max_connections_per_address": offer.per_address,
             "max_connections": offer.connections,

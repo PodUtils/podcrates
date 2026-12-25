@@ -9,5 +9,5 @@ index f86704bd5..06c3fddb6 100644
 -          "idle_timeout_ms": 180000,
 +          "idle_timeout_ms": 120000,
            "max_frame_bytes": 262144,
-           "max_session_bytes": 67108864,
-           "max_session_ms": 43200000
+           "max_reverse_session_bytes": 9007199254740991,
+           "max_session_bytes": 9007199254740991,

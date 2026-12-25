@@ -47,6 +47,15 @@ impl Role {
         Role::shaped(|ssh| ssh.pairs = Arc::new(pairs)).await
     }
 
+    /// The road whose owner set a cap of `bytes` for a session on each road.
+    pub async fn capped(bytes: u64) -> Role {
+        Role::shaped(|ssh| {
+            ssh.limits.bytes = bytes;
+            ssh.pairs = Arc::new(reverse::Pairs::in_memory().with_session_bytes(bytes));
+        })
+        .await
+    }
+
     /// The road with the defaults of [`Ssh::new`], as `shape` changes them.
     pub async fn shaped(shape: impl FnOnce(&mut Ssh)) -> Role {
         let events = Arc::new(Mutex::new(Vec::new()));

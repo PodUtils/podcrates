@@ -12,8 +12,8 @@ fn service(id: &str) -> &'static Service {
 }
 
 /// podssh `relay.rs` (T-342): the limits that podssh compiled in
-/// (`RELAY_IDLE_SECS` 180, `SESSION_TIME_CAP` 12 h, `SESSION_BYTE_CAP`
-/// 64 MiB, `FORWARD_MAX_FRAME` 256 KiB) are the facts of the relay's
+/// (`RELAY_IDLE_SECS` 180, `SESSION_TIME_CAP` 12 h, `FORWARD_MAX_FRAME`
+/// 256 KiB), and no cap of the bytes of a session, are the facts of the relay's
 /// limits, which the watch compares with the live `/relays.json`; a change
 /// of the facts fails here until the consumers' budgets move with them. The
 /// facts are read off the text of the file, as podssh read
@@ -29,7 +29,7 @@ fn the_compiled_limits_are_the_facts_of_the_relays_limits() {
     };
     assert_eq!(value("idle-timeout-ms"), 180 * 1000);
     assert_eq!(value("max-session-ms"), 12 * 3600 * 1000);
-    assert_eq!(value("max-session-bytes"), 64 << 20);
+    assert_eq!(value("max-session-bytes"), (1 << 53) - 1, "no cap");
     assert_eq!(value("max-frame-bytes"), 262_144);
     assert_eq!(value("connect-timeout-ms"), 10_000);
 }

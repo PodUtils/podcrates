@@ -49,6 +49,7 @@ fn with_site<T>(roads: &Roads, asked: Option<&str>, f: impl FnOnce(&docs::Site<'
         stun_port: roads.stun_port,
         qad_port: roads.qad_port,
         server: Some(crate::SERVER),
+        limits: ssh.map(crate::ssh::docs::in_force).unwrap_or_default(),
     };
     Some(f(&site, &live))
 }
@@ -111,6 +112,9 @@ mod tests {
         let live = Live { mint: true, reverse: true, server: Some(crate::SERVER), ..Live::default() };
         assert_eq!(got, docs::files(&site, &live));
         assert!(got.full.contains(crate::SERVER), "the program that serves the host");
+        assert!(got.full.contains("It has no cap of bytes."), "{}", got.full);
+        let capped = files(&ssh(|road| road.limits.bytes = 8 << 20), Some("localhost:8443")).unwrap().full;
+        assert!(capped.contains("or 8 MiB in the two directions together"), "the cap in force: {capped}");
         let none = ssh(|road| road.mint = Mint::Nobody);
         let quiet = files(&none, Some("localhost:8443")).unwrap();
         assert!(quiet.index.contains("This host mints no token"), "{}", quiet.index);

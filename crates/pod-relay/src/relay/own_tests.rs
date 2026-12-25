@@ -224,3 +224,34 @@ fn the_move_of_the_reverse_road_goes_by_the_known_cap() {
         assert!(settings.under_cap(cap).is_ok(), "cap {cap}: {:?}", settings.under_cap(cap).err());
     }
 }
+
+/// The cap of the reverse road comes from its own member of the document,
+/// from the kept offer or the cached pool. A document without the member
+/// gives no knowledge, whatever its cap of a forward session, and the move
+/// stays at 48 MiB.
+#[test]
+fn the_cap_of_the_reverse_road_is_its_own_member() {
+    use crate::forward_layer::{kept, offer};
+    use pod_session::resume::MOVE_BYTES;
+    let dir = std::env::temp_dir().join(format!("pod-relay-reverse-cap-{}", std::process::id()));
+    let ctx = Context::new(crate::testing::way(), crate::cache::Cache::in_dirs(vec![dir.clone()]));
+    let relay = |host: &str| Relay { host: host.into(), port: 443 };
+    let keep = |host: &str, limits: &str| {
+        let body = format!(r#"{{"forward":{{"layer":true}},"limits":{{{limits}}}}}"#);
+        kept::keep_now(&ctx.cache, &relay(host), &offer::of(body.as_bytes(), &relay(host)));
+    };
+    keep("none.example", r#""max_session_bytes":9007199254740991"#);
+    keep("free.example", r#""max_session_bytes":67108864,"max_reverse_session_bytes":9007199254740991"#);
+    keep("small.example", r#""max_session_bytes":9007199254740991,"max_reverse_session_bytes":8388608"#);
+    let rows = [
+        ("unread.example", None, MOVE_BYTES),
+        ("none.example", None, MOVE_BYTES),
+        ("free.example", Some(JS_MAX_SAFE_INTEGER), 0),
+        ("small.example", Some(8 * MIB), 6 * MIB),
+    ];
+    let got = rows.map(|(host, ..)| reverse_cap(&ctx, &relay(host)));
+    let _ = std::fs::remove_dir_all(&dir);
+    for ((host, cap, moves), got) in rows.into_iter().zip(got) {
+        assert_eq!((got, reverse_move_bytes(got)), (cap, moves), "{host}");
+    }
+}

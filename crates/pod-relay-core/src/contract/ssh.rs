@@ -8,7 +8,7 @@ use super::{Close, TokenUse, closes_json};
 use crate::token::Scope;
 
 /// The version of the contract that these constants give.
-pub const VERSION: &str = "2026-12-08-r8";
+pub const VERSION: &str = "2026-12-20-r1";
 
 /// The WebSocket protocol: binary frames carry the TCP bytes; no subprotocol.
 pub const PROTOCOL: &str = "rfc6455-binary-raw-tcp";
@@ -48,7 +48,21 @@ pub const TOKEN: TokenUse = TokenUse {
 /// The header of a token.
 pub const TOKEN_HEADER: &str = "X-Relay-Token";
 
-/// The limits of a forward session: the member `limits` of `/relays.json`.
+/// The cap of bytes that is no cap: the largest whole number that JavaScript
+/// holds exactly. A relay with no cap publishes it, and a client reads it, and
+/// each larger number, as no cap.
+pub const NO_BYTE_CAP: u64 = 9_007_199_254_740_991;
+
+/// The bytes that a client counts on for one session, both directions
+/// together, at a relay whose cap it does not know: 64 MiB. A relay that
+/// publishes no cap can end a session there.
+pub const UNPUBLISHED_SESSION_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The member of `limits` of `/relays.json` that gives the byte cap of a
+/// session of the reverse road. The default relay does not give it.
+pub const REVERSE_BYTES: &str = "max_reverse_session_bytes";
+
+/// The limits of a session: the member `limits` of `/relays.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// The dial of the target before the upgrade.
@@ -57,8 +71,12 @@ pub struct Limits {
     pub idle_timeout_ms: u64,
     /// The time cap of a session (`1001 session time cap`).
     pub max_session_ms: u64,
-    /// The byte cap of a session, both directions together.
+    /// The byte cap of a forward session, both directions together;
+    /// [`NO_BYTE_CAP`] or more is no cap.
     pub max_session_bytes: u64,
+    /// The byte cap of a session of the reverse road, in the same form
+    /// ([`REVERSE_BYTES`]).
+    pub max_reverse_session_bytes: u64,
     /// The largest frame of a client.
     pub max_frame_bytes: u64,
 }
@@ -67,13 +85,32 @@ pub const LIMITS: Limits = Limits {
     connect_timeout_ms: 10_000,
     idle_timeout_ms: 180_000,
     max_session_ms: 43_200_000,
-    max_session_bytes: 64 * 1024 * 1024,
+    max_session_bytes: NO_BYTE_CAP,
+    max_reverse_session_bytes: NO_BYTE_CAP,
     max_frame_bytes: 256 * 1024,
 };
 
+impl Default for Limits {
+    /// The limits of the contract.
+    fn default() -> Limits {
+        LIMITS
+    }
+}
+
 impl Limits {
-    /// Each limit with its name in `/relays.json`, in the order of the
-    /// document.
+    /// These limits as a document gives them: a cap over [`NO_BYTE_CAP`] is
+    /// that number, which a client in JavaScript reads exactly.
+    pub fn published(self) -> Limits {
+        Limits {
+            max_session_bytes: self.max_session_bytes.min(NO_BYTE_CAP),
+            max_reverse_session_bytes: self.max_reverse_session_bytes.min(NO_BYTE_CAP),
+            ..self
+        }
+    }
+
+    /// Each limit that the default relay publishes, with its name in
+    /// `/relays.json`, in the order of the document. [`REVERSE_BYTES`] is
+    /// beside them.
     pub fn named(&self) -> [(&'static str, u64); 5] {
         [
             ("connect_timeout_ms", self.connect_timeout_ms),
@@ -84,8 +121,10 @@ impl Limits {
         ]
     }
 
+    /// Each limit, [`REVERSE_BYTES`] too.
     pub fn json(&self) -> Value {
-        Value::Object(self.named().into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect())
+        let reverse = (REVERSE_BYTES, self.max_reverse_session_bytes);
+        Value::Object(self.named().into_iter().chain([reverse]).map(|(k, v)| (k.to_string(), json!(v))).collect())
     }
 }
 
@@ -135,8 +174,9 @@ pub mod reverse {
     /// The queue for a slow receiver over which the relay closes `1011
     /// relay backpressure`.
     pub const BACKPRESSURE_BYTES: u64 = 1024 * 1024;
-    /// The byte cap of one session, both directions together.
-    pub const SESSION_BYTES_MAX: u64 = 64 * 1024 * 1024;
+    /// The bytes that a client counts on for one session of the reverse
+    /// road at a relay that does not publish its cap.
+    pub const SESSION_BYTES_MAX: u64 = super::UNPUBLISHED_SESSION_BYTES;
     /// The life of a pair.
     pub const PAIR_LIFE_MS: u64 = crate::token::LIFE_MAX_MS;
 }
@@ -217,6 +257,7 @@ pub fn json() -> Value {
         },
         "token": TOKEN.json(),
         "limits": LIMITS.json(),
+        "unpublished_session_bytes": UNPUBLISHED_SESSION_BYTES,
         "flow": {
             "pause_bytes": flow::PAUSE_BYTES,
             "resume_bytes": flow::RESUME_BYTES,
@@ -238,7 +279,7 @@ pub fn json() -> Value {
             "close_reason_max_bytes": reverse::CLOSE_REASON_MAX_BYTES,
             "open_timeout_s": reverse::OPEN_TIMEOUT_S,
             "backpressure_bytes": reverse::BACKPRESSURE_BYTES,
-            "session_bytes_max": reverse::SESSION_BYTES_MAX,
+            "session_bytes_max": LIMITS.max_reverse_session_bytes,
             "pair_life_ms": reverse::PAIR_LIFE_MS,
         },
         "closes": {"forward": closes_json(FORWARD_CLOSES), "reverse": closes_json(REVERSE_CLOSES)},

@@ -10,8 +10,8 @@
 //! is new.
 //!
 //! No relay, no pair and no token: the stream is the door, as whoever holds
-//! it reached the node through what carries it. The relay's limits (64 MiB a
-//! session, a pair's 72 h) do not hold; the layer's and the stream's do.
+//! it reached the node through what carries it. The relay's limits (its cap of
+//! a session's bytes, a pair's 72 h) do not hold; the layer's and the stream's do.
 //! The role speaks first (`hello`), as the relay does; the node's first
 //! frame, a Ping ([`greet`]), says that it reads, and only then does a leg
 //! open, so that a node that is slow to start meets no `1013` of the role.

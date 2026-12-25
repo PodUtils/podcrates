@@ -10,8 +10,22 @@ with an `Id` from the constants of the code, and fails when this page
 differs.
 
 A relay can have other values. `/relays.json` of a relay gives, in
-`limits`, the values that are in force there: read them before a long run.
-The owner of a `podrelay` changes the caps of a relay with
+`limits`, the values that are in force there. It is the truth for that
+relay, and this page is not: read it before a long run.
+
+| What | Member of `limits` | No cap |
+| --- | --- | --- |
+| Bytes of one forward session, both ways together | `max_session_bytes` | 9007199254740991 or more |
+| Bytes of one session of the reverse road, both ways together | `max_reverse_session_bytes` | 9007199254740991 or more |
+| Age of one forward session | `max_session_ms` | |
+| Time of a forward session with no payload | `idle_timeout_ms` | |
+
+A relay that does not give a member has a cap that the client does not
+know. The default relay gives no `max_reverse_session_bytes`. The value of
+`max_session_bytes` says nothing of the reverse road.
+
+The owner of a `podrelay` changes its limits with `--max-session-mib` (both
+roads), `--session-hours`, `--idle`, `--connect`, `--keepalive`,
 `--max-connections`, `--max-connections-per-address`, `--memory-ceiling`
 and `--resume-budget`.
 
@@ -27,13 +41,14 @@ resumable layer of `pod-session` runs on both.
 
 | Event | Forward, no layer | Reverse, no layer | Forward, layer (`/v1/layer/`) | Reverse, layer |
 | --- | --- | --- | --- | --- |
-| 64 MiB, both ways together | the stream ends: `1009 session byte cap` | the stream ends: `1009 session byte cap` | goes on: the client moves the session to a new link before the cap | goes on, the same |
+| Any count of bytes, at a relay with no cap | goes on | goes on | goes on, with no move for bytes when the client knows that there is no cap | goes on, the same |
+| The byte cap, at a relay that has one | the stream ends: `1009 session byte cap` | the stream ends: `1009 session byte cap` | goes on: the client moves the session to a new link before the cap | goes on, the same |
 | 12 h | the stream ends: `1001 session time cap` | no cap of a session's age; the pair ends 72 h after it was made: `1001 pair expired` | goes on: the client moves the session before the cap | goes on, until the pair ends. Renew the pair |
-| The relay dies | the stream ends | the stream ends | the stream ends: the relay held the connection to the target | goes on over another relay where the node has a pair (section 4); with one relay, the client tries it again for 600 s |
-| The relay restarts by plan | the stream ends: `1012 relay restarting` | the stream ends: `1012 relay restarting` | the stream ends | as when the relay dies: `podrelay` keeps the pairs in memory, so a restart ends them |
+| The relay dies | the stream ends | the stream ends | the stream ends: the relay held the connection to the target | goes on over another relay where the node has a pair (section 4); with one relay, the client tries it again for 600 s while it does not answer |
+| The relay restarts by plan | the stream ends: `1012 relay restarting` | the stream ends: `1012 relay restarting` | the stream ends | goes on over another relay where the node has a pair. `podrelay` keeps the pairs in memory, so a restart ends them: with one relay, it answers HTTP `403` for the old pair, and the stream ends at once |
 
-A program on top of the layer sees no gap, no repeated byte and no end.
-It sees a pause.
+Where the stream goes on, a program on top of the layer sees no gap, no
+repeated byte and no end. It sees a pause at a move and at a resume.
 
 ## 2. The limits of the relay
 
@@ -47,8 +62,8 @@ A session is one operator's leg, or one `/connect/` WebSocket.
 
 | Id | Limit | Value | At the limit | What to do |
 | --- | --- | --- | --- | --- |
-| `forward-bytes` | payload of a forward session, both ways | 64 MiB | `1009 session byte cap` | use the layer |
-| `reverse-bytes` | payload of a reverse session, both ways | 64 MiB | `1009 session byte cap` | use the layer |
+| `forward-bytes` | payload of a forward session, both ways | no cap | at a relay with a cap: `1009 session byte cap` | use the layer where the relay has a cap |
+| `reverse-bytes` | payload of a reverse session, both ways | no cap | at a relay with a cap: `1009 session byte cap` | use the layer where the relay has a cap |
 | `forward-age` | age of a forward session | 12 h | `1001 session time cap` | use the layer |
 | `forward-idle` | time of a forward session with no payload; an empty frame is not payload | 180 s | `1001 idle timeout` | use the layer: its `PING` is payload |
 | `forward-connect` | dial of the target | 10 s | HTTP `502`, exit code 69 | check the target |
@@ -112,9 +127,22 @@ clients share one count of requests. The owner names the balancer with
 The layer moves a session before the relay's caps. Each move is one new leg,
 and the old one ends after it: a stream has two legs for a moment.
 
+| What the client knows of the byte cap | The move for bytes |
+| --- | --- |
+| The relay publishes no cap | none |
+| The relay publishes a cap | three quarters of the cap, or less where the bytes in flight need more room |
+| The relay publishes nothing | `layer-move-bytes`, which is safe under `unpublished-bytes` |
+
+On the forward road, the client takes a cap above `unpublished-bytes` from
+the default relay and from a relay that the user named, not from another
+one. On the reverse road, the caller gives the cap to
+`relay::reverse_move_bytes`; `relay::reverse_cap` gives what the relay
+published. The move for the age is at each relay the same.
+
 | Id | Limit | Value | At the limit | What to do |
 | --- | --- | --- | --- | --- |
-| `layer-move-bytes` | bytes of one link, both ways, before a move | 48 MiB | the session moves | nothing |
+| `unpublished-bytes` | bytes that a client counts on for one session at a relay whose cap it does not know | 64 MiB | a client with no layer opens a new session before it | nothing |
+| `layer-move-bytes` | bytes of one link, both ways, before a move, where the cap is not known | 48 MiB | the session moves | nothing |
 | `layer-move-age` | age of one link before a move | 11 h | the session moves | nothing |
 | `layer-window` | bytes in flight on the pair's road, with `Settings::on_the_pair` | 768 KiB | the sender waits | nothing |
 | `layer-dead` | silence of a link after which it is lost | 30 s | the session resumes on a new link | set `Settings::spare_links` for a new link after 1 s to 3 s |
@@ -166,6 +194,9 @@ one relay and all behind one address. That is the worst case.
 | `load-mesh-20` | connections when each two of 20 machines hold one stream | 210 | 256 of the address |
 | `load-mesh-29` | connections when each two of 29 machines hold one stream | 435 | 256 of the address: over it |
 | `load-mesh-most` | the most machines behind one address that can do that | 22 | 256 of the address |
+| `load-mesh-left` | connections that are then left for the second leg of a move | 3 | 256 of the address |
+| `load-moves` | moves for bytes of a copy of 1 GiB, at a relay with a cap of 64 MiB, or with a cap that the client does not know | 21 | none |
+| `load-moves-no-cap` | the same at a relay that publishes no cap | 0 | none |
 | `load-queues` | bytes that can wait in the relay for one address, 1 MiB for each connection | 256 MiB | 640 MiB of the relay |
 
 - The caps of the whole relay are not near: 49 pairs of 4096, and 256
@@ -179,5 +210,8 @@ one relay and all behind one address. That is the worst case.
 - With two relays, each machine holds one node socket at each relay, so
   the numbers of one relay stay as they are. When one relay dies, its
   streams go to the other one: keep the sum of both under 256.
-- A copy of 1 GiB moves about 22 times. The moves do not count against
-  the brake.
+- With 22 machines in such a mesh, 253 of the 256 connections are in use.
+  A move holds two legs for a moment, so more than three moves at once do
+  not fit: the relay closes the connection of the fourth new leg, and the
+  client tries again. Keep some connections free where the streams move.
+- The moves do not count against the brake.

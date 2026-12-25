@@ -49,9 +49,10 @@ pub use note::Note;
 /// the exit of M6 asks for a stall of 3 minutes to pass, and the backoff
 /// adds up to 45 s (the decision of podssh T-153).
 pub const RESUME_DEADLINE: Duration = Duration::from_secs(600);
-/// The bytes of a link, both ways, at which the session moves: 75 % of the
-/// relay's 64 MiB, so the bytes in flight and a second try fit in the rest
-/// (the decision of podssh T-155); [`move_under`] gives the largest.
+/// The bytes of a link, both ways, at which the session moves by default:
+/// 75 % of 64 MiB, the cap of a relay that a client does not know, so the
+/// bytes in flight and a second try fit in the rest (the decision of podssh
+/// T-155); [`move_under`] gives the largest.
 pub const MOVE_BYTES: u64 = 48 << 20;
 /// The age of a link at which the session moves: an hour under the relay's
 /// 12 h.

@@ -112,7 +112,7 @@ mod tests {
     const KIB: usize = 1 << 10;
     const MIB: u64 = 1 << 20;
 
-    /// The relay's cap of 64 MiB and the window of the pair's road: the
+    /// A relay's cap of 64 MiB and the window of the pair's road: the
     /// default move fits, with room to spare.
     #[test]
     fn the_default_move_fits_the_cap_of_the_relay() {

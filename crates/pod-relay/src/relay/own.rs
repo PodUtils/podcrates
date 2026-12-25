@@ -1,24 +1,25 @@
 //! The user's own relay (PodUtils/podssh#381, ask 2) and the default
 //! deployment: a host of a list that the user named, or of the default
-//! deployment (`ajam-relay`). A cap of a session that it publishes above the
-//! default deployment's compiled-in cap gives a larger budget, and
+//! deployment (`ajam-relay`). A cap of a session that it publishes above
+//! [`session_byte_cap`](super::session_byte_cap) gives a larger budget, and
 //! [`UNLIMITED`] (or a JS safe-integer max [`JS_MAX_SAFE_INTEGER`]) gives none.
-//! Non-explicit third-party relays keep the default deployment's compiled-in
-//! rule: a larger cap never raises the budget.
+//! Non-explicit third-party relays keep the compiled-in rule: a larger cap
+//! never raises the budget.
 
 use crate::context::Context;
 use crate::pool::Limits;
 
 use super::Relay;
 
-/// The `max_session_bytes` of a relay with no cap of a session: the largest
-/// whole number. A client of an older build reads it as a cap above its own
+/// No cap of a session, as the client holds it: the largest whole number,
+/// which some relays publish. A client of an older build reads it as a cap above its own
 /// and keeps its own budget.
 pub const UNLIMITED: u64 = u64::MAX;
 
-/// JavaScript's `Number.MAX_SAFE_INTEGER` (`2^53 - 1`, ~8 PiB): a JS Worker
-/// relay advertising this cap or higher is treated as [`UNLIMITED`].
-pub const JS_MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+/// JavaScript's `Number.MAX_SAFE_INTEGER` (`2^53 - 1`, ~8 PiB), the
+/// contract's no cap: a relay that publishes this cap or a higher one is
+/// treated as [`UNLIMITED`].
+pub const JS_MAX_SAFE_INTEGER: u64 = pod_relay_core::contract::ssh::NO_BYTE_CAP;
 
 /// Whether `cap` represents an uncapped session (`>= JS_MAX_SAFE_INTEGER`,
 /// including [`UNLIMITED`]).
@@ -46,7 +47,7 @@ pub fn own_cap(explicit: bool, host: &str, published: Option<u64>) -> Option<u64
 }
 
 /// The byte budget at a trusted relay ([`Limits::own`]) whose cap is above
-/// the default deployment's compiled-in cap: `cap.saturating_sub(margin).min(cap / 20 * 19)`
+/// [`session_byte_cap`](super::session_byte_cap): `cap.saturating_sub(margin).min(cap / 20 * 19)`
 /// (overflow-free, 95% for large caps), and no budget under [`UNLIMITED`] or
 /// `>= JS_MAX_SAFE_INTEGER`. `None` for each other relay and cap: the
 /// compiled-in rule applies.
@@ -82,10 +83,22 @@ pub fn adopt(ctx: &Context, explicit: bool, relay: &Relay) -> Option<u64> {
     cap
 }
 
+/// The cap of a session of the reverse road that `relay` published, in its
+/// offer, kept within a day (`forward_layer::kept`), or in the limits of its
+/// cached pool; `None` where neither holds the member
+/// `max_reverse_session_bytes`. The cap of a forward session says nothing of
+/// the reverse road, so it is not taken in its place. No read of the document
+/// here: `forward_layer::offer::ask` and `kept::keep_now` read and keep it.
+pub fn reverse_cap(ctx: &Context, relay: &Relay) -> Option<u64> {
+    crate::forward_layer::kept::kept_now(&ctx.cache, relay)
+        .and_then(|offer| offer.max_reverse_session_bytes)
+        .or_else(|| crate::pool::cached_limits(&ctx.cache, &relay.host).max_reverse_session_bytes)
+}
+
 /// The bytes of one link, both ways, at which the layer moves a session of
 /// the reverse road to a new link (`pod_session::Settings::move_bytes`), at a
-/// relay whose cap of a session the caller knows: published by the relay, or
-/// given by the user. It is the move of the forward road under the same cap
+/// relay whose cap of a session the caller knows: published by the relay
+/// ([`reverse_cap`]), or given by the user. It is the move of the forward road under the same cap
 /// at a trusted relay (`Offer::fit_at`): 0, no move for bytes, where the
 /// relay has no cap ([`is_unlimited`]). `None`, and a cap of 0, are a relay
 /// whose cap nobody knows: `pod_session::resume::MOVE_BYTES`, which is safe

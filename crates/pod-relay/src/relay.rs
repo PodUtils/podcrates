@@ -39,10 +39,13 @@ pub fn connect_timeout() -> std::time::Duration {
     std::time::Duration::from_millis(limit("connect-timeout-ms"))
 }
 
-/// The relay ends a session after this many payload bytes, both ways
-/// together, with `1009 session byte cap` (the fact `max-session-bytes`).
+/// The bytes that a client counts on for one session, both ways together, at
+/// a relay whose cap it does not know (the contract's
+/// `UNPUBLISHED_SESSION_BYTES`): a relay of another owner can end a session
+/// there, with `1009 session byte cap`. The default relay has no cap, which
+/// its `/relays.json` says ([`adopt`]).
 pub fn session_byte_cap() -> u64 {
-    limit("max-session-bytes")
+    pod_relay_core::contract::ssh::UNPUBLISHED_SESSION_BYTES
 }
 
 /// The relay ends a session after this long (the fact `max-session-ms`).
@@ -75,7 +78,7 @@ pub fn byte_budget(ctx: &crate::context::Context, env: Option<&str>) -> u64 {
 
 /// The byte budget under a relay's `limits` (podssh T-342): the compiled-in one, or
 /// less when the relay's `max_session_bytes` is smaller; a larger one never
-/// raises it, except at the user's own relay ([`Limits::own`]).
+/// raises it, except at a relay that the client trusts ([`Limits::own`]).
 /// Under a cap, the budget is the larger of the cap less the
 /// margin and three quarters of the cap: each cap gets a budget under it,
 /// and a larger cap never gets a smaller budget (PodUtils/podssh#314). The
@@ -97,7 +100,7 @@ fn budget_of(limits: &crate::pool::Limits) -> u64 {
 }
 
 /// The budget under a cap at or below `session_byte_cap()`: the cap less the
-/// margin of the default deployment, or three quarters of the cap where that
+/// margin of [`SESSION_BYTE_BUDGET`], or three quarters of the cap where that
 /// is more (so small caps `<= 4 MiB` never clamp to `0`).
 fn under_cap(cap: u64) -> u64 {
     let margin = session_byte_cap() - SESSION_BYTE_BUDGET;
@@ -121,7 +124,7 @@ fn lowered(budget: u64, given: Option<u64>) -> u64 {
 
 /// Three quarters of `cap`, rounded down: a budget under a cap that leaves a
 /// quarter of it for the bytes in flight, as `pod_session::resume::MOVE_BYTES`
-/// does under the default relay's cap.
+/// does under [`session_byte_cap`].
 pub fn three_quarters(cap: u64) -> u64 {
     cap / 4 * 3
 }
@@ -183,7 +186,9 @@ pub fn url_host(host: &str) -> String {
 mod live_list;
 pub use live_list::LiveList;
 mod own;
-pub use own::{JS_MAX_SAFE_INTEGER, UNLIMITED, adopt, default_deployment, is_unlimited, own_cap, reverse_move_bytes};
+pub use own::{
+    JS_MAX_SAFE_INTEGER, UNLIMITED, adopt, default_deployment, is_unlimited, own_cap, reverse_cap, reverse_move_bytes,
+};
 pub(crate) use own::{evict_and_refresh_cap, maybe_refresh_offer, spawn_offer_refresh};
 
 /// The hosts to try, in order. The first is also the key of the cached pool

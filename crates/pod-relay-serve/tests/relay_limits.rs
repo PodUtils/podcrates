@@ -8,7 +8,8 @@ use std::path::Path;
 
 use pod_core::Class;
 use pod_relay::reverse::layered::NODE_BUDGET;
-use pod_relay_core::contract::ssh::{FORWARD_CLOSES, LIMITS, REVERSE_CLOSES, reverse as contract};
+use pod_relay_core::contract::ssh::reverse as contract;
+use pod_relay_core::contract::ssh::{FORWARD_CLOSES, LIMITS, NO_BYTE_CAP, REVERSE_CLOSES, UNPUBLISHED_SESSION_BYTES};
 use pod_relay_core::ssh::{brake, http_road, layer, pairs, slots, stop};
 use pod_relay_serve::budget;
 use pod_relay_serve::ssh::{TOKEN_LIFE_MS, reverse};
@@ -34,6 +35,11 @@ fn bytes(n: u64) -> String {
     format!("{n} bytes")
 }
 
+/// A cap of bytes: `no cap`, or its bytes.
+fn cap(n: u64) -> String {
+    if n >= NO_BYTE_CAP { "no cap".to_string() } else { bytes(n) }
+}
+
 /// A time in ms: in hours when it is whole hours, else in seconds.
 fn time(ms: u64) -> String {
     assert!(ms.is_multiple_of(1000), "{ms} ms is no whole second");
@@ -47,6 +53,12 @@ fn mesh(n: u64) -> u64 {
     n + n * (n - 1) / 2
 }
 
+/// The moves for bytes of a copy of 1 GiB at a relay that publishes no cap.
+fn moves_of_a_gib_with_no_cap() -> u64 {
+    let at = pod_relay::relay::reverse_move_bytes(Some(NO_BYTE_CAP));
+    (1_u64 << 30).checked_div(at).unwrap_or(0)
+}
+
 /// Each limit of the page by its id, from the constants.
 fn limits() -> BTreeMap<&'static str, String> {
     let ms = |d: std::time::Duration| d.as_millis() as u64;
@@ -57,8 +69,8 @@ fn limits() -> BTreeMap<&'static str, String> {
     let messages = if spec.contains("REVERSE_MAX_MESSAGES_PER_MINUTE=0") { "off" } else { "not off" };
     let mesh_most = (1..=address).take_while(|n| mesh(*n) <= address).last().unwrap_or(0);
     BTreeMap::from([
-        ("forward-bytes", bytes(LIMITS.max_session_bytes)),
-        ("reverse-bytes", bytes(pairs::SESSION_BYTES)),
+        ("forward-bytes", cap(LIMITS.max_session_bytes)),
+        ("reverse-bytes", cap(LIMITS.max_reverse_session_bytes)),
         ("forward-age", time(LIMITS.max_session_ms)),
         ("forward-idle", time(LIMITS.idle_timeout_ms)),
         ("forward-connect", time(LIMITS.connect_timeout_ms)),
@@ -80,6 +92,7 @@ fn limits() -> BTreeMap<&'static str, String> {
         ("relay-forward-streams", (layer::BUDGET / replay::DEFAULT_CAPACITY).to_string()),
         ("relay-http-sessions", http_road::MOST.to_string()),
         ("relay-stop", time(stop::WAIT_MS)),
+        ("unpublished-bytes", bytes(UNPUBLISHED_SESSION_BYTES)),
         ("layer-move-bytes", bytes(resume::MOVE_BYTES)),
         ("layer-move-age", time(ms(resume::MOVE_AGE))),
         ("layer-window", bytes(replay::PAIR_WINDOW as u64)),
@@ -94,6 +107,9 @@ fn limits() -> BTreeMap<&'static str, String> {
         ("load-mesh-20", mesh(TEAMS[1]).to_string()),
         ("load-mesh-29", mesh(TEAMS[0]).to_string()),
         ("load-mesh-most", mesh_most.to_string()),
+        ("load-mesh-left", (address - mesh(mesh_most)).to_string()),
+        ("load-moves", ((1_u64 << 30) / resume::MOVE_BYTES).to_string()),
+        ("load-moves-no-cap", moves_of_a_gib_with_no_cap().to_string()),
         ("load-queues", bytes(address * reverse::outbox::BOUND as u64)),
     ])
 }
@@ -138,10 +154,10 @@ fn each_limit_of_the_page_is_the_constant_of_the_code() {
 #[test]
 fn a_page_that_differs_is_found() {
     let page = page();
-    let row = page.lines().find(|line| line.starts_with("| `reverse-bytes` |")).expect("the row");
+    let row = page.lines().find(|line| line.starts_with("| `unpublished-bytes` |")).expect("the row");
     let changed = page.replace(row, &row.replace("64 MiB", "65 MiB"));
-    assert_eq!(faults(&changed), [r#"reverse-bytes: the page has "65 MiB", the code "64 MiB""#]);
-    assert_eq!(faults(&page.replace(row, "")), ["reverse-bytes: no row of the page"]);
+    assert_eq!(faults(&changed), [r#"unpublished-bytes: the page has "65 MiB", the code "64 MiB""#]);
+    assert_eq!(faults(&page.replace(row, "")), ["unpublished-bytes: no row of the page"]);
     let more = format!("{page}\n| `new-limit` | a limit | 1 | |\n");
     assert_eq!(faults(&more), ["new-limit: no constant gives it"]);
 }
@@ -152,7 +168,7 @@ fn a_page_that_differs_is_found() {
 fn the_daemon_keeps_the_values_of_the_contract() {
     assert_eq!(reverse::outbox::BOUND as u64, contract::BACKPRESSURE_BYTES);
     assert_eq!(reverse::OPEN_WAIT.as_secs(), contract::OPEN_TIMEOUT_S);
-    assert_eq!(pod_relay::relay::three_quarters(LIMITS.max_session_bytes), resume::MOVE_BYTES);
+    assert_eq!(pod_relay::relay::three_quarters(UNPUBLISHED_SESSION_BYTES), resume::MOVE_BYTES);
 }
 
 /// Each code span that is a code of a Close and its reason (`1009 session

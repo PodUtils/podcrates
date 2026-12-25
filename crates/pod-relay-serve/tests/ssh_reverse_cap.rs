@@ -1,11 +1,12 @@
 //! The node's journal line for a session that the road closed at its byte
 //! cap, against the daemon's reverse road: `pod-relay`'s own node
 //! (`reverse::run`) behind a pair of the road, and an operator whose echoed
-//! session carries more than the contract's 64 MiB, both ways together. The
-//! road ends it with `close {id, reason: "session byte cap"}`, and the node
-//! says one line of it (`pod_relay::reverse::close_say`): the first 8
-//! characters of the session's id and the reason. A session that ends by its
-//! operator's end of input, before it, says nothing.
+//! session carries more than the 64 MiB that the road's owner set as its cap,
+//! both ways together. The road ends it with `close {id, reason: "session
+//! byte cap"}`, and the node says one line of it
+//! (`pod_relay::reverse::close_say`): the first 8 characters of the session's
+//! id and the reason. A session that ends by its operator's end of input,
+//! before it, says nothing.
 
 mod reverse_harness;
 
@@ -129,7 +130,7 @@ async fn a_session_that_the_role_closes_at_its_byte_cap_is_named_in_the_nodes_jo
             kept.lock().unwrap().push(event.text);
         }
     });
-    let role = Role::start().await;
+    let role = Role::capped(64 * MIB as u64).await;
     let pair = role.pair();
     let (name, token) = (pair.name.clone(), pair.connect_token().to_string());
     let (stop, stopped) = oneshot::channel();

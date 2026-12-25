@@ -24,6 +24,7 @@ mod ts;
 pub use json::{derp_map_url, relays_json};
 
 use crate::contract::facts::Deployment;
+use crate::contract::ssh::{LIMITS, Limits};
 use crate::middleware::{Plan, Relay};
 
 /// The host of a request that names none, or a `Host` that is not an
@@ -82,6 +83,9 @@ pub struct Live<'a> {
     /// The program and its version that serve the host, for example
     /// `podrelay 0.9.0`.
     pub server: Option<&'a str>,
+    /// The ssh relay: the limits of a session in force here; by default,
+    /// the contract's.
+    pub limits: Limits,
 }
 
 impl Live<'_> {
@@ -97,6 +101,7 @@ impl Live<'_> {
             stun_port: (middleware && relay == Relay::Ts).then_some(crate::contract::ts::STUN_PORT),
             qad_port: (middleware && relay == Relay::Iroh).then_some(crate::contract::iroh::QAD_PORT),
             server: None,
+            limits: LIMITS,
         }
     }
 }

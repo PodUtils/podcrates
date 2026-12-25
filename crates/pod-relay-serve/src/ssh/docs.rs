@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use pod_proxy::http::request::Request;
 
 use crate::ssh::request::{PAGE_READS, refusal};
-use pod_relay_core::contract::ssh::Limits;
+use pod_relay_core::contract::ssh::{LIMITS, Limits};
 use pod_relay_core::ssh::policy::shown;
 use pod_relay_core::ssh::relays::{self, Offer, Trace, Traced};
 use serde_json::Value;
@@ -23,19 +23,25 @@ const BANNER_WAIT: Duration = Duration::from_secs(5);
 /// The name of the program in the documents.
 pub const PROGRAM: &str = "podrelay";
 
+/// The limits of a session that are in force on `ssh`, which its documents
+/// give.
+pub fn in_force(ssh: &Ssh) -> Limits {
+    let l = &ssh.limits;
+    Limits {
+        connect_timeout_ms: l.connect.as_millis() as u64,
+        idle_timeout_ms: l.idle.as_millis() as u64,
+        max_session_ms: l.session.as_millis() as u64,
+        max_session_bytes: l.bytes,
+        max_reverse_session_bytes: ssh.pairs.session_bytes(),
+        ..LIMITS
+    }
+}
+
 /// `/relays.json` of `ssh` for `head`, with the list of deployments that
 /// the road signs as `signed`, where it has one: each client that trusts its
 /// key takes the list's deployments. Nothing of a request goes into the
 /// list, so the road signs no text that a client chose.
 pub fn relays(ssh: &Ssh, head: &Request) -> Value {
-    let l = &ssh.limits;
-    let limits = Limits {
-        connect_timeout_ms: l.connect.as_millis() as u64,
-        idle_timeout_ms: l.idle.as_millis() as u64,
-        max_session_ms: l.session.as_millis() as u64,
-        max_session_bytes: l.bytes,
-        ..pod_relay_core::contract::ssh::LIMITS
-    };
     let mut doc = relays::relays(&Offer {
         service: pod_relay::health::SERVICE,
         version: crate::SERVER,
@@ -46,7 +52,7 @@ pub fn relays(ssh: &Ssh, head: &Request) -> Value {
         egress: ssh.ipv6.doc(&ssh.egress),
         forward: ssh.resumes.offer(),
         meet: ssh.meet.now(),
-        limits,
+        limits: in_force(ssh),
         per_address: ssh.caps().per_address as u64,
         connections: ssh.caps().total as u64,
         http: Some(super::http_road::limits()),
@@ -184,6 +190,25 @@ mod tests {
         assert!(l.get("keepalive_ms").is_none() && !doc.to_string().contains("keepalive"), "{doc}");
         assert_eq!((&l["max_connections_per_address"], &l["max_connections"]), (&json!(256), &json!(4096)));
         assert_eq!(relays(&ssh(), &head("/relays.json"))["limits"]["max_connections_per_address"], json!(0), "no cap");
+    }
+
+    /// The byte cap of each road, by its own member: no cap by default, as
+    /// a number that JavaScript reads, and the cap that the road has.
+    #[test]
+    fn relays_json_publishes_the_byte_cap_of_each_road() {
+        let caps = |ssh: &Ssh| {
+            let doc = relays(ssh, &head("/relays.json"));
+            let member = |name: &str| doc["limits"][name].as_u64().expect("a whole number");
+            (member("max_session_bytes"), member("max_reverse_session_bytes"))
+        };
+        let none = (1_u64 << 53) - 1;
+        assert_eq!(caps(&ssh()), (none, none));
+        let mut set = ssh();
+        set.limits.bytes = u64::MAX;
+        assert_eq!(caps(&set), (none, none), "a larger number is the same no cap");
+        set.limits.bytes = 64 << 20;
+        set.pairs = Arc::new(crate::ssh::reverse::Pairs::in_memory().with_session_bytes(32 << 20));
+        assert_eq!(caps(&set), (64 << 20, 32 << 20));
     }
 
     #[test]

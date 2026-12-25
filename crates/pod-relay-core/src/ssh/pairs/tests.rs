@@ -99,7 +99,23 @@ fn a_carriers_pair_never_expires_has_no_cap_and_takes_no_token() {
     let pairs = memory();
     let made = pairs.make(1_000).unwrap();
     let found = pairs.find(&made.name, Role::Connect, Some(&made.connect), 2_000).unwrap();
-    assert_eq!(found.session_bytes, SESSION_BYTES, "a pair of the role keeps the contract's cap");
+    let of_the_contract = LIMITS.max_reverse_session_bytes;
+    assert_eq!((found.session_bytes, pairs.session_bytes()), (of_the_contract, of_the_contract));
+}
+
+/// The cap that the owner sets holds for a pair of the kept file, and for a
+/// pair made after it.
+#[test]
+fn the_cap_of_a_session_holds_for_each_pair_of_the_table() {
+    let disk = Disk::default();
+    let before = disk.open(NOW).make(NOW).unwrap();
+    let pairs = disk.open(NOW).with_session_bytes(8 << 20);
+    let after = pairs.make(NOW).unwrap();
+    assert_eq!(pairs.session_bytes(), 8 << 20);
+    for made in [&before, &after] {
+        let found = pairs.find(&made.name, Role::Connect, Some(&made.connect), NOW).expect("the pair");
+        assert_eq!(found.session_bytes, 8 << 20);
+    }
 }
 
 /// A renewal moves the expiry to 72 h after it, never back, and

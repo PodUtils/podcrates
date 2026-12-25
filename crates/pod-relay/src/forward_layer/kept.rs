@@ -36,6 +36,9 @@ struct KeptOffer {
     /// (PodUtils/podssh#314); none in a file of before it.
     #[serde(default)]
     max_session_bytes: Option<u64>,
+    /// `limits.max_reverse_session_bytes`, the same for the reverse road.
+    #[serde(default)]
+    max_reverse_session_bytes: Option<u64>,
     /// Whether the document is of podssh's relay role; `false` in a file of
     /// before it.
     #[serde(default)]
@@ -54,9 +57,16 @@ pub fn file_name(relay: &Relay) -> String {
 /// file is no failure of the run, which reads the offer again next time.
 pub fn keep(cache: &Cache, relay: &Relay, offered: &Offer, now_ms: i64) {
     let at = offered.at.as_ref().map(|at| pod_proxy::host::authority(&at.host, at.port));
-    let (layer, quic, max_session_bytes, role, split) =
-        (offered.layer, offered.quic, offered.max_session_bytes, offered.role, offered.split);
-    let kept = KeptOffer { read_ms: now_ms, layer, at, quic, max_session_bytes, role, split };
+    let kept = KeptOffer {
+        read_ms: now_ms,
+        layer: offered.layer,
+        at,
+        quic: offered.quic,
+        max_session_bytes: offered.max_session_bytes,
+        max_reverse_session_bytes: offered.max_reverse_session_bytes,
+        role: offered.role,
+        split: offered.split,
+    };
     if let Ok(body) = serde_json::to_vec(&kept) {
         let _ = cache.store_file(&file_name(relay), &body);
     }
@@ -76,9 +86,15 @@ fn of_text(text: &str, relay: &Relay, now_ms: i64) -> Option<Offer> {
     if !(0..=FRESH_MS).contains(&age) {
         return None;
     }
-    let (layer, quic, max_session_bytes, role, split) =
-        (kept.layer, kept.quic, kept.max_session_bytes, kept.role, kept.split);
-    let mut offered = Offer { layer, quic, max_session_bytes, role, split, ..Offer::default() };
+    let mut offered = Offer {
+        layer: kept.layer,
+        quic: kept.quic,
+        max_session_bytes: kept.max_session_bytes,
+        max_reverse_session_bytes: kept.max_reverse_session_bytes,
+        role: kept.role,
+        split: kept.split,
+        ..Offer::default()
+    };
     if let Some(at) = &kept.at {
         match offer::named(relay, at) {
             Ok(holder) => offered.at = Some(holder),
@@ -119,6 +135,7 @@ mod tests {
             at,
             quic: None,
             max_session_bytes: None,
+            max_reverse_session_bytes: None,
             role: false,
             split: false,
         })
@@ -171,6 +188,7 @@ mod tests {
             at: None,
             quic: Some(443),
             max_session_bytes: None,
+            max_reverse_session_bytes: None,
             role: false,
             split: false,
         };

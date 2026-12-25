@@ -22,14 +22,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde::{Deserialize, Serialize};
 
-use crate::contract::ssh::reverse;
+use crate::contract::ssh::{LIMITS, reverse};
 
 /// The contract's longest life of a pair.
 pub const LIFETIME_MS: u64 = reverse::PAIR_LIFE_MS;
 /// The pairs that the role keeps at once; past it, a new pair waits (`429`).
 pub const MAX_PAIRS: usize = 4096;
-/// The cap of one session of a pair of the role, both ways together.
-pub const SESSION_BYTES: u64 = reverse::SESSION_BYTES_MAX;
 /// The largest file of pairs read: [`MAX_PAIRS`] of a few hundred bytes
 /// each.
 pub const FILE_MOST: u64 = 4 << 20;
@@ -122,8 +120,8 @@ pub struct Pair<S: Sockets = ()> {
     pub name: String,
     /// When it ends, in ms since the epoch: later at each renewal.
     expires: AtomicU64,
-    /// The cap of one session, both ways together: the contract's 64 MiB,
-    /// none on a carrier.
+    /// The cap of one session, both ways together: the table's
+    /// ([`Pairs::with_session_bytes`]), none on a carrier.
     pub session_bytes: u64,
     digests: [[u8; 32]; 3],
     state: Mutex<State<S>>,
@@ -199,13 +197,33 @@ pub struct Pairs<S: Sockets = ()> {
     stopping: AtomicBool,
     /// The places of the table: [`MAX_PAIRS`], or a test's.
     room: Option<usize>,
+    /// The cap of one session of each pair, both ways together.
+    session_bytes: u64,
 }
 
 impl<S: Sockets> Pairs<S> {
-    /// No pairs, in memory alone, drawn from `random`.
+    /// No pairs, in memory alone, drawn from `random`, with the cap of a
+    /// session of the contract.
     pub fn new(random: Random) -> Pairs<S> {
         let (map, serial, stopping) = (Mutex::default(), AtomicU64::new(0), AtomicBool::new(false));
-        Pairs { map, keep: None, random, serial, stopping, room: None }
+        let session_bytes = LIMITS.max_reverse_session_bytes;
+        Pairs { map, keep: None, random, serial, stopping, room: None, session_bytes }
+    }
+
+    /// The same pairs, with a cap of `bytes` for each session, both ways
+    /// together; `NO_BYTE_CAP` of the contract is no cap. Give it before the
+    /// table serves: a pair in use keeps its cap.
+    pub fn with_session_bytes(mut self, bytes: u64) -> Pairs<S> {
+        self.session_bytes = bytes;
+        for pair in lock(&self.map).values_mut().filter_map(Arc::get_mut) {
+            pair.session_bytes = bytes;
+        }
+        self
+    }
+
+    /// The cap of one session of each pair, both ways together.
+    pub fn session_bytes(&self) -> u64 {
+        self.session_bytes
     }
 
     /// The pairs of `kept`, the text of the file of before (none for a
@@ -219,7 +237,7 @@ impl<S: Sockets> Pairs<S> {
         let mut map = lock(&pairs.map);
         for kept in file.pairs.into_iter().filter(|p| p.expires > now_ms) {
             let digests = kept.digests()?;
-            let mut pair = Pair::new(kept.name, kept.expires, SESSION_BYTES, digests);
+            let mut pair = Pair::new(kept.name, kept.expires, pairs.session_bytes, digests);
             // Its maker's share holds across a restart.
             (pair.once, pair.spent, pair.maker) = (kept.once, AtomicBool::new(kept.spent), kept.maker);
             // The stop token to come, which its node asked for.
@@ -266,7 +284,7 @@ impl<S: Sockets> Pairs<S> {
                 share::check(&map, self.room(), asker)?;
             }
             let digests = [digest(&made.node), digest(&made.connect), digest(&made.stop)];
-            let mut pair = Pair::new(made.name.clone(), made.expires_ms, SESSION_BYTES, digests);
+            let mut pair = Pair::new(made.name.clone(), made.expires_ms, self.session_bytes, digests);
             (pair.once, pair.maker) = (once, asker.map(|a| a.key.clone()));
             map.insert(made.name.clone(), Arc::new(pair));
         }

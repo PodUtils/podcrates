@@ -112,7 +112,9 @@ pub struct Limits {
     /// No payload either way for this long ends a session.
     pub idle: Duration,
     pub session: Duration,
-    /// Payload bytes, both ways together.
+    /// Payload bytes, both ways together; the contract's `NO_BYTE_CAP` or
+    /// more is no cap. The cap of the reverse road is of its pairs
+    /// (`reverse::Pairs::with_session_bytes`).
     pub bytes: u64,
     /// An empty binary frame to the client this often.
     pub keepalive: Duration,

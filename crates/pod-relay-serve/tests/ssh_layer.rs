@@ -43,7 +43,7 @@ const CUTS: usize = 20;
 const NAMED_SIZE: usize = 16 * MIB;
 const NAMED_CUTS: usize = 10;
 /// The bytes of a link, both ways, before its cut: 256 KiB and up to 2 MiB
-/// more, so that each cut comes before the session's 64 MiB end.
+/// more, so that each cut comes before the session carried its 64 MiB.
 const CUT_AT: (usize, usize) = (256 * 1024, 2 * MIB);
 const LIMIT: Duration = Duration::from_secs(300);
 

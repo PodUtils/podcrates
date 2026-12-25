@@ -26,7 +26,7 @@ fn offer<'a>(policy: &'a Policy, target: &'a str, limits: Limits) -> Offer<'a> {
 }
 
 #[test]
-fn relays_json_names_this_host_the_target_and_the_five_limits() {
+fn relays_json_names_this_host_the_target_and_the_limits() {
     let policy = Policy::default();
     let doc = relays(&offer(&policy, "/relays.json?host=github.com&port=22", LIMITS));
     assert_eq!(doc["pool"][0]["host"], "relay-a.test");
@@ -36,7 +36,8 @@ fn relays_json_names_this_host_the_target_and_the_five_limits() {
         (&l["connect_timeout_ms"], &l["idle_timeout_ms"], &l["max_session_ms"]),
         (&json!(10000), &json!(180000), &json!(43200000))
     );
-    assert_eq!((&l["max_session_bytes"], &l["max_frame_bytes"]), (&json!(67108864), &json!(262144)));
+    assert_eq!((&l["max_session_bytes"], &l["max_frame_bytes"]), (&json!(9_007_199_254_740_991_u64), &json!(262144)));
+    assert_eq!(l["max_reverse_session_bytes"], json!(9_007_199_254_740_991_u64), "no cap on the reverse road");
     assert_eq!(doc["reverse"]["pair_once"], true, "pairs of one upgrade are offered");
     assert_eq!((&doc["reverse"]["leg_tokens"], &doc["reverse"]["rotate"]), (&json!(true), &json!(true)));
     assert_eq!(doc["forward"]["layer"], true, "the resumable layer is offered: {doc}");
@@ -61,6 +62,7 @@ fn relays_json_publishes_the_limits_in_force() {
         idle_timeout_ms: 5000,
         max_session_ms: 2 * 3600 * 1000,
         max_session_bytes: 8 << 20,
+        max_reverse_session_bytes: 16 << 20,
         ..LIMITS
     };
     let policy = Policy::default();
@@ -72,9 +74,22 @@ fn relays_json_publishes_the_limits_in_force() {
         (&l["connect_timeout_ms"], &l["idle_timeout_ms"], &l["max_session_ms"], &l["max_session_bytes"]),
         (&json!(3000), &json!(5000), &json!(7_200_000), &json!(8 << 20))
     );
+    assert_eq!(l["max_reverse_session_bytes"], json!(16 << 20), "the reverse road has its own member");
     assert!(l.get("keepalive_ms").is_none() && !doc.to_string().contains("keepalive"), "{doc}");
     assert_eq!((&l["max_connections_per_address"], &l["max_connections"]), (&json!(256), &json!(0)));
     assert_eq!((&doc["target"], &doc["connect"]), (&serde_json::Value::Null, &serde_json::Value::Null));
+}
+
+/// A road with no cap publishes the largest number that a client in
+/// JavaScript reads exactly, whatever larger number the road holds.
+#[test]
+fn no_cap_is_a_number_that_javascript_reads() {
+    let policy = Policy::default();
+    let none = Limits { max_session_bytes: u64::MAX, max_reverse_session_bytes: u64::MAX, ..LIMITS };
+    let doc = relays(&offer(&policy, "/relays.json", none));
+    for member in ["max_session_bytes", "max_reverse_session_bytes"] {
+        assert_eq!(doc["limits"][member], json!((1_u64 << 53) - 1), "{member}");
+    }
 }
 
 /// A `Host` that is no authority goes into no document.

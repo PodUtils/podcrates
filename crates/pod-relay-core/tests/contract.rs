@@ -36,11 +36,13 @@ fn the_contract_limits_are_the_members_of_relays_json() {
         ["connect_timeout_ms", "idle_timeout_ms", "max_session_ms", "max_session_bytes", "max_frame_bytes"]
     );
     assert_eq!(ssh::LIMITS.max_session_ms, 720 * 60 * 1000, "the contract gives 720 min");
-    assert_eq!(
-        ssh::LIMITS.max_session_bytes,
-        ssh::reverse::SESSION_BYTES_MAX,
-        "one byte cap of a session on each road"
-    );
+    let caps = (ssh::LIMITS.max_session_bytes, ssh::LIMITS.max_reverse_session_bytes);
+    assert_eq!(caps, (ssh::NO_BYTE_CAP, ssh::NO_BYTE_CAP), "no byte cap of a session on each road");
+    assert_eq!(ssh::NO_BYTE_CAP, (1 << 53) - 1, "the largest whole number that JavaScript holds exactly");
+    let json = ssh::LIMITS.json();
+    assert_eq!(json[ssh::REVERSE_BYTES], ssh::NO_BYTE_CAP, "{json}");
+    assert_eq!(json.as_object().map(|members| members.len()), Some(named.len() + 1), "{json}");
+    assert_eq!(ssh::UNPUBLISHED_SESSION_BYTES, 64 << 20, "what a client counts on at an unknown relay");
 }
 
 // A Close payload holds 2 bytes of code and 123 of reason.
