@@ -216,7 +216,7 @@ impl Nets {
         }
         let _writing = lock(&self.writing);
         let held = self.entry(owner);
-        let record = match decide(held.as_ref().map(|entry| &entry.record), checked, now_ms)? {
+        let mut record = match decide(held.as_ref().map(|entry| &entry.record), checked, now_ms)? {
             Decided::Taken(record) => *record,
             Decided::Same => {
                 let entry = held.ok_or_else(not_listed)?;
@@ -225,7 +225,16 @@ impl Nets {
                 return Ok(Took { serial, taken_ms, changed: false });
             }
         };
-        self.room(held.as_deref(), who, now_ms)?;
+        match &held {
+            // A deletion holds no list. It keeps the place that the owner has,
+            // and gives none, so that no list comes back by it.
+            Some(entry) if record.list.is_none() => {
+                if !self.has_place(entry, now_ms) {
+                    record.used_ms = entry.record.used_ms;
+                }
+            }
+            held => self.room(held.as_deref(), who, now_ms)?,
+        }
         self.changes
             .take(Who::Key(owner.0))
             .map_err(|braked| slow_down(&format!("{} changes of this owner in 1 h", self.limits.changes), braked))?;
@@ -240,6 +249,16 @@ impl Nets {
         Ok(took)
     }
 
+    /// Whether the owner of `entry` has a place among the lists. The owners
+    /// that the operator names make no flood: the lists that are held count,
+    /// so that the floors of a flood before take no place.
+    fn has_place(&self, entry: &Entry, now_ms: u64) -> bool {
+        match self.admits {
+            None => entry.record.has_place(now_ms),
+            Some(_) => entry.record.list.is_some(),
+        }
+    }
+
     /// Whether there is room for one more record of the owner whose record is
     /// `held`: an owner that has a place needs none.
     fn room(&self, held: Option<&Entry>, who: Who, now_ms: u64) -> Result<(), Refusal> {
@@ -252,14 +271,8 @@ impl Nets {
             self.new_by_address.held(who).map_err(new)?;
             self.new_in_all.held(Who::Unknown).map_err(new)?;
         }
-        // The owners that the operator names make no flood: the lists that are
-        // held count, so that the floors of a flood before take no place.
-        let place = |entry: &Entry| match self.admits {
-            None => entry.record.has_place(now_ms),
-            Some(_) => entry.record.list.is_some(),
-        };
-        let taken = || lock(&self.entries).values().filter(|entry| place(entry)).count();
-        if !held.is_some_and(place) && taken() >= self.limits.lists {
+        let taken = || lock(&self.entries).values().filter(|entry| self.has_place(entry, now_ms)).count();
+        if !held.is_some_and(|entry| self.has_place(entry, now_ms)) && taken() >= self.limits.lists {
             return Err(full("one more list"));
         }
         Ok(())

@@ -311,6 +311,27 @@ fn an_owner_whose_list_went_keeps_its_place_for_a_time() {
     assert_eq!(code(nets.put(&id(OWNER), list(OWNER, 3, NOW_S, &[LAB]), from(1), late)), Code::OldSerial);
 }
 
+/// A full relay dropped the list of an owner that was away. The owner deletes
+/// it: the deletion needs no place, and gives none, and the member that the
+/// owner throws out cannot give the old list back once a place is free.
+#[test]
+fn a_known_owner_deletes_at_a_full_relay() {
+    let relay = Relay::default();
+    let nets = relay.start(Limits { lists: 1, ..Limits::default() });
+    let old = list(OWNER, 7, NOW_S, &[LAPTOP]);
+    nets.put(&id(OWNER), old.clone(), from(1), NOW).unwrap();
+    let away = NOW + UNUSED_MS;
+    assert_eq!(relay.tidy(&nets, NOW, away).dropped, [id(OWNER)]);
+    let later = away + UNUSED_MS;
+    let other = |serial| list(10, serial, later / 1000, &[]);
+    nets.put(&id(10), other(1), from(2), later).unwrap();
+    assert!(nets.put(&id(OWNER), deletion(OWNER, 8, NOW_S), from(1), later).unwrap().changed);
+    assert_eq!(code(nets.put(&id(OWNER), old, from(1), later)), Code::OldSerial);
+    assert_eq!(code(nets.put(&id(OWNER), list(OWNER, 9, NOW_S, &[LAB]), from(1), later)), Code::Full);
+    assert!(nets.put(&id(10), other(2), from(2), later).unwrap().changed);
+    assert_eq!(code(nets.put(&id(11), deletion(11, 1, NOW_S), from(3), later)), Code::Full, "an owner not known");
+}
+
 /// The record of a net that cannot be read: no index that was issued before
 /// its file was written comes back, and a new one does.
 #[test]

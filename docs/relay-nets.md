@@ -355,7 +355,7 @@ request can work later with no change by a person. With `true` there is a
 | 429 | `slow_down` | yes | A rate of section 6. |
 | 429 | `pairs_full` | yes | `pair`: the key or the net has its pairs, each with a node. |
 | 503 | `store` | yes | The relay could not write, or cannot read the names of its owners now. Nothing changed. |
-| 507 | `full` | no | `put`: no place for an owner that has none (section 6). Use another relay. |
+| 507 | `full` | no | `put` of a list by an owner with no place, or of anything by an owner that the relay does not know, at a full relay (section 6). Use another relay. |
 
 A client that gets a status with no `code` treats 5xx and 429 as "try
 again" and each other status as "will not work". `404` with no `code` says
@@ -413,10 +413,11 @@ not let the relay read (its mode, its user, a fault of the disk) is not
 damaged: the relay does not start, and names the file and the repair. Else a
 copy of the directory with other modes would lose each net.
 
-For a damaged record the relay refuses each index whose `issued` is not more than 600 s later than the time
-at which the file was written (`422 clock`): the record held no index that
-was issued later, so no older list comes back. The members have no list
-until the owner signs a new one. A damaged file of pairs is set aside too, and the nodes of that net pair again.
+For a damaged record the relay refuses each index whose `issued` is not more
+than 600 s later than the time at which the file was written (`422 clock`):
+the record held no index that was issued later, so no older list comes back.
+The members have no list until the owner signs a new one. A damaged file of
+pairs is set aside too, and the nodes of that net pair again.
 
 A restart keeps the pairs too: the name, the end, the digests of the tokens,
 the net and the key of each one. A node comes back with its node token, and
@@ -490,9 +491,14 @@ with no place. It never drops, shortens or delays a list, a floor or a pair
 of another owner for it. An owner that stays away longer keeps its floor,
 and needs a free place as a new owner does: with a place for each floor, a
 flood that makes and deletes lists could bring back 64000 of them at once,
-which is 4 GiB. The pairs of nets do not count in the
-table of the other pairs, and each net has its own count, so no owner uses
-the places of another one.
+which is 4 GiB.
+
+A deletion by an owner that the relay knows needs no place, also at a full
+relay: else the old list could come back to a relay that dropped it, with the
+machine that the owner throws out. Such a deletion gives no place either.
+
+The pairs of nets do not count in the table of the other pairs, and each net
+has its own count, so no owner uses the places of another one.
 
 **The floors.** The new owners in 24 h, times the 400 days of a floor, must
 be at most the records: 160 x 400 = 64000. So a flood cannot fill the store
