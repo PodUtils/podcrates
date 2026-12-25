@@ -63,14 +63,14 @@ mod tests {
         // The second look finds what another thread queued after the first.
         let late = async {
             tx.try_send(Out::Ready(id)).expect("room");
-            data.push(id, Out::Data(id, b"greeting".to_vec()), 1).await.unwrap();
+            data.push(id, Out::Data(id, b"greeting".to_vec().into()), 1).await.unwrap();
             data.next().await
         };
         let mut held = None;
         let (first, _) = pick(&mut control, &mut held, late).await.expect("a first piece");
         assert!(matches!(first, Out::Ready(_)), "the bytes went before the ready");
         let (second, room) = pick(&mut control, &mut held, data.next()).await.expect("the bytes");
-        assert!(matches!(second, Out::Data(_, bytes) if bytes == b"greeting"));
+        assert!(matches!(second, Out::Data(_, bytes) if bytes[..] == b"greeting"[..]));
         assert!(room.is_some() && held.is_none());
         // Both queues closed: the end.
         drop((tx, room));

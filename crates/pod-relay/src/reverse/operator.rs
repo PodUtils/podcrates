@@ -6,20 +6,20 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use pod_ws::body::{Body, Pool, Reads};
 use pod_ws::client::{ConnectError, Endpoint, WsClientConfig};
 use pod_ws::frame;
-use pod_ws::session::{RelaySession, close_code_and_reason};
+use pod_ws::session::{Message, RelaySession, close_code_and_reason};
 use pod_ws::{SessionError, Trust};
 
 use crate::context::Context;
 use pod_core::abort::AbortOnDrop;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use super::control::{self, NodeOutbound};
-use super::framing::legs::chunk_for_bare;
 use super::wire::{self, Socket, Wire};
 use crate::relay::Relay;
 
@@ -181,7 +181,7 @@ where
     let session = Arc::new(session);
     let (local_read, mut local_write) = tokio::io::split(io);
     let (frames, frames_task) = frames_of(session.clone());
-    let (input, input_task) = input_of(local_read, limits.chunk);
+    let (input, input_task) = input_of(local_read, session.pool().clone(), limits.chunk);
     // A drop of this future (its task aborted) stops both tasks too: else the
     // frames' task keeps the socket and answers the role's pings, and the
     // input's task keeps the local stream, so the leg is dead but open.
@@ -195,8 +195,8 @@ where
 /// The session from the first frame to its end.
 async fn carry<S, IO>(
     session: &RelaySession<S>,
-    mut frames: mpsc::Receiver<Result<frame::Frame, SessionError>>,
-    mut input: mpsc::Receiver<Vec<u8>>,
+    mut frames: mpsc::Receiver<Result<Message, SessionError>>,
+    mut input: mpsc::Receiver<Body>,
     local_write: &mut WriteHalf<IO>,
     limits: OperatorLimits,
 ) -> Outcome
@@ -215,11 +215,11 @@ where
     loop {
         tokio::select! {
             frame = frames.recv() => match frame {
-                Some(Ok(f)) if f.opcode == frame::OPCODE_TEXT => match control::parse_operator_control(&f.payload) {
+                Some(Ok(f)) if f.opcode == frame::OPCODE_TEXT => match control::parse_operator_control(&f.body) {
                     Ok(NodeOutbound::Ready { .. }) => {
                         // A relay that sleeps between frames names a slower
                         // Ping in `ready` (podssh T-712).
-                        if let Some(every) = super::liveness::pace_in(&f.payload) {
+                        if let Some(every) = super::liveness::pace_in(&f.body) {
                             liveness.set(session.watch_liveness(every, limits.pings_allowed));
                         }
                         break;
@@ -229,7 +229,7 @@ where
                     Err(_) => {}
                 },
                 Some(Ok(f)) if f.opcode == frame::OPCODE_CLOSE => {
-                    let (code, reason) = close_code_and_reason(&f.payload);
+                    let (code, reason) = close_code_and_reason(&f.body);
                     return Outcome::NeverReady { code, reason: rejected.unwrap_or(reason) };
                 }
                 Some(Ok(_)) => {}
@@ -266,8 +266,10 @@ where
     // `ready`: the queue first, in order, then both ways.
     // The queue goes in frames of the chunk too: a frame carries no more
     // than the operator asked, also for the input that came before `ready`.
-    if send_bytes(session, &queue, limits.chunk).await.is_err() {
-        return broken(&mut frames, None).await;
+    for bytes in queue.chunks(chunk_of(limits.chunk)) {
+        if session.send_binary(bytes).await.is_err() {
+            return broken(&mut frames, None).await;
+        }
     }
     drop(queue);
     let mut closing: Option<Instant> = None;
@@ -292,19 +294,19 @@ where
                     // A flush after each frame: a local side with a buffer
                     // (a process's stdout) holds bytes after its last newline,
                     // and SSH waits for the server's binary KEXINIT.
-                    if !draining && !f.payload.is_empty() && write_now(local_write, &f.payload).await.is_err() {
+                    if !draining && !f.body.is_empty() && write_now(local_write, &f.body).await.is_err() {
                         // The local side is gone: there is nobody to give bytes to.
                         let deadline = end_of_input(session, limits, &mut draining).await;
                         closing.get_or_insert(deadline);
                     }
                 }
                 Some(Ok(f)) if f.opcode == frame::OPCODE_TEXT => {
-                    if let Ok(NodeOutbound::Close { reason: Some(reason), .. }) = control::parse_operator_control(&f.payload) {
+                    if let Ok(NodeOutbound::Close { reason: Some(reason), .. }) = control::parse_operator_control(&f.body) {
                         text_reason = Some(reason);
                     }
                 }
                 Some(Ok(f)) if f.opcode == frame::OPCODE_CLOSE => {
-                    let (code, reason) = close_code_and_reason(&f.payload);
+                    let (code, reason) = close_code_and_reason(&f.body);
                     // The answer to this side's Close echoes 1000; another code
                     // crossed it, and names a failure.
                     if closing.is_some() && matches!(code, None | Some(1000)) {
@@ -318,7 +320,8 @@ where
             },
             bytes = input.recv(), if closing.is_none() && quiet_since.is_none() => match bytes {
                 Some(bytes) => {
-                    if send_bytes(session, &bytes, limits.chunk).await.is_err() {
+                    // One read is one frame, bare: the operator adds no id.
+                    if session.send_body(bytes).await.is_err() {
                         return broken(&mut frames, text_reason).await;
                     }
                 }
@@ -360,17 +363,17 @@ const CLOSE_CROSSED: Duration = Duration::from_millis(500);
 /// ended, so that a planned stop (`1012`) is not taken for a lost link;
 /// else a link that broke.
 async fn broken(
-    frames: &mut mpsc::Receiver<Result<frame::Frame, SessionError>>,
+    frames: &mut mpsc::Receiver<Result<Message, SessionError>>,
     mut text_reason: Option<String>,
 ) -> Outcome {
     let until = Instant::now() + CLOSE_CROSSED;
     while let Ok(Some(Ok(f))) = tokio::time::timeout_at(until, frames.recv()).await {
         if f.opcode == frame::OPCODE_TEXT {
-            if let Ok(NodeOutbound::Close { reason: Some(reason), .. }) = control::parse_operator_control(&f.payload) {
+            if let Ok(NodeOutbound::Close { reason: Some(reason), .. }) = control::parse_operator_control(&f.body) {
                 text_reason = Some(reason);
             }
         } else if f.opcode == frame::OPCODE_CLOSE {
-            let (code, reason) = close_code_and_reason(&f.payload);
+            let (code, reason) = close_code_and_reason(&f.body);
             return Outcome::Ended { code: code.unwrap_or(1005), reason: text_reason.unwrap_or(reason) };
         }
     }
@@ -409,31 +412,21 @@ where
     Instant::now() + limits.close_limit
 }
 
-/// Send `bytes` in frames of at most `chunk` (and 64 KiB), bare: the operator adds no id.
-async fn send_bytes<S>(session: &RelaySession<S>, bytes: &[u8], chunk: usize) -> Result<(), SessionError>
-where
-    S: AsyncRead + AsyncWrite + Send + 'static,
-{
-    if bytes.is_empty() {
-        return Ok(());
-    }
-    let Ok(chunks) = chunk_for_bare(bytes, chunk.clamp(1, FRAME_PAYLOAD)) else { return Ok(()) };
-    for chunk in chunks {
-        session.send_binary(&chunk).await?;
-    }
-    Ok(())
+/// The bytes of one frame at most, for the operator's `chunk`.
+fn chunk_of(chunk: usize) -> usize {
+    chunk.clamp(1, FRAME_PAYLOAD)
 }
 
 /// The socket's frames, read by their own task, so that waiting for one
 /// never stands in the way of the input.
-fn frames_of<S>(session: Arc<RelaySession<S>>) -> (mpsc::Receiver<Result<frame::Frame, SessionError>>, JoinHandle<()>)
+fn frames_of<S>(session: Arc<RelaySession<S>>) -> (mpsc::Receiver<Result<Message, SessionError>>, JoinHandle<()>)
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
     let (tx, rx) = mpsc::channel(32);
     let task = tokio::spawn(async move {
         loop {
-            let frame = session.read_frame().await;
+            let frame = session.read_message().await;
             let last = !matches!(&frame, Ok(f) if f.opcode != frame::OPCODE_CLOSE);
             if tx.send(frame).await.is_err() || last {
                 return;
@@ -444,21 +437,16 @@ where
 }
 
 /// The local input, read by its own task; `None` at its end.
-fn input_of<IO>(mut local: ReadHalf<IO>, chunk: usize) -> (mpsc::Receiver<Vec<u8>>, JoinHandle<()>)
+fn input_of<IO>(mut local: ReadHalf<IO>, pool: Arc<Pool>, chunk: usize) -> (mpsc::Receiver<Body>, JoinHandle<()>)
 where
     IO: AsyncRead + Send + 'static,
 {
     let (tx, rx) = mpsc::channel(32);
     let task = tokio::spawn(async move {
-        let mut buf = vec![0u8; chunk.clamp(1, FRAME_PAYLOAD)];
-        loop {
-            match local.read(&mut buf).await {
-                Ok(0) | Err(_) => return,
-                Ok(n) => {
-                    if tx.send(buf[..n].to_vec()).await.is_err() {
-                        return;
-                    }
-                }
+        let mut reads = Reads::new(pool, chunk_of(chunk));
+        while let Ok(bytes) = reads.next(&mut local).await {
+            if bytes.is_empty() || tx.send(bytes).await.is_err() {
+                return;
             }
         }
     });
