@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1656 entries: 217 open, 63 partial, 11 blocked, 1365 done.**
+**1662 entries: 218 open, 67 partial, 11 blocked, 1366 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
-| P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 29 | 0 | 360 | 401 |
-| P2 | 104 | 18 | 7 | 733 | 862 |
+| P0 | 0 | 1 | 0 | 3 | 4 |
+| P1 | 12 | 32 | 0 | 360 | 404 |
+| P2 | 105 | 18 | 7 | 734 | 864 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 217 | 63 | 11 | 1365 | 1656 |
+| **All** | 218 | 67 | 11 | 1366 | 1662 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1710,3 +1710,9 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4541](transport.md) | P2 | S | M1 | defect | partial | `pod-link`: the dns carrier over HTTPS opens connection after connection when an open takes more than 2 s |
 | [T-4542](relay.md) | P3 | S | M2 | defect | partial | `pod-relay`: on Windows a live list misses a pool file that two writes made in one tick of the clock |
 | [T-4543](foundation.md) | P2 | S | M0 | defect | partial | `pod-core`: on Windows a private file and a replace refuse a path of more than 260 characters |
+| [T-4550](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: the first bytes of a session at a node can go before its `ready`, and are lost |
+| [T-4551](transport.md) | P0 | S | M1 | defect | partial | `pod-netstack`: the events of a stack stay in memory when nobody reads them |
+| [T-4552](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: a client of the mailbox can fill the memory of the relay with no token |
+| [T-4553](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: control frames wait for a node that does not read, with no bound |
+| [T-4554](relay.md) | P2 | M | M4 | defect | open | `pod-link`, `pod-portal`, `pod-relay-core`, `pod-relay-serve`: the smaller places where memory or a file only grows |
+| [T-4555](relay.md) | P2 | S | M4 | defect | done | `pod-broker`: the test of Node.js fails in one of four runs with Node.js 24.24.0 |

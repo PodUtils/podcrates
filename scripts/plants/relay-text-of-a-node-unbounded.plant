@@ -1,0 +1,6 @@
+# The text frames that a node does not read wait with no bound. The test of
+# the bound must fail.
+ENTRY=T-4553
+GROUP=relay
+EXPECT='test ssh::reverse::outbox::tests::text_that_a_node_does_not_read_ends_its_socket_at_a_bound \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --lib -- ssh::reverse::outbox::tests::text_that_a_node_does_not_read_ends_its_socket_at_a_bound --exact'

@@ -15,8 +15,7 @@ use std::time::Duration;
 use pod_proxy::http::request::Request;
 use pod_relay_core::ssh::mailbox::{self as table, stamped};
 use pod_relay_core::ssh::stop;
-use pod_ws::frame;
-use pod_ws::server;
+use pod_ws::{Limits, frame, server};
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc;
@@ -52,7 +51,8 @@ where
     if stream.write_all(&server::switching(&key)).await.is_err() {
         return;
     }
-    let session = Arc::new(server::session(stream, pending, None));
+    let limits = Limits { message: table::MESSAGE_MOST, frame: table::MESSAGE_MOST };
+    let session = Arc::new(server::session(stream, pending, None).with_limits(limits));
     // Counted until the end of the closing handshake.
     let mut socket = ssh.stop.socket();
     let (outbox, mut queued) = mpsc::channel::<String>(table::OUTBOX);

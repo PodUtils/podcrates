@@ -34,6 +34,10 @@ use super::sessions::Sessions;
 use super::state::NodeState;
 use super::watch::Answers;
 
+/// What the writer sends next.
+mod pick;
+use pick::pick;
+
 /// How one socket ended.
 #[derive(Debug)]
 pub enum End {
@@ -382,15 +386,10 @@ where
 {
     let mut sessions = Sessions::new();
     let mut said = CloseSay::default();
-    loop {
-        // Control first (`Outbox`), then one session's turn; the loop ends
-        // once both queues closed. A read keeps its room until it went out.
-        let (out, _room) = tokio::select! {
-            biased;
-            Some(out) = control.recv() => (out, None),
-            Some(turn) = data.next() => (turn.piece, Some(turn.slot)),
-            else => break,
-        };
+    let mut held = None;
+    // Control first (`Outbox`), then one session's turn; the loop ends once
+    // both queues closed. A read keeps its room until it went out.
+    while let Some((out, _room)) = pick(&mut control, &mut held, data.next()).await {
         match out {
             Out::Opened(id) => sessions.opened(id),
             Out::Ready(id) => {

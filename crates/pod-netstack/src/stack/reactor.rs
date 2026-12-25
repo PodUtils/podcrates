@@ -148,7 +148,7 @@ pub(super) struct Core {
     pub(super) conns: HashMap<u32, Conn>,
     pub(super) udp: HashMap<u32, UdpConn>,
     pub(super) next_id: u32,
-    pub(super) events: mpsc::UnboundedSender<StackEvent>,
+    pub(super) events: Events,
     pub(super) stats: Arc<NetStats>,
     pub(super) kick: Arc<Notify>,
     pub(super) gateway: Option<GatewayUdp>,
@@ -193,7 +193,7 @@ impl Core {
     pub(super) fn new(
         config: StackConfig,
         mut device: LinkDevice,
-        events: mpsc::UnboundedSender<StackEvent>,
+        events: Events,
         kick: Arc<Notify>,
         socket_count: Arc<SocketCount>,
     ) -> Self {
@@ -296,7 +296,7 @@ impl Core {
     }
 
     pub(super) fn emit(&self, event: StackEvent) {
-        let _ = self.events.send(event);
+        self.events.send(event);
     }
 
     pub(super) fn in_subnet(&self, addr: &SocketAddr) -> bool {

@@ -16707,7 +16707,7 @@ The next `nightly.yml` run passes on both Windows jobs.
 ## Problem
 
 - `crates/pod-relay/tests/pair.rs:262` `a_pair_file_that_cannot_be_used_holds_its_path_apart`: left `"Access is denied."`, right `"it is not a regular file: name one (a process substitution, <(...), gives a pipe)"`. `pair::read_file` of a directory fails at the open on Windows, before the check of the file type.
-- `crates/pod-relay/tests/forward_plain.rs:246` `an_attempt_that_a_note_said_is_noted` (ARM): `the refusal ends the run with no note: []`, left `[false]`, right `[true, false]`. Only one attempt ran.
+- `crates/pod-relay/tests/forward_plain.rs:248` `an_attempt_that_a_note_said_is_noted` (ARM): `the refusal ends the run with no note: []`, left `[false]`, right `[true, false]`. Only one attempt ran.
 
 ## Premise
 
@@ -17018,13 +17018,13 @@ cargo test -p pod-relay --all-features open
 
 ## Problem
 
-The forward road of `pod-relay` has no setting for the shape of its HTTP/2 connections. `crates/pod-relay/src/h2_road.rs` calls `pod_ws::h2_road::connect_link` (the `Some(links)` arm) and `pod_ws::h2_road::connect` (the other arm). In `crates/pod-ws/src/h2_road/mod.rs` these two call `connect_link_with` with `Shape::existing()` (`connect_link`, `crates/pod-ws/src/h2_road/mod.rs:207`). So each HTTP/2 connection of the road sends the shape `existing`. `pod_ws::h2_road::connect_with` and `connect_link_with` take a shape, but `pod-relay` does not call them. A consumer that wants the shape `browser` (PodUtils/podssh@T-1173, the operator's GitHub #400) can choose it only on its own road (`--h2-shape`), which gives up failover, the resumable layer and QUIC.
+The forward road of `pod-relay` has no setting for the shape of its HTTP/2 connections. `crates/pod-relay/src/h2_road.rs` calls `pod_ws::h2_road::connect_link` (the `Some(links)` arm) and `pod_ws::h2_road::connect` (the other arm). In `crates/pod-ws/src/h2_road/mod.rs` these two call `connect_link_with` with `Shape::existing()` (`connect_link`, `crates/pod-ws/src/h2_road/mod.rs:208`). So each HTTP/2 connection of the road sends the shape `existing`. `pod_ws::h2_road::connect_with` and `connect_link_with` take a shape, but `pod-relay` does not call them. A consumer that wants the shape `browser` (PodUtils/podssh@T-1173, the operator's GitHub #400) can choose it only on its own road (`--h2-shape`), which gives up failover, the resumable layer and QUIC.
 
 Ask of the source: `Settings::h2_shape: Option<pod_ws::h2_road::Shape>`, which `h2_road::connect` passes to `connect_with` and `connect_link_with`; `existing` when it is unset. podssh sets `browser`. Acceptance: a test that the shape of the setting reaches the server's SETTINGS frame.
 
 ## Premise
 
-- Read: `crates/pod-relay/src/h2_road.rs` (`connect`), `crates/pod-relay/src/settings.rs` (`Settings`, which has no `h2_shape`), `crates/pod-ws/src/h2_road/mod.rs:185` (`connect_with`, `connect_link`, `connect_link_with`, to 215), and `crates/pod-ws/tests/h2_road.rs` (the test `a_session_opens_on_the_browser_shape_when_a_caller_asks_for_it` shows how a stand-in server reads the SETTINGS frame).
+- Read: `crates/pod-relay/src/h2_road.rs` (`connect`), `crates/pod-relay/src/settings.rs` (`Settings`, which has no `h2_shape`), `crates/pod-ws/src/h2_road/mod.rs:186` (`connect_with`, `connect_link`, `connect_link_with`, to 215), and `crates/pod-ws/tests/h2_road.rs` (the test `a_session_opens_on_the_browser_shape_when_a_caller_asks_for_it` shows how a stand-in server reads the SETTINGS frame).
 - `Shape` is `Copy`, `Debug` and `PartialEq` (`crates/pod-ws/src/h2_road/shape.rs`), so a `Settings` field of it needs no new bound. Check that `Settings` keeps its `Debug` and its `Clone`.
 - Not measured: a run against a relay that refuses the browser shape (T-3991 covers that).
 
@@ -18747,6 +18747,165 @@ cargo test --release -p pod-portal --all-features --test memory -- --ignored --n
 sh scripts/plant-each.sh portal-large-table-refused portal-order-not-proven portal-foreign-listener-passes
 sh scripts/plant-each.sh hostprobe-listen-table-keeps-each-state
 ```
+
+# T-4550: `pod-relay`: the first bytes of a session at a node can go before its `ready`, and are lost
+
+**Source:** podnet (PodUtils/podnet@T-963): 4 of 1300 real ssh sessions over a pair with the resumable layer waited 30 s for the greeting of the node.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The writer of a node drops the bytes of a session that is not readied. One poll of its two queues can miss a `ready` and find the bytes behind it, when another thread queues both between the two looks.
+
+## Premise
+
+- Proven by a test: the poll finds the bytes alone when the `ready` comes between its two looks.
+- Not proven: that this is the cause of the 4 sessions of podnet.
+
+## Approach
+
+The writer looks at the control queue again behind each turn of a session, and the turn waits until that queue is empty (`crates/pod-relay/src/reverse/serve/pick.rs`).
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib pick
+```
+
+podnet repeats its 1300 sessions with the tag.
+
+# T-4552: `podrelay`: a client of the mailbox can fill the memory of the relay with no token
+
+**Source:** an audit of this workspace for memory that only grows, 2026-12-25.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A session of `/v1/mailbox` took a message of 16 MiB. The `id` of an `add` had no bound and stayed with the message, 32 for each code. An answer gave back an `id`, a `ping` or a refused command whole, and 256 answers can wait for a client that does not read.
+
+## Premise
+
+- Read: `/v1/mailbox` needs no token, and the ceiling of `--memory-ceiling` refuses new sessions only.
+- Computed, not measured: 512 MiB for one code, and 4 GiB for one connection.
+
+## Approach
+
+`pod_relay_core::ssh::mailbox` has the bounds: `MESSAGE_MOST` for one message, `ECHO_MOST` for what goes back to its client, and `STORED` for the messages of all codes. The session closes with `1009` on a larger message.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features --lib ssh::mailbox
+cargo test -p pod-relay-serve --all-features --test ssh_mailbox
+cargo test -p pod-relay-serve --all-features --test relay_limits
+sh scripts/plant-each.sh relay-mailbox-message-unbounded
+```
+
+# T-4553: `podrelay`: control frames wait for a node that does not read, with no bound
+
+**Source:** an audit of this workspace for memory that only grows, 2026-12-25.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The text frames to a reverse socket wait in a queue with no bound. A node that sends `spares` frames with 16 and 0 in turn gets about 3.7 KB of text for each 65 bytes, and can leave them unread.
+
+## Premise
+
+- Read: a relay with `--mint anyone` gives a node token to each client.
+- Computed, not measured: about 1 GiB in 8 minutes.
+
+## Approach
+
+`Outbox` counts the bytes of the texts that wait. A text past `TEXT_MOST` (256 KiB) ends the socket with `1011 relay backpressure`, and what waits is dropped (`crates/pod-relay-serve/src/ssh/reverse/outbox.rs`). The 64 sessions of a node need some KiB.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --lib ssh::reverse::outbox
+sh scripts/plant-each.sh relay-text-of-a-node-unbounded
+```
+
+# T-4554: `pod-link`, `pod-portal`, `pod-relay-core`, `pod-relay-serve`: the smaller places where memory or a file only grows
+
+**Source:** an audit of this workspace for memory that only grows, 2026-12-25.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+- `pod-link/src/ntp/server.rs`: the listener makes an entry for each peer before it parses the datagram, and never removes one. One datagram with a forged address is enough.
+- `pod-link/src/s3/listen.rs`: `seen` keeps the id of each session.
+- `pod-portal/src/bin/podportal/log.rs`: the file of `--log-file` only grows, and `podportal` does not open it again for a rotation.
+- `pod-relay-core/src/ssh/slots.rs`: `said` keeps each address that passed its cap of connections.
+- `pod-relay-serve/src/ssh/reverse/outbox.rs`: 16 messages of up to 16 MiB can wait for the task of each reverse socket. This needs a token.
+
+## Premise
+
+Read in the code, not measured.
+
+## Approach
+
+Parse a datagram first, remove the peers that are closed or idle, and cap the map. Keep the ids that are still in the listing. Open the log again at SIGHUP. Remove the entries of `said` older than a minute. Give a reverse session the limits of its frames.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --lib ntp
+cargo test -p pod-link --all-features --lib s3
+cargo test -p pod-portal --all-features
+cargo test -p pod-relay-core --all-features --lib ssh::slots
+cargo test -p pod-relay-serve --all-features --lib ssh::reverse
+```
+
+A test for each place repeats the sequence and finds the size at its bound.
+
+# T-4555: `pod-broker`: the test of Node.js fails in one of four runs with Node.js 24.24.0
+
+**Source:** the complete check of 2026-12-25 on two hosts: `node_takes_the_bundle` ended with `tls: ECONNRESET`.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The script of the test gave `http.request` a socket whose TLS handshake still ran. Node.js 24.24.0 looks for bytes on the socket at the start of a request (`MSG_PEEK`). It found the first bytes of the handshake of the server, closed the socket and named `ECONNRESET`.
+
+## Premise
+
+- Proven with `strace`: Node.js reads one byte with `MSG_PEEK`, then closes the socket. The broker did not close it.
+- Proven with no code of this workspace, a TLS server and a client of Node.js: 198 of 200 requests fail with 24.24.0 when the client is busy for 4 ms, and 0 of 200 with 24.22.3. With a request after `secureConnect`, 0 of 200 fail with each version.
+
+## Approach
+
+The script starts its request at `secureConnect`. The broker does not change.
+
+## Prove
+
+```sh
+cargo test -p pod-broker --all-features --test tls_clients -- node_takes_the_bundle --exact
+```
+
+## Done
+
+2026-12-25, on the host that failed, with Node.js 24.24.0: 0 of 60 runs of `node_takes_the_bundle` failed, four at a time. Before, 3 of 9 runs of the whole program and 4 of 32 runs of the test failed.
 
 # T-4542: `pod-relay`: on Windows a live list misses a pool file that two writes made in one tick of the clock
 

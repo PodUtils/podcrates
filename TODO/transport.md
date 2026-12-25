@@ -10384,13 +10384,13 @@ sets them in `Known`. The `Display` and the `line` are the same. Test:
 
 ## Problem
 
-`crates/pod-ws/src/h2_road/mod.rs`, `connect_link_with`: the loop `for _ in 0..2` takes the same `shape` in both turns. When `open_on` returns `Carry::Connection` (a GOAWAY, an I/O end, or a refused stream; `Carry::of` at `crates/pod-ws/src/h2_road/mod.rs:154`), the arm retires the connection and the second turn calls `pool.place(config, after, shape)` with the same shape. After two ends the road falls back to HTTP/1.1 with the words "two connections of HTTP/2 ended under the CONNECT, the last: ...". A relay that refuses the browser shape (it ends the connection on the browser SETTINGS) so loses HTTP/2 for a session that `existing` would have carried.
+`crates/pod-ws/src/h2_road/mod.rs`, `connect_link_with`: the loop `for _ in 0..2` takes the same `shape` in both turns. When `open_on` returns `Carry::Connection` (a GOAWAY, an I/O end, or a refused stream; `Carry::of` at `crates/pod-ws/src/h2_road/mod.rs:155`), the arm retires the connection and the second turn calls `pool.place(config, after, shape)` with the same shape. After two ends the road falls back to HTTP/1.1 with the words "two connections of HTTP/2 ended under the CONNECT, the last: ...". A relay that refuses the browser shape (it ends the connection on the browser SETTINGS) so loses HTTP/2 for a session that `existing` would have carried.
 
 Ask of the source: the second turn uses `Shape::existing()` when the first used another shape, and the words of the road say so (for example "the server ended the browser shape; existing carried it"), so that a client's `-v` line can show it. Acceptance: a stand-in h2 server that sends GOAWAY on the browser SETTINGS gets one `existing` connection, then a session on h2.
 
 ## Premise
 
-- Read: `crates/pod-ws/src/h2_road/mod.rs:211` (the loop and its `Carry::Connection` arm, to 275), `Carry` (`crates/pod-ws/src/h2_road/mod.rs:140` to 160), `crates/pod-ws/src/h2_road/shape.rs` (`Shape` is `Copy` and `PartialEq`; `Shape::words`), and `crates/pod-ws/src/h2_road/fallback.rs:64` (`Fallback::words`) and `crates/pod-ws/src/h2_road/dial.rs:127` (`Road::words`), which carry the words of the road.
+- Read: `crates/pod-ws/src/h2_road/mod.rs:212` (the loop and its `Carry::Connection` arm, to 275), `Carry` (`crates/pod-ws/src/h2_road/mod.rs:141` to 160), `crates/pod-ws/src/h2_road/shape.rs` (`Shape` is `Copy` and `PartialEq`; `Shape::words`), and `crates/pod-ws/src/h2_road/fallback.rs:64` (`Fallback::words`) and `crates/pod-ws/src/h2_road/dial.rs:127` (`Road::words`), which carry the words of the road.
 - The pool keys its connections by host and shape or not: read `Pool::place` before the change. A connection that the pool made under `browser` must not serve the `existing` turn.
 - Not measured: a real relay that ends the browser shape.
 
@@ -10720,6 +10720,37 @@ the same median.
 
 System calls of podnet for one 64 KiB out of the guest (`strace`, one run): 15.8 sends to the client before, 1.00 after.
 The time for each GB at the MTU of 65520 stays high: the sends were not the main cost there.
+
+# T-4551: `pod-netstack`: the events of a stack stay in memory when nobody reads them
+
+**Source:** podnet, 2026-12-25: `podnet route` after 40,000 short connections and 75 s of rest, three times in one process, holds 10.4, 17.1 and 23.8 MiB.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+`NetStack::new` makes an unbounded channel of `StackEvent` and keeps its receiver for `take_events`. Each connection sends two events, and each datagram of a program sends one. No consumer takes them, so they stay for as long as the stack runs.
+
+## Premise
+
+- Measured by podnet: about 175 bytes stay for each connection.
+- Read: `udp_service.rs` sends `StackEvent::Datagram` for each datagram. Measured by podnet with 100,000 datagrams a step on two hosts: 85.4 to 85.8 bytes stay for each datagram into a guest, and 79 for each one from a guest over WARP. With this repair the line of WARP is 0.
+- Read: no crate of this workspace calls `take_events` but one test. podnet says the same of its code and of podssh's.
+
+## Approach
+
+The channel is made when the caller takes the stream (`stack/events.rs`), and a stack with no taker sends nothing. The stream has the events from the call on, and ends with the reactor.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib events
+```
+
+podnet repeats its 40,000 connections with the tag.
 
 # T-4538: `pod-core`: a UDP server on Windows ends at a client that closes its port before the answer
 

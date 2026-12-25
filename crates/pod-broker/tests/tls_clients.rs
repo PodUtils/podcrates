@@ -50,7 +50,8 @@ print(r.text)
 /// Node.js before 22.21 has no proxy of the environment: the script sends
 /// the CONNECT itself, then its TLS takes the default trust, which
 /// `NODE_EXTRA_CA_CERTS` extends. Each `Host` names the target, as a proxy
-/// agent sends it: `http` with no agent writes the port 80.
+/// agent sends it: `http` with no agent writes the port 80. The request waits
+/// for the handshake, else Node.js 24.24.0 can end the socket (T-4555).
 const NODE: &str = r#"
 const http = require("http"), tls = require("tls");
 const proxy = new URL(process.env.HTTPS_PROXY), url = new URL(process.env.JOB_URL);
@@ -61,14 +62,14 @@ connect.on("connect", (res, socket) => {
   if (res.statusCode !== 200) { console.error("CONNECT", res.statusCode); process.exit(3); }
   const secure = tls.connect({ socket, servername: url.hostname, ALPNProtocols: ["http/1.1"] });
   secure.on("error", (e) => { console.error("tls:", e.code || e.message); process.exit(4); });
-  const req = http.request({ createConnection: () => secure, host: url.hostname, path: url.pathname,
-    headers: { Host: url.hostname, Authorization: "Bearer " + process.env.JOB_TOKEN, Connection: "close" } }, (r) => {
-    let body = "";
-    r.on("data", (d) => (body += d));
-    r.on("end", () => { console.log(r.statusCode, "X-Seen: " + r.headers["x-seen"]); console.log(body); process.exit(0); });
+  secure.on("secureConnect", () => {
+    const req = http.request({ createConnection: () => secure, host: url.hostname, path: url.pathname,
+      headers: { Host: url.hostname, Authorization: "Bearer " + process.env.JOB_TOKEN, Connection: "close" } }, (r) => {
+      let body = ""; r.on("data", (d) => (body += d));
+      r.on("end", () => { console.log(r.statusCode, "X-Seen: " + r.headers["x-seen"]); console.log(body); process.exit(0); });
+    });
+    req.on("error", (e) => { console.error("request:", e.code || e.message); process.exit(5); }); req.end();
   });
-  req.on("error", (e) => { console.error("request:", e.code || e.message); process.exit(5); });
-  req.end();
 });
 connect.on("error", (e) => { console.error("connect:", e.message); process.exit(6); });
 connect.end();

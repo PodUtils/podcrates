@@ -195,3 +195,56 @@ fn a_code_ends_with_its_life_and_a_full_writer_hears_no_more() {
     let gone = table.handle(&mut late, &json!({ "type": "open", "mailbox": id }), later);
     assert_eq!(gone[1]["error"], "no such mailbox");
 }
+
+/// What a client sends back to itself is short, so that answers that it
+/// leaves unread hold little.
+#[test]
+fn an_id_a_ping_and_a_refused_command_that_go_back_are_short() {
+    let table = table();
+    let (mut conn, _heard) = client(&table, "aaaa");
+    let long = "x".repeat(ECHO_MOST);
+    for command in [
+        json!({ "type": "ping", "ping": 1, "id": long }),
+        json!({ "type": "ping", "ping": long }),
+        json!({ "type": "nope", "more": long }),
+    ] {
+        let answers = table.handle(&mut conn, &command, NOW);
+        assert_eq!(answers.last().unwrap()["type"], "error", "{answers:?}");
+        assert!(answers.iter().all(|a| a.to_string().len() < ECHO_MOST), "{answers:?}");
+    }
+    let fits = "x".repeat(ECHO_MOST - 2);
+    assert_eq!(answer(&table, &mut conn, json!({ "type": "ping", "ping": fits }))["pong"], fits.as_str());
+}
+
+/// The messages of all mailboxes have one bound, and a mailbox that goes gives
+/// its room back.
+#[test]
+fn the_messages_of_all_mailboxes_have_one_bound() {
+    let table = table();
+    let body = "00".repeat(BODY_MOST / 2);
+    let add = json!({ "type": "add", "phase": "0", "body": body });
+    let opened = |n: usize| {
+        let mut conn = table.connection(Arc::new(|_| true));
+        table.handle(&mut conn, &json!({ "type": "bind", "appid": APPID, "side": "aaaa" }), NOW);
+        let id = answer(&table, &mut conn, json!({ "type": "claim", "nameplate": n.to_string() }))["mailbox"].clone();
+        table.handle(&mut conn, &json!({ "type": "open", "mailbox": id }), NOW);
+        conn
+    };
+    let (mut conns, mut stored) = (vec![opened(1)], 0);
+    let refused = loop {
+        if stored % MESSAGES == 0 && stored > 0 {
+            conns.push(opened(conns.len() + 1));
+        }
+        let answers = table.handle(conns.last_mut().unwrap(), &add, NOW);
+        if let Some(refused) = answers.get(1) {
+            break refused.clone();
+        }
+        stored += 1;
+        assert!(stored * BODY_MOST <= STORED, "{stored} messages, and no bound");
+    };
+    assert!(refused["error"].as_str().unwrap().contains("as much as they take"), "{refused}");
+    assert!(stored * BODY_MOST > STORED / 2, "only {stored} messages");
+    assert_eq!(answer(&table, &mut conns[0], json!({ "type": "close" }))["type"], "closed");
+    let mut next = opened(conns.len() + 1);
+    assert_eq!(table.handle(&mut next, &add, NOW).len(), 1, "the room of the closed one");
+}

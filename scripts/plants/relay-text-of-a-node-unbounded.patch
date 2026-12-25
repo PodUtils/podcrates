@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/ssh/reverse/outbox.rs b/crates/pod-relay-serve/src/ssh/reverse/outbox.rs
+index 310d4106..d8112426 100644
+--- a/crates/pod-relay-serve/src/ssh/reverse/outbox.rs
++++ b/crates/pod-relay-serve/src/ssh/reverse/outbox.rs
+@@ -260,7 +260,7 @@ impl Outbox {
+     fn wait(&self, len: usize) -> Option<Waits> {
+         let before = self.texts.fetch_add(len, Ordering::SeqCst);
+         let waits = Waits(self.texts.clone(), len);
+-        if before + len > TEXT_MOST {
++        if before + len > usize::MAX {
+             self.abort(1011, "relay backpressure");
+             return None;
+         }

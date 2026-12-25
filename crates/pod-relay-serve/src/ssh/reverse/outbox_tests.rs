@@ -138,3 +138,36 @@ async fn an_operators_queue_holds_what_the_road_publishes_and_goes_back_at_its_e
     outbox.abort(1011, "relay backpressure");
     assert!(queues.held() <= FRAME, "{} bytes stay with an operator that ended", queues.held());
 }
+
+/// Text never waits for room, so a socket that lets more than [`TEXT_MOST`]
+/// wait ends, and what waited goes.
+#[tokio::test]
+async fn text_that_a_node_does_not_read_ends_its_socket_at_a_bound() {
+    let (outbox, client) = on_a_small_pipe();
+    let text = "x".repeat(1024);
+    for _ in 0..TEXT_MOST / text.len() {
+        outbox.text(text.clone());
+    }
+    assert_eq!(outbox.texts.load(Ordering::SeqCst), TEXT_MOST, "each of them waits");
+    outbox.text_after(id(b'a'), text.clone());
+    let (code, why) = loop {
+        let (opcode, payload) = next(&client).await;
+        if opcode == frame::OPCODE_CLOSE {
+            break close_code_and_reason(&payload);
+        }
+    };
+    assert_eq!((code, why.as_str()), (Some(1011), "relay backpressure"));
+    outbox.ended().await;
+    assert_eq!(outbox.texts.load(Ordering::SeqCst), 0, "what waited went");
+}
+
+/// A node that reads gets any number of texts.
+#[tokio::test]
+async fn text_that_a_node_reads_has_no_bound() {
+    let (outbox, client) = on_a_small_pipe();
+    let text = "x".repeat(1024);
+    for n in 0..2 * TEXT_MOST / text.len() {
+        outbox.text(text.clone());
+        assert_eq!(next(&client).await.0, frame::OPCODE_TEXT, "text {n}");
+    }
+}
