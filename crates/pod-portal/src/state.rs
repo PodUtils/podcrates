@@ -32,6 +32,10 @@ pub struct Status {
     pub opened_total: u64,
     /// The refusals since the start, for each code.
     pub refused: BTreeMap<String, u64>,
+    /// The accepts that failed since the start: no descriptor is left, or
+    /// the client left first.
+    #[serde(default)]
+    pub accepts_failed: u64,
     /// The server takes no new connection and ends.
     pub draining: bool,
     pub targets: Vec<TargetStatus>,
@@ -45,7 +49,8 @@ pub struct TargetStatus {
     /// `address` or `owner_file`.
     pub kind: String,
     pub open: usize,
-    /// The code of the last connection that the target did not take.
+    /// The code of the last connection that the target did not take, or
+    /// `target_stalled` for one that ended as the target took no bytes.
     pub last_error: Option<String>,
     pub last_error_at: Option<String>,
 }
@@ -90,8 +95,8 @@ impl pod_ws::Tally for Counts {
 /// Tells how long ago the client was heard.
 pub(crate) type Heard = Arc<dyn Fn() -> Duration + Send + Sync>;
 
-/// The shortest time between two lines of the log for refusals of one code:
-/// a flood of requests does not fill the log.
+/// The shortest time between two lines of the log for refusals of one code,
+/// or for failed accepts: a flood of requests does not fill the log.
 const TELL_EVERY: Duration = Duration::from_secs(10);
 
 pub(crate) struct State {
@@ -108,8 +113,10 @@ struct Inner {
     opened: u64,
     draining: bool,
     live: BTreeMap<u64, Live>,
-    refused: BTreeMap<Code, Refused>,
-    faults: BTreeMap<usize, (Code, SystemTime)>,
+    refused: BTreeMap<Code, Told>,
+    accepts: Told,
+    /// The last fault of each target: its word and its time.
+    faults: BTreeMap<usize, (&'static str, SystemTime)>,
 }
 
 struct Live {
@@ -119,11 +126,26 @@ struct Live {
     heard: Option<Heard>,
 }
 
+/// A count whose log has one line in [`TELL_EVERY`].
 #[derive(Default)]
-struct Refused {
+struct Told {
     count: u64,
     untold: u64,
     told: Option<Instant>,
+}
+
+impl Told {
+    /// Count one more. The count that the log did not tell, when a line is
+    /// due.
+    fn one_more(&mut self) -> Option<u64> {
+        self.count += 1;
+        self.untold += 1;
+        if self.told.is_some_and(|told| told.elapsed() < TELL_EVERY) {
+            return None;
+        }
+        self.told = Some(Instant::now());
+        Some(std::mem::take(&mut self.untold))
+    }
 }
 
 /// One slot of the open connections, until its drop.
@@ -175,16 +197,20 @@ impl State {
     pub(crate) fn refused(&self, code: Code, target: Option<usize>) -> Option<u64> {
         let mut inner = self.inner();
         if let Some(target) = target {
-            inner.faults.insert(target, (code, SystemTime::now()));
+            inner.faults.insert(target, (code.name(), SystemTime::now()));
         }
-        let refused = inner.refused.entry(code).or_default();
-        refused.count += 1;
-        refused.untold += 1;
-        if refused.told.is_some_and(|told| told.elapsed() < TELL_EVERY) {
-            return None;
-        }
-        refused.told = Some(Instant::now());
-        Some(std::mem::take(&mut refused.untold))
+        inner.refused.entry(code).or_default().one_more()
+    }
+
+    /// Count an accept that failed. The count that the log did not tell, when
+    /// a line is due.
+    pub(crate) fn accept_failed(&self) -> Option<u64> {
+        self.inner().accepts.one_more()
+    }
+
+    /// Keep `word` as the last fault of the target at `target`.
+    pub(crate) fn fault(&self, target: usize, word: &'static str) {
+        self.inner().faults.insert(target, (word, SystemTime::now()));
     }
 
     pub(crate) fn status(&self) -> Status {
@@ -197,7 +223,7 @@ impl State {
                 name: name.clone(),
                 kind: kind.to_string(),
                 open: inner.live.values().filter(|live| live.target == n).count(),
-                last_error: fault.map(|(code, _)| code.name().to_string()),
+                last_error: fault.map(|(word, _)| word.to_string()),
                 last_error_at: fault.map(|(_, at)| rfc3339(*at)),
             }
         });
@@ -225,6 +251,7 @@ impl State {
                 .iter()
                 .map(|code| (code.name().to_string(), inner.refused.get(code).map_or(0, |r| r.count)))
                 .collect(),
+            accepts_failed: inner.accepts.count,
             draining: inner.draining,
             targets: targets.collect(),
             connections: connections.collect(),
@@ -282,11 +309,13 @@ mod tests {
         slot.counts.add_out(9);
         state.refused(Code::Forbidden, None);
         state.refused(Code::NoListener, Some(0));
+        state.accept_failed();
         state.drains();
         let status = state.status();
         assert_eq!((status.open, status.limit, status.opened_total), (1, 4, 1));
         assert_eq!((status.listen.as_str(), status.draining), ("127.0.0.1:8080", true));
         assert_eq!((status.refused["forbidden"], status.refused["no_listener"], status.refused["busy"]), (1, 1, 0));
+        assert_eq!(status.accepts_failed, 1);
         assert_eq!(status.targets[0].last_error.as_deref(), Some("no_listener"));
         assert_eq!((status.targets[1].last_error.as_deref(), status.targets[1].open), (None, 1));
         let connection = &status.connections[0];
@@ -294,10 +323,16 @@ mod tests {
         assert!(connection.last_heard < connection.since, "{connection:?}");
         // The names and their order are the contract of a reader.
         let json = serde_json::to_string(&status).unwrap();
-        let names = ["version", "pid", "since", "listen", "limit", "open", "opened_total", "refused", "draining"];
-        let at: Vec<_> = names.iter().map(|n| json.find(&format!("\"{n}\":")).expect(n)).collect();
+        let counts = ["limit", "open", "opened_total", "refused", "accepts_failed", "draining"];
+        let names = ["version", "pid", "since", "listen"].into_iter().chain(counts);
+        let at: Vec<_> = names.map(|n| json.find(&format!("\"{n}\":")).expect(n)).collect();
         assert!(at.is_sorted(), "{json}");
         assert_eq!(serde_json::from_str::<Status>(&json).unwrap(), status);
+        // The status of a server that does not have the count is read too.
+        let older = json.replace("\"accepts_failed\":1,", "");
+        assert_eq!(serde_json::from_str::<Status>(&older).unwrap().accepts_failed, 0);
+        state.fault(1, "target_stalled");
+        assert_eq!(state.status().targets[1].last_error.as_deref(), Some("target_stalled"));
     }
 
     /// A flood of refusals gives one line, with the count in the next one.
@@ -309,5 +344,6 @@ mod tests {
         assert_eq!(state.refused(Code::Busy, None), Some(1), "each code has its own line");
         state.inner().refused.get_mut(&Code::Forbidden).unwrap().told = None;
         assert_eq!(state.refused(Code::Forbidden, None), Some(2));
+        assert_eq!((state.accept_failed(), state.accept_failed()), (Some(1), None));
     }
 }

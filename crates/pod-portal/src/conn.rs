@@ -18,10 +18,10 @@ use crate::note::Note;
 use crate::portal::Portal;
 
 /// The bounds of the head of a request.
-const HEAD: Bounds = Bounds { bytes: 16 * 1024, lines: 100 };
+pub(crate) const HEAD: Bounds = Bounds { bytes: 16 * 1024, lines: 100 };
 
 /// The most bytes of one read of a client's socket.
-const READ: usize = 64 * 1024;
+pub(crate) const READ: usize = 64 * 1024;
 
 /// The time for the write of a refusal, and for the client to take it.
 const REFUSE: Duration = Duration::from_secs(1);
@@ -98,6 +98,9 @@ pub(crate) async fn serve(portal: Arc<Portal>, mut tcp: TcpStream, from: SocketA
     if let Some(failure) = &ended.failure {
         note = note.failed(failure);
     }
+    if ended.why == carry::STALLED {
+        portal.state.fault(target, ended.why);
+    }
     // The slot is free before the line: a reader of the log can use it.
     drop(slot);
     drop(session);
@@ -119,7 +122,8 @@ fn tune(tcp: &TcpStream, dead_after: Duration) {
 
 /// Read the head of the request and decide: the target, the key of the
 /// upgrade and the bytes after the head; else the refusal, or none for a
-/// client that left.
+/// client that left. A head that is too large or malformed has no token to
+/// check: its answer tells nothing of the state of the server.
 async fn admitted(portal: &Portal, tcp: &mut TcpStream) -> Result<(usize, String, Vec<u8>), Option<Refusal>> {
     let (head, pending): (Request, Vec<u8>) = match read_request_within(tcp, Vec::new(), HEAD).await {
         Ok(read) => read,

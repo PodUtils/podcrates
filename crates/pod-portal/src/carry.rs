@@ -7,10 +7,13 @@ use std::time::Duration;
 
 use pod_core::{Class, Failure, Stage};
 use pod_ws::close::code;
+use pod_ws::frame::OPCODE_CLOSE;
 use pod_ws::{Copying, RelaySession, Tally, bridge_with};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::Notify;
 use tokio::time::{sleep, timeout};
+
+use crate::stall::{self, Up, Watched};
 
 /// The most bytes of one read of a target, and so of one message: a bulk
 /// copy is not cut in small pieces.
@@ -19,10 +22,18 @@ pub(crate) const CHUNK: usize = 256 * 1024;
 /// The reason of the Close of a stop.
 const STOPS: &str = "the server stops";
 
+/// The reason of the Close for a target that takes no bytes.
+const STALLS: &str = "the target takes no bytes";
+
+/// The word of a connection whose target took no byte for
+/// [`Times::stall`].
+pub(crate) const STALLED: &str = "target_stalled";
+
 /// The times of one connection.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Times {
     pub(crate) ping: Duration,
+    pub(crate) stall: Duration,
     pub(crate) linger: Duration,
     pub(crate) drain: Duration,
     pub(crate) close: Duration,
@@ -37,7 +48,8 @@ pub(crate) struct Ended {
 
 /// Copy between the session of a client and the stream `up` of its target
 /// until one of them ends, the client is silent for the idle bound of the
-/// session, or `drain` passed after `stopped`.
+/// session, the target takes no byte for `stall`, or `drain` passed after
+/// `stopped`.
 pub(crate) async fn carry<S, I>(
     session: &RelaySession<S>,
     up: I,
@@ -47,12 +59,14 @@ pub(crate) async fn carry<S, I>(
 ) -> Ended
 where
     S: AsyncRead + AsyncWrite + Send,
-    I: AsyncRead + AsyncWrite + Send,
+    I: Up,
 {
     // Whether the first Close was the client's, and the arrival of its Close.
     let client_first = AtomicBool::new(false);
     let closed = Notify::new();
     let stopping = AtomicBool::new(false);
+    let stalled = Notify::new();
+    let up = Watched::new(up, times.stall, &stalled);
     let how = Copying { chunk: CHUNK, linger: Some(times.linger) };
     let copied = bridge_with(session, up, how, counts, |_| {
         client_first.store(!session.close_sent(), Ordering::SeqCst);
@@ -77,6 +91,17 @@ where
         })
         .await;
     };
+    let stuck = async {
+        stalled.notified().await;
+        let _ = timeout(times.close, async {
+            let _ = session.send_close(code::ERROR, STALLS).await;
+            // The client was not read while the target took nothing. A
+            // socket that closes with unread bytes is reset, and the client
+            // could lose the Close.
+            while session.read_frame().await.is_ok_and(|frame| frame.opcode != OPCODE_CLOSE) {}
+        })
+        .await;
+    };
     tokio::select! {
         copied = copied => match copied {
             _ if stopping.load(Ordering::SeqCst) => Ended { why: "stopped", failure: None },
@@ -86,7 +111,14 @@ where
             Err(_) if client_first.load(Ordering::SeqCst) => Ended { why: "client_closed", failure: None },
             Err(failure) => Ended { why: word(&failure), failure: Some(failure) },
         },
-        lost = pinged => Ended { why: "client_lost", failure: Some(Failure::from(lost)) },
+        lost = pinged => {
+            let failure = Failure::from(lost);
+            Ended { why: word(&failure), failure: Some(failure) }
+        }
+        () = stuck => {
+            let failure = Failure::new(Stage::Connect, Class::Timeout, stall::words(times.stall));
+            Ended { why: STALLED, failure: Some(failure) }
+        }
         () = told => Ended { why: "stopped", failure: None },
     }
 }
@@ -98,6 +130,7 @@ fn word(failure: &Failure) -> &'static str {
         (Stage::WebSocket, Class::Protocol) => "client_broke_the_protocol",
         (Stage::WebSocket, Class::Policy) => "message_too_large",
         (Stage::WebSocket, _) => "client_lost",
+        (_, Class::Timeout) => STALLED,
         _ => "target_lost",
     }
 }

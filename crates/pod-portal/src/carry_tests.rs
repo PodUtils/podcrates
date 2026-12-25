@@ -17,8 +17,10 @@ const DEAD: Duration = Duration::from_secs(60);
 
 fn times() -> Times {
     let secs = Duration::from_secs;
-    Times { ping: secs(20), linger: secs(5), drain: Duration::ZERO, close: secs(2) }
+    Times { ping: secs(20), stall: DEAD * 2, linger: secs(5), drain: Duration::ZERO, close: secs(2) }
 }
+
+impl Up for DuplexStream {}
 
 /// A connection over streams of `room` bytes: the raw stream of the client,
 /// the far side of the target, and the task.
@@ -72,15 +74,15 @@ async fn a_client_that_answers_the_pings_lives() {
     assert_eq!(task.await.unwrap().why, "client_closed");
 }
 
-/// A target that takes no bytes for a long time stops the reads of the
-/// client: the client is not taken for a dead one, and no byte is lost.
+/// A target that takes no bytes for a time under its bound stops the reads
+/// of the client: the client is not taken for a dead one, and no byte is lost.
 #[tokio::test(start_paused = true)]
 async fn a_target_that_waits_does_not_make_its_client_dead() {
     let (near, far) = tokio::io::duplex(ROOM);
     let (up, mut target) = tokio::io::duplex(16);
     let task = tokio::spawn(async move {
         let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
-        carry(&session, up, &NoTally, times(), pending()).await
+        carry(&session, up, &NoTally, Times { stall: DEAD * 20, ..times() }, pending()).await
     });
     let client = client(far);
     let sent: Vec<u8> = (0..1000usize).map(|n| (n % 251) as u8).collect();
@@ -93,6 +95,74 @@ async fn a_target_that_waits_does_not_make_its_client_dead() {
     assert_eq!(got, sent);
     drop(target);
     assert_eq!(task.await.unwrap().why, "client_closed");
+}
+
+/// The far side of a target with room for 16 bytes, its client, which sent
+/// `sent`, and the task.
+async fn narrow(sent: &[u8]) -> (DuplexStream, RelaySession<DuplexStream>, JoinHandle<Ended>) {
+    let (near, far) = tokio::io::duplex(ROOM);
+    let (up, target) = tokio::io::duplex(16);
+    let task = tokio::spawn(async move {
+        let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
+        carry(&session, up, &NoTally, times(), pending()).await
+    });
+    let client = client(far);
+    client.send_binary(sent).await.unwrap();
+    (target, client, task)
+}
+
+/// A target that takes no byte for its bound ends the connection, and its
+/// client gets a Close that says so.
+#[tokio::test(start_paused = true)]
+async fn a_target_that_takes_no_bytes_is_left_after_its_time() {
+    let start = Instant::now();
+    let (_target, client, task) = narrow(&[7; 1000]).await;
+    // Bytes that the server did not read when the target stalled.
+    client.send_binary(&[8; 1000]).await.unwrap();
+    // The read answers no ping late: each one is answered at its arrival.
+    let close = client.read_frame().await.unwrap();
+    assert_eq!((close.opcode, &close.payload[..2]), (OPCODE_CLOSE, &1011u16.to_be_bytes()[..]));
+    let ended = task.await.unwrap();
+    assert_eq!(ended.why, "target_stalled");
+    assert_eq!(ended.failure.unwrap().class, Class::Timeout);
+    let took = start.elapsed();
+    assert!(took >= DEAD * 2 && took < DEAD * 2 + Duration::from_secs(1), "{took:?}");
+}
+
+/// A target that takes some bytes before each end of its bound is slow, and
+/// not stalled.
+#[tokio::test(start_paused = true)]
+async fn a_slow_target_is_not_a_stalled_one() {
+    let sent: Vec<u8> = (0..160u8).collect();
+    let (mut target, client, task) = narrow(&sent).await;
+    client.send_close(1000, "").await.unwrap();
+    let mut got = Vec::new();
+    let mut part = [0u8; 16];
+    while got.len() < sent.len() {
+        sleep(DEAD * 2 - Duration::from_secs(1)).await;
+        let n = target.read(&mut part).await.unwrap();
+        got.extend_from_slice(&part[..n]);
+    }
+    assert_eq!(got, sent);
+    drop(target);
+    assert_eq!(task.await.unwrap().why, "client_closed");
+}
+
+/// A client that takes no bytes and sends none is dead: the slot is free
+/// after the bound of one write and the linger.
+#[tokio::test(start_paused = true)]
+async fn a_client_that_takes_no_bytes_is_dead() {
+    let start = Instant::now();
+    let (near, _far) = tokio::io::duplex(1024);
+    let (up, mut target) = tokio::io::duplex(ROOM);
+    target.write_all(&vec![7; 100 << 10]).await.unwrap();
+    let task = tokio::spawn(async move {
+        let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
+        carry(&session, up, &NoTally, times(), pending()).await
+    });
+    assert_eq!(task.await.unwrap().why, "client_dead");
+    let took = start.elapsed();
+    assert!(took >= DEAD && took <= DEAD + times().linger * 2, "{took:?}");
 }
 
 /// The end of the target closes the client with 1000 after the last byte.
