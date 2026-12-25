@@ -16,9 +16,9 @@ use std::time::Duration;
 
 use pod_relay::reverse::SessionId;
 use pod_relay::reverse::fair::{Fair, Refused, Turn};
-use pod_ws::SessionError;
-use pod_ws::frame::{self, Frame};
-use pod_ws::session::RelaySession;
+use pod_ws::frame;
+use pod_ws::session::{Message, RelaySession};
+use pod_ws::{Body, SessionError};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::JoinHandle;
@@ -56,7 +56,7 @@ enum Item {
 /// it is written, or the text that ends the session after its bytes.
 enum Piece {
     /// The frame, and its room in the queues of all operators, to an operator.
-    Binary(Vec<u8>, Option<Room>),
+    Binary(Body, Option<Room>),
     Text(String, Waits),
 }
 
@@ -228,7 +228,7 @@ impl Outbox {
                     }
                     Next::Turn(Some(turn)) => {
                         let sent = match turn.piece {
-                            Piece::Binary(frame, _room) => session.send_binary(&frame).await,
+                            Piece::Binary(frame, _room) => session.send_body(frame).await,
                             Piece::Text(text, _waits) => session.send_text(&text).await,
                         };
                         drop(turn.slot);
@@ -286,7 +286,8 @@ impl Outbox {
 
     /// A binary frame of session `id` for a receiver that its senders wait
     /// for: the node, whose one socket carries each session, a turn each.
-    pub async fn binary_waiting(&self, id: SessionId, frame: Vec<u8>) -> Result<(), Gone> {
+    pub async fn binary_waiting(&self, id: SessionId, frame: impl Into<Body>) -> Result<(), Gone> {
+        let frame = frame.into();
         let cost = cost(frame.len());
         self.lines.push(Some(id), Piece::Binary(frame, None), cost).await.map_err(|_| Gone)
     }
@@ -296,7 +297,8 @@ impl Outbox {
     /// contract's `1011 relay backpressure`. A socket that ends, after its
     /// Close was asked for, takes it as each frame after a Close: it is never
     /// written.
-    pub fn binary_or_full(&self, frame: Vec<u8>) -> Result<(), Full> {
+    pub fn binary_or_full(&self, frame: impl Into<Body>) -> Result<(), Full> {
+        let frame = frame.into();
         let cost = cost(frame.len());
         let room = match &self.queues {
             Some(_) if self.lines.is_shut() => return Ok(()),
@@ -355,14 +357,14 @@ fn cost(len: usize) -> usize {
 /// The socket's messages, read by a task of its own: a read that a `select!`
 /// dropped could stop in the middle of the Pong that it writes. The last is
 /// the Close, or the error that ended the socket.
-pub fn frames_of<S>(session: Arc<RelaySession<S>>) -> (mpsc::Receiver<Result<Frame, SessionError>>, JoinHandle<()>)
+pub fn frames_of<S>(session: Arc<RelaySession<S>>) -> (mpsc::Receiver<Result<Message, SessionError>>, JoinHandle<()>)
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
     let (tx, rx) = mpsc::channel(16);
     let task = tokio::spawn(async move {
         loop {
-            let read = session.read_frame().await;
+            let read = session.read_message().await;
             let last = !matches!(&read, Ok(f) if f.opcode != frame::OPCODE_CLOSE);
             if tx.send(read).await.is_err() || last {
                 return;

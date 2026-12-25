@@ -28,6 +28,7 @@ use std::time::{Duration, Instant};
 
 use pod_relay::reverse::control;
 use pod_relay::reverse::framing::SessionId;
+use pod_ws::Body;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
@@ -77,7 +78,7 @@ impl Default for Spacing {
 struct Spare {
     opened: Instant,
     ready: bool,
-    held: Vec<Vec<u8>>,
+    held: Vec<Body>,
     bytes: usize,
 }
 
@@ -315,7 +316,7 @@ pub(super) fn answered(state: &mut State, id: &SessionId, kind: &str) {
 /// The node's bytes on spare `id` before a leg took it, held for that leg,
 /// [`HELD`] at most, past which the spare closes; before its `ready`, the
 /// fault of each session (`1003 data before ready`).
-pub(super) fn data(state: &mut State, node: &Outbox, id: &SessionId, payload: &[u8]) -> Result<(), Fault> {
+pub(super) fn data(state: &mut State, node: &Outbox, id: &SessionId, payload: Body) -> Result<(), Fault> {
     let Some(spare) = state.sockets.spares.each.get_mut(id) else { return Ok(()) };
     if !spare.ready {
         return Err((1003, "data before ready"));
@@ -328,7 +329,7 @@ pub(super) fn data(state: &mut State, node: &Outbox, id: &SessionId, payload: &[
         return Ok(());
     }
     spare.bytes += payload.len();
-    spare.held.push(payload.to_vec());
+    spare.held.push(payload);
     Ok(())
 }
 

@@ -26,9 +26,10 @@ use pod_proxy::http::request::Request;
 use crate::ssh::request::refusal;
 use pod_relay::reverse::control;
 use pod_relay::reverse::framing::legs::decode_node_frame;
-use pod_relay::reverse::framing::{CONTROL_FRAME_MAX, CodecError, SessionId};
+use pod_relay::reverse::framing::{CONTROL_FRAME_MAX, CodecError, SESSION_ID_LEN, SessionId};
 use pod_relay_core::contract::ssh::reverse::{NODE_AGE_HEADER, REPLACE, REPLACED};
 use pod_relay_core::ssh::said::Of;
+use pod_ws::Body;
 use pod_ws::frame;
 use pod_ws::server;
 use pod_ws::session::RelaySession;
@@ -212,8 +213,8 @@ async fn socket<S>(
                         // A newer socket has the name: this one's frames are
                         // for nobody.
                         _ if !pair.lock().sockets.holds(serial) => Ok(()),
-                        frame::OPCODE_TEXT => control_frame(&pair, &f.payload, &ssh, &of),
-                        frame::OPCODE_BINARY => data(&pair, &outbox, &f.payload, &ssh, &of),
+                        frame::OPCODE_TEXT => control_frame(&pair, &f.body, &ssh, &of),
+                        frame::OPCODE_BINARY => data(&pair, &outbox, f.body, &ssh, &of),
                         _ => Ok(()),
                     };
                     if let Err((code, why)) = fault {
@@ -411,12 +412,13 @@ fn register(pair: &Pair, message: &Value) -> Result<(), Fault> {
 }
 
 /// A binary frame of the node: the session's id, then its payload, for the
-/// session's operator.
-fn data(pair: &Pair, node: &Outbox, wire: &[u8], ssh: &Ssh, of: &Of) -> Result<(), Fault> {
-    let (id, payload) = decode_node_frame(wire).map_err(|e| match e {
+/// session's operator, in the buffer in which it came.
+fn data(pair: &Pair, node: &Outbox, mut payload: Body, ssh: &Ssh, of: &Of) -> Result<(), Fault> {
+    let (id, _) = decode_node_frame(&payload).map_err(|e| match e {
         CodecError::FrameTooShort { .. } | CodecError::FrameTooLong { .. } => (1009, "bad multiplex frame"),
         _ => (1003, "bad multiplex id"),
     })?;
+    payload.skip(SESSION_ID_LEN);
     let mut state = pair.lock();
     // A spare's bytes before a leg took it, which that leg reads.
     if state.sockets.spares.holds(&id) {
@@ -449,7 +451,7 @@ fn data(pair: &Pair, node: &Outbox, wire: &[u8], ssh: &Ssh, of: &Of) -> Result<(
         node.text_after(id, close(&id, Some("session byte cap")));
         return Ok(());
     }
-    if session.operator.binary_or_full(payload.to_vec()).is_err() {
+    if session.operator.binary_or_full(payload).is_err() {
         // The operator reads too slowly: its session ends, the frame is
         // dropped, and the node's socket, which carries each other session,
         // goes on.

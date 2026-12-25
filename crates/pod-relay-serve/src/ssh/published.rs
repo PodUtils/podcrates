@@ -18,13 +18,13 @@ use pod_relay::reverse::control::{self, NodeOutbound};
 use pod_relay_core::ssh::published::{Published, Routed};
 use pod_relay_core::ssh::said::Of;
 use pod_relay_core::ssh::sni::{self, Read};
-use pod_ws::SessionError;
 use pod_ws::client::WRITE_TIMEOUT;
 use pod_ws::close::close_code_and_reason;
-use pod_ws::frame::{self, Frame};
+use pod_ws::frame;
 use pod_ws::server;
-use pod_ws::session::RelaySession;
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use pod_ws::session::{Message, RelaySession};
+use pod_ws::{Reads, SessionError};
+use tokio::io::AsyncWriteExt as _;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc::Receiver;
 use tokio::time::Instant;
@@ -128,10 +128,10 @@ pub async fn carry(mut visitor: TcpStream, routed: Routed, ssh: Arc<Ssh>) {
 /// The node's answer to the session's `open`: `Ok` at its `ready`, which
 /// the leg sends before any byte of the session; else the words of the
 /// node's refusal, or of the leg's end.
-async fn answered(frames: &mut Receiver<Result<Frame, SessionError>>) -> Result<(), String> {
+async fn answered(frames: &mut Receiver<Result<Message, SessionError>>) -> Result<(), String> {
     loop {
         match frames.recv().await {
-            Some(Ok(f)) if f.opcode == frame::OPCODE_TEXT => match control::parse_operator_control(&f.payload) {
+            Some(Ok(f)) if f.opcode == frame::OPCODE_TEXT => match control::parse_operator_control(&f.body) {
                 Ok(NodeOutbound::Ready { .. }) => return Ok(()),
                 Ok(NodeOutbound::Reject { reason, .. }) => {
                     return Err(format!("the node refused it: {}", one_line(&reason)));
@@ -140,7 +140,7 @@ async fn answered(frames: &mut Receiver<Result<Frame, SessionError>>) -> Result<
                 // Not a frame of the contract's: the Close that follows says why.
                 Err(_) => {}
             },
-            Some(Ok(f)) if f.opcode == frame::OPCODE_CLOSE => return Err(closed(&f.payload)),
+            Some(Ok(f)) if f.opcode == frame::OPCODE_CLOSE => return Err(closed(&f.body)),
             Some(Ok(_)) => {}
             _ => return Err("its leg ended".into()),
         }
@@ -162,38 +162,39 @@ fn closed(payload: &[u8]) -> String {
 async fn pump(
     visitor: &mut TcpStream,
     leg: &RelaySession<tokio::io::DuplexStream>,
-    frames: &mut Receiver<Result<Frame, SessionError>>,
+    frames: &mut Receiver<Result<Message, SessionError>>,
     half_closed: Duration,
 ) -> (u64, u64, String) {
     let (mut from, mut to) = visitor.split();
-    let mut buf = vec![0u8; CHUNK];
+    let mut reads = Reads::new(leg.pool().clone(), CHUNK);
     let (mut up, mut down) = (0u64, 0u64);
     // Since when the node was silent, once the visitor's input ended.
     let mut quiet: Option<Instant> = None;
     let why = loop {
         let silence = quiet.map(|since| since + half_closed);
         tokio::select! {
-            read = from.read(&mut buf), if quiet.is_none() => match read {
-                Ok(n) if n > 0 => {
-                    if leg.send_binary(&buf[..n]).await.is_err() {
+            read = reads.next(&mut from), if quiet.is_none() => match read {
+                Ok(bytes) if !bytes.is_empty() => {
+                    let n = bytes.len() as u64;
+                    if leg.send_body(bytes).await.is_err() {
                         break "its leg ended".to_string();
                     }
-                    up += n as u64;
+                    up += n;
                 }
                 // The visitor's input ended: the node may still answer.
                 _ => quiet = Some(Instant::now()),
             },
             got = frames.recv() => match got {
                 Some(Ok(f)) if f.opcode == frame::OPCODE_BINARY => {
-                    if to.write_all(&f.payload).await.is_err() {
+                    if to.write_all(&f.body).await.is_err() {
                         break "the visitor went away".to_string();
                     }
-                    down += f.payload.len() as u64;
+                    down += f.body.len() as u64;
                     if quiet.is_some() {
                         quiet = Some(Instant::now());
                     }
                 }
-                Some(Ok(f)) if f.opcode == frame::OPCODE_CLOSE => break closed(&f.payload),
+                Some(Ok(f)) if f.opcode == frame::OPCODE_CLOSE => break closed(&f.body),
                 // A `reject` or a `close` of the node: its Close follows.
                 Some(Ok(_)) => {}
                 _ => break "its leg ended".to_string(),

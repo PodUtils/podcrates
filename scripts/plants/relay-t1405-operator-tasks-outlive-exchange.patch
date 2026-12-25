@@ -1,16 +1,15 @@
 diff --git a/crates/pod-relay/src/reverse/operator.rs b/crates/pod-relay/src/reverse/operator.rs
-index f77fea704..50fb9d290 100644
 --- a/crates/pod-relay/src/reverse/operator.rs
 +++ b/crates/pod-relay/src/reverse/operator.rs
-@@ -12,7 +12,6 @@ use pod_ws::session::{RelaySession, close_code_and_reason};
+@@ -13,7 +13,6 @@
  use pod_ws::{SessionError, Trust};
  
  use crate::context::Context;
 -use pod_core::abort::AbortOnDrop;
- use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
+ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
  use tokio::sync::mpsc;
  use tokio::task::JoinHandle;
-@@ -178,9 +177,10 @@ where
+@@ -185,9 +184,10 @@
      // A drop of this future (its task aborted) stops both tasks too: else the
      // frames' task keeps the socket and answers the role's pings, and the
      // input's task keeps the local stream, so the leg is dead but open.

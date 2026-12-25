@@ -1,13 +1,12 @@
 diff --git a/crates/pod-session/src/pump/up.rs b/crates/pod-session/src/pump/up.rs
-index 9de2fb4..3c78b23 100644
 --- a/crates/pod-session/src/pump/up.rs
 +++ b/crates/pod-session/src/pump/up.rs
-@@ -79,7 +79,7 @@ where
-         waits.up(UpWait::Done);
-         return None;
+@@ -90,7 +90,7 @@
      }
--    let mut buf = vec![0u8; watch.chunk()];
-+    let mut buf = vec![0u8; 32 * 1024];
+     // One buffer for a record, from the read to the link: its head goes into
+     // the room in front of the bytes, and the writer gives it back.
+-    let mut reads = Reads::new(Arc::new(Pool::default()), watch.chunk());
++    let mut reads = Reads::new(Arc::new(Pool::default()), 32 * 1024);
      loop {
          let space = loop {
              // Asked for before the check, so that an `ACK` between the two is
