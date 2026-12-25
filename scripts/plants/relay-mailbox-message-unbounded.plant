@@ -1,0 +1,6 @@
+# The session of /v1/mailbox takes a message of 16 MiB, the default of
+# pod-ws, from a client with no token. The test of the size must fail.
+ENTRY=T-4552
+GROUP=relay
+EXPECT='test a_message_past_the_mailbox_s_size_ends_its_connection \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_mailbox -- a_message_past_the_mailbox_s_size_ends_its_connection --exact'
