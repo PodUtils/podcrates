@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-core/src/ssh/nets/index.rs b/crates/pod-relay-core/src/ssh/nets/index.rs
+index e72b6bfb..1105a685 100644
+--- a/crates/pod-relay-core/src/ssh/nets/index.rs
++++ b/crates/pod-relay-core/src/ssh/nets/index.rs
+@@ -82,7 +82,7 @@ impl Index {
+         }
+         // A serial out of reach would lock the owner out: with this bound, the
+         // next one is free once the clock passed it.
+-        if self.serial > self.issued {
++        if self.serial > EXACT_MOST {
+             return Err(form("the serial is higher than the time of the issue in seconds"));
+         }
+         let mut numbers = vec![self.serial, self.issued];

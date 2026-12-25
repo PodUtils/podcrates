@@ -205,8 +205,31 @@ hears `open`, and its `ready` comes before any byte. A CA's validation of
 a published name (`acme-tls/1`) goes to the node too. Each other
 connection goes on as before: another name, an address, a hello cut
 short, and the cleartext road. A pair that ended, or no node, closes the
-connection, and a line says why. The flag `--publish` waits for a file of
-the pairs (T-3370): a pair of `podrelay` lives in memory alone.
+connection, and a line says why. The flag `--publish` is not there
+(T-3370); `--state` has the file of the pairs that it needs.
+
+## The state and the nets
+
+`podrelay serve --state DIR` keeps the pairs of the reverse road in a
+directory of mode 0700 (`ssh::state::State`), so that a restart ends no pair:
+a node joins again with its old one. Each file has the mode 0600, and each
+write is whole and durable (`pod_core::files::replace`). A lock keeps a second
+`podrelay` off the directory. A `pairs.json` that is damaged and each file
+that the host does not let `podrelay` read (its mode, its user) stop the start
+(78), with the repair. A damaged file of one net is set aside as `FILE.bad` with a warning:
+each other net goes on, and that net takes no index from before the file was
+written. With no `--state` the pairs are in memory.
+
+`--nets WHOM` serves the nets of owners that the relay does not know before
+(`docs/relay-nets.md`, `ssh::nets`): the signed list of each owner, read by its
+members, whose nodes pair in the net and reach each other by legs that the
+relay draws by key. WHOM is `anyone`, or `keys:FILE` with the keys of the
+owners, read again for each list and each hour. A proof of a member names this
+relay by a name of `--name`, so give each one (`Ssh::names`); the mint for keys
+checks the same names. It is off by default, as it lets strangers use the relay. It needs
+`--state`, turns the default cover off and is refused with `--cover`.
+`--nets-lists N` (256) bounds the lists. `/relays.json` has the offer in
+`nets`, and `/health` counts the lists, the floors and the pairs.
 
 ## The signed list
 
@@ -521,6 +544,9 @@ object.
   and keeps its sockets: the dropped leg, a spare past a relay whose way to
   the node is dead, two streams of one operator, and the backoff of legs
   that end soon.
+* `tests/nets.rs`, `tests/nets_state.rs` and `tests/nets_client.rs`: the nets
+  of a public relay request by request, their state across a restart, and
+  `pod-relay`'s client over TLS.
 * `tests/relay_limits.rs`: `docs/relay-limits.md` against the constants.
 * `tests/ssh_mailbox.rs` (podssh's `pair_code.rs` at the role's mailbox):
   two ends of a code agree, a wrong code, a second use, a third end, an

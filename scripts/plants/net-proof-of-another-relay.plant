@@ -1,0 +1,7 @@
+# The relay takes a proof when the Host is the name of the TLS, whatever the
+# relay's own names are: a hostile relay in the middle reads the list of a
+# member and mints with its key. The test of the two relays must fail.
+ENTRY=T-4529
+GROUP=relay
+EXPECT='test a_relay_in_the_middle_reads_no_list_and_mints_no_token \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test nets -- a_relay_in_the_middle_reads_no_list_and_mints_no_token --exact'

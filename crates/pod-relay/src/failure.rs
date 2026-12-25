@@ -78,6 +78,7 @@ mod pair {
     use pod_core::{Class, Failure, Stage};
 
     use crate::pair::PairError;
+    use crate::pair::nets::NetError;
 
     /// The stage and the class of a pairing call that failed.
     pub fn class(e: &PairError) -> (Stage, Class) {
@@ -91,6 +92,19 @@ mod pair {
             PairError::BadLabel(_) => (Stage::Relay, Class::Usage),
             PairError::Store(_) | PairError::File { .. } => (Stage::Host, Class::Config),
             PairError::Failed { .. } => (Stage::Relay, Class::Unavailable),
+        }
+    }
+
+    impl From<NetError> for Failure {
+        fn from(e: NetError) -> Failure {
+            let (stage, class) = match &e {
+                NetError::Connect(c) => c.stage_and_class(),
+                NetError::NotServed => (Stage::Relay, Class::Unsupported),
+                NetError::Refused(refused) if refused.retry => (Stage::Relay, Class::TempFail),
+                NetError::Refused(_) => (Stage::Relay, Class::Refused),
+                NetError::BadAnswer(_) => (Stage::Relay, Class::Protocol),
+            };
+            Failure::caused(stage, class, e.to_string(), e)
         }
     }
 

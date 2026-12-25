@@ -79,11 +79,11 @@ fn ready(pair: &Pair, id: &SessionId) {
 /// The role says that it keeps them in its `hello`, as an offer: `true`.
 #[test]
 fn the_roles_hello_offers_spares_beside_its_other_offers() {
-    match control::parse_inbound(super::super::hello(true).as_bytes()).unwrap() {
+    match control::parse_inbound(super::super::hello(true, true).as_bytes()).unwrap() {
         NodeInbound::Hello(hello) => assert!(pod_relay::reverse::spares::offered(&hello), "{hello:?}"),
         other => panic!("{other:?}"),
     }
-    match control::parse_inbound(super::super::hello(false).as_bytes()).unwrap() {
+    match control::parse_inbound(super::super::hello(false, true).as_bytes()).unwrap() {
         NodeInbound::Hello(hello) => assert!(!pod_relay::reverse::spares::offered(&hello), "a carrier's offers none"),
         other => panic!("{other:?}"),
     }
@@ -140,7 +140,7 @@ async fn the_spares_stay_inside_the_nodes_sessions_and_give_a_leg_their_place() 
     let (pairs, pair, _name, node_end) = joined();
     let (operator, _operator_end) = socket(&pairs);
     for n in 0..MAX_SESSIONS - 2 {
-        let session = Session { operator: operator.clone(), ready: true, answer: None, bytes: 0 };
+        let session = Session { operator: operator.clone(), ready: true, answer: None, bytes: 0, by: None };
         pair.lock().sockets.sessions.insert(numbered(1000 + n), session);
     }
     assert_eq!(asked(&pair, &ask(4)), Ok(4));

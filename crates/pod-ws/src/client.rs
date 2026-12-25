@@ -286,8 +286,23 @@ pub async fn https_post_json(
     trust: &Trust,
     timeout: Duration,
 ) -> Result<http::Response, ConnectError> {
+    https_post_json_up_to(way, host, port, path, body, 64 * 1024, trust, timeout).await
+}
+
+/// [`https_post_json`] whose answer has a body of `max_body` bytes at most.
+#[allow(clippy::too_many_arguments)]
+pub async fn https_post_json_up_to(
+    way: &Way,
+    host: &str,
+    port: u16,
+    path: &str,
+    body: &[u8],
+    max_body: usize,
+    trust: &Trust,
+    timeout: Duration,
+) -> Result<http::Response, ConnectError> {
     let headers = [("Content-Type", "application/json"), ("Accept", "application/json")];
-    https_request(way, "POST", host, port, path, &headers, body, 64 * 1024, trust, timeout).await
+    https_request(way, "POST", host, port, path, &headers, body, max_body, trust, timeout).await
 }
 
 /// A request over HTTPS with a relay token in its `X-Relay-Token` header, as

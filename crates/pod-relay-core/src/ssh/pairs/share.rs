@@ -58,6 +58,8 @@ pub(super) fn check<S: Sockets>(
 ) -> Result<(), NotMade> {
     let share = reserve(room, asker.keys);
     let mut held: BTreeMap<&str, usize> = BTreeMap::new();
+    // The pairs of the nets have places of their own.
+    let used_places = map.values().filter(|p| p.net.is_none()).count();
     for maker in map.values().filter_map(|p| p.maker.as_deref()) {
         *held.entry(maker).or_default() += 1;
     }
@@ -71,6 +73,6 @@ pub(super) fn check<S: Sockets>(
     let others = asker.keys.saturating_sub(1);
     let used: usize = held.iter().filter(|(key, _)| **key != asker.key.as_str()).map(|(_, n)| (*n).min(share)).sum();
     let owed = (others * share).saturating_sub(used);
-    let free = room.saturating_sub(map.len());
+    let free = room.saturating_sub(used_places);
     if free > owed { Ok(()) } else { Err(NotMade::Share { holds, share }) }
 }

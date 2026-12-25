@@ -39,7 +39,7 @@ pub fn absent(flags: &Flags) -> &'static str {
     if flags.no_cover {
         "no cover (--no-cover): GET / gives the page of the roads"
     } else {
-        "no cover: it needs the ssh road alone, with no --sshd; GET / gives the page of the roads"
+        "no cover: it needs the ssh road alone, with no --sshd and no --nets; GET / gives the page of the roads"
     }
 }
 

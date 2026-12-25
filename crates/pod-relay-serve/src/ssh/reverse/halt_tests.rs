@@ -78,7 +78,7 @@ async fn a_halt_is_idempotent_and_its_ids_stay_in_flight() {
     let ((node, node_end), (operator, operator_end)) = (socket(&pairs), socket(&pairs));
     pair.lock().sockets.node = Some(NodeLink { serial: 1, outbox: Some(node), since: std::time::Instant::now() });
     let id = SessionId::parse(b"0123456789abcdef0123456789abcdef").unwrap();
-    pair.lock().sockets.sessions.insert(id, Session { operator, ready: true, answer: None, bytes: 0 });
+    pair.lock().sockets.sessions.insert(id, Session { operator, ready: true, answer: None, bytes: 0, by: None });
 
     let first = pairs.halt(&made.name, Some("a new disk".into()), 5_000).expect("a halt");
     assert_eq!((first.sessions, first.already, first.halt.since_ms), (1, false, 5_000));

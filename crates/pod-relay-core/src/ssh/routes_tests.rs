@@ -22,6 +22,7 @@ fn every_public_route_is_in_the_allow_list() {
         (Method::Get, Id::Layer, Reach::Token, "/v1/layer/host/22"),
         (Method::Any, Id::Mailbox, Reach::Token, "/v1/mailbox"),
         (Method::Any, Id::Leg, Reach::Token, "/v1/leg/p-1/0"),
+        (Method::Any, Id::Net, Reach::Token, "/v1/net/owner/get"),
         (Method::Any, Id::Reverse, Reach::Token, "/v1/pair"),
         (Method::Any, Id::Derp, Reach::Token, "/derp"),
         (Method::Any, Id::Meet, Reach::Token, "/ping"),
@@ -103,6 +104,7 @@ fn each_road_knows_its_paths() {
     assert!(http_road_serves("/v1/http/s/k?x=1") && !http_road_serves("/v1/httpx"));
     assert!(probe_serves("/v1/probe/anything") && !probe_serves("/v1/probe/"));
     assert!(mailbox_serves("/v1/mailbox") && !mailbox_serves("/v1/mailbox/x"));
+    assert!(net_serves("/v1/net/a/put") && !net_serves("/v1/nets"));
     assert!(leg_serves("/v1/leg/p/0") && layer_serves("/v1/layer/h/22"));
     assert!(derp_probe("/derp/probe") && !derp_probe("/derp"));
 }

@@ -1,0 +1,7 @@
+# An index has any serial: a relay that lies about one makes the owner sign
+# itself out of its net. The vector of a serial higher than its issue must
+# fail.
+ENTRY=T-4529
+GROUP=relay
+EXPECT='test each_put_gives_its_code \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --test net_index -- each_put_gives_its_code --exact'

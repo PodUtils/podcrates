@@ -1,0 +1,7 @@
+# A new list ends no open leg of a member that it lacks: the machine that
+# was thrown out keeps its session. The test of a list that comes in the
+# middle of a session must fail.
+ENTRY=T-4529
+GROUP=relay
+EXPECT='test a_removed_member_loses_its_open_leg_and_the_others_keep_theirs \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test nets -- a_removed_member_loses_its_open_leg_and_the_others_keep_theirs --exact'

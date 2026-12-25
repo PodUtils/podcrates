@@ -136,6 +136,9 @@ impl Daemon {
                 per_address: limits.per_address,
                 total: limits.connections,
             });
+            if let Some(words) = ssh.unnamed() {
+                events.event(Event::warn(ssh::EVENT, words.to_string()));
+            }
         }
         Arc::new(Daemon { roads, budget, acceptor, events })
     }

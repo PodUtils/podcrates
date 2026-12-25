@@ -1,5 +1,6 @@
 use super::*;
 use pod_identity::Identity;
+use serde_json::Value;
 
 /// A list of the text of a file, or one that cannot be read.
 struct Text(Option<String>);
@@ -25,7 +26,7 @@ fn relay(secret: u8) -> Relay {
 impl Relay {
     fn prove(&self, whom: &Whom<'_>, sni: Option<&str>, path: &str, body: &[u8], now: u64) -> Proof {
         let prover = Prover { once: &self.0, answered: &self.1 };
-        let asked = Asked { host: "relay-a.test:8443", sni, path, body };
+        let asked = Asked { host: "relay-a.test:8443", sni, names: Names::Unknown, path, body };
         // Each challenge is drawn anew, as the road draws its nonce.
         let drawn = self.2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         prover.prove(whom, &asked, now, [drawn; 16])

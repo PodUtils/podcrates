@@ -15,7 +15,7 @@ use pod_identity::allow::Allowlist;
 use pod_proxy::http::request::Request;
 
 use crate::ssh::request::refusal;
-use pod_relay_core::ssh::keys::{Asked, Listed, Proof, Prover, Whom, ask_body};
+use pod_relay_core::ssh::keys::{Asked, Listed, Names, Proof, Prover, Whom, ask_body};
 
 pub use list::List;
 pub use net::NetFile;
@@ -52,7 +52,8 @@ pub fn proven(ssh: &Ssh, head: &Request, sni: Option<&str>, path: &str, body: &[
     if OsEntropy.fill(&mut nonce).is_err() {
         return Err(refusal(503, &format!("{path}: this host gives no random bytes"), &[]));
     }
-    let asked = Asked { host: head.header("host").unwrap_or_default(), sni, path, body };
+    let names = if ssh.names.is_empty() { Names::Unknown } else { Names::Own(&ssh.names) };
+    let asked = Asked { host: head.header("host").unwrap_or_default(), sni, names, path, body };
     let prover = Prover { once: &ssh.once, answered: &ssh.answered };
     match prover.prove(&whom, &asked, now_ms(), nonce) {
         Proof::Key(key, member) => {
@@ -63,10 +64,29 @@ pub fn proven(ssh: &Ssh, head: &Request, sni: Option<&str>, path: &str, body: &[
         }
         Proof::Ask(challenge, ends) => Err(ask(&challenge, ends)),
         Proof::Refused(why) => {
-            ssh.event(&format!("{path}: refused, {why}"));
+            let cause = misnamed(ssh, asked.host, sni).unwrap_or_else(|| why.clone());
+            ssh.event(&format!("{path}: refused, {cause}"));
             Err(refusal(403, &format!("{path}: {why}"), &[]))
         }
     }
+}
+
+/// For the owner's line alone: the name by which a client dialed that is none
+/// of this relay's, and the repair. The client hears neither the names nor
+/// the flag.
+pub(super) fn misnamed(ssh: &Ssh, host: &str, sni: Option<&str>) -> Option<String> {
+    if ssh.names.is_empty() || Names::Own(&ssh.names).take(host, sni) {
+        return None;
+    }
+    // A client writes both: one line, and no longer than a DNS name.
+    let shown = |name: &str| pod_core::text::one_line(name).chars().take(255).collect::<String>();
+    let tls = sni.map(|sni| format!(" (TLS: {})", shown(sni))).unwrap_or_default();
+    let names = ssh.names.join(", ");
+    Some(format!(
+        "the client dialed {}{tls}, which is none of the names of this relay: {names}; it must dial one of them, or \
+         the relay needs one more --name",
+        shown(host)
+    ))
 }
 
 /// The `401` that asks for a key: the challenge and its end, in JSON.

@@ -59,6 +59,9 @@ pub fn relays(ssh: &Ssh, head: &Request) -> Value {
     });
     doc["split"] = Value::Bool(true);
     doc["transports"] = serde_json::json!(["ws", "split"]);
+    if let Some(held) = &ssh.nets {
+        doc["nets"] = held.offer();
+    }
     if let Some(signer) = &ssh.signed {
         doc["signed"] = signer.current(i64::try_from(super::now_ms() / 1000).unwrap_or(0));
     }

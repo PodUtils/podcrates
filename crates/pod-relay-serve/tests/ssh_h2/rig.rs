@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use pod_core::Event;
+use pod_relay_core::ssh::nets::OwnerId;
 use pod_relay_core::ssh::said;
 use pod_relay_core::token::{self, Scope};
 use pod_relay_serve::ssh::{self, Ssh};
@@ -47,6 +48,11 @@ impl Tls {
         let sink = Arc::new(move |event: Event| said.lock().unwrap().push(event.text));
         let mut road = Ssh::new(vec![crate::common::secret()], sink.clone()).expect("random bytes");
         road.policy.private = true;
+        // The nets of a relay in memory, for the refusal of a body too large.
+        let keep: ssh::nets::Keep = Arc::new(|_: &OwnerId, _: Option<&[u8]>| Ok(()));
+        let limits = ssh::nets::Limits::default();
+        let held = ssh::nets::Nets::open(Vec::new(), keep, None, limits, Arc::new(|| 0), ssh::now_ms());
+        road.nets = Some(Arc::new(held));
         let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
         let cert = rcgen::CertificateParams::new(vec![NAME.to_string()]).unwrap().self_signed(&key).unwrap();
         let (cert, key) = (cert.pem(), key.serialize_pem());

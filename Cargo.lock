@@ -5342,6 +5342,7 @@ name = "pod-relay-core"
 version = "0.97.0"
 dependencies = [
  "base64 0.23.1",
+ "ed25519-dalek",
  "hmac 0.13.0",
  "pod-identity",
  "serde",
