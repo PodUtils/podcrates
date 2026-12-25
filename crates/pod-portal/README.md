@@ -26,8 +26,9 @@ podportal check-owner /run/portal/vm.json
    before them: `not_websocket` for a head that is too large or malformed,
    which has no token to check. It tells nothing of the state of the server.
    A line that ends with a bare LF is malformed. After the token, an upgrade
-   with `Content-Length`, `Transfer-Encoding` or two `Sec-WebSocket-Key`
-   fields is refused too: a proxy in front could read it another way.
+   with `Transfer-Encoding`, a `Content-Length` or two `Sec-WebSocket-Key`
+   fields is refused too: a proxy in front could read it another way. One
+   `Content-Length: 0` passes, as an entry can add it.
 3. `PATH/NAME` or the header of `--target-header` selects the target. The
    first target is the default. A path and a header that name two targets are
    refused.
@@ -65,9 +66,11 @@ podportal check-owner /run/portal/vm.json
   (`SIOCOUTQ`) tells it. The room of the send buffer does not count. The server
   looks each second (at `--stall-after` under 8 s, eight times in it), so the
   end comes at most two looks late.
-* A target that acknowledges slowly is not cut. The kernel of a target
-  acknowledges in parts, on the loopback of 64 KiB and more: a target that
-  reads less than one part in `--stall-after` counts as one that stands still.
+* A target that acknowledges slowly is not cut. A kernel acknowledges in parts
+  of up to 1/16 of its receive buffer, which are about 450 KB for a buffer of
+  7 MB. A target that reads less than one part in `--stall-after`, while more
+  waits, counts as one that stands still. With `--stall-after 15m`, that is less
+  than 0.5 KB/s.
 * A system other than Linux does not tell what the target acknowledged. There
   the bytes that the send buffer takes count. The server tries the buffer at
   each look, so that it is full after some looks, and the time runs from there.
@@ -78,7 +81,9 @@ podportal check-owner /run/portal/vm.json
 * The server does not judge a client that it cannot read to its end: one that
   sent its Close or ended its stream, which owes no pong, and one that sent
   more than the 12 MiB that the server keeps for all such clients. Their slots
-  are free after `--stall-after` at the latest.
+  are free after `--stall-after` at the latest. Clients share the 12 MiB in the
+  order of their bytes: three that each send more than 4 MiB and then stop can
+  all keep their slots so long.
 
 ## The replacement of a server
 
@@ -96,6 +101,9 @@ podportal serve ... --listen 0.0.0.0:8080 --status-socket /run/portal/status.soc
    again.
 
 * When the new server ends before it serves, the old one goes on.
+* The first SIGTERM or SIGINT to the old server after the replacement changes
+  nothing: it ends already, and its connections keep their `--drain`. The log has
+  `portal.drains`. The second signal ends it at once.
 * With no server at the status socket, `--replace` does nothing. When the old
   server keeps its listener (it listens on another address, or it does not
   have this method), the log has `portal.not_replaced`, and the new server
@@ -143,6 +151,14 @@ The check runs before the connect and again after it, before a byte goes
 either way: the process can end between the two, and another one can take its
 port. The target must thus keep its listener after it accepted a connection.
 
+The check reads the sockets that listen from `/proc/net/tcp` and
+`/proc/net/tcp6`, one line at a time. Linux lists them before all others, so
+the count of the connections of the host costs nothing. Each process proves
+this order at its first check, with 8 listening sockets and 8 connections of
+its own on the loopback, for the time of one read. On a kernel with another
+order, such as gVisor, each check reads the whole table. A table with a line
+that does not parse is `owner_unreadable`.
+
 The check is a second line of defence: a program of the same user can still
 write the file. A target with a fixed address has no check.
 
@@ -184,11 +200,15 @@ unsent for a client at 256 KiB (`TCP_NOTSENT_LOWAT`).
 ## The status
 
 `--status-socket PATH` is a control socket of `pod-control` with the mode
-0600: `status`, `metrics` and `hand-over` answer. `hand-over` gives the listener
-to a new server ("The replacement of a server"). `reload`, `drain` and `stop`
-answer `unknown-method`: a signal stops the server.
+0600. The path has 107 bytes at most (103 on another system than Linux). A
+start with a longer one ends with 64, as no program can connect there.
 
-The result of `status` is `Status`: `version`, `pid`, `since`, `listen`, `limit`, `open`, `opened_total`,
+The methods `status`, `metrics` and `hand-over` answer. `hand-over` gives the
+listener to a new server ("The replacement of a server"). `reload`, `drain` and
+`stop` answer `unknown-method`: a signal stops the server.
+
+The result of `status` is `Status`: `version`, `pid`, `since`, `listen`,
+`limit`, `open`, `opened_total`,
 `refused` (each code with its count), `accepts_failed` (the accepts that
 failed, as with no descriptor left), `draining`, `targets` (`name`,
 `kind`, `open`, `last_error`, `last_error_at`) and `connections` (`id`,
@@ -208,7 +228,7 @@ Each line is one JSON object of `schemas/log.v1.schema.json`, on the error
 output or in `--log-file`. The events: `portal.up`, `portal.refused`,
 `portal.open`, `portal.close` (with `why`), `portal.accept_failed`,
 `portal.memory`, `portal.no_status`, `portal.not_replaced`, `portal.waits`,
-`portal.stopping` (with `replaced`), `portal.down` and `portal.failed`. No line
+`portal.stopping` (with `replaced`), `portal.drains`, `portal.down` and `portal.failed`. No line
 has a token or a header. The refusals of one code give at most one line in 10 s, with their count, and so do the failed accepts. A
 thread of its own writes the lines, and drops lines when 1024 wait.
 
