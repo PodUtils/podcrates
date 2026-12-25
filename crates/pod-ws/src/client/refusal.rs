@@ -3,6 +3,10 @@
 //! relay role of this workspace marks each of its refusals with
 //! [`ANSWER_HEADER`]; a relay that marks none is read by its words.
 
+use std::time::Duration;
+
+use super::ConnectError;
+
 /// The header that marks a refusal of the relay role itself, never a
 /// proxy's or a gateway's: `pod-relay-serve` writes it on each refusal.
 pub const ANSWER_HEADER: &str = "X-Relay-Answer";
@@ -66,6 +70,26 @@ pub fn plain_words(body: &str) -> Option<String> {
     (!title.is_empty() && !title.contains('<')).then_some(title)
 }
 
+/// What goes before the seconds of `Retry-After` at the end of the words of a
+/// `429`, and after them.
+const WAIT: (&str, &str) = (" (Retry-After: ", " s)");
+
+/// The words of a `429` with the seconds of its `Retry-After`, which a line
+/// says and [`ConnectError::retry_after`] reads.
+pub(super) fn with_wait(body: String, seconds: u32) -> String {
+    format!("{body}{}{seconds}{}", WAIT.0, WAIT.1)
+}
+
+impl ConnectError {
+    /// The wait that a `429` to an upgrade asked for in `Retry-After`, in
+    /// seconds; an HTTP date is not read.
+    pub fn retry_after(&self) -> Option<Duration> {
+        let ConnectError::Refused { status: 429, body, .. } = self else { return None };
+        let (_, wait) = body.rsplit_once(WAIT.0)?;
+        wait.strip_suffix(WAIT.1)?.parse().ok().map(|seconds: u32| Duration::from_secs(seconds.into()))
+    }
+}
+
 /// The most characters of a page's title that a line says.
 const TITLE_MOST: usize = 80;
 
@@ -88,6 +112,18 @@ mod tests {
         assert!(!is_policy_refusal("Blocked by corporate proxy"), "plain text that names a proxy");
         assert!(!is_policy_refusal("forward: missing or wrong token"), "a token, not a rule");
         assert!(relay_words("layer: missing or wrong token") && !relay_words(PROXY_PAGE));
+    }
+
+    /// A `429` keeps the seconds of its `Retry-After` in its words; another
+    /// status has none.
+    #[test]
+    fn a_429_says_its_wait_and_gives_it_back() {
+        let refused = |status, body: String| ConnectError::Refused { status, body, relay: true };
+        let braked = refused(429, with_wait("reverse: too soon".into(), 4));
+        assert_eq!(braked.retry_after(), Some(Duration::from_secs(4)));
+        assert!(braked.to_string().ends_with("HTTP 429: reverse: too soon (Retry-After: 4 s)"), "{braked}");
+        assert_eq!(refused(429, "reverse: too soon".into()).retry_after(), None);
+        assert_eq!(refused(503, with_wait("reverse: restarting".into(), 4)).retry_after(), None);
     }
 
     /// A line says plain words, or a page's title, never its markup.
