@@ -8,6 +8,8 @@
 //! * `lock`: held while the daemon runs: a second one on the same directory
 //!   would write over the first.
 //! * `pairs.json`: the pairs of no net, with the digests of their tokens.
+//! * `clock.json`: how long the relay ran with its clocks in agreement, and
+//!   when that was last seen.
 //! * `nets/OWNER.json`: the record of one net: its list, or the floor of its
 //!   serial (`pod_relay_core::ssh::nets::record`).
 //! * `nets/OWNER.pairs.json`: the pairs of that net.
@@ -123,7 +125,16 @@ impl State {
         });
         let started = Instant::now();
         let clock = Arc::new(move || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
-        let held = Arc::new(Nets::open(found.records.into_iter().collect(), keep, admits, limits, clock, now_ms));
+        // A file of the clock that is damaged is none: the time begins again.
+        let path = self.dir.join("clock.json");
+        let kept = match text(&path, 1024) {
+            Ok(kept) => kept,
+            Err(fault) => fault.bad().map(|_| None)?,
+        };
+        let state = self.clone();
+        let keep_clock = Arc::new(move |body: &[u8]| state.write(&path, Some(body)));
+        let held = Nets::open(found.records.into_iter().collect(), keep, admits, limits, clock, now_ms);
+        let held = Arc::new(held.with_clock(kept.as_deref(), keep_clock));
         let pairs = Pairs::of(table, random).with_session_bytes(session_bytes);
         // The owners that the operator lets in no more, before the first
         // request; the time drops nothing here.

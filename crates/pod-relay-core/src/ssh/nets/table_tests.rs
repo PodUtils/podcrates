@@ -54,6 +54,8 @@ struct Relay {
     files: Arc<Mutex<BTreeMap<OwnerId, Vec<u8>>>>,
     broken: Arc<AtomicBool>,
     clock: Arc<AtomicU64>,
+    /// The file of the time in agreement.
+    ran: Arc<Mutex<Option<String>>>,
 }
 
 impl Relay {
@@ -76,7 +78,14 @@ impl Relay {
             };
             Ok(())
         });
+        let ran = self.ran.clone();
+        let keep_clock: KeepClock = Arc::new(move |body: &[u8]| {
+            *lock(&ran) = Some(String::from_utf8_lossy(body).into_owned());
+            Ok(())
+        });
+        let kept = lock(&self.ran).clone();
         Nets::open(records, keep, None, limits, Arc::new(move || clock.load(Ordering::SeqCst)), wall)
+            .with_clock(kept.as_deref(), keep_clock)
     }
 }
 
@@ -180,7 +189,7 @@ fn the_floor_goes_when_each_older_index_has_ended() {
     let relay = Relay::default();
     let nets = relay.start(Limits::default());
     nets.put(&id(OWNER), deletion(OWNER, 8, NOW_S), from(1), NOW).unwrap();
-    let last = NOW + (LIFE_S + AHEAD_S) * 1000;
+    let last = NOW + (LIFE_S + AHEAD_S) * 1000 + LATE_MS;
     assert!(relay.tidy(&nets, NOW, last).dropped.is_empty());
     assert_eq!(nets.counts(), (0, 1));
     relay.tidy(&nets, NOW, last + 1000);
@@ -221,6 +230,43 @@ fn a_wrong_clock_at_the_start_forgets_nothing() {
     relay.clock.store(3 * STEADY_MS + 7_200_000, Ordering::SeqCst);
     nets.tidy(years + STEADY_MS);
     assert_eq!(nets.counts(), (0, 1), "the floor went, and the list left its own");
+}
+
+/// A relay that starts again each ten hours: its time in agreement goes on, so
+/// that its floors go. After a week off, and with a clock before the last
+/// time, the time begins again.
+#[test]
+fn a_relay_that_starts_each_day_forgets_too() {
+    const HOUR: u64 = 3_600_000;
+    let relay = Relay::default();
+    let nets = relay.start(Limits::default());
+    for seed in [OWNER, 10] {
+        nets.put(&id(seed), deletion(seed, 8, NOW_S), from(1), NOW).unwrap();
+    }
+    let mut now = NOW + (LIFE_S + AHEAD_S) * 1000 + LATE_MS + 1000;
+    let run = |began: u64, hours: u64| {
+        relay.clock.store(0, Ordering::SeqCst);
+        let nets = relay.start_at(Limits::default(), began);
+        for hour in 0..=hours {
+            relay.tidy(&nets, began, began + hour * HOUR);
+        }
+        nets.counts()
+    };
+    assert_eq!(run(now, 10), (0, 2), "10 h");
+    now += 10 * HOUR + LATE_MS;
+    assert_eq!(run(now, 10), (0, 2), "20 h, after a start that is late by the bound");
+    // A week off, and then a clock that is set back.
+    assert_eq!(run(now + 7 * 24 * HOUR, 10), (0, 2), "10 h after a week");
+    assert_eq!(run(now, 10), (0, 2), "10 h after a clock before the last time");
+    now += 10 * HOUR + HOUR;
+    assert_eq!(run(now, 10), (0, 2), "20 h");
+    now += 10 * HOUR + HOUR;
+    assert_eq!(run(now, 3), (0, 2), "23 h");
+    assert_eq!(run(now + 4 * HOUR, 1), (0, 0), "24 h");
+    // The file says a day: a start with a clock that is years ahead begins anew.
+    let nets = relay.start_at(Limits::default(), now);
+    nets.put(&id(OWNER), deletion(OWNER, 9, now / 1000), from(1), now).unwrap();
+    assert_eq!(run(now + 3 * LIFE_S * 1000, 10), (0, 1), "years ahead");
 }
 
 #[test]

@@ -11,7 +11,8 @@ use sha2::{Digest, Sha256};
 use super::super::pairs::hex;
 use super::index::{Fault, Index, Listed};
 use super::{
-    AHEAD_S, Code, ENDED_S, Key, LIFE_S, LIST_MOST, OwnerId, REQUEST_MOST, Refusal, UNUSED_MS, lower_hex, sshsig,
+    AHEAD_S, Code, ENDED_S, Key, LATE_MS, LIFE_S, LIST_MOST, OwnerId, REQUEST_MOST, Refusal, UNUSED_MS, lower_hex,
+    sshsig,
 };
 
 /// The most bytes of the file of a record: a request, and the values beside.
@@ -246,7 +247,7 @@ impl Record {
             Some(list) if now >= list.listed.expires.saturating_add(ENDED_S) => Due::Drop,
             Some(_) if now_ms >= used_ms.saturating_add(UNUSED_MS) => Due::Drop,
             Some(_) => Due::Nothing,
-            None if now > self.issued.saturating_add(LIFE_S).saturating_add(AHEAD_S) => Due::Forget,
+            None if now > self.issued.saturating_add(LIFE_S + AHEAD_S + LATE_MS / 1000) => Due::Forget,
             None => Due::Nothing,
         }
     }

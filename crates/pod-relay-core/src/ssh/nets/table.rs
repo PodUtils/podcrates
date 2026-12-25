@@ -6,7 +6,8 @@
 //!
 //! The time drops a list and forgets a floor, so a wrong clock could bring
 //! back an old list: nothing goes by the time until the process ran a day
-//! with its two clocks in agreement ([`STEADY_MS`]).
+//! with its two clocks in agreement ([`STEADY_MS`]). The hourly work keeps
+//! how long that was, so that a relay that starts each day gets there too.
 //!
 //! A put is on disk before it is in the table: the caller's [`Keep`] writes
 //! the whole record in one step. Puts run one after the other; a read waits
@@ -16,14 +17,15 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::super::brake::{Brake, Braked, Clock, Who};
 use super::super::pairs;
 use super::record::{Checked, Decided, Due, Put, Record, decide};
 use super::{
-    AHEAD_S, Code, ENDED_S, Key, LIFE_S, LIST_MOST, MEMBERS_MOST, NEXT_MS, OwnerId, REQUEST_MOST, Refusal, STEADY_MS,
-    UNUSED_MS, VERSION, not_listed,
+    AHEAD_S, Code, ENDED_S, Key, LATE_MS, LIFE_S, LIST_MOST, MEMBERS_MOST, NEXT_MS, OwnerId, REQUEST_MOST, Refusal,
+    STEADY_MS, UNUSED_MS, VERSION, not_listed,
 };
 
 /// Write the record of an owner whole and durably, or remove it (`None`); or
@@ -32,6 +34,9 @@ pub type Keep = Arc<dyn Fn(&OwnerId, Option<&[u8]>) -> Result<(), String> + Send
 /// Whether the operator of the relay lets in the owner of a key; or why the
 /// names cannot be read now, which drops no list and takes no new one.
 pub type Admits = Arc<dyn Fn(&Key) -> Result<bool, String> + Send + Sync>;
+
+/// Write the time that the two clocks agree, or say why it could not.
+pub type KeepClock = Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync>;
 
 const MINUTE_MS: u64 = 60_000;
 const HOUR_MS: u64 = 3_600_000;
@@ -103,14 +108,31 @@ pub struct Nets {
     keep: Keep,
     admits: Option<Admits>,
     limits: Limits,
-    /// The clock that never goes back, and a time of it with the wall clock's,
-    /// since when the two agree.
+    /// The clock that never goes back.
     clock: Clock,
-    agree: Mutex<(u64, u64)>,
+    agree: Mutex<Agree>,
+    keep_clock: Option<KeepClock>,
     changes: Brake,
     new_by_address: Brake,
     new_in_all: Brake,
     requests: Brake,
+}
+
+/// Since when the wall clock and the clock that never goes back agree.
+#[derive(Debug, Clone, Copy)]
+struct Agree {
+    clock: u64,
+    wall: u64,
+    /// How long they agreed in the runs before this one.
+    before: u64,
+}
+
+/// The time in agreement, as its file has it: how long, at the wall clock's
+/// time of the last hourly work.
+#[derive(Serialize, Deserialize)]
+struct Ran {
+    ran: u64,
+    wall: u64,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -145,9 +167,27 @@ impl Nets {
             new_by_address: brake(limits.new_by_address, DAY_MS, super::super::brake::ADDRESSES),
             new_in_all: brake(limits.new_in_all, DAY_MS, 1),
             requests: brake(limits.requests, MINUTE_MS, super::super::brake::ADDRESSES),
-            agree: Mutex::new((clock(), now_ms)),
+            agree: Mutex::new(Agree { clock: clock(), wall: now_ms, before: 0 }),
+            keep_clock: None,
             clock,
         }
+    }
+
+    /// The same nets, whose time in agreement goes on from `kept`, the file of
+    /// the run before, and is written by `keep` at each [`Nets::tidy`]. It goes
+    /// on when this start is not before that file's time and [`LATE_MS`] past
+    /// it at most: else the clock is wrong, or the relay was off, and the time
+    /// begins again.
+    pub fn with_clock(mut self, kept: Option<&str>, keep: KeepClock) -> Nets {
+        self.keep_clock = Some(keep);
+        let agree = self.agree.get_mut().unwrap_or_else(|e| e.into_inner());
+        if let Some(kept) = kept.and_then(|kept| serde_json::from_str::<Ran>(kept).ok())
+            && agree.wall >= kept.wall
+            && agree.wall - kept.wall <= LATE_MS
+        {
+            agree.before = kept.ran.min(STEADY_MS);
+        }
+        self
     }
 
     fn entry(&self, owner: &OwnerId) -> Option<Arc<Entry>> {
@@ -281,18 +321,24 @@ impl Nets {
         self.entry(owner).is_some_and(|entry| entry.record.names(key))
     }
 
-    /// Whether the process ran [`STEADY_MS`] with its wall clock in agreement
+    /// Whether the relay ran [`STEADY_MS`] with its wall clock in agreement
     /// with the clock that never goes back, [`AHEAD_S`] at most apart. A
-    /// disagreement, as a clock that was set, begins the time again.
-    fn steady(&self, now_ms: u64) -> bool {
+    /// disagreement, as a clock that was set, begins the time again. The time
+    /// is kept for the next start.
+    fn steady(&self, now_ms: u64) -> Result<bool, String> {
         let clock = (self.clock)();
-        let mut agree = lock(&self.agree);
-        let (ran, wall) = (clock.saturating_sub(agree.0), now_ms.abs_diff(agree.1));
-        if now_ms < agree.1 || ran.abs_diff(wall) > AHEAD_S * 1000 {
-            *agree = (clock, now_ms);
-            return false;
+        let ran = {
+            let mut agree = lock(&self.agree);
+            let (ran, wall) = (clock.saturating_sub(agree.clock), now_ms.abs_diff(agree.wall));
+            if now_ms < agree.wall || ran.abs_diff(wall) > AHEAD_S * 1000 {
+                *agree = Agree { clock, wall: now_ms, before: 0 };
+            }
+            agree.before.saturating_add(clock.saturating_sub(agree.clock))
+        };
+        if let Some(keep) = &self.keep_clock {
+            keep(&serde_json::to_vec(&Ran { ran, wall: now_ms }).map_err(|e| e.to_string())?)?;
         }
-        ran >= STEADY_MS
+        Ok(ran >= STEADY_MS)
     }
 
     /// Drop each list that is not used, that ended, or whose owner the
@@ -301,9 +347,13 @@ impl Nets {
     /// nothing before [`STEADY_MS`].
     pub fn tidy(&self, now_ms: u64) -> Tidied {
         let _writing = lock(&self.writing);
-        let steady = self.steady(now_ms);
         let entries: Vec<_> = lock(&self.entries).iter().map(|(owner, entry)| (*owner, entry.clone())).collect();
         let mut done = Tidied::default();
+        // A time that cannot be kept drops nothing by the time.
+        let steady = self.steady(now_ms).unwrap_or_else(|why| {
+            done.failed.push(why);
+            false
+        });
         for (owner, entry) in entries {
             let used = entry.used.load(Ordering::Relaxed);
             let admitted = match (&self.admits, &entry.record.list) {

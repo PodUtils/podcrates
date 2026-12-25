@@ -387,15 +387,20 @@ list. It has no member key and no body.
 **How long the floor stays.** An index lives at most 400 days, and `issued`
 never goes back from one serial to the next. So 400 days and 600 s after
 `issued` of the floor, each older index of that owner has ended, and step 6
-of `put` refuses it. The relay then forgets the floor. Before that time it
+of `put` refuses it. The relay forgets the floor 2 h after that. Before that time it
 never drops one, also not when its store is full. The limit of 400 days has
 no other purpose.
 
 **A wrong clock.** A relay that starts with a clock that is a year ahead
 would forget floors that still protect. So the time drops no list and
-forgets no floor until the process ran 24 h, and its wall clock moved as its
+forgets no floor until the relay ran 24 h, and its wall clock moved as its
 monotonic clock did, at most 600 s apart. When the two disagree, the 24 h
-begin again. A Worker has no monotonic clock and no long process: it can use
+begin again. The relay writes each hour how long they agreed, with the time.
+After a restart the 24 h go on when the clock is 0 to 2 h past that time: a
+relay that starts each day must forget too, or its places and its records
+fill for ever. When the clock is before that time or further past it, the 24 h
+begin again. So a start can pass with a clock that is 2 h ahead, and the floor
+stays 2 h longer for that. A Worker has no monotonic clock and no long process: it can use
 the clock of its platform, which the platform sets.
 
 The relay writes the record to disk before it answers a put, whole and in

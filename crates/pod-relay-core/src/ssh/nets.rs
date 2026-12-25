@@ -43,6 +43,10 @@ pub const ENDED_S: u64 = 30 * 86_400;
 /// How long the relay runs, with its wall clock in agreement with the clock
 /// that never goes back, before the time drops a list or forgets a floor.
 pub const STEADY_MS: u64 = 86_400_000;
+/// How far past the last hourly work before it a start may be, for the time of
+/// [`STEADY_MS`] to go on. A floor stays so much longer, as a wrong clock can
+/// be ahead by this much and pass.
+pub const LATE_MS: u64 = 2 * 3_600_000;
 /// How long a challenge that an answer gives for the next request lives.
 pub const NEXT_MS: u64 = 300_000;
 /// The largest whole number of an index: JavaScript holds it exactly.
