@@ -95,8 +95,8 @@ in time. \-\-reverse\-queue\-mib sets how many for one operator. A session
 past it ends with the close code 1011 (relay backpressure). /relays.json gives
 the value as reverse_queue_bytes, and a client of the resumable layer keeps
 three quarters of it in flight. All operators together hold half of
-\-\-memory\-ceiling. Past that, the session with the most bytes ends first,
-and one with 1 MiB or less goes on up to three quarters of the ceiling.
+\-\-memory\-ceiling. Past that, the session with the most bytes ends first. A
+session with 1 MiB or less goes on up to three quarters of the ceiling.
 .PP
 The cleartext road is on the HTTPS port beside TLS, for a client whose proxy
 cuts TLS: a connection whose first byte begins no TLS handshake. It has
