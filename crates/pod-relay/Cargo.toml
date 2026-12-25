@@ -108,7 +108,7 @@ windows-sys = { version = "0.101", features = ["Win32_Networking_WinSock"] }
 # mode and the lists of ECH of the QUIC road's tests.
 pod-tls = { workspace = true, default-features = false, features = ["ring", "ech"] }
 # The guards of a test host; the check of a banner, then an echo.
-pod-testkit = { workspace = true, features = ["echo"] }
+pod-testkit = { workspace = true, features = ["echo", "refused"] }
 # The stand-in mailbox of the tests of the pairing by code.
 pod-wormhole = { workspace = true, features = ["standin"] }
 # The way of the tests: a direct dial and TLS on ring.

@@ -10,7 +10,7 @@ use pod_core::Class;
 use pod_relay::open::{Failure, OpenError, Road, Tried};
 use pod_relay::{Relay, cleartext};
 use pod_ws::ConnectError;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 mod support;
 
@@ -28,7 +28,17 @@ async fn relay(mint: u16, status: u16, body: &'static str) -> Relay {
     tokio::spawn(async move {
         while let Ok((mut tcp, _)) = listener.accept().await {
             tokio::spawn(async move {
-                let Ok((head, _)) = pod_proxy::http::request::read_request(&mut tcp, Vec::new()).await else { return };
+                let Ok((head, body_read)) = pod_proxy::http::request::read_request(&mut tcp, Vec::new()).await else {
+                    return;
+                };
+                // The body too: a close with unread bytes resets the
+                // connection, and Windows then drops the reply that the
+                // client did not read yet.
+                let length: usize = head.header("Content-Length").and_then(|n| n.parse().ok()).unwrap_or(0);
+                let mut rest = vec![0u8; length.saturating_sub(body_read.len())];
+                if tcp.read_exact(&mut rest).await.is_err() {
+                    return;
+                }
                 let reply = if head.method == "POST" && mint == 200 {
                     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64;
                     answer(200, &format!("{{\"token\":\"{TOKEN}\",\"expires\":{},\"once\":true}}", now + 120_000))
