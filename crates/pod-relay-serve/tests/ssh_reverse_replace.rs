@@ -9,7 +9,8 @@
 
 mod relays_harness;
 
-use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pod_core::BoxFuture;
@@ -25,7 +26,7 @@ use pod_ws::frame::OPCODE_BINARY;
 use pod_ws::session::RelaySession;
 use relays_harness::reverse_harness::{Role, closed, context, echo, next, next_text};
 use relays_harness::{
-    Door, LIMIT, LOSS, Lines, WHOLE, assert_ended_well, layer, over, sessions, start, stream, until_line,
+    Bytes, Door, LIMIT, LOSS, Lines, assert_ended_well, layer, over, sessions, start, stream_counted, until_line,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::net::TcpStream;
@@ -168,6 +169,9 @@ async fn node<H: Handler>(
     Box::pin(reverse::run(&mut config, Arc::new(handler), stopped)).await
 }
 
+/// The bound on the stream whose node takes the place of its own socket.
+const INNER: Duration = Duration::from_secs(40);
+
 /// The link of the node goes silent in the middle of a stream, and the role
 /// still holds its socket: the node finds that in 3 s, takes the place of its
 /// own socket, and the stream goes on, each byte once, long before the role
@@ -181,25 +185,58 @@ async fn a_stream_goes_on_whole_when_its_node_takes_the_place_of_its_own_dead_so
     let lines = Lines::default();
     let (stop, stopped) = watch::channel(false);
     let settings = Settings { ping_every: Duration::from_secs(1), pings_allowed: 2, ..Settings::default() };
+    let (bytes, steps, trace) = (Bytes::default(), Arc::new(Mutex::new(Vec::new())), Mutex::new(Vec::new()));
+    let begun = Instant::now();
+    let mark = |what: String| trace.lock().unwrap().push(format!("{:>7} ms {what}", begun.elapsed().as_millis()));
     let test = async {
         until_line(&lines, "online").await;
+        mark("the node is online".into());
         let session = start(&several, layer()).await;
+        mark("the session started".into());
         let mut silent = None;
-        let carried = stream(session, LOSS, async || {
+        let heard = steps.clone();
+        let hear = move |note: &Note| heard.lock().unwrap().push(format!("{note:?}"));
+        let half = async || {
             way.silence_open();
             silent = Some(Instant::now());
-        })
-        .await;
+            mark(format!("the way is silent, with {} connection(s) of the node", way.opened().len()));
+        };
+        let carried = stream_counted(session, LOSS, &bytes, half, hear).await;
+        mark("the stream ended".into());
         let _ = stop.send(true);
         (carried, silent.expect("the time of the silence"))
     };
+    // What each part says, with the time of it, until [`INNER`].
+    let watch = async {
+        let (mut node, mut role_said, mut stream, mut last) = (0, 0, 0, (0, 0, 0));
+        while begun.elapsed() < INNER {
+            let now = |all: &Mutex<Vec<String>>, seen: &mut usize| {
+                let new = all.lock().unwrap()[*seen..].to_vec();
+                *seen += new.len();
+                new
+            };
+            now(&lines, &mut node).into_iter().for_each(|line| mark(format!("node: {line}")));
+            now(&role.events, &mut role_said).into_iter().for_each(|line| mark(format!("role: {line}")));
+            now(&steps, &mut stream).into_iter().for_each(|line| mark(format!("stream: {line}")));
+            let count = (bytes.written.load(Ordering::SeqCst), bytes.read.load(Ordering::SeqCst), way.opened().len());
+            if count != last {
+                last = count;
+                mark(format!("{} bytes written, {} bytes back, {} connections of the node", count.0, count.1, count.2));
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    };
     let node =
         node(way.pair(pair), sessions(echo(Arc::default())), (Wire::PlainLoopback, settings), lines.clone(), stopped);
-    let ((carried, silent), exit) =
-        tokio::time::timeout(WHOLE, async { tokio::join!(test, node) }).await.expect("in time");
+    let ended = tokio::select! {
+        both = async { tokio::join!(test, node) } => Some(both),
+        () = watch => None,
+    };
+    let trace = trace.lock().unwrap().join("\n");
+    let Some(((carried, silent), exit)) = ended else { panic!("no end within {INNER:?}:\n{trace}") };
 
     assert_ended_well(&carried);
-    assert!(role.said("reverse node replaced"), "{:?}", role.events.lock().unwrap());
+    assert!(role.said("reverse node replaced"), "{trace}");
     assert!(carried.losses() >= 1 && carried.resumes() >= 1, "a loss, then a resume: {:?}", carried.notes);
     let took = carried.resumed_at().duration_since(silent);
     assert!(took < Duration::from_secs(25), "the stream resumed after {took:?}: {:?}", carried.notes);

@@ -9,6 +9,7 @@
 #[path = "../reverse_harness/mod.rs"]
 pub mod reverse_harness;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -273,6 +274,7 @@ pub async fn start(several: &Several, settings: Settings) -> Session {
 async fn send<W: AsyncWrite + Unpin>(
     to: &mut W,
     size: usize,
+    written: &AtomicUsize,
     half: oneshot::Sender<()>,
     go: oneshot::Receiver<()>,
 ) -> Vec<u8> {
@@ -288,13 +290,14 @@ async fn send<W: AsyncWrite + Unpin>(
         let chunk = pattern(CHUNK, 2 * n as u32 + 1);
         digest.update(&chunk);
         to.write_all(&chunk).await.expect("the application writes");
+        written.fetch_add(chunk.len(), Ordering::SeqCst);
     }
     digest.finalize().to_vec()
 }
 
 /// `size` bytes of `from`, or what came before its end: the count and the
 /// digest.
-async fn take<R: AsyncRead + Unpin>(from: &mut R, size: usize) -> (usize, Vec<u8>) {
+async fn take<R: AsyncRead + Unpin>(from: &mut R, size: usize, read: &AtomicUsize) -> (usize, Vec<u8>) {
     let (mut digest, mut count) = (Sha256::new(), 0);
     let mut buf = vec![0u8; CHUNK];
     while count < size {
@@ -303,6 +306,7 @@ async fn take<R: AsyncRead + Unpin>(from: &mut R, size: usize) -> (usize, Vec<u8
             Ok(n) if n > 0 => {
                 digest.update(&buf[..n]);
                 count += n;
+                read.fetch_add(n, Ordering::SeqCst);
             }
             _ => break,
         }
@@ -352,6 +356,25 @@ pub async fn stream_heard(
     session: Session,
     size: usize,
     half: impl AsyncFnOnce(),
+    hear: impl FnMut(&Note) + Send + 'static,
+) -> Carried {
+    stream_counted(session, size, &Bytes::default(), half, hear).await
+}
+
+/// The bytes of a stream so far: those that the application wrote, and those
+/// that came back to it.
+#[derive(Debug, Default)]
+pub struct Bytes {
+    pub written: AtomicUsize,
+    pub read: AtomicUsize,
+}
+
+/// [`stream_heard`], which counts its bytes in `bytes` as they go.
+pub async fn stream_counted(
+    session: Session,
+    size: usize,
+    bytes: &Bytes,
+    half: impl AsyncFnOnce(),
     mut hear: impl FnMut(&Note) + Send + 'static,
 ) -> Carried {
     let notes: Arc<Mutex<Vec<(Instant, Note)>>> = Arc::default();
@@ -372,7 +395,8 @@ pub async fn stream_heard(
         half().await;
         let _ = go.send(());
     };
-    let (sent, (count, back), ()) = tokio::join!(send(&mut w, size, at_half, gone), take(&mut r, size), middle);
+    let (sent, (count, back), ()) =
+        tokio::join!(send(&mut w, size, &bytes.written, at_half, gone), take(&mut r, size, &bytes.read), middle);
     let seen = || notes.lock().unwrap().clone();
     assert_eq!(count, size, "each byte came back; the steps: {:?}", seen());
     assert_eq!(back, sent, "the digest of what came back is the digest of what went; the steps: {:?}", seen());
