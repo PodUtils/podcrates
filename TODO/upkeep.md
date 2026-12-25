@@ -11611,3 +11611,74 @@ python3 scripts/check-github-numbers.py
 
 2026-12-23, `f157b069`. `a_deleted_issue_is_listed_and_its_row_must_say_so`
 (`crates/pod-todo/src/github.rs`) has a deleted pull request. `scripts/check-github-numbers.py` takes `256 pull deleted`.
+
+# T-4537: Tests that take a Unix system for granted fail on Windows, and a Windows machine with no tools of Microsoft runs the tests
+
+**Source:** the nightly run 51759701831 at `4cc78b26`, the jobs `test (windows-2025)` and `test (windows-11-arm)`; the first run on a Windows Server 2022.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+- `pod-session` `tests/shell_record.rs`: `/srv/work` is not an absolute path on Windows. Five tests fail.
+- `pod-session` `cause.rs`: the code 104 is the reset of Linux alone. The test fails on Windows and macOS.
+- `pod-relay` `tests/cleartext_tried.rs`: the stand-in closes with the body of the mint unread. Windows resets the
+  connection and drops the reply.
+- `pod-relay` `tests/forward_plain.rs`: a dead port is let go before its use, and another test can take it.
+
+## Premise
+
+- Read: the logs of the two jobs. Each failure of `pod-session` is the same with `x86_64-pc-windows-gnu`.
+- Measured: with an import library of zig's dlltool and the linker of GCC, 3 of 7 test programs stop with 0xc0000005.
+  With `w64devkit` alone, a probe of C, `raw-dylib`, sockets, an unwind and a process passes.
+
+## Approach
+
+1. The tests give a path on a drive, and the code and the words of `pod_testkit::os::RESET`.
+2. The stand-in reads the body. The dead ports stay held (`pod_testkit::refused`).
+3. `docs/development.md` says how to run the tests with `w64devkit`.
+4. New tests of `pod-core` on Windows: `Mode::Keep` with an access list, a path past 260 characters, an open reader.
+
+## Prove
+
+```sh
+cargo test -p pod-session -p pod-core --all-features
+cargo test -p pod-relay --all-features --test cleartext_tried --test forward_plain
+```
+
+# T-4539: The nightly is red for tests that measure the speed of an emulator or need 127.0.0.2
+
+**Source:** the nightly run 51759701831 at `4cc78b26`, the jobs `cross` of loongarch64, powerpc64le and riscv64gc, and `test (macos-15)`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+- `eight_sessions_of_one_process_share_one_connection_to_the_daemon`: 64 MiB in all within 60 s, in an emulator.
+- `the_pinned_server_opens_with_tls12`: a TLS handshake within the 500 ms that the test of a silent server needs.
+- `the_first_dial_follows_the_data_path`: macOS has no 127.0.0.2.
+
+## Premise
+
+- Read: the logs. Eleven of the twelve tests of `ssh_h2` pass there, and the binary ends in 63 to 73 s.
+- Not measured: a run in an emulator after the change.
+
+## Approach
+
+1. The bound of the echo guards a hang: `pod_testkit::host::scaled`.
+2. Only the silent server has 500 ms. Each other open has 30 s.
+3. A host that cannot bind 127.0.0.2 skips the test, as `pod-proxy` `tests/screen.rs` does.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test ssh_h2
+cargo test -p pod-rdcleanpath --all-features --test proxy
+cargo test -p pod-relay --all-features --test forward_plain
+```

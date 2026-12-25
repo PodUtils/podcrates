@@ -90,6 +90,31 @@ keep one goes into its `EXCEPTIONS` with the reason.
   find the race, fix the cause, and give the loop count in the commit
   message.
 
+## Tests on a Windows machine
+
+`nightly.yml` runs the tests of the workspace on `windows-2025` and
+`windows-11-arm` with the tools of Microsoft: each job takes about 45
+minutes. A Windows machine with no tools of Microsoft runs them too, with no
+right of an administrator and nothing installed for the system:
+
+1. In a directory `B` (as `C:/work`): `rustup` with the host
+   `x86_64-pc-windows-gnu` (`RUSTUP_HOME`, `CARGO_HOME`), and the archive of
+   `w64devkit` (GCC, GNU ld, GNU dlltool). Check its SHA-256.
+2. The `w64devkit` has its `gcc_eh` in `libgcc.a`: make an empty one.
+
+```sh
+mkdir -p $B/w64lib && $B/w64devkit/bin/ar.exe rcs $B/w64lib/libgcc_eh.a
+export PATH=$PATH:$(cygpath -u $B)/w64devkit/bin LIBRARY_PATH=$B/w64lib
+export CC_x86_64_pc_windows_gnu=$B/w64devkit/bin/gcc.exe
+export AR_x86_64_pc_windows_gnu=$B/w64devkit/bin/ar.exe
+export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=$B/w64devkit/bin/gcc.exe
+export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS="-Cdlltool=$B/w64devkit/bin/dlltool.exe -Clink-self-contained=no -Clink-arg=-Wl,--exclude-all-symbols"
+cargo test --locked --no-fail-fast --all-features -p pod-core
+```
+
+Use one toolset for all: an import library of zig's dlltool with the linker
+of GCC gives programs that stop with 0xc0000005 at the first call of Windows.
+
 ## Commits
 
 * The subject is `area: text`, for example `pod-tls: the pins of podnet`.

@@ -1703,3 +1703,10 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4534](relay.md) | P1 | M | M4 | defect | done | `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client |
 | [T-4535](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: each login refused on a host with many sockets, memory that grows with the logins, and four small faults of the second trial |
 | [T-4536](relay.md) | P1 | S | M4 | defect | partial | `pod-services`, `pod-relay-core`, `pod-relay-serve`: the contracts of 2026-12-25 of the three relays, and a newer contract is no failure of `podrelay conform` |
+| [T-4537](upkeep.md) | P1 | S | M5 | defect | partial | Tests that take a Unix system for granted fail on Windows, and a Windows machine with no tools of Microsoft runs the tests |
+| [T-4538](transport.md) | P1 | S | M1 | defect | partial | `pod-core`: a UDP server on Windows ends at a client that closes its port before the answer |
+| [T-4539](upkeep.md) | P1 | S | M5 | defect | partial | The nightly is red for tests that measure the speed of an emulator or need 127.0.0.2 |
+| [T-4540](adapters.md) | P2 | S | M3 | defect | partial | `pod-warp`: a session that a relay cuts can lose the cause of its end |
+| [T-4541](transport.md) | P2 | S | M1 | defect | partial | `pod-link`: the dns carrier over HTTPS opens connection after connection when an open takes more than 2 s |
+| [T-4542](relay.md) | P3 | S | M2 | defect | partial | `pod-relay`: on Windows a live list misses a pool file that two writes made in one tick of the clock |
+| [T-4543](foundation.md) | P2 | S | M0 | defect | partial | `pod-core`: on Windows a private file and a replace refuse a path of more than 260 characters |

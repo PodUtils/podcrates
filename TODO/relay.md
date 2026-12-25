@@ -18747,3 +18747,31 @@ cargo test --release -p pod-portal --all-features --test memory -- --ignored --n
 sh scripts/plant-each.sh portal-large-table-refused portal-order-not-proven portal-foreign-listener-passes
 sh scripts/plant-each.sh hostprobe-listen-table-keeps-each-state
 ```
+
+# T-4542: `pod-relay`: on Windows a live list misses a pool file that two writes made in one tick of the clock
+
+**Source:** `a_live_list_reads_the_pool_that_changed_during_the_run` on a Windows machine.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The stamp of the pool file is its time, its size and its inode, and there was no inode on Windows. The clock of Windows
+can stand for 16 ms. Two writes with one time and one size gave one stamp, and the open used the old relays.
+
+## Premise
+
+- Measured: the test failed on Windows Server 2022 at its row with two lists of one size. It passed in the nightly.
+
+## Approach
+
+`pod_core::files::file_index` gives the number of the file on its volume. The stamp has it on Windows.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test live_list
+```
