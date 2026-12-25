@@ -291,8 +291,9 @@ A member makes the pair of its node in the net of OWNER:
 {"name": "p-...", "node_token": "...", "stop_token": "...", "expires": MS, "next": {}}
 ```
 
-`/v1/node/NAME`, `/v1/renew/NAME`, `/v1/rotate/NAME`, `/v1/halt/NAME`,
-`/v1/resume/NAME` and `/v1/stop/NAME` take these tokens as for each pair.
+`/v1/node/NAME`, `/v1/renew/NAME` and `/v1/stop/NAME` take these tokens as for
+each pair. So do `/v1/rotate/NAME`, `/v1/halt/NAME` and `/v1/resume/NAME` at a
+relay that has them: no client of a net needs these three.
 A pair of a net differs in this:
 
 * It has no connect token. The only way to its node is a leg by key, so the
@@ -364,6 +365,7 @@ request can work later with no change by a person. With `true` there is a
 | 429 | `slow_down` | yes | A rate of section 6. |
 | 429 | `pairs_full` | yes | `pair`: the key or the net has its pairs, each with a node. |
 | 503 | `store` | yes | The relay could not write, or cannot read the names of its owners now. Nothing changed. |
+| 503 | `parting` | yes | `put`: the list is in force, and a session of a key that it removed can still be open. Put the same index again: `200` comes when each one ended. |
 | 507 | `full` | no | `put` of a list by an owner with no place, or of anything by an owner that the relay does not know, at a full relay (section 6). Use another relay. |
 
 A client that gets a status with no `code` treats 5xx and 429 as "try
@@ -444,6 +446,11 @@ When the relay takes an index, and before it answers the put:
 3. Each leg that such a key opened ends with the same close, and the node at
    its other end hears `close` for that session.
 4. Each token of one leg that such a key drew is refused at its upgrade.
+
+A relay whose sessions live in other processes can fail to reach one of them. It
+gives no new leg to a removed key in any case, tries again by itself, and answers
+`503 parting` until each such session ended: a `200` always means that no session
+of a removed key is open.
 
 A leg that begins while the put runs must not slip through. The relay looks
 at the list again after the session is in its table, and ends it when the
