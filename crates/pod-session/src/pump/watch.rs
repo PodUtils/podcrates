@@ -117,7 +117,7 @@ impl Watch {
     /// This watch, with what `settings` give each link of its road: the
     /// window and whether it follows the path, the chunk and the heartbeat.
     pub fn settled(self, settings: &crate::Settings) -> Watch {
-        self.within(settings.window).paced(settings.paced).chunked(settings.chunk).beating(settings.beat())
+        self.within(settings.window).paced(settings.follows_path()).chunked(settings.chunk).beating(settings.beat())
     }
 
     /// The bytes of the application that one record carries at most: the

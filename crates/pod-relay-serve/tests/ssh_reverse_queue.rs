@@ -26,6 +26,7 @@ use pod_relay::reverse::several::{Place, Several};
 use pod_relay::reverse::{ChannelHandler, Layered, layered::NODE_BUDGET};
 use pod_relay_serve::ssh::reverse::queues::{QUEUE, Queues};
 use pod_relay_serve::ssh::reverse::{Pairs, outbox};
+use pod_session::Settings;
 use pod_session::budget::Tell;
 use pod_session::replay::PAIR_WINDOW_MAX;
 use relays_harness::reverse_harness::{Role, echo};
@@ -157,15 +158,18 @@ async fn the_window_follows_what_the_daemon_publishes() {
 ///
 /// The node echoes, so it has no more to send than the operator sent. An
 /// operator with 768 KiB in flight never brings 2 MiB to its own queue, as its
-/// acknowledgements wait behind the echo: this one knows a queue of 8 MiB.
+/// acknowledgements wait behind the echo: this one knows a queue of 8 MiB. Both
+/// ends keep the whole window in flight (`Settings::paced`): one that follows
+/// its path sends no more than the slow way takes, and meets no bound.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_slow_reader_ends_only_its_own_session() {
     let role = Role::with_pairs(Pairs::in_memory().with_queues(Queues::new(SMALL, None))).await;
+    let whole = Settings { paced: false, ..layer() };
     // What the node's far end says of each resume, and of a wait that holds.
     let far: Arc<Mutex<Vec<String>>> = Arc::default();
     let heard = far.clone();
     let tell = Tell::new(Arc::new(move |event: Event| heard.lock().unwrap().push(event.text)), "");
-    let handler = Layered::telling(echo(Arc::default()), layer().on_the_pair(), NODE_BUDGET, tell);
+    let handler = Layered::telling(echo(Arc::default()), whole.on_the_pair(), NODE_BUDGET, tell);
     let handler = handler.within(PAIR_WINDOW_MAX);
     let (slow_seen, other_seen) = (Seen::default(), Seen::default());
     let so_far = || {
@@ -180,7 +184,7 @@ async fn a_slow_reader_ends_only_its_own_session() {
     let (slow, other) = with_node(&role, handler, async |[mut behind, direct]| {
         behind.relay.port = port;
         let (behind, direct) = (at(behind, Some(QUEUE as u64)), at(direct, None));
-        let (slow, other) = (start(&behind, layer()).await, start(&direct, layer()).await);
+        let (slow, other) = (start(&behind, whole).await, start(&direct, layer()).await);
         // The other stream is open while the slow one meets the bound, and
         // carries less than the bound of its own queue.
         let met = async || {

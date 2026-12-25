@@ -210,9 +210,10 @@ async fn carried(link: DuplexStream, settings: Settings, len: usize) -> Vec<u8> 
 
 /// One session between a node and a client with a window each (`None` is an
 /// end that knows no published queue), `len` bytes each way at `rate`: the
-/// most that waited for the operator, and for the node.
+/// most that waited for the operator, and for the node. The whole window is in
+/// flight, whatever the path takes.
 async fn one_session(node: Option<usize>, client: Option<usize>, len: usize, rate: usize) -> [usize; 2] {
-    let settings = Settings::default().on_the_pair();
+    let settings = Settings { paced: false, ..Settings::default() }.on_the_pair();
     let took = Arc::new(Mutex::new(Vec::new()));
     let far = Layered::new(Both { took: took.clone(), len }, settings, 64 * MIB);
     let far = match node {

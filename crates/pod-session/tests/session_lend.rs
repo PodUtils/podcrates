@@ -19,9 +19,10 @@ const PIPE: usize = 256 * 1024;
 const LIMIT: Duration = Duration::from_secs(60);
 const LOAN: usize = PAIR_WINDOW_MAX - DEFAULT_CAPACITY;
 
-/// The settings of a far end at a relay that holds 8 MiB for a slow receiver.
+/// The settings of a far end at a relay that holds 8 MiB for a slow receiver,
+/// with the whole window in flight, so that a buffer fills.
 fn wide() -> Settings {
-    Settings { pair_window: PAIR_WINDOW_MAX, ..Settings::default() }.on_the_pair()
+    Settings { pair_window: PAIR_WINDOW_MAX, paced: false, ..Settings::default() }.on_the_pair()
 }
 
 /// `len` bytes that repeat after 251 of them.

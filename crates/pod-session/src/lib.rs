@@ -140,10 +140,11 @@ pub struct Settings {
     /// [`replay::pair_window`] gives the one of a relay that publishes what
     /// it holds.
     pub pair_window: usize,
-    /// Whether [`Settings::window`] is the most, and the bytes in flight of a
-    /// link follow its path under it ([`pace`]). [`Settings::on_the_pair`]
-    /// sets it where the road allows more than [`replay::PAIR_WINDOW`]; a
-    /// window of the caller's own stays as it is.
+    /// Whether the bytes in flight of a link follow its path ([`pace`]) under
+    /// a window of the pair's road that is larger than
+    /// [`replay::PAIR_WINDOW`]; `false` keeps the whole window in flight. A
+    /// smaller window, the caller's own window and another road follow
+    /// nothing ([`Settings::follows_path`]).
     pub paced: bool,
     /// How long after a loss the session waits for a new link: a
     /// far end keeps a lost session this long, and names it in its
@@ -212,7 +213,7 @@ impl Default for Settings {
             replay_capacity: replay::DEFAULT_CAPACITY,
             window: None,
             pair_window: replay::PAIR_WINDOW,
-            paced: false,
+            paced: true,
             resume_deadline: resume::RESUME_DEADLINE,
             client_deadline: None,
             wall_clock: std::time::SystemTime::now,
@@ -233,11 +234,9 @@ impl Default for Settings {
 impl Settings {
     /// These settings on the pair's road: each link carries
     /// [`Settings::pair_window`] at most with no acknowledgement, under the
-    /// relay's bound for a slow receiver. Where that is more than each relay
-    /// holds, the bytes in flight follow the path ([`Settings::paced`]).
+    /// relay's bound for a slow receiver.
     pub fn on_the_pair(self) -> Settings {
-        let paced = self.pair_window > replay::PAIR_WINDOW;
-        Settings { window: Some(self.pair_window), paced, ..self }
+        Settings { window: Some(self.pair_window), ..self }
     }
 
     /// These settings with `window` as the window of the pair's road, for a
@@ -257,11 +256,17 @@ impl Settings {
         self.window.is_some_and(|window| window != self.pair_window)
     }
 
+    /// Whether the window of a link is the most, and the bytes in flight follow
+    /// the path under it ([`Settings::paced`]).
+    pub fn follows_path(&self) -> bool {
+        self.paced && self.window.is_some() && self.pair_window > replay::PAIR_WINDOW
+    }
+
     /// These settings on a road with no relay of the contract between the
     /// ends (iroh, DERP, a quick tunnel): the replay buffer alone bounds the
     /// bytes in flight.
     pub fn off_the_pair(self) -> Settings {
-        Settings { window: None, paced: false, ..self }
+        Settings { window: None, ..self }
     }
 
     /// The feature names that this end gives: [`Settings::features`], with
