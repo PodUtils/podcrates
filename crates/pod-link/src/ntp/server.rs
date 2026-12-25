@@ -3,25 +3,28 @@
 //! the bytes that the listener end wrote, and gives the bytes of the request
 //! to that end. Each source address is one peer.
 
-use std::collections::HashMap;
 use std::io;
 use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
+use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::UdpSocket;
 use tokio::sync::mpsc;
+use tokio::time::Instant;
 
 use crate::carrier::{BoxIo, CarrierError, CarrierErrorKind, Listener, Pending};
 
 use super::NAME;
+use super::peers::{self, Peers};
 use super::session::MAX_PAYLOAD;
 use super::wire::{self, Timestamp, Types};
 
 /// The accept side of the NTP carrier: one peer for each source address
-/// that sends a request after the bind.
+/// that sends a request of the carrier after the bind, within the bounds of
+/// `peers`.
 pub struct NtpListener {
     /// The address of the socket.
     pub local_addr: SocketAddr,
@@ -49,57 +52,94 @@ impl Listener for NtpListener {
     }
 }
 
-/// Answer each request of each peer until the socket fails.
+/// The time between two looks for the peers that went silent.
+const SWEEP: Duration = Duration::from_secs(30);
+
+/// Answer each request of each peer until the socket fails, or until the
+/// listener and each peer are gone. A datagram that is no request, and one
+/// of a plain NTP client, makes no peer.
 pub(super) async fn run(socket: Arc<UdpSocket>, accept: mpsc::Sender<tokio::io::DuplexStream>, ring: usize) {
-    let mut peers: HashMap<SocketAddr, tokio::io::DuplexStream> = HashMap::new();
+    let mut peers = Peers::default();
     let mut types = Types::new(seed());
     let mut buffer = vec![0u8; 2048];
+    let mut sweep = tokio::time::interval(SWEEP);
+    sweep.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
-        let (bytes, from) = match socket.recv_from(&mut buffer).await {
-            Ok(pair) => pair,
-            Err(_) => return,
-        };
-        if let std::collections::hash_map::Entry::Vacant(slot) = peers.entry(from) {
-            let (near, far) = tokio::io::duplex(ring);
-            if accept.send(near).await.is_err() {
-                return;
+        let (bytes, from) = tokio::select! {
+            read = socket.recv_from(&mut buffer) => match read {
+                Ok(pair) => pair,
+                Err(_) => return,
+            },
+            _ = sweep.tick() => {
+                peers.sweep(Instant::now());
+                if accept.is_closed() && peers.len() == 0 {
+                    return;
+                }
+                continue;
             }
-            slot.insert(far);
-        }
-        let Some(end) = peers.get_mut(&from) else { continue };
+        };
         let Ok(request) = wire::parse(&buffer[..bytes]) else { continue };
         if request.mode != wire::MODE_CLIENT || request.version != wire::VERSION {
             continue;
         }
-        // The bytes up go to the listener end. A full pipe takes no reply,
-        // so the client gives the same bytes again at its next poll.
-        let payload = request.payload();
-        let mut rest = payload.as_slice();
-        let mut full = false;
-        while !rest.is_empty() {
-            match now_write(end, rest) {
-                Ok(0) => {
-                    full = true;
-                    break;
-                }
-                Ok(taken) => rest = &rest[taken..],
-                Err(_) => {
-                    full = true;
-                    break;
-                }
+        let mut peer = None;
+        if peers::of_this_carrier(&request) {
+            peer = match peers.take(from, &request, Instant::now(), ring, &accept) {
+                Ok(Some(peer)) => Some(peer),
+                // No reply: the client gives the same bytes at its next poll.
+                Ok(None) => continue,
+                Err(peers::Closed) => return,
+            };
+        }
+        let mut down = Vec::new();
+        if let Some(peer) = peer.as_deref_mut()
+            && let Some(end) = &mut peer.end
+        {
+            // The bytes up go to the listener end. A full pipe takes no
+            // reply, so the client gives the same bytes again at its next
+            // poll.
+            let taken = give(end, &request.payload());
+            if let Err(e) = &taken
+                && e.kind() != io::ErrorKind::BrokenPipe
+            {
+                continue;
             }
+            let mut value = vec![0u8; MAX_PAYLOAD.min(1024)];
+            let read = now_read(end, &mut value);
+            if taken.is_err() && !matches!(read, Ok(n) if n > 0) {
+                // The listener dropped its end, and each byte of it went out.
+                peer.end = None;
+            }
+            down = value[..read.unwrap_or(0)].to_vec();
         }
-        if full {
-            continue;
-        }
-        let mut value = vec![0u8; MAX_PAYLOAD.min(1024)];
-        let read = now_read(end, &mut value).unwrap_or(0);
-        let down = value[..read].to_vec();
         let at = Timestamp::now();
         let kind = types.take();
         let answered = wire::reply(&request, at, at, at, 2, kind, down);
         if let Ok(bytes) = answered.encode() {
             let _ = socket.send_to(&bytes, from).await;
+        }
+        if let Some(peer) = peer {
+            peer.answered = Some(at);
+        }
+    }
+}
+
+/// Give `bytes` to `end` with no wait: `WouldBlock` when its pipe is full,
+/// `BrokenPipe` when its other end is gone, also for no bytes.
+fn give<W: AsyncWrite + Unpin>(end: &mut W, bytes: &[u8]) -> io::Result<()> {
+    let mut rest = bytes;
+    loop {
+        let taken = match now_write(end, rest) {
+            // A full pipe takes no byte, which no byte does not need.
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock && rest.is_empty() => 0,
+            taken => taken?,
+        };
+        rest = &rest[taken..];
+        if rest.is_empty() {
+            return Ok(());
+        }
+        if taken == 0 {
+            return Err(io::ErrorKind::WouldBlock.into());
         }
     }
 }

@@ -30,6 +30,7 @@
 //! the listener are `client` and `server`.
 
 mod client;
+mod peers;
 mod server;
 pub mod session;
 pub mod wire;
