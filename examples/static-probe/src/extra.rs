@@ -91,3 +91,16 @@ pub fn trial() -> String {
     let got = pod_trial::check(manifest, &Default::default());
     format!("pod-trial: {}", got.map_or_else(|e| e.to_string(), |c| format!("{} cells", c.len())))
 }
+
+/// pod-portal: a server with one target, whose state is read before it
+/// listens.
+pub fn portal() -> String {
+    let token = pod_portal::Token::new("Authorization", pod_portal::Form::Text, "a-made-up-token-of-a-probe");
+    let target = pod_portal::Target::parse("probe=127.0.0.1:9", false);
+    let status = token.and_then(|token| {
+        let settings = pod_portal::Settings::new(token, vec![target?]);
+        let portal = pod_portal::Portal::new(settings, std::sync::Arc::new(|_: &pod_portal::Note| {}));
+        portal.map(|portal| portal.status()).map_err(|e| e.chain())
+    });
+    format!("pod-portal: {}", status.map_or_else(|e| e, |s| format!("{} of {} open", s.open, s.limit)))
+}

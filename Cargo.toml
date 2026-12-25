@@ -71,6 +71,7 @@ pod-oci = { path = "crates/pod-oci", version = "0.96.0" }
 pod-offline = { path = "crates/pod-offline", version = "0.96.0" }
 pod-opentunnel = { path = "crates/pod-opentunnel", version = "0.96.0" }
 pod-piping = { path = "crates/pod-piping", version = "0.96.0" }
+pod-portal = { path = "crates/pod-portal", version = "0.96.0" }
 pod-proxy = { path = "crates/pod-proxy", version = "0.96.0" }
 pod-qga = { path = "crates/pod-qga", version = "0.96.0" }
 pod-quic = { path = "crates/pod-quic", version = "0.96.0" }

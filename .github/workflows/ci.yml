@@ -20,9 +20,9 @@ name: ci
 #   size budget, a run of the probe and the tests on wasm32-wasip1 under a
 #   pinned wasmtime.
 # * install: the installer core (scripts/install/test.sh) with the
-#   installer of podlab as a release stamps it, and the installer of
-#   podrelay (scripts/install/test-podrelay.sh), against a mirror on the
-#   loopback, under dash, busybox sh and bash --posix, and in the labs of
+#   installer of podlab as a release stamps it, and the installers of
+#   podrelay and podportal (scripts/install/test-daemon.sh), against a mirror
+#   on the loopback, under dash, busybox sh and bash --posix, and in the labs of
 #   pod-lab that hold with no root; a skip fails.
 # * check-os: `cargo check` of the workspace (each target, each feature, no
 #   test) on macOS and Windows, so that a compile break there fails the push
@@ -522,6 +522,9 @@ jobs:
           # The daemon podrelay of pod-relay-serve (Linux only).
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
             cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-relay-serve --features cli --bin podrelay
+          # The server podportal of pod-portal (Linux only).
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
+            cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-portal --features cli --bin podportal
       # The OpenSSL of pod-gsr builds from source: its Configure needs a
       # perl of Windows, not the perl of Git Bash.
       - name: A perl for OpenSSL
@@ -591,6 +594,14 @@ jobs:
           sh scripts/check-static.sh "$exe"
           python3 -I scripts/check-strings.py "$exe"
           echo "| ${{ matrix.target }} podrelay | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
+      - name: podportal is static
+        if: matrix.zig
+        run: |
+          set -eu
+          exe=target/${{ matrix.target }}/release/podportal
+          sh scripts/check-static.sh "$exe"
+          python3 -I scripts/check-strings.py "$exe"
+          echo "| ${{ matrix.target }} podportal | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
       - name: pod-trial is static
         if: matrix.zig
         run: |
@@ -687,6 +698,8 @@ jobs:
         run: cargo build --locked --release -p pod-lab --features cli --bin podlab
       - name: podrelay
         run: cargo build --locked --release -p pod-relay-serve --features cli --bin podrelay
+      - name: podportal
+        run: cargo build --locked --release -p pod-portal --features cli --bin podportal
       # The labs need a user namespace with capabilities: Ubuntu keeps them
       # out with kernel.apparmor_restrict_unprivileged_userns=1.
       - name: The installer in each shell and each lab
@@ -696,6 +709,7 @@ jobs:
           if [ -f "$restrict" ]; then sudo sh -c "echo 0 > $restrict"; fi
           sh scripts/install/test.sh --strict
           sh scripts/install/test-podrelay.sh --strict
+          sh scripts/install/test-podportal.sh --strict
 
   # A compile break on Windows or macOS reaches main in a push that
   # builds on Linux alone; the nightly finds it hours later (T-4170). The

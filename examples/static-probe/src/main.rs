@@ -156,6 +156,7 @@ fn main() {
         extra::gzip(),
         extra::gotmpl(),
         extra::trial(),
+        extra::portal(),
     ]);
     let direct = pod_proxy::Dialer::new(
         pod_proxy::Settings::new("static-probe", pod_proxy::ProxyChoice::Direct),

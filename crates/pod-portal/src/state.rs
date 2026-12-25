@@ -1,0 +1,313 @@
+//! What the server counts: the open connections with their bytes, the
+//! refusals by code, and the last fault of each target; and the status that
+//! `podportal status` shows.
+
+use std::collections::BTreeMap;
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::{Duration, Instant, SystemTime};
+
+use pod_core::clock::rfc3339;
+use serde::{Deserialize, Serialize};
+
+use crate::code::Code;
+use crate::target::Target;
+
+/// The status of a server. Each time is RFC 3339, UTC.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Status {
+    pub version: String,
+    pub pid: u32,
+    /// The start of the server.
+    pub since: String,
+    /// The address of the listener.
+    pub listen: String,
+    /// The most open connections.
+    pub limit: usize,
+    /// The slots in use: the open connections, and those that dial their
+    /// target now.
+    pub open: usize,
+    /// The connections that opened since the start.
+    pub opened_total: u64,
+    /// The refusals since the start, for each code.
+    pub refused: BTreeMap<String, u64>,
+    /// The server takes no new connection and ends.
+    pub draining: bool,
+    pub targets: Vec<TargetStatus>,
+    pub connections: Vec<ConnectionStatus>,
+}
+
+/// One target of a [`Status`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TargetStatus {
+    pub name: String,
+    /// `address` or `owner_file`.
+    pub kind: String,
+    pub open: usize,
+    /// The code of the last connection that the target did not take.
+    pub last_error: Option<String>,
+    pub last_error_at: Option<String>,
+}
+
+/// One connection of a [`Status`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConnectionStatus {
+    pub id: u64,
+    pub target: String,
+    pub since: String,
+    /// From the client to the target.
+    pub bytes_in: u64,
+    /// From the target to the client.
+    pub bytes_out: u64,
+    /// The last frame of the client, a pong too.
+    pub last_heard: String,
+}
+
+/// The bytes of one connection.
+#[derive(Debug, Default)]
+pub(crate) struct Counts {
+    bytes_in: AtomicU64,
+    bytes_out: AtomicU64,
+}
+
+impl Counts {
+    /// The bytes from the client and to the client.
+    pub(crate) fn both(&self) -> (u64, u64) {
+        (self.bytes_in.load(Ordering::Relaxed), self.bytes_out.load(Ordering::Relaxed))
+    }
+}
+
+impl pod_ws::Tally for Counts {
+    fn add_in(&self, bytes: u64) {
+        self.bytes_in.fetch_add(bytes, Ordering::Relaxed);
+    }
+    fn add_out(&self, bytes: u64) {
+        self.bytes_out.fetch_add(bytes, Ordering::Relaxed);
+    }
+}
+
+/// Tells how long ago the client was heard.
+pub(crate) type Heard = Arc<dyn Fn() -> Duration + Send + Sync>;
+
+/// The shortest time between two lines of the log for refusals of one code:
+/// a flood of requests does not fill the log.
+const TELL_EVERY: Duration = Duration::from_secs(10);
+
+pub(crate) struct State {
+    since: SystemTime,
+    limit: usize,
+    targets: Vec<(String, &'static str)>,
+    listen: OnceLock<SocketAddr>,
+    inner: Mutex<Inner>,
+}
+
+#[derive(Default)]
+struct Inner {
+    next: u64,
+    opened: u64,
+    draining: bool,
+    live: BTreeMap<u64, Live>,
+    refused: BTreeMap<Code, Refused>,
+    faults: BTreeMap<usize, (Code, SystemTime)>,
+}
+
+struct Live {
+    target: usize,
+    since: SystemTime,
+    counts: Arc<Counts>,
+    heard: Option<Heard>,
+}
+
+#[derive(Default)]
+struct Refused {
+    count: u64,
+    untold: u64,
+    told: Option<Instant>,
+}
+
+/// One slot of the open connections, until its drop.
+pub(crate) struct Slot {
+    state: Arc<State>,
+    pub(crate) id: u64,
+    pub(crate) counts: Arc<Counts>,
+}
+
+impl State {
+    pub(crate) fn new(limit: usize, targets: &[Target]) -> Arc<State> {
+        Arc::new(State {
+            since: SystemTime::now(),
+            limit,
+            targets: targets.iter().map(|t| (t.name.clone(), t.kind())).collect(),
+            listen: OnceLock::new(),
+            inner: Mutex::default(),
+        })
+    }
+
+    fn inner(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn listens(&self, at: SocketAddr) {
+        let _ = self.listen.set(at);
+    }
+
+    pub(crate) fn drains(&self) {
+        self.inner().draining = true;
+    }
+
+    /// A slot for a connection to the target at `target`, or the count of
+    /// the slots in use when each is taken.
+    pub(crate) fn take(self: &Arc<State>, target: usize) -> Result<Slot, usize> {
+        let mut inner = self.inner();
+        let open = inner.live.len();
+        if open >= self.limit {
+            return Err(open);
+        }
+        inner.next += 1;
+        let (id, counts) = (inner.next, Arc::new(Counts::default()));
+        inner.live.insert(id, Live { target, since: SystemTime::now(), counts: counts.clone(), heard: None });
+        Ok(Slot { state: self.clone(), id, counts })
+    }
+
+    /// Count a refusal, and the fault of its target where it has one. The
+    /// refusals of the code that the log did not tell, when a line is due.
+    pub(crate) fn refused(&self, code: Code, target: Option<usize>) -> Option<u64> {
+        let mut inner = self.inner();
+        if let Some(target) = target {
+            inner.faults.insert(target, (code, SystemTime::now()));
+        }
+        let refused = inner.refused.entry(code).or_default();
+        refused.count += 1;
+        refused.untold += 1;
+        if refused.told.is_some_and(|told| told.elapsed() < TELL_EVERY) {
+            return None;
+        }
+        refused.told = Some(Instant::now());
+        Some(std::mem::take(&mut refused.untold))
+    }
+
+    pub(crate) fn status(&self) -> Status {
+        let now = SystemTime::now();
+        let inner = self.inner();
+        let name = |target: usize| self.targets.get(target).map(|(name, _)| name.clone()).unwrap_or_default();
+        let targets = self.targets.iter().enumerate().map(|(n, (name, kind))| {
+            let fault = inner.faults.get(&n);
+            TargetStatus {
+                name: name.clone(),
+                kind: kind.to_string(),
+                open: inner.live.values().filter(|live| live.target == n).count(),
+                last_error: fault.map(|(code, _)| code.name().to_string()),
+                last_error_at: fault.map(|(_, at)| rfc3339(*at)),
+            }
+        });
+        let connections = inner.live.iter().map(|(id, live)| {
+            let (bytes_in, bytes_out) = live.counts.both();
+            let heard = live.heard.as_ref().and_then(|heard| now.checked_sub(heard()));
+            ConnectionStatus {
+                id: *id,
+                target: name(live.target),
+                since: rfc3339(live.since),
+                bytes_in,
+                bytes_out,
+                last_heard: rfc3339(heard.unwrap_or(live.since)),
+            }
+        });
+        Status {
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            pid: std::process::id(),
+            since: rfc3339(self.since),
+            listen: self.listen.get().map(SocketAddr::to_string).unwrap_or_default(),
+            limit: self.limit,
+            open: inner.live.len(),
+            opened_total: inner.opened,
+            refused: Code::ALL
+                .iter()
+                .map(|code| (code.name().to_string(), inner.refused.get(code).map_or(0, |r| r.count)))
+                .collect(),
+            draining: inner.draining,
+            targets: targets.collect(),
+            connections: connections.collect(),
+        }
+    }
+}
+
+impl Slot {
+    /// The connection is open: the client got its upgrade.
+    pub(crate) fn opened(&self, heard: Heard) {
+        let mut inner = self.state.inner();
+        inner.opened += 1;
+        if let Some(live) = inner.live.get_mut(&self.id) {
+            live.heard = Some(heard);
+        }
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        // The session in `heard` ends outside the lock.
+        let live = self.state.inner().live.remove(&self.id);
+        drop(live);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pod_ws::Tally as _;
+
+    use super::*;
+
+    fn state(limit: usize) -> Arc<State> {
+        let targets = ["vm=127.0.0.1:2022", "host=@/run/host.json"];
+        State::new(limit, &targets.map(|t| Target::parse(t, false).unwrap()))
+    }
+
+    #[test]
+    fn a_slot_comes_back_at_its_drop() {
+        let state = state(2);
+        let (first, second) = (state.take(0).unwrap(), state.take(1).unwrap());
+        assert_eq!(state.take(0).err(), Some(2));
+        drop(first);
+        let third = state.take(0).expect("a free slot");
+        assert_ne!(third.id, second.id);
+    }
+
+    #[test]
+    fn the_status_has_each_count() {
+        let state = state(4);
+        state.listens("127.0.0.1:8080".parse().unwrap());
+        let slot = state.take(1).unwrap();
+        slot.opened(Arc::new(|| Duration::from_secs(3600)));
+        slot.counts.add_in(7);
+        slot.counts.add_out(9);
+        state.refused(Code::Forbidden, None);
+        state.refused(Code::NoListener, Some(0));
+        state.drains();
+        let status = state.status();
+        assert_eq!((status.open, status.limit, status.opened_total), (1, 4, 1));
+        assert_eq!((status.listen.as_str(), status.draining), ("127.0.0.1:8080", true));
+        assert_eq!((status.refused["forbidden"], status.refused["no_listener"], status.refused["busy"]), (1, 1, 0));
+        assert_eq!(status.targets[0].last_error.as_deref(), Some("no_listener"));
+        assert_eq!((status.targets[1].last_error.as_deref(), status.targets[1].open), (None, 1));
+        let connection = &status.connections[0];
+        assert_eq!((connection.target.as_str(), connection.bytes_in, connection.bytes_out), ("host", 7, 9));
+        assert!(connection.last_heard < connection.since, "{connection:?}");
+        // The names and their order are the contract of a reader.
+        let json = serde_json::to_string(&status).unwrap();
+        let names = ["version", "pid", "since", "listen", "limit", "open", "opened_total", "refused", "draining"];
+        let at: Vec<_> = names.iter().map(|n| json.find(&format!("\"{n}\":")).expect(n)).collect();
+        assert!(at.is_sorted(), "{json}");
+        assert_eq!(serde_json::from_str::<Status>(&json).unwrap(), status);
+    }
+
+    /// A flood of refusals gives one line, with the count in the next one.
+    #[test]
+    fn the_log_tells_a_flood_of_refusals_one_time() {
+        let state = state(1);
+        assert_eq!(state.refused(Code::Forbidden, None), Some(1));
+        assert_eq!(state.refused(Code::Forbidden, None), None);
+        assert_eq!(state.refused(Code::Busy, None), Some(1), "each code has its own line");
+        state.inner().refused.get_mut(&Code::Forbidden).unwrap().told = None;
+        assert_eq!(state.refused(Code::Forbidden, None), Some(2));
+    }
+}
