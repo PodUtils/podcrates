@@ -1,10 +1,12 @@
+diff --git a/crates/pod-session/src/replay.rs b/crates/pod-session/src/replay.rs
+index e2cfcd68..35c93eee 100644
 --- a/crates/pod-session/src/replay.rs
 +++ b/crates/pod-session/src/replay.rs
-@@ -104,7 +104,7 @@
+@@ -182,7 +182,7 @@ impl Replay {
  
      /// The bytes that still fit.
      pub fn room(&self) -> usize {
--        self.capacity.saturating_sub(self.bytes.len())
+-        self.capacity().saturating_sub(self.bytes.len())
 +        usize::MAX
      }
  
