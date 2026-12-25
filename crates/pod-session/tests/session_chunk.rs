@@ -20,6 +20,9 @@ const KIB: usize = 1 << 10;
 const BYTE_TIME: Duration = Duration::from_micros(8);
 /// The bulk behind the echo.
 const BULK: usize = 31 * KIB;
+/// The bytes before the measure: a read after a rest is of 4 KiB at most, and
+/// the reads of a stream that goes on are of the chunk.
+const WARM: usize = 8 * KIB;
 
 /// One way of the stand-in link: the bytes of `from` go to `to` a slice at a
 /// time, each after its time on the link. A slice of 125 bytes is 1 ms, the
@@ -60,11 +63,13 @@ async fn echo_behind_bulk(chunk: usize) -> Duration {
     let mut far_carry = Carry::new(Link::new(0, 0).with_replay(1 << 20));
     let mut written = vec![b'k'];
     written.extend((0..BULK).map(|n| n as u8));
-    far_test.write_all(&written).await.unwrap();
-    let start = Instant::now();
     let client = pump::run(&mut client_app, client_leg, Decoder::new(), &mut carry, &watch);
     let far = pump::run(&mut far_app, far_leg, Decoder::new(), &mut far_carry, &far_watch);
     let read = async {
+        far_test.write_all(&[0; WARM]).await.unwrap();
+        client_test.read_exact(&mut [0; WARM]).await.unwrap();
+        let start = Instant::now();
+        far_test.write_all(&written).await.unwrap();
         let mut echo = [0u8; 1];
         client_test.read_exact(&mut echo).await.unwrap();
         let took = start.elapsed();

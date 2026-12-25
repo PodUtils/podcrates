@@ -30,6 +30,9 @@ const BYTE_TIME: Duration = Duration::from_micros(8);
 const SLICE: usize = 125;
 /// The bulk behind the echo.
 const BULK: usize = 63 * KIB;
+/// The bytes before the measure: a read after a rest is of 4 KiB at most, and
+/// the reads of a stream that goes on are of the chunk.
+const WARM: usize = 8 * KIB;
 
 /// One way of the stand-in link: the bytes of `from` go to `to` a slice at a
 /// time, each after its time on the link.
@@ -73,9 +76,11 @@ async fn echo_behind_bulk(chunk: usize) -> Duration {
     let (target, mut sshd) = tokio::io::duplex(256 * KIB);
     let mut written = vec![b'k'];
     written.extend((0..BULK).map(|n| n as u8));
-    sshd.write_all(&written).await.unwrap();
-    let start = Instant::now();
     let read = async {
+        sshd.write_all(&[0; WARM]).await.unwrap();
+        user.read_exact(&mut [0; WARM]).await.unwrap();
+        let start = Instant::now();
+        sshd.write_all(&written).await.unwrap();
         let mut echo = [0u8; 1];
         user.read_exact(&mut echo).await.unwrap();
         let took = start.elapsed();

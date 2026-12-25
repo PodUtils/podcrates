@@ -40,7 +40,11 @@ impl std::error::Error for DecodeError {}
 /// Whole records out of the bytes of one link.
 #[derive(Debug, Default)]
 pub struct Decoder {
+    /// The bytes of the link, whose records before `at` were taken.
     buf: Vec<u8>,
+    at: usize,
+    /// The buffer of a `DATA` that its reader is done with, for the next one.
+    spare: Vec<u8>,
     failed: Option<DecodeError>,
 }
 
@@ -52,13 +56,30 @@ impl Decoder {
     /// Bytes read from the link, in order.
     pub fn push(&mut self, bytes: &[u8]) {
         if self.failed.is_none() {
+            self.buf.drain(..std::mem::take(&mut self.at));
             self.buf.extend_from_slice(bytes);
+        }
+    }
+
+    /// The bytes of a `DATA` went on: its buffer serves the next one, so that a
+    /// stream of them asks the allocator for none.
+    pub fn recycle(&mut self, bytes: Vec<u8>) {
+        if bytes.capacity() > self.spare.capacity() {
+            self.spare = bytes;
+        }
+    }
+
+    /// Nothing came for a time: the buffers go, but for a part of a record.
+    pub fn rest(&mut self) {
+        self.spare = Vec::new();
+        if self.buffered() == 0 {
+            (self.buf, self.at) = (Vec::new(), 0);
         }
     }
 
     /// The bytes held that are not a whole record yet.
     pub fn buffered(&self) -> usize {
-        self.buf.len()
+        self.buf.len() - self.at
     }
 
     /// The next whole record, or `None` until more bytes come. After an
@@ -70,7 +91,7 @@ impl Decoder {
         }
         match self.take() {
             Err(e) => {
-                self.buf.clear();
+                (self.buf, self.at) = (Vec::new(), 0);
                 self.failed = Some(e.clone());
                 Err(e)
             }
@@ -79,25 +100,35 @@ impl Decoder {
     }
 
     fn take(&mut self) -> Result<Option<Record>, DecodeError> {
-        let Some(&first) = self.buf.first() else { return Ok(None) };
+        let buf = &self.buf[self.at..];
+        let Some(&first) = buf.first() else { return Ok(None) };
         // A wrong type is known at its first byte; waiting for a body that a
         // peer with no layer will never send would only hang.
         if !(kind::GREETING..=kind::END).contains(&first) {
             return Err(DecodeError::UnknownType(first));
         }
-        if self.buf.len() < HEADER {
+        if buf.len() < HEADER {
             return Ok(None);
         }
-        let len = u32::from_be_bytes([self.buf[1], self.buf[2], self.buf[3], self.buf[4]]);
+        let len = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
         if len as usize > MAX_BODY {
             return Err(DecodeError::TooLong(len));
         }
         let end = HEADER + len as usize;
-        if self.buf.len() < end {
+        if buf.len() < end {
             return Ok(None);
         }
-        let record = decode_body(first, &self.buf[HEADER..end])?;
-        self.buf.drain(..end);
+        let body = &buf[HEADER..end];
+        let record = match body.split_first_chunk::<8>() {
+            Some((offset, payload)) if first == kind::DATA => {
+                let mut bytes = std::mem::take(&mut self.spare);
+                bytes.clear();
+                bytes.extend_from_slice(payload);
+                Record::Data { offset: u64::from_be_bytes(*offset), bytes }
+            }
+            _ => decode_body(first, body)?,
+        };
+        self.at += end;
         Ok(Some(record))
     }
 }

@@ -42,7 +42,7 @@ pub(crate) use carry::take_frame;
 pub use carry::{Carried, Held, Start};
 
 use crate::exporter::Exporter;
-use crate::frame::{self, END, NET, SUITES, VERDICT};
+use crate::frame::{self, END, LENGTH, NET, SUITES, VERDICT};
 use crate::net::Docs;
 use crate::record::Suite;
 use crate::{Error, HANDSHAKE_LIMIT, MAX_DATA, MAX_MESSAGE, Refusal, TAG};
@@ -381,10 +381,30 @@ fn sealed(state: &StatelessTransportState, nonce: &mut u64, kind: u8, body: &[u8
     let mut plain = Vec::with_capacity(1 + body.len());
     plain.push(kind);
     plain.extend_from_slice(body);
-    let mut cipher = vec![0u8; plain.len() + TAG];
-    let n = state.write_message(*nonce, &plain, &mut cipher).map_err(|e| Error::Malformed(e.to_string()))?;
+    let mut frame = Vec::new();
+    let n = seal_into(state, nonce, &plain, &mut frame)?;
+    frame.truncate(n);
+    Ok(frame)
+}
+
+/// Encrypt `plain`, a message with its type first, with the next nonce out, into
+/// the front of `frame`: the bytes of its frame, whose count is the result. The
+/// buffer only grows, so one buffer serves each message of a direction.
+fn seal_into(
+    state: &StatelessTransportState,
+    nonce: &mut u64,
+    plain: &[u8],
+    frame: &mut Vec<u8>,
+) -> Result<usize, Error> {
+    let need = LENGTH + plain.len() + TAG;
+    if frame.len() < need {
+        frame.resize(need, 0);
+    }
+    let cipher = &mut frame[LENGTH..need];
+    let n = state.write_message(*nonce, plain, cipher).map_err(|e| Error::Malformed(e.to_string()))?;
     *nonce += 1;
-    frame::framed(&cipher[..n])
+    frame[..LENGTH].copy_from_slice(&frame::length_of(n)?);
+    Ok(LENGTH + n)
 }
 
 /// Read one frame, and check and decrypt it with the next nonce in: its type

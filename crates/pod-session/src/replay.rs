@@ -16,6 +16,8 @@ use super::offset::OffsetError;
 /// receiver and the SSH window is 512 KiB, so 4 MiB keeps the bytes of a lost
 /// link (the decision of podssh T-152).
 pub const DEFAULT_CAPACITY: usize = 4 << 20;
+/// The memory that an empty buffer keeps while its stream goes on.
+const KEPT: usize = 1 << 20;
 /// The largest capacity that the setting gives.
 pub const MAX_CAPACITY: usize = 16 << 20;
 
@@ -225,11 +227,21 @@ impl Replay {
             self.bytes.drain(..n);
             self.start = offset;
         }
-        // An empty buffer gives its memory back, so an idle session holds none.
-        if self.bytes.is_empty() && self.bytes.capacity() > 64 * 1024 {
-            self.bytes = VecDeque::new();
+        // A stream whose far end keeps up empties the buffer at each
+        // acknowledgement: only a large one goes at once, the rest with
+        // [`Replay::rest`].
+        if self.bytes.capacity() > KEPT {
+            self.rest();
         }
         Ok(())
+    }
+
+    /// Nothing moves: an empty buffer gives its memory back, so an idle session
+    /// holds none.
+    pub(crate) fn rest(&mut self) {
+        if self.bytes.is_empty() {
+            self.bytes = VecDeque::new();
+        }
     }
 
     /// The bytes from `offset` to the end, to send again, in the two parts

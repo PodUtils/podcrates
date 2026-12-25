@@ -20,8 +20,8 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
 use pod_ws::session::close_code_and_reason;
-use pod_ws::{RelaySession, SessionError, frame};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
+use pod_ws::{Body, Reads, RelaySession, SessionError, frame};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, watch};
 
 /// Each direction of the pipe between the link and its pumps.
@@ -85,19 +85,19 @@ async fn up<S>(
 ) where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
-    let mut buf = vec![0u8; CHUNK];
+    let mut reads = Reads::new(session.pool().clone(), CHUNK);
     loop {
-        let n = tokio::select! {
-            n = from_pipe.read(&mut buf) => n.unwrap_or(0),
+        let bytes = tokio::select! {
+            read = reads.next(&mut from_pipe) => read.unwrap_or_else(|_| Vec::new().into()),
             () = ended_by(&mut end) => return,
         };
-        if n == 0 {
+        if bytes.is_empty() {
             // No half-close at the relay: the far end's bytes that were on
             // their way still come before its answer.
             let _ = session.send_close(1000, "").await;
             return;
         }
-        if let Err(e) = session.send_binary(&buf[..n]).await {
+        if let Err(e) = session.send_body(bytes).await {
             fail(&why, format!("sending to {who} failed: {e}"));
             let _ = ended.send(true);
             return;
@@ -129,7 +129,7 @@ async fn down<S>(
         tokio::pin!(liveness);
         loop {
             let read = tokio::select! {
-                read = session.read_frame() => read,
+                read = session.read_message() => read,
                 dead = &mut liveness => {
                     fail(&why, dead.to_string());
                     return;
@@ -146,13 +146,13 @@ async fn down<S>(
             };
             match f.opcode {
                 frame::OPCODE_BINARY | frame::OPCODE_TEXT => {
-                    if push(&room, &queue, f.payload).await.is_err() {
+                    if push(&room, &queue, f.body).await.is_err() {
                         // The link was dropped: nobody reads any more.
                         return;
                     }
                 }
                 frame::OPCODE_CLOSE => {
-                    let (code, reason) = close_code_and_reason(&f.payload);
+                    let (code, reason) = close_code_and_reason(&f.body);
                     if !matches!(code, None | Some(1000)) {
                         let reason = pod_core::text::one_line(&reason);
                         fail(&why, format!("{who} closed the link: {} {reason}", code.unwrap_or(0)));
@@ -178,12 +178,13 @@ async fn down<S>(
 
 /// A queued message with the permits of its bytes, which free when it is
 /// dropped.
-type Queued = (Vec<u8>, OwnedSemaphorePermit);
+type Queued = (Body, OwnedSemaphorePermit);
 
 /// Queue `bytes` once the budget has room for them (all of it, or for a
 /// message larger than the budget, the whole budget); `Err`: nobody takes
 /// the queue any more.
-async fn push(room: &Arc<Semaphore>, queue: &mpsc::UnboundedSender<Queued>, bytes: Vec<u8>) -> Result<(), ()> {
+async fn push(room: &Arc<Semaphore>, queue: &mpsc::UnboundedSender<Queued>, bytes: impl Into<Body>) -> Result<(), ()> {
+    let bytes = bytes.into();
     let permits = bytes.len().min(BUDGET) as u32;
     let permit = room.clone().acquire_many_owned(permits).await.map_err(|_| ())?;
     queue.send((bytes, permit)).map_err(|_| ())

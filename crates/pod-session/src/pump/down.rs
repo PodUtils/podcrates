@@ -38,6 +38,11 @@ const HOLD_MAX: usize = 2 * MAX_CAPACITY + (1 << 20);
 /// slow application held a window, and a fast one holds a read or two.
 const HOLD_KEPT: usize = 1 << 20;
 
+/// The bytes of one read of the link while they come, and of the read that waits
+/// with none before it.
+const READ: usize = 64 * 1024;
+const FIRST_READ: usize = 4 * 1024;
+
 /// `n` bytes from the front reached the application.
 fn taken(undelivered: &mut VecDeque<u8>, n: usize) {
     undelivered.drain(..n);
@@ -92,6 +97,8 @@ enum Next {
     Wrote(std::io::Result<usize>),
     Read(std::io::Result<usize>),
     AckDue,
+    /// Nothing came for a time ([`pod_ws::body::REST`]).
+    Rest,
 }
 
 /// Read the link until it ends, and give the application each new byte.
@@ -117,7 +124,9 @@ where
     W: AsyncWrite + Unpin,
     R: AsyncRead + Unpin,
 {
-    let mut buf = vec![0u8; 64 * 1024];
+    let mut buf = vec![0u8; FIRST_READ];
+    // When the buffers go, if no byte comes before.
+    let mut rest_at: Option<Instant> = None;
     // When the bytes not yet acknowledged must be.
     let mut ack_at: Option<Instant> = None;
     // This link's round trip is its own: the last link's road may not be its
@@ -162,7 +171,10 @@ where
             match event {
                 // Held for the application, which takes it below, while the
                 // link is read on.
-                Ok(Event::Deliver(bytes)) => undelivered.extend(&bytes),
+                Ok(Event::Deliver(bytes)) => {
+                    undelivered.extend(&bytes);
+                    decoder.recycle(bytes);
+                }
                 Ok(Event::Reply(record)) => outbox.reply(record),
                 Ok(Event::Closed(reason)) => {
                     return after_delivery(app, undelivered, state, End::Closed(reason)).await;
@@ -210,6 +222,7 @@ where
             wrote = app.write(undelivered.as_slices().0), if !undelivered.is_empty() => Next::Wrote(wrote),
             read = link.read(&mut buf), if reading => Next::Read(read),
             () = sleep_until_some(ack_at) => Next::AckDue,
+            () = sleep_until_some(rest_at), if undelivered.is_empty() => Next::Rest,
         };
         match next {
             Next::Wrote(Ok(n)) if n > 0 => {
@@ -232,12 +245,23 @@ where
                     outbox.ack();
                 }
             }
+            // An idle session holds no buffer of the bytes that it carried.
+            Next::Rest => {
+                (rest_at, buf) = (None, vec![0u8; FIRST_READ]);
+                decoder.rest();
+                *undelivered = VecDeque::new();
+                lock(state).rest();
+            }
             Next::Read(Ok(0)) => return End::Lost(None),
             Next::Read(Ok(n)) => {
                 *lock(heard) = Instant::now();
                 hearing.heard();
                 watch.count(n as u64);
                 decoder.push(&buf[..n]);
+                rest_at = Some(Instant::now() + pod_ws::body::REST);
+                if n == FIRST_READ {
+                    buf.resize(READ, 0);
+                }
             }
             Next::Read(Err(e)) => return End::Lost(Some(e)),
         }
