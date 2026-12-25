@@ -195,3 +195,32 @@ fn adopt_takes_the_cap_of_explicit_and_default_deployment_relays() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The move of the reverse road by the cap that the caller knows: with no
+/// knowledge, 48 MiB; at a relay with no cap, no move for bytes; under each
+/// other cap, the move of the forward road at a trusted relay. From a cap of
+/// 4 MiB, the move and the window of the pair's road stay under the cap.
+#[test]
+fn the_move_of_the_reverse_road_goes_by_the_known_cap() {
+    use pod_session::resume::MOVE_BYTES;
+    assert_eq!(MOVE_BYTES, 48 * MIB);
+    let rows: [(Option<u64>, u64); 9] = [
+        (None, MOVE_BYTES),
+        (Some(0), MOVE_BYTES),
+        (Some(MIB), 768 << 10),
+        (Some(8 * MIB), 6 * MIB),
+        (Some(64 * MIB), MOVE_BYTES),
+        (Some(256 * MIB), 192 * MIB),
+        (Some(4096 * MIB), 3072 * MIB),
+        (Some(JS_MAX_SAFE_INTEGER), 0),
+        (Some(UNLIMITED), 0),
+    ];
+    for (cap, moves) in rows {
+        assert_eq!(reverse_move_bytes(cap), moves, "cap {cap:?}");
+    }
+    for cap in [4 * MIB, 8 * MIB, 64 * MIB, 256 * MIB, UNLIMITED] {
+        let move_bytes = reverse_move_bytes(Some(cap));
+        let settings = pod_session::Settings { move_bytes, ..pod_session::Settings::default().on_the_pair() };
+        assert!(settings.under_cap(cap).is_ok(), "cap {cap}: {:?}", settings.under_cap(cap).err());
+    }
+}

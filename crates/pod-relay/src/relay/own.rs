@@ -82,6 +82,24 @@ pub fn adopt(ctx: &Context, explicit: bool, relay: &Relay) -> Option<u64> {
     cap
 }
 
+/// The bytes of one link, both ways, at which the layer moves a session of
+/// the reverse road to a new link (`pod_session::Settings::move_bytes`), at a
+/// relay whose cap of a session the caller knows: published by the relay, or
+/// given by the user. It is the move of the forward road under the same cap
+/// at a trusted relay (`Offer::fit_at`): 0, no move for bytes, where the
+/// relay has no cap ([`is_unlimited`]). `None`, and a cap of 0, are a relay
+/// whose cap nobody knows: `pod_session::resume::MOVE_BYTES`, which is safe
+/// under the cap of 64 MiB that a relay can have.
+///
+/// Under a cap of less than 4 MiB, give the settings the window of the
+/// forward road too (`forward_layer::offer::window_under`): the window of the
+/// pair's road alone (768 KiB) is more than the quarter that this move leaves.
+pub fn reverse_move_bytes(cap: Option<u64>) -> u64 {
+    let max_session_bytes = cap.filter(|cap| *cap > 0);
+    let offer = crate::forward_layer::Offer { max_session_bytes, ..Default::default() };
+    offer.fit_at(pod_session::Settings::default(), true).move_bytes
+}
+
 /// Fetch `/relays.json` in the background once a day for an explicit relay or
 /// any host of the default deployment (including `mw-*`) so its published
 /// `limits.max_session_bytes` and Split-HTTP advertisement are kept for
