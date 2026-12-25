@@ -250,18 +250,11 @@ impl Enrolment for Cloudflare {
             if device.token.is_empty() {
                 return Err(EnrolError::Protocol("the registration answer carried no token".into()));
             }
-            let mut enrolled =
-                register::enrol_masque(&self.api, &device.id, &device.token, &identity.spki_b64(), hints.name.clone())
-                    .await
-                    .map_err(of_api)?;
-            enrolled.token = device.token;
-            if enrolled.tunnel_type != "masque" {
-                return Err(EnrolError::Protocol(format!(
-                    "the API kept tunnel_type {:?} in place of masque",
-                    enrolled.tunnel_type
-                )));
+            let enrolled = register::enrol_created(&self.api, &device, identity, hints).await;
+            if enrolled.is_err() {
+                register::discard(&self.api, &device).await;
             }
-            Ok(Enrolled::of_device("cloudflare", enrolled))
+            Ok(Enrolled::of_device("cloudflare", enrolled.map_err(of_api)?))
         })
     }
 }

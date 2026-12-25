@@ -3700,3 +3700,86 @@ cargo test -p pod-relay --lib rank_list
   against 118 to 132 ms of the fix on a far relay host (lease-3, A/B r1). `a_dropped_send_keeps_the_capsules_whole`
   pins the fault of Problem 1 for a send in parts that does not keep its rest: a dropped send lost the rest of a
   capsule, and the next capsule header went into its value.
+
+# T-4521: `pod-warp`: a team account has a word in `managed`, and a field of an unknown form costs the device (PodUtils/podnet#1075)
+
+**Source:** PodUtils/podnet#1075; items C1 and C2 of the needs of dot-bridge (Azathothas/ToolKit).
+**Category:** defect
+**Milestone:** M3
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+1. `podnet warp register --team-token` fails with a real organization. `POST /reg` makes the device, and its answer has
+   a string in `account.managed`. `Account::managed` is a `bool`, so the answer does not decode (exit 69).
+2. The caller keeps no id, no token and no key. Each try leaves a device in the organization that no one can use.
+3. The error does not name the field.
+
+## Premise
+
+- Read: `device_of` in `crates/pod-warp/src/register.rs` decodes the whole answer or nothing, and each road uses it
+  (the `POST`, the `PATCH`, the `GET`). `register_or_load` writes the record after the decode.
+- Read: `crates/pod-warp/src/provider.rs` (`Cloudflare::enrol`) keeps no file. An enrolment that fails there loses the
+  record of the device.
+- Measured by the author of the issue: with that one field changed to a boolean on the way, the registration and the
+  session work. The issue gives the names and the types of a real answer, with no value.
+- Measured by a tester of the consumer: the word of a member of a team is `not_api_managed`. The other words are not
+  known.
+
+## Approach
+
+1. `Account::managed` is a `String`, the word of the service. A boolean of an older record reads as the word `true` or
+   as no word. The record omits an empty word, so that an older version reads the record of an anonymous device.
+2. `crates/pod-warp/src/answer.rs` reads an answer and leaves out each field that does not fit, with a warning that has
+   the path and the JSON type of the field and never its value. Only `id` has no default.
+3. An answer to the `PATCH` with no front door that reads keeps the record in the state `created`. The next run enrols
+   the same device. After a `GET` or a new key, each field that the answer lost comes from the record before it.
+4. `Cloudflare::enrol` keeps no record, so it removes the device when the enrolment failed, with a time limit.
+5. `stand::warp::Api::serve_team` of `pod-testkit` gives the form of a real answer.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features
+cargo test -p pod-testkit --all-features
+sh scripts/plant-each.sh warp-odd-field-costs-the-device
+```
+
+# T-4524: `pod-warp`: a new TUN session sends TCP at once, and the caller filters its packets (PodUtils/podnet#1075)
+
+**Source:** PodUtils/podnet#1075, the last section; the ask of podnet for item N5 of the needs of dot-bridge (Azathothas/ToolKit).
+**Category:** defect
+**Milestone:** M3
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+1. The other devices of a team reach a new session of `warp tun` only after the session sent TCP. The first packet of an
+   idle host is the SYN of the probe, 30 s after the start.
+2. The packets of the other devices reach each port of the host, also a port that Docker publishes. The caller has no
+   place where it can refuse one.
+
+## Premise
+
+- Measured by the author of the issue: about 31 s to the first answer with the probe alone, 0.5 s after one TCP
+  connection.
+- Read: `run` in `crates/pod-warp/src/tun.rs` starts the interval of the probe at `now + every`.
+- Not measured: the time with this change against the real service.
+
+## Approach
+
+1. `TunProbe::early` gives a SYN until the first answer. `run` sends one at the start and then each `EARLY_EVERY`
+   (1 s), until the probe itself starts. No miss of it counts.
+2. `TunSettings::filter` takes a `PacketFilter`. `run` asks it for each packet of the two ways. The packets of the probe
+   do not go through it. The rules and the state of the flows are the caller's (podnet).
+
+## Prove
+
+```sh
+cargo test -p pod-warp --lib -- tun::
+sh scripts/plant-each.sh warp-tun-first-syn-late
+```

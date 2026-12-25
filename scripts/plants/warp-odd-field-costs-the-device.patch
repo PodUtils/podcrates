@@ -1,0 +1,12 @@
+diff --git a/crates/pod-warp/src/answer.rs b/crates/pod-warp/src/answer.rs
+--- a/crates/pod-warp/src/answer.rs
++++ b/crates/pod-warp/src/answer.rs
+@@ -39,7 +39,7 @@ pub(crate) fn device(mut answer: Value, what: &str) -> Result<Answered, String>
+             Err(err) => err,
+         };
+         let field = err.path().to_string();
+-        let Some(found) = take(&mut answer, err.path()) else {
++        let Some(found) = take(&mut answer, err.path()).filter(Value::is_null) else {
+             return Err("it has no field id with a string".into());
+         };
+         if left_out.len() >= MAX_LEFT_OUT {

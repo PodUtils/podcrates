@@ -35,6 +35,8 @@ struct State {
     /// The front doors of each record, `ADDR:0` and `[ADDR]:0`.
     v4: String,
     v6: String,
+    /// The organization of each record; None: an anonymous device.
+    team: Option<String>,
     /// The status that answers each `POST` in place of a device.
     post_status: Option<u16>,
     /// Each request: its method, its path and its body.
@@ -90,6 +92,13 @@ impl Api {
         lock(&self.state).peer_pem = peer_pem.to_string();
     }
 
+    /// Give each record the form of a device of a team of `organization`
+    /// from now on: the names and the types of a real answer
+    /// (PodUtils/podnet#1075), with values of the stand-in.
+    pub fn serve_team(&self, organization: &str) {
+        lock(&self.state).team = Some(organization.to_string());
+    }
+
     /// Answer each `POST` with `status` in place of a device (`None`: a
     /// device).
     pub fn fail_post(&self, status: Option<u16>) {
@@ -126,17 +135,33 @@ impl Api {
 
     fn record(state: &State, device: &Device, with_token: bool) -> String {
         let token = if with_token { format!(",\"token\":{}", json(&device.token)) } else { String::new() };
+        // A team has other fields in its account, and more fields in the record,
+        // the endpoint and the config.
+        let (account, more, endpoint, config) = match &state.team {
+            None => (format!(r#""account_type":"free","license":{}"#, json(&device.license)), "", "", ""),
+            Some(organization) => (
+                format!(r#""account_type":"team","managed":"not_api_managed","organization":{}"#, json(organization)),
+                concat!(
+                    r#","name":"stand-in","model":"PC","locale":"en_US","created":"2026-01-01T00:00:00Z""#,
+                    r#","install_id":"","physical_device_id":"stand-in-physical""#,
+                    r#","override_codes":{"code":"stand-in-override-code","seconds":3600}"#,
+                    r#","policy":{"tunnel_protocol":"masque","captive_portal":180,"allow_mode_switch":true"#,
+                    r#","exclude":[{"address":"10.0.0.0/8"}]}"#,
+                ),
+                r#","host":"door.stand-in.example:2408","ports":[443,500,1701,4500]"#,
+                r#","services":{"http_proxy":"172.16.0.1:2480"}"#,
+            ),
+        };
         format!(
-            "{{\"id\":{id},\"key\":{key},\"key_type\":\"secp256r1\",\"tunnel_type\":{tt}{token},\
-             \"account\":{{\"id\":\"account-{id_raw}\",\"account_type\":\"free\",\"license\":{lic}}},\
+            "{{\"id\":{id},\"key\":{key},\"key_type\":\"secp256r1\",\"tunnel_type\":{tt}{token}{more},\
+             \"account\":{{\"id\":\"account-{id_raw}\",{account}}},\
              \"config\":{{\"client_id\":\"AQID\",\"peers\":[{{\"public_key\":{pem},\
-             \"endpoint\":{{\"v4\":{v4},\"v6\":{v6}}}}}],\
-             \"interface\":{{\"addresses\":{{\"v4\":\"172.16.0.2\",\"v6\":\"2606:4700:110:8000::2\"}}}}}}}}",
+             \"endpoint\":{{\"v4\":{v4},\"v6\":{v6}{endpoint}}}}}],\
+             \"interface\":{{\"addresses\":{{\"v4\":\"172.16.0.2\",\"v6\":\"2606:4700:110:8000::2\"}}}}{config}}}}}",
             id = json(&device.id),
             id_raw = device.id,
             key = json(&device.key),
             tt = json(&device.tunnel_type),
-            lic = json(&device.license),
             pem = json(&state.peer_pem),
             v4 = json(&state.v4),
             v6 = json(&state.v6),

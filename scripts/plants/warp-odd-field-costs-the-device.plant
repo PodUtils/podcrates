@@ -1,0 +1,7 @@
+# A field of an unknown form in an answer of the WARP API costs the device,
+# as it did before T-4521 (PodUtils/podnet#1075). The test of an answer with
+# such fields must fail.
+ENTRY=T-4521
+GROUP=warp
+EXPECT='test answer::tests::a_field_of_an_unknown_form_is_left_out_alone \.\.\. FAILED'
+RUN='cargo test -p pod-warp --lib -- a_field_of_an_unknown_form_is_left_out_alone'

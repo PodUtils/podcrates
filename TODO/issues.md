@@ -446,6 +446,7 @@ podcrates does not read the row.
 | PodUtils/podnet#967 | COORD-185: podnet v0.4.0-beta.24 is out: the files, their SHA-256 and the image by digest | closed by podnet (2026-12-09) | none |
 | PodUtils/podnet#994 | COORD-190: pod-dns: the reason of a DoH resolver is the chain of its dial, so a line names "opening the connection" two times | closed by podnet (2026-12-09) | T-3390 |
 | PodUtils/podnet#995 | COORD-191: podnet v0.4.0-beta.25 is out: the files, their SHA-256 and the image by digest | open | none |
+| PodUtils/podnet#1075 | `warp register --team-token` fails with a real organization: `account.managed` is a string, not a boolean; `warp tun` between two devices | open | T-4521, T-4524 |
 | PodUtils/podos#5 | COORD-004: every kernel, image and hypervisor of PodUtils is built by podos | open | T-975, T-2063, T-2066 |
 | PodUtils/podos#8 | COORD-007: the podos manifest, the release notes and the hypervisor release: the answer to COORD-165 | closed by podos (2026-12-08) | T-2062, T-2063, T-2066 |
 | PodUtils/podos#16 | COORD-010: the hypervisor manifests of podos and the take of v0.89.0: the answer to COORD-166 | closed by podos (2026-12-08) | T-2279 |

@@ -5,7 +5,7 @@ use crate::capsule::{self, CapsuleDecoder};
 
 /// A CONNECT on `client`, for the tests of a session over an h2 server of
 /// the test.
-async fn connect_on(client: h2::client::SendRequest<Bytes>) -> MasqueSession {
+pub(crate) async fn connect_on(client: h2::client::SendRequest<Bytes>) -> MasqueSession {
     let mut client = client.ready().await.unwrap();
     let request = Request::builder().method(Method::CONNECT).uri(service::connect_uri()).body(()).unwrap();
     let (response, send) = client.send_request(request, false).unwrap();

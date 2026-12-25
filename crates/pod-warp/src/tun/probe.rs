@@ -9,6 +9,10 @@
 //! that the far end frees its state. After [`crate::live::Probe::misses`]
 //! probes with no answer in a row, the session carries no TCP, and
 //! [`super::run`] ends it.
+//!
+//! WARP sends the packets of other devices to a new session only after the
+//! session itself sent TCP (PodUtils/podnet#1075). So the first SYN
+//! ([`TunProbe::early`]) leaves at the start of the session.
 
 use std::net::{Ipv4Addr, SocketAddrV4};
 
@@ -25,13 +29,15 @@ pub struct TunProbe {
     limit: u32,
     seq: u32,
     waiting: bool,
+    /// An answer came in this session.
+    answered: bool,
 }
 
 impl TunProbe {
     /// A probe from `source` (the address of the tunnel) to `target`. It
     /// ends the session after `limit` probes with no answer.
     pub fn new(source: Ipv4Addr, target: SocketAddrV4, limit: u32) -> Self {
-        TunProbe { source, target, misses: 0, limit: limit.max(1), seq: 0x5eed_0001, waiting: false }
+        TunProbe { source, target, misses: 0, limit: limit.max(1), seq: 0x5eed_0001, waiting: false, answered: false }
     }
 
     /// The tick of the probe: the SYN to send, or `Err` when `limit`
@@ -44,8 +50,19 @@ impl TunProbe {
             }
         }
         self.waiting = true;
+        Ok(self.syn())
+    }
+
+    /// The SYN of a session that has no answer yet; `None` after the first
+    /// answer. It is not a probe of [`TunProbe::tick`]: no miss counts, so it
+    /// ends no session.
+    pub fn early(&mut self) -> Option<Vec<u8>> {
+        (!self.answered).then(|| self.syn())
+    }
+
+    fn syn(&mut self) -> Vec<u8> {
         self.seq = self.seq.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-        Ok(tcp_packet(self.source, self.target.ip().to_owned(), PROBE_PORT, self.target.port(), self.seq, 0, SYN))
+        tcp_packet(self.source, self.target.ip().to_owned(), PROBE_PORT, self.target.port(), self.seq, 0, SYN)
     }
 
     /// When `packet` (from the session) is the answer to the probe: take
@@ -61,6 +78,7 @@ impl TunProbe {
             return None;
         }
         self.waiting = false;
+        self.answered = true;
         self.misses = 0;
         if tcp.flags & SYN != 0 && tcp.flags & ACK != 0 {
             return Some(Some(tcp_packet(self.source, tcp.src, PROBE_PORT, tcp.sport, tcp.ack, 0, RST)));
@@ -204,6 +222,26 @@ mod tests {
         udp[9] = 17;
         assert!(p.take(&udp).is_none());
         assert!(p.take(&[0x60; 40]).is_none(), "an IPv6 packet");
+    }
+
+    /// PodUtils/podnet#1075: the early SYN stops at the first answer, and its
+    /// misses take nothing from those of the probe.
+    #[test]
+    fn the_early_syn_stops_at_the_first_answer_and_counts_no_miss() {
+        let mut p = probe();
+        for _ in 0..10 {
+            assert_eq!(parse(&p.early().unwrap()).unwrap().flags, SYN);
+        }
+        for _ in 0..3 {
+            assert!(p.tick().is_ok());
+        }
+        assert_eq!(p.tick(), Err(3), "the third miss of the probe itself");
+        let mut p = probe();
+        p.early().unwrap();
+        let (from, to) = (Ipv4Addr::new(1, 1, 1, 1), Ipv4Addr::new(172, 16, 0, 2));
+        assert!(p.take(&tcp_packet(from, to, 443, PROBE_PORT, 7, 1, SYN | ACK)).is_some());
+        assert_eq!(p.early(), None);
+        assert!(p.tick().is_ok(), "the probe goes on");
     }
 
     #[test]

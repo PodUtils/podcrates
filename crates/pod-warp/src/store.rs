@@ -232,15 +232,14 @@ async fn finish(
     identity: Identity,
     fresh: bool,
 ) -> Result<Stored, Failure> {
-    let token = device.token.clone();
-    let enrolled = register::enrol_masque(api, &device.id, &token, &identity.spki_b64(), hints.name.clone()).await;
-    let mut enrolled = match enrolled {
+    let enrolled = match register::enrol_created(api, &device, &identity, hints).await {
         Ok(enrolled) => enrolled,
         Err(err) => {
-            // An answer of the service is final. No answer (a network
-            // failure) leaves the record, and the next run resumes.
+            // An error status is final. No answer (a network failure), or an
+            // answer whose door this version does not read, leaves the record
+            // in the state `created`, and the next run enrols the same device.
             if fresh && api_status(&err).is_some() {
-                match register::delete_device(api, &device.id, &token).await {
+                match register::delete_device(api, &device.id, &device.token).await {
                     Err(del) => tracing::warn!(error = %del, "the new WARP device is not deleted"),
                     Ok(()) => drop(std::fs::remove_file(path)),
                 }
@@ -248,11 +247,6 @@ async fn finish(
             return Err(Failure::caused(err.stage, err.class, "enrolling the MASQUE identity", err));
         }
     };
-    enrolled.token = token;
-    if enrolled.tunnel_type != "masque" {
-        let text = format!("the API kept tunnel_type {:?} in place of masque", enrolled.tunnel_type);
-        return Err(Failure::new(Stage::Warp, Class::Protocol, text));
-    }
     save(path, &enrolled, &identity)?;
     Ok(Stored { device: enrolled, identity, foreign: false })
 }

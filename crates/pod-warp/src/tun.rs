@@ -10,6 +10,7 @@
 
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+use std::sync::Arc;
 use std::time::Duration;
 
 use pod_core::abort::AbortOnDrop;
@@ -43,6 +44,25 @@ const IFF_NO_PI: libc::c_short = 0x1000;
 /// The interval of the liveness check of an idle session: the one of
 /// [`crate::net::KEEPALIVE`].
 pub const KEEPALIVE: Duration = crate::net::KEEPALIVE;
+/// The interval of the SYN of a session that has no answer yet
+/// ([`probe::TunProbe::early`]).
+pub const EARLY_EVERY: Duration = Duration::from_secs(1);
+
+/// The packets that a caller lets through [`run`], for example a firewall
+/// that is closed for new flows of other devices: WARP gives the packets of
+/// each device of a team to each other one, for each port.
+///
+/// The filter sees whole IP packets, IPv4 and IPv6, before the interface or
+/// the session does. Thus it is before the rules of the host, also before a
+/// port that Docker publishes. It does not see the packets of the TCP probe.
+/// Both calls run on the way of each packet: they do not block.
+pub trait PacketFilter: std::fmt::Debug + Send + Sync {
+    /// Whether a packet of the host goes into the session. A filter that
+    /// keeps the state of flows sees each packet here.
+    fn outbound(&self, packet: &[u8]) -> bool;
+    /// Whether a packet of the session goes to the interface.
+    fn inbound(&self, packet: &[u8]) -> bool;
+}
 
 /// An open TUN interface.
 pub struct Tun {
@@ -239,6 +259,8 @@ pub struct TunSettings {
     pub keepalive: Duration,
     /// A larger packet of the interface is dropped ([`crate::MTU`]).
     pub mtu: usize,
+    /// The packets that go through. `None`: each one.
+    pub filter: Option<Arc<dyn PacketFilter>>,
     /// The events of the caller.
     pub report: Report,
 }
@@ -251,6 +273,7 @@ impl Default for TunSettings {
             rp_filter: None,
             keepalive: KEEPALIVE,
             mtu: crate::MTU,
+            filter: None,
             report: Report::default(),
         }
     }
@@ -288,6 +311,11 @@ pub async fn run(tun: &Tun, session: MasqueSession, settings: &TunSettings) -> R
     let outbound = async {
         let mut buf = vec![0u8; 65_536];
         let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+        // The first SYN leaves at once, and again until an answer comes or the
+        // probe itself starts.
+        let mut early = tokio::time::interval(EARLY_EVERY);
+        early.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut starting = state.is_some();
         loop {
             tokio::select! {
                 n = tun.read(&mut buf) => {
@@ -299,9 +327,20 @@ pub async fn run(tun: &Tun, session: MasqueSession, settings: &TunSettings) -> R
                         tracing::debug!(n, "a packet larger than the MTU of the tunnel is dropped");
                         continue;
                     }
+                    if settings.filter.as_ref().is_some_and(|filter| !filter.outbound(&buf[..n])) {
+                        tracing::trace!(n, "the filter drops a packet of the host");
+                        continue;
+                    }
                     tx.send_packet(&buf[..n]).await?;
                 }
+                _ = early.tick(), if starting => {
+                    match state.as_ref().and_then(|s| s.lock().unwrap_or_else(|e| e.into_inner()).early()) {
+                        Some(syn) => tx.send_packet(&syn).await?,
+                        None => starting = false,
+                    }
+                }
                 _ = ticks.tick(), if state.is_some() => {
+                    starting = false;
                     let tick = state.as_ref().map(|s| s.lock().unwrap_or_else(|e| e.into_inner()).tick());
                     match tick {
                         Some(Ok(syn)) => tx.send_packet(&syn).await?,
@@ -327,6 +366,10 @@ pub async fn run(tun: &Tun, session: MasqueSession, settings: &TunSettings) -> R
                     }
                     continue;
                 }
+            }
+            if settings.filter.as_ref().is_some_and(|filter| !filter.inbound(&packet)) {
+                tracing::trace!(n = packet.len(), "the filter drops a packet of the session");
+                continue;
             }
             if let Err(err) = tun.write(&packet).await {
                 tracing::debug!(error = %err, "a write to the TUN interface failed");
@@ -361,6 +404,9 @@ pub async fn run(tun: &Tun, session: MasqueSession, settings: &TunSettings) -> R
         _ = aged => Err(ended(Class::TempFail, "the session ends on purpose at its most age")),
     }
 }
+
+#[cfg(test)]
+mod run_tests;
 
 #[cfg(test)]
 mod tests {

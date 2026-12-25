@@ -17,9 +17,11 @@ use pod_core::{Class, Failure, Stage};
 use pod_proxy::client::Request;
 use serde::Serialize;
 
+use crate::answer::{self, Answered};
 use crate::api::{Api, ApiError, success};
 use crate::device::{Device, redact_account};
 use crate::hints::DeviceHints;
+use crate::identity::Identity;
 
 /// The `POST /reg` body. Each value is a string, as the Android client
 /// sends it.
@@ -83,12 +85,20 @@ fn with_json<T: Serialize>(request: Request, body: &T) -> Request {
 
 /// The keys of an answer of the WARP API whose values are secret: the
 /// answer of `POST /reg` holds the token of the device.
-const SECRET: [&str; 6] = ["token", "id", "license", "private_key", "client_id", "secret"];
+pub(crate) const SECRET: [&str; 7] = ["token", "id", "license", "private_key", "client_id", "secret", "code"];
 
-/// The device of an answer.
-fn device_of(response: pod_proxy::http::Response, what: &str) -> Result<Device, Failure> {
-    let response = success(response, what)?;
-    serde_json::from_slice(&response.body).map_err(|_| undecoded(&response, what))
+/// The type of the key that [`enrol_masque`] sends.
+const MASQUE_KEY: &str = "secp256r1";
+
+/// The time for the removal of a device whose record no one gets.
+const DISCARD_LIMIT: Duration = Duration::from_secs(10);
+
+/// The device of an answer. A field of an unknown form costs that field
+/// ([`answer::device`]).
+fn device_of(response: pod_proxy::http::Response, what: &str) -> Result<Answered, Failure> {
+    answer::device(json_of(response, what)?, what).map_err(|why| {
+        Failure::new(Stage::Warp, Class::Protocol, format!("{what}: the WARP API answer names no device: {why}"))
+    })
 }
 
 fn json_of(response: pod_proxy::http::Response, what: &str) -> Result<serde_json::Value, Failure> {
@@ -97,11 +107,17 @@ fn json_of(response: pod_proxy::http::Response, what: &str) -> Result<serde_json
 }
 
 /// An answer that does not decode, with one safe line of its body: a proxy
-/// or a gateway on the way can answer with its own page. The values of the
-/// secret keys stay out.
+/// or a gateway on the way can answer with its own page. Nothing of a body
+/// that starts as JSON is in the text: it can be the cut answer of the
+/// service, with the token of the device and the codes of a team.
 fn undecoded(response: &pod_proxy::http::Response, what: &str) -> Failure {
     let size = response.body.len();
-    let line = pod_core::text::body_line(&String::from_utf8_lossy(&response.body), &SECRET, 120);
+    let body = String::from_utf8_lossy(&response.body);
+    let start = body.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    let line = match start.starts_with(['{', '[']) {
+        true => "JSON that is cut or broken".to_string(),
+        false => pod_core::text::body_line(&body, &SECRET, 120),
+    };
     let text = format!("{what}: the WARP API answer does not decode ({size} bytes): {line}");
     Failure::new(Stage::Warp, Class::Protocol, text)
 }
@@ -109,12 +125,41 @@ fn undecoded(response: &pod_proxy::http::Response, what: &str) -> Failure {
 /// Create an anonymous device with a throwaway X25519 public key: the API
 /// checks its shape, not that anybody holds the private half.
 pub async fn create_device(api: &Api, hints: &DeviceHints) -> Result<Device, Failure> {
-    create_device_with_key(api, &b64(&random_bytes::<32>()?), hints).await
+    post_device(api, &b64(&random_bytes::<32>()?), hints).await.map(|answered| answered.device)
 }
 
 /// Register a WireGuard device with the X25519 public key `key` (base64);
-/// podnet's `warp export` keeps the private half.
+/// podnet's `warp export` keeps the private half. The caller keeps the tunnel
+/// of this answer, so an answer whose peer does not read is a failure, and
+/// the device is removed.
 pub async fn create_device_with_key(api: &Api, key: &str, hints: &DeviceHints) -> Result<Device, Failure> {
+    let answered = post_device(api, key, hints).await?;
+    let no_peer = answered.device.config.peers.first().is_none_or(|peer| peer.public_key.is_empty());
+    if answered.lost("config") && no_peer {
+        discard(api, &answered.device).await;
+        let text = format!(
+            "POST /reg: the WARP API answer has no peer in a form that this version reads (left out: {})",
+            answered.left_out.join(", ")
+        );
+        return Err(Failure::new(Stage::Warp, Class::Protocol, text));
+    }
+    Ok(answered.device)
+}
+
+/// Remove `device`, whose record no one gets, so that no one else can remove
+/// it. The way to the service can be down: the removal has a time limit, and a
+/// failure is a warning.
+pub(crate) async fn discard(api: &Api, device: &Device) {
+    let removed = tokio::time::timeout(DISCARD_LIMIT, delete_device(api, &device.id, &device.token)).await;
+    match removed {
+        Ok(Ok(())) => {}
+        Ok(Err(err)) => tracing::warn!(error = %err, "the new WARP device is not deleted"),
+        Err(_) => tracing::warn!("the new WARP device is not deleted: no answer in time"),
+    }
+}
+
+/// Send `POST /reg` with the X25519 public key `key`.
+async fn post_device(api: &Api, key: &str, hints: &DeviceHints) -> Result<Answered, Failure> {
     hints.check()?;
     let serial: String = random_bytes::<8>()?.iter().map(|b| format!("{b:02x}")).collect();
     let body = RegistrationRequest {
@@ -182,13 +227,76 @@ pub async fn enrol_masque(
     spki_b64: &str,
     name: Option<String>,
 ) -> Result<Device, Failure> {
-    let body = EnrolRequest { key: spki_b64.into(), key_type: "secp256r1".into(), tunnel_type: "masque".into(), name };
+    patch_device(api, device_id, token, spki_b64, name).await.map(|answered| answered.device)
+}
+
+/// Enrol the key of `identity` for `created`, a device that `POST /reg` made,
+/// and give its complete record. An answer that is not of a MASQUE device, or
+/// that lost its front door, is a failure that names the lost fields.
+pub(crate) async fn enrol_created(
+    api: &Api,
+    created: &Device,
+    identity: &Identity,
+    hints: &DeviceHints,
+) -> Result<Device, Failure> {
+    let spki = identity.spki_b64();
+    let answered = patch_device(api, &created.id, &created.token, &spki, hints.name.clone()).await?;
+    let lost = match answered.left_out.is_empty() {
+        true => String::new(),
+        false => format!(" (left out: {})", answered.left_out.join(", ")),
+    };
+    let protocol = |text: String| Failure::new(Stage::Warp, Class::Protocol, text);
+    if answered.device.tunnel_type != "masque" {
+        let kind = &answered.device.tunnel_type;
+        return Err(protocol(format!("the API kept tunnel_type {kind:?} in place of masque{lost}")));
+    }
+    if answered.lost_config() {
+        return Err(protocol(format!("the WARP API answer has no front door in a form that this version reads{lost}")));
+    }
+    Ok(answered.over(&with_key(created, spki)))
+}
+
+/// Enrol the key of `identity` for `device`, an enrolled device, in place of
+/// its key.
+pub(crate) async fn enrol_again(
+    api: &Api,
+    device: &Device,
+    identity: &Identity,
+    hints: &DeviceHints,
+) -> Result<Device, Failure> {
+    let spki = identity.spki_b64();
+    let answered = patch_device(api, &device.id, &device.token, &spki, hints.name.clone()).await?;
+    Ok(answered.over(&with_key(device, spki)))
+}
+
+/// `device` with the key that a `PATCH` enrolled.
+fn with_key(device: &Device, spki_b64: String) -> Device {
+    Device { key: spki_b64, key_type: MASQUE_KEY.into(), ..device.clone() }
+}
+
+/// [`enrol_masque`], with the fields that the answer lost. The record has the
+/// token of the call.
+async fn patch_device(
+    api: &Api,
+    device_id: &str,
+    token: &str,
+    spki_b64: &str,
+    name: Option<String>,
+) -> Result<Answered, Failure> {
+    let body = EnrolRequest { key: spki_b64.into(), key_type: MASQUE_KEY.into(), tunnel_type: "masque".into(), name };
     let request = with_json(api.request("PATCH", &format!("/reg/{device_id}"), Some(token)), &body);
-    device_of(api.send(request).await?, "PATCH /reg/{id}")
+    let mut answered = device_of(api.send(request).await?, "PATCH /reg/{id}")?;
+    answered.device.token = token.to_string();
+    Ok(answered)
 }
 
 /// Read the device record again (`GET /reg/{id}`).
 pub async fn get_device(api: &Api, device_id: &str, token: &str) -> Result<Device, Failure> {
+    read(api, device_id, token).await.map(|answered| answered.device)
+}
+
+/// [`get_device`], with the fields that the answer lost.
+pub(crate) async fn read(api: &Api, device_id: &str, token: &str) -> Result<Answered, Failure> {
     let request = api.request("GET", &format!("/reg/{device_id}"), Some(token));
     device_of(api.send(request).await?, "GET /reg/{id}")
 }
@@ -309,7 +417,15 @@ mod tests {
         assert_eq!(err.text(), "POST /reg: the WARP API answer does not decode (18 bytes): pod-lab stand-in");
         let err =
             json_of(answer(r#"{"id":"d-1","token":"t0ps3cret","account":"#), "GET /reg/{id}/account").unwrap_err();
-        assert!(!err.text().contains("t0ps3cret") && !err.text().contains("d-1"), "{}", err.text());
+        assert_eq!(
+            err.text(),
+            "GET /reg/{id}/account: the WARP API answer does not decode (42 bytes): JSON that is cut or broken"
+        );
+        // PodUtils/podnet#1075: the text names the field, and no value.
+        let err = device_of(answer(r#"{"id":5150,"token":"t0ps3cret","account":{}}"#), "POST /reg").unwrap_err();
+        assert_eq!((err.stage, err.class), (Stage::Warp, Class::Protocol));
+        assert!(err.text().contains("field id"), "{}", err.text());
+        assert!(!err.text().contains("t0ps3cret") && !err.text().contains("5150"), "{}", err.text());
         let limited = registration_error(429, None, "slow down\x1b[2J").unwrap();
         assert!(!limited.chain().contains('\x1b'), "{}", limited.chain());
     }

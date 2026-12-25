@@ -6,7 +6,7 @@
 mod common;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use pod_core::{Class, Report};
@@ -322,4 +322,138 @@ async fn the_token_of_a_team_goes_into_the_post_alone() {
     let post = seen.iter().find(|(method, _)| method == "POST").expect("a POST");
     assert_eq!(post.1.as_deref(), Some("team-token-of-the-test"));
     assert!(seen.iter().filter(|(method, _)| method != "POST").all(|(_, team)| team.is_none()), "{seen:?}");
+}
+
+/// The stand-in `api` behind a base that changes its answers to `method`:
+/// while `on` is true, the first text of each pair becomes the second.
+fn altered(
+    api: &stand::warp::Api,
+    method: &'static str,
+    pairs: &'static [(&'static str, &'static str)],
+    on: &Arc<AtomicBool>,
+) -> String {
+    let (handler, on) = (api.handler(), on.clone());
+    let served = stand::http(move |request| {
+        let mut answer = handler(request);
+        if on.load(Ordering::SeqCst) && request.method == method {
+            let mut body = String::from_utf8(std::mem::take(&mut answer.body)).unwrap();
+            for (from, to) in pairs {
+                assert!(body.contains(from), "{from} is not in {body}");
+                body = body.replace(from, to);
+            }
+            answer.body = body.into_bytes();
+        }
+        answer
+    })
+    .unwrap();
+    format!("http://{}", served.addr())
+}
+
+/// PodUtils/podnet#1075: a device of a team registers with the names and the
+/// types of a real answer (`account.managed` is a word), and its file is read
+/// again with no second device.
+#[tokio::test]
+async fn a_team_device_registers_with_the_form_of_a_real_answer() {
+    pod_testkit::need_loopback!();
+    let (stand_in, base) = stand_in();
+    stand_in.serve_team("Example Org");
+    let dir = common::scratch("team");
+    let file = IdentityFile::new(dir.join("warp.json"));
+    let (settings, _) = common::settings(&base, common::Moved::new(Vec::new()));
+    let warp = Warp::register_or_load(settings.clone(), &file).await.unwrap();
+    let again = Warp::register_or_load(settings, &file).await.unwrap();
+    assert_eq!((stand_in.asked("POST"), stand_in.asked("PATCH")), (1, 1));
+    for device in [warp.device(), again.device()] {
+        assert_eq!(device.account.account_type, "team");
+        assert_eq!(device.account.managed, "not_api_managed");
+        assert_eq!(device.account.organization, "Example Org");
+        assert_eq!(device.config.peers[0].endpoint.ports, [443, 500, 1701, 4500]);
+        assert_eq!(device.token, "stand-in-token-1");
+    }
+}
+
+/// PodUtils/podnet#1075: a field of an unknown form in each answer costs that
+/// field. The device registers one time and its file is complete.
+#[tokio::test]
+async fn a_broken_field_costs_a_warning_and_not_the_device() {
+    pod_testkit::need_loopback!();
+    const PAIRS: &[(&str, &str)] =
+        &[(r#""account_type":"free""#, r#""account_type":{"plan":1}"#), (r#""client_id":"AQID""#, r#""client_id":7"#)];
+    for method in ["POST", "PATCH"] {
+        let (stand_in, _) = stand_in();
+        let on = Arc::new(AtomicBool::new(true));
+        let base = altered(&stand_in, method, PAIRS, &on);
+        let dir = common::scratch("broken-field");
+        let file = IdentityFile::new(dir.join("warp.json"));
+        let (settings, _) = common::settings(&base, common::Moved::new(Vec::new()));
+        let warp = Warp::register_or_load(settings.clone(), &file).await.unwrap();
+        assert_eq!(warp.device().token, "stand-in-token-1", "{method}");
+        assert_eq!(warp.device().masque_endpoints().len(), 2, "{method}");
+        // The answer to the other call has the two fields.
+        assert_eq!(warp.device().config.client_id, "AQID", "{method}");
+        assert_eq!(warp.device().account.account_type, "free", "{method}");
+        let again = Warp::register_or_load(settings, &file).await.unwrap();
+        assert_eq!(again.device().id, warp.device().id, "{method}");
+        assert_eq!((stand_in.asked("POST"), stand_in.devices()), (1, 1), "{method}: one device");
+    }
+}
+
+/// PodUtils/podnet#1075: an enrolment whose answer has no front door that
+/// reads keeps the created device. The next run enrols the same device.
+#[tokio::test]
+async fn an_enrolment_with_no_readable_door_is_finished_by_the_next_run() {
+    pod_testkit::need_loopback!();
+    let (stand_in, _) = stand_in();
+    let on = Arc::new(AtomicBool::new(true));
+    let base = altered(&stand_in, "PATCH", &[(r#""peers":["#, r#""peers":"none","other":["#)], &on);
+    let dir = common::scratch("no-door");
+    let file = IdentityFile::new(dir.join("warp.json"));
+    let (settings, _) = common::settings(&base, common::Moved::new(Vec::new()));
+    let err = Warp::register_or_load(settings.clone(), &file).await.err().unwrap();
+    assert_eq!(err.class, Class::Protocol, "{}", err.chain());
+    assert!(err.chain().contains("config.peers"), "the field has its name: {}", err.chain());
+    assert!(!err.chain().contains("stand-in-token"), "{}", err.chain());
+    assert_eq!(store::load(&file).err().unwrap().class, Class::Config, "the record is not complete");
+    on.store(false, Ordering::SeqCst);
+    let warp = Warp::register_or_load(settings, &file).await.unwrap();
+    assert_eq!((stand_in.asked("POST"), stand_in.asked("PATCH")), (1, 2), "the same device");
+    assert_eq!(warp.device().masque_endpoints().len(), 2);
+    assert_eq!((stand_in.asked("DELETE"), stand_in.devices()), (0, 1));
+}
+
+/// A registration that keeps no file removes its device when the enrolment
+/// fails: the caller gets no record that can remove it.
+#[tokio::test]
+async fn a_failed_enrolment_with_no_file_leaves_no_device() {
+    pod_testkit::need_loopback!();
+    let (stand_in, _) = stand_in();
+    let on = Arc::new(AtomicBool::new(true));
+    let base = altered(&stand_in, "PATCH", &[(r#""peers":["#, r#""peers":"none","other":["#)], &on);
+    let (settings, _) = common::settings(&base, common::Moved::new(Vec::new()));
+    let err = Warp::register(settings).await.err().unwrap();
+    assert!(err.chain().contains("config.peers"), "{}", err.chain());
+    assert_eq!((stand_in.asked("POST"), stand_in.asked("DELETE"), stand_in.devices()), (1, 1, 0));
+}
+
+/// A record read again keeps the door and the tunnel type of the last one
+/// when the answer has none that reads. A saved record with no tunnel type
+/// leads to a second device at the next start.
+#[tokio::test]
+async fn a_refresh_keeps_the_door_and_the_tunnel_type_that_its_answer_lost() {
+    pod_testkit::need_loopback!();
+    let (stand_in, _) = stand_in();
+    let on = Arc::new(AtomicBool::new(false));
+    const PAIRS: &[(&str, &str)] =
+        &[(r#""peers":["#, r#""peers":"none","other":["#), (r#""tunnel_type":"masque""#, r#""tunnel_type":null"#)];
+    let base = altered(&stand_in, "GET", PAIRS, &on);
+    let (settings, _) = common::settings(&base, common::Moved::new(Vec::new()));
+    let mut warp = Warp::register(settings).await.unwrap();
+    let doors = warp.doors();
+    assert_eq!(doors.len(), 2);
+    on.store(true, Ordering::SeqCst);
+    warp.refresh().await.unwrap();
+    assert_eq!(stand_in.asked("GET"), 1);
+    assert_eq!(warp.doors(), doors);
+    assert_eq!(warp.device().tunnel_type, "masque");
+    assert_eq!(warp.device().token, "stand-in-token-1");
 }

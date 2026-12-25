@@ -118,6 +118,8 @@ serde_json = "1"
 # The policy schema of pod-broker, and the lines of its control socket and
 # its audit; the records of pod-job.
 serde = { version = "1", features = ["derive"] }
+# The path of the field that did not fit (pod-warp: an answer of the WARP API).
+serde_path_to_error = "0.1.20"
 # The JSON Schemas of schemas/ that the tests of pod-job generate from its
 # types (ruling Q-A8), and a validator of them. Tests only: no binary of a
 # consumer carries them.

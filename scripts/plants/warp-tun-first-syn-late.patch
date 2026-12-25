@@ -1,0 +1,12 @@
+diff --git a/crates/pod-warp/src/tun.rs b/crates/pod-warp/src/tun.rs
+--- a/crates/pod-warp/src/tun.rs
++++ b/crates/pod-warp/src/tun.rs
+@@ -315,7 +315,7 @@ pub async fn run(tun: &Tun, session: MasqueSession, settings: &TunSettings) -> R
+         // probe itself starts.
+         let mut early = tokio::time::interval(EARLY_EVERY);
+         early.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+-        let mut starting = state.is_some();
++        let mut starting = false;
+         loop {
+             tokio::select! {
+                 n = tun.read(&mut buf) => {

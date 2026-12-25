@@ -51,6 +51,7 @@
 //! `SMOLTCP_IFACE_MAX_ADDR_COUNT = "8"` in the `[env]` table of its
 //! `.cargo/config.toml` (the README of `pod-netstack`).
 
+mod answer;
 pub mod api;
 pub mod capsule;
 mod carry;

@@ -202,7 +202,7 @@ impl Warp {
     pub async fn refresh(&mut self) -> Result<(), Failure> {
         let token = self.device.token.clone();
         let provider = self.provider().unwrap_or("cloudflare").to_string();
-        let mut device = register::get_device(&self.settings.api, &self.device.id, &token).await?;
+        let mut device = register::read(&self.settings.api, &self.device.id, &token).await?.over(&self.device);
         device.token = token;
         self.device = device;
         self.enrolled = Some(crate::provider::Enrolled::of_device(&provider, self.device.clone()));
@@ -227,11 +227,7 @@ impl Warp {
     pub async fn rotate_key(&mut self) -> Result<(), Failure> {
         self.record()?;
         let identity = Identity::generate()?;
-        let token = self.device.token.clone();
-        let name = self.settings.hints.name.clone();
-        let mut device =
-            register::enrol_masque(&self.settings.api, &self.device.id, &token, &identity.spki_b64(), name).await?;
-        device.token = token;
+        let device = register::enrol_again(&self.settings.api, &self.device, &identity, &self.settings.hints).await?;
         self.device = device;
         self.identity = identity;
         Ok(())

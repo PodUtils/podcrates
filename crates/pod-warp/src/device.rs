@@ -7,7 +7,7 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::service;
 
@@ -23,7 +23,9 @@ pub struct Device {
     pub key_type: String,
     #[serde(default)]
     pub tunnel_type: String,
+    #[serde(default)]
     pub account: Account,
+    #[serde(default)]
     pub config: DeviceConfig,
     /// Only the answer of `POST /reg` has it.
     #[serde(default)]
@@ -55,18 +57,21 @@ impl std::fmt::Debug for Device {
 }
 
 /// The account of a device. `Debug` hides the license key.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 pub struct Account {
+    #[serde(default)]
     pub id: String,
     #[serde(default)]
     pub account_type: String,
     #[serde(default)]
     pub license: String,
-    /// A team account (Zero Trust) that its organization manages
-    /// (`WarpAccount::Team` of `warp-svc`, PodUtils/podnet#804); `false`
-    /// when the record has no such field.
-    #[serde(default)]
-    pub managed: bool,
+    /// How the organization of a team account (Zero Trust) manages it, as
+    /// the word of the service (PodUtils/podnet#804, PodUtils/podnet#1075);
+    /// empty when the record has no such field. A real answer has
+    /// `not_api_managed`. The service documents no list of the words, so this
+    /// crate reads no meaning from one.
+    #[serde(default, deserialize_with = "word_or_flag", skip_serializing_if = "String::is_empty")]
+    pub managed: String,
     /// The organization of a team account; empty when the record has no
     /// such field.
     #[serde(default)]
@@ -85,7 +90,7 @@ impl std::fmt::Debug for Account {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct DeviceConfig {
     #[serde(default)]
     pub client_id: String,
@@ -145,6 +150,17 @@ pub struct Policy {
     pub post_quantum: String,
 }
 
+/// A word, or the boolean that an older record holds in its place: `true` is
+/// the word `true`, and `false` is no word.
+fn word_or_flag<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    match serde_json::Value::deserialize(deserializer)? {
+        serde_json::Value::String(word) => Ok(word),
+        serde_json::Value::Bool(true) => Ok("true".into()),
+        serde_json::Value::Bool(false) | serde_json::Value::Null => Ok(String::new()),
+        _ => Err(serde::de::Error::custom("not a word and not a boolean")),
+    }
+}
+
 /// The address of `raw` with no prefix length.
 fn address<T: std::str::FromStr>(raw: &str) -> Option<T> {
     let raw = raw.trim();
@@ -162,19 +178,8 @@ impl Device {
             key: String::new(),
             key_type: String::new(),
             tunnel_type: String::new(),
-            account: Account {
-                id: String::new(),
-                account_type: String::new(),
-                license: String::new(),
-                managed: false,
-                organization: String::new(),
-            },
-            config: DeviceConfig {
-                client_id: String::new(),
-                peers: Vec::new(),
-                interface: Interface::default(),
-                services: Services::default(),
-            },
+            account: Account::default(),
+            config: DeviceConfig::default(),
             token: String::new(),
             warp_enabled: false,
             waitlist_enabled: false,
@@ -286,23 +291,28 @@ mod tests {
     }
 
     /// PodUtils/podnet#804, note 3: a team account keeps `managed` and
-    /// `organization`; an account with no such fields reads as `false` and
-    /// empty, and the record writes both back.
+    /// `organization`; an account with no such fields reads as empty, and the
+    /// record writes both back. PodUtils/podnet#1075: the service sends a
+    /// word in `managed`, and an older record holds a boolean there.
     #[test]
     fn a_team_account_keeps_managed_and_organization() {
         let team: Account = serde_json::from_str(
-            r#"{"id":"t","account_type":"team","managed":true,"organization":"Example Org","license":"k"}"#,
+            r#"{"id":"t","account_type":"team","managed":"not_api_managed","organization":"Example Org","license":"k"}"#,
         )
         .unwrap();
-        assert!(team.managed);
+        assert_eq!(team.managed, "not_api_managed");
         assert_eq!(team.organization, "Example Org");
         let shown = format!("{team:?}");
         assert!(shown.contains("Example Org") && !shown.contains("\"k\""), "{shown}");
         let back: Account = serde_json::from_value(serde_json::to_value(&team).unwrap()).unwrap();
-        assert!(back.managed && back.organization == "Example Org");
+        assert!(back.managed == "not_api_managed" && back.organization == "Example Org");
         let free: Account = serde_json::from_str(r#"{"id":"f","account_type":"free"}"#).unwrap();
-        assert!(!free.managed);
-        assert!(free.organization.is_empty());
+        assert!(free.managed.is_empty() && free.organization.is_empty());
+        assert!(!serde_json::to_string(&free).unwrap().contains("managed"), "an older version reads the record");
+        for (old, word) in [("true", "true"), ("false", ""), ("null", "")] {
+            let account: Account = serde_json::from_str(&format!(r#"{{"id":"o","managed":{old}}}"#)).unwrap();
+            assert_eq!(account.managed, word, "{old}");
+        }
     }
 
     #[test]

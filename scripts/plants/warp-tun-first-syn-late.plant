@@ -1,0 +1,7 @@
+# A new session of a TUN sends nothing until the interval of its probe: the
+# other devices of a team do not reach it for 30 s (PodUtils/podnet#1075,
+# T-4524). The test of the first SYN must fail.
+ENTRY=T-4524
+GROUP=warp
+EXPECT='test tun::run_tests::a_new_session_sends_a_syn_at_once_and_until_an_answer \.\.\. FAILED'
+RUN='cargo test -p pod-warp --lib -- a_new_session_sends_a_syn_at_once_and_until_an_answer'

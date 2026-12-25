@@ -342,7 +342,8 @@ pub(crate) fn success(response: Response, what: &str) -> Result<Response, Failur
     if response.is_success() {
         return Ok(response);
     }
-    Err(ApiError { status: response.status, body: response.body_text(200) }.failure(what))
+    let body = pod_core::text::body_line(&response.text(), &crate::register::SECRET, 200);
+    Err(ApiError { status: response.status, body }.failure(what))
 }
 
 #[cfg(test)]
