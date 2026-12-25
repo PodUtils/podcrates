@@ -352,7 +352,7 @@ impl Run<'_> {
         let begin = now.max(self.busy);
         self.busy = begin + size as u64 * 8 / at(&self.path.mbit, begin).max(1) + 1;
         let mut arrives = self.busy + self.way(now);
-        if self.path.lost > 0 && matches!(what, What::Data(..)) && self.random() % self.path.lost == 0 {
+        if self.path.lost > 0 && matches!(what, What::Data(..)) && self.random().is_multiple_of(self.path.lost) {
             arrives += at(&self.path.round_trip, now);
         }
         let stream = &mut self.streams[i];
