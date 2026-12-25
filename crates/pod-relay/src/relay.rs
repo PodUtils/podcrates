@@ -188,6 +188,7 @@ pub use live_list::LiveList;
 mod own;
 pub use own::{
     JS_MAX_SAFE_INTEGER, UNLIMITED, adopt, default_deployment, is_unlimited, own_cap, reverse_cap, reverse_move_bytes,
+    reverse_queue, reverse_window,
 };
 pub(crate) use own::{evict_and_refresh_cap, maybe_refresh_offer, spawn_offer_refresh};
 

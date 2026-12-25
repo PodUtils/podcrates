@@ -90,6 +90,14 @@ after 12 hours, or after \-\-session\-hours. \-\-idle, \-\-keepalive and
 max_session_bytes is the cap of the forward road and max_reverse_session_bytes
 is the cap of the reverse road; 9007199254740991 is no cap.
 .PP
+The relay holds the bytes that an operator of the reverse road does not read
+in time. \-\-reverse\-queue\-mib sets how many for one operator. A session
+past it ends with the close code 1011 (relay backpressure). /relays.json gives
+the value as reverse_queue_bytes, and a client of the resumable layer keeps
+three quarters of it in flight. All operators together hold half of
+\-\-memory\-ceiling. Past that, the session with the most bytes ends first. A
+session with 1 MiB or less goes on up to three quarters of the ceiling.
+.PP
 The cleartext road is on the HTTPS port beside TLS, for a client whose proxy
 cuts TLS: a connection whose first byte begins no TLS handshake. It has
 /health, POST /v1/mint?once=1, which mints a token of one session, and
@@ -394,6 +402,11 @@ too, though they are not public.
 End a session of any road after this many MiB of payload, both ways together:
 from 1 to 4096, or unlimited for no cap. The default is unlimited.
 .TP
+\fB\-\-reverse\-queue\-mib\fR \fIMIB\fR
+Hold this many MiB for each operator of the reverse road that reads slowly,
+from 1 to 64. The default is 8. The memory ceiling bounds the sum for all
+operators.
+.TP
 \fB\-\-session\-hours\fR \fIHOURS\fR
 End a session of the forward road after this many hours, from 1 to 168. The
 default is 12.
@@ -630,6 +643,11 @@ too, though they are not public.
 \fB\-\-max\-session\-mib\fR \fIMIB\fR
 End a session of any road after this many MiB of payload, both ways together:
 from 1 to 4096, or unlimited for no cap. The default is unlimited.
+.TP
+\fB\-\-reverse\-queue\-mib\fR \fIMIB\fR
+Hold this many MiB for each operator of the reverse road that reads slowly,
+from 1 to 64. The default is 8. The memory ceiling bounds the sum for all
+operators.
 .TP
 \fB\-\-session\-hours\fR \fIHOURS\fR
 End a session of the forward road after this many hours, from 1 to 168. The

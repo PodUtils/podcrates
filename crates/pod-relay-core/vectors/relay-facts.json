@@ -304,7 +304,8 @@
           "max_frame_bytes": 262144,
           "max_reverse_session_bytes": 9007199254740991,
           "max_session_bytes": 9007199254740991,
-          "max_session_ms": 43200000
+          "max_session_ms": 43200000,
+          "reverse_queue_bytes": 1048576
         },
         "paths": {
           "connect": "/connect/{host}/{port}",

@@ -5,8 +5,9 @@
 //! resume sends again, before any socket.
 
 use pod_session::link::HEAD;
+use pod_session::pump::Watch;
 use pod_session::record::MAX_DATA;
-use pod_session::replay::{DEFAULT_CAPACITY, PAIR_WINDOW};
+use pod_session::replay::{DEFAULT_CAPACITY, PAIR_WINDOW, PAIR_WINDOW_MAX, pair_window};
 use pod_session::{Link, Record, Settings};
 
 const MIB: usize = 1 << 20;
@@ -42,6 +43,37 @@ fn the_pairs_road_takes_a_window_under_the_relays_bound() {
     assert_eq!(pair.replay_capacity, DEFAULT_CAPACITY, "the buffer keeps its capacity");
     assert_eq!(pair.off_the_pair().window, None);
     assert_eq!(Settings::default().window, None, "the library's default is the buffer alone");
+}
+
+/// At a relay that holds more, the client's buffer grows with its window; a
+/// window that the caller set is no window of the road.
+#[test]
+fn a_larger_window_of_the_road_takes_a_buffer_as_large() {
+    let wide = Settings::default().with_pair_window(pair_window(Some(8 * MIB as u64)));
+    assert_eq!((wide.window, wide.replay_capacity), (Some(6 * MIB), 6 * MIB));
+    let small = Settings::default().with_pair_window(PAIR_WINDOW);
+    assert_eq!((small.window, small.replay_capacity), (Some(PAIR_WINDOW), DEFAULT_CAPACITY));
+    assert!(!Settings::default().has_own_window() && !wide.has_own_window() && !small.has_own_window());
+    assert!(Settings { window: Some(64 << 10), ..wide }.has_own_window());
+}
+
+/// The bytes in flight follow the path only where the road allows more than
+/// each relay holds: not with the window of 768 KiB, with a window of the
+/// caller's own, and on another road.
+#[test]
+fn a_link_follows_its_path_under_a_larger_window_of_the_road_alone() {
+    let now = |settings: &Settings| Watch::default().settled(settings).window_now();
+    let wide = Settings::default().with_pair_window(PAIR_WINDOW_MAX);
+    assert!(wide.follows_path());
+    assert_eq!(now(&wide), Some(PAIR_WINDOW), "a new link starts with what each relay holds");
+    assert_eq!(now(&Settings { paced: false, ..wide }), Some(PAIR_WINDOW_MAX), "the caller's word");
+    let own = Settings { window: Some(PAIR_WINDOW_MAX), ..Settings::default() };
+    assert_eq!((own.follows_path(), now(&own)), (false, Some(PAIR_WINDOW_MAX)));
+    let small = Settings { pair_window: PAIR_WINDOW, ..wide }.on_the_pair();
+    assert_eq!((small.follows_path(), now(&small)), (false, Some(PAIR_WINDOW)));
+    let off = wide.off_the_pair();
+    assert_eq!((off.follows_path(), now(&off)), (false, None));
+    assert_eq!((Settings::default().follows_path(), now(&Settings::default())), (false, None));
 }
 
 /// The window bounds what a link sends with no acknowledgement, below the

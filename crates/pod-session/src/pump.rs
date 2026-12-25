@@ -27,6 +27,7 @@
 mod down;
 mod hold;
 mod outbox;
+mod paced;
 mod parts;
 mod progress;
 mod stall;
@@ -35,6 +36,7 @@ mod watch;
 
 pub use parts::CarryParts;
 
+use std::collections::VecDeque;
 use std::future::Future;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -195,8 +197,10 @@ pub struct Carry {
     /// The offsets, the replay buffer and the acknowledgements.
     pub state: Arc<Mutex<Link>>,
     /// Bytes received and counted, not yet written to the application: a link
-    /// that ends while it writes them leaves the rest here, for the next.
-    undelivered: Vec<u8>,
+    /// that ends while it writes them leaves the rest here, for the next. A
+    /// ring: a write takes its bytes from the front with no move of the rest,
+    /// which can be a whole window.
+    undelivered: VecDeque<u8>,
     /// The `DATA` records of a resume, which the next link sends before the
     /// application's new bytes.
     again: Vec<u8>,
@@ -209,17 +213,21 @@ pub struct Carry {
     /// Whether the application's write side is shut: the peer's `END` came,
     /// and the application took each byte before it.
     app_shut: bool,
+    /// The pace of a link that a move ended, for the next link over the same
+    /// relay.
+    pace: Option<paced::Left>,
 }
 
 impl Carry {
     pub fn new(link: Link) -> Carry {
         Carry {
             state: Arc::new(Mutex::new(link)),
-            undelivered: Vec::new(),
+            undelivered: VecDeque::new(),
             again: Vec::new(),
             app_ended: false,
             hearing: Arc::default(),
             app_shut: false,
+            pace: None,
         }
     }
 
@@ -277,7 +285,8 @@ where
 {
     let (mut app_r, mut app_w) = tokio::io::split(app);
     let (mut link_r, mut link_w) = tokio::io::split(link);
-    let Carry { state, undelivered, again, app_ended: app_ended_before, hearing, app_shut } = carry;
+    let Carry { state, undelivered, again, app_ended: app_ended_before, hearing, app_shut, pace } = carry;
+    watch.goes_on(pace.take());
     let hearing: &Hearing = hearing;
     let again = std::mem::take(again);
     let ended_before = *app_ended_before;
@@ -290,7 +299,7 @@ where
 
     let mut retired = false;
     let end = {
-        let up = up::run(&mut app_r, again, data_tx, state, (&room, &waits), watch, ended_before);
+        let up = up::run(&mut app_r, again, data_tx, state, (&room, &waits, &outbox), watch, ended_before);
         let down = down::run(
             &mut app_w,
             &mut link_r,
@@ -306,11 +315,7 @@ where
         );
         let writer = outbox::write(&mut link_w, &mut data_rx, &outbox, state, watch, hearing);
         let beat = async {
-            if heartbeat {
-                beat(&outbox, &heard, hearing, state, watch.beat).await
-            } else {
-                std::future::pending().await
-            }
+            if heartbeat { beat(&outbox, &heard, hearing, state, watch).await } else { std::future::pending().await }
         };
         let stalls = stall::look(&waits, state, watch);
         tokio::pin!(up, down, writer, beat, stalls);
@@ -399,6 +404,7 @@ where
     // session's: the new link carries them again.
     // The far end's own `RETIRE` is followed by its end of the link the same
     // way, once its last bytes are out.
+    *pace = watch.leaves(&end, retired, *lock(&heard));
     if retired || matches!(end, End::Retired) {
         tokio::spawn(linger(link_r, link_w, watch.ends_links));
     }
@@ -449,11 +455,11 @@ async fn finish<F: Future<Output = Written> + Unpin>(outbox: &Outbox, last: Fini
 /// after a sleep of the host, which the monotonic clock of the bounds above
 /// does not count: the far end's answer, or its silence, then tells within
 /// the bound of a spare link whether the link outlived the sleep.
-async fn beat(outbox: &Outbox, heard: &Mutex<Instant>, hearing: &Hearing, state: &Mutex<Link>, times: Beat) -> End {
+async fn beat(outbox: &Outbox, heard: &Mutex<Instant>, hearing: &Hearing, state: &Mutex<Link>, watch: &Watch) -> End {
     use pod_ws::wake::{Reading, Wake};
     let mut wake = Wake::new(Reading::now());
     let mut stood = Stood::new(state);
-    let Beat { ping_every, dead_after } = times;
+    let Beat { ping_every, dead_after } = watch.beat;
     loop {
         let now = Instant::now();
         let last_heard = *lock(heard);
@@ -470,6 +476,7 @@ async fn beat(outbox: &Outbox, heard: &Mutex<Instant>, hearing: &Hearing, state:
             outbox.ping();
         }
         if now >= wake.due() && wake.tick(Reading::now()).is_some() {
+            watch.measure_again();
             outbox.ping();
         }
         let mut next = (outbox.quiet_since() + ping_every).min(last_heard + dead_after).min(wake.due());

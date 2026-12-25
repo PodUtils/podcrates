@@ -84,4 +84,12 @@ impl<H: Handler> Handler for E2e<H> {
     fn liveness(&self, pace: Option<std::time::Duration>) {
         self.inner.liveness(pace);
     }
+
+    fn window(&self, published: Option<usize>) {
+        self.inner.window(published);
+    }
+
+    fn backpressure(&self) {
+        self.inner.backpressure();
+    }
 }

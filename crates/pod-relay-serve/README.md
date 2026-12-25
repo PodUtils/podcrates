@@ -246,6 +246,7 @@ takes the deployments of the list after its default list.
 | Flag of `podrelay serve` | What | Default | Member of `limits` of `/relays.json` |
 | --- | --- | --- | --- |
 | `--max-session-mib MIB` | the payload of a session, both ways together, 1 to 4096, or `unlimited` | no cap | `max_session_bytes`, and `max_reverse_session_bytes` for the reverse road |
+| `--reverse-queue-mib MIB` | the bytes that wait for one slow operator of the reverse road, 1 to 64 | 8 | `reverse_queue_bytes` |
 | `--session-hours HOURS` | the age of a forward session, 1 to 168 | 12 | `max_session_ms` |
 | `--idle SECONDS` | the time of a forward connection with no payload, 1 to 86400 | 180 | `idle_timeout_ms` |
 | `--connect SECONDS` | the dial of a target, 1 to 120 | 10 | `connect_timeout_ms` |
@@ -261,6 +262,39 @@ takes the deployments of the list after its default list.
 * `Ssh::limits` holds the limits of the forward road, and
   `reverse::Pairs::with_session_bytes` the cap of the reverse road.
 * `docs/relay-limits.md` gives each limit, and what a client does at it.
+
+### The queues of the reverse road
+
+The road reads a node's socket at once, as it carries each session of the node.
+So the bytes that an operator does not read wait in the daemon
+(`reverse::queues`). Three bounds hold them, with the default ceiling of 640
+MiB:
+
+| Bound | Value | At the bound |
+| --- | --- | --- |
+| One operator | 8 MiB (`--reverse-queue-mib`), or what the sum leaves free under 320 MiB, and 1 MiB at least | its session ends: `1011 relay backpressure` |
+| All operators, first mark | 320 MiB, half of `--memory-ceiling` | the bound of one operator falls to 1 MiB, so the slowest readers end first |
+| All operators, second mark | 480 MiB, three quarters of `--memory-ceiling` | a frame that would wait behind another one ends its session; an empty queue still takes one frame |
+
+| Operators that read nothing, each with a window of 6 MiB | Bytes that wait at most |
+| --- | --- |
+| 1 | 6 MiB |
+| 16 | 96 MiB |
+| 64 | about 330 MiB: past 52 full queues, a session ends when it holds more than the rest under 320 MiB, and 1 MiB stays for each other one |
+
+A slow reader holds its own bytes alone, and never those of a node's other
+session: each operator has a queue, and the writer to a node takes a turn for
+each session. What the operators send to a node waits in 1 MiB for each node,
+and the road stops to read an operator whose turn has not come.
+`Pairs::with_queues` sets the queues of an embedder.
+
+`tests/reverse_rate.rs` measures one stream and four, each way, with 75 ms from
+end to end, at the window of 768 KiB and at the published one. It takes about a
+minute, needs no root and connects to the loopback alone:
+
+```sh
+cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- --ignored --nocapture the_rate_of_one_stream_and_of_four
+```
 
 ## `/health`
 
@@ -449,7 +483,7 @@ object.
   `relay_serve_reverse_cap.rs`, `relay_serve_halt.rs`,
   `relay_serve_lost.rs`, `relay_serve_spares.rs`): `pod-relay`'s own node
   and operator, and raw sockets, against the reverse road
-  (`tests/reverse_harness/`): two sessions whole, the bound of 1 MiB of a
+  (`tests/reverse_harness/`): two sessions whole, the bound of the queue of a
   slow operator, the renewal by each token and by the node itself, a
   planned stop's `1012`, a node's `close`
   that comes back to it, the byte cap in the node's line, a session of

@@ -14907,7 +14907,7 @@ The user selects the profile; it is never measured (PROF-3). podssh can use the 
 
 ## Premise
 
-- Read: the ask; `crates/pod-session/src/pump.rs:73` says "pub const PING_EVERY: Duration = Duration::from_secs(10);" and `crates/pod-session/src/pump.rs:77` says "pub const DEAD_AFTER: Duration = Duration::from_secs(30);"; `crates/pod-link/src/settings.rs:86` says "dead_after: Duration::from_secs(30),"; `crates/pod-offline/src/hf.rs:68` says "pub const DEGRADED: DeferArq = DeferArq::new(5);".
+- Read: the ask; `crates/pod-session/src/pump.rs:74` says "pub const PING_EVERY: Duration = Duration::from_secs(10);" and `crates/pod-session/src/pump.rs:78` says "pub const DEAD_AFTER: Duration = Duration::from_secs(30);"; `crates/pod-link/src/settings.rs:86` says "dead_after: Duration::from_secs(30),"; `crates/pod-offline/src/hf.rs:68` says "pub const DEGRADED: DeferArq = DeferArq::new(5);".
 - `pod-link` does not depend on `pod-session`, and `pod-session` does not depend on `pod-link` (their `Cargo.toml`). A function in `pod-link` that returns `pod_session::Settings` adds a dependency.
 
 ## Approach
@@ -15246,7 +15246,7 @@ podssh's glue (`podssh_relay::relay`, `6937bc8`) takes the `max_session_bytes` t
 
 ## Premise
 
-- Read: the ask; `byte_budget_under` of `crates/pod-relay/src/relay.rs` (a cap never raises the budget over `SESSION_BYTE_BUDGET`); `crates/pod-relay/src/forward_layer/offer.rs:101` says "pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {" (no `own`).
+- Read: the ask; `byte_budget_under` of `crates/pod-relay/src/relay.rs` (a cap never raises the budget over `SESSION_BYTE_BUDGET`); `crates/pod-relay/src/forward_layer/offer.rs:105` says "pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {" (no `own`).
 - T-2047 changes `byte_budget` too: do both in one change, or T-2047 first.
 - Not read: podssh's glue at `6937bc8`.
 
@@ -18116,7 +18116,7 @@ Read in the code at `4cc78b26`; nothing was compiled or measured for this entry 
 - 12 h: a relay ends a forward session (`crates/pod-relay-serve/src/ssh/pump.rs:169`). The reverse road has no cap of the age: the pair ends after 72 h. The layer moves the session at 11 h (`crates/pod-session/src/resume.rs:58`).
 - The relay dies: a session with no layer ends. On the forward road with the layer, the relay holds the connection to the target (`crates/pod-relay-serve/src/ssh/layer.rs:65`), so the stream ends, and no other host is asked (`crates/pod-relay/src/forward_layer/client.rs:218`). On the reverse road with the layer, the node holds the session, and a leg of any relay can resume it. At `4cc78b26` no code gave the node's sessions to a second node socket, and no code took a leg to a second relay.
 - A `podrelay` keeps its pairs in memory (`crates/pod-relay-serve/src/ssh.rs:283`): a restart ends them, and the node ends with `Exit::Forbidden`.
-- A node keeps 16 sessions of the layer by default (`crates/pod-relay/src/reverse/layered.rs:25`, 4 MiB for each one), not the 64 of its `hello`.
+- A node keeps 16 sessions of the layer by default (`crates/pod-relay/src/reverse/layered.rs:29`, 4 MiB for each one), not the 64 of its `hello`.
 - The cap `1013 reverse message rate cap` is an option of the default relay. Its contract says that production leaves it off. `podrelay` does not have it.
 
 ## Approach
@@ -18142,7 +18142,7 @@ To do:
 3. A driver of the node: it holds a pair at each relay of a list, renews each one before its end, makes a new pair after `Exit::Forbidden`, and gives each new part to the operators inside a session, which call `Several::replace`. Put it beside `several.rs`.
 4. A session whose relays all refuse its pairs ends at once, so a new pair comes too late when the node has one relay alone. Let the caller give a time that such a session waits for `Several::replace`, `layer-wait` at most.
 5. The tokens of one leg at more than one relay: `Leases::attach` (`crates/pod-e2e/src/legs.rs:170`) holds one socket, so the last relay that joined gets the registrations. The legs of `Several` use the connect token of the pair, and need no such token. Hold a socket for each relay, and register each window at each one.
-6. A text frame on the forward road: the relay closes `1003 text frames are not accepted` (`crates/pod-relay-serve/src/ssh/pump.rs:117`), and the contract gives `1003 unsupported frame type` (`crates/pod-relay-core/src/contract/ssh.rs:151`). Take the words of the contract, in the code and in the test of `crates/pod-relay-serve/tests/ssh_forward.rs`.
+6. A text frame on the forward road: the relay closes `1003 text frames are not accepted` (`crates/pod-relay-serve/src/ssh/pump.rs:117`), and the contract gives `1003 unsupported frame type` (`crates/pod-relay-core/src/contract/ssh.rs:167`). Take the words of the contract, in the code and in the test of `crates/pod-relay-serve/tests/ssh_forward.rs`.
 7. A measurement with two relays on two hosts: the pause of a stream when one of them stops, and the rate of a copy of 1 GiB.
 
 ## Prove
@@ -18209,6 +18209,179 @@ cargo test -p pod-relay --all-features --lib relay::
 cargo test -p pod-relay-serve --all-features --bin podrelay
 cargo test -p pod-relay-serve --all-features --test relay_limits --test ssh_forward --test ssh_layer --test ssh_reverse_cap --test split_http
 ```
+
+# T-4526: `pod-relay`: one stream over the reverse road carries 10 MB/s and more: the relay publishes its queue, and the window follows it
+
+**Source:** the owner, 2026-12-25: copies of gigabytes between two machines that have outgoing HTTPS alone; the measures of podnet on the default relay.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+1. One stream of the resumable layer carries 5.2 to 5.4 MB/s between two machines with a round trip of 145 ms (p95). Four streams carry 8 to 12 MB/s together.
+2. A relay ends a session when more than 1 MiB waits for a slow receiver, and it does not say how much it holds. So each link keeps 768 KiB in flight at most, and 768 KiB in 145 ms are 5.4 MB/s.
+3. All operators of a node share the one queue of its socket. At the default relay, four uploads at once with 768 KiB each close the node: `1011 relay backpressure`.
+
+## Premise
+
+Measured on 2026-12-25 on the default relay by podnet and by the owner: the numbers of the Problem. A relay of another team with a window of 16 MB carries 12 to 16 MB/s in one stream. Nothing was compiled or measured for this entry on the host that wrote it.
+
+Read:
+
+- The window is of the sender. No record of the layer carries it, and the far end does not know it.
+- 10 MB/s in 150 ms need 1.5 MB in flight, and 25 MB/s need 3.8 MB.
+- A node of before holds 8 MiB for a target that reads slowly, and ends the session past it. So an operator can send it less than 8 MiB with no acknowledgement.
+- The replay buffer of a session is 4 MiB, and the budget of a node is 64 MiB: 16 sessions.
+
+## Approach
+
+Written:
+
+1. The relay says its queue: `limits.reverse_queue_bytes` (`crates/pod-relay-core/src/contract/ssh.rs`, `REVERSE_QUEUE`). The contract has 1 MiB.
+2. `podrelay` holds 8 MiB for one operator (`--reverse-queue-mib`), under two marks of the memory ceiling for all of them (`crates/pod-relay-serve/src/ssh/reverse/queues.rs`).
+3. The window is three quarters of the published queue, 6 MiB at most, and 768 KiB with nothing published (`replay::pair_window`, `relay::reverse_window`). The operator takes the smallest one of its relays (`crates/pod-relay/src/reverse/several.rs`), and the node one for each relay (`crates/pod-relay/src/reverse/layered.rs`).
+4. The replay buffer: an operator takes one as large as its window. A node charges 4 MiB for each session as before, and lends the rest of its budget (`crates/pod-session/src/keep/lend.rs`).
+5. After a `relay backpressure`, a node opens its links with 768 KiB for a minute.
+6. `Several::sharing(N)`: N sessions of one program share the window, for a relay with one queue for the node.
+7. A ring for the bytes that a slow application did not take. The vector of before moved the rest of a window at each write.
+8. The measure `crates/pod-relay-serve/tests/reverse_rate.rs`, the tests, and the plant `relay-reverse-window-ignores-the-queue`.
+9. The bytes in flight follow the path under that window, where it is over 768 KiB (`crates/pod-session/src/pace.rs`, `crates/pod-session/src/pump/paced.rs`). `crates/pod-session/README.md`, "The window follows the path", has the rule, the table of the simulation and what remains. The plant is `session-window-ignores-the-path`.
+
+Measured on a leased machine on 2026-12-25 with 75 ms of delay each way, with the whole window in flight, before the rule of 9: one stream 4.5 MB/s with 768 KiB and 32.5 MB/s with 6 MiB; four streams 18.8 MB/s and 135.9 MB/s; no loss.
+
+Measured on the same kind of machine (5 CPUs, release build) at `7776b2df`, whose rule doubled the window in each second round trip and started again at a move. MB/s, in brackets the second half of the run; the delay is the p50 and p95 in ms of a small message behind the copy:
+
+| Run | 768 KiB | 6 MiB | The rule |
+| --- | --- | --- | --- |
+| 10 Mbit/s, one stream | 1.2, 562 / 601 | 1.2, 3088 / 4429 | 1.3, 265 / 529 |
+| 100 Mbit/s, one stream | 4.7, 90 / 127 | 11.8, 427 / 587 | 11.6, 160 / 165 |
+| No limit, the node sends | 4.7 (4.8) | 35.6 (34.4) | 26.8 (33.6) |
+| No limit, the operator sends | 4.6 (4.5) | 32.4 (31.3) | 23.6 (30.0) |
+| No limit, four from the node | 19.6 (20.6) | 142.4 (138.9) | 89.2 (103.5) |
+| No limit, four from the operator | 18.2 (18.5) | 111.7 (130.7) | 98.4 (95.6) |
+
+What the steps of that run show:
+
+- One stream keeps the full window once it has it, with a round trip at the base. So the size of the queue that the rule allows is not the cause.
+- The rate counts from 1.5 s after the first byte, and the window was full after 1.0 s. The loss in it is a move at 2.2 s to 2.5 s: the new link started at 768 KiB. The slow start costs a short copy, not this number.
+- The session moved after 48 MiB, as the measure did not say that the relay has no cap. `Several` had the same fault: it took the queue from the kept document of the relay, and not the cap beside it.
+
+Changed after it: the window grows with the acknowledged bytes at the start, a move over the same relay keeps the pace, and `Several` takes the cap from the kept document. Measured at `8080b33a` on the same kind of machine:
+
+| Run | 768 KiB | 6 MiB | The rule |
+| --- | --- | --- | --- |
+| 10 Mbit/s: MB/s, p50 / p95 | 1.3, 563 / 617 | 1.2, 2326 / 4384 | 1.2, 304 / 781 |
+| The same, after the first second | 571 / 605 | none came | 293 / 345 |
+| 100 Mbit/s: MB/s, p50 / p95 | 4.6, 91 / 141 | 12.5, 426 / 439 | 12.5, 166 / 278 |
+| No limit, the operator sends, with the messages | 4.6 | 37.9 | 37.6 |
+| No limit, one from the node | 4.8 | 38.6 | 39.3 |
+| No limit, four from the node | 19.5 | 150.6 | 147.3 |
+| No limit, one from the operator | 4.7 | 37.0 | 37.8 |
+| No limit, four from the operator | 18.8 | 151.0 | 149.7 |
+| One stream that moves two times, from the node and from the operator | not run | not run | 32.9 and 29.8 |
+
+There was no loss. In these lines one stream and four carry 97 percent and more of the 6 MiB.
+
+On 10 Mbit/s the start put 300 KiB on top of the first 768 KiB, and the first second was worse than with 768 KiB. So nothing grows now before a first full window came back with no queue. In the simulation the first second is then the same as with 768 KiB, and 20 MB at 1 Gbit/s and 150 ms take 0.87 s. Measured at `06226628` on the same kind of machine:
+
+| Run | 768 KiB | 6 MiB | The rule |
+| --- | --- | --- | --- |
+| 10 Mbit/s: MB/s, p50 / p95 | 1.3, 555 / 614 | 1.2, 2371 / 4334 | 1.2, 258 / 576 |
+| The same, after the first second | 558 / 596 | none came | 254 / 323 |
+| 100 Mbit/s: MB/s, p50 / p95 | 4.7, 91 / 131 | 12.5, 425 / 436 | 12.5, 161 / 374 |
+| The same, after the first second | 90 / 131 | 426 / 434 | 160 / 167 |
+| No limit, the operator sends, with the messages: MB/s, p50 / p95 | 4.4, 82 / 130 | 39.0, 80 / 103 | 38.4, 79 / 107 |
+| No limit, one from the node | 4.9 | 37.8 | 37.9 |
+| No limit, four from the node | 18.9 | 150.9 | 154.5 |
+| No limit, one from the operator | 4.6 | 38.7 | 38.7 |
+| No limit, four from the operator | 18.8 | 158.0 | 151.2 |
+| One stream that moves two times, from the node and from the operator | not run | not run | 33.3 and 27.2 |
+
+There was no loss. The rule carries 95.7 percent of the 6 MiB at least, and the whole run on 10 Mbit/s has a shorter queue than with 768 KiB. Two numbers are not good, and stay:
+
+- On 100 Mbit/s the start doubles one time too much: 4.5 MiB go where 2.9 MiB fit. So the p95 of the whole run is 374 ms, 278 ms in the run before, and 131 ms with 768 KiB. After the first second it is 167 ms.
+- A stream that moves loses speed at each move: 33.3 MB/s and 27.2 MB/s, where one that does not move carries 38 MB/s. The old link holds while the new one opens. A stream moves only where a relay has a cap, or where nobody knows it.
+
+What stays on 10 Mbit/s: the base was 214 ms and 181 ms in the two runs, and the path has 155 ms. The first `PING` can share a frame of 64 KiB with the first `DATA`, which takes 52 ms at that rate (read, not proven). The allowed queue is then longer by as much, until a measure of the empty path after 5 s. The p95 of 345 ms and 323 ms is accepted: 768 KiB give 605 ms and 596 ms.
+
+Not taken for the other roads and for the 768 KiB of a relay that publishes nothing. In the simulation 768 KiB on 10 Mbit/s also hold a small message for 0.6 s, so the rule can help there. But the rule only makes a window of 768 KiB smaller, and no measure on the default relay shows that it loses no speed.
+
+Not written, as the layer has no word for it: a bound for all uploads to one node of operators that do not know of each other. The node alone knows how many send. An acknowledgement that the node holds back does not do it: the node does not know the window of an operator, so it can stop one with a small window for good, and the first window of a new session goes before any acknowledgement. The layer needs:
+
+- a feature name `window.v1` in the `GREETING` and the `OPEN`. A sender that reads it starts with 64 KiB in flight, and an end that does not know it keeps the window of now;
+- a record `WINDOW` with a count of bytes, from the receiver, at any time: the most that the sender has in flight from now on. It goes only to a peer that named the feature, as a decoder of before ends the link at a type that it does not know;
+- the rule of the node: the sum of the windows that it gave stays under three quarters of the queue. For a new session it lowers the windows of the others first, and gives the new one its part once their acknowledged offsets show that the bytes in flight fell. A session that sends nothing for a round trip goes back to 64 KiB.
+
+A known limit, which stays (call C2432): the relay sends the close `relay backpressure` of a session to the node after the bytes that the session's operator sent, 1 MiB at most (`text_after`), and the `open` of the next link before them. It shows when the operator uploads while it reads too slowly, and the node takes longer for those bytes than the operator for a new link. The node then opens that link with the large window, and the session can meet the bound one more time. The next link has the 768 KiB. With the rule of 9 a slow operator seldom meets the bound at all.
+
+The bytes of a bulk copy with the seal, for each MiB, as the code gives them. Read, not measured:
+
+| Step | Size | For each MiB |
+| --- | --- | --- |
+| A seal of the channel (`crates/pod-e2e/src/channel/carry.rs`) | 65518 bytes of the application at most, 65537 with its head and tag | 16 |
+| A `DATA` of the layer (`CHUNK` in `crates/pod-session/src/pump.rs`) | 32 KiB and a head of 13 bytes | 32; a seal that finds an empty pipe gives a third record of 1 byte |
+| A WebSocket frame | one read of the pipe, 64 KiB at most | 16 to 48, one flush each |
+| A record of TLS | 16 KiB | 64 to 96 |
+| A read of the socket under TLS | 4 KiB at most: `prepare_read` of rustls 0.23.48 asks for no more | 256 and more, at each end and at the relay |
+| An `ACK` | 13 bytes in a frame of its own | 16 |
+
+At 5.2 MB/s the reads of the socket are about 1300 a second, and the frames about 250. These counts alone do not explain 1.1 cores, so the profile has to name the cause. Two candidates to look at in it:
+
+- The reads of 4 KiB. The size is a constant of rustls (`READ_SIZE` in `DeframerVecBuffer::prepare_read`), with no setting: each read of the socket asks for 4096 bytes past what waits, up to one record. The `read_chunk` of a WebSocket session is above TLS and changes nothing of it. A buffer of 64 KiB between TLS and the socket makes the reads 16 times fewer. That change is small and not certain, so it is not made: it adds a copy of each byte and 64 KiB for each connection, 128 MiB at the 2048 connections of a `podrelay` under a ceiling of 640 MiB, and 1300 reads a second are few for one core (an estimate).
+- The record of 1 byte, which a seal of 65517 bytes avoids. Not made: whether the pipe is empty between two seals is not measured.
+
+Other bounds of one stream in the client, none of them written:
+
+| Bound | Expected gain |
+| --- | --- |
+| The path of TCP from each end to the relay: `cubic` loses speed at each loss of a long path. `bbr` is a setting of the kernel of the VPS | the largest one past 10 MB/s, not measured |
+| The buffers of TCP that the kernel grows, 4 MiB to 6 MiB on Linux | none under 40 MB/s |
+| The frames: 32 KiB in a `DATA`, 64 KiB in a frame of the road | under 1 percent of the bytes |
+| The copies: about six for each byte at each end | CPU alone, of use over 200 MB/s |
+| An `ACK` for each 64 KiB, in the line of the session's own bytes | none one way; with a bulk copy each way, an `ACK` waits behind the queue of the relay |
+| A `podrelay` with one CPU opens and seals each byte of TLS | not measured |
+
+## Decision
+
+Call C2432 (`docs/decisions.md`).
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-services --all-features --test relay_facts
+cargo test -p pod-session --all-features --lib --test session_pace --test session_paced --test session_window --test session_lend --test session_budget --test session_handover
+cargo test -p pod-relay --all-features --lib
+cargo test -p pod-relay --all-features --test reverse_window --test reverse_layered --test e2e_layered
+cargo test -p pod-relay-serve --all-features --lib --bin podrelay
+cargo test -p pod-relay-serve --all-features --test relay_limits --test ssh_reverse_queue --test ssh_reverse --test ssh_reverse_relays
+sh scripts/plant-each.sh relay-reverse-window-ignores-the-queue session-window-ignores-the-path session-t152-no-capacity session-t668-replay-dropped
+cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- --ignored --nocapture --test-threads=1 the_
+```
+
+## Done
+
+2026-12-25, `b08b5f5e` for the code, `06226628` for the tree that was measured. Branch `reverse-window`.
+
+- The relay publishes its queue, and the window follows it: `the_window_of_the_reverse_road_follows_the_published_queue` (`crates/pod-relay/src/relay/own_tests.rs`), `the_window_follows_what_the_daemon_publishes` (`crates/pod-relay-serve/tests/ssh_reverse_queue.rs`).
+- A slow operator ends its own session alone: `a_slow_reader_ends_only_its_own_session` in the same file: 20 runs of 20, on the tree before the changes of the start and of the move (`da2d26e4`).
+- The bytes in flight follow the path: the table of `crates/pod-session/tests/session_pace.rs` (`the_rule_keeps_the_rate_and_takes_the_queue_away`, `the_start_brings_a_slow_path_no_more_queue_than_768_kib`, `a_far_end_that_answers_late_or_never_stops_no_stream`, `streams_that_share_a_path_leave_each_one_a_fifth_of_its_part`), and in the pump `a_small_message_behind_a_copy_waits_a_short_queue_and_not_a_whole_window` (`crates/pod-session/tests/session_paced.rs`).
+- A move over the same relay keeps the pace: `only_a_move_over_the_same_relay_goes_on_with_the_pace` (`crates/pod-session/src/pump/paced.rs`), and the steps `moved` of the measure.
+- `Several` takes the cap from the kept document: `the_kept_document_of_a_relay_gives_its_cap_and_its_queue` (`crates/pod-relay/src/reverse/several/tests.rs`).
+- The measure of the Prove at `06226628`: 3 tests pass, and its table is above. One stream with no limit carries 38 MB/s, and 768 KiB carry 4.6 MB/s to 4.9 MB/s.
+- The complete tests of `pod-session`, `pod-relay-core`, `pod-relay` and `pod-relay-serve` pass at `06226628`, and the four plants `session-window-ignores-the-path`, `session-t152-no-capacity`, `session-t668-replay-dropped` and `relay-reverse-window-ignores-the-queue` are caught.
+
+Not proven, and not part of this entry's result:
+
+- Two real machines over a real relay. Each number above is of one machine of 5 CPUs over the loopback, with a delay and a limit that the measure makes: no TCP with loss, no TLS, and no other traffic. The 2 percent of loss are of the simulation alone.
+- A stream of this version over the default relay. It publishes `reverse_queue_bytes` of 8 MiB since its version 2026-12-25-r1.
+- A consumer that does not read `/relays.json` one time a day (`offer::ask`, `kept::keep_now`) before its first stream: its window stays at 768 KiB.
+- A bound for all uploads to one node of operators that do not know of each other. It needs the record `WINDOW` of the Approach.
+- The rule on the other roads, and under 768 KiB.
+- The cause of the 1.1 cores of podnet. The sizes above are read, not measured.
 
 # T-4522: `pod-portal`: a server of WebSockets that copies each one to a fixed local target, and `podportal`
 

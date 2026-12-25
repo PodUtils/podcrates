@@ -64,6 +64,13 @@ pub const UNPUBLISHED_SESSION_BYTES: u64 = 64 * 1024 * 1024;
 /// session of the reverse road. The default relay does not give it.
 pub const REVERSE_BYTES: &str = "max_reverse_session_bytes";
 
+/// The member of `limits` of `/relays.json` that gives the bytes that can
+/// wait at the relay for one receiver of the reverse road. A receiver is one
+/// socket: an operator's, or the node's, which carries each session of the
+/// node. A relay that does not give it holds
+/// [`reverse::BACKPRESSURE_BYTES`].
+pub const REVERSE_QUEUE: &str = "reverse_queue_bytes";
+
 /// The limits of a session: the member `limits` of `/relays.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -79,6 +86,9 @@ pub struct Limits {
     /// The byte cap of a session of the reverse road, in the same form
     /// ([`REVERSE_BYTES`]).
     pub max_reverse_session_bytes: u64,
+    /// The bytes that wait for one receiver of the reverse road at most
+    /// ([`REVERSE_QUEUE`]).
+    pub reverse_queue_bytes: u64,
     /// The largest frame of a client.
     pub max_frame_bytes: u64,
 }
@@ -89,6 +99,7 @@ pub const LIMITS: Limits = Limits {
     max_session_ms: 43_200_000,
     max_session_bytes: NO_BYTE_CAP,
     max_reverse_session_bytes: NO_BYTE_CAP,
+    reverse_queue_bytes: reverse::BACKPRESSURE_BYTES,
     max_frame_bytes: 256 * 1024,
 };
 
@@ -111,8 +122,8 @@ impl Limits {
     }
 
     /// Each limit that the default relay publishes, with its name in
-    /// `/relays.json`, in the order of the document. [`REVERSE_BYTES`] is
-    /// beside them.
+    /// `/relays.json`, in the order of the document. Those of the reverse
+    /// road are beside them ([`Limits::reverse`]).
     pub fn named(&self) -> [(&'static str, u64); 5] {
         [
             ("connect_timeout_ms", self.connect_timeout_ms),
@@ -123,10 +134,15 @@ impl Limits {
         ]
     }
 
-    /// Each limit, [`REVERSE_BYTES`] too.
+    /// Each limit of the reverse road, with its name in `/relays.json`.
+    pub fn reverse(&self) -> [(&'static str, u64); 2] {
+        [(REVERSE_BYTES, self.max_reverse_session_bytes), (REVERSE_QUEUE, self.reverse_queue_bytes)]
+    }
+
+    /// Each limit, those of the reverse road too.
     pub fn json(&self) -> Value {
-        let reverse = (REVERSE_BYTES, self.max_reverse_session_bytes);
-        Value::Object(self.named().into_iter().chain([reverse]).map(|(k, v)| (k.to_string(), json!(v))).collect())
+        let each = self.named().into_iter().chain(self.reverse());
+        Value::Object(each.map(|(k, v)| (k.to_string(), json!(v))).collect())
     }
 }
 
@@ -174,7 +190,9 @@ pub mod reverse {
     /// A node answers `open` with `ready` in this time.
     pub const OPEN_TIMEOUT_S: u64 = 15;
     /// The queue for a slow receiver over which the relay closes `1011
-    /// relay backpressure`.
+    /// relay backpressure`, at a relay that does not publish its own
+    /// ([`super::REVERSE_QUEUE`]). A relay that publishes one holds as much
+    /// at least.
     pub const BACKPRESSURE_BYTES: u64 = 1024 * 1024;
     /// The bytes that a client counts on for one session of the reverse
     /// road at a relay that does not publish its cap.

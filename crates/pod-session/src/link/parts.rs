@@ -50,7 +50,7 @@ impl Link {
             acknowledged: self.outbound.acknowledged(),
             replay: self.replay.as_ref().map(|replay| ReplayParts {
                 start: replay.start(),
-                capacity: replay.capacity(),
+                capacity: replay.capacity_alone(),
                 bytes: replay.contents(),
             }),
             acks: self.acks,

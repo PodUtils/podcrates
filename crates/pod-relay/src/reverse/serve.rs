@@ -28,7 +28,7 @@ use super::control::{self, NodeInbound, NodeLimits};
 use super::fair::Fair;
 use super::framing::SessionId;
 use super::framing::legs::{CHUNK_BYTES, chunk_for_node, decode_node_frame};
-use super::node::Handler;
+use super::node::{BACKPRESSURE, Handler};
 use super::route::{self, Copies, Pending, Routes};
 use super::sessions::Sessions;
 use super::state::NodeState;
@@ -300,6 +300,9 @@ where
                 }
                 Ok(NodeInbound::Close { id, reason }) => {
                     let Ok(id) = SessionId::parse(id.as_bytes()) else { continue };
+                    if reason.as_deref() == Some(BACKPRESSURE) {
+                        handler.backpressure();
+                    }
                     // Dropping the route ends the local writer once its bytes
                     // went, within `drain`; the local side's late bytes find
                     // no session and are dropped.

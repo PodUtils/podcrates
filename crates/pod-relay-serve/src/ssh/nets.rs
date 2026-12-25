@@ -6,7 +6,7 @@
 //!
 //! A new list ends what the keys that left opened, before the put is
 //! answered ([`part`]). A leg that begins while the put runs is looked at
-//! again once its session is in the pair's table ([`stays`]): either the put
+//! again once its session is in the pair's table (`stays`): either the put
 //! sees the session, or the session sees the new list.
 //!
 //! No line names an owner or a key.

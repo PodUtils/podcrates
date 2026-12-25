@@ -155,8 +155,9 @@ where
                 next = connect(&at) => next,
             },
         };
+        let same_relay = matches!(next, Next::SameRelay(_));
         let new = match next {
-            Next::Link(new) => new,
+            Next::Link(new) | Next::SameRelay(new) => new,
             Next::Retry(why_not) | Next::Stop(why_not) => {
                 failed(&plan, why, why_not);
                 moves &= why != Beside::Move;
@@ -166,7 +167,10 @@ where
         let greeting = tokio::time::timeout(client::HANDSHAKE_LIMIT, greeted(new));
         let why_not = match why {
             Beside::Move => match greeting.await {
-                Ok(Ok(greeted)) => return (why, greeted),
+                Ok(Ok(mut greeted)) => {
+                    greeted.same_relay = same_relay;
+                    return (why, greeted);
+                }
                 Ok(Err(fault)) => fault.reason(),
                 Err(_) => "the new link's far end did not greet in time".to_string(),
             },

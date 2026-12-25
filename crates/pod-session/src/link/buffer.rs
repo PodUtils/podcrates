@@ -1,0 +1,33 @@
+//! The loan of a link's replay buffer: what a far end lends it past its own
+//! capacity, so that a window larger than the capacity is of use
+//! (`crate::keep`, the module `lend`).
+
+use super::Link;
+use crate::replay::Replay;
+
+impl Link {
+    /// The replay buffer can use `more` bytes past its own capacity, once
+    /// they are lent; nothing on a link with no buffer.
+    pub fn want(&mut self, more: usize) {
+        if let Some(replay) = &mut self.replay {
+            replay.want(more);
+        }
+    }
+
+    /// The most that a loan adds to the buffer.
+    pub(crate) fn wanted(&self) -> usize {
+        self.replay.as_ref().map_or(0, Replay::wanted)
+    }
+
+    /// What a loan adds to the buffer now.
+    pub fn lent(&self) -> usize {
+        self.replay.as_ref().map_or(0, Replay::lent)
+    }
+
+    /// Lend the buffer `bytes`, as much as it can use; 0 takes the loan back.
+    pub(crate) fn lend(&mut self, bytes: usize) {
+        if let Some(replay) = &mut self.replay {
+            replay.lend(bytes);
+        }
+    }
+}

@@ -1,7 +1,7 @@
 //! `pod-relay`'s own node and operator against the reverse road of the
 //! daemon, as podssh's tests of its relay role run them: two sessions at
 //! once carry their bytes whole; a slow operator meets the contract's bound,
-//! `1011 relay backpressure` at 1 MiB, while the node's other session goes
+//! `1011 relay backpressure` at 8 MiB, while the node's other session goes
 //! on; a renewal by the node token or the stop token keeps the pair past its
 //! old end; a node renews its pair by itself; a
 //! planned stop's `1012` sends the node back to its pair; a node's `close`
@@ -193,7 +193,7 @@ async fn a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on() {
     let test = async {
         role.until_said("reverse node").await;
         // The first session floods 48 MiB to an operator that reads 16 KiB
-        // each 5 ms, about 3 MiB/s: more than 1 MiB waits at the role.
+        // each 5 ms, about 3 MiB/s: more than 8 MiB wait at the role.
         let slow = operate(&role, &name, &token, Vec::new(), Some(Duration::from_millis(5)));
         let slow = tokio::time::timeout(2 * LIMIT, slow);
         let (slow, ()) = tokio::join!(slow, role.until_said("reverse backpressure"));

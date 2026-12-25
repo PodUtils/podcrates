@@ -297,11 +297,18 @@ impl Legs {
             tokio::join!(self.learn(), pause);
         }
         match self.open(moving).await {
+            Ok(Some(link)) if moving && self.stays() => Next::SameRelay(link),
             Ok(Some(link)) => Next::Link(link),
             Ok(None) => Next::Stop(self.relays.over()),
             Err(missed) if missed.is_final() => Next::Stop(missed.to_string()),
             Err(missed) => Next::Retry(missed.to_string()),
         }
+    }
+
+    /// Whether the newest leg goes over the relay that carries the session.
+    fn stays(&self) -> bool {
+        let state = lock(&self.state);
+        state.beside.as_ref().is_some_and(|leg| leg.at == state.at)
     }
 
     /// The newest leg took the session: after a loss, or as its first leg or

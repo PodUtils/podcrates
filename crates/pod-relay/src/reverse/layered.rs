@@ -5,24 +5,32 @@
 //! completes one costs no connection to sshd (podssh T-164); a resume goes on with
 //! the target that the session kept.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::io::DuplexStream;
+use tokio::time::Instant;
 
 use super::framing::SessionId as RelayId;
 use super::node::{Admit, Handler, Opening};
 use pod_session::budget::Tell;
 use pod_session::keep::Keeper;
 use pod_session::record::Role;
+use pod_session::replay::PAIR_WINDOW;
 use pod_session::{Settings, far};
 
 /// Each direction of the pipe between the node's session and the layer.
 const PIPE: usize = 256 * 1024;
 /// The replay memory of the whole node: the relay lets a node carry 64
-/// sessions, and 4 MiB of each would be 256 MiB in a cage (podssh T-153).
+/// sessions, and 4 MiB of each would be 256 MiB in a cage (podssh T-153). A
+/// session with a window over 4 MiB borrows from what the others leave
+/// (`pod_session::keep`), so the bound holds with a large window too.
 pub const NODE_BUDGET: usize = 64 << 20;
+/// How long after a [`Handler::backpressure`] each new link keeps the window
+/// that every relay holds, 768 KiB: the operator whose session ended comes
+/// back within it, and reads as slowly as before.
+pub const CROWDED: Duration = Duration::from_secs(60);
 
 /// A handler whose sessions run the resumable layer over the sessions of
 /// `inner`, which opens each target.
@@ -34,6 +42,14 @@ pub struct Layered<H: Handler> {
     sweeping: AtomicBool,
     /// A relay's liveness offer holds: each new session names no heartbeat.
     quiet: AtomicBool,
+    /// The window of a link at this handler's relay, once it is known; 0
+    /// before that.
+    window: AtomicUsize,
+    /// The number of this handler's relay in the keeper: a new one for each
+    /// node socket ([`Settings::road`]).
+    road: AtomicU64,
+    /// When the relay last ended a session with [`super::node::BACKPRESSURE`].
+    crowded: Mutex<Option<Instant>>,
 }
 
 impl<H: Handler> Layered<H> {
@@ -42,7 +58,10 @@ impl<H: Handler> Layered<H> {
     /// pair's road ([`Settings::on_the_pair`]) at a relay that bounds what it
     /// holds for a slow operator: with no window, the replay buffer (4 MiB)
     /// can pass the 1 MiB of the relay, which then ends the leg with `1011
-    /// relay backpressure`.
+    /// relay backpressure`. That window follows what the relay published, as
+    /// [`super::run`] reads it from the cache ([`Handler::window`]) or as the
+    /// caller gives it ([`Layered::within`]); another window is the caller's
+    /// own, and stays.
     pub fn new(inner: H, settings: Settings, budget: usize) -> Layered<H> {
         Layered::telling(inner, settings, budget, Tell::default())
     }
@@ -55,38 +74,66 @@ impl<H: Handler> Layered<H> {
     /// With `keeper`, which another road's far end may share: a session
     /// then resumes on either road (podssh T-164).
     pub fn with_keeper(inner: H, settings: Settings, budget: usize, keeper: Arc<Keeper<H::Stream>>) -> Layered<H> {
+        Layered::of(Arc::new(inner), settings, budget, keeper)
+    }
+
+    fn of(inner: Arc<H>, settings: Settings, budget: usize, keeper: Arc<Keeper<H::Stream>>) -> Layered<H> {
         Layered {
-            inner: Arc::new(inner),
+            road: AtomicU64::new(keeper.next_road()),
+            inner,
             keeper,
             settings,
             budget,
             sweeping: AtomicBool::new(false),
             quiet: AtomicBool::new(false),
+            window: AtomicUsize::new(0),
+            crowded: Mutex::new(None),
         }
+    }
+
+    /// This handler at a relay whose links take `window`
+    /// ([`crate::relay::reverse_window`]), in place of the 768 KiB of
+    /// [`Settings::on_the_pair`]. Each handler has the window of its own
+    /// relay.
+    pub fn within(self, window: usize) -> Layered<H> {
+        self.window(Some(window));
+        self
     }
 
     /// The far end of the same node at one relay more, for a node socket of
     /// its own: the targets, the sessions and their budget are the same, so a
     /// session whose relay is gone resumes on a link of another relay
     /// ([`super::several`]). Each relay's liveness offer is its own, so each
-    /// node socket takes its own handler. Settings with no window take the
-    /// window of the pair's road here; the first handler keeps the settings
-    /// that [`Layered::new`] got.
+    /// node socket takes its own handler, and so is what it holds for a slow
+    /// operator. Settings with no window take the window of the pair's road
+    /// here; the first handler keeps the settings that [`Layered::new`] got.
     pub fn beside(&self) -> Layered<H> {
         let settings = if self.settings.window.is_none() { self.settings.on_the_pair() } else { self.settings };
-        Layered {
-            inner: self.inner.clone(),
-            keeper: self.keeper.clone(),
-            settings,
-            budget: self.budget,
-            sweeping: AtomicBool::new(false),
-            quiet: AtomicBool::new(false),
+        Layered::of(self.inner.clone(), settings, self.budget, self.keeper.clone())
+    }
+
+    /// The settings of a link that opens now.
+    fn now(&self) -> Settings {
+        let settings = if self.quiet.load(Ordering::Relaxed) { self.settings.quiet() } else { self.settings };
+        let settings = Settings { road: self.road.load(Ordering::Relaxed), ..settings };
+        let road = self.window.load(Ordering::Relaxed);
+        if settings.window.is_none() || settings.has_own_window() || road == 0 {
+            return settings;
         }
+        let crowded = lock(&self.crowded).is_some_and(|at| at.elapsed() < CROWDED);
+        let pair_window = if crowded { road.min(PAIR_WINDOW) } else { road };
+        Settings { pair_window, ..settings }.on_the_pair()
     }
 
     /// The sessions kept, with a link or waiting for one.
     pub fn kept(&self) -> usize {
         self.keeper.kept()
+    }
+
+    /// The bytes lent now to the replay buffers of the sessions whose window
+    /// is larger than their share of the budget.
+    pub fn lent(&self) -> usize {
+        self.keeper.lent()
     }
 
     /// The sessions that ended and keep their id alone, charged nothing,
@@ -102,13 +149,17 @@ impl<H: Handler> Layered<H> {
     }
 }
 
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 impl<H: Handler> Handler for Layered<H> {
     type Stream = DuplexStream;
 
     fn open(&self, id: RelayId) -> Opening<DuplexStream> {
         self.sweep();
         let (ours, theirs) = tokio::io::duplex(PIPE);
-        let settings = if self.quiet.load(Ordering::Relaxed) { self.settings.quiet() } else { self.settings };
+        let settings = self.now();
         let (inner, keeper, budget) = (self.inner.clone(), self.keeper.clone(), self.budget);
         tokio::spawn(async move {
             // The handler lets the client in: the channel, once its key is,
@@ -127,7 +178,8 @@ impl<H: Handler> Handler for Layered<H> {
         Box::pin(async move { Ok(theirs) })
     }
 
-    /// The layer's window, and as much again: the client sends that much
+    /// More than the largest window of a client
+    /// (`pod_session::replay::PAIR_WINDOW_MAX`): the client sends that much
     /// with no acknowledgement, and a far end that reads it slowly is not a
     /// stopped one (podssh T-271).
     fn queue_bytes(&self) -> usize {
@@ -151,4 +203,22 @@ impl<H: Handler> Handler for Layered<H> {
         self.quiet.store(pace.is_some(), Ordering::Relaxed);
         self.inner.liveness(pace);
     }
+
+    /// Each link that opens from now on takes it; a relay that published
+    /// nothing changes nothing. The node asks before each socket, whose relay
+    /// can be another one: its links share no pace with those of before.
+    fn window(&self, published: Option<usize>) {
+        self.road.store(self.keeper.next_road(), Ordering::Relaxed);
+        if let Some(window) = published {
+            self.window.store(window, Ordering::Relaxed);
+        }
+    }
+
+    fn backpressure(&self) {
+        *lock(&self.crowded) = Some(Instant::now());
+    }
 }
+
+#[cfg(test)]
+#[path = "layered_tests.rs"]
+mod tests;

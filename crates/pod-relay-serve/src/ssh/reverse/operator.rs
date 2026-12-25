@@ -86,7 +86,7 @@ where
 {
     // Until the operator answered a Close: a planned stop waits for it.
     let _live = ssh.pairs.live.counted();
-    let outbox = Outbox::start(session.clone(), ssh.pairs.writers.clone());
+    let outbox = Outbox::to_operator(session.clone(), ssh.pairs.writers.clone(), ssh.pairs.queues.clone());
     let Some(id) = new_id() else {
         outbox.close(1011, "socket error");
         return;

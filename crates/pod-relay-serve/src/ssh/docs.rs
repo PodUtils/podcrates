@@ -33,6 +33,7 @@ pub fn in_force(ssh: &Ssh) -> Limits {
         max_session_ms: l.session.as_millis() as u64,
         max_session_bytes: l.bytes,
         max_reverse_session_bytes: ssh.pairs.session_bytes(),
+        reverse_queue_bytes: ssh.pairs.queues.one() as u64,
         ..LIMITS
     }
 }
@@ -212,6 +213,17 @@ mod tests {
         set.limits.bytes = 64 << 20;
         set.pairs = Arc::new(crate::ssh::reverse::Pairs::in_memory().with_session_bytes(32 << 20));
         assert_eq!(caps(&set), (64 << 20, 32 << 20));
+    }
+
+    /// The queue of one operator of the reverse road, as the road holds it.
+    #[test]
+    fn relays_json_publishes_the_queue_of_the_reverse_road() {
+        use crate::ssh::reverse::{Pairs, queues};
+        let queue = |ssh: &Ssh| relays(ssh, &head("/relays.json"))["limits"]["reverse_queue_bytes"].clone();
+        assert_eq!(queue(&ssh()), json!(8 << 20), "the default of the daemon");
+        let mut set = ssh();
+        set.pairs = Arc::new(Pairs::in_memory().with_queues(queues::Queues::new(4 << 20, None)));
+        assert_eq!(queue(&set), json!(4 << 20));
     }
 
     #[test]

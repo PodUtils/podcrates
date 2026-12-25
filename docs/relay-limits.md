@@ -17,15 +17,17 @@ relay, and this page is not: read it before a long run.
 | --- | --- | --- |
 | Bytes of one forward session, both ways together | `max_session_bytes` | 9007199254740991 or more |
 | Bytes of one session of the reverse road, both ways together | `max_reverse_session_bytes` | 9007199254740991 or more |
+| Bytes that can wait at the relay for one receiver of the reverse road | `reverse_queue_bytes` | |
 | Age of one forward session | `max_session_ms` | |
 | Time of a forward session with no payload | `idle_timeout_ms` | |
 
 A relay that does not give a member has a cap that the client does not
 know. The default relay gives no `max_reverse_session_bytes`. The value of
-`max_session_bytes` says nothing of the reverse road.
+`max_session_bytes` says nothing of the reverse road. A relay that does not
+give `reverse_queue_bytes` holds 1 MiB.
 
 The owner of a `podrelay` changes its limits with `--max-session-mib` (both
-roads), `--session-hours`, `--idle`, `--connect`, `--keepalive`,
+roads), `--reverse-queue-mib`, `--session-hours`, `--idle`, `--connect`, `--keepalive`,
 `--max-connections`, `--max-connections-per-address`, `--memory-ceiling`
 and `--resume-budget`.
 
@@ -69,7 +71,9 @@ A session is one operator's leg, or one `/connect/` WebSocket.
 | `forward-connect` | dial of the target | 10 s | HTTP `502`, exit code 69 | check the target |
 | `forward-frame` | one frame of a forward client | 256 KiB | `1009 frame larger than <n> bytes` | send smaller frames |
 | `reverse-frame` | payload of one frame of an operator | 64 KiB | `1009 frame byte cap` | send smaller frames |
-| `reverse-queue` | bytes that wait for a slow operator | 1 MiB | `1011 relay backpressure` | read faster, or use the layer with `Settings::on_the_pair` |
+| `reverse-queue` | bytes that wait for a slow operator | 8 MiB | `1011 relay backpressure` | read faster, or use the layer with `Settings::on_the_pair` |
+| `reverse-queue-least` | the same while the operators of the relay hold much (`relay-queues`), and at a relay that does not publish it | 1 MiB | `1011 relay backpressure` | nothing: the layer resumes, and keeps 768 KiB in flight for a minute |
+| `reverse-queue-node` | bytes of all operators together that wait for a node | 1 MiB | `podrelay` stops to read the operators, a turn each; the default relay closes the node: `1011 relay backpressure` | at the default relay, `Several::sharing` for uploads at once to one node |
 | `reverse-open` | answer of the node to a new session | 15 s | `1013 node open timeout` | try again |
 | `reverse-messages` | messages of a name in a minute | off | `1013 reverse message rate cap` | wait, then connect again |
 
@@ -127,6 +131,8 @@ clients share one count of requests. The owner names the balancer with
 | --- | --- | --- | --- | --- |
 | `relay-connections` | open connections | 2048 | the relay closes the connection before TLS: an exit code 69 | use another relay |
 | `relay-memory` | resident memory of the daemon | 640 MiB | a new session gets `1013 the relay is over its memory ceiling`, or HTTP `503`; the sessions that are up go on | use another relay |
+| `relay-queues` | bytes that wait for all slow operators, half of `relay-memory` | 320 MiB | the bound of each one falls, to 1 MiB: the session with the most bytes ends first with `1011 relay backpressure` | nothing: the layer resumes |
+| `relay-queues-most` | the same, three quarters of `relay-memory` | 480 MiB | an operator with bytes that wait takes no frame more: `1011 relay backpressure` | nothing: the layer resumes |
 | `relay-pairs` | pairs at once | 4096 | HTTP `429` with `Retry-After`, exit code 75 | wait, or use another relay; stop the pairs that you do not use |
 | `relay-forward-streams` | sessions of the layer on the forward road | 64 | the layer refuses the new session (`BUSY`) | use `/connect/`, or another relay |
 | `relay-http-sessions` | sessions of the HTTP road at once | 256 | HTTP `503` with `Retry-After`, exit code 75 | wait |
@@ -154,9 +160,50 @@ published. The move for the age is at each relay the same.
 | `unpublished-bytes` | bytes that a client counts on for one session at a relay whose cap it does not know | 64 MiB | a client with no layer opens a new session before it | nothing |
 | `layer-move-bytes` | bytes of one link, both ways, before a move, where the cap is not known | 48 MiB | the session moves | nothing |
 | `layer-move-age` | age of one link before a move | 11 h | the session moves | nothing |
-| `layer-window` | bytes in flight on the pair's road, with `Settings::on_the_pair` | 768 KiB | the sender waits | nothing |
+| `layer-window` | bytes in flight on the pair's road, with `Settings::on_the_pair`, at a relay that does not publish its queue | 768 KiB | the sender waits | read `/relays.json` one time a day, and keep it |
+| `layer-window-published` | the same at a `podrelay`: three quarters of `reverse-queue`. A slow path has less in flight | 6 MiB | the sender waits | nothing |
+| `layer-window-most` | the same at each relay, whatever it publishes | 6 MiB | the sender waits | nothing |
 | `layer-dead` | silence of a link after which it is lost | 30 s | the session resumes on a new link | set `Settings::spare_links` for a new link after 1 s to 3 s |
 | `layer-wait` | wait of both ends for a new link | 600 s | the stream ends, exit code 69 | start again; raise `Settings::resume_deadline` at the node |
+
+### The speed of one stream
+
+One stream carries its window in each round trip from end to end at most. The
+path and the machines bound it too.
+
+| Round trip | 768 KiB | 6 MiB |
+| --- | --- | --- |
+| 50 ms | 15.7 MB/s | 125.8 MB/s |
+| 100 ms | 7.9 MB/s | 62.9 MB/s |
+| 150 ms | 5.2 MB/s | 41.9 MB/s |
+
+The window is of the sender. A new node sends 6 MiB to an operator of before,
+and that operator sends 768 KiB to the node. A stream over two relays takes the
+smaller window of the two at the operator, and that of the relay of its leg at
+the node.
+
+The larger window is the most, not what a stream always has in flight. The
+sender measures its path with one `PING` for each round trip, and keeps what the
+path delivers in that time and a queue of 40 ms to 75 ms. A link starts at
+768 KiB, and doubles in each round trip once that much came back with no queue.
+Measured with a round trip of 150 ms, an echo behind a bulk copy in the same
+session took 0.32 s one way on 10 Mbit/s, where 6 MiB took over 4 s and 768 KiB
+0.6 s. In the first second of a copy it takes as long as with 768 KiB there, and
+0.37 s on 100 Mbit/s. A stream with no limit carried 38 MB/s. These numbers are
+of one machine over the loopback, not of two machines over a real relay.
+`crates/pod-session/README.md`, "The window follows the path", has the rule, its
+table and what remains. `Settings::paced` turns the rule off. At a relay that
+publishes no queue, or 1 MiB, the window is 768 KiB at each moment.
+
+The echo and the copy are in order in one session, so the echo waits for that
+queue in each case. A program that can open a second session for its keys does
+so.
+
+All uploads at once to one node share the queue of the node. At a relay that
+closes the node past it, the windows of all of them together have to stay under
+that queue. `Several::sharing(N)` gives each of N sessions of one program its
+part. Two operators that do not know of each other need a change of the layer
+(T-4526) or of the relay.
 
 ## 4. A second relay
 
@@ -170,14 +217,17 @@ the layer is the node's, not the relay's, and it goes on over either relay.
    opens more legs than one, and `Several` refuses a pair of one use.
 2. The node makes one `Layered` handler, with settings of
    `Settings::on_the_pair`, and one more with `Layered::beside` for the
-   second relay. With no window, the replay buffer of 4 MiB meets a queue
+   second relay. The window of each follows what its own relay publishes. With no window, the replay buffer of 4 MiB meets a queue
    of 1 MiB at the relay (`reverse-queue`). `Layered::beside` gives that
    window itself; `Layered::new` does not. The node runs `reverse::run` for
    each pair.
 3. The operator gives both parts to one `reverse::several::Several`. Give
    the known byte cap of each relay with its part (`Place::byte_cap`): the
    smallest one sets when a stream moves, and relays with no cap give no
-   move for bytes. One `Several` serves all streams of the operator.
+   move for bytes. Where the part does not say it, the kept `/relays.json` of
+   the relay does. Give the queue that each one published too
+   (`Place::queue_bytes`): the smallest one sets the window. One `Several`
+   serves all streams of the operator.
 4. The operator calls `Several::start` one time for each stream, and
    `Session::carry` on what it gives. `carry` waits 2 s at most for the
    last leg, so that the program can exit after it.
@@ -232,7 +282,7 @@ one relay and all behind one address. That is the worst case.
 | `load-mesh-left` | connections that are then left for the second leg of a move | 3 | 256 of the address |
 | `load-moves` | moves for bytes of a copy of 1 GiB, at a relay with a cap of 64 MiB, or with a cap that the client does not know | 21 | none |
 | `load-moves-no-cap` | the same at a relay that publishes no cap | 0 | none |
-| `load-queues` | bytes that can wait in the relay for one address, 1 MiB for each connection | 256 MiB | 640 MiB of the relay |
+| `load-queues` | bytes that can wait in the relay for one address, 8 MiB for each connection, under `relay-queues-most` | 480 MiB | 640 MiB of the relay |
 
 - The caps of the whole relay are not near: 49 pairs of 4096, and 256
   connections of 2048.

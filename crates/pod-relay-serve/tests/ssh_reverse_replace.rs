@@ -9,7 +9,6 @@
 
 mod relays_harness;
 
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -26,7 +25,7 @@ use pod_ws::frame::OPCODE_BINARY;
 use pod_ws::session::RelaySession;
 use relays_harness::reverse_harness::{Role, closed, context, echo, next, next_text};
 use relays_harness::{
-    Bytes, Door, LIMIT, LOSS, Lines, SHORT, assert_ended_well, layer, over, sessions, start, stream_counted, until_line,
+    Door, LIMIT, LOSS, Lines, SHORT, Seen, assert_ended_well, layer, over, sessions, start, stream_seen, until_line,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::net::TcpStream;
@@ -214,7 +213,7 @@ async fn goes_on_past_a_dead_link(size: usize, after: Duration, path: Path) {
     let lines = Lines::default();
     let (stop, stopped) = watch::channel(false);
     let settings = Settings { ping_every: Duration::from_secs(1), pings_allowed: 2, ..Settings::default() };
-    let (bytes, steps, trace) = (Bytes::default(), Arc::new(Mutex::new(Vec::new())), Mutex::new(Vec::new()));
+    let (seen, steps, trace) = (Seen::default(), Arc::new(Mutex::new(Vec::new())), Mutex::new(Vec::new()));
     let begun = Instant::now();
     let mark = |what: String| trace.lock().unwrap().push(format!("{:>7} ms {what}", begun.elapsed().as_millis()));
     let test = async {
@@ -234,7 +233,7 @@ async fn goes_on_past_a_dead_link(size: usize, after: Duration, path: Path) {
             silent = Some(Instant::now());
             mark(format!("the way is silent, with {} connection(s) of the node", way.opened().len()));
         };
-        let carried = stream_counted(session, size, &bytes, half, hear).await;
+        let carried = stream_seen(session, size, half, hear, seen.clone()).await;
         mark("the stream ended".into());
         let _ = stop.send(true);
         (carried, silent.expect("the time of the silence"))
@@ -251,7 +250,8 @@ async fn goes_on_past_a_dead_link(size: usize, after: Duration, path: Path) {
             now(&lines, &mut node).into_iter().for_each(|line| mark(format!("node: {line}")));
             now(&role.events, &mut role_said).into_iter().for_each(|line| mark(format!("role: {line}")));
             now(&steps, &mut stream).into_iter().for_each(|line| mark(format!("stream: {line}")));
-            let count = (bytes.written.load(Ordering::SeqCst), bytes.read.load(Ordering::SeqCst), way.opened().len());
+            let (went, back) = seen.bytes();
+            let count = (went, back, way.opened().len());
             if count != last {
                 last = count;
                 mark(format!("{} bytes written, {} bytes back, {} connections of the node", count.0, count.1, count.2));

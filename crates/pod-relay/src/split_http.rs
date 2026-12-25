@@ -305,6 +305,7 @@ async fn open_split_for(
         max_session_ms: cached.max_session_ms.or(prev.max_session_ms),
         max_session_bytes: cached.max_session_bytes.or(prev.max_session_bytes),
         max_reverse_session_bytes: cached.max_reverse_session_bytes.or(prev.max_reverse_session_bytes),
+        reverse_queue_bytes: cached.reverse_queue_bytes.or(prev.reverse_queue_bytes),
         max_frame_bytes: cached.max_frame_bytes.or(prev.max_frame_bytes),
         http_forms: cached.http_forms.or(prev.http_forms),
         own: false,

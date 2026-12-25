@@ -255,3 +255,50 @@ fn the_cap_of_the_reverse_road_is_its_own_member() {
         assert_eq!((got, reverse_move_bytes(got)), (cap, moves), "{host}");
     }
 }
+
+/// What a relay holds for a receiver of the reverse road comes from its own
+/// member, from the kept offer or the cached pool, and the window follows it.
+/// A document without the member keeps the window of 768 KiB.
+#[test]
+fn the_window_of_the_reverse_road_follows_the_published_queue() {
+    use crate::forward_layer::{kept, offer};
+    use pod_session::replay::PAIR_WINDOW;
+    let dir = std::env::temp_dir().join(format!("pod-relay-reverse-queue-{}", std::process::id()));
+    let ctx = Context::new(crate::testing::way(), crate::cache::Cache::in_dirs(vec![dir.clone()]));
+    let relay = |host: &str| Relay { host: host.into(), port: 443 };
+    let keep = |host: &str, limits: &str| {
+        let body = format!(r#"{{"forward":{{"layer":true}},"limits":{{{limits}}}}}"#);
+        kept::keep_now(&ctx.cache, &relay(host), &offer::of(body.as_bytes(), &relay(host)));
+    };
+    keep("none.example", r#""max_reverse_session_bytes":9007199254740991"#);
+    keep("large.example", r#""max_reverse_session_bytes":9007199254740991,"reverse_queue_bytes":8388608"#);
+    keep("small.example", r#""max_reverse_session_bytes":8388608,"reverse_queue_bytes":8388608"#);
+    let rows = [
+        ("unread.example", None, PAIR_WINDOW),
+        ("none.example", None, PAIR_WINDOW),
+        ("large.example", Some(8 * MIB), 6 << 20),
+        // An eighth of a cap of 8 MiB is less than three quarters of the queue.
+        ("small.example", Some(8 * MIB), 1 << 20),
+    ];
+    let got = rows.map(|(host, ..)| (reverse_queue(&ctx, &relay(host)), reverse_cap(&ctx, &relay(host))));
+    let _ = std::fs::remove_dir_all(&dir);
+    for ((host, queue, window), (got, cap)) in rows.into_iter().zip(got) {
+        assert_eq!((got, reverse_window(got, cap)), (queue, window), "{host}");
+    }
+}
+
+/// A move under a known cap leaves room for the window of the same relay, and
+/// the move at a relay whose cap nobody knows leaves room for the largest
+/// window under 64 MiB.
+#[test]
+fn the_move_and_the_window_of_the_reverse_road_stay_under_the_cap() {
+    let fits = |known: Option<u64>, cap: u64| {
+        let window = reverse_window(Some(64 * MIB), known);
+        let settings = pod_session::Settings::default().with_pair_window(window);
+        pod_session::Settings { move_bytes: reverse_move_bytes(known), ..settings }.under_cap(cap)
+    };
+    for cap in [MIB, 4 * MIB, 8 * MIB, 64 * MIB, 256 * MIB] {
+        assert!(fits(Some(cap), cap).is_ok(), "cap {cap}: {:?}", fits(Some(cap), cap).err());
+    }
+    assert!(fits(None, 64 * MIB).is_ok(), "{:?}", fits(None, 64 * MIB).err());
+}

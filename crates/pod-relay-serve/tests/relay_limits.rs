@@ -12,6 +12,7 @@ use pod_relay_core::contract::ssh::reverse as contract;
 use pod_relay_core::contract::ssh::{FORWARD_CLOSES, LIMITS, NO_BYTE_CAP, REVERSE_CLOSES, UNPUBLISHED_SESSION_BYTES};
 use pod_relay_core::ssh::{brake, http_road, layer, pairs, slots, stop};
 use pod_relay_serve::budget;
+use pod_relay_serve::ssh::reverse::queues;
 use pod_relay_serve::ssh::{TOKEN_LIFE_MS, reverse};
 use pod_session::{pump, replay, resume};
 
@@ -67,6 +68,9 @@ fn limits() -> BTreeMap<&'static str, String> {
     // The default relay's contract states its optional cap of messages.
     let spec = include_str!("../../pod-relay/tests/spec/relay-spec-2026-10-03-r2.txt");
     let messages = if spec.contains("REVERSE_MAX_MESSAGES_PER_MINUTE=0") { "off" } else { "not off" };
+    // The queue of one operator that a daemon with its default flags publishes.
+    let queue = queues::Queues::default().one() as u64;
+    let queues_most = queues::most(budget::MEMORY);
     let mesh_most = (1..=address).take_while(|n| mesh(*n) <= address).last().unwrap_or(0);
     BTreeMap::from([
         ("forward-bytes", cap(LIMITS.max_session_bytes)),
@@ -76,7 +80,9 @@ fn limits() -> BTreeMap<&'static str, String> {
         ("forward-connect", time(LIMITS.connect_timeout_ms)),
         ("forward-frame", bytes(LIMITS.max_frame_bytes)),
         ("reverse-frame", bytes(contract::OPERATOR_PAYLOAD_MAX as u64)),
-        ("reverse-queue", bytes(reverse::outbox::BOUND as u64)),
+        ("reverse-queue", bytes(queue)),
+        ("reverse-queue-least", bytes(reverse::outbox::BOUND as u64)),
+        ("reverse-queue-node", bytes(reverse::outbox::BOUND as u64)),
         ("reverse-open", time(ms(reverse::OPEN_WAIT))),
         ("reverse-messages", messages.to_string()),
         ("pair-life", time(pairs::LIFETIME_MS)),
@@ -89,6 +95,8 @@ fn limits() -> BTreeMap<&'static str, String> {
         ("address-window", time(brake::WINDOW_MS)),
         ("relay-connections", budget::CONNECTIONS.to_string()),
         ("relay-memory", bytes(budget::MEMORY)),
+        ("relay-queues", bytes(queues::shared(budget::MEMORY))),
+        ("relay-queues-most", bytes(queues_most)),
         ("relay-pairs", pairs::MAX_PAIRS.to_string()),
         ("relay-forward-streams", (layer::BUDGET / replay::DEFAULT_CAPACITY).to_string()),
         ("relay-http-sessions", http_road::MOST.to_string()),
@@ -97,6 +105,8 @@ fn limits() -> BTreeMap<&'static str, String> {
         ("layer-move-bytes", bytes(resume::MOVE_BYTES)),
         ("layer-move-age", time(ms(resume::MOVE_AGE))),
         ("layer-window", bytes(replay::PAIR_WINDOW as u64)),
+        ("layer-window-published", bytes(replay::pair_window(Some(queue)) as u64)),
+        ("layer-window-most", bytes(replay::PAIR_WINDOW_MAX as u64)),
         ("layer-dead", time(ms(pump::DEAD_AFTER))),
         ("layer-wait", time(ms(resume::RESUME_DEADLINE))),
         ("load-node-sockets", machines.to_string()),
@@ -111,7 +121,7 @@ fn limits() -> BTreeMap<&'static str, String> {
         ("load-mesh-left", (address - mesh(mesh_most)).to_string()),
         ("load-moves", ((1_u64 << 30) / resume::MOVE_BYTES).to_string()),
         ("load-moves-no-cap", moves_of_a_gib_with_no_cap().to_string()),
-        ("load-queues", bytes(address * reverse::outbox::BOUND as u64)),
+        ("load-queues", bytes((address * queue).min(queues_most))),
     ])
 }
 
@@ -169,6 +179,7 @@ fn a_page_that_differs_is_found() {
 fn the_daemon_keeps_the_values_of_the_contract() {
     assert_eq!(reverse::outbox::BOUND as u64, contract::BACKPRESSURE_BYTES);
     assert_eq!(reverse::link::REPLACE_EVERY.as_millis() as u64, contract::REPLACE_EVERY_MS);
+    assert_eq!(replay::pair_window(Some(contract::BACKPRESSURE_BYTES)), replay::PAIR_WINDOW);
     assert_eq!(reverse::OPEN_WAIT.as_secs(), contract::OPEN_TIMEOUT_S);
     assert_eq!(pod_relay::relay::three_quarters(UNPUBLISHED_SESSION_BYTES), resume::MOVE_BYTES);
 }

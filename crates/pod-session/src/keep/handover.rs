@@ -130,7 +130,7 @@ where
                     let restored = Link::from_parts(link).and_then(|link| restore(id, moved).map(|app| (link, app)));
                     match restored {
                         Ok((link, app)) => {
-                            let carry = Carry::from_parts(link, carry);
+                            let carry = Box::new(Carry::from_parts(link, carry));
                             {
                                 let mut sessions = lock(&self.sessions);
                                 sessions.insert(id, secret);

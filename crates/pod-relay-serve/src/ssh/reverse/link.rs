@@ -19,6 +19,7 @@ use tokio::sync::oneshot;
 
 use super::halt::Halt;
 use super::outbox::{Outbox, Writers};
+use super::queues::Queues;
 use super::spares::{Spacing, Spares};
 
 /// How long after a session's close a frame of the node for it is one that
@@ -192,6 +193,8 @@ pub struct Pairs {
     /// Close: a planned stop ends no socket before that, as a reset can lose
     /// the Close on its way.
     pub live: Arc<Writers>,
+    /// The queues of the operators of each pair, under one bound.
+    pub queues: Arc<Queues>,
     /// The mailbox of the pairing by a code: one table for each role.
     pub mailbox: Table,
     /// The times of the nodes' spares, or a test's.
@@ -209,8 +212,8 @@ impl Deref for Pairs {
 impl Pairs {
     /// The pairs of `table`, and a mailbox, drawn from `random`.
     pub fn of(table: pairs::Pairs<Link>, random: Random) -> Pairs {
-        let (writers, live, spacing) = Default::default();
-        Pairs { table, writers, live, mailbox: Table::new(random), spacing }
+        let (writers, live, queues, spacing) = Default::default();
+        Pairs { table, writers, live, queues, mailbox: Table::new(random), spacing }
     }
 
     /// No pairs, in memory alone, drawn from the system's randomness.
@@ -236,6 +239,13 @@ impl Pairs {
     /// together. `/relays.json` publishes it.
     pub fn with_session_bytes(mut self, bytes: u64) -> Pairs {
         self.table = self.table.with_session_bytes(bytes);
+        self
+    }
+
+    /// The same pairs whose operators' sockets have `queues`. `/relays.json`
+    /// publishes the bound of one.
+    pub fn with_queues(mut self, queues: Queues) -> Pairs {
+        self.queues = Arc::new(queues);
         self
     }
 

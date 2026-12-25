@@ -255,7 +255,7 @@ fn roads(
         // each client of PodUtils reaches its relay.
         let proxy = Egress::from_vars(|name| vars.get(name));
         ssh.egress = proxy.map_err(|why| config(format!("the proxy of this host: {why}")))?;
-        let limited = flags.limits.put(&mut ssh).map_err(usage)?;
+        let limited = flags.limits.put(&mut ssh, flags.ceiling()).map_err(usage)?;
         let kept = state::install(flags, &mut ssh, events.clone())?;
         let (deadline, budget, host) =
             (flags.resume_deadline.as_deref(), flags.resume_budget.as_deref(), flags.resume_host.as_deref());
