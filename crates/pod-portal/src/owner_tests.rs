@@ -134,7 +134,7 @@ fn descriptors_that_cannot_be_read_have_their_own_code() {
     }
     let root = root(&[11], &loopback(11), "");
     let fd = root.0.join(format!("proc/{PID}/fd"));
-    fs::set_permissions(&fd, fs::Permissions::from_mode(0)).unwrap();
+    fs::set_permissions(&fd, fs::Permissions::from_mode(0o000)).unwrap();
     let told = check(&root);
     fs::set_permissions(&fd, fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(told, Err(Code::OwnerUnreadable));

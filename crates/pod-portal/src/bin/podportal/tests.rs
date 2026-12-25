@@ -108,7 +108,7 @@ fn flags(words: &[&str]) -> Result<super::args::Flags, String> {
     let argv = ["podportal", "serve", "--target", "vm=127.0.0.1:2022"].into_iter().chain(words.iter().copied());
     let matches = super::Cli::command().try_get_matches_from(argv).map_err(|e| e.to_string())?;
     match super::Cli::from_arg_matches(&matches).map_err(|e| e.to_string())?.command {
-        super::Cmd::Serve { flags } => Ok(flags),
+        super::Cmd::Serve { flags } => Ok(*flags),
         _ => Err("not serve".into()),
     }
 }
