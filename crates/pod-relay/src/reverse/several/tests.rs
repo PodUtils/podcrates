@@ -164,6 +164,29 @@ fn a_session_takes_the_window_of_the_pair_s_road_and_the_smallest_known_cap() {
     assert!(small.under_cap(MIB).is_ok(), "the window goes under a small cap too: {:?}", small.window);
 }
 
+/// A relay that said that it has no cap gives no move, also when the caller
+/// does not say it again: the kept document has the cap beside the queue.
+#[test]
+fn the_kept_document_of_a_relay_gives_its_cap_and_its_queue() {
+    use crate::forward_layer::{kept, offer};
+    let dir = std::env::temp_dir().join(format!("pod-relay-several-cap-{}", std::process::id()));
+    let cache = crate::cache::Cache::in_dirs(vec![dir.clone()]);
+    let relay = Relay { host: "a.example".into(), port: 443 };
+    let limits = r#""max_reverse_session_bytes":9007199254740991,"reverse_queue_bytes":8388608"#;
+    let body = format!(r#"{{"forward":{{"layer":true}},"limits":{{{limits}}}}}"#);
+    kept::keep_now(&cache, &relay, &offer::of(body.as_bytes(), &relay));
+    let several = |byte_cap| {
+        let places = vec![Place { byte_cap, ..Place::from(part("a.example", false)) }];
+        let ctx = crate::context::Context::new(crate::testing::way(), cache.clone());
+        Several::new(Config { places, ctx, ..config(Vec::new()) }).unwrap_or_else(|why| panic!("{why}"))
+    };
+    let (kept, said) = (several(None), several(Some(8 * MIB)));
+    let _ = std::fs::remove_dir_all(&dir);
+    let of = |several: &Several| settled(following(Settings::default(), several.window), several.under);
+    assert_eq!((of(&kept).move_bytes, of(&kept).window), (0, Some(6 << 20)));
+    assert_eq!(of(&said).move_bytes, 6 * MIB, "the caller's word goes first");
+}
+
 /// The window of a session is that of the relay that holds the least, as its
 /// legs go to each of them; one that published nothing counts as 1 MiB.
 #[test]

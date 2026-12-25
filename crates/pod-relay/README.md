@@ -383,6 +383,10 @@ sends:
 * The window is the most. Over 768 KiB, the bytes in flight follow the path
   under it (`pod-session`, "The window follows the path"). `Settings::paced`
   turns that off.
+* A session that moves to a new link over the same relay keeps the pace of the
+  old one. `Several` moves for bytes only where a relay has a cap, or where
+  nobody knows it: `Place::byte_cap`, else the kept offer or the cached pool
+  (`relay::reverse_cap`).
 * The two ends do not have to agree. An operator of before sends 768 KiB to a
   node that sends 6 MiB, and the other way round. A node holds 8 MiB for a
   target that reads slowly, so it takes the largest window of an operator.

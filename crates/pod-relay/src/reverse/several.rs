@@ -60,7 +60,8 @@ pub struct Place {
     pub part: OperatorPart,
     /// The most bytes of one session of the relay, both ways together, where
     /// the caller knows it: [`crate::relay::UNLIMITED`] for a relay with no
-    /// cap, `None` for a cap that nobody knows.
+    /// cap. `None`: the relay's kept offer or cached pool says it
+    /// ([`crate::relay::reverse_cap`]), else nobody.
     pub byte_cap: Option<u64>,
     /// The bytes that can wait at the relay for one receiver, where the
     /// caller knows them ([`crate::relay::reverse_queue`]): the window of a
@@ -247,7 +248,8 @@ impl Several {
             return Err(why);
         }
         config.limits.node_ends.get_or_insert(NODE_ENDS);
-        let caps: Vec<Option<u64>> = config.places.iter().map(|place| place.byte_cap).collect();
+        let cap = |place: &Place| place.byte_cap.or_else(|| crate::relay::reverse_cap(&config.ctx, &place.part.relay));
+        let caps: Vec<Option<u64>> = config.places.iter().map(cap).collect();
         let queue =
             |place: &Place| place.queue_bytes.or_else(|| crate::relay::reverse_queue(&config.ctx, &place.part.relay));
         let window = window_of(&config.places.iter().map(queue).collect::<Vec<_>>());
