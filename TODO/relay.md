@@ -13437,7 +13437,7 @@ sh scripts/plant-each.sh --apply
 
 ## Problem
 
-The text of the ask: "`pod-relay` `reverse::closes::pending` (`crates/pod-relay/src/reverse/closes.rs:344-361` at `ca1d3e3`) looks for the relay's Close behind a failed ping only 8 frames or 200 ms ahead. A relay that sends the node another session's data before its Close puts the Close past that look. Its frames are 64 KiB, so 8 frames are 512 KiB. A slow host does the same. The node then says \"the link to the relay ended with no Close (sending a ping to the relay failed: Broken pipe)\" where the relay gave 1003. That is podssh's T-788, run 43657288233 on macOS. Ask: bound the look-ahead by time (about 1 s) and by bytes read (a few MiB), not by a count of frames. A read error still ends it with `None`."
+The text of the ask: "`pod-relay` `reverse::closes::pending` (`crates/pod-relay/src/reverse/closes.rs:345-362` at `ca1d3e3`) looks for the relay's Close behind a failed ping only 8 frames or 200 ms ahead. A relay that sends the node another session's data before its Close puts the Close past that look. Its frames are 64 KiB, so 8 frames are 512 KiB. A slow host does the same. The node then says \"the link to the relay ended with no Close (sending a ping to the relay failed: Broken pipe)\" where the relay gave 1003. That is podssh's T-788, run 43657288233 on macOS. Ask: bound the look-ahead by time (about 1 s) and by bytes read (a few MiB), not by a count of frames. A read error still ends it with `None`."
 
 ## Premise
 
@@ -14848,7 +14848,7 @@ A user on a metered host must set a lower session budget for a relay deployment.
 
 ## Premise
 
-- Read: the ask; `crates/pod-relay/src/relay.rs:71` says "pub fn byte_budget(ctx: &crate::context::Context, env: Option<&str>) -> u64 {"; `crates/pod-relay/src/budget.rs:41` says "RelayBudget::meter(io, byte_budget(ctx, None), time_budget(&ctx.in_use()))"; `crates/pod-cloudflare/src/edge_h2.rs:259` says "(budget, spent, pod_relay::relay::byte_budget(context, None))"; `crates/pod-relay/src/settings.rs` (no budget field).
+- Read: the ask; `crates/pod-relay/src/relay.rs:74` says "pub fn byte_budget(ctx: &crate::context::Context, env: Option<&str>) -> u64 {"; `crates/pod-relay/src/budget.rs:41` says "RelayBudget::meter(io, byte_budget(ctx, None), time_budget(&ctx.in_use()))"; `crates/pod-cloudflare/src/edge_h2.rs:259` says "(budget, spent, pod_relay::relay::byte_budget(context, None))"; `crates/pod-relay/src/settings.rs` (no budget field).
 - T-2059 (podssh's own-role budget) changes the same function: do both in one change, or this one first.
 
 ## Approach
@@ -15246,7 +15246,7 @@ podssh's glue (`podssh_relay::relay`, `6937bc8`) takes the `max_session_bytes` t
 
 ## Premise
 
-- Read: the ask; `byte_budget_under` of `crates/pod-relay/src/relay.rs` (a cap never raises the budget over `SESSION_BYTE_BUDGET`); `crates/pod-relay/src/forward_layer/offer.rs:97` says "pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {" (no `own`).
+- Read: the ask; `byte_budget_under` of `crates/pod-relay/src/relay.rs` (a cap never raises the budget over `SESSION_BYTE_BUDGET`); `crates/pod-relay/src/forward_layer/offer.rs:101` says "pub fn fit(&self, settings: pod_session::Settings) -> pod_session::Settings {" (no `own`).
 - T-2047 changes `byte_budget` too: do both in one change, or T-2047 first.
 - Not read: podssh's glue at `6937bc8`.
 
