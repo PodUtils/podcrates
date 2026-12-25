@@ -202,6 +202,13 @@ deployment (hosts, middlewares, colos, the pin of the contract document)
 is data of `pod-services` (`ajam-relay.toml`, `ajam-ts-relay.toml`,
 `ajam-iroh-relay.toml`).
 
+`ssh::LIMITS` has no cap of the bytes of a session: `ssh::NO_BYTE_CAP`,
+9007199254740991, for the forward road and for the reverse one
+(`ssh::REVERSE_BYTES`, the member `max_reverse_session_bytes`).
+`ssh::UNPUBLISHED_SESSION_BYTES`, 64 MiB, is what a client counts on at a
+relay that does not publish its cap. `Limits::published` gives the limits as
+a document writes them.
+
 `contract::facts::document` makes one JSON document from the constants
 and the facts of each deployment that the caller gives:
 `vectors/relay-facts.json` (schema `relay-facts.v1`). Its parts:

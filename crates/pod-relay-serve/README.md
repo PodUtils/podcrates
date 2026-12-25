@@ -32,7 +32,7 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
 ## The forward road
 
 * `/connect/HOST/PORT` dials the target before the upgrade, then carries
-  binary frames both ways with the contract's limits.
+  binary frames both ways with the limits of "The limits of a session".
 * `/v1/layer/HOST/PORT` is the far end of the resumable layer
   (`pod-session`) for a target that speaks no layer: each WebSocket is one
   link, the target is dialed once after a new session's handshake, and it
@@ -218,6 +218,27 @@ in each `/relays.json`, as `signed` (`Ssh::signed`,
 signs it; the list is signed again each day. A client that trusts the key
 takes the deployments of the list after its default list.
 
+## The limits of a session
+
+| Flag of `podrelay serve` | What | Default | Member of `limits` of `/relays.json` |
+| --- | --- | --- | --- |
+| `--max-session-mib MIB` | the payload of a session, both ways together, 1 to 4096, or `unlimited` | no cap | `max_session_bytes`, and `max_reverse_session_bytes` for the reverse road |
+| `--session-hours HOURS` | the age of a forward session, 1 to 168 | 12 | `max_session_ms` |
+| `--idle SECONDS` | the time of a forward connection with no payload, 1 to 86400 | 180 | `idle_timeout_ms` |
+| `--connect SECONDS` | the dial of a target, 1 to 120 | 10 | `connect_timeout_ms` |
+| `--keepalive SECONDS` | the interval of the empty frames to a forward client, 1 to 3600 | 25 | none |
+
+* The byte cap holds on `/connect/`, on a link of `/v1/layer/`, on the HTTP
+  road, on the split HTTP transport and on the reverse road. A session past
+  it ends with `1009 session byte cap` (`413` on the split HTTP transport).
+* No cap is 9007199254740991 in the document, the largest whole number that
+  JavaScript holds exactly.
+* The split HTTP transport ends a session after 60 s with no payload, also
+  where `--idle` is more.
+* `Ssh::limits` holds the limits of the forward road, and
+  `reverse::Pairs::with_session_bytes` the cap of the reverse road.
+* `docs/relay-limits.md` gives each limit, and what a client does at it.
+
 ## `/health`
 
 ```json
@@ -394,7 +415,7 @@ object.
   `relay_serve_limits.rs`, `relay_serve_ipv6.rs`): the forward road on raw
   clients of the contract over plain TCP (`tests/ssh_harness/`): the bad
   target `400` before any resolver, the ranges, the idle cut, the byte
-  cap, the half-close, `1009` of a large frame, the `502` of an IPv6
+  cap, a session of 80 MiB at a road with no cap, the half-close, `1009` of a large frame, the `502` of an IPv6
   target with no route and its words in `/trace` and `/relays.json`, a
   target on `::1`, the mint of each scope and of one session, the
   three forms of a token, the order before the `426`, the brake.
@@ -406,8 +427,8 @@ object.
   and operator, and raw sockets, against the reverse road
   (`tests/reverse_harness/`): two sessions whole, the bound of 1 MiB of a
   slow operator, the renewal, a planned stop's `1012`, a node's `close`
-  that comes back to it, the byte cap in the node's line, the halt, a node
-  whose TCP reset, the spares.
+  that comes back to it, the byte cap in the node's line, a session of
+  80 MiB at a road with no cap, the halt, a node whose TCP reset, the spares.
 * `tests/ssh_keys.rs` (podssh's
   `a_key_past_its_share_hears_its_own_words_and_each_other_key_still_pairs`
   of `relay_serve_reverse.rs`): a road that mints for the keys of a list:

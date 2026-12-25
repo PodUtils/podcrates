@@ -43,7 +43,7 @@ and prints nothing.
 | (root) | `Context`, `Settings`, `Names`, `open`, `Request`, `Opened`, `OpenError`, `Failure` (`lines`; `lines_unsaid`: less the line of each attempt that a note said), `Tried` (`host`, `error`, `noted`), `Relay`, `default_relay_host`, `RelayBudget` |
 | `budget` | `RelayBudget`: `meter` (bytes and an age), `meter_for` (the budgets of the run's relay and of `Settings::session_budget`), `bytes`, `spent` |
 | `stream` | `of`: a forward session as a byte stream (`pod_core::BoxedIo`) |
-| `relay` | `Relay` (`name`, `url`: an IPv6 address in brackets), `RelayList`, `LiveList` (a list for a long run: it reads the pool again when the pool file changed), `parse_relay` (`[ADDR]:PORT`), `select_relays`, `parse_relay_list`, `url_host`, `forward_path`, `node_path`, `operator_path`, the budgets (`byte_budget`, `byte_budget_under`, `time_budget`, `idle_secs`), the limits of the default deployment; the user's own relay: `UNLIMITED`, `default_deployment(host)`, `own_cap(explicit, host, published)`, `adopt(ctx, explicit, relay)` (sets `pool::Limits::own`) |
+| `relay` | `Relay` (`name`, `url`: an IPv6 address in brackets), `RelayList`, `LiveList` (a list for a long run: it reads the pool again when the pool file changed), `parse_relay` (`[ADDR]:PORT`), `select_relays`, `parse_relay_list`, `url_host`, `forward_path`, `node_path`, `operator_path`, the budgets (`byte_budget`, `byte_budget_under`, `time_budget`, `idle_secs`), the limits of the default deployment; the user's own relay: `UNLIMITED`, `default_deployment(host)`, `own_cap(explicit, host, published)`, `adopt(ctx, explicit, relay)` (sets `pool::Limits::own`); the reverse road: `reverse_cap(ctx, relay)`, `reverse_move_bytes(cap)` |
 | `pool` | `alternates`, `refresh`, `parse_pool`, `parse_limits`, `Limits` (`http_forms`: `limits.http.forms`), `same_deployment`; `signed` (the signed lists, `Keys`), `kept` (the lists kept), `members` (the relay members of a net; `members::meet`, `Meet`: the meeting points of a member, iroh and DERP, on its own host) |
 | `token`, `cache` | `obtain`, `kept` (the token of the settings, the run or the cache, with no mint), `MintContext`, `Token`, `TokenError`, `token_key`, `remember`, `forget` (the tokens of a run); `Cache`, `Cached`, `valid_token` |
 | `lease` | a lease of one use for one relay host, one path and one window (`docs/wire.md`, "Leases"): `mint`, `Unsigned`, `Lease` (`read`, `is_for`, `digest`), `Leases` (`verify`: the check of a relay role, each lease once), `Refused`, `Verified`, `read_file` (a client's file, read as a key), `HEADER`, `PREFIX`, `LIFE`, `SKEW`; `Settings::lease` sends it in `X-Relay-Lease` in the place of each token, to its audience alone (`TokenError::LeaseElsewhere`, `TokenError::BadLease`) |
@@ -301,7 +301,18 @@ refusal holds the nonce, the `jti`, the signature or the binding.
 
 ## The layer under the cap of a relay
 
-A relay that gives `limits.max_session_bytes` ends a link at that cap
+| What the client knows | Forward road, `Offer::fit_at` | Reverse road, `relay::reverse_move_bytes` |
+| --- | --- | --- |
+| No cap (9007199254740991 or more), at a relay that it trusts | no move for bytes | 0: no move for bytes |
+| A cap | three quarters of the cap | the same |
+| Nothing | 48 MiB | 48 MiB |
+
+The two roads have a cap each. `relay::reverse_cap` gives the cap that the
+relay published as `limits.max_reverse_session_bytes`, from the kept offer or
+the cached pool. It never takes `limits.max_session_bytes` in its place. The
+move for the age, at 11 h, stays at each relay.
+
+A relay with a cap in `limits.max_session_bytes` ends a link at that cap
 with `1009 session byte cap`. `forward_layer::Offer::fit(settings)` puts
 the settings of `pod-session` under it: the move at three quarters of the
 cap (`Offer::move_bytes`) and a window of an eighth of it
