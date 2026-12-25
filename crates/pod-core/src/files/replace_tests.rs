@@ -115,7 +115,6 @@ fn on_windows_a_replace_takes_a_name_that_a_reader_holds() {
 
 /// The random part of each temporary name of a test that plants a file
 /// at the name first.
-#[cfg(unix)]
 fn fixed_temp() -> String {
     "fixed".to_string()
 }
@@ -189,7 +188,6 @@ fn a_link_at_the_temporary_name_is_never_followed_or_removed() {
 }
 
 /// The random part "fixed" at the first call, then a random one.
-#[cfg(unix)]
 fn fixed_then_new() -> String {
     static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     match CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) {
@@ -201,7 +199,6 @@ fn fixed_then_new() -> String {
 /// T-1343: a file at the temporary name of a replace, as another process
 /// of the same pid makes it in a PID namespace, gives a new name; the
 /// file stays as it is. A name of the target with `..` is a file name.
-#[cfg(unix)]
 #[test]
 fn a_file_at_the_temporary_name_gives_a_new_name_and_stays() {
     let dir = dir("tmpthere");
@@ -241,6 +238,62 @@ fn mode_keep_keeps_0644_and_gives_0600_to_a_new_file() {
     std::os::unix::fs::symlink(&target, &link).unwrap();
     Replace::new(Mode::Keep).follow_link(true).write(&link, b"new").unwrap();
     assert_eq!(mode_of(&target), 0o640);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Windows: the list of the old file decides for `Mode::Keep`, and the new
+/// file never takes the entries of its directory, which here lets each user
+/// read and write.
+#[cfg(windows)]
+#[test]
+fn on_windows_mode_keep_keeps_a_public_file_public_and_a_private_one_private() {
+    use crate::files::{Others, read_own, read_secret};
+    let dir = dir("winkeep");
+    let icacls = |path: &Path, grant: &str| {
+        let out = std::process::Command::new("icacls").arg(path).args(["/grant", grant]).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
+    };
+    icacls(&dir, "*S-1-5-32-545:(OI)(CI)(M)");
+    let path = dir.join("config");
+    std::fs::write(&path, b"old").unwrap();
+    assert!(read_own(&path, Others::Read).is_err(), "the directory opens a plain file to the group Users");
+    replace(&path, b"public", Mode::Keep).unwrap();
+    assert_eq!(read_own(&path, Others::Read).unwrap().as_deref(), Some("public"), "nobody else can change it");
+    assert!(read_secret(&path, 64).unwrap_err().contains("others can read it"));
+    replace(&path, b"private", Mode::Private).unwrap();
+    assert_eq!(read_secret(&path, 64).unwrap(), b"private");
+    replace(&path, b"kept", Mode::Keep).unwrap();
+    assert_eq!(read_secret(&path, 64).unwrap(), b"kept");
+    let new = dir.join("new");
+    replace(&new, b"x", Mode::Keep).unwrap();
+    assert_eq!(read_secret(&new, 64).unwrap(), b"x");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Windows: a path of more than 260 characters (`MAX_PATH`), a path with
+/// `/`, and a reader that holds the old file open.
+#[cfg(windows)]
+#[test]
+fn on_windows_a_replace_takes_a_long_path_and_an_open_reader() {
+    use std::io::Read;
+    let dir = dir("winlong");
+    let deep = dir.join("d".repeat(120)).join("e".repeat(120));
+    let long = deep.join("config");
+    assert!(long.as_os_str().len() > 260);
+    std::fs::create_dir_all(&deep).unwrap();
+    let slashed = PathBuf::from(dir.join("slashed").to_str().unwrap().replace('\\', "/"));
+    for path in [long, slashed] {
+        std::fs::write(&path, b"old").unwrap();
+        let mut reader = std::fs::File::open(&path).unwrap();
+        let commit = replace(&path, b"new", Mode::Private).unwrap_or_else(|e| panic!("{e}"));
+        assert!(matches!(commit, Commit::Durable));
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        let mut old = Vec::new();
+        reader.read_to_end(&mut old).unwrap();
+        assert_eq!(old, b"old", "the reader keeps the old file");
+        assert!(super::super::create_private(&path.with_extension("key"), b"k").unwrap());
+        assert_eq!(super::super::read_secret(&path.with_extension("key"), 9).unwrap(), b"k");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
