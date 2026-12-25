@@ -19,6 +19,7 @@ use common::proxy::Tunnel;
 use common::tcp::id;
 use common::{echo, limit, pattern};
 use pod_link::{Carrier, CarrierErrorKind, Link, Listener, Role, Settings};
+use pod_testkit::host::scaled;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::timeout;
 
@@ -88,25 +89,48 @@ async fn a_resolver_that_picks_http2_shares_the_connection() {
     a_link_over(false, BOTH, true).await;
 }
 
+/// The dial of a link whose resolver takes `slow` before its TLS handshake,
+/// with queries of at most 500 ms and `connect` for an open: the result, and
+/// the connections that the resolver took.
+async fn a_dial_over_a_slow_open(slow: Duration, connect: Duration) -> (bool, usize) {
+    let client = id(2);
+    let quick = |mut dns: pod_link::dns::Dns| {
+        dns.dns.hold = Duration::ZERO;
+        dns.dns.query_timeout = scaled(Duration::from_millis(500));
+        dns
+    };
+    let mut door = bound(&quick(carrier(1, &[client.public()]))).await;
+    let (port, seen) = stand_in(door.local_addr(), BOTH).await;
+    *seen.slow.lock().unwrap() = slow;
+    let proxy = Tunnel::start(([127, 0, 0, 1], port).into()).await;
+    let mut doh = over(port, true);
+    doh.settings.connect = connect;
+    let dialing = quick(carrier(2, &[])).with_way(proxy.way()).over_https(doh);
+    let address = at(&id(1).public());
+    // The accept runs beside the dial, whose end decides.
+    let near = tokio::select! {
+        near = timeout(limit(), dialing.dial(&address)) => near.is_ok_and(|near| near.is_ok()),
+        _ = async { let _far = door.accept_key().await; std::future::pending::<()>().await } => unreachable!(),
+    };
+    (near, seen.connections.load(Ordering::SeqCst))
+}
+
 /// A connection that opens slower than the time limit of one query opens
 /// once: a query that waits for it does not cut it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_connection_slower_than_a_query_opens_once() {
     pod_testkit::need_loopback!();
-    let client = id(2);
-    let mut door = bound(&carrier(1, &[client.public()])).await;
-    let (port, seen) = stand_in(door.local_addr(), BOTH).await;
-    let mut dialing = carrier(2, &[]);
-    dialing.dns.query_timeout = pod_testkit::host::scaled(Duration::from_millis(500));
-    *seen.slow.lock().unwrap() = dialing.dns.query_timeout * 3;
-    let proxy = Tunnel::start(([127, 0, 0, 1], port).into()).await;
-    let dialing = dialing.with_way(proxy.way()).over_https(over(port, true));
-    let address = at(&id(1).public());
-    let both = async { tokio::join!(dialing.dial(&address), door.accept_key()) };
-    let (near, far) = timeout(limit(), both).await.expect("the dial and the accept in time");
-    near.expect("the dial over a slow proxy");
-    far.expect("the accept");
-    assert_eq!(seen.connections.load(Ordering::SeqCst), 1, "one connection");
+    let slow = scaled(Duration::from_millis(1500));
+    assert_eq!(a_dial_over_a_slow_open(slow, limit()).await, (true, 1), "the link, over one connection");
+}
+
+/// A resolver that is silent after the TCP connection holds the queries for
+/// the time of a connection, not for ever: the next query opens a new one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_silent_handshake_ends_at_the_time_of_a_connection() {
+    pod_testkit::need_loopback!();
+    let (linked, connections) = a_dial_over_a_slow_open(limit() * 4, Duration::from_millis(300)).await;
+    assert!(!linked && connections > 1, "linked {linked}, {connections} connections");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

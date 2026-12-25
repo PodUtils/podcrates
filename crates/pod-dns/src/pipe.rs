@@ -14,8 +14,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use base64::Engine as _;
 use pod_core::Dial;
-use pod_proxy::Missed;
 use pod_proxy::http::{self, Response};
+use pod_proxy::{Cut, Missed};
 use pod_tls::Context;
 use tokio::sync::Mutex;
 
@@ -84,7 +84,13 @@ impl Pipe {
     async fn open_in(&self, slot: &mut Option<Conn>) -> Result<(), Missed> {
         if slot.is_none() {
             let way = Way { settings: &self.settings, context: &self.context, dial: &*self.dial, kept: None };
-            *slot = Some(open(&way, &self.resolver, &self.host, self.settings.connect, true).await?);
+            let within = self.settings.connect;
+            // The handshake too: a server that is silent after the TCP
+            // connection must not keep the other questions waiting for ever.
+            let opened = tokio::time::timeout(within, open(&way, &self.resolver, &self.host, within, true)).await;
+            *slot = Some(opened.unwrap_or_else(|_| {
+                Err(Missed { why: format!("no connection within {within:?}"), cut: Some(Cut::TimedOut) })
+            })?);
             self.opened.fetch_add(1, Ordering::SeqCst);
         }
         Ok(())

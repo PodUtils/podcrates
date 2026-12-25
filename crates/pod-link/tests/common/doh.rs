@@ -72,6 +72,9 @@ pub fn over(port: u16, http2: bool) -> DnsOverHttps {
     let resolver = Doh::new([127, 0, 0, 1].into(), "localhost").port(port).wire(PATH).http2(http2);
     let context = pod_tls::Context::new(provider(), pod_tls::Settings::new(pod_tls::Words::new("pod-link")));
     let mut doh = DnsOverHttps::new(resolver, Arc::new(context));
+    // The tests count the connections: this bound guards a hang, and an
+    // emulator needs more than the 3 s of the default for a handshake.
+    doh.settings.connect = super::limit();
     doh.settings.trust = pod_tls::Trust::caller(client_config()).unwrap();
     doh
 }
