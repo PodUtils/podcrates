@@ -265,6 +265,11 @@ async fn a_relay_in_the_middle_reads_no_list_and_mints_no_token() {
         let (status, answer) = as_name(&honest.ssh, "hostile.test", &path, &theirs).await;
         assert_eq!(status, 403, "{path}: {answer}");
         assert!(answer.to_string().contains("no name of this relay"), "{path}: {answer}");
+        // The owner's line has the cause and the repair, and the client neither.
+        assert!(!answer.to_string().contains("honest.test") && !answer.to_string().contains("--name"), "{answer}");
+        let road = if path == "/v1/mint" { "/v1/mint" } else { "net" };
+        let line = format!("{road}: refused, the client dialed hostile.test (TLS: hostile.test), which is none of");
+        assert!(honest.said(&line) && honest.said("honest.test; it must dial one of them"), "{line}");
         let own = proof_for("honest.test", &path, &asked["challenge"]);
         assert_eq!(as_name(&honest.ssh, "honest.test", &path, &own).await.0, 200, "{path}");
     }

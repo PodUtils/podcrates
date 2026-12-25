@@ -64,10 +64,29 @@ pub fn proven(ssh: &Ssh, head: &Request, sni: Option<&str>, path: &str, body: &[
         }
         Proof::Ask(challenge, ends) => Err(ask(&challenge, ends)),
         Proof::Refused(why) => {
-            ssh.event(&format!("{path}: refused, {why}"));
+            let cause = misnamed(ssh, asked.host, sni).unwrap_or_else(|| why.clone());
+            ssh.event(&format!("{path}: refused, {cause}"));
             Err(refusal(403, &format!("{path}: {why}"), &[]))
         }
     }
+}
+
+/// For the owner's line alone: the name by which a client dialed that is none
+/// of this relay's, and the repair. The client hears neither the names nor
+/// the flag.
+pub(super) fn misnamed(ssh: &Ssh, host: &str, sni: Option<&str>) -> Option<String> {
+    if ssh.names.is_empty() || Names::Own(&ssh.names).take(host, sni) {
+        return None;
+    }
+    // A client writes both: one line, and no longer than a DNS name.
+    let shown = |name: &str| pod_core::text::one_line(name).chars().take(255).collect::<String>();
+    let tls = sni.map(|sni| format!(" (TLS: {})", shown(sni))).unwrap_or_default();
+    let names = ssh.names.join(", ");
+    Some(format!(
+        "the client dialed {}{tls}, which is none of the names of this relay: {names}; it must dial one of them, or \
+         the relay needs one more --name",
+        shown(host)
+    ))
 }
 
 /// The `401` that asks for a key: the challenge and its end, in JSON.

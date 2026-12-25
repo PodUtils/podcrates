@@ -8818,6 +8818,13 @@ What is open:
 - The rates of new owners are in memory: a restart begins them again. The bound of the records holds across a restart.
 - A put, a pair and a new end of a pair each sync a file. The time of many of them at once is not measured.
 
+### Release notes
+
+- `podrelay`: the mint for keys (`--mint keys:...`, `net`, `net,keys:...`) takes a proof only for a name of `--name`. A client that dials `podrelay` by its IP address, or by a name that is no `--name`, gets `403` at `/v1/mint`, `/v1/pair` and `/v1/leg/KEY`. Give each name that a client dials with `--name`, or let the client dial one of them. The line of the daemon has the name that the client dialed and the names of the relay. The reason: a hostile relay could use the proof that a client made for it at another relay.
+- `podrelay serve --state DIR` keeps the pairs across a restart, and `--nets WHOM` serves the nets of `docs/relay-nets.md`. Both are off by default.
+- `pod-relay`: `pair::nets` has the client of the nets.
+- `podrelay` routes `/v1/leg/KEY`, which had `404` at the daemon.
+
 ## Prove
 
 ```sh

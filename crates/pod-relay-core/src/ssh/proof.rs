@@ -97,7 +97,7 @@ pub enum Names<'a> {
 impl Names<'_> {
     /// Whether a request of `host`, whose TLS asked for `sni`, came to this
     /// relay by a name of its own.
-    fn take(self, host: &str, sni: Option<&str>) -> bool {
+    pub fn take(self, host: &str, sni: Option<&str>) -> bool {
         match self {
             Names::Own(names) => {
                 let own = |name: &str| names.iter().any(|own| same_name(name, own));

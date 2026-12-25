@@ -28,7 +28,7 @@ use pod_relay_core::ssh::proof::{self, Asked, Names, Read};
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use super::keys::ask as ask_for;
+use super::keys::{ask as ask_for, misnamed};
 use super::mint::{BODY_MOST, json_answer};
 use super::request::{PAGE_READS, answer, body, refusal};
 use super::reverse::Pairs;
@@ -93,7 +93,12 @@ async fn served(
     let signed = match proof::read(&ssh.once, &asked, now, lower_hex) {
         Read::Signed(signed) => signed,
         Read::Bare | Read::Stale => return Ok(ask_for(&challenge, ends)),
-        Read::Refused(why) => return Err(Refusal::new(Code::BadProof, why)),
+        Read::Refused(why) => {
+            if let Some(cause) = misnamed(ssh, host, sni) {
+                ssh.event(&format!("net: refused, {cause}"));
+            }
+            return Err(Refusal::new(Code::BadProof, why));
+        }
     };
     let key = signed.key;
     // One use for what makes something, once the key may ask for it.
