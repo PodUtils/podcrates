@@ -66,6 +66,16 @@ impl Server {
         Server { child, at: SocketAddr::from(([127, 0, 0, 1], port)) }
     }
 
+    /// Start `podportal serve` at `at`, a port that another server left.
+    fn after(at: SocketAddr, args: &[&str]) -> Server {
+        let mut command = podportal(&["serve", "--listen", &at.to_string()]);
+        let mut child = command.args(args).env("PODPORTAL_TOKEN", TOKEN).spawn().expect("podportal starts");
+        let listens = pod_testkit::listener::own_listener(&mut child, at, limit());
+        let server = Server { child, at };
+        listens.expect("the second server listens");
+        server
+    }
+
     fn signal(&self, signal: i32) {
         // SAFETY: a signal to a child that this test holds.
         assert_eq!(unsafe { libc::kill(self.child.id() as i32, signal) }, 0);
@@ -182,6 +192,174 @@ async fn a_second_signal_ends_the_drain() {
     assert_eq!((code, err.as_str()), (Some(0), ""));
     let log = std::fs::read_to_string(log).unwrap();
     assert!(log.contains(" info portal.down each_connection_ended=false\n"), "{log}");
+}
+
+/// A new server takes the port and the status socket while the old one
+/// drains: `status` has an answer at each moment, and the end of the old one
+/// leaves the socket of the new one.
+#[tokio::test]
+async fn a_new_server_takes_over_while_the_old_one_drains() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-cli-over");
+    let target = format!("vm={}", echo("hello").await);
+    let socket = dir.path("status.sock");
+    let args = ["--target", &target, "--status-socket", &socket, "--drain", "1h"];
+    let mut first = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+    let old = ask(first.at, "/ws", &good()).await.unwrap();
+    assert_eq!(soon("the banner", old.read_frame()).await.unwrap().payload, b"hello");
+    let answers = || {
+        let (code, json, err) = run(&["status", "--socket", &socket, "--json"]);
+        assert_eq!(code, Some(0), "{err}");
+        serde_json::from_str::<pod_portal::Status>(&json).unwrap()
+    };
+    first.signal(libc::SIGTERM);
+    soon("the free port", async {
+        while tokio::net::TcpStream::connect(first.at).await.is_ok() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    assert_eq!(answers().pid, first.child.id(), "the old server answers until a new one starts");
+    let (over, stop) = (std::sync::atomic::AtomicBool::new(false), std::sync::atomic::Ordering::SeqCst);
+    let deadline = Instant::now() + limit() * 2;
+    let mut second = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while !over.load(stop) && Instant::now() < deadline {
+                answers();
+            }
+        });
+        let second = Server::after(first.at, &args);
+        while answers().pid != second.child.id() && Instant::now() < deadline {}
+        over.store(true, stop);
+        second
+    });
+    let status = answers();
+    assert_eq!((status.pid, status.draining), (second.child.id(), false));
+    // Both serve: the old one its connection, the new one the port.
+    old.send_binary(b"still here").await.unwrap();
+    assert_eq!(soon("the echo", old.read_frame()).await.unwrap().payload, b"still here");
+    let new = ask(second.at, "/ws", &good()).await.unwrap();
+    assert_eq!(soon("the banner", new.read_frame()).await.unwrap().payload, b"hello");
+    first.signal(libc::SIGTERM);
+    let (code, log) = first.end();
+    assert_eq!(code, Some(0), "{log}");
+    assert_eq!(answers().pid, second.child.id(), "the end of the old server leaves the socket");
+    second.signal(libc::SIGTERM);
+    second.signal(libc::SIGINT);
+    let (code, log) = second.end();
+    assert_eq!(code, Some(0), "{log}");
+    assert!(!log.contains("portal.no_status"), "{log}");
+    assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 0, "no socket is left");
+}
+
+/// A status socket that cannot be made does not stop a start, and a path that
+/// is not a socket stays.
+#[tokio::test]
+async fn a_start_goes_on_with_no_status_socket() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-cli-nostatus");
+    let target = format!("vm={}", echo("hello").await);
+    let file = dir.path("a-file");
+    std::fs::write(&file, "text").unwrap();
+    for path in [file.clone(), dir.path("no-directory/status.sock")] {
+        let args = ["--target", &target, "--status-socket", &path];
+        let mut server = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+        assert!(ask(server.at, "/ws", &good()).await.is_ok(), "{path}");
+        server.signal(libc::SIGTERM);
+        let (code, log) = server.end();
+        assert!(code == Some(0) && log.contains("\"portal.no_status\""), "{log}");
+    }
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "text");
+}
+
+/// An environment with the variable of the token two times: none of the two
+/// values stays readable.
+#[tokio::test]
+async fn a_variable_that_is_there_twice_leaves_no_token() {
+    use std::ffi::{CString, c_char};
+    use std::os::unix::process::CommandExt as _;
+    pod_testkit::need_loopback!();
+    const OTHER: &str = "a-second-made-up-token";
+    let target = format!("vm={}", echo("hello").await);
+    let started = pod_testkit::listener::start(limit(), |port| {
+        let listen = format!("127.0.0.1:{port}");
+        let words = |words: &[&str]| -> Vec<CString> { words.iter().map(|w| CString::new(*w).unwrap()).collect() };
+        let argv = words(&[EXE, "serve", "--listen", &listen, "--target", &target]);
+        let first = format!("PODPORTAL_TOKEN={TOKEN}");
+        let second = format!("PODPORTAL_TOKEN={OTHER}");
+        let envp = words(&["LANG=C", &first, "TZ=UTC", &second]);
+        let mut command = podportal(&[]);
+        // SAFETY: the closure calls execve(2) alone, over memory that it
+        // holds, and execve ends the use of that memory.
+        unsafe {
+            command.pre_exec(move || {
+                let mut args = [std::ptr::null::<c_char>(); 8];
+                let mut vars = [std::ptr::null::<c_char>(); 8];
+                args.iter_mut().zip(&argv).for_each(|(to, word)| *to = word.as_ptr());
+                vars.iter_mut().zip(&envp).for_each(|(to, word)| *to = word.as_ptr());
+                libc::execve(argv[0].as_ptr(), args.as_ptr(), vars.as_ptr());
+                Err(std::io::Error::last_os_error())
+            });
+        }
+        command.spawn().expect("podportal starts")
+    });
+    let (child, port) = started.expect("a server");
+    let server = Server { child, at: SocketAddr::from(([127, 0, 0, 1], port)) };
+    let bytes = std::fs::read(format!("/proc/{}/environ", server.child.id())).unwrap();
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains("LANG=C") && text.contains("TZ=UTC"), "{text:?}");
+    assert!(!text.contains(TOKEN) && !text.contains(OTHER), "a token is in the environment");
+    assert!(ask(server.at, "/ws", &good()).await.is_ok(), "the first value counts");
+}
+
+/// With no descriptor left, the failed accepts are in the log and in the
+/// status, and the server takes connections again when descriptors are free.
+#[tokio::test]
+async fn a_server_with_no_descriptor_left_says_so_and_goes_on() {
+    use std::os::unix::process::CommandExt as _;
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-cli-emfile");
+    let target = format!("vm={}", echo("hello").await);
+    let (log, socket) = (dir.path("log"), dir.path("status.sock"));
+    let started = pod_testkit::listener::start(limit(), |port| {
+        let listen = format!("127.0.0.1:{port}");
+        let mut command = podportal(&["serve", "--listen", &listen, "--target", &target, "--log-file", &log]);
+        command.args(["--status-socket", &socket]).env("PODPORTAL_TOKEN", TOKEN);
+        // SAFETY: setrlimit(2) alone, over a value of the closure.
+        unsafe {
+            command.pre_exec(|| {
+                let most = libc::rlimit { rlim_cur: 32, rlim_max: 32 };
+                match libc::setrlimit(libc::RLIMIT_NOFILE, &most) {
+                    0 => Ok(()),
+                    _ => Err(std::io::Error::last_os_error()),
+                }
+            });
+        }
+        command.spawn().expect("podportal starts")
+    });
+    let (child, port) = started.expect("a server");
+    let server = Server { child, at: SocketAddr::from(([127, 0, 0, 1], port)) };
+    // Under the 64 places of the connections with no token, past the 32
+    // descriptors.
+    let mut silent = Vec::new();
+    for _ in 0..40 {
+        silent.push(tokio::net::TcpStream::connect(server.at).await.unwrap());
+    }
+    soon("the line of the log", async {
+        while !std::fs::read_to_string(&log).unwrap().contains("\"portal.accept_failed\"") {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    drop(silent);
+    let client = ask(server.at, "/ws", &good()).await.expect("a connection after the flood");
+    assert_eq!(soon("the banner", client.read_frame()).await.unwrap().payload, b"hello");
+    let (code, json, err) = run(&["status", "--socket", &socket, "--json"]);
+    assert_eq!(code, Some(0), "{err}");
+    let status: pod_portal::Status = serde_json::from_str(&json).unwrap();
+    assert!(status.accepts_failed > 0, "{json}");
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(text.matches("portal.accept_failed").count() < 5, "a line in 10 s: {text}");
 }
 
 #[test]
