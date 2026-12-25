@@ -123,12 +123,18 @@ impl Outbox {
 
     /// A `PING`, with the next value.
     pub(super) fn ping(&self) {
+        self.ask();
+    }
+
+    /// [`Outbox::ping`], and the value that its `PONG` has.
+    pub(super) fn ask(&self) -> u64 {
         let value = self.pings.fetch_add(1, Ordering::SeqCst) + 1;
         self.ping.store(value, Ordering::SeqCst);
         let now = Instant::now();
         *lock(&self.pinged) = now;
         lock(&self.unanswered).get_or_insert((value, now));
         self.wake.notify_one();
+        value
     }
 
     /// The far end's `PONG` of `value` came: it answers each `PING` up to it.

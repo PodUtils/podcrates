@@ -1,5 +1,6 @@
 //! What the caller of one link watches and steers.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -8,6 +9,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::Stall;
 use super::hold::Hold;
+use super::paced::Paced;
 use crate::resume::Note;
 
 /// The heartbeat of one link, from the settings of its road
@@ -70,6 +72,9 @@ pub struct Watch {
     /// The most bytes that this link carries with no acknowledgement, from
     /// the settings of its road; `None` leaves it to the buffer.
     pub window: Option<usize>,
+    /// The bytes in flight as the path of this link takes them, under
+    /// `window` ([`Watch::paced`]).
+    pub(super) pace: Option<Mutex<Paced>>,
     /// The most bytes of the application in one `DATA` record, from the
     /// settings of its road ([`crate::Settings::chunk`]); 0 is
     /// [`super::CHUNK`].
@@ -110,9 +115,9 @@ impl Watch {
     }
 
     /// This watch, with what `settings` give each link of its road: the
-    /// window, the chunk and the heartbeat.
+    /// window and whether it follows the path, the chunk and the heartbeat.
     pub fn settled(self, settings: &crate::Settings) -> Watch {
-        self.within(settings.window).chunked(settings.chunk).beating(settings.beat())
+        self.within(settings.window).paced(settings.paced).chunked(settings.chunk).beating(settings.beat())
     }
 
     /// The bytes of the application that one record carries at most: the

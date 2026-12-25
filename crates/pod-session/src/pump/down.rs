@@ -139,8 +139,10 @@ where
                     hearing.timed(sample);
                 }
             }
+            let mut pong = None;
             if let Record::Pong { value, .. } = record {
                 outbox.ponged(value);
+                pong = Some(value);
             }
             // The bytes held are said under the same lock as the record, so
             // that no acknowledgement in between covers bytes not written.
@@ -178,6 +180,7 @@ where
                 Err(e) => return after_delivery(app, undelivered, state, End::Broken(e)).await,
             }
             if acknowledges {
+                watch.acknowledged(state, outbox, pong);
                 room.notify_one();
             }
         }

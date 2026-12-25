@@ -7,7 +7,9 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::{Notify, mpsc};
 
 use super::super::cause;
-use super::super::link::Link;
+use super::super::link::{HEAD, Link};
+use super::super::round_trip::data_end;
+use super::outbox::Outbox;
 use super::stall::{UpWait, Waits};
 use super::{End, Watch, lock};
 
@@ -51,7 +53,7 @@ pub(super) async fn run<R>(
     again: Vec<u8>,
     data: mpsc::Sender<Vec<u8>>,
     state: &Mutex<Link>,
-    (room, waits): (&Notify, &Waits),
+    (room, waits, outbox): (&Notify, &Waits, &Outbox),
     watch: &Watch,
     ended: bool,
 ) -> Option<End>
@@ -62,13 +64,16 @@ where
     // ends before they go out loses none, and the next resume sends them.
     // Each waits for the window: a buffer filled on another road can hold
     // more than this link may carry at once.
-    let window = watch.window;
     let mut rest = &again[..];
     while !rest.is_empty() {
         let end = first_record(rest);
         let record = &rest[..end];
         waits.up(UpWait::Again);
-        until(state, room, |link| link.again_fits(record, window)).await;
+        until(state, room, |link| link.again_fits(record, watch.window_now())).await;
+        if let Some(end) = data_end(record) {
+            let size = record.len() - HEAD;
+            watch.sending(state, outbox, (end - size as u64, end), size >= watch.chunk());
+        }
         waits.up(UpWait::Writer);
         if data.send(record.to_vec()).await.is_err() {
             return std::future::pending().await;
@@ -86,7 +91,7 @@ where
             // Asked for before the check, so that an `ACK` between the two is
             // not missed.
             let freed = room.notified();
-            let space = lock(state).room_within(window);
+            let space = lock(state).room_within(watch.window_now());
             if space > 0 {
                 break space;
             }
@@ -124,6 +129,8 @@ where
         if let Err(e) = lock(state).send(&buf[..n], &mut records) {
             return Some(End::Broken(e));
         }
+        let end = lock(state).sent();
+        watch.sending(state, outbox, (end - n as u64, end), n == buf.len());
         waits.up(UpWait::Writer);
         if data.send(records).await.is_err() {
             // The writer is gone, and its own end ends the link.

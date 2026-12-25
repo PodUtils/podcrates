@@ -27,6 +27,7 @@
 mod down;
 mod hold;
 mod outbox;
+mod paced;
 mod parts;
 mod progress;
 mod stall;
@@ -293,7 +294,7 @@ where
 
     let mut retired = false;
     let end = {
-        let up = up::run(&mut app_r, again, data_tx, state, (&room, &waits), watch, ended_before);
+        let up = up::run(&mut app_r, again, data_tx, state, (&room, &waits, &outbox), watch, ended_before);
         let down = down::run(
             &mut app_w,
             &mut link_r,
@@ -309,11 +310,7 @@ where
         );
         let writer = outbox::write(&mut link_w, &mut data_rx, &outbox, state, watch, hearing);
         let beat = async {
-            if heartbeat {
-                beat(&outbox, &heard, hearing, state, watch.beat).await
-            } else {
-                std::future::pending().await
-            }
+            if heartbeat { beat(&outbox, &heard, hearing, state, watch).await } else { std::future::pending().await }
         };
         let stalls = stall::look(&waits, state, watch);
         tokio::pin!(up, down, writer, beat, stalls);
@@ -452,11 +449,11 @@ async fn finish<F: Future<Output = Written> + Unpin>(outbox: &Outbox, last: Fini
 /// after a sleep of the host, which the monotonic clock of the bounds above
 /// does not count: the far end's answer, or its silence, then tells within
 /// the bound of a spare link whether the link outlived the sleep.
-async fn beat(outbox: &Outbox, heard: &Mutex<Instant>, hearing: &Hearing, state: &Mutex<Link>, times: Beat) -> End {
+async fn beat(outbox: &Outbox, heard: &Mutex<Instant>, hearing: &Hearing, state: &Mutex<Link>, watch: &Watch) -> End {
     use pod_ws::wake::{Reading, Wake};
     let mut wake = Wake::new(Reading::now());
     let mut stood = Stood::new(state);
-    let Beat { ping_every, dead_after } = times;
+    let Beat { ping_every, dead_after } = watch.beat;
     loop {
         let now = Instant::now();
         let last_heard = *lock(heard);
@@ -473,6 +470,7 @@ async fn beat(outbox: &Outbox, heard: &Mutex<Instant>, hearing: &Hearing, state:
             outbox.ping();
         }
         if now >= wake.due() && wake.tick(Reading::now()).is_some() {
+            watch.measure_again();
             outbox.ping();
         }
         let mut next = (outbox.quiet_since() + ping_every).min(last_heard + dead_after).min(wake.due());
