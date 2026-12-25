@@ -53,12 +53,11 @@ fn a_full_window_doubles_while_no_queue_shows_and_stops_at_the_road_s() {
     assert_eq!(windows[7], 6 * MIB, "{windows:?}");
 }
 
-/// The start on a path of 10 Mbit/s: the first acknowledgement comes in time
-/// and makes room. The ones after it come while the answer is late, which is
-/// the first sign of a queue: they make none, and the window then falls to what
-/// the path delivers.
+/// The start on a path of 10 Mbit/s: no acknowledgement makes room before a
+/// full window came back with no queue, and here none does. The window falls to
+/// what the path delivers before the answer comes.
 #[test]
-fn the_start_ends_at_the_first_late_answer() {
+fn the_start_never_grows_before_a_slow_path() {
     let (mut pace, start) = (Pace::new(6 * MIB), Instant::now());
     assert!(pace.sending(start, (0, START as u64), 0, true));
     pace.acknowledged(start + 40 * MS, 0, true);
@@ -67,9 +66,7 @@ fn the_start_ends_at_the_first_late_answer() {
         pace.acknowledged(start + at * MS, lumps * ACK_EVERY, false);
         pace.window()
     };
-    let lump = ACK_EVERY as usize;
-    assert_eq!(heard(92, 1), START + lump);
-    assert_eq!([heard(145, 2), heard(197, 3), heard(250, 4)], [START + 2 * lump; 3], "the answer is late");
+    assert_eq!([heard(92, 1), heard(145, 2), heard(197, 3), heard(250, 4)], [START; 4]);
     let after = heard(302, 5);
     assert!((FLOOR..START / 2).contains(&after), "{after} bytes for a path that takes 64 KiB in 52 ms");
 }

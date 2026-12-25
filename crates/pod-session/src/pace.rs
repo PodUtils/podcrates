@@ -16,10 +16,11 @@
 //!   queue that the rule allows: half of `base`, from [`ROOM_LEAST`] to
 //!   [`ROOM_MOST`]. `lump` is what a far end can hold back: [`ACK_EVERY`]
 //!   bytes, or those of [`ACK_DELAY`].
-//! * It starts at [`START`]. Up to the first sign of a queue it grows by each
-//!   byte that is acknowledged, so it doubles in each round trip: an answer that
-//!   is late is the sign. After that it doubles for a round that filled it with
-//!   no queue.
+//! * It starts at [`START`], and stays there until a full window came back with
+//!   no queue: before a slow path that window is a queue of its own. Then it
+//!   doubles, and grows by each byte that is acknowledged, so it doubles in each
+//!   round trip. An answer that is late ends that. After it, the window doubles
+//!   for a round that filled it with no queue.
 //! * It is never above the window of the road, and never below [`FLOOR`]. A
 //!   late answer, or none, makes it smaller at most.
 //! * The base is of use only while a round trip near it comes now and then.
@@ -91,13 +92,24 @@ enum Drain {
     Measures,
 }
 
+/// Where the growth of the start stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Start {
+    /// No full window came back yet: nothing grows.
+    Waits,
+    /// One came back with no queue: the window grows with the acknowledged
+    /// bytes.
+    Grows,
+    /// A queue showed.
+    Over,
+}
+
 /// The window of one link of a session, by what its path delivers.
 #[derive(Debug)]
 pub struct Pace {
     most: usize,
     window: usize,
-    /// No queue showed yet: the window grows with the acknowledged bytes.
-    starts: bool,
+    start: Start,
     base: Option<Duration>,
     /// When the base is measured again; `None`: at the next answer.
     check_at: Option<Instant>,
@@ -153,7 +165,7 @@ impl Pace {
         Pace {
             most,
             window: most.min(START),
-            starts: true,
+            start: Start::Waits,
             base: None,
             check_at: None,
             longer: None,
@@ -190,7 +202,7 @@ impl Pace {
         (self.base, self.check_at, self.longer) = (None, None, None);
         (self.slow, self.rate) = (0, 0);
         (self.drain, self.question) = (Drain::Off, None);
-        self.starts = true;
+        self.start = Start::Waits;
         self.says("start again", None, Duration::ZERO);
     }
 
@@ -263,10 +275,10 @@ impl Pace {
         progress && self.asks(now, false)
     }
 
-    /// The start: each byte that the far end has makes room for two, while the
-    /// bytes in flight use the window and no answer is late.
+    /// The growth of the start: each byte that the far end has makes room for
+    /// two, while the bytes in flight use the window and no answer is late.
     fn grows(&mut self, now: Instant, acked: u64) {
-        let Some(base) = self.base.filter(|_| self.starts && self.drain == Drain::Off) else { return };
+        let Some(base) = self.base.filter(|_| self.start == Start::Grows && self.drain == Drain::Off) else { return };
         let waits = self.question.map(|question| now.saturating_duration_since(question.at));
         let used = self.sent.saturating_sub(self.acked).saturating_mul(2) >= self.window as u64;
         if used && waits.is_none_or(|waits| waits <= base + room(base) / 2) {
@@ -309,7 +321,7 @@ impl Pace {
         let Some(base) = self.base.filter(|_| self.drain == Drain::Off) else { return };
         let rate = per_second(self.acked - question.acked, took);
         if is_slow(took, rate, base) {
-            self.starts = false;
+            self.start = Start::Over;
             let window = self.window.min(goal(rate, base)).max(self.floor());
             if std::mem::replace(&mut self.window, window) > window {
                 self.says("cut before the answer", Some(&question), took);
@@ -376,11 +388,16 @@ impl Pace {
         // reads: a slow application there holds the rest back.
         let taken = self.acked + 2 * ACK_EVERY >= question.sent;
         let quiet = took <= base + allowed / 2 && taken;
-        let starts = self.starts;
-        self.starts = starts && quiet;
+        let start = self.start;
+        self.start = match start {
+            Start::Waits if quiet && !filled => Start::Waits,
+            Start::Waits | Start::Grows if quiet => Start::Grows,
+            _ => Start::Over,
+        };
         let (window, why) = match (quiet, filled) {
-            (true, _) if starts => (self.window, "start: no queue"),
-            (false, _) if starts => (goal.min(self.window), "start: a queue"),
+            (true, true) if start == Start::Waits => (twice, "start: the first full window"),
+            (true, _) if start != Start::Over => (self.window, "start: no queue"),
+            (false, _) if start != Start::Over => (goal.min(self.window), "start: a queue"),
             (true, true) if question.window == self.most => (twice, "no queue: the most"),
             (true, true) => (twice, "no queue: twice"),
             (true, false) => (question.window, "no queue: not filled"),

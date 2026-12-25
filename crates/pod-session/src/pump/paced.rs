@@ -126,11 +126,12 @@ mod tests {
         let (mut sent, mut answered) = (0_u64, 0_u64);
         for _ in 0..40 {
             let mut paced = lock(watch.pace.as_ref().expect("a pace"));
+            // The answer of a round is for what went before its last bytes.
             let end = sent.max(answered + paced.pace.window() as u64);
             paced.pace.sending(now, (sent, end), answered, true);
             now += step;
-            paced.pace.acknowledged(now, end, true);
-            (sent, answered) = (end, end);
+            paced.pace.acknowledged(now, sent, true);
+            (sent, answered) = (end, sent);
         }
         assert_eq!(watch.window_now(), Some(MOST));
         watch

@@ -53,7 +53,7 @@ fn the_rule_keeps_the_rate_and_takes_the_queue_away() {
         row("1 Gbit/s, 150 ms", Path::new(1000, 150), (2, 20), 0.97, 160),
         row("10 Mbit/s, 290 ms", Path::new(10, 290), (3, 20), 0.90, 330),
         row("100 Mbit/s, 290 ms", Path::new(100, 290), (3, 20), 0.92, 270),
-        row("100, now 10 Mbit/s, 150 ms", slower, (12, 24), 0.90, 280),
+        row("100, now 10 Mbit/s, 150 ms", slower, (12, 24), 0.90, 320),
         row("10, now 100 Mbit/s, 150 ms", faster, (10, 20), 0.92, 200),
         row("100 Mbit/s, 40 ms, now 190 ms", longer, (14, 24), 0.92, 230),
         row("100 Mbit/s, 150 ms, 2 % lost", lossy, (2, 30), 0.75, 500),
@@ -83,7 +83,7 @@ fn a_fixed_window_is_too_large_for_a_slow_path_or_too_small_for_a_fast_one() {
 }
 
 /// A copy of 20 MB gains from its start on: the window doubles in each round
-/// from 768 KiB, as each acknowledged byte makes room for two.
+/// from 768 KiB, once the first full window came back with no queue.
 #[test]
 fn a_short_copy_reaches_the_speed_of_the_path_in_some_round_trips() {
     for (mbit, round_trip) in [(100, 150), (1000, 150), (1000, 290)] {
@@ -96,17 +96,17 @@ fn a_short_copy_reaches_the_speed_of_the_path_in_some_round_trips() {
     }
 }
 
-/// The start adds less than a round trip, or 100 ms where that is more, to the
-/// queue that 768 KiB put before a slow path.
+/// The start puts no larger queue before a slow path than 768 KiB do: nothing
+/// grows before a full window came back with no queue.
 #[test]
-fn the_start_brings_a_slow_path_no_burst_of_a_round_trip() {
+fn the_start_brings_a_slow_path_no_more_queue_than_768_kib() {
     for round_trip in [40, 150, 290] {
         for chunk in [32 << 10, 4 << 10] {
             let path = Path { chunk, ..Path::new(10, round_trip) };
             let worst = |rule| alone(&path, rule, 6).worst(1.0);
             let (small, rule) = (worst(Rule::Fixed(PAIR_WINDOW)), worst(paced()));
             println!("10 Mbit/s, {round_trip} ms, reads of {chunk}: at most {rule} ms, and {small} ms with 768 KiB");
-            assert!(rule < small + round_trip.max(100), "{rule} ms, and {small} ms with 768 KiB");
+            assert!(rule <= small + 10, "{rule} ms, and {small} ms with 768 KiB");
         }
     }
 }
