@@ -8,9 +8,10 @@
 //! The cases (`web`, `roads`):
 //!
 //! * each host: the shape of `/health` (the health judgement of the
-//!   Workers), `/llms.txt`, `/llms-full.txt` with the contract version of
-//!   this build and each close code of its relay, in a table or a list
-//!   (`doc`), `/relays.json`;
+//!   Workers), `/llms.txt`, `/llms-full.txt` with its contract version, each
+//!   close code of its relay, in a table or a list (`doc`), and each route
+//!   that the clients use, `/relays.json` with its fields and its limits
+//!   (`parts`). A newer contract is no fault: the parts say what holds;
 //! * each host of the ssh and iroh relays: its mint, a token that has a
 //!   wrong MAC refused, a token of the other scope refused;
 //! * each ordered pair of hosts of one relay, a host with itself too: the
@@ -29,6 +30,7 @@
 
 mod derp;
 mod doc;
+mod parts;
 mod renewal;
 mod roads;
 mod web;
@@ -139,6 +141,8 @@ pub struct Options {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
     Pass,
+    /// It passed, with a remark.
+    Noted(String),
     /// The words of why.
     Fail(String),
     /// The reason that the case did not run.
@@ -148,7 +152,7 @@ pub enum Verdict {
 impl Verdict {
     pub fn word(&self) -> &'static str {
         match self {
-            Verdict::Pass => "pass",
+            Verdict::Pass | Verdict::Noted(_) => "pass",
             Verdict::Fail(_) => "fail",
             Verdict::NotSeen(_) => "not seen",
         }
@@ -157,7 +161,7 @@ impl Verdict {
     fn words(&self) -> &str {
         match self {
             Verdict::Pass => "",
-            Verdict::Fail(why) | Verdict::NotSeen(why) => why,
+            Verdict::Fail(why) | Verdict::NotSeen(why) | Verdict::Noted(why) => why,
         }
     }
 }
@@ -178,7 +182,7 @@ impl Row {
     /// The row is good for the exit code.
     pub fn good(&self) -> bool {
         match self.verdict {
-            Verdict::Pass => true,
+            Verdict::Pass | Verdict::Noted(_) => true,
             Verdict::Fail(_) => false,
             Verdict::NotSeen(_) => !self.required,
         }

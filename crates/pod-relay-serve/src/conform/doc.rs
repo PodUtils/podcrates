@@ -61,39 +61,17 @@ fn version_at(bytes: &[u8], start: usize) -> Option<usize> {
     (shape && digits > 0).then_some(start + 12 + digits)
 }
 
-/// The document names the contract version of this build, as a word.
-pub fn version(relay: Relay, text: &str) -> Result<(), String> {
-    let want = version_of(relay);
-    let named = versions_in(text);
-    if named.contains(&want) {
-        return Ok(());
-    }
-    match named.as_slice() {
-        [] => Err(format!("/llms-full.txt names no contract version; this build has {want}")),
-        some => Err(format!("/llms-full.txt names the contract version {}, not {want} of this build", some.join(", "))),
-    }
-}
-
-/// The closes of the contract of `relay`, where it has a table.
-pub fn closes_of(relay: Relay) -> Option<&'static [Close]> {
-    match relay {
-        Relay::Ssh => Some(ssh::FORWARD_CLOSES),
-        Relay::Ts => Some(ts::CLOSES),
-        Relay::Iroh => None,
-    }
-}
-
 /// Each `(code, reason)` that `text` gives: a row of a table whose first two
-/// cells are a code and a reason, and each reason of a list after a code in
+/// cells are a code (or two, `1000 or 1011`) and a reason, each code span that
+/// is a code and its reason, and each reason of a list after a code in
 /// backticks, separated by ` / `, to `;`, `.` or the next backticks.
 pub fn listed(text: &str) -> HashSet<(u16, String)> {
     let mut found = HashSet::new();
     for line in text.lines() {
         let mut cells = line.trim().strip_prefix('|').unwrap_or_default().split('|').map(str::trim);
-        if let (Some(code), Some(reason)) = (cells.next(), cells.next())
-            && let Ok(code) = code.parse::<u16>()
-        {
-            found.insert((code, reason.to_string()));
+        if let (Some(codes), Some(reason)) = (cells.next(), cells.next()) {
+            let codes = codes.split(" or ").filter_map(|code| code.parse::<u16>().ok());
+            found.extend(codes.map(|code| (code, reason.to_string())));
         }
     }
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -101,6 +79,13 @@ pub fn listed(text: &str) -> HashSet<(u16, String)> {
     while let Some(at) = rest.find('`') {
         rest = &rest[at + 1..];
         let Some(close) = rest.find('`') else { break };
+        if let Some((code, reason)) = rest[..close].split_once(' ')
+            && let Ok(code) = code.parse::<u16>()
+        {
+            found.insert((code, reason.to_string()));
+            rest = &rest[close + 1..];
+            continue;
+        }
         let Ok(code) = rest[..close].parse::<u16>() else { continue };
         rest = &rest[close + 1..];
         let end = rest.find([';', '.', '`']).unwrap_or(rest.len());
@@ -112,10 +97,10 @@ pub fn listed(text: &str) -> HashSet<(u16, String)> {
 }
 
 /// Each close of `list` is in the document, as `listed` reads it.
-pub fn closes(list: &[Close], text: &str) -> Result<(), String> {
+pub fn closes<'a>(list: impl IntoIterator<Item = &'a Close>, text: &str) -> Result<(), String> {
     let given = listed(text);
     let missing: Vec<String> = list
-        .iter()
+        .into_iter()
         .filter(|c| !given.contains(&(c.code, c.reason.to_string())))
         .map(|c| format!("{} {}", c.code, c.reason))
         .collect();
@@ -139,28 +124,22 @@ mod tests {
             let site = pod_relay_core::docs::site_on(&all, Some("a.test"), &[relay]).unwrap();
             let live = pod_relay_core::docs::Live::default();
             let full = pod_relay_core::docs::files(&site, &live).full;
-            assert_eq!(version(relay, &full), Ok(()), "{relay:?}");
-            if let Some(list) = closes_of(relay) {
+            assert_eq!(versions_in(&full), [version_of(relay)], "{relay:?}");
+            if relay != Relay::Iroh {
+                let list = if relay == Relay::Ssh { ssh::FORWARD_CLOSES } else { ts::CLOSES };
                 assert_eq!(closes(list, &full), Ok(()), "{relay:?}");
                 let cut = full.replace("| 1003 |", "| 1002 |");
                 assert!(closes(list, &cut).is_err(), "{relay:?}");
             }
-            assert!(version(relay, &full.replace(version_of(relay), "0")).is_err());
         }
     }
 
     #[test]
     fn a_version_is_a_whole_word_in_a_heading_or_in_bold() {
         // The ssh Worker names its version in headings, the ts Worker in bold.
-        let heading = "## Forward close codes (version 2026-12-20-r1)\n";
-        assert_eq!(version(Relay::Ssh, heading), Ok(()));
-        assert_eq!(version(Relay::Ts, &format!("Version **{}**; region", ts::VERSION)), Ok(()));
-        assert!(version(Relay::Ssh, "version 2026-12-20-r10").is_err());
-        assert!(version(Relay::Ssh, "version x2026-12-20-r1").is_err());
-        let old = "serving the contract of version 2026-10-03-r2.\n## Reverse (version 2026-10-03-r2)";
-        let words = version(Relay::Ssh, old).unwrap_err();
-        assert!(words.contains("names the contract version 2026-10-03-r2, not 2026-12-20-r1"), "{words}");
-        assert!(version(Relay::Iroh, "no version").unwrap_err().contains("names no contract version"));
+        assert_eq!(versions_in("## Forward close codes (version 2026-12-20-r1)\n"), ["2026-12-20-r1"]);
+        assert_eq!(versions_in("Version **2026-12-08-r8**; region"), ["2026-12-08-r8"]);
+        assert!(versions_in("version x2026-12-20-r1").is_empty() && versions_in("measured 2026-12-08").is_empty());
         assert_eq!(versions_in("a 2026-12-08-r6 b 2026-12-08-r6 2026-1-08-r6"), vec!["2026-12-08-r6"]);
     }
 
@@ -172,6 +151,12 @@ mod tests {
         assert_eq!(closes(ts::CLOSES, list), Ok(()));
         let words = closes(ts::CLOSES, &list.replace("duplicate login / ", "")).unwrap_err();
         assert!(words.starts_with("1 close code(s)") && words.ends_with("1008 duplicate login"), "{words}");
+        // The rows of the ssh Worker's document: two codes in one row, and a
+        // close in the text of the ts Worker's limits.
+        let two =
+            listed("| 1000 or 1011 | node-supplied | operator | a refusal |\n(`1011 relay backpressure`) x `1013`");
+        assert!(two.contains(&(1000, "node-supplied".into())) && two.contains(&(1011, "node-supplied".into())));
+        assert!(two.contains(&(1011, "relay backpressure".into())));
         let table = "| Code | Reason | Meaning |\n| --- | --- | --- |\n| 1009 | frame too large | big |\n";
         assert!(listed(table).contains(&(1009, "frame too large".to_string())));
         assert!(!listed("text `ab` 1009 frame too large").contains(&(1009, "frame too large".to_string())));

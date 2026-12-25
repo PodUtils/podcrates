@@ -128,12 +128,21 @@ fn each_fact_of_the_contract_is_in_the_full_document() {
     for fact in ["/v1/renew/<name>", ssh::reverse::REPLACE, ssh::reverse::NODE_AGE_HEADER] {
         assert!(ssh_doc.contains(fact), "{fact}");
     }
+    // The Worker counts an upload and offers no end frame; a middleware does both.
+    let name = file_name(Relay::Ssh, Kind::Middleware, false);
+    let middleware = files.iter().find(|(n, _)| *n == name).map(|(_, t)| t.clone()).expect("a file");
+    for doc in [&ssh_doc, &middleware] {
+        assert!(doc.contains("`forward.taken` with the value `frame`") && doc.contains(r#""taken":"frame""#));
+    }
+    assert!(ssh_doc.contains("`/relays.json` has no `forward.end`") && !ssh_doc.contains(r#"{"type":"end"}"#));
+    assert!(middleware.contains("`forward.end` with the value `frame`") && middleware.contains(r#"{"type":"end"}"#));
+    assert!(ssh_doc.contains("`reverse_queue_bytes` 8388608"), "the queue that the Worker publishes");
     for (key, value) in ssh::LIMITS.named() {
         assert!(ssh_doc.contains(&format!("`{key}` {value}")), "{key}");
     }
     assert!(ssh_doc.contains(ssh::VERSION) && ssh_doc.contains(ssh::PROTOCOL));
     let ts_doc = full(Relay::Ts);
-    for c in ts::CLOSES {
+    for c in ts::CLOSES.iter().chain(ts::WORKER_CLOSES) {
         assert!(ts_doc.contains(&format!("| {} | {} |", c.code, c.reason)), "{} {}", c.code, c.reason);
     }
     for n in [ts::limits::FRAME_MAX_BYTES, ts::limits::PACKET_MAX_BYTES, ts::admit::LIVE_KEYS_MAX] {

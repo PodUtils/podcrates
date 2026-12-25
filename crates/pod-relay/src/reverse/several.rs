@@ -259,8 +259,8 @@ impl Several {
     /// These relays for a caller that sends on `streams` sessions at once to
     /// the node, at a relay whose queue for the node is one for all of them:
     /// each session gets its part of the window, so that all of them together
-    /// stay under the queue. The default relay has such a queue of 1 MiB, and
-    /// closes the node past it; `podrelay` waits for room, and needs no such
+    /// stay under the queue. The default relay has such a queue, and closes the
+    /// slowest operator past it; `podrelay` waits for room, and needs no such
     /// part. The window is of what the operator sends: what the node sends
     /// has the node's. Under 128 KiB for each, a session waits up to 200 ms
     /// for each acknowledgement, so take few streams there.

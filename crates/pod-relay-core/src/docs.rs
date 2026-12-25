@@ -101,7 +101,12 @@ impl Live<'_> {
             stun_port: (middleware && relay == Relay::Ts).then_some(crate::contract::ts::STUN_PORT),
             qad_port: (middleware && relay == Relay::Iroh).then_some(crate::contract::iroh::QAD_PORT),
             server: None,
-            limits: LIMITS,
+            limits: match (kind, relay) {
+                (Kind::Worker, Relay::Ssh) => {
+                    Limits { reverse_queue_bytes: crate::contract::ssh::reverse::WORKER_QUEUE_BYTES, ..LIMITS }
+                }
+                _ => LIMITS,
+            },
         }
     }
 }

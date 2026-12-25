@@ -6,7 +6,7 @@ use super::text::{self, row};
 use super::{Kind, Live, Site};
 use crate::contract::Close;
 use crate::contract::ssh::{FORWARD_CLOSES, NO_BYTE_CAP, PROTOCOL, REVERSE_BYTES, REVERSE_CLOSES, REVERSE_QUEUE};
-use crate::contract::ssh::{TOKEN, TOKEN_HEADER, UNPUBLISHED_SESSION_BYTES, VERSION, flow, path, reverse};
+use crate::contract::ssh::{TOKEN, TOKEN_HEADER, UNPUBLISHED_SESSION_BYTES, VERSION, flow, options, path, reverse};
 use crate::ssh::asked;
 
 /// The URL of the forward road of a host.
@@ -74,7 +74,7 @@ pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
     text::this_host(&mut out, site, live);
     out.push('\n');
     addresses(&mut out, site, live);
-    forward(&mut out, h, site.kind == Kind::Middleware);
+    forward(&mut out, h, site.kind);
     out.push_str("## Getting a token\n\n");
     text::token(&mut out, site, live, &TOKEN);
     out.push_str(
@@ -98,14 +98,14 @@ pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
          The middlewares are the default route; the Cloudflare deployment is the fallback.\n\n",
     );
     text::middlewares(&mut out, site, live, connect);
-    text::probe_rule(&mut out, crate::middleware::Relay::Ssh.road());
+    text::probe_rule(&mut out, crate::middleware::Relay::Ssh);
     let planned_stop = site.kind == Kind::Middleware;
     closes(&mut out, "Forward close codes", FORWARD_CLOSES, false, planned_stop);
     out.push_str(
         "Before `101`, a refusal is plain HTTP: `400` bad target, `403` token or policy, `426` no upgrade,\n\
          `429` brake, `502` target not reachable, `503` paused or not configured.\n\n",
     );
-    flow_part(&mut out);
+    flow_part(&mut out, site.kind);
     if live.reverse {
         closes(&mut out, "Reverse close codes", REVERSE_CLOSES, true, planned_stop);
         let _ = writeln!(
@@ -117,7 +117,7 @@ pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
         );
     }
     protocol(&mut out, live);
-    limits(&mut out, site, live);
+    limits(&mut out, live);
     out
 }
 
@@ -145,9 +145,13 @@ fn addresses(out: &mut String, site: &Site<'_>, live: &Live<'_>) {
     out.push('\n');
 }
 
-/// `options`: this host takes `?end=frame` and `?taken=frame`, which the
-/// Worker does not.
-fn forward(out: &mut String, h: &str, options: bool) {
+/// The road, with the options that a host of `kind` offers
+/// (`contract::ssh::options`).
+fn forward(out: &mut String, h: &str, kind: Kind) {
+    let offers = |option: options::Offer| match kind {
+        Kind::Worker => option.worker,
+        Kind::Middleware => option.middleware,
+    };
     out.push_str("## Forward transport (generic TCP)\n\n");
     let _ = writeln!(
         out,
@@ -158,7 +162,7 @@ fn forward(out: &mut String, h: &str, options: bool) {
          refuses the port {} on each road.\n",
         flow::DENIED_PORT
     );
-    if options {
+    if offers(options::END) {
         let _ = writeln!(
             out,
             "The end of one side: after the Close of a client the bytes of the target still come. A web page\n\
@@ -172,12 +176,20 @@ fn forward(out: &mut String, h: &str, options: bool) {
             asked::end_frame::END,
             asked::end_frame::AFTER_END,
         );
+    } else {
+        out.push_str(
+            "The end of one side: after the Close of a client the bytes of the target still come. This host does\n\
+             not offer `?end=frame`: `/relays.json` has no `forward.end`. A close of its write side to the target\n\
+             closes the read side too. A web page that needs the answer after its end uses a middleware.\n\n",
+        );
+    }
+    if offers(options::TAKEN) {
         let hello = asked::asked("/connect/h/22?taken=frame").and_then(|a| a.hello(asked::taken::WINDOW));
         let _ = writeln!(
             out,
             "The window of an upload: a WebSocket cannot tell a client to wait. A client that asks for\n\
-             `?taken=frame`, alone or with `?end=frame`, gets the window N in bytes in the header `{}`\n\
-             of the `101`, and in one hello for all options, such as\n\
+             `?taken=frame` gets the window N in bytes in the header `{}` of the `101`, and in one hello for\n\
+             all options, such as\n\
              `{}`. The text frame `{}` counts all\n\
              payload bytes from the start that the connection of this host to the target took. It says nothing\n\
              of the program of the target. Keep the bytes sent and not counted at N or less, and read the\n\
@@ -232,7 +244,8 @@ fn reverse_road(out: &mut String, h: &str) {
          of `/relays.json` is the cap of a session, in the two directions together. Where a relay does not\n\
          give it, a session can end at {} MiB (`1009 session byte cap`). `limits.{REVERSE_QUEUE}` is the\n\
          bytes that can wait for one slow receiver, {} MiB where a relay does not give it. Over it, the\n\
-         relay closes `1011 relay backpressure`. The node is one receiver: its sessions share its queue.\n",
+         relay closes the slow operator `1011 relay backpressure`, and not the node. The node is one\n\
+         receiver: its sessions share its queue.\n",
         reverse::OPEN_TIMEOUT_S,
         reverse::SESSION_ID_LEN,
         reverse::NODE_PAYLOAD_MAX,
@@ -270,18 +283,29 @@ fn closes(out: &mut String, title: &str, list: &[Close], side: bool, planned_sto
     }
 }
 
-fn flow_part(out: &mut String) {
+fn flow_part(out: &mut String, kind: Kind) {
+    if kind == Kind::Middleware {
+        let _ = writeln!(
+            out,
+            "Flow control: this host holds no queue for a session. A slow client stops the read of the target,\n\
+             and a slow target stops the read of the client. After the Close of a client, the relay reads the\n\
+             target until it is silent for {} s.\n",
+            flow::HALF_CLOSE_IDLE_MS / 1000,
+        );
+        return;
+    }
     let _ = writeln!(
         out,
         "Flow control: over {} MiB in the queue to the client, the relay stops the read of the target, and\n\
-         reads it again under {} KiB. A write to the target has at most {} KiB. Over {} MiB in a queue, the\n\
-         relay closes `1013`. A client that reads nothing for {} s over the pause closes `1013 client\n\
+         reads it again under {} MiB. A write to the target has at most {} KiB. Over {} MiB in the queue to\n\
+         the client, or {} MiB in the queue to the target, the relay closes `1013`. A client that reads nothing for {} s over the pause closes `1013 client\n\
          receive stalled`. After the Close of a client, the relay reads the target until it is silent for\n\
          {} s.\n",
         flow::PAUSE_BYTES >> 20,
-        flow::RESUME_BYTES >> 10,
+        flow::RESUME_BYTES >> 20,
         flow::TARGET_WRITE_MAX >> 10,
         flow::BACKLOG_MAX_BYTES >> 20,
+        flow::TARGET_BACKLOG_MAX_BYTES >> 20,
         flow::STALL_MS / 1000,
         flow::HALF_CLOSE_IDLE_MS / 1000,
     );
@@ -316,12 +340,10 @@ fn ends(minutes: u64, cap: u64) -> String {
     )
 }
 
-/// The limits in force. The Worker does not publish the limits of the reverse
-/// road, so its document does not name a value of them.
-fn limits(out: &mut String, site: &Site<'_>, live: &Live<'_>) {
+/// The limits in force, as each host publishes them.
+fn limits(out: &mut String, live: &Live<'_>) {
     let l = live.limits.published();
-    let of_reverse = (site.kind == Kind::Middleware).then(|| l.reverse()).into_iter().flatten();
-    let named: Vec<String> = l.named().into_iter().chain(of_reverse).map(|(k, v)| format!("`{k}` {v}")).collect();
+    let named: Vec<String> = l.named().into_iter().chain(l.reverse()).map(|(k, v)| format!("`{k}` {v}")).collect();
     out.push_str("## Limits\n\n");
     let _ = writeln!(
         out,

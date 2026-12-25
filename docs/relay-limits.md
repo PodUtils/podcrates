@@ -22,9 +22,14 @@ relay, and this page is not: read it before a long run.
 | Time of a forward session with no payload | `idle_timeout_ms` | |
 
 A relay that does not give a member has a cap that the client does not
-know. The default relay gives no `max_reverse_session_bytes`. The value of
-`max_session_bytes` says nothing of the reverse road. A relay that does not
-give `reverse_queue_bytes` holds 1 MiB.
+know. The value of `max_session_bytes` says nothing of the reverse road. A
+relay that does not give `reverse_queue_bytes` holds 1 MiB. The default relay
+gives each member: it has no cap of bytes, and a queue of 8 MiB.
+
+`forward` of `/relays.json` gives the options of the forward road. The default
+relay has `forward.taken`: a client with `?taken=frame` reads how much of its
+upload the target took. It has no `forward.end`, so it takes no `?end=frame`. A
+`podrelay` has both.
 
 The owner of a `podrelay` changes its limits with `--max-session-mib` (both
 roads), `--reverse-queue-mib`, `--session-hours`, `--idle`, `--connect`, `--keepalive`,
@@ -73,7 +78,7 @@ A session is one operator's leg, or one `/connect/` WebSocket.
 | `reverse-frame` | payload of one frame of an operator | 64 KiB | `1009 frame byte cap` | send smaller frames |
 | `reverse-queue` | bytes that wait for a slow operator | 8 MiB | `1011 relay backpressure` | read faster, or use the layer with `Settings::on_the_pair` |
 | `reverse-queue-least` | the same while the operators of the relay hold much (`relay-queues`), and at a relay that does not publish it | 1 MiB | `1011 relay backpressure` | nothing: the layer resumes, and keeps 768 KiB in flight for a minute |
-| `reverse-queue-node` | bytes of all operators together that wait for a node | 1 MiB | `podrelay` stops to read the operators, a turn each; the default relay closes the node: `1011 relay backpressure` | at the default relay, `Several::sharing` for uploads at once to one node |
+| `reverse-queue-node` | bytes of all operators together that wait for a node | 1 MiB | `podrelay` stops to read the operators, a turn each; the default relay closes the slowest operator: `1011 relay backpressure`, and the node stays | at the default relay, `Several::sharing` for uploads at once to one node |
 | `reverse-open` | answer of the node to a new session | 15 s | `1013 node open timeout` | try again |
 | `reverse-messages` | messages of a name in a minute | off | `1013 reverse message rate cap` | wait, then connect again |
 
@@ -200,7 +205,7 @@ queue in each case. A program that can open a second session for its keys does
 so.
 
 All uploads at once to one node share the queue of the node. At a relay that
-closes the node past it, the windows of all of them together have to stay under
+closes an operator past it, the windows of all of them together have to stay under
 that queue. `Several::sharing(N)` gives each of N sessions of one program its
 part. Two operators that do not know of each other need a change of the layer
 (T-4526) or of the relay.

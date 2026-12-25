@@ -51,6 +51,9 @@ const _: () = assert!(ssh::reverse::CLOSE_REASON_MAX_BYTES <= 123);
 // The relay pauses the read of the target before a queue reaches its cap.
 const _: () = assert!(ssh::flow::RESUME_BYTES < ssh::flow::PAUSE_BYTES);
 const _: () = assert!(ssh::flow::PAUSE_BYTES < ssh::flow::BACKLOG_MAX_BYTES);
+// The window of an upload leaves room in the queue to the target.
+const _: () = assert!(pod_relay_core::ssh::asked::taken::WINDOW < ssh::flow::TARGET_BACKLOG_MAX_BYTES);
+const _: () = assert!(ssh::reverse::BACKPRESSURE_BYTES <= ssh::reverse::WORKER_QUEUE_BYTES);
 
 #[test]
 fn the_contract_caps_of_the_reverse_road_keep_their_relations() {
@@ -61,6 +64,14 @@ fn the_contract_caps_of_the_reverse_road_keep_their_relations() {
     assert_eq!(iroh::TOKEN.scope, token::Scope::Iroh);
     assert_eq!(ssh::TOKEN.scope, token::Scope::Forward);
     assert!(ssh::TOKEN.forms.iter().any(|f| f.contains(ssh::TOKEN_HEADER)));
+}
+
+/// The Worker counts an upload and takes no end frame; a middleware does both.
+#[test]
+fn the_facts_say_which_host_offers_each_option_of_the_forward_road() {
+    let forward = &doc()["relays"]["ssh"]["contract"]["forward"];
+    let of = |member: &str| (forward[member]["worker"].as_bool(), forward[member]["middleware"].as_bool());
+    assert_eq!((of("taken"), of("end")), ((Some(true), Some(true)), (Some(false), Some(true))), "{forward}; {WRITE}");
 }
 
 /// Each close has a code that a peer may send, a reason that fits a Close

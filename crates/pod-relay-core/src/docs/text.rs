@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 
 use super::{Kind, Live, Site};
 use crate::contract::TokenUse;
-use crate::middleware::{Middleware, Probed, Settings};
+use crate::middleware::{Middleware, Probed, Relay, Settings};
 use crate::token;
 
 /// One host in the order of a relay.
@@ -23,8 +23,8 @@ pub(super) struct Entry<'a> {
 }
 
 /// The hosts of the relay in order. With a plan: the `preferred`
-/// middlewares, the hosts of the deployment, the `slow` middlewares (the
-/// order of `/relays.json`). With no plan: a middleware that is not in the
+/// middlewares, the hosts of the deployment, the `slow` middlewares; at
+/// the DERP relay its own hosts last (the order of `/relays.json`). With no plan: a middleware that is not in the
 /// list (this host) first, then each middleware that serves the road, in
 /// the order of the list, then the hosts of the deployment.
 pub(super) fn order<'a>(site: &'a Site<'_>, live: &'a Live<'_>) -> Vec<Entry<'a>> {
@@ -44,7 +44,7 @@ pub(super) fn order<'a>(site: &'a Site<'_>, live: &'a Live<'_>) -> Vec<Entry<'a>
         probe_ms: p.probe_ms,
     };
     match live.plan {
-        Some(plan) => plan.preferred.iter().map(probed).chain(own).chain(plan.slow.iter().map(probed)).collect(),
+        Some(plan) => crate::middleware::in_order(plan, own, probed),
         None => {
             // A middleware that the list does not name still serves its
             // own road: a client that asked it tries it first.
@@ -133,19 +133,31 @@ fn state(p: &Probed<'_>) -> String {
     }
 }
 
-/// The rule of the probe and of the order, from [`Settings::default`].
-pub(super) fn probe_rule(out: &mut String, road: &str) {
-    let s = Settings::default();
+/// The rule of the probe and of the order, from [`Settings::default`]. The
+/// Worker of the iroh relay sends one GET for a probe, and the others two.
+pub(super) fn probe_rule(out: &mut String, relay: Relay) {
+    let (s, road) = (Settings::default(), relay.road());
+    let probe = match relay {
+        Relay::Iroh => "one time from the colo that\nanswers, with",
+        Relay::Ssh | Relay::Ts => "two times, back to back, from the colo that\nanswers, each with",
+    };
+    let sample = match relay {
+        Relay::Iroh => "Its time is the sample, and a failure\nis a failed probe.",
+        Relay::Ssh | Relay::Ts => "The faster time is the sample, and a failure of either GET\nis a failed probe.",
+    };
+    let order = match relay.own_last() {
+        true => "then the slow middlewares, then the hosts of the deployment.",
+        false => "then the hosts of the deployment, then the slow middlewares.",
+    };
     let _ = write!(
         out,
-        "A Worker gets `https://HOST/health` of each middleware two times, back to back, from the colo that\n\
-         answers, each with a timeout of {} ms. The faster time is the sample, and a failure of either GET\n\
-         is a failed probe. The Worker probes the middleware again after {} s. A healthy middleware gives\n\
+        "A Worker gets `https://HOST/health` of each middleware {probe} a timeout of {} ms. {sample} The\n\
+         Worker probes the middleware again after {} s. A healthy middleware gives\n\
          a 200 JSON object, `ok` is not false, `paused` is not true, and the road `{road}` is not false.\n\
          The state follows the minimum of the last {} healthy probe times in {} min. A middleware becomes\n\
          **preferred** under {} ms, and becomes **slow** again only over {} ms. A failed probe makes it\n\
          **down** at once and clears its samples. The order: the preferred middlewares (fastest first),\n\
-         then the hosts of the deployment, then the slow middlewares. A down middleware, and one with no\n\
+         {order} A down middleware, and one with no\n\
          probe from this colo yet, is not in the order.\n\n",
         s.timeout_ms,
         s.retry_ms / 1000,

@@ -8,7 +8,8 @@
 //! road ([`Table::due`]), gives each answer to [`probe`], and keeps the
 //! result in a [`Table`]. [`plan`] gives the order: the `preferred`
 //! middlewares (fastest first), then the deployment's own hosts, then the
-//! `slow` middlewares. A middleware that is `down` or `unknown` is left out
+//! `slow` middlewares; at the DERP relay the own hosts are the last ones
+//! ([`Relay::own_last`]). A middleware that is `down` or `unknown` is left out
 //! of the order and named in the list of [`shape::middlewares`].
 //!
 //! The module does no I/O and reads no clock: the caller does each GET and
@@ -28,7 +29,7 @@ pub use order::{Plan, Probed, in_order, plan};
 pub use table::{Record, State, Table};
 
 /// The settings of the probe and of the state. [`Settings::default`] gives
-/// the values of the contract of the ssh relay (version 2026-12-20-r1).
+/// the values of the contract of the ssh relay (version 2026-12-25-r2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -76,6 +77,13 @@ impl Relay {
             Relay::Ts => "derp",
             Relay::Iroh => "iroh",
         }
+    }
+
+    /// Whether the own hosts of the deployment go after each middleware that
+    /// answers, a `slow` one too: the Worker of the DERP relay is its last
+    /// fallback, as a stock client cannot use it.
+    pub fn own_last(self) -> bool {
+        self == Relay::Ts
     }
 }
 

@@ -1,6 +1,6 @@
 //! The order of the hosts of a relay: the `preferred` middlewares, fastest
 //! first; the deployment's own hosts; the `slow` middlewares, fastest
-//! first. A `down` or `unknown` middleware is out of the order.
+//! first. At the DERP relay the own hosts are last ([`Relay::own_last`]). A `down` or `unknown` middleware is out of the order.
 
 use super::{Middleware, Relay, Table, table::State};
 
@@ -30,8 +30,12 @@ pub struct Plan<'a> {
     pub all: Vec<Probed<'a>>,
     /// The `preferred` ones, fastest first: before the own hosts.
     pub preferred: Vec<Probed<'a>>,
-    /// The `slow` ones, fastest first: after the own hosts.
+    /// The `slow` ones, fastest first: after the own hosts, or before them
+    /// where `own_last` is set.
     pub slow: Vec<Probed<'a>>,
+    /// The own hosts go after the `slow` middlewares too
+    /// ([`Relay::own_last`]).
+    pub own_last: bool,
 }
 
 impl Plan<'_> {
@@ -76,19 +80,25 @@ pub fn plan<'a>(list: &'a [Middleware], table: &'a Table, relay: Relay, now_ms: 
         out.sort_by_key(|p| p.probe_ms.unwrap_or(u64::MAX));
         out
     };
-    Plan { preferred: by_time(State::Preferred), slow: by_time(State::Slow), all }
+    Plan { preferred: by_time(State::Preferred), slow: by_time(State::Slow), all, own_last: relay.own_last() }
 }
 
 /// The order of `plan` over the values of a caller: each `preferred`
-/// middleware, then `own` in its order, then each `slow` middleware. Each
-/// shape and each client takes its order from here.
+/// middleware, then `own` in its order, then each `slow` middleware; `own`
+/// last where the plan says so ([`Plan::own_last`]). Each shape and each
+/// client takes its order from here.
 pub fn in_order<'a, T>(
     plan: &Plan<'a>,
     own: impl IntoIterator<Item = T>,
     mut middleware: impl FnMut(&Probed<'a>) -> T,
 ) -> Vec<T> {
     let mut out: Vec<T> = plan.preferred.iter().map(&mut middleware).collect();
-    out.extend(own);
-    out.extend(plan.slow.iter().map(middleware));
+    if plan.own_last {
+        out.extend(plan.slow.iter().map(middleware));
+        out.extend(own);
+    } else {
+        out.extend(own);
+        out.extend(plan.slow.iter().map(middleware));
+    }
     out
 }

@@ -174,7 +174,8 @@ let listed = shape::middlewares(&plan);
   makes it `down` at once and clears its samples. A middleware with no
   probe is `unknown`.
 * `plan`: the `preferred` middlewares (fastest first), the own hosts, the
-  `slow` middlewares (fastest first). A `down` or `unknown` middleware is
+  `slow` middlewares (fastest first). At the ts relay the own hosts go last
+  (`Relay::own_last`). A `down` or `unknown` middleware is
   out of the order (`Plan::left_out`). `Plan::without_middlewares` gives
   the knob `?middlewares=0`; `shape::pin` gives `?relay=NAME`.
 * The shapes: `shape::middlewares` (the `middlewares` list of
@@ -211,6 +212,12 @@ wait at the relay for one receiver of the reverse road. The contract has 1 MiB
 `ssh::UNPUBLISHED_SESSION_BYTES`, 64 MiB, is what a client counts on at a
 relay that does not publish its cap. `Limits::published` gives the limits as
 a document writes them.
+
+`ssh::options` has the options of a client on the forward road and the hosts
+that offer them, as the member `forward` of the contract in
+`relay-facts.json`: the Worker offers `?taken=frame` (`forward.taken` of its
+`/relays.json`) and not `?end=frame` (no `forward.end`); `podrelay` offers both.
+`ssh::flow` has the queues of the Worker; a middleware holds none.
 
 `ssh::path::RENEW` is the renewal of a pair, by the node token or the stop
 token. `ssh::reverse` has the replacement of a node: `REPLACE` (the query

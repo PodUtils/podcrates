@@ -111,7 +111,7 @@ pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
     );
     out.push_str("## Middlewares (the default route)\n\n");
     text::middlewares(&mut out, site, live, relay_url);
-    text::probe_rule(&mut out, Relay::Iroh.road());
+    text::probe_rule(&mut out, Relay::Iroh);
     out.push_str("## Relays in order (`/relays.json`)\n\n");
     text::order_table(&mut out, &entries, relay_url);
     protocol(&mut out, site);

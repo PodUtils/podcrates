@@ -83,6 +83,8 @@ async fn each_conform_row_of_the_three_relays_passes_on_the_daemon() {
     for (host, case) in [
         ("derp.test", "health"),
         ("derp.test", "close codes"),
+        ("derp.test", "routes"),
+        ("derp.test", "limits"),
         ("derp.test", "mint"),
         ("derp.test", "wrong token refused"),
         ("derp.test", "wrong scope refused"),
@@ -90,6 +92,7 @@ async fn each_conform_row_of_the_three_relays_passes_on_the_daemon() {
         ("derp.test", "node token renews a pair"),
         ("iroh.test", "contract version"),
         ("iroh.test", "relays.json"),
+        ("iroh.test", "routes"),
         ("iroh.test", "wrong scope refused"),
         ("iroh.test:", "token opens a session"),
         ("iroh.test", "iroh exchange"),

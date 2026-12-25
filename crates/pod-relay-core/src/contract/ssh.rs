@@ -8,7 +8,7 @@ use super::{Close, TokenUse, closes_json};
 use crate::token::Scope;
 
 /// The version of the contract that these constants give.
-pub const VERSION: &str = "2026-12-20-r1";
+pub const VERSION: &str = "2026-12-25-r2";
 
 /// The WebSocket protocol: binary frames carry the TCP bytes; no subprotocol.
 pub const PROTOCOL: &str = "rfc6455-binary-raw-tcp";
@@ -61,7 +61,7 @@ pub const NO_BYTE_CAP: u64 = 9_007_199_254_740_991;
 pub const UNPUBLISHED_SESSION_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The member of `limits` of `/relays.json` that gives the byte cap of a
-/// session of the reverse road. The default relay does not give it.
+/// session of the reverse road.
 pub const REVERSE_BYTES: &str = "max_reverse_session_bytes";
 
 /// The member of `limits` of `/relays.json` that gives the bytes that can
@@ -146,17 +146,48 @@ impl Limits {
     }
 }
 
-/// The flow control of the forward road.
+/// The options of a client on the forward road, by the query of
+/// `/connect/HOST/PORT`. A host offers one as a member of `forward` of its
+/// `/relays.json`, and ignores a query that it does not know.
+pub mod options {
+    /// The member of `/relays.json` that holds the offers.
+    pub const MEMBER: &str = "forward";
+    /// The value of a member that is offered.
+    pub const FRAME: &str = "frame";
+
+    /// One option.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct Offer {
+        /// The member of `forward` that offers it.
+        pub member: &'static str,
+        pub query: &'static str,
+        /// The Worker offers it.
+        pub worker: bool,
+        /// `podrelay` offers it.
+        pub middleware: bool,
+    }
+
+    /// The count of the bytes that the target took of an upload.
+    pub const TAKEN: Offer = Offer { member: "taken", query: "taken=frame", worker: true, middleware: true };
+    /// The end of the client's side in a frame. The Worker cannot offer it:
+    /// a close of its write side closes the read side of the target too.
+    pub const END: Offer = Offer { member: "end", query: "end=frame", worker: false, middleware: true };
+    pub const ALL: [Offer; 2] = [TAKEN, END];
+}
+
+/// The flow control of the forward road at the Worker. A middleware holds no
+/// queue for a session: each write waits for its reader.
 pub mod flow {
     /// The relay stops the read of the target over this queue to the client.
-    pub const PAUSE_BYTES: u64 = 1024 * 1024;
+    pub const PAUSE_BYTES: u64 = 4 * 1024 * 1024;
     /// The relay reads the target again under this queue.
-    pub const RESUME_BYTES: u64 = 256 * 1024;
+    pub const RESUME_BYTES: u64 = 1024 * 1024;
     /// The largest write to the target.
     pub const TARGET_WRITE_MAX: u64 = 32 * 1024;
-    /// A queue to the client over this closes `1013 client receive backlog`;
-    /// a queue to the target over this closes `1013 target write backlog`.
-    pub const BACKLOG_MAX_BYTES: u64 = 2 * 1024 * 1024;
+    /// A queue to the client over this closes `1013 client receive backlog`.
+    pub const BACKLOG_MAX_BYTES: u64 = 8 * 1024 * 1024;
+    /// A queue to the target over this closes `1013 target write backlog`.
+    pub const TARGET_BACKLOG_MAX_BYTES: u64 = 4 * 1024 * 1024;
     /// A client that reads nothing for this time over [`PAUSE_BYTES`] is
     /// closed `1013 client receive stalled`.
     pub const STALL_MS: u64 = 60_000;
@@ -189,11 +220,13 @@ pub mod reverse {
     pub const CLOSE_REASON_MAX_BYTES: usize = 123;
     /// A node answers `open` with `ready` in this time.
     pub const OPEN_TIMEOUT_S: u64 = 15;
-    /// The queue for a slow receiver over which the relay closes `1011
-    /// relay backpressure`, at a relay that does not publish its own
-    /// ([`super::REVERSE_QUEUE`]). A relay that publishes one holds as much
-    /// at least.
+    /// The queue for a slow receiver over which the relay closes the slow
+    /// operator `1011 relay backpressure`, at a relay that does not publish
+    /// its own ([`super::REVERSE_QUEUE`]). A relay that publishes one holds as
+    /// much at least.
     pub const BACKPRESSURE_BYTES: u64 = 1024 * 1024;
+    /// The queue that the Worker publishes.
+    pub const WORKER_QUEUE_BYTES: u64 = 8 * 1024 * 1024;
     /// The bytes that a client counts on for one session of the reverse
     /// road at a relay that does not publish its cap.
     pub const SESSION_BYTES_MAX: u64 = super::UNPUBLISHED_SESSION_BYTES;
@@ -268,6 +301,17 @@ pub const REVERSE_CLOSES: &[Close] = &[
     reverse::REPLACED,
 ];
 
+/// Each option of the forward road, by its member, with the hosts that offer
+/// it.
+fn offers() -> Value {
+    let mut out = serde_json::Map::new();
+    for offer in options::ALL {
+        let hosts = json!({"query": offer.query, "worker": offer.worker, "middleware": offer.middleware});
+        out.insert(offer.member.to_string(), hosts);
+    }
+    Value::Object(out)
+}
+
 /// The contract of the ssh relay as JSON.
 pub fn json() -> Value {
     json!({
@@ -292,11 +336,13 @@ pub fn json() -> Value {
         "token": TOKEN.json(),
         "limits": LIMITS.json(),
         "unpublished_session_bytes": UNPUBLISHED_SESSION_BYTES,
+        "forward": offers(),
         "flow": {
             "pause_bytes": flow::PAUSE_BYTES,
             "resume_bytes": flow::RESUME_BYTES,
             "target_write_max_bytes": flow::TARGET_WRITE_MAX,
             "backlog_max_bytes": flow::BACKLOG_MAX_BYTES,
+            "target_backlog_max_bytes": flow::TARGET_BACKLOG_MAX_BYTES,
             "stall_ms": flow::STALL_MS,
             "half_close_idle_ms": flow::HALF_CLOSE_IDLE_MS,
             "keepalive_ms": flow::KEEPALIVE_MS,
@@ -313,6 +359,7 @@ pub fn json() -> Value {
             "close_reason_max_bytes": reverse::CLOSE_REASON_MAX_BYTES,
             "open_timeout_s": reverse::OPEN_TIMEOUT_S,
             "backpressure_bytes": reverse::BACKPRESSURE_BYTES,
+            "worker_queue_bytes": reverse::WORKER_QUEUE_BYTES,
             "session_bytes_max": LIMITS.max_reverse_session_bytes,
             "pair_life_ms": reverse::PAIR_LIFE_MS,
             "replace_query": reverse::REPLACE,
