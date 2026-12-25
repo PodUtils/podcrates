@@ -146,6 +146,11 @@ pub struct Settings {
     /// smaller window, the caller's own window and another road follow
     /// nothing ([`Settings::follows_path`]).
     pub paced: bool,
+    /// The number that the caller gives the relay of a far end's links: two
+    /// links with the same one go over the same relay, and the second one of a
+    /// move goes on with the pace of the first ([`pace`]). 0: not known. A
+    /// client's links have it from [`resume::Next::SameRelay`].
+    pub road: u64,
     /// How long after a loss the session waits for a new link: a
     /// far end keeps a lost session this long, and names it in its
     /// `GREETING`; a client waits this long when the far end names none
@@ -214,6 +219,7 @@ impl Default for Settings {
             window: None,
             pair_window: replay::PAIR_WINDOW,
             paced: true,
+            road: 0,
             resume_deadline: resume::RESUME_DEADLINE,
             client_deadline: None,
             wall_clock: std::time::SystemTime::now,

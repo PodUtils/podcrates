@@ -213,6 +213,9 @@ pub struct Carry {
     /// Whether the application's write side is shut: the peer's `END` came,
     /// and the application took each byte before it.
     app_shut: bool,
+    /// The pace of a link that a move ended, for the next link over the same
+    /// relay.
+    pace: Option<paced::Left>,
 }
 
 impl Carry {
@@ -224,6 +227,7 @@ impl Carry {
             app_ended: false,
             hearing: Arc::default(),
             app_shut: false,
+            pace: None,
         }
     }
 
@@ -281,7 +285,8 @@ where
 {
     let (mut app_r, mut app_w) = tokio::io::split(app);
     let (mut link_r, mut link_w) = tokio::io::split(link);
-    let Carry { state, undelivered, again, app_ended: app_ended_before, hearing, app_shut } = carry;
+    let Carry { state, undelivered, again, app_ended: app_ended_before, hearing, app_shut, pace } = carry;
+    watch.goes_on(pace.take());
     let hearing: &Hearing = hearing;
     let again = std::mem::take(again);
     let ended_before = *app_ended_before;
@@ -399,6 +404,7 @@ where
     // session's: the new link carries them again.
     // The far end's own `RETIRE` is followed by its end of the link the same
     // way, once its last bytes are out.
+    *pace = watch.leaves(&end, retired, *lock(&heard));
     if retired || matches!(end, End::Retired) {
         tokio::spawn(linger(link_r, link_w, watch.ends_links));
     }

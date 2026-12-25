@@ -40,9 +40,11 @@ use super::record::{RefuseCode, kind};
 use super::secret::{Entropy, Secret};
 
 mod cap;
+mod next;
 mod note;
 
 pub use cap::{after_mark, move_under};
+pub use next::Next;
 pub use note::Note;
 
 /// How long after a loss the session waits for a new link, at both ends:
@@ -63,16 +65,6 @@ const REFUSE_WAIT: Duration = Duration::from_secs(5);
 /// is said: a first new link learns sooner whether the far end had the
 /// `CLOSE`, as a spare opens after a question waited as long at most.
 const LOSS_GRACE: Duration = beside::SPARE_AFTER;
-
-/// What the caller gives in place of a lost link, or for a move.
-pub enum Next<L> {
-    /// A new link to the far end, nothing read from it yet.
-    Link(L),
-    /// No link this time; the driver waits its backoff and asks again.
-    Retry(String),
-    /// The session must not resume, for this reason (a close that says so).
-    Stop(String),
-}
 
 /// Why a resume on a new link failed.
 #[derive(Debug)]
@@ -108,6 +100,8 @@ impl Failed {
 pub(super) struct Greeted<L> {
     link: L,
     first: Vec<u8>,
+    /// Whether it goes over the relay of the link that it replaces.
+    pub(super) same_relay: bool,
 }
 
 /// A new link past its handshake, its bytes to send again not yet chosen.
@@ -164,12 +158,17 @@ where
     let moves = lock(&carry.state).moves();
     let heartbeat = lock(&carry.state).heartbeat();
     let mut spare_wait = beside::SpareWait::default();
+    // The number of the relay of this link, for its pace: a new one for each
+    // link but that of a move over the same relay.
+    let mut road = 1;
     loop {
         // The steps of the watch beside the link and of the waits of the
         // link, said as they come.
         let (said, mut steps) = mpsc::unbounded_channel();
-        let watch =
-            Watch::moving_at(if moves { settings.move_bytes } else { 0 }).settled(&settings).noting(said.clone());
+        let watch = Watch::moving_at(if moves { settings.move_bytes } else { 0 })
+            .settled(&settings)
+            .over(road)
+            .noting(said.clone());
         let started = Instant::now();
         let state = carry.state.clone();
         // A session whose `CLOSE` is due is closing: it goes on the link that
@@ -229,6 +228,7 @@ where
         {
             // A spare that takes the session is a resume after a loss.
             let lost = Instant::now();
+            let same = greeted.same_relay && why == Beside::Move;
             if let Beside::Spare(quiet) = why {
                 let why = format!("the link said nothing for {} s, and a spare link answered", quiet.as_secs());
                 note(Note::Lost { why });
@@ -243,6 +243,7 @@ where
                     // The far end's `ACCEPT` answers each question.
                     hearing.heard();
                     spare_wait.after(why, &carry.state);
+                    road += u64::from(!same);
                     note(match why {
                         Beside::Move => Note::Moved { bytes, age: started.elapsed(), resent },
                         Beside::Spare(_) => Note::Resumed { resent, after: lost.elapsed() },
@@ -284,6 +285,7 @@ where
         }
         match resume_loop(&ended, &established, &mut carry, settings, &mut connect, &mut note, unsaid, entropy).await {
             Resumed::On(new, new_decoder) => {
+                road += 1;
                 hearing.heard();
                 link = new;
                 decoder = new_decoder;
@@ -349,7 +351,7 @@ where
             Err(_) => break (GiveUp::WindowEnded, format!("no new link within {} s", wait.as_secs())),
             Ok(Next::Stop(reason)) => break (GiveUp::Stopped, reason),
             Ok(Next::Retry(why)) => why,
-            Ok(Next::Link(new)) => {
+            Ok(Next::Link(new) | Next::SameRelay(new)) => {
                 let limit = client::HANDSHAKE_LIMIT.min(deadline.saturating_duration_since(Instant::now()));
                 let resumed = async {
                     let shaken = prove(greeted(new).await?, established, &carry.state, settings, entropy).await?;
@@ -432,7 +434,7 @@ where
         return Err(Failed::Final("the far end no longer offers the resumable layer".into()));
     }
     buf.truncate(n);
-    Ok(Greeted { link, first: buf })
+    Ok(Greeted { link, first: buf, same_relay: false })
 }
 
 /// The resume's handshake on a greeted link: the received offset is taken
@@ -448,7 +450,7 @@ async fn prove<L>(
 where
     L: AsyncRead + AsyncWrite + Unpin,
 {
-    let Greeted { mut link, first } = greeted;
+    let Greeted { mut link, first, .. } = greeted;
     let received = lock(state).received();
     let ask = Ask::Resume { id: established.id, secret: Secret::from_bytes(*established.secret.bytes()), received };
     let (handshake, open) = ClientHandshake::start(ask, &settings.names(), entropy)

@@ -49,6 +49,7 @@ impl Carry {
             app_ended,
             hearing: Arc::default(),
             app_shut,
+            pace: None,
         }
     }
 }

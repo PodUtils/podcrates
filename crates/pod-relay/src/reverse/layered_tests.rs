@@ -68,6 +68,22 @@ async fn a_relay_that_ended_a_slow_session_gets_the_small_window_for_a_minute() 
     assert_eq!(small.now().window, Some(256 << 10));
 }
 
+/// The links of one node socket have one number, and each other socket and
+/// each other relay has its own: a session that moves takes its pace along only
+/// over the same relay.
+#[test]
+fn each_node_socket_has_a_number_of_its_own() {
+    let first = node(Settings::default().on_the_pair());
+    let second = first.beside();
+    let of = |node: &Layered<Nothing>| node.now().road;
+    let (one, two) = (of(&first), of(&second));
+    assert!(one != 0 && two != 0 && one != two, "{one} and {two}");
+    assert_eq!(of(&first), one, "each link of the socket");
+    first.window(None);
+    let again = of(&first);
+    assert!(again != one && again != two, "a new socket: {again}, after {one} and {two}");
+}
+
 fn node_at(window: usize) -> Layered<Nothing> {
     node(Settings::default().on_the_pair()).within(window)
 }

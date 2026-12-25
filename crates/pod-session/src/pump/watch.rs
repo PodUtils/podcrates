@@ -75,6 +75,8 @@ pub struct Watch {
     /// The bytes in flight as the path of this link takes them, under
     /// `window` ([`Watch::paced`]).
     pub(super) pace: Option<Mutex<Paced>>,
+    /// The number of this link's relay ([`crate::Settings::road`]).
+    pub road: u64,
     /// The most bytes of the application in one `DATA` record, from the
     /// settings of its road ([`crate::Settings::chunk`]); 0 is
     /// [`super::CHUNK`].
@@ -115,9 +117,17 @@ impl Watch {
     }
 
     /// This watch, with what `settings` give each link of its road: the
-    /// window and whether it follows the path, the chunk and the heartbeat.
+    /// window and whether it follows the path, the number of the relay, the
+    /// chunk and the heartbeat.
     pub fn settled(self, settings: &crate::Settings) -> Watch {
-        self.within(settings.window).paced(settings.follows_path()).chunked(settings.chunk).beating(settings.beat())
+        let paced = self.within(settings.window).paced(settings.follows_path());
+        paced.over(settings.road).chunked(settings.chunk).beating(settings.beat())
+    }
+
+    /// This watch, for a link over the relay of the number `road`.
+    pub fn over(mut self, road: u64) -> Watch {
+        self.road = road;
+        self
     }
 
     /// The bytes of the application that one record carries at most: the
