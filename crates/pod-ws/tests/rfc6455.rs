@@ -410,7 +410,7 @@ fn the_status_code_survives_into_the_error() {
 }
 
 /// The relay's connect knobs are the one exception: `-4`/`-6` add
-/// `?family=`, and `?dial=lazy`, `?path=`, `?precheck=` and `?end=frame` are
+/// `?family=`, and `?dial=lazy`, `?path=`, `?precheck=`, `?end=frame` and `?taken=frame` are
 /// documented knobs. None can carry a secret; anything else is still refused.
 #[test]
 fn only_the_relays_connect_knobs_may_ride_in_the_path() {
@@ -429,6 +429,7 @@ fn only_the_relays_connect_knobs_may_ride_in_the_path() {
         "/connect/h/22?dial=lazy&precheck=0",
         "/connect/h/22?path=vpc",
         "/connect/h/22?end=frame&dial=lazy",
+        "/connect/h/22?end=frame&taken=frame",
     ] {
         assert!(config(ok).validate().is_ok(), "{ok} must be accepted");
     }
@@ -439,6 +440,7 @@ fn only_the_relays_connect_knobs_may_ride_in_the_path() {
         "/connect/h/22?precheck=12345678",
         "/connect/h/22?dial=eager",
         "/connect/h/22?end=now",
+        "/connect/h/22?taken=now",
     ] {
         let err = config(bad).validate().expect_err(bad);
         assert!(!err.contains("SECRET"), "the error leaked a value: {err}");

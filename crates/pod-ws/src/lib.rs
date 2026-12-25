@@ -4,7 +4,8 @@
 //!   [`handshake`]: the opening handshake of a client;
 //! * [`session`]: an open session ([`RelaySession`]), usable from two
 //!   tasks at once, with its [`Limits`]; [`close`]: what a Close carries,
-//!   its codes and a hint for each;
+//!   its codes and a hint for each; [`taken`]: the window of an upload
+//!   through a relay;
 //! * [`client`]: the client of the relay (TCP, TLS and the upgrade, with
 //!   the token in a header); [`h2_road`]: the same over HTTP/2's extended
 //!   CONNECT (RFC 8441), with a [`h2_road::Pool`] that the caller owns;
@@ -53,6 +54,7 @@ pub mod plain;
 pub mod serve;
 pub mod server;
 pub mod session;
+pub mod taken;
 pub mod url;
 pub mod wake;
 pub mod way;

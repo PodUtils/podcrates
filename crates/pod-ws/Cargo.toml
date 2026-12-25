@@ -48,6 +48,8 @@ base64 = { workspace = true }
 h2 = { workspace = true }
 http = { workspace = true }
 bytes = { workspace = true }
+# The hello and the counts of the relay (taken.rs).
+serde_json = { workspace = true }
 # The diagnostics: the time of each step, a Close of the far end.
 tracing = { workspace = true }
 # The values of the caller's headers (headers.rs), a credential of a gate

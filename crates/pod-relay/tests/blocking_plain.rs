@@ -184,7 +184,7 @@ fn a_forward_stream_reads_writes_and_ends_with_the_relay_close() {
     std::thread::scope(|s| {
         let relay_side = s.spawn(|| {
             let (head, mut peer) = stand_in.accept();
-            assert!(head.starts_with("GET /connect/example.org/22 HTTP/1.1\r\n"), "{head}");
+            assert!(head.starts_with("GET /connect/example.org/22?taken=frame HTTP/1.1\r\n"), "{head}");
             peer.send(frame::OPCODE_BINARY, b"SSH-2.0-");
             peer.send(frame::OPCODE_BINARY, b"");
             peer.send(frame::OPCODE_BINARY, b"stand-in\r\n");

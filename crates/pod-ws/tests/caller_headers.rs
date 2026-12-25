@@ -120,7 +120,9 @@ async fn stand_in() -> (u16, u16, Arc<Seen>) {
 
 async fn serve_h1<S: AsyncRead + AsyncWrite + Unpin>(mut io: S, seen: Arc<Seen>) {
     let Ok((head, _)) = pod_proxy::http::request::read_request(&mut io, Vec::new()).await else { return };
-    let asked = Asked { target: head.target.clone(), headers: head.headers.clone() };
+    // The path alone, as `serve_h2` keeps it.
+    let target = head.target.split('?').next().unwrap_or_default().to_string();
+    let asked = Asked { target, headers: head.headers.clone() };
     seen.asked.lock().unwrap().push(asked.clone());
     if let Some((status, words)) = refusal_of(&asked) {
         let body = words.into_bytes();

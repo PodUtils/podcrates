@@ -5815,6 +5815,7 @@ dependencies = [
  "proptest",
  "rustls",
  "rustls-pki-types",
+ "serde_json",
  "sha2 0.11.3",
  "socket2",
  "tokio",

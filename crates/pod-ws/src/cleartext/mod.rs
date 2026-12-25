@@ -12,7 +12,7 @@ mod probe;
 
 pub use probe::{Heard, PLAIN_TO_TLS, PROBE_PATH, probe};
 
-use crate::client::{ConnectError, WRITE_TIMEOUT, WsClientConfig, upgrade_carrying};
+use crate::client::{ConnectError, WRITE_TIMEOUT, WsClientConfig, upgrade_taking};
 use crate::session::RelaySession;
 
 /// The step of the upgrade in a bound's words.
@@ -43,13 +43,13 @@ pub async fn connect(config: &WsClientConfig, token: &str) -> Result<RelaySessio
     let extra = config.way.extra_in_cleartext(&at.host)?;
     let mut tcp = config.way.tcp(&at.host, at.port, config.timeout).await.map_err(ConnectError::Dial)?;
     let host_header = pod_proxy::authority(&at.host, at.port);
-    let upgraded = upgrade_carrying(tcp.io, &host_header, &at.path, token, &extra);
-    let (io, pending) = tokio::time::timeout(config.timeout, upgraded)
+    let upgraded = upgrade_taking(tcp.io, &host_header, &at.path, token, &extra);
+    let (io, pending, offer) = tokio::time::timeout(config.timeout, upgraded)
         .await
         .map_err(|_| ConnectError::Timeout { step: UPGRADE_STEP, after: config.timeout })??;
     tcp.io = io;
     let session = RelaySession::over_cleartext(tcp, pending, config.idle_timeout, WRITE_TIMEOUT);
-    Ok(session.with_limits(config.limits))
+    Ok(session.with_limits(config.limits).with_taken(offer))
 }
 
 #[cfg(test)]

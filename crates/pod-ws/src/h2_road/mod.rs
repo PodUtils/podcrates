@@ -49,6 +49,7 @@ use pod_tls::Trust;
 use crate::client::{ConnectError, RelayStream, WRITE_TIMEOUT, WsClientConfig};
 use crate::headers::Extra;
 use crate::session::RelaySession;
+use crate::taken;
 
 pub use dial::{Offered, probe};
 pub use fallback::{Fallback, Road};
@@ -289,14 +290,14 @@ pub async fn connect_link_with(
     Ok((crate::connect(config, token).await?, Road::Http1(why)))
 }
 
-/// The CONNECT of RFC 8441 for `config`'s path, with `token`, and the
-/// headers of the caller in `extra` after it.
-fn request(config: &WsClientConfig, token: &str, extra: &Extra) -> Result<http::Request<()>, ConnectError> {
+/// The CONNECT of RFC 8441 to `config`'s host for `path`, with `token`, and
+/// the headers of the caller in `extra` after it.
+fn request(config: &WsClientConfig, path: &str, token: &str, extra: &Extra) -> Result<http::Request<()>, ConnectError> {
     let authority = pod_proxy::authority(&config.endpoint.host, config.endpoint.port);
     let uri = http::Uri::builder()
         .scheme("https")
         .authority(authority.as_str())
-        .path_and_query(config.endpoint.path.as_str())
+        .path_and_query(path)
         .build()
         .map_err(|e| ConnectError::Config(format!("the relay's name or path is no URI of HTTP/2: {e}")))?;
     // Never indexed: a shared connection's table of HPACK never holds it.
@@ -332,7 +333,8 @@ async fn open_on(
     token: &str,
     extra: &Extra,
 ) -> Result<RelaySession, Carry> {
-    let request = request(config, token, extra).map_err(Carry::Answer)?;
+    let (path, offer) = taken::ask(&config.endpoint.path, token);
+    let request = request(config, &path, token, extra).map_err(Carry::Answer)?;
     let limit = config.timeout;
     let asked = async {
         let mut sender = conn.sender().ready().await.map_err(Carry::of)?;
@@ -376,9 +378,10 @@ async fn open_on(
         let refused = ConnectError::Refused { status: status.as_u16(), body, relay };
         return Err(Carry::Answer(extra.masked(refused)));
     }
+    let offer = offer.answered(response.headers().get(taken::HEADER).and_then(|v| v.to_str().ok()));
     let stream = Stream { inner: duplex::Stream::from_parts(send, response.into_body()), _place: Some(place) };
     let session = RelaySession::over_h2(stream, conn.peer(), config.idle_timeout, WRITE_TIMEOUT);
-    Ok(session.with_limits(config.limits))
+    Ok(session.with_limits(config.limits).with_taken(offer))
 }
 
 /// The start of a refusal's body, as the body of a refused upgrade is
@@ -416,12 +419,12 @@ async fn upgrade_on(
     extra: &Extra,
 ) -> Result<RelaySession, ConnectError> {
     let host_header = pod_proxy::authority(&config.endpoint.host, config.endpoint.port);
-    let upgraded = crate::client::upgrade_carrying(tls, &host_header, &config.endpoint.path, token, extra);
-    let (tls, pending) = tokio::time::timeout(config.timeout, upgraded)
+    let upgraded = crate::client::upgrade_taking(tls, &host_header, &config.endpoint.path, token, extra);
+    let (tls, pending, offer) = tokio::time::timeout(config.timeout, upgraded)
         .await
         .map_err(|_| ConnectError::Timeout { step: "the WebSocket upgrade", after: config.timeout })??;
     let session = RelaySession::over_tls(tls, peer, pending, config.idle_timeout, WRITE_TIMEOUT);
-    Ok(session.with_limits(config.limits))
+    Ok(session.with_limits(config.limits).with_taken(offer))
 }
 
 #[cfg(test)]
@@ -446,7 +449,7 @@ mod tests {
     /// HPACK never indexes, and no key of RFC 6455.
     #[test]
     fn the_connect_names_websocket_the_path_and_hides_the_token_from_hpack() {
-        let request = request(&config("/connect/github.com/22?family=6"), "tok.en", &Extra::default()).unwrap();
+        let request = request(&config("/"), "/connect/github.com/22?family=6", "tok.en", &Extra::default()).unwrap();
         assert_eq!(request.method(), http::Method::CONNECT);
         let protocol = request.extensions().get::<h2::ext::Protocol>().map(|p| p.as_str().to_string());
         assert_eq!(protocol.as_deref(), Some("websocket"));
@@ -461,6 +464,9 @@ mod tests {
     }
 
     fn request_err(token: &str) -> String {
-        request(&config("/connect/h/22"), token, &Extra::default()).err().map(|e| e.to_string()).unwrap_or_default()
+        request(&config("/"), "/connect/h/22", token, &Extra::default())
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default()
     }
 }

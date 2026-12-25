@@ -29,11 +29,14 @@ use crate::client::Event;
 use crate::error::{SessionError, WsError};
 use crate::frame::{self, Frame};
 pub use crate::limits::{Limits, MAX_MESSAGE};
+use crate::taken::{Ahead, Window};
 use crate::wire::{next_event_from_bytes, write_frame_as};
 
 /// The most bytes of one read of the socket, unless its caller sets them.
 const READ_CHUNK: usize = 16 * 1024;
 
+// The messages both ways, and the window of an upload.
+mod flow;
 // The constructors of the roads of the relay.
 mod roads;
 // The settings of one session.
@@ -96,6 +99,8 @@ pub struct RelaySession<S = crate::url::Stream> {
     road: Option<String>,
     /// The peer's Close is answered by the caller, not by the reader.
     hold_close: bool,
+    /// The window of an upload, where the upgrade asked for it.
+    window: Option<Box<Window>>,
 }
 
 /// The Pongs that [`RelaySession::take_pongs`] keeps for the one who reads.
@@ -114,6 +119,8 @@ struct Reader<S> {
     close_received: bool,
     /// A fragmented message being reassembled: its opcode and payload so far.
     partial: Option<(u8, Vec<u8>)>,
+    /// What a sender that waited for its window read for the reader.
+    ahead: Ahead,
     /// How long a read may wait for the next frame. The relay sends a
     /// keepalive every 25 s, so anything above that only fires on a dead link.
     idle: Option<Duration>,
@@ -141,6 +148,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 read_chunk: READ_CHUNK,
                 close_received: false,
                 partial: None,
+                ahead: Ahead::default(),
                 idle,
             }),
             writer: Mutex::new(write),
@@ -162,6 +170,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
             peer_name: "the relay",
             road: None,
             hold_close: false,
+            window: None,
         }
     }
 
@@ -242,38 +251,6 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         self.pong_seen.notified().await;
     }
 
-    /// Send one binary frame; several messages when the payload is over the
-    /// bound of [`RelaySession::with_max_message`].
-    pub async fn send_binary(&self, payload: &[u8]) -> Result<(), SessionError> {
-        self.no_data_after_close()?;
-        match self.max_message {
-            Some(max) if payload.len() > max => {
-                for part in payload.chunks(max) {
-                    self.write(frame::OPCODE_BINARY, part).await?;
-                }
-                Ok(())
-            }
-            _ => self.write(frame::OPCODE_BINARY, payload).await,
-        }
-    }
-
-    /// Send one text frame.
-    pub async fn send_text(&self, text: &str) -> Result<(), SessionError> {
-        self.no_data_after_close()?;
-        self.write(frame::OPCODE_TEXT, text.as_bytes()).await
-    }
-
-    /// RFC 6455 section 5.5.1: no data frame after this side's Close.
-    fn no_data_after_close(&self) -> Result<(), SessionError> {
-        if self.close_sent() {
-            return Err(SessionError::Io {
-                kind: std::io::ErrorKind::BrokenPipe,
-                text: "this side sent its Close; no data may follow".into(),
-            });
-        }
-        Ok(())
-    }
-
     /// Send a Pong. The reader already answers Pings; this exists for callers
     /// that manage control frames themselves.
     pub async fn send_pong(&self, payload: &[u8]) -> Result<(), SessionError> {
@@ -285,6 +262,10 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     pub async fn send_close(&self, code: u16, reason: &str) -> Result<(), SessionError> {
         if self.close_sent.swap(true, Ordering::SeqCst) {
             return Ok(());
+        }
+        // The Close waits for no window, and a sender that waits ends.
+        if let Some(window) = &self.window {
+            window.room.notify_waiters();
         }
         self.write(frame::OPCODE_CLOSE, &close_payload(Some(code), reason)).await
     }
@@ -355,12 +336,9 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         }
     }
 
-    /// The next data message (binary or text, reassembled) or the Close.
-    /// Pings are answered and Pongs skipped along the way.
-    pub async fn read_frame(&self) -> Result<Frame, SessionError> {
-        let mut guard = self.reader.lock().await;
-        // A plain `&mut` so the fields can be borrowed separately below.
-        let reader = &mut *guard;
+    /// The next data message off the socket, or the Close
+    /// ([`RelaySession::read_frame`]).
+    async fn message(&self, reader: &mut Reader<S>) -> Result<Frame, SessionError> {
         loop {
             let cap = self.receive_cap.load(Ordering::SeqCst);
             let event = match next_event_from_bytes(&mut reader.pending, self.role.peer(), cap) {
@@ -450,6 +428,11 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     async fn write(&self, opcode: u8, payload: &[u8]) -> Result<(), SessionError> {
         let mut writer = self.writer.lock().await;
         if !self.cut.load(Ordering::SeqCst) {
+            // Counted before the first byte goes, so that no count of the
+            // relay can be ahead of it.
+            if let Some(window) = self.window.as_ref().filter(|_| opcode == frame::OPCODE_BINARY) {
+                window.sends(payload.len());
+            }
             let written = write_frame_as(&mut *writer, self.role, self.zero_mask, opcode, payload);
             if let Ok(done) = tokio::time::timeout(self.write_timeout, written).await {
                 return done;

@@ -27,7 +27,7 @@ pub use get::request_error;
 mod refusal;
 pub use refusal::{ANSWER, ANSWER_HEADER, is_policy_refusal, markup, plain_words, relay_words};
 mod upgrade;
-pub use upgrade::{upgrade, upgrade_answering, upgrade_carrying, upgrade_with};
+pub use upgrade::{upgrade, upgrade_answering, upgrade_carrying, upgrade_taking, upgrade_with};
 
 #[cfg(test)]
 mod cut_tests;
@@ -119,14 +119,14 @@ pub fn check_path(path: &str, server_name: &str) -> Result<(), String> {
 
 /// Whether `query` holds only the relay's documented connect knobs
 /// (`family=4|6`, `dial=lazy`, `path=vpc|direct`, `precheck=<ms>`,
-/// `end=frame`), none of which can carry a secret.
+/// `end=frame`, `taken=frame`), none of which can carry a secret.
 pub fn relay_knobs_only(query: &str) -> bool {
     !query.is_empty()
         && query.split('&').all(|pair| match pair.split_once('=') {
             Some(("family", v)) => v == "4" || v == "6",
             Some(("dial", v)) => v == "lazy",
             Some(("path", v)) => v == "vpc" || v == "direct",
-            Some(("end", v)) => v == "frame",
+            Some(("end" | "taken", v)) => v == "frame",
             Some(("precheck", v)) => !v.is_empty() && v.len() <= 7 && v.bytes().all(|b| b.is_ascii_digit()),
             _ => false,
         })
@@ -244,7 +244,8 @@ impl From<ConnectError> for Failure {
 ///
 /// The token goes into the `X-Relay-Token` header and nowhere else; it is not
 /// stored, formatted or logged. The headers of the caller for the host
-/// ([`Way::extra`]) go after it.
+/// ([`Way::extra`]) go after it. On the forward road it asks for the window
+/// of an upload by itself ([`crate::taken`]).
 pub async fn connect(config: &WsClientConfig, token: &str) -> Result<RelaySession, ConnectError> {
     config.validate().map_err(ConnectError::Config)?;
     if token.contains(['\r', '\n']) {
@@ -256,11 +257,12 @@ pub async fn connect(config: &WsClientConfig, token: &str) -> Result<RelaySessio
     let extra = way.extra(&at.host)?;
     let (tls, peer) = way.open_tls(&at.host, at.port, &config.server_name, &config.trust, config.timeout, &[]).await?;
     let host_header = authority(&at.host, at.port);
-    let upgraded = upgrade_carrying(tls, &host_header, &at.path, token, &extra);
-    let (tls, pending) = tokio::time::timeout(config.timeout, upgraded)
+    let upgraded = upgrade_taking(tls, &host_header, &at.path, token, &extra);
+    let (tls, pending, offer) = tokio::time::timeout(config.timeout, upgraded)
         .await
         .map_err(|_| ConnectError::Timeout { step: "the WebSocket upgrade", after: config.timeout })??;
-    Ok(RelaySession::over_tls(tls, peer, pending, config.idle_timeout, WRITE_TIMEOUT).with_limits(config.limits))
+    let session = RelaySession::over_tls(tls, peer, pending, config.idle_timeout, WRITE_TIMEOUT);
+    Ok(session.with_limits(config.limits).with_taken(offer))
 }
 
 /// TCP through `way` and a verified TLS handshake.

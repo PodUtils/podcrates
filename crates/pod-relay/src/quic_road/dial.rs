@@ -233,12 +233,12 @@ where
 {
     let host_header = pod_proxy::host::authority(&config.endpoint.host, config.endpoint.port);
     let path = &config.endpoint.path;
-    let upgrading = pod_ws::client::upgrade_carrying(stream, &host_header, path, token, extra);
+    let upgrading = pod_ws::client::upgrade_taking(stream, &host_header, path, token, extra);
     let late = |_| ConnectError::Timeout { step: "the WebSocket upgrade over QUIC", after: config.timeout };
-    let (stream, pending) = tokio::time::timeout(config.timeout, upgrading).await.map_err(late)??;
+    let (stream, pending, offer) = tokio::time::timeout(config.timeout, upgrading).await.map_err(late)??;
     let carried = Stream::Carried(Box::new(stream));
     let session = RelaySession::new(carried, pending, config.idle_timeout, pod_ws::client::WRITE_TIMEOUT);
-    Ok(session.with_road(WORDS.to_string()))
+    Ok(session.with_road(WORDS.to_string()).with_taken(offer))
 }
 
 /// The addresses of `host:port` through the resolver of the way of `ctx`,

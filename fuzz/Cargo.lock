@@ -2411,6 +2411,7 @@ dependencies = [
  "pod-tls",
  "rustls",
  "rustls-pki-types",
+ "serde_json",
  "tokio",
  "tokio-rustls",
  "tracing",
