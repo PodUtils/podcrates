@@ -8789,7 +8789,7 @@ T-039 is done.
 
 ## Premise
 
-- Read: `crates/pod-relay-serve/src/ssh/leg.rs`, `crates/pod-relay-core/src/ssh/keys.rs`, `crates/pod-relay-core/src/ssh/pairs.rs`, and `docs/mesh.md` of podssh.
+- Read: `crates/pod-relay-serve/src/ssh/leg.rs`, `crates/pod-relay-core/src/ssh/keys.rs`, `crates/pod-relay-core/src/ssh/pairs.rs`, and `PodUtils/podssh:docs/mesh.md`.
 - `Road` of `crates/pod-relay-serve/src/route.rs` had no row for `/v1/leg/`: the daemon answered `404` there. The tests of the leg call the road with no daemon, so they did not see it.
 - A public key is public. A relay that draws a leg by the node's key alone gives the owner of any list a leg to the machine of a stranger whose key it wrote there.
 
