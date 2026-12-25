@@ -3831,4 +3831,4 @@ sh scripts/plant-each.sh cloudflare-edge-offers-tls12
 
 ## Done
 
-2026-12-25, `edb06205`, on Linux x86_64: the tests of `pod-cloudflare`, `pod-tls` and `pod-services` pass, and the plant `cloudflare-edge-offers-tls12` is caught. The edge completes a handshake of TLS 1.3 at port 7844 of its two regions, with a valid certificate for `h2.cftunnel.com`.
+2026-12-25, `edb06205`, on Linux x86_64: the tests of `pod-cloudflare`, `pod-tls` and `pod-services` pass, and the test `the_edge_gets_an_offer_of_tls_1_3_alone` catches the plant `cloudflare-edge-offers-tls12`. The edge completes a handshake of TLS 1.3 at port 7844 of its two regions, with a valid certificate for `h2.cftunnel.com`.
