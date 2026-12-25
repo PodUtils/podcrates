@@ -1,0 +1,6 @@
+# The owner check of podportal stops at the first connection on each kernel:
+# the test of a foreign listener after a connection must fail.
+ENTRY=T-4535
+GROUP=relay
+EXPECT='test owner::tests::a_foreign_listener_behind_a_connection_is_found \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- owner::tests::a_foreign_listener_behind_a_connection_is_found'
