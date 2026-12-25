@@ -18044,3 +18044,49 @@ The issue asks for more than T-4513:
 ```sh
 cargo test -p pod-rdcleanpath --all-features
 ```
+
+# T-4527: `pod-relay`: a pair says that its node serves the resumable layer (PodUtils/podnet, item N4)
+
+**Source:** PodUtils/podnet, item N4 of the needs of dot-bridge (Azathothas/ToolKit).
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+1. An operator that speaks the resumable layer of `pod-session` to a node without it makes a target that waits for the
+   client (HTTP) wait 30 s for its first bytes.
+2. A plain operator at a node with the layer gets bytes that are not of its target.
+3. The two sides cannot use the layer by default, because no side knows what the other side speaks.
+
+## Premise
+
+- Read: the relay cannot carry a sign. `open` has only the id, and `hello` is the relay's.
+- Read: `base36` in `crates/pod-relay-core/src/ssh/pairs/draw.rs` makes the tokens of a pair of `[0-9a-z]`, and
+  `crates/pod-relay/tests/pair.rs` gives the same form for the default relay. A token of one leg
+  (`crates/pod-e2e/src/legs.rs`) has hex digits. A token of `crates/pod-relay-core/src/token.rs` has `[0-9a-z.]`.
+- Read: `valid_token` in `crates/pod-relay/src/cache.rs` takes each visible ASCII character. An older operator thus
+  sends a text with a `+` to the relay.
+- Not measured: the default relay's answer to a marked token. The relay role of `pod-relay-serve` is in a test.
+
+## Approach
+
+1. `Pair::layered` and `OperatorPart::layered` are an `Option<bool>` that the caller sets. The files of a pair and the
+   offer of a pairing by a code keep it. `None` is not written.
+2. `OperatorPart::token_text` gives `layer1+TOKEN` for `Some(true)`, else the bare token. `pair::read_token_text` reads
+   it, and refuses an unknown mark.
+3. The caller (podnet) sets the sign when it makes a pair, and chooses the layer by it.
+
+The tests did not run yet. An older operator that takes the part by a file or by a code ignores the sign, and opens a
+plain session: only the text of the token gives it a refusal.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib -- pair:: code::exchange::
+cargo test -p pod-relay --all-features --test pair_layered --test pair_code --test pair_refusals
+cargo test -p pod-relay-serve --all-features --test ssh_reverse_sign
+sh scripts/plant-each.sh relay-layer-mark-unknown-taken relay-t1407-once-not-stored
+```
