@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/several/legs.rs b/crates/pod-relay/src/reverse/several/legs.rs
+index 150d1033..bf90a1a6 100644
+--- a/crates/pod-relay/src/reverse/several/legs.rs
++++ b/crates/pod-relay/src/reverse/several/legs.rs
+@@ -224,7 +224,7 @@ impl Soon {
+     /// row ended soon, for the backoff; 0 for no wait.
+     pub(super) fn lost(&mut self, now: Instant) -> u32 {
+         let Some(since) = self.since.take() else { return 0 };
+-        self.times = if now.duration_since(since) < LIVED { self.times.saturating_add(1) } else { 0 };
++        self.times = if now < since { self.times.saturating_add(1) } else { 0 };
+         self.times
+     }
+ }

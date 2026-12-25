@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/several/legs.rs b/crates/pod-relay/src/reverse/several/legs.rs
+index 150d1033..8b0c2c12 100644
+--- a/crates/pod-relay/src/reverse/several/legs.rs
++++ b/crates/pod-relay/src/reverse/several/legs.rs
+@@ -352,7 +352,7 @@ impl Legs {
+         let (lost, failed) = self.take();
+         let (lost, _) = tokio::join!(self.goes_on(lost, SAYS_WITHIN), self.goes_on(failed, SAYS_WITHIN));
+         if let Some(lost) = lost {
+-            lost.task.abort();
++            drop(lost);
+         }
+     }
+ 

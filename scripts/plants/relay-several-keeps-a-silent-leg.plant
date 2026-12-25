@@ -1,0 +1,8 @@
+# pod-relay: a lost leg whose relay is silent is left to end by itself, not
+# dropped: the relay holds its place for 30 s and more, and the test must
+# fail.
+ENTRY=T-4523
+GROUP=relay
+EXPECT='test the_leg_of_a_relay_that_stops_to_forward_is_dropped_and_the_stream_goes_on \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_silent -- the_leg_of_a_relay_that_stops_to_forward_is_dropped_and_the_stream_goes_on --exact'
+LIMIT=1800
