@@ -73,6 +73,11 @@ impl Ahead {
         self.messages.push_back(read);
     }
 
+    /// The message that [`Ahead::message`] gives next.
+    pub(super) fn oldest(&self) -> Option<&Result<Frame, SessionError>> {
+        self.messages.front()
+    }
+
     /// The oldest message that was kept.
     pub(super) fn message(&mut self) -> Option<Result<Frame, SessionError>> {
         let read = self.messages.pop_front()?;
