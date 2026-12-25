@@ -18090,7 +18090,7 @@ each fault of a target, and does not say how many connections are open. The cons
 4. The binary `podportal`. The status socket is a socket of `pod-control` with the tier `read`.
 5. The static job, the release assets, the installer, and `scripts/portal-compare.py` against `dbrelay`.
 
-What is written: each step. What is open: the first build, the files of `crates/pod-portal/man`, the run of the tests
+What is written: each step. What is open: the first build, the generated manual (crates/pod-portal/man), the run of the tests
 and of the two plants, the numbers of `scripts/portal-compare.py`, the size of the binary, and the trial of the consumer.
 
 ## Prove
