@@ -54,11 +54,13 @@ is done. Git and the record keep finished work.
 
 ## Releases
 
-- `v0.97.0` is the release of this commit (`docs/releases/v0.97.0.md`): a
-  device of a team (T-4521), and the first SYN and the filter of a TUN
-  session (T-4524). podnet and podssh get its hand-off as a direct message
-  (the owner, 2026-12-25: no COORD issue while the three sessions run on one
-  host). COORD-187 (#354) stays the open hand-off of `v0.94.0` to `v0.96.0`.
+- `v0.98.0` is the release of this commit (`docs/releases/v0.98.0.md`): the
+  relay road and `podportal`. podnet, podssh and ToolKit get its hand-off as a
+  direct message (the owner, 2026-12-25: no COORD issue while the three
+  sessions run on one host). COORD-187 (#354) stays the open hand-off of
+  `v0.94.0` to `v0.96.0`.
+- `v0.97.0` (tag at `ca4ad46b`; `docs/releases/v0.97.0.md`): a device of a
+  team (T-4521), and the first SYN and the filter of a TUN session (T-4524).
 - `v0.96.0` is out (tag at `cc4a4220`, signed `SHA256SUMS`, the images of
   `ghcr.io/podutils`; release run 51324059974, the run on the tag 51326674263,
   the dry run 51321676313; the dry run of `publish.yml` on the tag
@@ -177,9 +179,10 @@ full check. The owner deletes the `wip/` branches after the merge.
 
 ## Draft lines for the hand-off of the next tag
 
-Each change of `main` after `v0.97.0` that a consumer must act on gets one
+Each change of `main` after `v0.98.0` that a consumer must act on gets one
 line here, by consumer. None: COORD-187 carries the lines of `v0.94.0`,
-`v0.95.0` and `v0.96.0`, and `docs/releases/v0.97.0.md` has those of `v0.97.0`.
+`v0.95.0` and `v0.96.0`, and `docs/releases` has those of `v0.97.0` and
+`v0.98.0`.
 
 ## Answers to post at the next tag
 
