@@ -60,8 +60,9 @@ lowercase hex characters of the session id, then at most 65536 bytes of payload 
 A control frame of a node has at most 4096 bytes. The operator leg has no framing: it gets text
 control frames and sends binary frames of at most 65536 bytes. `limits.max_reverse_session_bytes`
 of `/relays.json` is the cap of a session, in the two directions together. Where a relay does not
-give it, a session can end at 64 MiB (`1009 session byte cap`). Over 1 MiB in the queue of a slow
-receiver, the relay closes `1011 relay backpressure`.
+give it, a session can end at 64 MiB (`1009 session byte cap`). `limits.reverse_queue_bytes` is the
+bytes that can wait for one slow receiver, 1 MiB where a relay does not give it. Over it, the
+relay closes `1011 relay backpressure`. The node is one receiver: its sessions share its queue.
 
 ## Hosts in order (`/relays.json`)
 

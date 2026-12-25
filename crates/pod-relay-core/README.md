@@ -205,6 +205,9 @@ is data of `pod-services` (`ajam-relay.toml`, `ajam-ts-relay.toml`,
 `ssh::LIMITS` has no cap of the bytes of a session: `ssh::NO_BYTE_CAP`,
 9007199254740991, for the forward road and for the reverse one
 (`ssh::REVERSE_BYTES`, the member `max_reverse_session_bytes`).
+`ssh::REVERSE_QUEUE` is the member `reverse_queue_bytes`: the bytes that can
+wait at the relay for one receiver of the reverse road. The contract has 1 MiB
+(`ssh::reverse::BACKPRESSURE_BYTES`), and a relay can publish more.
 `ssh::UNPUBLISHED_SESSION_BYTES`, 64 MiB, is what a client counts on at a
 relay that does not publish its cap. `Limits::published` gives the limits as
 a document writes them.

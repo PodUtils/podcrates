@@ -9,7 +9,7 @@
 use serde_json::{Value, json};
 
 use super::policy::Policy;
-use crate::contract::ssh::{LIMITS, REVERSE_BYTES, TOKEN_HEADER};
+use crate::contract::ssh::{LIMITS, REVERSE_BYTES, REVERSE_QUEUE, TOKEN_HEADER};
 use crate::docs;
 
 /// What a road gives to its `/relays.json` now.
@@ -108,6 +108,7 @@ pub fn relays(offer: &Offer<'_>) -> Value {
             "max_session_ms": l.max_session_ms,
             "max_session_bytes": l.max_session_bytes,
             (REVERSE_BYTES): l.max_reverse_session_bytes,
+            (REVERSE_QUEUE): l.reverse_queue_bytes,
             "max_frame_bytes": LIMITS.max_frame_bytes,
             "max_connections_per_address": offer.per_address,
             "max_connections": offer.connections,

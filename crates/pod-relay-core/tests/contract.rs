@@ -41,7 +41,8 @@ fn the_contract_limits_are_the_members_of_relays_json() {
     assert_eq!(ssh::NO_BYTE_CAP, (1 << 53) - 1, "the largest whole number that JavaScript holds exactly");
     let json = ssh::LIMITS.json();
     assert_eq!(json[ssh::REVERSE_BYTES], ssh::NO_BYTE_CAP, "{json}");
-    assert_eq!(json.as_object().map(|members| members.len()), Some(named.len() + 1), "{json}");
+    assert_eq!(json[ssh::REVERSE_QUEUE], ssh::reverse::BACKPRESSURE_BYTES, "{json}");
+    assert_eq!(json.as_object().map(|members| members.len()), Some(named.len() + 2), "{json}");
     assert_eq!(ssh::UNPUBLISHED_SESSION_BYTES, 64 << 20, "what a client counts on at an unknown relay");
 }
 

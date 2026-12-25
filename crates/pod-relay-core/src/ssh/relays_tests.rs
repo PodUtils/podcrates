@@ -38,6 +38,7 @@ fn relays_json_names_this_host_the_target_and_the_limits() {
     );
     assert_eq!((&l["max_session_bytes"], &l["max_frame_bytes"]), (&json!(9_007_199_254_740_991_u64), &json!(262144)));
     assert_eq!(l["max_reverse_session_bytes"], json!(9_007_199_254_740_991_u64), "no cap on the reverse road");
+    assert_eq!(l["reverse_queue_bytes"], json!(1 << 20), "the contract's queue for one receiver");
     assert_eq!(doc["reverse"]["pair_once"], true, "pairs of one upgrade are offered");
     assert_eq!((&doc["reverse"]["leg_tokens"], &doc["reverse"]["rotate"]), (&json!(true), &json!(true)));
     assert_eq!(doc["forward"]["layer"], true, "the resumable layer is offered: {doc}");
@@ -63,6 +64,7 @@ fn relays_json_publishes_the_limits_in_force() {
         max_session_ms: 2 * 3600 * 1000,
         max_session_bytes: 8 << 20,
         max_reverse_session_bytes: 16 << 20,
+        reverse_queue_bytes: 8 << 20,
         ..LIMITS
     };
     let policy = Policy::default();
@@ -75,6 +77,7 @@ fn relays_json_publishes_the_limits_in_force() {
         (&json!(3000), &json!(5000), &json!(7_200_000), &json!(8 << 20))
     );
     assert_eq!(l["max_reverse_session_bytes"], json!(16 << 20), "the reverse road has its own member");
+    assert_eq!(l["reverse_queue_bytes"], json!(8 << 20), "and the queue that it holds");
     assert!(l.get("keepalive_ms").is_none() && !doc.to_string().contains("keepalive"), "{doc}");
     assert_eq!((&l["max_connections_per_address"], &l["max_connections"]), (&json!(256), &json!(0)));
     assert_eq!((&doc["target"], &doc["connect"]), (&serde_json::Value::Null, &serde_json::Value::Null));

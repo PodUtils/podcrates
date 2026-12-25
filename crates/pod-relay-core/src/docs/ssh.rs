@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use super::text::{self, row};
 use super::{Kind, Live, Site};
 use crate::contract::Close;
-use crate::contract::ssh::{FORWARD_CLOSES, NO_BYTE_CAP, PROTOCOL, REVERSE_BYTES, REVERSE_CLOSES};
+use crate::contract::ssh::{FORWARD_CLOSES, NO_BYTE_CAP, PROTOCOL, REVERSE_BYTES, REVERSE_CLOSES, REVERSE_QUEUE};
 use crate::contract::ssh::{TOKEN, TOKEN_HEADER, UNPUBLISHED_SESSION_BYTES, VERSION, flow, path, reverse};
 
 /// The URL of the forward road of a host.
@@ -178,8 +178,9 @@ fn reverse_road(out: &mut String, h: &str) {
          A control frame of a node has at most {} bytes. The operator leg has no framing: it gets text\n\
          control frames and sends binary frames of at most {} bytes. `limits.{REVERSE_BYTES}`\n\
          of `/relays.json` is the cap of a session, in the two directions together. Where a relay does not\n\
-         give it, a session can end at {} MiB (`1009 session byte cap`). Over {} MiB in the queue of a slow\n\
-         receiver, the relay closes `1011 relay backpressure`.\n",
+         give it, a session can end at {} MiB (`1009 session byte cap`). `limits.{REVERSE_QUEUE}` is the\n\
+         bytes that can wait for one slow receiver, {} MiB where a relay does not give it. Over it, the\n\
+         relay closes `1011 relay backpressure`. The node is one receiver: its sessions share its queue.\n",
         reverse::OPEN_TIMEOUT_S,
         reverse::SESSION_ID_LEN,
         reverse::NODE_PAYLOAD_MAX,
@@ -263,12 +264,12 @@ fn ends(minutes: u64, cap: u64) -> String {
     )
 }
 
-/// The limits in force. The Worker does not publish the cap of the reverse
-/// road, so its document does not name a value of it.
+/// The limits in force. The Worker does not publish the limits of the reverse
+/// road, so its document does not name a value of them.
 fn limits(out: &mut String, site: &Site<'_>, live: &Live<'_>) {
     let l = live.limits.published();
-    let reverse = (site.kind == Kind::Middleware).then_some((REVERSE_BYTES, l.max_reverse_session_bytes));
-    let named: Vec<String> = l.named().into_iter().chain(reverse).map(|(k, v)| format!("`{k}` {v}")).collect();
+    let of_reverse = (site.kind == Kind::Middleware).then(|| l.reverse()).into_iter().flatten();
+    let named: Vec<String> = l.named().into_iter().chain(of_reverse).map(|(k, v)| format!("`{k}` {v}")).collect();
     out.push_str("## Limits\n\n");
     let _ = writeln!(
         out,

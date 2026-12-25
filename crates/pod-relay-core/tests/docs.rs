@@ -156,10 +156,17 @@ fn the_full_document_gives_the_byte_caps_in_force() {
     let text = |live: &Live<'_>| docs::files(&site, live).full;
     let none = text(&Live::of(Kind::Middleware, Relay::Ssh));
     assert!(none.contains("It has no cap of bytes.") && !none.contains("64 MiB"), "{none}");
-    let limits = ssh::Limits { max_session_bytes: 64 << 20, max_reverse_session_bytes: 32 << 20, ..ssh::LIMITS };
+    assert!(none.contains("`reverse_queue_bytes` 1048576"), "{none}");
+    let limits = ssh::Limits {
+        max_session_bytes: 64 << 20,
+        max_reverse_session_bytes: 32 << 20,
+        reverse_queue_bytes: 8 << 20,
+        ..ssh::LIMITS
+    };
     let capped = text(&Live { limits, ..Live::of(Kind::Middleware, Relay::Ssh) });
     assert!(capped.contains("or 64 MiB in the two directions together") && !capped.contains("no cap of bytes"));
     assert!(capped.contains("`max_session_bytes` 67108864") && capped.contains("`max_reverse_session_bytes` 33554432"));
+    assert!(capped.contains("`reverse_queue_bytes` 8388608"), "{capped}");
 }
 
 /// The URLs of the table of `/relays.json` in the full document of the iroh
