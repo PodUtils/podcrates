@@ -31,10 +31,24 @@ use super::queues::{Queues, Room};
 /// dropped.
 pub const BOUND: usize = 1 << 20;
 
+/// The most bytes of text that wait for one socket. Control is small, so a
+/// socket with more reads nothing, or asks for more than it reads: it gets
+/// `1011 relay backpressure`.
+pub const TEXT_MOST: usize = 256 * 1024;
+
+/// The bytes of one text that waits, counted until it went out or was dropped.
+struct Waits(Arc<AtomicUsize>, usize);
+
+impl Drop for Waits {
+    fn drop(&mut self) {
+        self.0.fetch_sub(self.1, Ordering::SeqCst);
+    }
+}
+
 /// A queued write ahead of the sessions' lines: a text frame, or the Close,
 /// which goes once each line has gone out.
 enum Item {
-    Text(String),
+    Text(String, Waits),
     Close(u16, String),
 }
 
@@ -43,7 +57,7 @@ enum Item {
 enum Piece {
     /// The frame, and its room in the queues of all operators, to an operator.
     Binary(Vec<u8>, Option<Room>),
-    Text(String),
+    Text(String, Waits),
 }
 
 /// A session's line: its id on a node's socket; an operator's socket
@@ -141,6 +155,8 @@ pub struct Outbox {
     lines: Fair<Line, Piece>,
     /// The queues of all operators, for an operator's socket.
     queues: Option<Arc<Queues>>,
+    /// The bytes of the texts that wait, [`TEXT_MOST`] at most.
+    texts: Arc<AtomicUsize>,
     abort: Arc<Abort>,
     done: watch::Receiver<bool>,
     /// A write failed: the socket is dead, and no Close of its peer's comes.
@@ -198,7 +214,7 @@ impl Outbox {
                 }
                 let sent = match next {
                     Next::Abort => break,
-                    Next::Item(Some(Item::Text(text))) => session.send_text(&text).await,
+                    Next::Item(Some(Item::Text(text, _waits))) => session.send_text(&text).await,
                     // No frame joins a line now; what they hold goes first.
                     Next::Item(Some(Item::Close(code, why))) => {
                         closing = Some(Some((code, why)));
@@ -213,7 +229,7 @@ impl Outbox {
                     Next::Turn(Some(turn)) => {
                         let sent = match turn.piece {
                             Piece::Binary(frame, _room) => session.send_binary(&frame).await,
-                            Piece::Text(text) => session.send_text(&text).await,
+                            Piece::Text(text, _waits) => session.send_text(&text).await,
                         };
                         drop(turn.slot);
                         sent
@@ -237,20 +253,35 @@ impl Outbox {
             let _ = ended.send(true);
             writers.leave();
         });
-        Outbox { tx, lines, queues, abort, done, broken }
+        Outbox { tx, lines, queues, texts: Arc::default(), abort, done, broken }
     }
 
-    /// A text frame, before the sessions' bytes that wait; control is small
-    /// and never waits.
+    /// The place of a text of `len` bytes. With no room, the socket ends.
+    fn wait(&self, len: usize) -> Option<Waits> {
+        let before = self.texts.fetch_add(len, Ordering::SeqCst);
+        let waits = Waits(self.texts.clone(), len);
+        if before + len > TEXT_MOST {
+            self.abort(1011, "relay backpressure");
+            return None;
+        }
+        Some(waits)
+    }
+
+    /// A text frame, before the sessions' bytes that wait. It never waits for
+    /// room: past [`TEXT_MOST`], the socket ends.
     pub fn text(&self, text: String) {
-        let _ = self.tx.send(Item::Text(text));
+        if let Some(waits) = self.wait(text.len()) {
+            let _ = self.tx.send(Item::Text(text, waits));
+        }
     }
 
     /// A text frame that ends session `id`, after the bytes of `id` that
     /// wait, and before the Close: a node hears a session's last bytes before
     /// its `close`.
     pub fn text_after(&self, id: SessionId, text: String) {
-        let _ = self.lines.push_last(Some(id), Piece::Text(text));
+        if let Some(waits) = self.wait(text.len()) {
+            let _ = self.lines.push_last(Some(id), Piece::Text(text, waits));
+        }
     }
 
     /// A binary frame of session `id` for a receiver that its senders wait

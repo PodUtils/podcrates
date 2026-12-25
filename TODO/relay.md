@@ -18777,3 +18777,92 @@ cargo test -p pod-relay --all-features --lib pick
 ```
 
 podnet repeats its 1300 sessions with the tag.
+
+# T-4552: `podrelay`: a client of the mailbox can fill the memory of the relay with no token
+
+**Source:** an audit of this workspace for memory that only grows, 2026-12-25.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A session of `/v1/mailbox` took a message of 16 MiB. The `id` of an `add` had no bound and stayed with the message, 32 for each code. An answer gave back an `id`, a `ping` or a refused command whole, and 256 answers can wait for a client that does not read.
+
+## Premise
+
+- Read: `/v1/mailbox` needs no token, and the ceiling of `--memory-ceiling` refuses new sessions only.
+- Computed, not measured: 512 MiB for one code, and 4 GiB for one connection.
+
+## Approach
+
+`pod_relay_core::ssh::mailbox` has the bounds: `MESSAGE_MOST` for one message, `ECHO_MOST` for what goes back to its client, and `STORED` for the messages of all codes. The session closes with `1009` on a larger message.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features --lib ssh::mailbox
+cargo test -p pod-relay-serve --all-features --test ssh_mailbox
+cargo test -p pod-relay-serve --all-features --test relay_limits
+sh scripts/plant-each.sh relay-mailbox-message-unbounded
+```
+
+# T-4553: `podrelay`: control frames wait for a node that does not read, with no bound
+
+**Source:** an audit of this workspace for memory that only grows, 2026-12-25.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The text frames to a reverse socket wait in a queue with no bound. A node that sends `spares` frames with 16 and 0 in turn gets about 3.7 KB of text for each 65 bytes, and can leave them unread.
+
+## Premise
+
+- Read: a relay with `--mint anyone` gives a node token to each client.
+- Computed, not measured: about 1 GiB in 8 minutes.
+
+## Approach
+
+`Outbox` counts the bytes of the texts that wait. A text past `TEXT_MOST` (256 KiB) ends the socket with `1011 relay backpressure`, and what waits is dropped (`crates/pod-relay-serve/src/ssh/reverse/outbox.rs`). The 64 sessions of a node need some KiB.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --lib ssh::reverse::outbox
+sh scripts/plant-each.sh relay-text-of-a-node-unbounded
+```
+
+# T-4554: `pod-link`, `pod-portal`, `pod-relay-core`, `pod-relay-serve`: the smaller places where memory or a file only grows
+
+**Source:** an audit of this workspace for memory that only grows, 2026-12-25.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+- `pod-link/src/ntp/server.rs`: the listener makes an entry for each peer before it parses the datagram, and never removes one. One datagram with a forged address is enough.
+- `pod-link/src/s3/listen.rs`: `seen` keeps the id of each session.
+- `pod-portal/src/bin/podportal/log.rs`: the file of `--log-file` only grows, and `podportal` does not open it again for a rotation.
+- `pod-relay-core/src/ssh/slots.rs`: `said` keeps each address that passed its cap of connections.
+- `pod-relay-serve/src/ssh/reverse/outbox.rs`: 16 messages of up to 16 MiB can wait for the task of each reverse socket. This needs a token.
+
+## Premise
+
+Read in the code, not measured.
+
+## Approach
+
+Parse a datagram first, remove the peers that are closed or idle, and cap the map. Keep the ids that are still in the listing. Open the log again at SIGHUP. Remove the entries of `said` older than a minute. Give a reverse session the limits of its frames.
+
+## Prove
+
+A test for each place that repeats the sequence and finds the size at its bound.

@@ -40,6 +40,13 @@ pub const NAMEPLATE_MOST: usize = 40;
 pub const LIFE_MS: u64 = 20 * 60 * 1000;
 /// The messages that wait for one client's writer.
 pub const OUTBOX: usize = 256;
+/// The bytes of one message of a client: a body, and what stands around it.
+pub const MESSAGE_MOST: usize = 2 * BODY_MOST;
+/// The bytes of an `id`, a `ping`, and a command that an `error` gives back:
+/// a client can leave each answer unread.
+pub const ECHO_MOST: usize = 256;
+/// The bytes of the messages of all mailboxes. A pairing stores some KiB.
+pub const STORED: usize = 32 << 20;
 
 /// Where the messages to one client go: `false` when its writer is full or
 /// gone, as a bounded channel's `try_send` says.
@@ -69,6 +76,8 @@ struct Boxed {
     /// Each side, and whether it holds the mailbox open.
     sides: Vec<(String, bool)>,
     messages: Vec<Value>,
+    /// The bytes that `messages` count toward [`STORED`].
+    bytes: usize,
     listeners: Vec<(u64, Outbox)>,
     made: u64,
 }
@@ -111,13 +120,19 @@ impl Table {
     /// The answers to one command of `conn`, its `ack` first; an `error`
     /// with the command in `orig` for one that is refused; at `now_ms`.
     pub fn handle(&self, conn: &mut Conn, command: &Value, now_ms: u64) -> Vec<Value> {
-        let mut answers = vec![json!({ "type": "ack", "id": command.get("id").cloned().unwrap_or(Value::Null) })];
+        let id = command.get("id").cloned().unwrap_or(Value::Null);
+        if !short(&id) {
+            let why = format!("an id has at most {ECHO_MOST} bytes");
+            return vec![json!({ "type": "error", "error": why, "orig": Value::Null })];
+        }
+        let mut answers = vec![json!({ "type": "ack", "id": id })];
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         prune(&mut state, now_ms);
         let at = At { now_ms, random: &self.random };
         let answered = match command["type"].as_str().unwrap_or_default() {
             "ping" => match command.get("ping") {
-                Some(ping) => Ok(vec![json!({ "type": "pong", "pong": ping })]),
+                Some(ping) if short(ping) => Ok(vec![json!({ "type": "pong", "pong": ping })]),
+                Some(_) => Err(format!("a ping has at most {ECHO_MOST} bytes")),
                 None => Err("ping requires 'ping'".to_string()),
             },
             "bind" => bind_side(conn, command),
@@ -133,7 +148,10 @@ impl Table {
         };
         match answered {
             Ok(more) => answers.extend(more),
-            Err(why) => answers.push(json!({ "type": "error", "error": why, "orig": command })),
+            Err(why) => {
+                let orig = if short(command) { command } else { &Value::Null };
+                answers.push(json!({ "type": "error", "error": why, "orig": orig }));
+            }
         }
         answers
     }
@@ -211,7 +229,7 @@ fn claim_side(state: &mut State, side: String, nameplate: &str, at: &At<'_>) -> 
             return Err("the mailbox holds as many codes as it takes; try again later".into());
         }
         let id = random_id(at.random)?;
-        let boxed = Boxed { sides: Vec::new(), messages: Vec::new(), listeners: Vec::new(), made: at.now_ms };
+        let boxed = Boxed { sides: Vec::new(), messages: Vec::new(), bytes: 0, listeners: Vec::new(), made: at.now_ms };
         state.boxes.insert(id.clone(), boxed);
         let plate = Plate { mailbox: id, sides: Vec::new(), made: at.now_ms };
         state.plates.insert(nameplate.to_string(), plate);
@@ -290,9 +308,15 @@ fn add(state: &mut State, conn: &mut Conn, command: &Value, now_ms: u64) -> Answ
     if body.len() > BODY_MOST || !body.len().is_multiple_of(2) || !body.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(format!("a body is hex, {BODY_MOST} digits at most"));
     }
+    let stored: usize = state.boxes.values().map(|boxed| boxed.bytes).sum();
     let Some(boxed) = state.boxes.get_mut(&id) else { return Err("the mailbox is gone".into()) };
     if boxed.messages.len() >= MESSAGES {
         return Err(format!("a mailbox holds {MESSAGES} messages at most"));
+    }
+    // The members of a message beside its body, and their places in memory.
+    let bytes = body.len() + 1024;
+    if stored + bytes > STORED {
+        return Err("the mailboxes hold as much as they take; try again later".into());
     }
     let id_of_add = command.get("id").cloned().unwrap_or(Value::Null);
     let message = json!({
@@ -300,6 +324,7 @@ fn add(state: &mut State, conn: &mut Conn, command: &Value, now_ms: u64) -> Answ
         "server_rx": secs(now_ms)
     });
     boxed.messages.push(message.clone());
+    boxed.bytes += bytes;
     // Each listener hears it, the sender too; one whose writer is full
     // hears no more, as its client lost the order of the messages.
     let text = stamped(message, now_ms);
@@ -338,6 +363,11 @@ fn prune(state: &mut State, now_ms: u64) {
     state.boxes.retain(|_, boxed| now_ms.saturating_sub(boxed.made) < LIFE_MS);
     let State { plates, boxes } = state;
     plates.retain(|_, plate| boxes.contains_key(&plate.mailbox));
+}
+
+/// Whether `value` is short enough to go back to its client.
+fn short(value: &Value) -> bool {
+    value.to_string().len() <= ECHO_MOST
 }
 
 fn side_of(conn: &Conn) -> String {

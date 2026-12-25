@@ -10,7 +10,7 @@ use pod_core::Class;
 use pod_relay::reverse::layered::NODE_BUDGET;
 use pod_relay_core::contract::ssh::reverse as contract;
 use pod_relay_core::contract::ssh::{FORWARD_CLOSES, LIMITS, NO_BYTE_CAP, REVERSE_CLOSES, UNPUBLISHED_SESSION_BYTES};
-use pod_relay_core::ssh::{brake, http_road, layer, pairs, slots, stop};
+use pod_relay_core::ssh::{brake, http_road, layer, mailbox, pairs, slots, stop};
 use pod_relay_serve::budget;
 use pod_relay_serve::ssh::reverse::queues;
 use pod_relay_serve::ssh::{TOKEN_LIFE_MS, reverse};
@@ -83,6 +83,7 @@ fn limits() -> BTreeMap<&'static str, String> {
         ("reverse-queue", bytes(queue)),
         ("reverse-queue-least", bytes(reverse::outbox::BOUND as u64)),
         ("reverse-queue-node", bytes(reverse::outbox::BOUND as u64)),
+        ("reverse-text-node", bytes(reverse::outbox::TEXT_MOST as u64)),
         ("reverse-open", time(ms(reverse::OPEN_WAIT))),
         ("reverse-messages", messages.to_string()),
         ("pair-life", time(pairs::LIFETIME_MS)),
@@ -98,6 +99,8 @@ fn limits() -> BTreeMap<&'static str, String> {
         ("relay-queues", bytes(queues::shared(budget::MEMORY))),
         ("relay-queues-most", bytes(queues_most)),
         ("relay-pairs", pairs::MAX_PAIRS.to_string()),
+        ("mailbox-message", bytes(mailbox::MESSAGE_MOST as u64)),
+        ("mailbox-stored", bytes(mailbox::STORED as u64)),
         ("relay-forward-streams", (layer::BUDGET / replay::DEFAULT_CAPACITY).to_string()),
         ("relay-http-sessions", http_road::MOST.to_string()),
         ("relay-stop", time(stop::WAIT_MS)),

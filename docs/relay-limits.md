@@ -79,6 +79,7 @@ A session is one operator's leg, or one `/connect/` WebSocket.
 | `reverse-queue` | bytes that wait for a slow operator | 8 MiB | `1011 relay backpressure` | read faster, or use the layer with `Settings::on_the_pair` |
 | `reverse-queue-least` | the same while the operators of the relay hold much (`relay-queues`), and at a relay that does not publish it | 1 MiB | `1011 relay backpressure` | nothing: the layer resumes, and keeps 768 KiB in flight for a minute |
 | `reverse-queue-node` | bytes of all operators together that wait for a node | 1 MiB | `podrelay` stops to read the operators, a turn each; the default relay closes the slowest operator: `1011 relay backpressure`, and the node stays | at the default relay, `Several::sharing` for uploads at once to one node |
+| `reverse-text-node` | bytes of control text that wait for a node or an operator | 256 KiB | `podrelay`: `1011 relay backpressure` | read the socket; a node of `pod-relay` does |
 | `reverse-open` | answer of the node to a new session | 15 s | `1013 node open timeout` | try again |
 | `reverse-messages` | messages of a name in a minute | off | `1013 reverse message rate cap` | wait, then connect again |
 
@@ -139,6 +140,8 @@ clients share one count of requests. The owner names the balancer with
 | `relay-queues` | bytes that wait for all slow operators, half of `relay-memory` | 320 MiB | the bound of each one falls, to 1 MiB: the session with the most bytes ends first with `1011 relay backpressure` | nothing: the layer resumes |
 | `relay-queues-most` | the same, three quarters of `relay-memory` | 480 MiB | an operator with bytes that wait takes no frame more: `1011 relay backpressure` | nothing: the layer resumes |
 | `relay-pairs` | pairs at once | 4096 | HTTP `429` with `Retry-After`, exit code 75 | wait, or use another relay; stop the pairs that you do not use |
+| `mailbox-message` | one message of a client of `/v1/mailbox` | 32 KiB | `podrelay`: `1009` | nothing: a pairing sends less |
+| `mailbox-stored` | bytes that all codes together keep at `/v1/mailbox` | 32 MiB | `podrelay`: an `error` that asks to try again later | wait: a code lives 20 minutes at most |
 | `relay-forward-streams` | sessions of the layer on the forward road | 64 | the layer refuses the new session (`BUSY`) | use `/connect/`, or another relay |
 | `relay-http-sessions` | sessions of the HTTP road at once | 256 | HTTP `503` with `Retry-After`, exit code 75 | wait |
 | `relay-stop` | time that a planned stop waits for its Closes | 3 s | `1012 relay restarting` | connect again |

@@ -62,7 +62,7 @@ mod tests {
         let data: Fair<SessionId, Out> = Fair::new(SESSION_READS, SOCKET_READS);
         // The second look finds what another thread queued after the first.
         let late = async {
-            tx.try_send(Out::Ready(id)).ok().expect("room");
+            tx.try_send(Out::Ready(id)).expect("room");
             data.push(id, Out::Data(id, b"greeting".to_vec()), 1).await.unwrap();
             data.next().await
         };
