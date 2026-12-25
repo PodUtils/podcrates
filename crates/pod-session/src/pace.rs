@@ -195,7 +195,8 @@ impl Pace {
     pub fn sending(&mut self, now: Instant, (before, end): (u64, u64), acked: u64, full: bool) -> bool {
         self.moves(now);
         self.acked = self.acked.max(acked);
-        self.sent = self.sent.max(before);
+        // A record that goes again can start below what the far end has.
+        self.sent = self.sent.max(before).max(self.acked);
         let asks = self.asks(now, full);
         self.sent = self.sent.max(end);
         asks

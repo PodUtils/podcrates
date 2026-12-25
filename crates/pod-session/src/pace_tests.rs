@@ -122,6 +122,16 @@ fn a_longer_round_trip_counts_when_two_measures_show_it() {
     assert_eq!(pace.base(), Some(40 * MS));
 }
 
+/// After a resume, the far end can have more than the start of the records
+/// that go again, as its old link read on.
+#[test]
+fn records_that_go_again_below_an_acknowledgement_are_no_bytes_in_flight() {
+    let (mut pace, now) = (Pace::new(6 * MIB), Instant::now());
+    assert!(pace.sending(now, (1000, 1000 + CHUNK), 5000, true));
+    pace.acknowledged(now + 100 * MS, 1000 + CHUNK, true);
+    assert_eq!((pace.base(), pace.window()), (Some(100 * MS), START));
+}
+
 /// A road with a small window keeps it, and a window of nothing is one byte.
 #[test]
 fn the_window_is_never_above_the_road_s() {
