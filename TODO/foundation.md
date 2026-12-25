@@ -6026,3 +6026,45 @@ cargo test -p pod-core -p pod-proxy -p pod-quic --all-features
 - A name that the system resolver looks up takes no mark (`crates/pod-core/README.md`).
 - Tests: `sockmark_refuses_a_bad_mark_or_device_and_keeps_none` and
   `sockmark_reaches_the_dial_and_the_datagrams_in_a_namespace` (`crates/pod-core/src/sockmark_tests.rs`).
+
+# T-4558: `pod-alloc`: one memory allocator for the static Linux binaries, with one pin and one setting
+
+**Source:** the owner gave the choice of the allocator to the sessions (2026-12-25); podnet and podssh take the same crate.
+**Category:** feature
+**Milestone:** M0
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+The static binaries take the allocator of the C library that Zig links. Its CPU time for each byte of a relay is two
+times the one of glibc, and the memory of `podportal` grows with the number of logins (T-4535). Each consumer would
+choose and set an allocator of its own.
+
+## Premise
+
+- Measured before the crate, `podrelay`, 300 MB in 4 streams: 1.2 s of CPU with the allocator of Zig, 0.6 s with
+  mimalloc 3.7.3 and its defaults, 0.65 s with glibc. The memory after the load: 20, 42 and 17 MiB.
+- Read in mimalloc 3.7.3: its switch for no huge page is `PR_SET_THP_DISABLE`, which each child process inherits. Its
+  default gives back memory in units of 2 MiB only.
+- Measured by podnet: dlmalloc needs 2,170 MiB with 1,000 connections. It is not a candidate.
+
+## Approach
+
+1. The crate gives `pod_alloc::Alloc`: mimalloc or jemalloc on Linux with musl, the allocator of the system on each
+   other target. The settings are in the crate. The feature `system` turns it off.
+2. The first arena of mimalloc gets `MADV_NOHUGEPAGE`. No attribute of the process changes.
+3. `pod_alloc::idle()` gives free memory back. The crate starts no thread.
+4. `podrelay`, `podportal` and `podlab` take it.
+5. The choice comes from CPU time, the memory at rest after three peaks, and what each candidate does with a memory fault.
+
+## Prove
+
+```sh
+cargo zigbuild --target x86_64-unknown-linux-musl -p pod-alloc --tests
+cargo zigbuild --target aarch64-unknown-linux-musl -p pod-alloc --tests
+cargo test -p pod-alloc
+```
+
+The test `child` runs on Linux: it starts a child and reads `THP_enabled` of its `/proc/self/status`.

@@ -36,6 +36,7 @@ pod-actions-expr = { path = "crates/pod-actions-expr", version = "0.98.0" }
 pod-actions-results = { path = "crates/pod-actions-results", version = "0.98.0" }
 pod-actions-store = { path = "crates/pod-actions-store", version = "0.98.0" }
 pod-actions-workflow = { path = "crates/pod-actions-workflow", version = "0.98.0" }
+pod-alloc = { path = "crates/pod-alloc", version = "0.98.0" }
 pod-beneath = { path = "crates/pod-beneath", version = "0.98.0" }
 pod-broker = { path = "crates/pod-broker", version = "0.98.0" }
 pod-cloudflare = { path = "crates/pod-cloudflare", version = "0.98.0" }

@@ -1,0 +1,35 @@
+[package]
+name = "pod-alloc"
+description = "The one memory allocator of the static Linux binaries of PodUtils, with its settings: mimalloc or jemalloc on musl, the allocator of the system on each other target; no huge page for its own memory, no process-wide switch, no thread, and one call that gives free memory back."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["mimalloc"]
+# The allocator on Linux with musl. `system` wins over `jemalloc`, and
+# `jemalloc` wins over `mimalloc`: the features of a build add up.
+mimalloc = ["dep:mimalloc", "dep:libc"]
+jemalloc = ["dep:tikv-jemallocator", "dep:tikv-jemalloc-sys"]
+# The allocator of the C library on each target: the switch that turns this
+# crate off.
+system = []
+# The checks of mimalloc: `secure-basic` finds a double free, `secure-checked`
+# also a pointer that is not of the allocator, and `secure` adds guard pages.
+# The highest level wins.
+secure-basic = ["mimalloc", "mimalloc?/secure_basic"]
+secure-checked = ["mimalloc", "mimalloc?/secure_checked"]
+secure = ["mimalloc", "mimalloc?/secure"]
+
+# Linux with musl alone: glibc and the other systems keep their allocator.
+[target.'cfg(all(target_os = "linux", target_env = "musl"))'.dependencies]
+# The version pins the C sources of the allocator: Cargo.lock holds the sum.
+mimalloc = { version = "=3.7.3", default-features = false, optional = true }
+# No static TLS block in a program that no loader starts; no thread for the
+# purge.
+tikv-jemallocator = { version = "=0.8.0", default-features = false, features = ["disable_initial_exec_tls"], optional = true }
+tikv-jemalloc-sys = { version = "0.8", default-features = false, optional = true }
+# madvise(2) and getrlimit(2).
+libc = { version = "0.2", optional = true }
