@@ -124,7 +124,7 @@ where
     }
     // A spare's `ready` went to the operator already, before its bytes.
     if !spare {
-        node.text(open(&id));
+        crate::ssh::nets::open_unless_gone(&pair, &node, &id, open(&id));
     }
     ssh.event_of(&of, if spare { "reverse spare taken" } else { "reverse open" });
     // The spare that the take used, or one more for a leg that found none.
