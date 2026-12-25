@@ -1,0 +1,6 @@
+# podportal reads all silent clients at the same time, and each one holds a
+# part of the memory: the test of clients that fill it together must fail.
+ENTRY=T-4535
+GROUP=relay
+EXPECT='test quiet::tests::stopped_clients_that_fill_the_room_together_are_all_dead \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- quiet::tests::stopped_clients_that_fill_the_room_together_are_all_dead'

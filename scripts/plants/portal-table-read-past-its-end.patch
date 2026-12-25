@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/listeners.rs b/crates/pod-portal/src/listeners.rs
+index d77e012f..8a600d41 100644
+--- a/crates/pod-portal/src/listeners.rs
++++ b/crates/pod-portal/src/listeners.rs
+@@ -64,7 +64,7 @@ impl Read for Table {
+             return Ok(0);
+         }
+         let bytes = self.file.read(room)?;
+-        self.ended = bytes < SHORT.min(room.len());
++        self.ended = bytes == 0;
+         Ok(bytes)
+     }
+ }

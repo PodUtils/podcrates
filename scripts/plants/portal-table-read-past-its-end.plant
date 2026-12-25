@@ -1,0 +1,6 @@
+# podportal reads a table of the sockets one more time after its end: the test
+# of the end must fail.
+ENTRY=T-4556
+GROUP=relay
+EXPECT='test listeners::tests::a_short_read_is_the_end_of_a_table \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- listeners::tests::a_short_read_is_the_end_of_a_table'

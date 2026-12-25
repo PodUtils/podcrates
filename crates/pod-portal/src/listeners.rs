@@ -11,7 +11,8 @@
 //! ([`Order::of_host`]). Without the proof, each table is read to its end.
 
 use std::collections::HashSet;
-use std::io::{BufReader, Error, ErrorKind};
+use std::fs::File;
+use std::io::{BufReader, Error, ErrorKind, Read};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
 use std::sync::OnceLock;
@@ -43,6 +44,37 @@ fn among_listeners(state: u8) -> bool {
     matches!(state, LISTEN | 0x03 | 0x07 | 0x0C)
 }
 
+/// A read of a table that gives less than this ends it. The kernel fills a page
+/// with whole lines, and a line has less than 512 bytes: a read that is shorter
+/// than a page without one line stopped at the last line
+/// (`seq_read_iter` of `fs/seq_file.c`).
+const SHORT: usize = 4096 - 512;
+
+/// A table, with no read after its end. After the last line the kernel looks
+/// through all its connections for one more, so an empty read costs as much as
+/// the one before it.
+struct Table {
+    file: File,
+    ended: bool,
+}
+
+impl Read for Table {
+    fn read(&mut self, room: &mut [u8]) -> std::io::Result<usize> {
+        if self.ended {
+            return Ok(0);
+        }
+        let bytes = self.file.read(room)?;
+        self.ended = bytes < SHORT.min(room.len());
+        Ok(bytes)
+    }
+}
+
+/// The table at `path`.
+fn table(path: &Path) -> std::io::Result<BufReader<Table>> {
+    let (file, _) = pod_core::files::open_public(path)?;
+    Ok(BufReader::new(Table { file, ended: false }))
+}
+
 impl Order {
     /// The order of this host. A proof that fails is tried again at the next
     /// call, and gives [`Order::Any`] now.
@@ -69,8 +101,7 @@ fn prove() -> std::io::Result<Order> {
     };
     let listening = ports(listeners.iter().map(TcpListener::local_addr).collect())?;
     let connected = ports(clients.iter().map(TcpStream::local_addr).collect())?;
-    let (file, _) = pod_core::files::open_public(Path::new(TCP_V4))?;
-    order_of(BufReader::new(file), &listening, &connected)
+    order_of(table(Path::new(TCP_V4))?, &listening, &connected)
 }
 
 /// The order of the table `text`, which must have a listening socket on each
@@ -102,8 +133,8 @@ fn order_of(text: impl std::io::BufRead, listening: &HashSet<u16>, connected: &H
 pub(crate) fn on_port(root: &Path, port: u16, order: Order) -> Result<Vec<(IpAddr, u64)>, Code> {
     let mut out = Vec::new();
     for (file, family) in [(TCP_V4, Family::V4), (TCP_V6, Family::V6)] {
-        let table = match pod_core::files::open_public(&root.join(file.trim_start_matches('/'))) {
-            Ok((table, _)) => BufReader::new(table),
+        let table = match table(&root.join(file.trim_start_matches('/'))) {
+            Ok(table) => table,
             Err(e) if family == Family::V6 && e.kind() == ErrorKind::NotFound => continue,
             Err(_) => return Err(Code::OwnerUnreadable),
         };
@@ -123,6 +154,8 @@ pub(crate) fn on_port(root: &Path, port: u16, order: Order) -> Result<Vec<(IpAdd
 
 #[cfg(test)]
 mod tests {
+    use std::io::BufRead as _;
+
     use super::*;
 
     fn line(port: u16, state: u8) -> String {
@@ -145,6 +178,24 @@ mod tests {
         assert_eq!(order(&[(1, 10), (2, 10), (3, 1), (4, 1), (9, 10)]), Some(Order::Any));
         assert_eq!(order(&[(1, 10), (2, 10), (3, 1)]), None, "a connection is not there");
         assert_eq!(order(&[(1, 10), (3, 1), (4, 1)]), None, "a listener is not there");
+    }
+
+    /// The end of a table takes no read of its own, and a table of any size is
+    /// read whole.
+    #[test]
+    fn a_short_read_is_the_end_of_a_table() {
+        let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-portal-table").unwrap();
+        let path = dir.join("tcp");
+        for lines in [1, 40, 600] {
+            std::fs::write(&path, line(1, 10).repeat(lines)).unwrap();
+            let mut table = table(&path).unwrap();
+            // Line by line, as a scan reads: a large read goes past the buffer.
+            let read = table.by_ref().lines().take(lines).filter(|line| line.is_ok()).count();
+            assert_eq!(read, lines);
+            assert!(table.get_ref().ended, "{lines} lines: one more read would come");
+            assert_eq!(table.read_to_end(&mut Vec::new()).unwrap(), 0);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// Linux keeps the order.

@@ -106,12 +106,15 @@ of memory, measured with 1000 of them; the buffers of the kernel come on top.
   of it, the server reads what it sent into memory, and waits for
   `--dead-after` again. A client that sends nothing then is `client_dead`,
   after two to three times `--dead-after`.
+* Each client is judged by itself. The server keeps 12 MiB for all such clients
+  and reads them one after the other, each one to its end. A client that ends
+  gives its share to the next one. So many of them can take some rounds of
+  `--dead-after`. With no memory left, the server still finds a client that has
+  nothing more to read.
 * The server does not judge a client that it cannot read to its end: one that
-  sent its Close or ended its stream, which owes no pong, and one that sent
-  more than the 12 MiB that the server keeps for all such clients. Their slots
-  are free after `--stall-after` at the latest. Clients share the 12 MiB in the
-  order of their bytes: three that each send more than 4 MiB and then stop can
-  all keep their slots so long.
+  sent its Close or ended its stream, which owes no pong, and one that has more
+  to read than the free part of the 12 MiB. Its slot is free after
+  `--stall-after` at the latest.
 
 ## The replacement of a server
 
@@ -188,8 +191,8 @@ its own on the loopback, for the time of one read. On a kernel with another
 order, such as gVisor, each check reads the whole table. A table with a line
 that does not parse is `owner_unreadable`.
 
-The check runs two times for each login, and costs 13 to 19 ms of processor time
-in all on a host with up to 5000 sockets, and 60 ms with 60000. Nearly all of it
+The check runs two times for each login, and costs about 13 ms of processor
+time in all on a host with 5000 sockets, and 23 ms with 50000. Nearly all of it
 is the end of `/proc/net/tcp6`: with few IPv6 connections, the kernel looks
 through its whole table of connections for the next line.
 

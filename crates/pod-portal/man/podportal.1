@@ -119,8 +119,10 @@ second can thus stall. Give \-\-stall\-after 15m for such a target.
 .PP
 A client that sends nothing while its target takes no bytes loses its place
 after two to three times \-\-dead\-after. This holds when podportal can read
-all that the client sent. It keeps 12 MiB at most for all such clients. A
-client that sent more keeps its place until \-\-stall\-after.
+all that the client sent. It keeps 12 MiB at most for all such clients, and
+reads them one after the other. A client that ends gives its part to the next
+one. A client with more to read than the free part keeps its place until
+\-\-stall\-after.
 .PP
 At the start, podportal compares the memory that its connections can need with
 the memory limit of its cgroup. When the limit is smaller, the log has one

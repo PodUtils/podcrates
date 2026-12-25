@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/quiet.rs b/crates/pod-portal/src/quiet.rs
+index b92b48b7..93f0aa72 100644
+--- a/crates/pod-portal/src/quiet.rs
++++ b/crates/pod-portal/src/quiet.rs
+@@ -134,7 +134,7 @@ where
+             let kept = session.ahead();
+             let (most, look) = if turn.is_some() && share.hold(kept + READ) {
+                 (share.bytes, false)
+-            } else if looked < LOOK && kept < share.bytes + LOOKS {
++            } else if looked > LOOK && kept < share.bytes + LOOKS {
+                 (kept + LOOK - looked, true)
+             } else {
+                 break ReadAhead::Full;
