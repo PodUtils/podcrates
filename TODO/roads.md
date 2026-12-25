@@ -3422,7 +3422,7 @@ cargo test -p pod-egress --features standin via
 **Milestone:** M4
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -3460,6 +3460,11 @@ T-036 is done.
 2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). The relay role is podcrates' (T-036, T-3106). The state of the pairs
 is pure state of `pod-relay-core` (call C1681), so a Worker and a
 middleware can keep the same state.
+
+T-4529 has the first part: `podrelay serve --state DIR` keeps the pairs in
+a file of DIR and reads them at the start, so a node joins again with its
+old pair after a restart. One host alone uses a directory: a lock refuses a
+second one. Asks 2 and 5 (a second host that reads the file) are open.
 
 # T-2049: `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4)
 
@@ -8762,3 +8767,45 @@ The measurements must show:
 ## Start condition
 
 T-039 is done.
+
+# T-4529: `podrelay`: nets that the relay does not know before: a signed list for each owner's key, legs by key between its members, and pairs that survive a restart
+
+**Source:** the owner's need: about 30 machines, containers with outgoing HTTPS alone, are made and thrown away each day, and reach each other with podssh's net while the owner's PC is off. The session of podssh gave the split into an index and a body.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** L
+**Status:** partial
+
+## Problem
+
+`POST /v1/leg/KEY` serves the one net whose file `--mint net` names. A public relay cannot serve many nets that it does not know. The pairs of `podrelay` are in memory, so a restart ends each pair and each node.
+
+1. The relay keeps one signed list for each owner's key. It takes a list only with the owner's signature and a higher serial, gives it to the members of that list, and draws legs by key between them.
+2. A new list that lacks a key ends the open legs and the pairs of that key at once.
+3. The serial survives a restart and a deletion.
+4. The pairs survive a restart (T-2048).
+5. A flood of new owners cannot push out or lock out the owners that are there.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/ssh/leg.rs`, `crates/pod-relay-core/src/ssh/keys.rs`, `crates/pod-relay-core/src/ssh/pairs.rs`, and `docs/mesh.md` of podssh.
+- `Road` of `crates/pod-relay-serve/src/route.rs` had no row for `/v1/leg/`: the daemon answered `404` there. The tests of the leg call the road with no daemon, so they did not see it.
+- A public key is public. A relay that draws a leg by the node's key alone gives the owner of any list a leg to the machine of a stranger whose key it wrote there.
+
+## Approach
+
+1. The contract, `docs/relay-nets.md`, with the vectors `crates/pod-relay-core/vectors/net-index.json`. `scripts/net-index-vectors.py` writes and checks them from the page alone.
+2. The sans-IO core in `pod-relay-core`, which builds for wasm32.
+3. `podrelay serve --state DIR` keeps the pairs. `--nets WHOM` serves the nets; it is off by default.
+4. The client in `pod-relay`: put, get with a known serial, pair and leg by key.
+5. A test for each rule of the page. Plants for the end of the legs of a removed member and for the serial after a deletion.
+
+## Prove
+
+```sh
+python3 -I scripts/net-index-vectors.py
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-relay-serve --all-features --test nets --test nets_state
+sh scripts/plant-each.sh net-removed-member-keeps-its-legs net-serial-lost-after-a-deletion
+```

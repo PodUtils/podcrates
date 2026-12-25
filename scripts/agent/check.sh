@@ -147,6 +147,7 @@ echo "size $s"; [ "$s" -eq 0 ] || { rc=1; grep -v "^ok \|^check-size:" "$log/siz
     python3 -I scripts/check-vendor.py && python3 -I scripts/check-vendor.py --self-test &&
     python3 -I scripts/check-private-replace.py && python3 -I scripts/check-results.py &&
     python3 -I scripts/check-wire-vectors.py && python3 -I scripts/check-wire-vectors.py --plant &&
+    python3 -I scripts/net-index-vectors.py && python3 -I scripts/net-index-vectors.py --plant &&
     python3 -I scripts/check-history.py && python3 -I scripts/check-history.py --self-test &&
     python3 -I scripts/check-markers.py && python3 -I scripts/check-markers.py --self-test &&
     python3 -I scripts/check-callids.py && python3 -I scripts/check-callids.py --self-test &&
