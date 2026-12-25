@@ -244,3 +244,40 @@ async fn split_http_idle_timeout_resets_on_rx_and_fires_when_idle() {
     .await
     .expect("idle reaper tears down silent Split-HTTP session");
 }
+
+/// The caps of a session hold on this transport too: a body past the cap of
+/// bytes gets `413`, and a session past its age ends, with its words.
+#[tokio::test]
+async fn split_http_ends_a_session_at_the_caps_of_the_road() {
+    let secret = Secret::new(b"testonly-split-caps-secret-32byt").unwrap();
+    let lines = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let said = lines.clone();
+    let sink = Arc::new(move |event: pod_core::Event| said.lock().unwrap().push(event.text));
+    let mut ssh = Ssh::new(vec![secret.clone()], sink).unwrap();
+    ssh.policy.private = true;
+    ssh.limits.bytes = 8;
+    ssh.limits.session = Duration::from_millis(500);
+    let ssh = Arc::new(ssh);
+    let tok = mint(&secret, Scope::Forward, now_ms(), 3_600_000).unwrap();
+    let port = start_relay(ssh.clone()).await;
+    let target = start_echo_target().await.port();
+    let post = |sid: &str, body: &str| {
+        format!(
+            "POST /s/{sid}?host=127.0.0.1&port={target}&piggyback=0 HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Relay-Token: {tok}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    };
+    let (status, _, body) = raw_http(port, post("0123456789abcdef0123456789abcdef", "nine byte").as_bytes()).await;
+    assert_eq!(status, 413, "{}", String::from_utf8_lossy(&body));
+    assert_eq!(ssh.split.live(), 0, "the session ended at its cap of bytes");
+
+    let (status, _, _) = raw_http(port, post("abcdef0123456789abcdef0123456789", "8 bytes!").as_bytes()).await;
+    assert_eq!(status, 200, "the cap's bytes and not one more");
+    let ended = async {
+        while ssh.split.live() > 0 {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    };
+    tokio::time::timeout(LIMIT, ended).await.expect("the session ends at its age");
+    assert!(lines.lock().unwrap().iter().any(|l| l.starts_with("split session time cap")), "{lines:?}");
+}

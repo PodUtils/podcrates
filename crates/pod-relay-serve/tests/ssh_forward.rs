@@ -171,6 +171,31 @@ async fn the_byte_cap_ends_a_session_that_carries_more_with_1009() {
     assert_eq!(got.len(), 1 << 20, "the cap's bytes and not one more");
 }
 
+/// The default road has no cap of bytes, which `/relays.json` says for each
+/// road: one session with no layer carries more than 64 MiB, to its target's
+/// own end.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_session_of_the_default_road_carries_more_than_64_mib() {
+    const LONG: usize = 80 << 20;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let Ok((mut tcp, _)) = listener.accept().await else { return };
+        let _ = tcp.write_all(&vec![7u8; LONG]).await;
+        let _ = tcp.shutdown().await;
+        let mut sink = [0u8; 4096];
+        while matches!(tcp.read(&mut sink).await, Ok(n) if n > 0) {}
+    });
+    let (role, client) = limited(port, Limits::default()).await;
+    let doc = relays(&role).await;
+    for member in ["max_session_bytes", "max_reverse_session_bytes"] {
+        assert_eq!(doc["limits"][member], (1_u64 << 53) - 1, "{member}: {doc}");
+    }
+    let (got, close) = until_close(&client, Duration::from_secs(200)).await;
+    assert_eq!(close, (Some(1000), "target closed".to_string()));
+    assert_eq!(got.len(), LONG, "each byte of the target");
+}
+
 /// A target that reads its client's input to its end, then answers `delay`
 /// later with the count; with `closes` it then closes, else it holds.
 async fn late(delay: Duration, closes: bool) -> u16 {

@@ -10,6 +10,8 @@ mod conform;
 mod cover;
 #[path = "podrelay/door.rs"]
 mod door;
+#[path = "podrelay/limits.rs"]
+mod limits;
 #[path = "podrelay/list.rs"]
 mod list;
 #[path = "podrelay/manual.rs"]

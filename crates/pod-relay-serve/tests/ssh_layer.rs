@@ -383,6 +383,50 @@ async fn through_the_role_the_answer_after_the_end_of_a_request_comes_back() {
     until_forgotten(&role).await;
 }
 
+/// The bytes of each way of a session that is longer than 64 MiB.
+const LONG: usize = 40 * MIB;
+
+/// One session of the layer, [`LONG`] each way, at a road whose cap of a
+/// session is `cap`, with the settings that the offer gives to a client that
+/// trusts the relay. Each byte comes back, and the target is dialed once. The
+/// links that the session took.
+async fn links_of_a_long_session(cap: u64) -> usize {
+    let role = Role::start(|ssh| {
+        ssh.policy.private = true;
+        ssh.limits.bytes = cap;
+    })
+    .await;
+    let token = token();
+    let (target, dials) = echo_target(LONG).await;
+    let mut tcp = TcpStream::connect(("127.0.0.1", role.port)).await.unwrap();
+    let offered = offer::over(&mut tcp, AGENT, &format!("127.0.0.1:{}", role.port), &relay(&role)).await;
+    let settings = offered.expect("/relays.json").fit_at(Settings::default(), true);
+    let dialer = Dialer::on_loopback(relay(&role), "127.0.0.1", target, &token).unwrap();
+    let first = dialer.link(&mut |_: &str| {}).await.expect("the first link");
+    let client = client::start(first, Ask::New, settings, &mut OsEntropy).await.expect("the handshake");
+    let (app, ours) = tokio::io::duplex(256 * 1024);
+    let (mut from_app, mut to_app) = tokio::io::split(ours);
+    let sent = tokio::spawn(async move { send_data(&mut to_app, LONG).await });
+    let back = tokio::spawn(async move { received(&mut from_app).await });
+    let mut notes = Vec::new();
+    let session = carry(&dialer, client, app, |note| notes.push(note));
+    let outcome = tokio::time::timeout(LIMIT, session).await.expect("the session ended within the limit");
+    assert!(ended_well(&outcome), "{outcome:?}; {notes:?}");
+    let (count, digest) = tokio::time::timeout(LIMIT, back).await.expect("the bytes back").unwrap();
+    assert_eq!((count, digest), (LONG, sent.await.unwrap()), "each byte came back, in order");
+    assert_eq!(dials.load(Ordering::SeqCst), 1, "one connection to the target for the whole session");
+    role.events.lock().unwrap().iter().filter(|line| line.starts_with("upgrade layer")).count()
+}
+
+/// The move of a session goes by the cap that the road publishes: none at a
+/// road with no cap, and one before each cap of 64 MiB.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_long_session_moves_at_a_road_with_a_cap_alone() {
+    let no_cap = pod_relay_core::contract::ssh::NO_BYTE_CAP;
+    assert_eq!(links_of_a_long_session(no_cap).await, 1, "no move at a road with no cap");
+    assert!(links_of_a_long_session(64 << 20).await >= 2, "a move before the cap of 64 MiB");
+}
+
 async fn bind() -> TcpListener {
     TcpListener::bind("127.0.0.1:0").await.expect("a port on the loopback")
 }
