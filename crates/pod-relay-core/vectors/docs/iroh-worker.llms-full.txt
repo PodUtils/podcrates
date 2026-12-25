@@ -7,7 +7,7 @@ A public relay for iroh endpoints, in two parts:
 - **The Cloudflare Worker** (the fallback): the same relay protocol over WebSocket at `/relay`. It has
   no UDP, so it has no QUIC address discovery.
 
-The contract has the version **2026-12-08-r6**.
+The contract has the version **2026-12-25-r1**.
 This host: the Cloudflare deployment of the relay, the fallback route.
 
 ## Exact addresses
@@ -49,9 +49,10 @@ The state of each middleware, as the colo of this answer sees it:
 
 - `https://mw-lax-1.iroh.relay.ajam.dev`: `mw-lax-1` (us-west, LAX): **preferred**, 65 ms (median 65 ms, 1 probe)
 
-A Worker gets `https://HOST/health` of each middleware two times, back to back, from the colo that
-answers, each with a timeout of 2500 ms. The faster time is the sample, and a failure of either GET
-is a failed probe. The Worker probes the middleware again after 30 s. A healthy middleware gives
+A Worker gets `https://HOST/health` of each middleware one time from the colo that
+answers, with a timeout of 2500 ms. Its time is the sample, and a failure
+is a failed probe. The
+Worker probes the middleware again after 30 s. A healthy middleware gives
 a 200 JSON object, `ok` is not false, `paused` is not true, and the road `iroh` is not false.
 The state follows the minimum of the last 5 healthy probe times in 10 min. A middleware becomes
 **preferred** under 150 ms, and becomes **slow** again only over 200 ms. A failed probe makes it

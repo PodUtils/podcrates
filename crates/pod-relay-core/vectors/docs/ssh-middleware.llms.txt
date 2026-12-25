@@ -1,6 +1,6 @@
 # mw-lax-1.ssh.relay.ajam.dev documentation index
 
-> The ssh relay: a WebSocket to TCP relay, contract version 2026-12-20-r1. This file is made from the
+> The ssh relay: a WebSocket to TCP relay, contract version 2026-12-25-r2. This file is made from the
 > configuration of this host and the `Host` of the request. Open only the pages that your task needs.
 
 - [Full document](https://mw-lax-1.ssh.relay.ajam.dev/llms-full.txt): the roads, the token, the close codes and the limits, as plain-text Markdown.

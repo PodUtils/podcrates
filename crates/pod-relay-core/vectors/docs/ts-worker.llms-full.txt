@@ -8,7 +8,7 @@ A public DERP relay for each tailnet, in two parts:
 - **The Cloudflare Worker** (the fallback): DERP over WebSocket only. Only a DERP client with
   WebSocket can use it.
 
-The contract has the version **2026-12-08-r8**.
+The contract has the version **2026-12-25-r1**.
 This host: the Cloudflare deployment of the relay, the fallback route.
 
 ## Exact addresses
@@ -35,20 +35,21 @@ The state of each middleware, as the colo of this answer sees it:
 
 A Worker gets `https://HOST/health` of each middleware two times, back to back, from the colo that
 answers, each with a timeout of 2500 ms. The faster time is the sample, and a failure of either GET
-is a failed probe. The Worker probes the middleware again after 30 s. A healthy middleware gives
+is a failed probe. The
+Worker probes the middleware again after 30 s. A healthy middleware gives
 a 200 JSON object, `ok` is not false, `paused` is not true, and the road `derp` is not false.
 The state follows the minimum of the last 5 healthy probe times in 10 min. A middleware becomes
 **preferred** under 150 ms, and becomes **slow** again only over 200 ms. A failed probe makes it
 **down** at once and clears its samples. The order: the preferred middlewares (fastest first),
-then the hosts of the deployment, then the slow middlewares. A down middleware, and one with no
+then the slow middlewares, then the hosts of the deployment. A down middleware, and one with no
 probe from this colo yet, is not in the order.
 
 ## Hosts in order (`/relays.json`)
 
 | rank | URL | kind | state | probe ms |
 | --- | --- | --- | --- | --- |
-| 0 | `wss://tcp.ts.relay.ajam.dev/derp` | cloudflare | fallback | - |
-| 1 | `wss://mw-lax-1.ts.relay.ajam.dev/derp` | middleware | slow | 190 |
+| 0 | `wss://mw-lax-1.ts.relay.ajam.dev/derp` | middleware | slow | 190 |
+| 1 | `wss://tcp.ts.relay.ajam.dev/derp` | cloudflare | fallback | - |
 
 A WebSocket DERP client tries these hosts in order, and goes to the next host when one fails.
 Each middleware has its own DERP server key. The client learns it in the handshake
@@ -104,9 +105,11 @@ curl -sS -X POST https://tcp.ts.relay.ajam.dev/v1/admit --data "$(tailscale stat
 | 1008 | mesh not supported |
 | 1009 | frame too large |
 | 1003 | binary frames only |
+| 1011 | relay backpressure |
 
 ## Limits
 
 - A DERP frame has at most 1048576 bytes; a packet has at most 65536 bytes.
-- A receiver with over 1 MiB that it did not get loses its packets; the relay does not queue them.
+- A receiver with over 2 MiB that it did not get loses its packets; the relay does not queue them.
+  Over 32 MiB for all receivers, the relay closes the slowest ones (`1011 relay backpressure`).
 - The Worker has no UDP: no STUN there. The middlewares serve STUN.

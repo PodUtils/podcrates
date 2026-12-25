@@ -30,7 +30,7 @@
           "mint": "/v1/mint",
           "scope": "iroh"
         },
-        "version": "2026-12-08-r6"
+        "version": "2026-12-25-r1"
       },
       "deployment": {
         "hosts": [],
@@ -48,8 +48,8 @@
         "origin": "iroh.relay.ajam.dev",
         "pin": {
           "spec_bytes": 4793,
-          "spec_sha256": "154c2ca440c9e98b73012778b9e4ed3be012bcf6447e9eb7a4972aa6696d365d",
-          "version": "2026-12-08-r6"
+          "spec_sha256": "b4391330f5ee3dc24a790f6203114e3eb1c82800e1e22d54fb2f4d9f40ab55fe",
+          "version": "2026-12-25-r1"
         },
         "service": "ajam-iroh-relay"
       }
@@ -288,15 +288,28 @@
           ]
         },
         "flow": {
-          "backlog_max_bytes": 2097152,
+          "backlog_max_bytes": 8388608,
           "denied_port": 25,
           "half_close_idle_ms": 15000,
           "keepalive_ms": 25000,
-          "pause_bytes": 1048576,
+          "pause_bytes": 4194304,
           "precheck_max_ms": 400,
-          "resume_bytes": 262144,
+          "resume_bytes": 1048576,
           "stall_ms": 60000,
+          "target_backlog_max_bytes": 4194304,
           "target_write_max_bytes": 32768
+        },
+        "forward": {
+          "end": {
+            "middleware": true,
+            "query": "end=frame",
+            "worker": false
+          },
+          "taken": {
+            "middleware": true,
+            "query": "taken=frame",
+            "worker": true
+          }
         },
         "limits": {
           "connect_timeout_ms": 10000,
@@ -338,7 +351,8 @@
           "replace_every_ms": 5000,
           "replace_query": "replace=1",
           "session_bytes_max": 9007199254740991,
-          "session_id_len": 32
+          "session_id_len": 32,
+          "worker_queue_bytes": 8388608
         },
         "token": {
           "forms": [
@@ -350,7 +364,7 @@
           "scope": "forward"
         },
         "unpublished_session_bytes": 67108864,
-        "version": "2026-12-20-r1"
+        "version": "2026-12-25-r2"
       },
       "deployment": {
         "hosts": [
@@ -374,9 +388,9 @@
         ],
         "origin": "tcp.ssh.relay.ajam.dev",
         "pin": {
-          "spec_bytes": 25240,
-          "spec_sha256": "4d1e8671ee116c824e3dddead86fd0a1e9a02a694cf34ff8dac3a048bc1fa0c4",
-          "version": "2026-12-20-r1"
+          "spec_bytes": 28140,
+          "spec_sha256": "55324e04694e290c47368631323c40543f20ea6e27da80e4975f2cdad863b36f",
+          "version": "2026-12-25-r2"
         },
         "service": "ajam-relay"
       }
@@ -426,7 +440,8 @@
           "frame_max_bytes": 1048576,
           "keepalive_ms": 60000,
           "packet_max_bytes": 65536,
-          "unsent_max_bytes": 1048576
+          "unsent_max_bytes": 2097152,
+          "unsent_total_max_bytes": 33554432
         },
         "paths": {
           "admit": "/v1/admit",
@@ -445,7 +460,14 @@
         "region_id": 900,
         "stun_port": 3478,
         "subprotocol": "derp",
-        "version": "2026-12-08-r8"
+        "version": "2026-12-25-r1",
+        "worker_closes": [
+          {
+            "code": 1011,
+            "reason": "relay backpressure",
+            "side": "client"
+          }
+        ]
       },
       "deployment": {
         "hosts": [],
@@ -462,9 +484,9 @@
         ],
         "origin": "tcp.ts.relay.ajam.dev",
         "pin": {
-          "spec_bytes": 9628,
-          "spec_sha256": "36201b43cd590e07fdb64cd0ff4d1ee141c0a15ee078b439ec788edc786a798a",
-          "version": "2026-12-08-r8"
+          "spec_bytes": 10144,
+          "spec_sha256": "53e69201845976297dd5e6a56347428d83b38e3b982c743f333549c1645cd22e",
+          "version": "2026-12-25-r1"
         },
         "service": "ajam-ts-relay"
       }

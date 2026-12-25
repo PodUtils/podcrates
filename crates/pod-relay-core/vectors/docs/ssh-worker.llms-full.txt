@@ -1,7 +1,7 @@
 # tcp.ssh.relay.ajam.dev: WebSocket to TCP relay
 
 A WebSocket to TCP relay: binary WebSocket frames carry the raw TCP stream in each direction.
-The contract has the version **2026-12-20-r1** and the protocol `rfc6455-binary-raw-tcp`.
+The contract has the version **2026-12-25-r2** and the protocol `rfc6455-binary-raw-tcp`.
 This host: the Cloudflare deployment of the relay, the fallback route.
 
 ## Exact addresses
@@ -30,6 +30,19 @@ Open a WebSocket to `wss://tcp.ssh.relay.ajam.dev/connect/<public-host>/<port>` 
 can use the road, as the token is the credential. The relay writes the binary frames to the TCP socket of the target in order; the
 bytes of the target come back as binary frames. A target can use any TCP protocol. The relay
 refuses the port 25 on each road.
+
+The end of one side: after the Close of a client the bytes of the target still come. This host does
+not offer `?end=frame`: `/relays.json` has no `forward.end`. A close of its write side to the target
+closes the read side too. A web page that needs the answer after its end uses a middleware.
+
+The window of an upload: a WebSocket cannot tell a client to wait. A client that asks for
+`?taken=frame` gets the window N in bytes in the header `X-Relay-Taken` of the `101`, and in one hello for
+all options, such as
+`{"type":"hello","taken":"frame","window":3145728}`. The text frame `{"type":"taken","bytes":98304}` counts all
+payload bytes from the start that the connection of this host to the target took. It says nothing
+of the program of the target. Keep the bytes sent and not counted at N or less, and read the
+socket while you wait. Less than 65536 bytes can stay uncounted. `/relays.json` of a host with this option has
+`forward.taken` with the value `frame`. A host without it ignores the query and sends no such frame.
 
 ## Getting a token
 
@@ -73,7 +86,8 @@ control frames and sends binary frames of at most 65536 bytes. `limits.max_rever
 of `/relays.json` is the cap of a session, in the two directions together. Where a relay does not
 give it, a session can end at 64 MiB (`1009 session byte cap`). `limits.reverse_queue_bytes` is the
 bytes that can wait for one slow receiver, 1 MiB where a relay does not give it. Over it, the
-relay closes `1011 relay backpressure`. The node is one receiver: its sessions share its queue.
+relay closes the slow operator `1011 relay backpressure`, and not the node. The node is one
+receiver: its sessions share its queue.
 
 ## Hosts in order (`/relays.json`)
 
@@ -103,7 +117,8 @@ The state of each middleware, as the colo of this answer sees it:
 
 A Worker gets `https://HOST/health` of each middleware two times, back to back, from the colo that
 answers, each with a timeout of 2500 ms. The faster time is the sample, and a failure of either GET
-is a failed probe. The Worker probes the middleware again after 30 s. A healthy middleware gives
+is a failed probe. The
+Worker probes the middleware again after 30 s. A healthy middleware gives
 a 200 JSON object, `ok` is not false, `paused` is not true, and the road `forward` is not false.
 The state follows the minimum of the last 5 healthy probe times in 10 min. A middleware becomes
 **preferred** under 150 ms, and becomes **slow** again only over 200 ms. A failed probe makes it
@@ -111,7 +126,7 @@ The state follows the minimum of the last 5 healthy probe times in 10 min. A mid
 then the hosts of the deployment, then the slow middlewares. A down middleware, and one with no
 probe from this colo yet, is not in the order.
 
-## Forward close codes (version 2026-12-20-r1)
+## Forward close codes (version 2026-12-25-r2)
 
 A reason in angle brackets holds the text of the runtime or of the target.
 
@@ -140,13 +155,13 @@ A reason in angle brackets holds the text of the runtime or of the target.
 Before `101`, a refusal is plain HTTP: `400` bad target, `403` token or policy, `426` no upgrade,
 `429` brake, `502` target not reachable, `503` paused or not configured.
 
-Flow control: over 1 MiB in the queue to the client, the relay stops the read of the target, and
-reads it again under 256 KiB. A write to the target has at most 32 KiB. Over 2 MiB in a queue, the
-relay closes `1013`. A client that reads nothing for 60 s over the pause closes `1013 client
+Flow control: over 4 MiB in the queue to the client, the relay stops the read of the target, and
+reads it again under 1 MiB. A write to the target has at most 32 KiB. Over 8 MiB in the queue to
+the client, or 4 MiB in the queue to the target, the relay closes `1013`. A client that reads nothing for 60 s over the pause closes `1013 client
 receive stalled`. After the Close of a client, the relay reads the target until it is silent for
 15 s.
 
-## Reverse close codes (version 2026-12-20-r1)
+## Reverse close codes (version 2026-12-25-r2)
 
 | Code | Reason | Observed by |
 | --- | --- | --- |
@@ -197,5 +212,5 @@ cut to 100 characters and 123 UTF-8 bytes.
   count as payload.
 - A session ends after 720 min (`1001 session time cap`). It has no cap of bytes.
 - A frame of a client has at most 262144 bytes.
-- `/relays.json` gives the limits as `limits`: `connect_timeout_ms` 10000, `idle_timeout_ms` 180000, `max_session_ms` 43200000, `max_session_bytes` 9007199254740991, `max_frame_bytes` 262144.
+- `/relays.json` gives the limits as `limits`: `connect_timeout_ms` 10000, `idle_timeout_ms` 180000, `max_session_ms` 43200000, `max_session_bytes` 9007199254740991, `max_frame_bytes` 262144, `max_reverse_session_bytes` 9007199254740991, `reverse_queue_bytes` 8388608.
 - A limit of bytes of 9007199254740991 or more is no cap.

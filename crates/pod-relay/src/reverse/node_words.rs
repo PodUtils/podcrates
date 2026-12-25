@@ -22,14 +22,14 @@ pub fn is_no_road(status: u16, body: &str) -> bool {
     status == 503 && body.to_ascii_lowercase().contains("reverse: unavailable")
 }
 
-/// The line of a node that ends with [`Exit::NoReverseRoad`].
+/// The line of a node that ends with `Exit::NoReverseRoad`.
 pub fn no_road_line() -> String {
     "the relay answered 503 (reverse: unavailable): it has no reverse road; use another relay whose /health says \
      reverse is on"
         .to_string()
 }
 
-/// The line of a node that ends with [`Exit::NameInUse`] at
+/// The line of a node that ends with `Exit::NameInUse` at
 /// `Settings::lost_hold`, after `held` of `409`.
 pub fn held_line(held: Duration) -> String {
     format!(

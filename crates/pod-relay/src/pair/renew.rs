@@ -7,7 +7,7 @@
 //! that it does not have (404, or 405), which is no refusal, or with `400`
 //! and the list of its reverse paths (PodUtils/podssh#294), which says the
 //! same. An older relay role renews with the stop token alone. A node that
-//! runs renews its pair by itself ([`own`]).
+//! runs renews its pair by itself (`own`).
 
 use serde::Deserialize;
 
