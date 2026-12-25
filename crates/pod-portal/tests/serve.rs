@@ -12,6 +12,7 @@ use pod_ws::frame::{OPCODE_BINARY, OPCODE_CLOSE};
 use sha2::{Digest as _, Sha256};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::task::JoinSet;
 
 #[tokio::test]
 async fn bytes_go_both_ways_and_the_status_counts_them() {
@@ -131,33 +132,84 @@ async fn the_limit_refuses_one_more_connection_until_a_slot_is_free() {
     assert_eq!(served.portal.status().open, 32);
 }
 
-/// Connections that show no token take no slot, are cut by newer ones, and
-/// end after the time of a head.
-#[tokio::test]
-async fn connections_with_no_token_take_no_slot() {
-    pod_testkit::need_loopback!();
-    let bounds = Bounds { waiting: 4, head: Duration::from_secs(2), ..Bounds::default() };
-    let settings = Settings { max_connections: 1, bounds, ..settings(&[format!("vm={}", echo("").await)]) };
-    let served = Served::new(settings).await;
-    let mut silent = Vec::new();
-    for n in 0..8 {
-        let mut tcp = TcpStream::connect(served.at).await.unwrap();
-        // A head that never ends.
+/// `count` connections with no token: a head that never ends, or no byte.
+/// Each task ends when the server closes its connection.
+async fn silent(at: std::net::SocketAddr, count: usize) -> JoinSet<Vec<u8>> {
+    let mut silent = JoinSet::new();
+    for n in 0..count {
+        let mut tcp = TcpStream::connect(at).await.unwrap();
         if n % 2 == 0 {
             tcp.write_all(b"GET /ws HTTP/1.1\r\nHost: portal.test\r\nX-Slow: ").await.unwrap();
         }
-        silent.push(tcp);
+        silent.spawn(async move {
+            let mut got = Vec::new();
+            // An end, or a reset for the bytes that the server left.
+            let _ = tcp.read_to_end(&mut got).await;
+            got
+        });
     }
+    silent
+}
+
+/// Connections that show no token take no slot, and newer ones cut them long
+/// before the time of a head.
+#[tokio::test]
+async fn connections_with_no_token_take_no_slot() {
+    pod_testkit::need_loopback!();
+    let bounds = Bounds { waiting: 4, head: Duration::from_secs(3600), ..Bounds::default() };
+    let settings = Settings { max_connections: 1, bounds, ..settings(&[format!("vm={}", echo("").await)]) };
+    let served = Served::new(settings).await;
+    let mut silent = silent(served.at, 8).await;
     let client = ask(served.at, "/ws", &good()).await.expect("a client with a token");
     client.send_binary(b"k").await.unwrap();
     assert_eq!(soon("the echo", client.read_frame()).await.unwrap().payload, b"k");
     assert_eq!(served.portal.status().open, 1);
-    for (n, mut tcp) in silent.into_iter().enumerate() {
-        let mut got = Vec::new();
-        // The server closes: an end, or a reset for the bytes that it left.
-        let _ = soon("the end of a silent connection", tcp.read_to_end(&mut got)).await;
+    // Nine connections came to a line of four: the client was the last one.
+    for n in 0..5 {
+        let got = soon("the cut of a silent connection", silent.join_next()).await.unwrap().unwrap();
         assert!(got.is_empty(), "connection {n}: {got:?}");
     }
+    assert!(silent.try_join_next().is_none(), "a line with room cuts nobody");
+}
+
+/// A connection that shows no token ends after the time of a head.
+#[tokio::test]
+async fn a_head_that_never_ends_has_a_time() {
+    pod_testkit::need_loopback!();
+    let bounds = Bounds { head: Duration::from_millis(300), ..Bounds::default() };
+    let served = Served::new(Settings { bounds, ..settings(&[format!("vm={}", echo("").await)]) }).await;
+    let mut silent = silent(served.at, 2).await;
+    while let Some(got) = soon("the end of a silent connection", silent.join_next()).await {
+        assert!(got.unwrap().is_empty());
+    }
+}
+
+/// A target that reads nothing loses its connection after its bound, with a
+/// word in the log and in the status, and the slot is free.
+#[tokio::test]
+async fn a_target_that_takes_no_bytes_gives_the_slot_back() {
+    pod_testkit::need_loopback!();
+    let still = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let settings = Settings {
+        max_connections: 1,
+        stall_after: Duration::from_secs(1),
+        ..settings(&[format!("vm={}", still.local_addr().unwrap())])
+    };
+    let served = Served::new(settings).await;
+    let client = ask(served.at, "/ws", &good()).await.unwrap();
+    let (_unread, _) = soon("the connection to the target", still.accept()).await.unwrap();
+    // More than the buffers of the kernel take.
+    let load = tokio::spawn(async move { while client.send_binary(&[7; 256 << 10]).await.is_ok() {} });
+    served.until("a free slot", |status| status.opened_total == 1 && status.open == 0).await;
+    let status = served.portal.status();
+    assert_eq!(status.targets[0].last_error.as_deref(), Some("target_stalled"));
+    soon("the line of the end", async {
+        while !served.log().contains("why=\"target_stalled\"") {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    soon("the end of the client", load).await.unwrap();
 }
 
 /// A client that answers no ping loses its slot to the next one.

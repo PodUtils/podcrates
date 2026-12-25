@@ -23,6 +23,7 @@ const TOKEN_MOST: u64 = 4096;
 const DAY: u64 = 24 * 60 * 60;
 const PING: Rule = Rule::new("--ping", SPAN, Kind::Span, 1, DAY);
 const DEAD_AFTER: Rule = Rule::new("--dead-after", SPAN, Kind::Span, 2, DAY);
+const STALL_AFTER: Rule = Rule::new("--stall-after", SPAN, Kind::Span, 1, 2 * DAY);
 const DRAIN: Rule = Rule::new("--drain", SPAN, Kind::Span, 0, DAY);
 const MAX_MESSAGE: Rule = Rule::new("--max-message", SIZE, Kind::Bytes, 1, MESSAGE_MOST as u64);
 
@@ -32,6 +33,10 @@ fn ping(raw: &str) -> Result<Duration, String> {
 
 fn dead_after(raw: &str) -> Result<Duration, String> {
     number::check(&DEAD_AFTER, raw).map(Duration::from_secs)
+}
+
+fn stall_after(raw: &str) -> Result<Duration, String> {
+    number::check(&STALL_AFTER, raw).map(Duration::from_secs)
 }
 
 fn drain(raw: &str) -> Result<Duration, String> {
@@ -105,10 +110,19 @@ pub struct Flags {
     /// End a client that sends nothing for this time, no pong either.
     #[arg(long, value_name = "TIME", default_value = "60s", value_parser = dead_after)]
     pub dead_after: Duration,
-    /// The most bytes of one message of a client, 4 MiB at most.
+    /// End a connection when its target takes no bytes for this time. The
+    /// default is two times --dead-after. A guest can stand still for minutes
+    /// while its disk is busy, and then go on. Give a longer time for such a
+    /// guest. In that time the client gets no pong, and it can leave first.
+    #[arg(long, value_name = "TIME", value_parser = stall_after)]
+    pub stall_after: Option<Duration>,
+    /// The most bytes of one message of a client, 4 MiB at most. A client
+    /// that sends a larger one gets the close code 1009.
     #[arg(long, value_name = "SIZE", default_value = "1MiB", value_parser = max_message)]
     pub max_message: usize,
-    /// A Unix socket of mode 0600 that answers podportal status.
+    /// A Unix socket of mode 0600 that answers podportal status. A new server
+    /// takes the place of the old one there. A server that cannot make the
+    /// socket goes on with no status.
     #[arg(long, value_name = "PATH")]
     pub status_socket: Option<PathBuf>,
     /// The form of the log: json for one JSON object on each line, or text.
@@ -133,38 +147,53 @@ impl Given {
     pub fn take() -> Given {
         Given { token: taken(TOKEN_VARIABLE), digest: taken(DIGEST_VARIABLE) }
     }
+
+    /// The token `token` alone, with no variable.
+    #[cfg(test)]
+    pub fn of(token: &str) -> Given {
+        Given { token: Some(Zeroizing::new(token.to_string())), digest: None }
+    }
 }
 
-/// The value of the variable `name`, which leaves the environment. An empty
-/// value is none.
+/// The value of the variable `name`, which leaves the environment, also when
+/// it is there more than one time: the first value counts. An empty value is
+/// none.
 fn taken(name: &str) -> Option<Zeroizing<String>> {
     let value = std::env::var_os(name)?;
     let value = value.into_string().unwrap_or_else(|value| value.to_string_lossy().into_owned());
     let value = Zeroizing::new(value);
-    wipe(name);
-    // SAFETY: `main` calls this before it starts a thread.
-    unsafe { std::env::remove_var(name) };
+    remove(name);
     Some(value).filter(|value| !value.is_empty())
 }
 
-/// Write zeros over the value of the variable `name`: the block of the
-/// environment that the kernel shows in /proc/PID/environ keeps the bytes of
-/// a variable that was only removed.
+/// Write zeros over each entry `NAME=VALUE` of the variable `name`: the
+/// block of the environment that the kernel shows in /proc/PID/environ keeps
+/// the bytes of a variable that was only removed. An entry with no name is no
+/// variable, so the next search finds the next entry of the name.
 #[cfg(unix)]
-fn wipe(name: &str) {
-    let Ok(name) = std::ffi::CString::new(name) else { return };
-    // SAFETY: the process has one thread. The value ends with a NUL, it is in
-    // memory that the process can write, and nothing holds a pointer to it.
+fn remove(name: &str) {
+    let Ok(wanted) = std::ffi::CString::new(name) else { return };
+    // SAFETY: `main` calls this before it starts a thread. The value is a
+    // part of its entry, after the name and `=`. The entry ends with a NUL,
+    // it is in memory that the process can write, and nothing holds a pointer
+    // to it. Each pass removes one entry, so the loop ends.
     unsafe {
-        let value = libc::getenv(name.as_ptr());
-        if !value.is_null() {
-            std::ptr::write_bytes(value, 0, libc::strlen(value));
+        loop {
+            let value = libc::getenv(wanted.as_ptr());
+            if value.is_null() {
+                return;
+            }
+            let before = name.len() + 1;
+            std::ptr::write_bytes(value.sub(before), 0, before + libc::strlen(value));
         }
     }
 }
 
 #[cfg(not(unix))]
-fn wipe(_name: &str) {}
+fn remove(name: &str) {
+    // SAFETY: `main` calls this before it starts a thread.
+    unsafe { std::env::remove_var(name) };
+}
 
 fn config(why: impl Into<String>) -> Failure {
     Failure::new(Stage::Host, Class::Config, why)
@@ -219,6 +248,7 @@ impl Flags {
             max_connections: self.max_connections as usize,
             ping: self.ping,
             dead_after: self.dead_after,
+            stall_after: self.stall_after.unwrap_or(self.dead_after * 2),
             max_message: self.max_message,
             drain: self.drain,
             ..Settings::new(self.token(given)?, targets)

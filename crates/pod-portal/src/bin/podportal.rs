@@ -10,6 +10,8 @@ mod board;
 mod log;
 #[path = "podportal/manual.rs"]
 mod manual;
+#[path = "podportal/memory.rs"]
+mod memory;
 #[path = "podportal/run.rs"]
 mod run;
 

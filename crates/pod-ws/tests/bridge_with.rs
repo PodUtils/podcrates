@@ -143,6 +143,32 @@ async fn a_message_that_nobody_takes_is_cut_after_the_linger() {
     assert!(matches!(left, SessionError::ClosedWithoutClose(_)), "{left:?}");
 }
 
+/// A far end that takes no bytes and sends no Close holds the bridge for the
+/// bound of one write and the linger of each way, and gets no Close in the
+/// middle of the message.
+#[tokio::test(start_paused = true)]
+async fn a_write_that_stalls_ends_the_bridge_with_no_close() {
+    let (io, mut target) = tokio::io::duplex(ROOM);
+    target.write_all(&vec![7u8; 200 << 10]).await.unwrap();
+    let (near, mut far) = tokio::io::duplex(1024);
+    let how = Copying { chunk: 256 << 10, linger: Some(LINGER) };
+    let start = Instant::now();
+    let task = tokio::spawn(async move {
+        let session = server::session(near, Vec::new(), None).holding_close_answer();
+        bridge_with(&session, io, how, &NoTally, |_| {}).await
+    });
+    let failure = task.await.unwrap().unwrap_err();
+    assert_eq!(failure.class, pod_core::Class::Timeout, "{}", failure.chain());
+    let took = start.elapsed();
+    let bound = pod_ws::client::WRITE_TIMEOUT;
+    assert!(took >= bound && took <= bound + LINGER * 3, "{took:?}");
+    let mut wire = Vec::new();
+    far.read_to_end(&mut wire).await.unwrap();
+    // The head of a frame of 64 bits of length, then its payload alone.
+    assert_eq!((wire.len(), wire[0]), (1024, 0x82));
+    assert!(wire[10..].iter().all(|b| *b == 7));
+}
+
 /// A read of a size of the caller's gives the same messages.
 #[tokio::test]
 async fn a_session_with_a_larger_read_reads_the_same_messages() {

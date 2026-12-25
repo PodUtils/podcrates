@@ -67,6 +67,9 @@ pub struct Settings {
     pub ping: Duration,
     /// A client that sends nothing for this time, no pong either, is dead.
     pub dead_after: Duration,
+    /// A target that takes no byte for this time, while bytes for it wait,
+    /// is left.
+    pub stall_after: Duration,
     /// The most bytes of one message of a client.
     pub max_message: usize,
     /// The time that open connections get after the start of a stop.
@@ -90,6 +93,7 @@ impl Settings {
             max_connections: 32,
             ping: Duration::from_secs(20),
             dead_after: Duration::from_secs(60),
+            stall_after: Duration::from_secs(120),
             max_message: 1 << 20,
             drain: Duration::ZERO,
             bounds: Bounds::default(),
@@ -124,6 +128,9 @@ impl Settings {
         }
         if self.ping.is_zero() || self.dead_after <= self.ping {
             return Err(usage("the time of a dead client is longer than the time between two pings"));
+        }
+        if self.stall_after.is_zero() {
+            return Err(usage("the time of a target that takes no bytes is more than 0"));
         }
         if !(1..=MESSAGE_MOST).contains(&self.max_message) {
             return Err(usage(format!("a message has 1 to {MESSAGE_MOST} bytes")));
@@ -231,10 +238,14 @@ impl Portal {
         }
     }
 
-    /// A failed accept has no peer to answer; its line goes to `tracing`,
-    /// as it can come 20 times in a second.
+    /// Count a failed accept, which has no peer to answer, and tell it where
+    /// the log is due a line: with no descriptor left it can come 20 times in
+    /// a second.
     fn refused_accept(&self, e: &std::io::Error) {
         tracing::debug!(error = %e, "an accept failed");
+        if let Some(count) = self.state.accept_failed() {
+            self.note(Note::warn("portal.accept_failed").with("count", count).with("text", e.to_string()));
+        }
     }
 
     /// End each connection: at once a connection with no token yet, and each
@@ -247,8 +258,8 @@ impl Portal {
 
     /// The times of one connection.
     pub(crate) fn times(&self) -> carry::Times {
-        let Settings { ping, drain, bounds, .. } = &self.settings;
-        carry::Times { ping: *ping, linger: bounds.linger, drain: *drain, close: bounds.close }
+        let Settings { ping, stall_after: stall, drain, bounds, .. } = &self.settings;
+        carry::Times { ping: *ping, stall: *stall, linger: bounds.linger, drain: *drain, close: bounds.close }
     }
 
     /// Count a refusal and tell it, where the log is due a line.

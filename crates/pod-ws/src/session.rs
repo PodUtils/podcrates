@@ -67,6 +67,9 @@ pub struct RelaySession<S = crate::url::Stream> {
     pong_seen: tokio::sync::Notify,
     /// Bound on one write.
     write_timeout: Duration,
+    /// A write passed its bound and can have left a part of a frame: the
+    /// peer would read the next frame as the rest of it, so none goes.
+    cut: AtomicBool,
     /// The largest message that [`RelaySession::send_binary`] sends, when
     /// one is set: a larger payload goes as several messages.
     max_message: Option<usize>,
@@ -148,6 +151,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
             pong_log: std::sync::Mutex::new(std::collections::VecDeque::new()),
             pong_seen: tokio::sync::Notify::new(),
             write_timeout,
+            cut: AtomicBool::new(false),
             max_message: None,
             pings: true,
             receive_cap: AtomicUsize::new(frame::FORWARD_MAX_FRAME),
@@ -445,11 +449,15 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
 
     async fn write(&self, opcode: u8, payload: &[u8]) -> Result<(), SessionError> {
         let mut writer = self.writer.lock().await;
-        let written = write_frame_as(&mut *writer, self.role, self.zero_mask, opcode, payload);
+        if !self.cut.load(Ordering::SeqCst) {
+            let written = write_frame_as(&mut *writer, self.role, self.zero_mask, opcode, payload);
+            if let Ok(done) = tokio::time::timeout(self.write_timeout, written).await {
+                return done;
+            }
+            self.cut.store(true, Ordering::SeqCst);
+        }
         let (peer, limit) = (self.peer_name, self.write_timeout.as_secs());
-        tokio::time::timeout(self.write_timeout, written)
-            .await
-            .map_err(|_| SessionError::WriteStalled(format!("sending to {peer} stalled for {limit}s")))?
+        Err(SessionError::WriteStalled(format!("sending to {peer} stalled for {limit}s")))
     }
 }
 

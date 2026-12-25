@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/waiting.rs b/crates/pod-portal/src/waiting.rs
+index 8179f30c..0fbdc23a 100644
+--- a/crates/pod-portal/src/waiting.rs
++++ b/crates/pod-portal/src/waiting.rs
+@@ -44,7 +44,7 @@ impl Waiting {
+         while line.cuts.len() > self.most
+             && let Some((_, oldest)) = line.cuts.pop_first()
+         {
+-            let _ = oldest.send(());
++            std::mem::forget(oldest);
+         }
+         (Ticket { waiting: self.clone(), id }, cuts)
+     }

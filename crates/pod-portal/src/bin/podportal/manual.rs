@@ -18,7 +18,7 @@ pub const EXIT_UNAVAILABLE: i32 = 69;
 pub const EXIT_INTERNAL: i32 = 70;
 /// A port that this user cannot take, or a process that cannot be read.
 pub const EXIT_PERMISSION: i32 = 71;
-/// The log file or the status socket cannot be made.
+/// The log file cannot be made.
 pub const EXIT_CANT_CREATE: i32 = 73;
 /// The standard output took no text.
 pub const EXIT_IO: i32 = 74;
@@ -30,8 +30,6 @@ pub const EXIT_PROTOCOL: i32 = 76;
 pub const EXIT_CONFIG: i32 = 78;
 /// Another process listens, or the target is beyond the loopback.
 pub const EXIT_POLICY: i32 = 79;
-/// This system has no status socket.
-pub const EXIT_UNSUPPORTED: i32 = 80;
 
 /// The exit code of a failure of `class`.
 pub fn code(class: Class) -> i32 {
@@ -55,7 +53,7 @@ fn facts() -> pod_manual::Facts {
             "permission",
             "This user cannot listen on the port, or cannot read the process of the owner file (owner_unreadable).",
         ),
-        Exit::new(EXIT_CANT_CREATE, "cantcreate", "The log file or the status socket cannot be made."),
+        Exit::new(EXIT_CANT_CREATE, "cantcreate", "The log file cannot be made."),
         Exit::new(EXIT_IO, "ioerr", "A write to the standard output failed."),
         Exit::new(
             EXIT_TEMP,
@@ -69,7 +67,6 @@ fn facts() -> pod_manual::Facts {
             "policy",
             "The port has another owner (foreign_listener), or it is not on the loopback (beyond_loopback).",
         ),
-        Exit::new(EXIT_UNSUPPORTED, "unsupported", "This system has no status socket."),
     ];
     let var = |names: &[&str], meaning: &str| Var { used_by: "serve".to_string(), ..Var::reads(names, meaning) };
     let token = VarGroup {
@@ -91,12 +88,14 @@ const DESCRIPTION: &[&str] = &[
     "A target NAME=@FILE has an owner file: one JSON object with port, pid and start. start is field 22 of /proc/PID/stat, as text. podportal reads the file again for each connection. A supervisor writes a new file when the process starts again, and podportal does not start again. Write the new file beside the old one, then rename it.",
     "For an owner file, podportal checks that the process still has the start time. Then it checks that the process holds each socket that listens on the port, and that each one is on the loopback.",
     "Each request must carry the token. Give the token, or its SHA-256, in exactly one place: --token-file, --token-sha256-file, PODPORTAL_TOKEN or PODPORTAL_TOKEN_SHA256. No flag takes the token itself. --token-header names the header of the token. With --token-form hex, the header has 64 hex digits and the SHA-256 covers their 32 bytes.",
-    "A refusal is a JSON object with error and message. The code forbidden is for a wrong token or a wrong Origin, and the answer does not say which one. not_websocket, unknown_target and busy are about the request and the limit. The other codes are about the target: no_listener, foreign_listener, beyond_loopback, owner_file_missing, owner_file_bad, owner_changed, owner_unreadable and refused.",
+    "A refusal is a JSON object with error and message. The code forbidden is for a wrong token or a wrong Origin, and the answer does not say which one. not_websocket, unknown_target and busy are about the request and the limit. A request head that is too large or malformed gets not_websocket with no check of its token. The other codes are about the target: no_listener, foreign_listener, beyond_loopback, owner_file_missing, owner_file_bad, owner_changed, owner_unreadable and refused.",
     "Past --max-connections, a request gets 429 with the open connections, the limit and Retry-After. A connection that did not show a token takes no place of this limit. 64 of them wait at most, 5 seconds each. A new one then takes the place of the oldest one.",
     "Each binary message has the bytes of one read of the target, at most 256 KiB. There is no compression. podportal sends a ping each --ping. A client that sends nothing for --dead-after, no pong either, loses its place.",
+    "While a target takes no bytes, podportal does not read its client. After --stall-after, podportal ends the connection with the close code 1011. The log then has the reason target_stalled, and the status shows it as the last error of the target.",
+    "At the start, podportal compares the memory that its connections can need with the memory limit of its cgroup. When the limit is smaller, the log has one line portal.memory with the values of --max-connections and --max-message that fit.",
     "The end of one side ends the other side. The bytes that came before the end still go out, for 5 seconds at most.",
     "At SIGTERM or SIGINT, podportal frees its port at once. Open connections go on for --drain and then get the close code 1001. A second signal ends podportal at once.",
-    "podportal status asks the server at its --status-socket. podportal check-owner does the check of one owner file and writes its code.",
+    "podportal status asks the server at its --status-socket. A new server can start with the same socket as soon as the old one freed the port. The new one then answers, and the old one ends its connections. podportal check-owner does the check of one owner file and writes its code.",
 ];
 
 fn s(t: &str) -> String {

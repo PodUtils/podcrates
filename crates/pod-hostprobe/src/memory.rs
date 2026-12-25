@@ -7,6 +7,9 @@
 //!
 //! A value is `None` where its source is absent, is not a number or does
 //! not fit: an absent limit never reads as "no memory".
+//!
+//! [`limit`] is the memory limit alone, of cgroup2 and of cgroup v1: a
+//! program compares it with the most that it can use.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -16,6 +19,9 @@ use crate::usage::bytes;
 pub const CGROUP_ROOT: &str = "/sys/fs/cgroup";
 /// The memory limit of a cgroup2 (a number of bytes, or `max`).
 pub const MEMORY_MAX: &str = "memory.max";
+/// The memory limit of a cgroup v1 of the hierarchy `memory`, in bytes. With
+/// no limit it is a number near 2^63.
+pub const MEMORY_LIMIT_V1: &str = "memory.limit_in_bytes";
 /// The memory use of a cgroup2, in bytes.
 pub const MEMORY_CURRENT: &str = "memory.current";
 
@@ -74,10 +80,16 @@ pub fn room_up(root: &Path, own: &str) -> Option<u64> {
     if !clean(own) {
         return None;
     }
+    least_up(root, own, &room)
+}
+
+/// The least value that `read` gives for the cgroup `own` and for each
+/// parent of it up to `root`.
+fn least_up(root: &Path, own: &str, read: &dyn Fn(&Path) -> Option<u64>) -> Option<u64> {
     let mut dir: PathBuf = root.join(own.trim_start_matches('/'));
     let mut least: Option<u64> = None;
     loop {
-        least = match (least, room(&dir)) {
+        least = match (least, read(&dir)) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
@@ -85,6 +97,35 @@ pub fn room_up(root: &Path, own: &str) -> Option<u64> {
             return least;
         }
     }
+}
+
+/// The path of the cgroup v1 of the caller in the hierarchy `memory`: the
+/// line `N:CONTROLLERS:PATH` of the text of `/proc/self/cgroup`.
+fn own_cgroup_v1(text: &str) -> Option<&str> {
+    text.lines().find_map(|line| {
+        let (controllers, path) = line.split_once(':')?.1.split_once(':')?;
+        controllers.split(',').any(|c| c == "memory").then_some(path.trim())
+    })
+}
+
+/// The memory limit of the caller, in bytes: the least one of its cgroup and
+/// of each parent, in cgroup2 and in the hierarchy `memory` of cgroup v1 at
+/// their usual mounts. `None` where no level has a limit.
+pub fn limit() -> Option<u64> {
+    limit_in(Path::new("/"))
+}
+
+/// [`limit`] of the host whose tree is at `root`. A container can show a
+/// path of its host, which its mount does not have: the root of the mount is
+/// then the cgroup of the container.
+fn limit_in(root: &Path) -> Option<u64> {
+    let text = std::fs::read_to_string(root.join("proc/self/cgroup")).unwrap_or_default();
+    let mount = root.join(CGROUP_ROOT.trim_start_matches('/'));
+    let level = |file: &'static str| move |dir: &Path| bytes(&std::fs::read_to_string(dir.join(file)).ok()?);
+    let known = |path: Option<&str>| path.filter(|path| clean(path)).unwrap_or("/").to_string();
+    let v2 = least_up(&mount, &known(own_cgroup(&text).as_deref()), &level(MEMORY_MAX));
+    let v1 = least_up(&mount.join("memory"), &known(own_cgroup_v1(&text)), &level(MEMORY_LIMIT_V1));
+    v2.into_iter().chain(v1).min().filter(|limit| *limit < 1 << 62)
 }
 
 /// The least of `MemAvailable` and the room of the cgroups of the
@@ -187,6 +228,33 @@ mod tests {
         let t = tree(&[("a", "1000\n", "1\n")]);
         assert_eq!(room_up(t.path(), "/a/../a"), None);
         assert_eq!(room_up(t.path(), "a"), None);
+    }
+
+    /// The limit of cgroup2 at each level, of cgroup v1, of a container that
+    /// shows a path of its host, and of a host with no limit.
+    #[test]
+    fn the_limit_is_the_least_one_of_each_version() {
+        let root = tree(&[]);
+        let write = |file: &str, text: &str| {
+            let path = root.path().join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        assert_eq!(limit_in(root.path()), None, "no cgroup");
+        write("proc/self/cgroup", "0::/a/b\n");
+        write("sys/fs/cgroup/a/memory.max", "67108864\n");
+        write("sys/fs/cgroup/a/b/memory.max", "max\n");
+        assert_eq!(limit_in(root.path()), Some(64 << 20), "the limit of a parent");
+        write("proc/self/cgroup", "0::/docker/0123\n");
+        assert_eq!(limit_in(root.path()), None);
+        write("sys/fs/cgroup/memory.max", "1000\n");
+        assert_eq!(limit_in(root.path()), Some(1000), "the root of the mount");
+        write("sys/fs/cgroup/memory.max", "max\n");
+        write("proc/self/cgroup", "9:cpu,cpuacct:/c\n8:memory:/c\n0::/../x\n");
+        write("sys/fs/cgroup/memory/memory.limit_in_bytes", "9223372036854771712\n");
+        assert_eq!(limit_in(root.path()), None, "cgroup v1 with no limit");
+        write("sys/fs/cgroup/memory/c/memory.limit_in_bytes", "2000\n");
+        assert_eq!(limit_in(root.path()), Some(2000), "cgroup v1");
     }
 
     #[test]

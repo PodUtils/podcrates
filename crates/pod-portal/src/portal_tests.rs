@@ -93,6 +93,7 @@ fn settings_that_disagree_are_a_usage_error() {
         Settings { origins: vec!["https://a.example/".into()], ..settings() },
         Settings { max_connections: 0, ..settings() },
         Settings { ping: Duration::from_secs(60), ..settings() },
+        Settings { stall_after: Duration::ZERO, ..settings() },
         Settings { max_message: MESSAGE_MOST + 1, ..settings() },
         Settings { max_message: 0, ..settings() },
     ] {

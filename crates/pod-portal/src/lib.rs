@@ -11,20 +11,25 @@
 //! * [`Note`]: one line of the log, which the caller writes.
 //!
 //! A request shows its token before the server tells anything of its state.
-//! A connection with no token yet takes no slot of the open connections.
+//! A connection with no token yet takes no slot of the open connections. A
+//! head that is too large or malformed is refused with no check of a token:
+//! that answer tells nothing of the state either.
 
 mod carry;
 mod code;
 mod conn;
+mod memory;
 mod note;
 mod owner;
 mod portal;
+mod stall;
 mod state;
 mod target;
 mod token;
 mod waiting;
 
 pub use code::Code;
+pub use memory::Fits;
 pub use note::{Note, Notes};
 pub use owner::Owner;
 pub use portal::{Bounds, MESSAGE_MOST, Portal, Settings};

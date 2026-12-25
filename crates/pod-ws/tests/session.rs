@@ -189,6 +189,27 @@ async fn a_write_to_a_peer_that_never_reads_stalls_and_ends() {
     assert!(err.to_string().contains("stalled"), "{err}");
 }
 
+/// After a write that stalled, no frame goes: the peer would read it as the
+/// rest of the frame that was cut.
+#[tokio::test(start_paused = true)]
+async fn no_frame_goes_after_a_write_that_was_cut() {
+    let (client, mut peer) = tokio::io::duplex(64);
+    let s = RelaySession::new(client, Vec::new(), None, Duration::from_secs(1));
+    let err = s.send_binary(&[7u8; 4096]).await.unwrap_err();
+    assert!(matches!(err, SessionError::WriteStalled(_)), "{err:?}");
+    // The peer reads again: there is room for each frame below.
+    let mut got = [0u8; 64];
+    peer.read_exact(&mut got).await.unwrap();
+    let started = tokio::time::Instant::now();
+    assert!(matches!(s.send_ping(b"p").await, Err(SessionError::WriteStalled(_))));
+    assert!(matches!(s.send_close(1000, "").await, Err(SessionError::WriteStalled(_))));
+    assert_eq!(started.elapsed(), Duration::ZERO, "the refusal is at once");
+    drop(s);
+    let mut rest = Vec::new();
+    peer.read_to_end(&mut rest).await.unwrap();
+    assert!(rest.is_empty(), "{rest:?}");
+}
+
 /// A close reason is the peer's text and is printed; controls are removed.
 #[test]
 fn a_close_reason_cannot_carry_terminal_controls() {

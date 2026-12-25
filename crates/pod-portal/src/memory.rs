@@ -1,0 +1,98 @@
+//! The most memory that a server can hold, from the sizes of its buffers,
+//! and the settings that keep it under a limit.
+
+use crate::portal::Settings;
+use crate::{carry, conn};
+
+const KIB: u64 = 1024;
+
+/// The program with no connection: its code, its threads and its log. An
+/// estimate.
+const PROGRAM: u64 = 8 * KIB * KIB;
+
+/// The copies of one message of a client: its buffer, which can grow to two
+/// times the message, the message, and the fragments before it.
+const COPIES: u64 = 4;
+
+/// The settings that keep a server under a limit: each one alone, with the
+/// other one as it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fits {
+    /// The most memory of the settings as they are, in bytes.
+    pub most: u64,
+    /// The most connections; none when one connection is too much.
+    pub max_connections: Option<usize>,
+    /// The largest message, in bytes, a whole count of KiB; none when no
+    /// message is small enough.
+    pub max_message: Option<usize>,
+}
+
+impl Settings {
+    /// The parts that no setting of [`Fits`] changes.
+    fn memory_fixed(&self) -> u64 {
+        PROGRAM + self.bounds.waiting as u64 * (conn::HEAD.bytes as u64 + 4 * KIB)
+    }
+
+    /// The most memory that the server can hold, in bytes, when each client
+    /// sends its largest message at the same time. The buffers of the kernel
+    /// come on top.
+    pub fn memory_most(&self) -> u64 {
+        self.memory_fixed() + self.max_connections as u64 * (BUFFERS + COPIES * self.max_message as u64)
+    }
+
+    /// What keeps the server under `limit` bytes, when it can hold more.
+    pub fn memory_over(&self, limit: u64) -> Option<Fits> {
+        let most = self.memory_most();
+        if most <= limit {
+            return None;
+        }
+        let room = limit.saturating_sub(self.memory_fixed());
+        let connections = room / (BUFFERS + COPIES * self.max_message as u64);
+        let message = (room / self.max_connections.max(1) as u64).saturating_sub(BUFFERS) / COPIES / KIB * KIB;
+        // Each value is under the one of the settings, which is a `usize`.
+        let given = |value: u64| Some(value as usize).filter(|value| *value > 0);
+        Some(Fits { most, max_connections: given(connections), max_message: given(message) })
+    }
+}
+
+/// The two buffers of one connection.
+const BUFFERS: u64 = (carry::CHUNK + conn::READ) as u64;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Form, Target, Token};
+
+    const MIB: u64 = KIB * KIB;
+
+    fn settings() -> Settings {
+        let token = Token::new("X-Lease", Form::Text, "a-made-up-token-of-a-test").unwrap();
+        Settings::new(token, vec![Target::parse("vm=127.0.0.1:2022", false).unwrap()])
+    }
+
+    /// The numbers of the README.
+    #[test]
+    fn the_defaults_hold_147_mib_at_most() {
+        let settings = settings();
+        assert_eq!(settings.memory_most(), 138 * MIB + 8 * MIB + 64 * 20 * KIB);
+        assert_eq!(settings.memory_over(settings.memory_most()), None);
+        let small = Settings { max_message: 256 << 10, ..settings };
+        assert_eq!(small.memory_over(64 * MIB), None);
+    }
+
+    /// Each value that is given keeps under the limit, and the next one does
+    /// not.
+    #[test]
+    fn the_values_that_fit_keep_under_the_limit() {
+        let settings = settings();
+        let fits = settings.memory_over(64 * MIB).expect("the defaults are over 64 MiB");
+        assert_eq!((fits.max_connections, fits.max_message), (Some(12), Some(358 << 10)));
+        let most = |max_connections: usize, max_message: usize| {
+            Settings { max_connections, max_message, ..settings.clone() }.memory_most()
+        };
+        assert!(most(12, 1 << 20) <= 64 * MIB && most(13, 1 << 20) > 64 * MIB);
+        assert!(most(32, 358 << 10) <= 64 * MIB && most(32, 359 << 10) > 64 * MIB);
+        let tight = settings.memory_over(8 * MIB).unwrap();
+        assert_eq!((tight.max_connections, tight.max_message), (None, None));
+    }
+}
