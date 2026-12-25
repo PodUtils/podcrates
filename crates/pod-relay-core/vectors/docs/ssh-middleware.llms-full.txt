@@ -34,6 +34,15 @@ still comes, until the target closes (`1000 target closed`). Bytes after it clos
 `/relays.json` of a host with this option has `forward.end` with the value `frame`. A host
 without it ignores the query and sends no such frame: do not send the end frame then.
 
+The window of an upload: a WebSocket cannot tell a client to wait. A client that asks for
+`?taken=frame`, alone or with `?end=frame`, gets the window N in bytes in the header `X-Relay-Taken`
+of the `101`, and in one hello for all options, such as
+`{"type":"hello","taken":"frame","window":3145728}`. The text frame `{"type":"taken","bytes":98304}` counts all
+payload bytes from the start that the connection of this host to the target took. It says nothing
+of the program of the target. Keep the bytes sent and not counted at N or less, and read the
+socket while you wait. Less than 65536 bytes can stay uncounted. `/relays.json` of a host with this option has
+`forward.taken` with the value `frame`. A host without it ignores the query and sends no such frame.
+
 ## Getting a token
 
 - `POST https://mw-lax-1.ssh.relay.ajam.dev/v1/mint` with an empty body (or `{}`) answers `{token, expires, scope}`.

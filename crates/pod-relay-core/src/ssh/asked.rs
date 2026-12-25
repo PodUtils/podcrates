@@ -19,6 +19,23 @@ pub struct Asked {
     /// `?end=frame`: the client says the end of its side in a frame, and not
     /// with its Close ([`end_frame`]).
     pub end_frame: bool,
+    /// `?taken=frame`: the relay counts the bytes that its connection to the
+    /// target took ([`taken`]).
+    pub taken_frame: bool,
+}
+
+impl Asked {
+    /// The first frame of the relay for the options that were asked: one text
+    /// for all of them, `window` being the relay's own. `None` for a client
+    /// that asked for none, which gets no text frame.
+    pub fn hello(&self, window: u64) -> Option<String> {
+        match (self.end_frame, self.taken_frame) {
+            (false, false) => None,
+            (true, false) => Some(end_frame::HELLO.to_string()),
+            (false, true) => Some(format!(r#"{{"type":"hello","taken":"frame","window":{window}}}"#)),
+            (true, true) => Some(format!(r#"{{"type":"hello","end":"frame","taken":"frame","window":{window}}}"#)),
+        }
+    }
 }
 
 /// The target and options of a request-target `/connect/<host>/<port>?...`;
@@ -37,13 +54,15 @@ pub fn asked(target: &str) -> Option<Asked> {
     };
     let port: u16 = port.parse().ok().filter(|p| *p != 0)?;
     let host = host_of(host)?;
-    let mut asked = Asked { host, port, family: None, lazy: false, precheck: Duration::ZERO, end_frame: false };
+    let mut asked =
+        Asked { host, port, family: None, lazy: false, precheck: Duration::ZERO, end_frame: false, taken_frame: false };
     for pair in query.split('&').filter(|p| !p.is_empty()) {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
         match key {
             "family" => asked.family = value.parse().ok().filter(|f| *f == 4 || *f == 6),
             "dial" => asked.lazy = value == "lazy",
             "end" => asked.end_frame = value == "frame",
+            "taken" => asked.taken_frame = value == "frame",
             // A value that is not a number is 0, as the default relay reads it.
             "precheck" => asked.precheck = Duration::from_millis(value.parse().unwrap_or(0)).min(PRECHECK_CAP),
             _ => {}
@@ -106,6 +125,39 @@ pub mod end_frame {
     pub fn is_end(payload: &[u8]) -> bool {
         payload.len() <= MAX
             && serde_json::from_slice::<serde_json::Value>(payload).is_ok_and(|v| v["type"].as_str() == Some("end"))
+    }
+}
+
+/// The count of `?taken=frame`, beside the contract.
+///
+/// A WebSocket cannot tell a sender to wait. A relay that has to read each
+/// frame can then only end an upload to a slow target (`1013 target write
+/// backlog`). A client of this option keeps the bytes that the relay did not
+/// count at the window of the relay or less. The relay says the window in
+/// the header [`taken::HEADER`] of its `101` and in its hello
+/// ([`Asked::hello`]), and sends [`taken::text`] as its connection to the
+/// target takes the bytes.
+pub mod taken {
+    /// The header of the `101` that says the window, before the client's
+    /// first byte.
+    pub const HEADER: &str = "X-Relay-Taken";
+    /// The window of a relay that holds what its target did not take in a
+    /// queue of 4 MiB: the rest is for the bytes that a client sent before
+    /// it read the hello.
+    pub const WINDOW: u64 = 3 * 1024 * 1024;
+    /// The least bytes between two counts, so that a session of small
+    /// messages gets none for each.
+    pub const LEAST: u64 = 64 * 1024;
+
+    /// The bytes after which a relay of `window` sends a count.
+    pub const fn step(window: u64) -> u64 {
+        if window / 8 > LEAST { window / 8 } else { LEAST }
+    }
+
+    /// A count: all bytes of payload, from the start of the session, whose
+    /// write to the target ended.
+    pub fn text(bytes: u64) -> String {
+        format!(r#"{{"type":"taken","bytes":{bytes}}}"#)
     }
 }
 

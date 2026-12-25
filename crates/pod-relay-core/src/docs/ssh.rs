@@ -144,8 +144,9 @@ fn addresses(out: &mut String, site: &Site<'_>, live: &Live<'_>) {
     out.push('\n');
 }
 
-/// `end_frame`: this host takes `?end=frame`, which the Worker does not.
-fn forward(out: &mut String, h: &str, end_frame: bool) {
+/// `options`: this host takes `?end=frame` and `?taken=frame`, which the
+/// Worker does not.
+fn forward(out: &mut String, h: &str, options: bool) {
     out.push_str("## Forward transport (generic TCP)\n\n");
     let _ = writeln!(
         out,
@@ -156,7 +157,7 @@ fn forward(out: &mut String, h: &str, end_frame: bool) {
          refuses the port {} on each road.\n",
         flow::DENIED_PORT
     );
-    if end_frame {
+    if options {
         let _ = writeln!(
             out,
             "The end of one side: after the Close of a client the bytes of the target still come. A web page\n\
@@ -169,6 +170,22 @@ fn forward(out: &mut String, h: &str, end_frame: bool) {
             asked::end_frame::HELLO,
             asked::end_frame::END,
             asked::end_frame::AFTER_END,
+        );
+        let hello = asked::asked("/connect/h/22?taken=frame").and_then(|a| a.hello(asked::taken::WINDOW));
+        let _ = writeln!(
+            out,
+            "The window of an upload: a WebSocket cannot tell a client to wait. A client that asks for\n\
+             `?taken=frame`, alone or with `?end=frame`, gets the window N in bytes in the header `{}`\n\
+             of the `101`, and in one hello for all options, such as\n\
+             `{}`. The text frame `{}` counts all\n\
+             payload bytes from the start that the connection of this host to the target took. It says nothing\n\
+             of the program of the target. Keep the bytes sent and not counted at N or less, and read the\n\
+             socket while you wait. Less than {} bytes can stay uncounted. `/relays.json` of a host with this option has\n\
+             `forward.taken` with the value `frame`. A host without it ignores the query and sends no such frame.\n",
+            asked::taken::HEADER,
+            hello.unwrap_or_default(),
+            asked::taken::text(98_304),
+            asked::taken::LEAST,
         );
     }
 }
