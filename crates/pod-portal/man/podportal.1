@@ -67,10 +67,11 @@ digits and the SHA\-256 covers their 32 bytes.
 .PP
 A refusal is a JSON object with error and message. The code forbidden is for a
 wrong token or a wrong Origin, and the answer does not say which one.
-not_websocket, unknown_target and busy are about the request and the limit.
-The other codes are about the target: no_listener, foreign_listener,
-beyond_loopback, owner_file_missing, owner_file_bad, owner_changed,
-owner_unreadable and refused.
+not_websocket, unknown_target and busy are about the request and the limit. A
+request head that is too large or malformed gets not_websocket with no check
+of its token. The other codes are about the target: no_listener,
+foreign_listener, beyond_loopback, owner_file_missing, owner_file_bad,
+owner_changed, owner_unreadable and refused.
 .PP
 Past \-\-max\-connections, a request gets 429 with the open connections, the
 limit and Retry\-After. A connection that did not show a token takes no place
@@ -81,6 +82,16 @@ Each binary message has the bytes of one read of the target, at most 256 KiB.
 There is no compression. podportal sends a ping each \-\-ping. A client that
 sends nothing for \-\-dead\-after, no pong either, loses its place.
 .PP
+While a target takes no bytes, podportal does not read its client. After
+\-\-stall\-after, podportal ends the connection with the close code 1011. The
+log then has the reason target_stalled, and the status shows it as the last
+error of the target.
+.PP
+At the start, podportal compares the memory that its connections can need with
+the memory limit of its cgroup. When the limit is smaller, the log has one
+line portal.memory with the values of \-\-max\-connections and
+\-\-max\-message that fit.
+.PP
 The end of one side ends the other side. The bytes that came before the end
 still go out, for 5 seconds at most.
 .PP
@@ -88,8 +99,10 @@ At SIGTERM or SIGINT, podportal frees its port at once. Open connections go on
 for \-\-drain and then get the close code 1001. A second signal ends podportal
 at once.
 .PP
-podportal status asks the server at its \-\-status\-socket. podportal
-check\-owner does the check of one owner file and writes its code.
+podportal status asks the server at its \-\-status\-socket. A new server can
+start with the same socket as soon as the old one freed the port. The new one
+then answers, and the old one ends its connections. podportal check\-owner
+does the check of one owner file and writes its code.
 .SH COMMANDS
 .SS "podportal serve"
 Serve WebSockets until SIGTERM or SIGINT.
@@ -141,11 +154,20 @@ The time between two pings of the server. Default: 20s.
 \fB\-\-dead\-after\fR \fITIME\fR
 End a client that sends nothing for this time, no pong either. Default: 60s.
 .TP
+\fB\-\-stall\-after\fR \fITIME\fR
+End a connection when its target takes no bytes for this time. The default is
+two times \-\-dead\-after. A guest can stand still for minutes while its disk
+is busy, and then go on. Give a longer time for such a guest. In that time the
+client gets no pong, and it can leave first.
+.TP
 \fB\-\-max\-message\fR \fISIZE\fR
-The most bytes of one message of a client, 4 MiB at most. Default: 1MiB.
+The most bytes of one message of a client, 4 MiB at most. A client that sends
+a larger one gets the close code 1009. Default: 1MiB.
 .TP
 \fB\-\-status\-socket\fR \fIPATH\fR
-A Unix socket of mode 0600 that answers podportal status.
+A Unix socket of mode 0600 that answers podportal status. A new server takes
+the place of the old one there. A server that cannot make the socket goes on
+with no status.
 .TP
 \fB\-\-log\fR \fIFORM\fR
 The form of the log: json for one JSON object on each line, or text. Default:
@@ -317,7 +339,7 @@ This user cannot listen on the port, or cannot read the process of the owner
 file (owner_unreadable).
 .TP
 \fB73\fR (cantcreate)
-The log file or the status socket cannot be made.
+The log file cannot be made.
 .TP
 \fB74\fR (ioerr)
 A write to the standard output failed.
@@ -335,9 +357,6 @@ The token, its digest or its file is not valid. Do not start again.
 \fB79\fR (policy)
 The port has another owner (foreign_listener), or it is not on the loopback
 (beyond_loopback).
-.TP
-\fB80\fR (unsupported)
-This system has no status socket.
 .SH "EXAMPLES"
 Serve one target at /ws, with the token in Authorization.
 .RS 4
