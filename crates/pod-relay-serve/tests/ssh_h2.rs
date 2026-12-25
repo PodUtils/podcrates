@@ -45,6 +45,8 @@ async fn eight_sessions_of_one_process_share_one_connection_to_the_daemon() {
         let (config, token) = (tls.config(target), tls.token());
         tasks.push(tokio::spawn(async move {
             let (session, road) = rig::connect(&config, &token).await.expect("a session on the road");
+            // Before a frame was read: the window came in the head of the 200.
+            assert_eq!(session.taken(), Some(0), "the head of HTTP/2 lost the window of an upload");
             each_way(session, 4 * MIB, seed).await;
             road
         }));

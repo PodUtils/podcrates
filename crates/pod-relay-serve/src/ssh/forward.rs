@@ -5,8 +5,9 @@
 //! upgrade, as the default relay checks them; a bad target by its form is a
 //! `400` before any resolver. A client frame past `max_frame_bytes` gets the
 //! contract's Close, `1009 frame larger than 262144 bytes`. A client of
-//! `?end=frame` gets the hello of that option as its first frame, before a
-//! lazy dial too. The token is the
+//! `?end=frame` or `?taken=frame` gets one hello for both as its first frame,
+//! before a lazy dial too, and with `?taken=frame` the window in the head of
+//! the `101` (the module `taken`). The token is the
 //! credential of each upgrade, so a page of each origin can open one.
 
 use std::net::IpAddr;
@@ -15,7 +16,7 @@ use std::sync::Arc;
 use pod_proxy::http::request::Request;
 
 use crate::ssh::request::refusal;
-use pod_relay_core::ssh::asked::{self, Asked, asked, oversize};
+use pod_relay_core::ssh::asked::{self, Asked, asked, oversize, taken::HEADER};
 use pod_relay_core::ssh::policy::shown;
 use pod_relay_core::ssh::stop;
 use pod_relay_core::ssh::target::{TOKEN_HEADER, token_of};
@@ -30,6 +31,7 @@ use super::dial::{cannot_reach, plan, target as dial};
 use super::egress::Plan;
 use super::pump::{AfterClose, EndFrame, closing, pump};
 use super::request::answer;
+use super::taken::WINDOW;
 
 /// The largest client frame that the session reads, so that one past the
 /// contract's `max_frame_bytes` gets the contract's Close, where the reader
@@ -112,16 +114,23 @@ where
             }
         }
     };
-    if stream.write_all(&server::switching(&key)).await.is_err() {
+    let window = WINDOW.to_string();
+    let said = [(HEADER, window.as_str())];
+    let switching = server::switching_with(&key, if asked.taken_frame { &said[..] } else { &[] });
+    if stream.write_all(&switching).await.is_err() {
         return;
     }
     ssh.event_of(&of, "upgrade");
     // The client's Close is answered once the target's bytes are over.
     let session = Arc::new(server::session(stream, pending, None).holding_close_answer());
     session.set_receive_cap(OVERSIZE_READ);
-    if asked.end_frame && session.send_text(asked::end_frame::HELLO).await.is_err() {
+    if let Some(hello) = asked.hello(WINDOW)
+        && session.send_text(&hello).await.is_err()
+    {
         return;
     }
+    // The bytes that the target took before the pump.
+    let mut taken = 0;
     let mut end_frame = if asked.end_frame { EndFrame::Asked } else { EndFrame::Off };
     let tcp = match dialed {
         Some(tcp) => tcp,
@@ -139,6 +148,7 @@ where
                     end_frame = EndFrame::Came;
                 }
                 meter.up(first.len());
+                taken = first.len() as u64;
                 tcp
             }
             Err(Some(why)) => {
@@ -148,7 +158,8 @@ where
             Err(None) => return,
         },
     };
-    let after = AfterClose::Drains { idle: ssh.limits.half_closed, end_frame };
+    let taken = asked.taken_frame.then_some(taken);
+    let after = AfterClose::Drains { idle: ssh.limits.half_closed, end_frame, taken };
     pump(session, tcp.into_split(), early, ssh, after, meter, of).await;
 }
 

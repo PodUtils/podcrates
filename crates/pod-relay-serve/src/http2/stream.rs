@@ -16,6 +16,7 @@ use h2::server::SendResponse;
 use h2::{Reason, RecvStream};
 use http::HeaderMap;
 use pod_relay_core::http2::{self as core, ANSWER, ANSWER_WAIT_MS, Asked, BODY, END_WAIT_MS, HEAD, HOP};
+use pod_relay_core::ssh::asked::taken::HEADER;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 
 use crate::Daemon;
@@ -131,7 +132,8 @@ async fn websocket(request: http::Request<RecvStream>, mut respond: SendResponse
         }
         return answer(&mut pipe, buf, respond).await;
     }
-    let Ok(opened) = opened(accept.as_deref()) else { return };
+    let window = field(&buf[..end], HEADER);
+    let Ok(opened) = opened(accept.as_deref(), window) else { return };
     let Ok(send) = respond.send_response(opened, false) else { return };
     let mut stream = pod_ws::h2_road::duplex(send, body);
     // The router's first frames may have come with its 101.
@@ -189,12 +191,22 @@ async fn carried(stream: pod_ws::h2_road::Stream, pipe: DuplexStream) -> bool {
     ended
 }
 
+/// The value of the field `wanted` in the head of an answer.
+fn field<'a>(head: &'a [u8], wanted: &str) -> Option<&'a str> {
+    let mut lines = std::str::from_utf8(head).ok()?.split("\r\n").filter_map(|line| line.split_once(':'));
+    lines.find(|(name, _)| name.eq_ignore_ascii_case(wanted)).map(|(_, value)| value.trim())
+}
+
 /// The 200 of an extended CONNECT that the router took, with `accept` where
-/// the client sent a key.
-fn opened(accept: Option<&str>) -> http::Result<http::Response<()>> {
+/// the client sent a key, and the `window` of `?taken=frame` where the
+/// router said one.
+fn opened(accept: Option<&str>, window: Option<&str>) -> http::Result<http::Response<()>> {
     let mut answer = http::Response::builder().status(200);
     if let Some(accept) = accept {
         answer = answer.header("sec-websocket-accept", accept);
+    }
+    if let Some(window) = window {
+        answer = answer.header(HEADER, window);
     }
     answer.body(())
 }
@@ -291,10 +303,13 @@ mod tests {
     /// example), for undici before 8.12.0; no key, no field.
     #[test]
     fn a_connect_with_a_key_gets_its_accept() {
-        assert!(opened(None).unwrap().headers().get("sec-websocket-accept").is_none());
+        assert!(opened(None, None).unwrap().headers().get("sec-websocket-accept").is_none());
         let accept = core::client_key(Some("dGhlIHNhbXBsZSBub25jZQ==")).map(pod_ws::handshake::accept_key);
         assert_eq!(accept.as_deref(), Some("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
-        let answer = opened(accept.as_deref()).unwrap();
+        let head = b"HTTP/1.1 101 Switching Protocols\r\nx-relay-taken: 5\r\n\r\n";
+        assert_eq!((field(head, HEADER), field(head, "Upgrade")), (Some("5"), None));
+        let answer = opened(accept.as_deref(), field(head, HEADER)).unwrap();
+        assert_eq!(answer.headers()["x-relay-taken"], "5");
         assert_eq!(answer.status(), 200);
         assert_eq!(answer.headers()["sec-websocket-accept"], "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=");
     }

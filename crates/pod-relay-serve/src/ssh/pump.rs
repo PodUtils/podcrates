@@ -5,7 +5,8 @@
 //! target's bytes still go to the client until it closes or is silent for
 //! the half-close idle. A client of `?end=frame` says the end of its side in
 //! a frame, and its session stays as it is: the limits hold, and the end of
-//! the target closes it. Each session counts its payload each way for its
+//! the target closes it. A client of `?taken=frame` reads how many bytes the
+//! target took (`super::taken`). Each session counts its payload each way for its
 //! token's key, which its end charges. A planned stop closes it with `1012
 //! relay restarting` (`super::stop`).
 
@@ -22,6 +23,7 @@ use pod_ws::session::RelaySession;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::time::Instant;
 
+use super::taken::Count;
 use super::{Limits, Ssh};
 
 /// How often the limits are looked at.
@@ -43,8 +45,10 @@ pub(super) enum AfterClose {
     /// Its session holds the answer
     /// ([`RelaySession::holding_close_answer`]). `end_frame`: the client can
     /// say the end of its side in a frame before that
-    /// ([`pod_relay_core::ssh::asked::end_frame`]).
-    Drains { idle: Duration, end_frame: EndFrame },
+    /// ([`pod_relay_core::ssh::asked::end_frame`]). `taken`: the bytes that
+    /// the target took before the pump, for a client that asked for the
+    /// count.
+    Drains { idle: Duration, end_frame: EndFrame, taken: Option<u64> },
 }
 
 /// The end frame of a session.
@@ -99,9 +103,13 @@ pub(super) async fn pump<S, R, W>(
     let cap = limits.bytes;
     let stamp = |heard: &AtomicU64| heard.store(started.elapsed().as_millis() as u64, Ordering::SeqCst);
 
+    let (count, says) = match after {
+        AfterClose::Drains { taken: Some(taken), .. } => (Count::from(taken), true),
+        _ => (Count::default(), false),
+    };
     let up = {
-        let (session, moved, heard, meter, of, ssh) =
-            (session.clone(), moved.clone(), heard.clone(), meter.clone(), &of, &ssh);
+        let (session, moved, heard, meter, of, ssh, count) =
+            (session.clone(), moved.clone(), heard.clone(), meter.clone(), &of, &ssh, &count);
         let asked = match after {
             AfterClose::Drains { end_frame, .. } => end_frame,
             AfterClose::Ends => EndFrame::Off,
@@ -122,7 +130,7 @@ pub(super) async fn pump<S, R, W>(
                             return End::Close(1009, oversize());
                         }
                         let take = charge(&moved, f.payload.len(), cap);
-                        if let Err(e) = to_target.write_all(&f.payload[..take]).await {
+                        if let Err(e) = count.write(&mut to_target, &f.payload[..take]).await {
                             return End::Close(1011, format!("write failed: {e}"));
                         }
                         meter.up(take);
@@ -209,12 +217,19 @@ pub(super) async fn pump<S, R, W>(
             }
         }
     };
-    // The way down and the limits outlive the client's Close.
-    tokio::pin!(down, limit);
+    let say = async {
+        match says {
+            true => count.say(&session).await,
+            false => std::future::pending().await,
+        }
+    };
+    // The way down, the count and the limits outlive the client's Close.
+    tokio::pin!(down, limit, say);
     let end = tokio::select! {
         end = up => end,
         end = &mut down => end,
         end = &mut limit => end,
+        never = &mut say => match never {},
     };
     let end = match (end, after) {
         // The target's writing side is shut; its answer still comes.
@@ -223,6 +238,7 @@ pub(super) async fn pump<S, R, W>(
             tokio::select! {
                 end = &mut down => end,
                 end = &mut limit => end,
+                never = &mut say => match never {},
                 end = quiet => end,
             }
         }

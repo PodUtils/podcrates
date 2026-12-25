@@ -258,6 +258,7 @@ async fn a_token_of_one_session_works_once_and_no_other_token_goes_in_cleartext(
     let token = minted["token"].as_str().expect("a token").to_string();
     let config = straight(&ctx, role.port, &path);
     let first = cleartext::connect(&config, &token).await.expect("the first use");
+    assert_eq!(first.taken(), Some(0), "the client asks for the window by itself");
     assert_eq!(first_bytes(&first).await, BANNER);
     let Err(second) = cleartext::connect(&config, &token).await else { panic!("a second use is refused") };
     let words = "a token of one session alone";
