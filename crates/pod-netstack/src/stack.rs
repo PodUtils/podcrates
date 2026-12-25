@@ -20,7 +20,7 @@ use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -91,6 +91,7 @@ fn endpoint_to_socket(endpoint: IpEndpoint) -> SocketAddr {
 
 mod config;
 mod datagrams;
+mod held;
 mod listen;
 mod reactor;
 mod reset;
@@ -100,6 +101,7 @@ mod stats;
 mod udp_service;
 pub use config::StackConfig;
 pub use datagrams::UdpDatagrams;
+use held::*;
 use listen::*;
 use reactor::*;
 pub use reset::StackReset;

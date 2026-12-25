@@ -45,11 +45,14 @@ pub struct TcpStream {
     pub(super) read_rx: mpsc::Receiver<AppEvent>,
     pub(super) write_tx: mpsc::Sender<Vec<u8>>,
     pub(super) write_waker: Arc<AtomicWaker>,
-    pub(super) read_stalled: Arc<AtomicBool>,
+    /// What this stream holds; shared with the reactor.
+    pub(super) held: Arc<Held>,
     pub(super) ctl_tx: mpsc::Sender<ConnCmd>,
     pub(super) kick: Arc<Notify>,
     pub(super) read_buf: Vec<u8>,
     pub(super) read_pos: usize,
+    /// The end that a read found behind its bytes: the next read gives it.
+    pub(super) next: Option<AppEvent>,
     pub(super) eof: bool,
     pub(super) nodelay: bool,
     /// Why the stack ended the connection: a closed channel with a cause is
@@ -82,8 +85,11 @@ impl TcpStream {
         if self.read_pos < self.read_buf.len() {
             return Ok(());
         }
-        let event = self.read_rx.recv().await;
-        self.took_event();
+        let event = match self.next.take() {
+            Some(event) => Some(event),
+            None => self.read_rx.recv().await,
+        };
+        self.made_room();
         match event {
             Some(AppEvent::Connected) => Ok(()),
             Some(AppEvent::Data(data)) => {
@@ -142,69 +148,88 @@ impl TcpStream {
         self.kick.notify_one();
     }
 
-    /// The app took an event from the channel: when the reactor found the
-    /// channel full, kick it, so that the data kept in the socket moves now
-    /// and not at the next tick.
-    fn took_event(&self) {
-        if self.read_stalled.swap(false, Ordering::AcqRel) {
+    /// The app took an event or copied one to its end: when the reactor found
+    /// no room, kick it, so that the data kept in the socket moves now and
+    /// not at the next tick.
+    fn made_room(&self) {
+        if self.held.unstall() {
             self.kick.notify_one();
         }
     }
 
-    /// Copy the kept bytes into `buf`.
-    fn put_kept(&mut self, buf: &mut ReadBuf<'_>) {
+    /// Copy the kept bytes into `buf`. True when it copied the last one: the
+    /// stream then gives the buffer back, so that an idle stream holds none.
+    fn put_kept(&mut self, buf: &mut ReadBuf<'_>) -> bool {
+        if self.read_buf.is_empty() {
+            return false;
+        }
         let n = buf.remaining().min(self.read_buf.len() - self.read_pos);
         buf.put_slice(&self.read_buf[self.read_pos..self.read_pos + n]);
         self.read_pos += n;
-        if self.read_pos >= self.read_buf.len() {
-            self.read_buf.clear();
-            self.read_pos = 0;
+        if self.read_pos < self.read_buf.len() {
+            return false;
         }
+        self.held.release(self.read_buf.len());
+        self.read_buf = Vec::new();
+        self.read_pos = 0;
+        true
     }
 }
 
 impl AsyncRead for TcpStream {
+    /// Fill `buf` with the bytes that are there. It waits only when it has no
+    /// byte.
     fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
-        if buf.remaining() == 0 {
-            return Poll::Ready(Ok(()));
-        }
-        if self.read_pos < self.read_buf.len() {
-            self.put_kept(buf);
-            return Poll::Ready(Ok(()));
-        }
-        if self.eof {
-            return Poll::Ready(Ok(()));
-        }
-        loop {
-            let event = self.read_rx.poll_recv(cx);
-            if event.is_ready() {
-                self.took_event();
-            }
-            return match event {
-                Poll::Ready(Some(AppEvent::Connected)) => continue,
-                Poll::Ready(Some(AppEvent::Data(data))) => {
-                    self.read_buf = data;
-                    self.read_pos = 0;
-                    self.put_kept(buf);
-                    Poll::Ready(Ok(()))
+        let this = &mut *self;
+        let start = buf.filled().len();
+        let mut room = this.put_kept(buf);
+        let mut result = Poll::Ready(Ok(()));
+        while buf.remaining() > 0 && !this.eof {
+            let empty = buf.filled().len() == start;
+            let event = match this.next.take() {
+                Some(event) => Some(event),
+                None if empty => match this.read_rx.poll_recv(cx) {
+                    Poll::Ready(event) => event,
+                    Poll::Pending => {
+                        result = Poll::Pending;
+                        break;
+                    }
+                },
+                None => match this.read_rx.try_recv() {
+                    Ok(event) => Some(event),
+                    Err(_) => break,
+                },
+            };
+            room = true;
+            match event {
+                Some(AppEvent::Connected) => {}
+                Some(AppEvent::Data(data)) => {
+                    this.read_buf = data;
+                    this.put_kept(buf);
                 }
-                Poll::Ready(Some(AppEvent::Eof)) => {
-                    self.eof = true;
-                    Poll::Ready(Ok(()))
+                // The end comes after the bytes: the next read gives it.
+                Some(end) if !empty => {
+                    this.next = Some(end);
+                    break;
+                }
+                Some(AppEvent::Eof) => this.eof = true,
+                Some(AppEvent::Failed(ended)) => {
+                    result = Poll::Ready(Err(ended.error()));
+                    break;
                 }
                 // The stack ended the connection with a cause: each read
                 // fails with it.
-                Poll::Ready(None) if self.cause.get().is_some() => {
-                    Poll::Ready(Err(ended(&self.cause, io::ErrorKind::ConnectionReset.into())))
+                None if this.cause.get().is_some() => {
+                    result = Poll::Ready(Err(ended(&this.cause, io::ErrorKind::ConnectionReset.into())));
+                    break;
                 }
-                Poll::Ready(None) => {
-                    self.eof = true;
-                    Poll::Ready(Ok(()))
-                }
-                Poll::Ready(Some(AppEvent::Failed(ended))) => Poll::Ready(Err(ended.error())),
-                Poll::Pending => Poll::Pending,
-            };
+                None => this.eof = true,
+            }
         }
+        if room {
+            this.made_room();
+        }
+        result
     }
 }
 

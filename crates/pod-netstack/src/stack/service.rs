@@ -45,6 +45,11 @@ impl Core {
                 Some(ended) => AppEvent::Failed(ended.clone()),
                 None => AppEvent::Eof,
             };
+            // The bytes that wait in the socket come before the end.
+            let waiting = self.sockets.get::<tcp::Socket>(conn.handle).can_recv();
+            if waiting && !conn.to_app.is_closed() {
+                continue;
+            }
             // The end waits for a place after the data: with none, the app
             // would read a reset as a clean end. The next read kicks the
             // reactor.
@@ -121,18 +126,15 @@ fn tell_app(conn: &Conn, event: AppEvent) -> bool {
     match conn.to_app.try_send(event) {
         Ok(()) => true,
         Err(mpsc::error::TrySendError::Full(_)) => {
-            conn.read_stalled.store(true, Ordering::Release);
+            conn.held.stall();
             false
         }
         Err(mpsc::error::TrySendError::Closed(_)) => false,
     }
 }
 
-/// The most bytes of one event of data to the app: the app holds at most
-/// the capacity of its channel times this.
-pub(crate) const APP_CHUNK: usize = 4096;
-
-/// Move the bytes of the socket to the app, while the app reads.
+/// Move the bytes of the socket to the app, while it holds less than
+/// [`APP_BYTES`].
 fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInstant) {
     let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
     // The app dropped its stream. The socket does not close at once: its
@@ -149,26 +151,41 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
         }
         return;
     }
-    while socket.may_recv() {
+    while socket.can_recv() {
         // Take a place in the channel first: bytes taken from the socket with
         // no place are lost, and the stream has a hole.
         let permit = match conn.to_app.try_reserve() {
             Ok(permit) => permit,
             Err(mpsc::error::TrySendError::Full(())) => {
-                conn.read_stalled.store(true, Ordering::Release);
+                conn.held.stall();
+                if conn.to_app.capacity() > 0 {
+                    continue;
+                }
                 break;
             }
             // The reader went: the next pass discards the bytes.
             Err(mpsc::error::TrySendError::Closed(())) => break,
         };
+        // Then room for the bytes: the bound of a slow reader.
+        let mut room = conn.held.room();
+        if room == 0 {
+            conn.held.stall();
+            room = conn.held.room();
+            if room == 0 {
+                break;
+            }
+        }
         // One copy, from the socket to the event, of at most APP_CHUNK bytes.
         match socket.recv(|data| {
-            let take = data.len().min(APP_CHUNK);
+            let take = data.len().min(APP_CHUNK).min(room);
             let chunk = if take > 0 { data[..take].to_vec() } else { Vec::new() };
             (take, chunk)
         }) {
             Ok(chunk) if chunk.is_empty() => break,
-            Ok(chunk) => permit.send(AppEvent::Data(chunk)),
+            Ok(chunk) => {
+                conn.held.add(chunk.len());
+                permit.send(AppEvent::Data(chunk));
+            }
             Err(_) => break,
         }
     }

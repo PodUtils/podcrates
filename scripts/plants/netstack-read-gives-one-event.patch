@@ -1,0 +1,15 @@
+diff --git a/crates/pod-netstack/src/stack/socket.rs b/crates/pod-netstack/src/stack/socket.rs
+--- a/crates/pod-netstack/src/stack/socket.rs
++++ b/crates/pod-netstack/src/stack/socket.rs
+@@ -195,10 +195,7 @@ impl AsyncRead for TcpStream {
+                         break;
+                     }
+                 },
+-                None => match this.read_rx.try_recv() {
+-                    Ok(event) => Some(event),
+-                    Err(_) => break,
+-                },
++                None => break,
+             };
+             room = true;
+             match event {

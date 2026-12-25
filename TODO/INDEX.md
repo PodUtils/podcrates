@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1653 entries: 217 open, 61 partial, 11 blocked, 1364 done.**
+**1654 entries: 217 open, 61 partial, 11 blocked, 1365 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 27 | 0 | 359 | 398 |
+| P1 | 12 | 27 | 0 | 360 | 399 |
 | P2 | 104 | 18 | 7 | 733 | 862 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 217 | 61 | 11 | 1364 | 1653 |
+| **All** | 217 | 61 | 11 | 1365 | 1654 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1699,4 +1699,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4530](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the squashfs reader makes room for the size that an inode states before a block reads |
 | [T-4531](adapters.md) | P2 | S | M5 | defect | done | `pod-cloudflare`: cloudflared 2026.12.2: the edge gets TLS 1.3 alone, and the pin moves |
 | [T-4532](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`, `pod-relay-serve`: an upload through a relay waits for a slow target, by the count of the bytes that it took |
+| [T-4533](transport.md) | P1 | S | M2 | defect | done | `pod-netstack`: the data to the app goes in pieces of 4 KiB, and a read gives one piece |
 | [T-4534](relay.md) | P1 | M | M4 | defect | done | `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client |

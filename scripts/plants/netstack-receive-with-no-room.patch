@@ -1,35 +1,32 @@
 diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
 --- a/crates/pod-netstack/src/stack/service.rs
 +++ b/crates/pod-netstack/src/stack/service.rs
-@@ -150,26 +150,19 @@
-         return;
-     }
-     while socket.may_recv() {
--        // Take a place in the channel first: bytes taken from the socket with
--        // no place are lost, and the stream has a hole.
--        let permit = match conn.to_app.try_reserve() {
--            Ok(permit) => permit,
--            Err(mpsc::error::TrySendError::Full(())) => {
--                conn.read_stalled.store(true, Ordering::Release);
+@@ -166,23 +166,18 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
+             // The reader went: the next pass discards the bytes.
+             Err(mpsc::error::TrySendError::Closed(())) => break,
+         };
+-        // Then room for the bytes: the bound of a slow reader.
+-        let mut room = conn.held.room();
+-        if room == 0 {
+-            conn.held.stall();
+-            room = conn.held.room();
+-            if room == 0 {
 -                break;
 -            }
--            // The reader went: the next pass discards the bytes.
--            Err(mpsc::error::TrySendError::Closed(())) => break,
--        };
+-        }
          // One copy, from the socket to the event, of at most APP_CHUNK bytes.
          match socket.recv(|data| {
-             let take = data.len().min(APP_CHUNK);
+-            let take = data.len().min(APP_CHUNK).min(room);
++            let take = data.len().min(APP_CHUNK);
              let chunk = if take > 0 { data[..take].to_vec() } else { Vec::new() };
              (take, chunk)
          }) {
              Ok(chunk) if chunk.is_empty() => break,
--            Ok(chunk) => permit.send(AppEvent::Data(chunk)),
-+            Ok(chunk) => {
-+                if conn.to_app.try_send(AppEvent::Data(chunk)).is_err() {
+             Ok(chunk) => {
++                if conn.held.room() == 0 {
++                    conn.held.stall();
 +                    break;
 +                }
-+            }
-             Err(_) => break,
-         }
-     }
- }
+                 conn.held.add(chunk.len());
+                 permit.send(AppEvent::Data(chunk));
+             }

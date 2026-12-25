@@ -1,0 +1,14 @@
+diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
+--- a/crates/pod-netstack/src/stack/service.rs
++++ b/crates/pod-netstack/src/stack/service.rs
+@@ -47,9 +47,7 @@ impl Core {
+             };
+             // The bytes that wait in the socket come before the end.
+             let waiting = self.sockets.get::<tcp::Socket>(conn.handle).can_recv();
+-            if waiting && !conn.to_app.is_closed() {
+-                continue;
+-            }
++            let _ = waiting;
+             // The end waits for a place after the data: with none, the app
+             // would read a reset as a clean end. The next read kicks the
+             // reactor.

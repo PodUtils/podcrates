@@ -1,0 +1,8 @@
+# A read gives the bytes of one event and leaves the others in the channel:
+# the copy of a consumer then makes one write for each event. The read must
+# take what is there.
+ENTRY=T-4533
+GROUP=netstack
+EXPECT='a_read_takes_what_is_there_and_an_idle_stream_keeps_no_buffer \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --lib a_read_takes_what_is_there_and_an_idle_stream_keeps_no_buffer'
+LIMIT=900

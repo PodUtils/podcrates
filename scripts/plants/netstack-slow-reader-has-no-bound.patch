@@ -1,0 +1,23 @@
+diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
+--- a/crates/pod-netstack/src/stack/service.rs
++++ b/crates/pod-netstack/src/stack/service.rs
+@@ -166,18 +166,9 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
+             // The reader went: the next pass discards the bytes.
+             Err(mpsc::error::TrySendError::Closed(())) => break,
+         };
+-        // Then room for the bytes: the bound of a slow reader.
+-        let mut room = conn.held.room();
+-        if room == 0 {
+-            conn.held.stall();
+-            room = conn.held.room();
+-            if room == 0 {
+-                break;
+-            }
+-        }
+         // One copy, from the socket to the event, of at most APP_CHUNK bytes.
+         match socket.recv(|data| {
+-            let take = data.len().min(APP_CHUNK).min(room);
++            let take = data.len().min(APP_CHUNK);
+             let chunk = if take > 0 { data[..take].to_vec() } else { Vec::new() };
+             (take, chunk)
+         }) {
