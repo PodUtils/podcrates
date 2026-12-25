@@ -82,7 +82,7 @@ pod-manual = { workspace = true, optional = true }
 libc = "0.2"
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["net", "io-util", "time", "rt", "rt-multi-thread", "macros", "sync"] }
+tokio = { workspace = true, features = ["net", "io-util", "time", "rt", "rt-multi-thread", "macros", "sync", "test-util"] }
 # The client side of the TLS of the tests.
 tokio-rustls = { workspace = true }
 rustls = { workspace = true, features = ["ring"] }

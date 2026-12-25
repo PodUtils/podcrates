@@ -105,7 +105,8 @@ where
         .filter(|b| !b.is_empty())
         .unwrap_or(reason);
     // The wait that a relay's brake asks for ([`ConnectError::retry_after`]).
-    let wait = headers.iter().find(|(name, _)| name == "retry-after").and_then(|(_, wait)| wait.trim().parse::<u32>().ok());
+    let wait =
+        headers.iter().find(|(name, _)| name == "retry-after").and_then(|(_, wait)| wait.trim().parse::<u32>().ok());
     let body = match wait {
         Some(seconds) if status == 429 => super::refusal::with_wait(body, seconds),
         _ => body,
