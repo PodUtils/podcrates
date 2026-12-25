@@ -1,0 +1,8 @@
+# The watch of a node's socket waits for a first Pong, so a node whose link
+# dies before it stays away for ever: the test of a stream over such a link
+# must fail.
+ENTRY=T-2049
+GROUP=relay
+EXPECT='test a_stream_goes_on_whole_when_the_link_of_its_node_dies_before_the_first_pong \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_replace a_stream_goes_on_whole_when_the_link_of_its_node_dies_before_the_first_pong -- --exact'
+LIMIT=1800
