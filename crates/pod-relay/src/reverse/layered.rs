@@ -38,7 +38,11 @@ pub struct Layered<H: Handler> {
 
 impl<H: Handler> Layered<H> {
     /// The budget's lines of its far end go nowhere: [`Layered::telling`]
-    /// sends them to the caller's sink.
+    /// sends them to the caller's sink. Give `settings` the window of the
+    /// pair's road ([`Settings::on_the_pair`]) at a relay that bounds what it
+    /// holds for a slow operator: with no window, the replay buffer (4 MiB)
+    /// can pass the 1 MiB of the relay, which then ends the leg with `1011
+    /// relay backpressure`.
     pub fn new(inner: H, settings: Settings, budget: usize) -> Layered<H> {
         Layered::telling(inner, settings, budget, Tell::default())
     }
@@ -65,12 +69,15 @@ impl<H: Handler> Layered<H> {
     /// its own: the targets, the sessions and their budget are the same, so a
     /// session whose relay is gone resumes on a link of another relay
     /// ([`super::several`]). Each relay's liveness offer is its own, so each
-    /// node socket takes its own handler.
+    /// node socket takes its own handler. Settings with no window take the
+    /// window of the pair's road here; the first handler keeps the settings
+    /// that [`Layered::new`] got.
     pub fn beside(&self) -> Layered<H> {
+        let settings = if self.settings.window.is_none() { self.settings.on_the_pair() } else { self.settings };
         Layered {
             inner: self.inner.clone(),
             keeper: self.keeper.clone(),
-            settings: self.settings,
+            settings,
             budget: self.budget,
             sweeping: AtomicBool::new(false),
             quiet: AtomicBool::new(false),
