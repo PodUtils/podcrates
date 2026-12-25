@@ -49,10 +49,8 @@ struct Files(Arc<Mutex<BTreeMap<[u8; 32], Vec<u8>>>>);
 
 impl Files {
     fn open(&self, now: u64) -> Pairs<Node> {
-        let kept: Vec<_> = lock(&self.0)
-            .iter()
-            .map(|(owner, body)| (*owner, "a net's pairs".to_string(), String::from_utf8(body.clone()).unwrap()))
-            .collect();
+        let kept: Vec<_> =
+            lock(&self.0).iter().map(|(owner, body)| (*owner, String::from_utf8(body.clone()).unwrap())).collect();
         let files = self.0.clone();
         let keep: KeepNet = Arc::new(move |owner: &[u8; 32], body: Option<&[u8]>| {
             match body {
@@ -61,7 +59,9 @@ impl Files {
             };
             Ok(())
         });
-        Pairs::new(counted()).with_nets(keep, &kept, now).unwrap()
+        let (pairs, bad) = Pairs::new(counted()).with_nets(keep, &kept, now);
+        assert!(bad.is_empty(), "{bad:?}");
+        pairs
     }
 }
 
@@ -171,8 +171,54 @@ fn the_pairs_of_a_net_come_back_from_their_file() {
 #[test]
 fn a_write_that_fails_makes_no_pair() {
     let keep: KeepNet = Arc::new(|_: &[u8; 32], _: Option<&[u8]>| Err("no space".to_string()));
-    let pairs: Pairs<Node> = Pairs::new(counted()).with_nets(keep, &[], NOW).unwrap();
+    let (pairs, _): (Pairs<Node>, _) = Pairs::new(counted()).with_nets(keep, &[], NOW);
     let made = pairs.make_in(NOW, Net { owner: HOME, member: LAB });
     assert_eq!(made.err(), Some(NoPair::Failed("no space".into())));
     assert_eq!(pairs.in_nets(), 0);
+}
+
+/// Machines that come and go for a year: each expired pair leaves the table
+/// and the file, which stays within its bound, so that the next start reads it.
+#[test]
+fn expired_pairs_leave_the_table_and_the_file() {
+    let files = Files::default();
+    let pairs = files.open(NOW);
+    let mut now = NOW;
+    for round in 0..60 {
+        for n in 0..PER_NET as u64 {
+            let mut member = [0; 32];
+            member[..8].copy_from_slice(&n.to_be_bytes());
+            pairs.make_in(now, Net { owner: HOME, member }).expect("a pair");
+        }
+        assert_eq!(pairs.in_nets(), PER_NET, "round {round}");
+        assert!((lock(&files.0)[&HOME].len() as u64) < NET_FILE_MOST);
+        now += LIFETIME_MS;
+    }
+    assert_eq!(files.open(now - 1).in_nets(), PER_NET);
+}
+
+/// A save leaves out a pair that expired and that nothing pruned.
+#[test]
+fn a_write_leaves_out_an_expired_pair() {
+    let files = Files::default();
+    let pairs = files.open(NOW);
+    let old = pairs.make_in(NOW, Net { owner: HOME, member: LAB }).unwrap();
+    let new = pairs.make_in(NOW + 1_000, Net { owner: HOME, member: LAPTOP }).unwrap();
+    assert!(pairs.renew(&new.name, NOW + LIFETIME_MS).unwrap().is_some());
+    let text = String::from_utf8(lock(&files.0)[&HOME].clone()).unwrap();
+    assert!(text.contains(&new.name) && !text.contains(&old.name), "{text}");
+}
+
+/// The file of one net that cannot be used takes no pair of another with it.
+#[test]
+fn a_bad_file_of_one_net_leaves_the_pairs_of_the_others() {
+    let files = Files::default();
+    let made = files.open(NOW).make_in(NOW, Net { owner: HOME, member: LAB }).unwrap();
+    let good = String::from_utf8(lock(&files.0)[&HOME].clone()).unwrap();
+    let keep: KeepNet = Arc::new(|_: &[u8; 32], _: Option<&[u8]>| Ok(()));
+    let kept = [(OTHER, "{".to_string()), (LAPTOP, good.clone()), (HOME, good)];
+    let (pairs, bad): (Pairs<Node>, _) = Pairs::new(counted()).with_nets(keep, &kept, NOW);
+    assert_eq!(bad.iter().map(|(owner, _)| *owner).collect::<Vec<_>>(), [OTHER, LAPTOP], "{bad:?}");
+    assert!(pairs.named(&made.name).is_some());
+    assert_eq!(pairs.owners(), [HOME]);
 }

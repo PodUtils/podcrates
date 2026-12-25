@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use super::kept::File;
 use super::{LIFETIME_MS, Leg, MAX_LEGS, Made, NoLeg, Pair, Pairs, Sockets, base36, digest, hex, lock, random};
@@ -70,29 +71,40 @@ impl<S: Sockets> Pair<S> {
 
 impl<S: Sockets> Pairs<S> {
     /// The same table with the pairs of the nets kept by `keep`, and the
-    /// pairs of `kept` (the owner's id, the name of the file, its text) that
-    /// have not expired at `now_ms`. The caller then ends the ones whose key
-    /// is in no list ([`Pairs::part`]).
+    /// pairs of `kept` (the owner's id and the text of its file) that have not
+    /// expired at `now_ms`. The caller then ends the ones whose key is in no
+    /// list ([`Pairs::part`]). A file that cannot be used takes no pair of
+    /// another net with it: its owner's id and why, for the caller to say.
     pub fn with_nets(
         mut self,
         keep: KeepNet,
-        kept: &[([u8; 32], String, String)],
+        kept: &[([u8; 32], String)],
         now_ms: u64,
-    ) -> Result<Pairs<S>, String> {
+    ) -> (Pairs<S>, Vec<([u8; 32], String)>) {
         self.keep_net = Some(keep);
-        let mut map = lock(&self.map);
-        for (owner, shown, text) in kept {
-            let file: File = serde_json::from_str(text).map_err(|e| format!("{shown}: not a file of pairs: {e}"))?;
-            for row in file.pairs.into_iter().filter(|p| p.expires > now_ms) {
-                let pair = row.pair::<S>(self.session_bytes).map_err(|why| format!("{shown}: {why}"))?;
-                if !pair.in_net(owner) {
-                    return Err(format!("{shown}: a pair of another net"));
-                }
-                map.insert(pair.name.clone(), Arc::new(pair));
+        self.seen.store(now_ms, Ordering::SeqCst);
+        let mut bad = Vec::new();
+        for (owner, text) in kept {
+            match self.of_file(owner, text, now_ms) {
+                Ok(pairs) => lock(&self.map).extend(pairs.into_iter().map(|pair| (pair.name.clone(), Arc::new(pair)))),
+                Err(why) => bad.push((*owner, why)),
             }
         }
-        drop(map);
-        Ok(self)
+        (self, bad)
+    }
+
+    /// The pairs of the file `text` of the net of `owner` that live.
+    fn of_file(&self, owner: &[u8; 32], text: &str, now_ms: u64) -> Result<Vec<Pair<S>>, String> {
+        let file: File = serde_json::from_str(text).map_err(|e| format!("not a file of pairs: {e}"))?;
+        let mut pairs = Vec::new();
+        for row in file.pairs.into_iter().filter(|p| p.expires > now_ms) {
+            let pair = row.pair::<S>(self.session_bytes)?;
+            if !pair.in_net(owner) {
+                return Err("a pair of another net".into());
+            }
+            pairs.push(pair);
+        }
+        Ok(pairs)
     }
 
     /// A pair of `net`, made at `now_ms`. Past the bound of its key or of its
@@ -108,6 +120,11 @@ impl<S: Sockets> Pairs<S> {
             expires_ms: now_ms.saturating_add(LIFETIME_MS),
             once: false,
         };
+        self.seen.store(now_ms, Ordering::SeqCst);
+        // An expired pair has no place, in the table and in the file.
+        for name in self.expired(&net.owner, now_ms) {
+            self.end(&name, 1001, "pair expired");
+        }
         let nobody = digest(&hex(&random(from, 32).map_err(NoPair::Failed)?));
         loop {
             let first = {
@@ -129,6 +146,12 @@ impl<S: Sockets> Pairs<S> {
             return Err(NoPair::Failed(why));
         }
         Ok(made)
+    }
+
+    /// The names of the pairs of the net of `owner` that expired at `now_ms`.
+    fn expired(&self, owner: &[u8; 32], now_ms: u64) -> Vec<String> {
+        let map = lock(&self.map);
+        map.values().filter(|p| p.in_net(owner) && p.expires_ms() <= now_ms).map(|p| p.name.clone()).collect()
     }
 
     /// A token of one leg to the node of the key `node` in the net of

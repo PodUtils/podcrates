@@ -12,9 +12,14 @@
 //!   serial (`pod_relay_core::ssh::nets::record`).
 //! * `nets/OWNER.pairs.json`: the pairs of that net.
 //!
-//! A file that cannot be read stops the start: a net whose serial is not
-//! known would take an old list. No error names an owner to a client.
+//! A file of one net that cannot be read is set aside, `FILE.bad`, with a
+//! warning, and each other net goes on. The nodes of that net pair again. A
+//! net whose record is set aside has the floor [`Record::unknown`]: the relay
+//! takes no index of it that was issued before the file was written. The file
+//! that is set aside keeps that floor across a restart, until the record is
+//! written again. No error names an owner to a client.
 
+use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -37,6 +42,8 @@ const NETS: &str = "nets";
 /// The ends of the names of the two files of a net.
 const RECORD_END: &str = ".json";
 const PAIRS_END: &str = ".pairs.json";
+/// The end of the name of a file that is set aside.
+const BAD_END: &str = ".bad";
 
 /// A directory of the state, held by this process.
 pub struct State {
@@ -48,9 +55,11 @@ pub struct State {
 /// What the files of the nets hold.
 #[derive(Default)]
 struct Files {
-    records: Vec<(OwnerId, Record)>,
-    /// The owner, the name of the file and its text.
-    pairs: Vec<([u8; 32], String, String)>,
+    records: BTreeMap<OwnerId, Record>,
+    /// The owner, and the text of the file.
+    pairs: Vec<([u8; 32], String)>,
+    /// When each record that is set aside was written, in ms.
+    aside: BTreeMap<OwnerId, u64>,
 }
 
 impl State {
@@ -83,24 +92,43 @@ impl State {
         };
         let dir = self.dir.join(NETS);
         files::private_dir(&dir).map_err(|e| format!("{}: {}", dir.display(), pod_core::text::io_words(&e)))?;
-        let found = scan(&dir)?;
+        let mut found = self.scan(&dir)?;
+        // The floor of a record that is set aside, where no newer one is.
+        for (owner, written_ms) in found.aside {
+            found.records.entry(owner).or_insert_with(|| Record::unknown(written_ms));
+        }
         let state = self.clone();
         let keep: KeepNet = Arc::new(move |owner: &[u8; 32], body: Option<&[u8]>| {
             state.write(&state.net(&OwnerId(*owner), PAIRS_END), body)
         });
-        let table = table.with_nets(keep, &found.pairs, now_ms)?;
+        let (table, bad) = table.with_nets(keep, &found.pairs, now_ms);
+        for (owner, why) in &bad {
+            self.set_aside(&self.net(&OwnerId(*owner), PAIRS_END), why);
+        }
         let live = table.owners();
-        for (owner, _, _) in found.pairs.iter().filter(|(owner, _, _)| !live.contains(owner)) {
-            // Each of its pairs expired.
-            self.write(&self.net(&OwnerId(*owner), PAIRS_END), None)?;
+        for (owner, _) in found.pairs.iter().filter(|(owner, _)| !live.contains(owner)) {
+            // Each of its pairs expired, or the file is set aside.
+            let _ = self.write(&self.net(&OwnerId(*owner), PAIRS_END), None);
         }
         let state = self.clone();
-        let keep: nets::Keep =
-            Arc::new(move |owner: &OwnerId, body: Option<&[u8]>| state.write(&state.net(owner, RECORD_END), body));
+        let keep: nets::Keep = Arc::new(move |owner: &OwnerId, body: Option<&[u8]>| {
+            let path = state.net(owner, RECORD_END);
+            state.write(&path, body)?;
+            // The record is known again, or nothing is left to protect: one
+            // that is set aside and stays does no harm beside a newer record.
+            let _ = state.write(&bad_of(&path), None);
+            Ok(())
+        });
         let started = Instant::now();
         let clock = Arc::new(move || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
-        let held = Arc::new(Nets::open(found.records, keep, admits, limits, clock));
+        let held = Arc::new(Nets::open(found.records.into_iter().collect(), keep, admits, limits, clock, now_ms));
         let pairs = Pairs::of(table, random).with_session_bytes(session_bytes);
+        // The owners that the operator lets in no more, before the first
+        // request; the time drops nothing here.
+        let done = held.tidy(now_ms);
+        if let Some(why) = done.failed.first() {
+            self.events.event(Event::warn(EVENT, format!("net: the lists stay as they are: {why}")));
+        }
         for owner in live {
             nets::part(&held, &pairs, &OwnerId(owner));
         }
@@ -109,6 +137,51 @@ impl State {
 
     fn net(&self, owner: &OwnerId, end: &str) -> PathBuf {
         self.dir.join(NETS).join(format!("{}{end}", owner.hex()))
+    }
+
+    /// Set the file at `path` aside, for the operator to look at: one net's
+    /// fault stops no other net.
+    fn set_aside(&self, path: &Path, why: &str) {
+        let shown = path.display();
+        let kept = match std::fs::rename(path, bad_of(path)) {
+            Ok(()) => format!("it is {shown}{BAD_END} now"),
+            Err(e) => format!("it stays: {}", pod_core::text::io_words(&e)),
+        };
+        self.events.event(Event::warn(EVENT, format!("{shown}: not used: {why}; {kept}")));
+    }
+
+    /// The files of the nets in `dir`. The part of a write that a stop cut is
+    /// removed; a file of another name is not read; a file that cannot be
+    /// used is set aside.
+    fn scan(&self, dir: &Path) -> Result<Files, String> {
+        let failed = |e: io::Error| format!("{}: {}", dir.display(), pod_core::text::io_words(&e));
+        let mut found = Files::default();
+        for entry in std::fs::read_dir(dir).map_err(failed)? {
+            let path = entry.map_err(failed)?.path();
+            let Some(name) = path.file_name().and_then(|name| name.to_str()) else { continue };
+            let owner_of = |end: &str| name.strip_suffix(end).and_then(OwnerId::parse);
+            if name.starts_with('.') && name.ends_with(".tmp") {
+                std::fs::remove_file(&path).map_err(failed)?;
+            } else if let Some(owner) = owner_of(PAIRS_END) {
+                match text(&path, NET_FILE_MOST) {
+                    Ok(text) => found.pairs.extend(text.map(|text| (owner.0, text))),
+                    Err(why) => self.set_aside(&path, &why),
+                }
+            } else if let Some(owner) = owner_of(RECORD_END) {
+                match record(&path, &owner) {
+                    Ok(record) => found.records.extend(record.map(|record| (owner, record))),
+                    Err(why) => {
+                        found.aside.insert(owner, written_ms(&path));
+                        self.set_aside(&path, &why);
+                    }
+                }
+            } else if let Some(owner) =
+                name.strip_suffix(BAD_END).and_then(|name| name.strip_suffix(RECORD_END).and_then(OwnerId::parse))
+            {
+                found.aside.insert(owner, written_ms(&path));
+            }
+        }
+        Ok(found)
     }
 
     /// Write the file at `path` whole and durably, or remove it. The error
@@ -138,31 +211,27 @@ fn text(path: &Path, most: u64) -> Result<Option<String>, String> {
     String::from_utf8(bytes).map(Some).map_err(|_| format!("{}: not UTF-8", path.display()))
 }
 
-/// The files of the nets in `dir`. The part of a write that a stop cut is
-/// removed; a file of another name is not read.
-fn scan(dir: &Path) -> Result<Files, String> {
-    let failed = |e: io::Error| format!("{}: {}", dir.display(), pod_core::text::io_words(&e));
-    let mut found = Files::default();
-    for entry in std::fs::read_dir(dir).map_err(failed)? {
-        let path = entry.map_err(failed)?.path();
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else { continue };
-        if name.starts_with('.') && name.ends_with(".tmp") {
-            std::fs::remove_file(&path).map_err(failed)?;
-            continue;
-        }
-        let shown = path.display().to_string();
-        if let Some(owner) = name.strip_suffix(PAIRS_END).and_then(OwnerId::parse) {
-            if let Some(text) = text(&path, NET_FILE_MOST)? {
-                found.pairs.push((owner.0, shown, text));
-            }
-        } else if let Some(owner) = name.strip_suffix(RECORD_END).and_then(OwnerId::parse) {
-            let Some(bytes) = files::read_own_bytes(&path, Others::NoAccess, RECORD_MOST)? else { continue };
-            let (named, record) = Record::from_file(&bytes).map_err(|why| format!("{shown}: {why}"))?;
-            if named != owner {
-                return Err(format!("{shown}: the record of another owner"));
-            }
-            found.records.push((owner, record));
-        }
+/// The record of `owner` at `path`; none where the file went.
+fn record(path: &Path, owner: &OwnerId) -> Result<Option<Record>, String> {
+    let Some(bytes) = files::read_own_bytes(path, Others::NoAccess, RECORD_MOST)? else { return Ok(None) };
+    let (named, record) = Record::from_file(&bytes)?;
+    if named != *owner {
+        return Err("the record of another owner".into());
     }
-    Ok(found)
+    Ok(Some(record))
+}
+
+/// The name of the file at `path` once it is set aside.
+fn bad_of(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(BAD_END);
+    PathBuf::from(name)
+}
+
+/// When the file at `path` was written, in ms since the epoch; now, where the
+/// host does not say it.
+fn written_ms(path: &Path) -> u64 {
+    let since = |at: std::time::SystemTime| at.duration_since(std::time::UNIX_EPOCH).ok();
+    let written = std::fs::metadata(path).and_then(|file| file.modified()).ok().and_then(since);
+    written.and_then(|at| u64::try_from(at.as_millis()).ok()).unwrap_or_else(super::now_ms)
 }

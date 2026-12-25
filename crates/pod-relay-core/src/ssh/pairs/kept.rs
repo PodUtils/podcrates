@@ -1,7 +1,7 @@
 //! The file of the pairs: the digest of each token, never a token. The pairs
 //! of no net are in one file, and those of each net in a file of their own.
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
@@ -15,8 +15,11 @@ impl<S: Sockets> Pairs<S> {
             return Ok(());
         }
         let _saving = lock(&self.saving);
-        // Each pair as its file keeps it, its stop token as rotated.
-        let kept: Vec<Kept> = lock(&self.map).values().filter(|p| p.owner() == owner).map(|p| p.kept()).collect();
+        // Each pair as its file keeps it, its stop token as rotated; none that
+        // expired, so that the file has the bound of the table.
+        let seen = self.seen.load(Ordering::SeqCst);
+        let live = |p: &Pair<S>| p.owner() == owner && p.expires_ms() > seen;
+        let kept: Vec<Kept> = lock(&self.map).values().filter(|p| live(p)).map(|p| p.kept()).collect();
         let none = kept.is_empty();
         let body = serde_json::to_vec(&File { pairs: kept }).map_err(|e| e.to_string())?;
         match (owner, &self.keep, &self.keep_net) {

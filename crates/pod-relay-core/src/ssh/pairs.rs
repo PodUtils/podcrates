@@ -200,6 +200,9 @@ pub struct Pairs<S: Sockets = ()> {
     keep_net: Option<KeepNet>,
     /// One write at a time, so that an older table never lands on a newer.
     saving: Mutex<()>,
+    /// The caller's time at the last pair made or renewed, in ms: a write
+    /// leaves out the pairs that expired before it.
+    seen: AtomicU64,
     random: Random,
     serial: AtomicU64,
     /// A planned stop closes each socket: none joins meanwhile.
@@ -216,8 +219,8 @@ impl<S: Sockets> Pairs<S> {
     pub fn new(random: Random) -> Pairs<S> {
         let (map, serial, stopping) = (Mutex::default(), AtomicU64::new(0), AtomicBool::new(false));
         let session_bytes = LIMITS.max_reverse_session_bytes;
-        let (keep, keep_net, saving) = (None, None, Mutex::default());
-        Pairs { map, keep, keep_net, saving, random, serial, stopping, room: None, session_bytes }
+        let (keep, keep_net, saving, seen) = (None, None, Mutex::default(), AtomicU64::new(0));
+        Pairs { map, keep, keep_net, saving, seen, random, serial, stopping, room: None, session_bytes }
     }
 
     /// The same pairs, with a cap of `bytes` for each session, both ways
@@ -276,6 +279,7 @@ impl<S: Sockets> Pairs<S> {
             expires_ms: now_ms + LIFETIME_MS,
             once,
         };
+        self.seen.store(now_ms, Ordering::SeqCst);
         {
             let mut map = lock(&self.map);
             map.retain(|_, p| p.expires_ms() > now_ms);
@@ -340,6 +344,7 @@ impl<S: Sockets> Pairs<S> {
         if pair.lock().ended || pair.expires_ms() <= now_ms {
             return Ok(None);
         }
+        self.seen.store(now_ms, Ordering::SeqCst);
         let before = pair.expires.fetch_max(now_ms.saturating_add(LIFETIME_MS), Ordering::SeqCst);
         if let Err(why) = self.save(pair.owner()) {
             pair.expires.store(before, Ordering::SeqCst);
