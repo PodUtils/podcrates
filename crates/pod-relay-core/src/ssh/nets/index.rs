@@ -80,6 +80,11 @@ impl Index {
         if self.serial == 0 {
             return Err(form("the serial is 0; the first is 1"));
         }
+        // A serial out of reach would lock the owner out: with this bound, the
+        // next one is free once the clock passed it.
+        if self.serial > self.issued {
+            return Err(form("the serial is higher than the time of the issue in seconds"));
+        }
         let mut numbers = vec![self.serial, self.issued];
         if let Some(list) = &self.list {
             numbers.extend([list.expires, list.size]);
@@ -191,6 +196,14 @@ mod tests {
         ] {
             assert_eq!(Index::parse(&index.to_text()), Ok(index));
         }
+    }
+
+    #[test]
+    fn a_serial_is_never_higher_than_its_issue() {
+        let at = |serial| Index { serial, ..index(std::iter::empty()) };
+        assert!(at(1_000).check().is_ok());
+        assert_eq!(Index::parse(&at(1_000).to_text()), Ok(at(1_000)));
+        assert!(at(1_001).check().is_err() && Index::parse(&at(1_001).to_text()).is_err());
     }
 
     #[test]
