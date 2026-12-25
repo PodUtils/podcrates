@@ -18865,4 +18865,12 @@ Parse a datagram first, remove the peers that are closed or idle, and cap the ma
 
 ## Prove
 
-A test for each place that repeats the sequence and finds the size at its bound.
+```sh
+cargo test -p pod-link --all-features --lib ntp
+cargo test -p pod-link --all-features --lib s3
+cargo test -p pod-portal --all-features
+cargo test -p pod-relay-core --all-features --lib ssh::slots
+cargo test -p pod-relay-serve --all-features --lib ssh::reverse
+```
+
+A test for each place repeats the sequence and finds the size at its bound.

@@ -10737,7 +10737,7 @@ The time for each GB at the MTU of 65520 stays high: the sends were not the main
 ## Premise
 
 - Measured by podnet: about 175 bytes stay for each connection.
-- Read: `udp_service.rs` sends `StackEvent::Datagram` for each datagram. Its size in memory is not measured.
+- Read: `udp_service.rs` sends `StackEvent::Datagram` for each datagram. Measured by podnet with 100,000 datagrams a step on two hosts: 85.4 to 85.8 bytes stay for each datagram into a guest, and 79 for each one from a guest over WARP. With this repair the line of WARP is 0.
 - Read: no crate of this workspace calls `take_events` but one test. podnet says the same of its code and of podssh's.
 
 ## Approach
