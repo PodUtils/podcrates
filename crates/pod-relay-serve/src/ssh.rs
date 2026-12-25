@@ -26,6 +26,10 @@
 //! * [`leg`]: `POST /v1/leg/<KEY>`, a token of one leg for a member of a
 //!   net to the pair that the node's key made, where the road mints for
 //!   keys.
+//! * [`nets`]: the nets of a public relay: the signed list of each owner,
+//!   the pairs of its members and the legs between them.
+//! * [`state`]: the directory of the pairs and the nets, which a restart
+//!   reads.
 //! * [`cleartext`]: the cleartext road at the TLS listener, by the first
 //!   byte of a connection: the mint of a token of one session, and
 //!   `/connect/` with it.
@@ -66,6 +70,7 @@ pub mod leg;
 pub mod mailbox;
 pub mod meet;
 pub mod mint;
+pub mod nets;
 pub mod probe;
 pub mod proxy_header;
 pub mod published;
@@ -74,6 +79,7 @@ pub mod request;
 pub mod reverse;
 pub mod split_http;
 pub mod sshd;
+pub mod state;
 pub mod stop;
 
 use std::net::IpAddr;
@@ -219,6 +225,9 @@ pub struct Ssh {
     pub usage: Usage,
     /// The pairs of the reverse road, their sockets, and the mailbox.
     pub pairs: Arc<reverse::Pairs>,
+    /// The nets that the relay keeps, whose pairs are in `pairs`: none by
+    /// default.
+    pub nets: Option<Arc<nets::Nets>>,
     /// The sessions of the HTTP road.
     pub http: Arc<http_road::Sessions>,
     /// The sessions of the Split-HTTP transport (`/s/<sid>`).
@@ -283,6 +292,7 @@ impl Ssh {
             brake: Brake::standard(monotonic),
             usage: Usage::in_memory(Arc::new(now_ms)),
             pairs: Arc::new(reverse::Pairs::in_memory()),
+            nets: None,
             http: Arc::default(),
             split: Arc::default(),
             meet: Meet::default(),

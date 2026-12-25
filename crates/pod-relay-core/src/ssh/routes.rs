@@ -36,6 +36,8 @@ pub mod path {
     pub const MAILBOX: &str = "/v1/mailbox";
     /// A leg for a member of a net, by the node's key.
     pub const LEG: &str = "/v1/leg/";
+    /// The nets that a public relay keeps: the owner's id, then the ask.
+    pub const NET: &str = "/v1/net/";
     /// The reverse road: the prefixes of its sockets and requests.
     pub const REVERSE: [&str; 6] =
         ["/v1/node/", "/v1/connect/", "/v1/status/", "/v1/stop/", "/v1/renew/", "/v1/rotate/"];
@@ -76,6 +78,11 @@ pub fn mailbox_serves(path: &str) -> bool {
 
 pub fn leg_serves(path: &str) -> bool {
     path.starts_with(path::LEG)
+}
+
+/// Whether `path` is a request of a net.
+pub fn net_serves(path: &str) -> bool {
+    path.starts_with(path::NET)
 }
 
 /// Whether `path` is the reverse road's: the pair, a socket, a request of a
@@ -185,6 +192,7 @@ pub enum Id {
     Layer,
     Mailbox,
     Leg,
+    Net,
     Reverse,
     Derp,
     Meet,
@@ -285,6 +293,7 @@ pub const ROUTES: &[Route] = &[
     row(Method::Get, Id::Layer, Reach::Token, Pattern::Fn(layer_serves), "/v1/layer/host/22"),
     row(Method::Any, Id::Mailbox, Reach::Token, Pattern::Fn(mailbox_serves), path::MAILBOX),
     row(Method::Any, Id::Leg, Reach::Token, Pattern::Fn(leg_serves), "/v1/leg/p-1/0"),
+    row(Method::Any, Id::Net, Reach::Token, Pattern::Fn(net_serves), "/v1/net/owner/get"),
     row(Method::Any, Id::Reverse, Reach::Token, Pattern::Fn(reverse_serves), path::PAIR),
     row(Method::Any, Id::Derp, Reach::Token, Pattern::Served(derp_serves), path::DERP),
     row(Method::Any, Id::Meet, Reach::Token, Pattern::Served(meet_serves), path::IROH_PING),

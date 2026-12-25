@@ -148,7 +148,9 @@ async fn socket<S>(
 {
     // Until the node answered a Close: a planned stop waits for it.
     let _live = ssh.pairs.live.counted();
-    outbox.text(hello(came == Came::Upgraded));
+    // A pair of a net has no token of one leg of its node's: the role could
+    // not know whose it is.
+    outbox.text(hello(came == Came::Upgraded, pair.net().is_none()));
     // A node that joins a halted pair hears so at once.
     if let Some(halt) = super::halt::halted(&pair) {
         outbox.text(halt.frame());
@@ -292,7 +294,7 @@ fn control_frame(pair: &Pair, text: &[u8], ssh: &Ssh, of: &Of) -> Result<(), Fau
     let message: Value = serde_json::from_slice(text).map_err(|_| (1003, "invalid control json"))?;
     let kind = message.get("type").and_then(Value::as_str).unwrap_or_default();
     // A token of one leg that the node registers, or withdraws.
-    if kind == "token" {
+    if kind == "token" && pair.net().is_none() {
         return register(pair, &message);
     }
     // The sessions that the node asks the role to ready ahead.

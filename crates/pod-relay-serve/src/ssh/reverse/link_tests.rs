@@ -18,7 +18,7 @@ fn one_operator_with_four_frames() -> (Pairs, RelaySession<DuplexStream>) {
     let (ours, theirs) = tokio::io::duplex(1024);
     let outbox = Outbox::start(Arc::new(pod_ws::server::session(ours, Vec::new(), None)), pairs.writers.clone());
     let id = SessionId::parse(b"0123456789abcdef0123456789abcdef").unwrap();
-    let session = Session { operator: outbox.clone(), ready: true, answer: None, bytes: 0 };
+    let session = Session { operator: outbox.clone(), ready: true, answer: None, bytes: 0, by: None };
     pair.lock().sockets.sessions.insert(id, session);
     for n in 0..4u8 {
         outbox.binary_or_full(vec![n; 16 * 1024]).unwrap();

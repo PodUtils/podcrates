@@ -178,7 +178,8 @@ pub(super) fn admit(
         for piece in spare.held {
             let _ = operator.binary_or_full(piece);
         }
-        let session = Session { operator: operator.clone(), ready: true, answer: None, bytes: spare.bytes as u64 };
+        let bytes = spare.bytes as u64;
+        let session = Session { operator: operator.clone(), ready: true, answer: None, bytes, by: None };
         state.sockets.sessions.insert(taken, session);
         return Ok((taken, node, true));
     }
@@ -198,7 +199,7 @@ pub(super) fn admit(
     state
         .sockets
         .sessions
-        .insert(id, Session { operator: operator.clone(), ready: false, answer: Some(told), bytes: 0 });
+        .insert(id, Session { operator: operator.clone(), ready: false, answer: Some(told), bytes: 0, by: None });
     Ok((id, node, false))
 }
 

@@ -18,7 +18,7 @@ use super::super::pairs;
 use super::record::{Checked, Decided, Due, Put, Record, decide};
 use super::{
     AHEAD_S, Code, ENDED_S, Key, LIFE_S, LIST_MOST, MEMBERS_MOST, NEXT_MS, OwnerId, REQUEST_MOST, Refusal, UNUSED_MS,
-    VERSION,
+    VERSION, not_listed,
 };
 
 /// Write the record of an owner whole and durably, or remove it (`None`); or
@@ -107,10 +107,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn slow_down(what: &str, braked: Braked) -> Refusal {
     Refusal::new(Code::SlowDown, format!("{what}; ask again in {} s", braked.wait_s)).wait(braked.wait_s)
-}
-
-fn not_listed() -> Refusal {
-    Refusal::new(Code::NotListed, "this relay holds no list of that owner that names the key")
 }
 
 impl Nets {

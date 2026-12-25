@@ -53,6 +53,8 @@ pub struct Session {
     pub answer: Option<oneshot::Sender<Answer>>,
     /// Payload both ways, for the pair's cap of the bytes of a session.
     pub bytes: u64,
+    /// The member of the pair's net that drew the leg.
+    pub by: Option<[u8; 32]>,
 }
 
 /// The sockets of one pair.

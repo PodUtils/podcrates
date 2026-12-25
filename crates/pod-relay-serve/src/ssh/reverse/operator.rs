@@ -14,6 +14,7 @@ use std::time::Duration;
 use pod_proxy::http::request::Request;
 use pod_relay::reverse::framing::legs::encode_node_frame;
 use pod_relay::reverse::framing::{OPERATOR_PAYLOAD_MAX, SessionId};
+use pod_relay_core::ssh::nets::{GONE, GONE_CODE};
 use pod_relay_core::ssh::said::Of;
 use pod_ws::frame;
 use pod_ws::server;
@@ -38,18 +39,24 @@ enum Phase {
     Closing,
 }
 
+/// The token that an operator's upgrade took.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Took {
+    /// The pair's connect token, or none, for a leg of the road's own.
+    Pair,
+    /// The token of one leg of this digest, which the node registered: the
+    /// node hears it before the session's `open`, and registers the next.
+    Leg([u8; 32]),
+    /// A token that the member of this key drew: the leg ends when the key
+    /// leaves the net.
+    Member([u8; 32]),
+}
+
 /// Join an operator of `pair` on `stream`, and carry its session until it
-/// ends; `spent`, the digest of the token of one leg that its upgrade took;
+/// ends; `took`, the token that its upgrade took;
 /// its lines are `of`'s, its client and pair.
-pub async fn join<S>(
-    mut stream: S,
-    head: Request,
-    pending: Vec<u8>,
-    pair: Arc<Pair>,
-    ssh: Arc<Ssh>,
-    spent: Option<[u8; 32]>,
-    of: Of,
-) where
+pub async fn join<S>(mut stream: S, head: Request, pending: Vec<u8>, pair: Arc<Pair>, ssh: Arc<Ssh>, took: Took, of: Of)
+where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let key = match server::check_upgrade(&head) {
@@ -59,7 +66,7 @@ pub async fn join<S>(
     if stream.write_all(&server::switching(&key)).await.is_err() {
         return;
     }
-    leg_spent(Arc::new(server::session(stream, pending, None)), pair, ssh, spent, of).await
+    leg_spent(Arc::new(server::session(stream, pending, None)), pair, ssh, took, of).await
 }
 
 /// The session of an operator of the road's own, after an upgrade that took
@@ -69,13 +76,11 @@ pub(crate) async fn leg_of<S>(session: Arc<RelaySession<S>>, pair: Arc<Pair>, ss
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
-    leg_spent(session, pair, ssh, None, of).await
+    leg_spent(session, pair, ssh, Took::Pair, of).await
 }
 
-/// The session of an operator after its upgrade, whose upgrade took the
-/// token of one leg of `spent`, when one: the
-/// node hears it before the session's `open`, and registers the next.
-async fn leg_spent<S>(session: Arc<RelaySession<S>>, pair: Arc<Pair>, ssh: Arc<Ssh>, spent: Option<[u8; 32]>, of: Of)
+/// The session of an operator after its upgrade, which took `took`.
+async fn leg_spent<S>(session: Arc<RelaySession<S>>, pair: Arc<Pair>, ssh: Arc<Ssh>, took: Took, of: Of)
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
@@ -97,8 +102,25 @@ where
             return;
         }
     };
-    if let Some(digest) = spent {
-        node.text(super::spent(&digest));
+    match took {
+        Took::Pair => {}
+        Took::Leg(digest) => node.text(super::spent(&digest)),
+        Took::Member(key) => {
+            if let Some(session) = pair.lock().sockets.sessions.get_mut(&id) {
+                session.by = Some(key);
+            }
+            // The session is in the table with its key: a list that comes from
+            // here on finds it, and one that came before is seen here.
+            if !crate::ssh::nets::stays(&ssh, &pair, &key) {
+                pair.lock().sockets.forget(&id);
+                if spare {
+                    node.text(close(&id, Some(GONE)));
+                }
+                outbox.abort(GONE_CODE, GONE);
+                let _ = tokio::time::timeout(CLOSE_WAIT, outbox.ended()).await;
+                return;
+            }
+        }
     }
     // A spare's `ready` went to the operator already, before its bytes.
     if !spare {

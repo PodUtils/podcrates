@@ -191,9 +191,9 @@ Each `200` of a proven request has the next challenge:
 ```
 
 A client signs it for its next request, and needs one round trip in the
-place of two. A challenge lives 300 s. A challenge that ended, or that the
-relay does not know (it started again), gets a new `401`, not a refusal: the
-client signs the new one.
+place of two. A challenge lives 300 s. A challenge that ended, that was
+used, or that the relay does not know (it started again) gets a new `401`,
+not a refusal: the client signs the new one.
 
 Replays: a challenge is good for one `pair` or one `leg`. For `get` it is
 good until its end, and the relay keeps no state for it. Who can see a proof
@@ -267,7 +267,8 @@ answer has the form of `/v1/leg/KEY`:
 ```
 
 The token is good for one upgrade of `/v1/connect/NAME` within 300 s. The
-relay looks at the list again at the upgrade.
+relay looks at the list again at the upgrade, and refuses it there as each
+other token (`403 reverse: forbidden`).
 
 `/v1/leg/KEY` stays as it is for a relay that mints for one net or one list
 of keys. It has no place for OWNER in the bytes that the key signs, so this
@@ -289,7 +290,7 @@ request can work later with no change by a person. With `true` there is a
 | --- | --- | --- | --- |
 | 400 | `bad_request` | no | The path, the JSON or a field has a wrong form, or OWNER is not the digest of the key in the index. |
 | 405 | `method` | no | Not a `POST`. |
-| 401 | (the challenge) | sign it | No proof, or a challenge that ended or is not known. |
+| 401 | (the challenge) | sign it | No proof, or a challenge that ended, was used or is not known. |
 | 403 | `bad_proof` | no | The signature does not verify, or `Host` is not the name of TLS. |
 | 403 | `not_listed` | no | No list of OWNER at this relay names the key. |
 | 403 | `ended` | no | `pair`, `leg`: the index is past `expires`. The owner signs a new one. |

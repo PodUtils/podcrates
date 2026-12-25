@@ -207,7 +207,7 @@ async fn whole(request: http::Request<RecvStream>, mut respond: SendResponse<Byt
         return refuse(&mut respond, 400, "a request names its :authority");
     };
     let Some(taken) = taken(&mut body).await else {
-        return refuse(&mut respond, 413, "a body of 64 KiB at most, whole within 30 s");
+        return refuse(&mut respond, 413, "a body of 96 KiB at most, whole within 30 s");
     };
     let target = target.unwrap_or_default();
     let head = core::whole_head(parts.method.as_str(), &authority, &target, sent(&parts.headers), taken.len());

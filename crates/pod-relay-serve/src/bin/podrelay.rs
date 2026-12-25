@@ -24,6 +24,8 @@ mod resumes;
 mod run;
 #[path = "podrelay/site.rs"]
 mod site;
+#[path = "podrelay/state.rs"]
+mod state;
 #[path = "podrelay/token.rs"]
 mod token;
 #[path = "podrelay/way.rs"]

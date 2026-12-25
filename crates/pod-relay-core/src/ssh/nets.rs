@@ -79,7 +79,7 @@ pub fn lower_hex(text: &str) -> Option<[u8; 32]> {
 }
 
 /// The prefix of the paths of the nets.
-pub const PREFIX: &str = "/v1/net/";
+const PREFIX: &str = super::routes::path::NET;
 
 /// What a request of a net asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -219,6 +219,12 @@ impl Refusal {
         }
         body
     }
+}
+
+/// The refusal of a key that no list of the owner names, and of an owner
+/// with no list: one answer, so that nobody learns which it is.
+pub fn not_listed() -> Refusal {
+    Refusal::new(Code::NotListed, "this relay holds no list of that owner that names the key")
 }
 
 #[cfg(test)]

@@ -58,6 +58,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 
 use link::Pair;
 pub use link::Pairs;
+use operator::Took;
 
 use super::keys::{proven, whom};
 use super::mint::json_answer;
@@ -128,11 +129,11 @@ pub async fn request<S>(
     let now = now_ms();
     let token = token_of(head.header(TOKEN_HEADER), &head.target);
     let found = check_node_name(name).ok().and_then(|()| ssh.pairs.find(name, role, token.as_deref(), now));
-    // A token of one leg that the pair's node registered, for the upgrade of
-    // an operator alone.
+    // A token of one leg that the pair's node registered, or that a member of
+    // its net drew, for the upgrade of an operator alone.
     let (found, leg) = match (found, kind) {
-        (None, "connect") => match ssh.pairs.find_leg(name, token.as_deref(), now) {
-            Some((pair, digest)) => (Some(pair), Some(digest)),
+        (None, "connect") => match leg_of(&ssh, name, token.as_deref(), now) {
+            Some((pair, leg)) => (Some(pair), Some(leg)),
             None => (None, None),
         },
         (found, _) => (found, None),
@@ -158,8 +159,8 @@ pub async fn request<S>(
     }
     // It takes this upgrade and no other; a planned stop refuses it below, as
     // it refuses each socket.
-    if let (Some(digest), false) = (leg, ssh.pairs.stopping()) {
-        return leg_upgrade(stream, head, pending, pair, digest, ssh, of).await;
+    if let (Some(leg), false) = (leg, ssh.pairs.stopping()) {
+        return leg_upgrade(stream, head, pending, pair, leg, ssh, of).await;
     }
     let method = head.method.clone();
     match (kind, method.as_str()) {
@@ -195,7 +196,7 @@ pub async fn request<S>(
             ssh.event_of(&of, "reverse connect token spent");
             answer(&mut stream, refusal(403, "reverse: forbidden", &[])).await
         }
-        ("connect", _) => operator::join(stream, head, pending, pair, ssh, None, of).await,
+        ("connect", _) => operator::join(stream, head, pending, pair, ssh, Took::Pair, of).await,
         (_, method) => {
             let allow = if matches!(kind, "stop" | "renew" | "rotate" | "halt" | "resume") { "POST" } else { "GET" };
             let why = format!("{path}: not {method}, but {allow}");
@@ -294,7 +295,24 @@ where
     }
 }
 
-/// An operator's upgrade by the token of one leg `digest`: taken only while
+/// A token of one leg: its digest, and the member that drew it.
+struct LegToken {
+    digest: [u8; 32],
+    by: Option<[u8; 32]>,
+}
+
+/// The pair `name` that takes `token` as a token of one leg at `now`: one
+/// that its node registered, or one that a member of its net drew, while the
+/// newest list still lets that member begin a leg.
+fn leg_of(ssh: &Ssh, name: &str, token: Option<&str>, now: u64) -> Option<(Arc<Pair>, LegToken)> {
+    if let Some((pair, digest)) = ssh.pairs.find_leg(name, token, now) {
+        return Some((pair, LegToken { digest, by: None }));
+    }
+    let (pair, digest, key) = ssh.pairs.find_drawn(name, token, now)?;
+    super::nets::may_begin(ssh, &pair, &key).then_some((pair, LegToken { digest, by: Some(key) }))
+}
+
+/// An operator's upgrade by the token of one leg `leg`: taken only while
 /// the pair's node is there to hear of it, as it then registers the next
 /// one; else `503`, and the token waits for the node. A token that another
 /// upgrade took meanwhile gets the `403` of each failed authentication.
@@ -303,7 +321,7 @@ async fn leg_upgrade<S>(
     head: Request,
     pending: Vec<u8>,
     pair: Arc<Pair>,
-    digest: [u8; 32],
+    leg: LegToken,
     ssh: Arc<Ssh>,
     of: Of,
 ) where
@@ -313,10 +331,14 @@ async fn leg_upgrade<S>(
     if let Err(refused) = pod_ws::server::check_upgrade(&head) {
         return answer(&mut stream, refused.answer()).await;
     }
-    match ssh.pairs.spend_leg(&pair, &digest, now_ms()) {
+    let (spent, took) = match leg.by {
+        None => (ssh.pairs.spend_leg(&pair, &leg.digest, now_ms()), Took::Leg(leg.digest)),
+        Some(key) => (ssh.pairs.spend_drawn(&pair, &leg.digest, now_ms()), Took::Member(key)),
+    };
+    match spent {
         Leg::Taken => {
             ssh.event_of(&of, "reverse leg token");
-            operator::join(stream, head, pending, pair, ssh, Some(digest), of).await
+            operator::join(stream, head, pending, pair, ssh, took, of).await
         }
         Leg::NoNode => answer(&mut stream, refusal(503, "reverse: node unavailable", &[("Retry-After", "1")])).await,
         Leg::Refused => {
@@ -401,11 +423,14 @@ fn new_id() -> Option<SessionId> {
 /// The node's first frame, as the default relay sends it, its version the
 /// road's dialect; with `offers`, the tokens of one leg, the stop token's
 /// rotation, the halt and the spares beside it, which a node of before keeps
-/// as fields that it does not know.
-fn hello(offers: bool) -> String {
+/// as fields that it does not know. `legs` says whether the node may register
+/// tokens of one leg.
+fn hello(offers: bool, legs: bool) -> String {
     let mut hello = json!({ "type": "hello", "version": PROTO, "maxFrameBytes": 65536, "maxSessions": MAX_SESSIONS });
     if offers {
-        hello[pod_e2e::legs::OFFER] = json!(true);
+        if legs {
+            hello[pod_e2e::legs::OFFER] = json!(true);
+        }
         hello[pod_relay::reverse::legs::ROTATION] = json!(true);
         hello[halt::OFFER] = json!(true);
         hello[spares::OFFER] = json!(true);
@@ -426,7 +451,7 @@ fn open(id: &SessionId) -> String {
 
 /// `close {id}` to the node, with the relay's reason when it ended the
 /// session itself; with none when the operator left, as the default relay.
-fn close(id: &SessionId, why: Option<&str>) -> String {
+pub(super) fn close(id: &SessionId, why: Option<&str>) -> String {
     match why {
         Some(why) => json!({ "type": "close", "id": id.as_str(), "reason": why }).to_string(),
         None => json!({ "type": "close", "id": id.as_str() }).to_string(),

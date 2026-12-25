@@ -63,6 +63,10 @@ pub fn document(roads: &Roads, budget: &Budget) -> Value {
         doc["contract"] = json!(ssh::VERSION);
         // Who may mint: `keys` asks a key's signature.
         doc["mint"] = json!(road.mint.word());
+        // Counts alone: no name of an owner and no key.
+        if let Some(held) = &road.nets {
+            doc["nets"] = crate::ssh::nets::health(held, &road.pairs);
+        }
     }
     if let Some(server) = &roads.derp {
         doc["derp_clients"] = json!(server.connected());

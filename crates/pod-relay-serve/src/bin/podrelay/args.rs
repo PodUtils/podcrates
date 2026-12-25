@@ -95,6 +95,20 @@ pub struct Flags {
     /// while its server fails, in seconds.
     #[arg(long, value_name = "SECS", value_parser = clap::value_parser!(u64).range(0..=604_800))]
     pub list_stale: Option<u64>,
+    /// The directory of the pairs of the reverse road and of the nets, made
+    /// when it is missing. A restart reads it, so that each node joins again
+    /// with its old pair. With none, the pairs are in memory.
+    #[arg(long, value_name = "DIR")]
+    pub state: Option<PathBuf>,
+    /// Keep the signed member lists of nets, and let the members of one list
+    /// reach each other: the lists of anyone, or of the owners whose keys
+    /// are in a file, keys:FILE. It needs --state.
+    #[arg(long, value_name = "WHOM")]
+    pub nets: Option<String>,
+    /// The most lists of --nets at once, 256 by default. A new owner past it
+    /// is refused, and no owner that is there loses its list.
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..=4096))]
+    pub nets_lists: Option<u64>,
     /// A deployment of the list that the ssh road signs in /relays.json:
     /// NAME=HOSTS, each host HOST or HOST:PORT, apart by commas. Give one
     /// flag for each deployment.
@@ -265,6 +279,15 @@ impl Flags {
                 flag(name, value.to_string());
             }
         }
+        if let Some(dir) = &self.state {
+            flag("state", dir.display().to_string());
+        }
+        if let Some(whom) = &self.nets {
+            flag("nets", whom.clone());
+        }
+        if let Some(lists) = self.nets_lists {
+            flag("nets-lists", lists.to_string());
+        }
         for deployment in &self.deployments {
             flag("deployment", deployment.clone());
         }
@@ -352,6 +375,7 @@ impl Flags {
             self.acme.then_some(self.acme_dir.as_path()),
             self.derp_keys_url.as_ref().map(|_| self.derp_keys_copy.as_path()),
             (!self.deployments.is_empty()).then_some(self.list_key.as_path()),
+            self.state.as_deref(),
         ]
         .into_iter()
         .flatten()
