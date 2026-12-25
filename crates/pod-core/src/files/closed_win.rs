@@ -10,7 +10,7 @@ use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle};
-use std::path::Path;
+use std::path::{Component, Path, Prefix};
 use std::sync::OnceLock;
 
 use windows_sys::Win32::Foundation::{
@@ -277,8 +277,27 @@ fn attributes_of(descriptor: &Descriptor) -> SECURITY_ATTRIBUTES {
     }
 }
 
-fn wide(path: &Path) -> Vec<u16> {
-    path.as_os_str().encode_wide().chain(Some(0)).collect()
+/// `path` for a call of Windows, with its NUL. Such a call takes at most 260
+/// characters (`MAX_PATH`; 248 for a directory), and more only of an
+/// absolute path in the form `\\?\`. The standard library gives that form to
+/// each call of its own, so without it a file that it opens cannot be made
+/// or replaced here.
+pub(super) fn wide(path: &Path) -> io::Result<Vec<u16>> {
+    const LONG: usize = 240;
+    let plain = |path: &Path| path.as_os_str().encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+    let full = std::path::absolute(path)?;
+    if full.as_os_str().encode_wide().count() < LONG {
+        return Ok(plain(path));
+    }
+    let Some(Component::Prefix(prefix)) = full.components().next() else { return Ok(plain(path)) };
+    let skip = match prefix.kind() {
+        Prefix::Disk(_) => 0,
+        // `\\server\share`: `\\?\UNC\server\share`.
+        Prefix::UNC(..) => 2,
+        _ => return Ok(plain(path)),
+    };
+    let lead = if skip == 0 { r"\\?\" } else { r"\\?\UNC\" };
+    Ok(lead.encode_utf16().chain(full.as_os_str().encode_wide().skip(skip)).chain(Some(0)).collect())
 }
 
 /// A new file of this user that nobody else may open, never one that
@@ -295,7 +314,7 @@ pub(crate) fn create_new_public(path: &Path) -> io::Result<File> {
 
 fn create_new(path: &Path, descriptor: &Descriptor) -> io::Result<File> {
     let attributes = attributes_of(descriptor);
-    let name = wide(path);
+    let name = wide(path)?;
     // SAFETY: `name` ends with a NUL, and `attributes` and its descriptor
     // live through the call; the handle that comes back is the file's.
     let handle = unsafe {
@@ -325,7 +344,7 @@ fn create_new(path: &Path, descriptor: &Descriptor) -> io::Result<File> {
 pub(crate) fn create_new_private_dir(path: &Path) -> io::Result<()> {
     let descriptor = private_descriptor(true)?;
     let attributes = attributes_of(&descriptor);
-    let name = wide(path);
+    let name = wide(path)?;
     // SAFETY: `name` ends with a NUL, and `attributes` and its descriptor
     // live through the call.
     if unsafe { CreateDirectoryW(name.as_ptr(), &attributes) } == 0 {
@@ -356,7 +375,7 @@ pub(crate) fn make_private_dir(dir: &Path) -> io::Result<()> {
     if unsafe { GetSecurityDescriptorDacl(descriptor.0, &mut present, &mut dacl, &mut defaulted) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    let name = wide(dir);
+    let name = wide(dir)?;
     // SAFETY: `name` ends with a NUL; `dacl` is the descriptor's list.
     let rc = unsafe {
         SetNamedSecurityInfoW(

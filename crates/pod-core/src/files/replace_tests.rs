@@ -294,6 +294,10 @@ fn on_windows_a_replace_takes_a_long_path_and_an_open_reader() {
         assert!(super::super::create_private(&path.with_extension("key"), b"k").unwrap());
         assert_eq!(super::super::read_secret(&path.with_extension("key"), 9).unwrap(), b"k");
     }
+    let made = super::super::new_temp_dir(&deep, "made").unwrap();
+    let nested = made.join("a").join("config");
+    Replace::new(Mode::Private).make_dir(true).write(&nested, b"x").unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(std::fs::read(&nested).unwrap(), b"x");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
