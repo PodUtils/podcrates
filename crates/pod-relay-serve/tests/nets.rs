@@ -4,11 +4,14 @@
 
 mod nets_harness;
 
-use nets_harness::reverse_harness::{Role, closed, next_text, ssh_harness};
+use std::sync::Arc;
+
+use nets_harness::reverse_harness::{LIMIT, Role, closed, next_text, ssh_harness};
 use nets_harness::*;
 use pod_relay_core::ssh::nets::{Ask, path, sshsig};
-use pod_relay_serve::ssh::now_ms;
+use pod_relay_serve::ssh::{Mint, Ssh, now_ms};
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_owner_puts_a_list_and_its_members_alone_read_it() {
@@ -87,6 +90,12 @@ async fn each_put_that_is_refused_says_its_code() {
     assert!(answer.0 == 413 && answer.1.contains("\"too_large\""), "{answer:?}");
     assert_eq!(role.http("GET", &path(&owner_id(OWNER), &Ask::Get), None).await.0, 405);
     assert_eq!(code(&post(&role, "/v1/net/me/get", &json!({})).await), (400, "bad_request"));
+    // A request of a wrong form is none with no proof.
+    let get = path(&owner_id(OWNER), &Ask::Get);
+    for wrong in [json!([]), json!({ "have": "7" }), json!({ "key": "k" })] {
+        assert_eq!(code(&post(&role, &get, &wrong).await), (400, "bad_request"), "{wrong}");
+    }
+    assert_eq!(role.http_body("POST", &get, None, "{").await.0, 400);
     // Nothing changed.
     let (_, got) = ask(&role, OWNER, Ask::Get, LAPTOP, json!({})).await;
     assert_eq!(got["serial"], 7);
@@ -209,4 +218,57 @@ async fn a_node_of_a_net_registers_no_token() {
     let token = json!({ "type": "token", "digest": "ab".repeat(32), "expires": now_ms() + 60_000 });
     node.send_text(&token.to_string()).await.unwrap();
     assert_eq!(closed(&node).await, (Some(1003), "unknown control type".to_string()));
+}
+
+/// `POST path` with `body` to `road`, on a connection whose TLS asked for
+/// `name`, and whose Host is `name`.
+async fn as_name(road: &Arc<Ssh>, name: &str, path: &str, body: &Value) -> (u16, Value) {
+    let (mut near, far) = tokio::io::duplex(256 * 1024);
+    let sni = Some(name.to_string());
+    tokio::spawn(pod_relay_serve::ssh::request::serve_connection(far, road.clone(), sni, None));
+    let body = body.to_string();
+    let head = format!("POST {path} HTTP/1.1\r\nHost: {name}\r\nContent-Length: {}\r\n\r\n", body.len());
+    near.write_all(format!("{head}{body}").as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    tokio::time::timeout(LIMIT, near.read_to_string(&mut answer)).await.expect("an answer in time").unwrap();
+    let (head, body) = answer.split_once("\r\n\r\n").expect("a head");
+    (head[9..12].parse().unwrap(), serde_json::from_str(body).unwrap_or(Value::String(body.to_string())))
+}
+
+/// The proof of the laptop for the relay `name`.
+fn proof_for(name: &str, path: &str, challenge: &Value) -> Value {
+    let proof = pod_relay::keyed::proof(&machine(LAPTOP), name, path, challenge.as_str().expect("a challenge"));
+    serde_json::from_slice(&proof).unwrap()
+}
+
+/// A member asks a hostile relay. That one asks the honest relay for a
+/// challenge under its own name, gives it to the member, and sends the
+/// member's proof on. The honest relay takes the proof for no list and for no
+/// token, and takes the one that the member makes for the honest name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_relay_in_the_middle_reads_no_list_and_mints_no_token() {
+    let dir = Dir::new("middle");
+    let keys = dir.0.join("keys");
+    std::fs::write(&keys, format!("{}\n", machine(LAPTOP).public().fingerprint())).unwrap();
+    let honest = Role::shaped(|ssh| {
+        keep_in(ssh, &dir.0).expect("the state");
+        ssh.names = vec!["honest.test".to_string()];
+        ssh.mint = Mint::Keys(keys.clone().into());
+        ssh.forward = vec![ssh_harness::secret()];
+    })
+    .await;
+    taken(&honest, OWNER, &list(OWNER, 1, &[LAPTOP])).await;
+    for path in [path(&owner_id(OWNER), &Ask::Get), "/v1/mint".to_string()] {
+        let (status, asked) = as_name(&honest.ssh, "hostile.test", &path, &json!({})).await;
+        assert_eq!(status, 401, "the challenge that the hostile relay hands on: {asked}");
+        let theirs = proof_for("hostile.test", &path, &asked["challenge"]);
+        let (status, answer) = as_name(&honest.ssh, "hostile.test", &path, &theirs).await;
+        assert_eq!(status, 403, "{path}: {answer}");
+        assert!(answer.to_string().contains("no name of this relay"), "{path}: {answer}");
+        let own = proof_for("honest.test", &path, &asked["challenge"]);
+        assert_eq!(as_name(&honest.ssh, "honest.test", &path, &own).await.0, 200, "{path}");
+    }
+    assert!(honest.ssh.unnamed().is_none());
+    let unnamed = Role::shaped(|ssh| ssh.mint = Mint::Keys(keys.into())).await;
+    assert!(unnamed.ssh.unnamed().is_some_and(|words| words.contains("a relay in the middle")));
 }

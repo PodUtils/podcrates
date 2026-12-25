@@ -61,7 +61,11 @@ pub fn signed(seed: u8, index: &Index, body: Option<Vec<u8>>, namespace: &str) -
 /// The list of `serial` that the owner of `seed` signs for 90 days, with the
 /// machines of `members` and `body`.
 pub fn list_with(seed: u8, serial: u64, members: &[u8], body: &[u8]) -> Put {
-    let issued = now_ms() / 1000;
+    list_at(seed, serial, members, body, now_ms() / 1000)
+}
+
+/// [`list_with`] of an owner that signed at `issued`, in seconds.
+pub fn list_at(seed: u8, serial: u64, members: &[u8], body: &[u8], issued: u64) -> Put {
     let listed = Listed {
         expires: issued + 90 * 86_400,
         body: Sha256::digest(body).into(),

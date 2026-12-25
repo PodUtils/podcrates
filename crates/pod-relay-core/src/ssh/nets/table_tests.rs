@@ -57,8 +57,13 @@ struct Relay {
 }
 
 impl Relay {
-    /// The nets that a start reads from the files.
+    /// The nets that a start at [`NOW`] reads from the files.
     fn start(&self, limits: Limits) -> Nets {
+        self.start_at(limits, NOW)
+    }
+
+    /// The nets that a start reads when the wall clock says `wall`.
+    fn start_at(&self, limits: Limits, wall: u64) -> Nets {
         let records = lock(&self.files).values().map(|file| Record::from_file(file).expect("a record")).collect();
         let (files, broken, clock) = (self.files.clone(), self.broken.clone(), self.clock.clone());
         let keep: Keep = Arc::new(move |owner: &OwnerId, body: Option<&[u8]>| {
@@ -71,7 +76,16 @@ impl Relay {
             };
             Ok(())
         });
-        Nets::open(records, keep, None, limits, Arc::new(move || clock.load(Ordering::SeqCst)))
+        Nets::open(records, keep, None, limits, Arc::new(move || clock.load(Ordering::SeqCst)), wall)
+    }
+}
+
+impl Relay {
+    /// The hourly work at `now` of a run that began at `began`, its two clocks
+    /// in agreement.
+    fn tidy(&self, nets: &Nets, began: u64, now: u64) -> Tidied {
+        self.clock.store(now - began, Ordering::SeqCst);
+        nets.tidy(now)
     }
 }
 
@@ -167,32 +181,106 @@ fn the_floor_goes_when_each_older_index_has_ended() {
     let nets = relay.start(Limits::default());
     nets.put(&id(OWNER), deletion(OWNER, 8, NOW_S), from(1), NOW).unwrap();
     let last = NOW + (LIFE_S + AHEAD_S) * 1000;
-    assert!(nets.tidy(last).dropped.is_empty());
+    assert!(relay.tidy(&nets, NOW, last).dropped.is_empty());
     assert_eq!(nets.counts(), (0, 1));
-    nets.tidy(last + 1000);
+    relay.tidy(&nets, NOW, last + 1000);
     assert_eq!((nets.counts(), lock(&relay.files).len()), ((0, 0), 0));
     let old = list(OWNER, 7, NOW_S, &[LAPTOP]);
     assert_eq!(code(nets.put(&id(OWNER), old, from(1), last + 1000)), Code::PutEnded);
+    // Nor does the old deletion, which would hold a place for another time.
+    let gone = deletion(OWNER, 8, NOW_S);
+    assert_eq!(code(nets.put(&id(OWNER), gone, from(1), last + 1000)), Code::PutEnded);
+}
+
+/// A relay that starts with a clock that is years ahead forgets nothing and
+/// drops nothing: not at the start, not after the clock is set, and not until
+/// a day passed with the two clocks in agreement.
+#[test]
+fn a_wrong_clock_at_the_start_forgets_nothing() {
+    let relay = Relay::default();
+    let nets = relay.start(Limits::default());
+    nets.put(&id(OWNER), deletion(OWNER, 8, NOW_S), from(1), NOW).unwrap();
+    nets.put(&id(10), list(10, 1, NOW_S, &[LAPTOP]), from(1), NOW).unwrap();
+    let years = NOW + 3 * LIFE_S * 1000;
+    let nets = relay.start_at(Limits::default(), years);
+    nets.tidy(years);
+    assert_eq!(nets.counts(), (1, 1), "at the start");
+    relay.tidy(&nets, years, years + STEADY_MS - 1);
+    assert_eq!(nets.counts(), (1, 1), "before a day");
+    // The clock is set back, 25 h after the start: the day begins again.
+    relay.clock.store(STEADY_MS + 3_600_000, Ordering::SeqCst);
+    nets.tidy(NOW + STEADY_MS + 3_600_000);
+    assert_eq!(nets.counts(), (1, 1), "a clock that was set");
+    // A clock that jumps ahead during the run, too.
+    relay.clock.store(2 * STEADY_MS + 7_200_000, Ordering::SeqCst);
+    nets.tidy(years);
+    assert_eq!(nets.counts(), (1, 1), "a jump");
+    let old = list(OWNER, 7, NOW_S, &[LAPTOP]);
+    assert_eq!(code(nets.put(&id(OWNER), old, from(1), NOW)), Code::OldSerial);
+    // A day in agreement: the time counts.
+    relay.clock.store(3 * STEADY_MS + 7_200_000, Ordering::SeqCst);
+    nets.tidy(years + STEADY_MS);
+    assert_eq!(nets.counts(), (0, 1), "the floor went, and the list left its own");
 }
 
 #[test]
 fn an_unused_list_goes_and_its_floor_stays() {
+    let days = |n: u64| NOW + n * DAY * 1000;
     let relay = Relay::default();
     let nets = relay.start(Limits::default());
     let put = list(OWNER, 7, NOW_S, &[LAPTOP]);
     nets.put(&id(OWNER), put.clone(), from(1), NOW).unwrap();
     // A read 20 days later is a use, which the file learns of.
-    nets.read(&id(OWNER), &key(LAPTOP), 7, NOW + 20 * DAY * 1000).unwrap();
-    assert!(nets.tidy(NOW + 20 * DAY * 1000).dropped.is_empty());
-    let nets = relay.start(Limits::default());
-    assert!(nets.tidy(NOW + 40 * DAY * 1000).dropped.is_empty(), "used 20 days ago, also after a restart");
-    assert_eq!(nets.tidy(NOW + 50 * DAY * 1000).dropped, [id(OWNER)]);
+    nets.read(&id(OWNER), &key(LAPTOP), 7, days(20)).unwrap();
+    assert!(relay.tidy(&nets, NOW, days(20)).dropped.is_empty());
+    relay.clock.store(0, Ordering::SeqCst);
+    let nets = relay.start_at(Limits::default(), days(30));
+    assert!(relay.tidy(&nets, days(30), days(40)).dropped.is_empty(), "used 20 days ago, also after a restart");
+    assert_eq!(relay.tidy(&nets, days(30), days(50)).dropped, [id(OWNER)]);
     assert_eq!(nets.counts(), (0, 1));
     let old = list(OWNER, 6, NOW_S, &[LAB]);
-    assert_eq!(code(nets.put(&id(OWNER), old, from(1), NOW + 50 * DAY * 1000)), Code::OldSerial);
+    assert_eq!(code(nets.put(&id(OWNER), old, from(1), days(50))), Code::OldSerial);
     // A member that holds the list gives it back.
-    assert!(nets.put(&id(OWNER), put, from(1), NOW + 50 * DAY * 1000).unwrap().changed);
-    assert!(nets.member(&id(OWNER), &key(LAPTOP), NOW + 50 * DAY * 1000).is_ok());
+    assert!(nets.put(&id(OWNER), put, from(1), days(50)).unwrap().changed);
+    assert!(nets.member(&id(OWNER), &key(LAPTOP), days(50)).is_ok());
+}
+
+/// A full relay takes the list of an owner that it knows back, for the time
+/// of its place; the places bound the lists, so an owner that is away longer
+/// waits for one, as a new one does. Its floor stays.
+#[test]
+fn an_owner_whose_list_went_keeps_its_place_for_a_time() {
+    let nets = Relay::default().start(Limits { lists: 2, ..Limits::default() });
+    for seed in [OWNER, 10] {
+        nets.put(&id(seed), list(seed, 1, NOW_S, &[LAPTOP]), from(1), NOW).unwrap();
+    }
+    nets.put(&id(OWNER), deletion(OWNER, 2, NOW_S), from(1), NOW).unwrap();
+    assert_eq!(code(nets.put(&id(11), list(11, 1, NOW_S, &[]), from(2), NOW)), Code::Full, "the place is kept");
+    let back = NOW + UNUSED_MS - 1;
+    assert!(nets.put(&id(OWNER), list(OWNER, 3, NOW_S, &[LAB]), from(1), back).unwrap().changed);
+    nets.put(&id(OWNER), deletion(OWNER, 4, NOW_S), from(1), back).unwrap();
+    let late = back + UNUSED_MS;
+    nets.put(&id(11), list(11, 1, NOW_S, &[]), from(2), late).unwrap();
+    assert_eq!(code(nets.put(&id(OWNER), list(OWNER, 5, NOW_S, &[LAB]), from(1), late)), Code::Full);
+    assert_eq!(code(nets.put(&id(OWNER), list(OWNER, 3, NOW_S, &[LAB]), from(1), late)), Code::OldSerial);
+}
+
+/// The record of a net that cannot be read: no index that was issued before
+/// its file was written comes back, and a new one does.
+#[test]
+fn an_unknown_floor_takes_no_index_from_before() {
+    let relay = Relay::default();
+    let nets = relay.start(Limits::default());
+    nets.put(&id(OWNER), deletion(OWNER, 8, NOW_S), from(1), NOW).unwrap();
+    let floor = Record::unknown(NOW);
+    lock(&relay.files).insert(id(OWNER), floor.to_file(&id(OWNER)));
+    let nets = relay.start(Limits::default());
+    let later = NOW + 2 * AHEAD_S * 1000;
+    // The most that a list can have been ahead when the file was written.
+    for issued in [NOW_S - DAY, NOW_S, NOW_S + AHEAD_S] {
+        assert_eq!(code(nets.put(&id(OWNER), list(OWNER, 900, issued, &[LAPTOP]), from(1), later)), Code::Clock);
+    }
+    assert!(nets.put(&id(OWNER), list(OWNER, 9, NOW_S + AHEAD_S + 1, &[LAB]), from(1), later).unwrap().changed);
 }
 
 #[test]
@@ -273,13 +361,35 @@ fn an_owner_has_a_rate_of_changes_and_an_address_one_of_requests() {
     assert!(nets.count(from(2)).is_ok(), "another address");
 }
 
+/// The operator names the owners after a flood: the lists of the others go,
+/// their floors stay and take no place, and names that cannot be read now
+/// change nothing.
 #[test]
 fn the_operator_names_the_owners() {
-    let mut nets = Relay::default().start(Limits::default());
-    nets.admits = Some(Arc::new(|owner: &Key| *owner == key(OWNER)));
-    assert!(nets.put(&id(OWNER), list(OWNER, 1, NOW_S, &[]), from(1), NOW).is_ok());
-    assert_eq!(code(nets.put(&id(10), list(10, 1, NOW_S, &[]), from(1), NOW)), Code::OwnerRefused);
+    let relay = Relay::default();
+    let nets = relay.start(Limits { lists: 3, ..Limits::default() });
+    for seed in [OWNER, 10, 11] {
+        nets.put(&id(seed), list(seed, 2, NOW_S, &[LAPTOP]), from(1), NOW).unwrap();
+    }
+    let mut nets = relay.start(Limits { lists: 3, ..Limits::default() });
+    nets.admits = Some(Arc::new(|_: &Key| Err("the file is not there".to_string())));
+    let done = nets.tidy(NOW);
+    assert!(done.dropped.is_empty() && !done.failed.is_empty(), "{done:?}");
+    assert_eq!(code(nets.put(&id(OWNER), list(OWNER, 3, NOW_S, &[]), from(1), NOW)), Code::Store);
+
+    nets.admits = Some(Arc::new(|owner: &Key| Ok([key(OWNER), key(12), key(13)].contains(owner))));
+    let mut dropped = nets.tidy(NOW).dropped;
+    dropped.sort();
+    let mut others = [id(10), id(11)];
+    others.sort();
+    assert_eq!((dropped.as_slice(), nets.counts()), (&others[..], (1, 2)));
+    for seed in [12, 13] {
+        assert!(nets.put(&id(seed), list(seed, 1, NOW_S, &[]), from(1), NOW).is_ok(), "the places are free");
+    }
+    assert_eq!(code(nets.put(&id(10), list(10, 3, NOW_S, &[]), from(1), NOW)), Code::OwnerRefused);
     assert_eq!(nets.offer()["owners"], "listed");
+    nets.admits = None;
+    assert_eq!(code(nets.put(&id(10), list(10, 1, NOW_S, &[]), from(1), NOW)), Code::OldSerial, "the floor stayed");
 }
 
 /// A file that a hand changed is no record: the relay does not start on it.

@@ -40,6 +40,9 @@ pub const AHEAD_S: u64 = 600;
 pub const UNUSED_MS: u64 = 30 * 86_400_000;
 /// A list is dropped this long after its index ended.
 pub const ENDED_S: u64 = 30 * 86_400;
+/// How long the relay runs, with its wall clock in agreement with the clock
+/// that never goes back, before the time drops a list or forgets a floor.
+pub const STEADY_MS: u64 = 86_400_000;
 /// How long a challenge that an answer gives for the next request lives.
 pub const NEXT_MS: u64 = 300_000;
 /// The largest whole number of an index: JavaScript holds it exactly.
@@ -78,9 +81,6 @@ pub fn lower_hex(text: &str) -> Option<[u8; 32]> {
     parse_digest(text).filter(|_| !text.bytes().any(|b| b.is_ascii_uppercase()))
 }
 
-/// The prefix of the paths of the nets.
-const PREFIX: &str = super::routes::path::NET;
-
 /// Read the fields of a `get`, `pair` or `leg`: the serial that the member
 /// holds (0 for none). The proof is all there, or not there: a field of
 /// another form is a fault of the request, never a request with no proof.
@@ -101,6 +101,9 @@ pub fn have(sent: &[u8]) -> Result<u64, Refusal> {
             .ok_or_else(|| bad("\"have\" is a serial: a whole number from 0 to 9007199254740991")),
     }
 }
+
+/// The prefix of the paths of the nets.
+const PREFIX: &str = super::routes::path::NET;
 
 /// What a request of a net asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -274,9 +277,6 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_says_whether_to_try_again_and_when() {
-        let busy = Refusal::new(Code::SlowDown, "busy").wait(0);
-    #[test]
     fn a_request_of_a_wrong_form_is_no_request_with_no_proof() {
         assert_eq!(have(b"{}"), Ok(0));
         assert_eq!(have(br#"{"have":7}"#), Ok(7));
@@ -297,6 +297,9 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_refusal_says_whether_to_try_again_and_when() {
+        let busy = Refusal::new(Code::SlowDown, "busy").wait(0);
         assert_eq!((busy.wait_s, busy.json()["retry"].as_bool()), (Some(1), Some(true)));
         assert!(Refusal::new(Code::NoNode, "x").wait_s.is_some(), "a wait with no caller's value");
         let old = Refusal { known: Some((9, true)), ..Refusal::new(Code::OldSerial, "old") };

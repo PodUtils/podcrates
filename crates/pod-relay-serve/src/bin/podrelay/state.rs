@@ -72,7 +72,9 @@ pub fn install(flags: &Flags, ssh: &mut Ssh, events: Arc<dyn Events>) -> Result<
 }
 
 /// The owners of `--nets WHOM`: none for anyone; else the keys of a file,
-/// read again for each new list. A file that cannot be read stops the start.
+/// read again for each new list and each hour. A file that cannot be read, or
+/// that holds no key, stops the start; later it takes no new list and drops
+/// none, as an editor empties a file before it writes it.
 fn admits(whom: &str) -> Result<Option<Admits>, Failure> {
     if whom == "anyone" {
         return Ok(None);
@@ -81,8 +83,17 @@ fn admits(whom: &str) -> Result<Option<Admits>, Failure> {
         return Err(usage("--nets takes anyone, or keys:FILE with the keys of the owners"));
     };
     let file = Path::new(file).to_path_buf();
-    Allowlist::read(&file).map_err(|why| config(format!("--nets keys: {why}")))?;
-    Ok(Some(Arc::new(move |owner: &[u8; 32]| Allowlist::read(&file).is_ok_and(|list| list.admits(&PublicKey(*owner))))))
+    owners(&file).map_err(|why| config(format!("--nets keys: {why}")))?;
+    Ok(Some(Arc::new(move |owner: &[u8; 32]| owners(&file).map(|list| list.admits(&PublicKey(*owner))))))
+}
+
+/// The owners of `file`, one at least.
+fn owners(file: &Path) -> Result<Allowlist, String> {
+    let list = Allowlist::read(file)?;
+    if list.is_empty() {
+        return Err(format!("{}: it holds no key", file.display()));
+    }
+    Ok(list)
 }
 
 /// Drop the lists that are due now, and again each hour.
@@ -126,6 +137,9 @@ mod tests {
             let failed = check(&flags(line), ssh_on).expect_err(line);
             assert!(failed.class == Class::Usage && failed.to_string().contains(says), "{line}: {failed}");
         }
+        let mut unnamed = flags("--state /s --nets anyone");
+        unnamed.names.clear();
+        assert!(check(&unnamed, true).is_err_and(|failed| failed.to_string().contains("--nets needs --name")));
         assert!(check(&flags("--state /s --nets anyone --nets-lists 5"), true).is_ok());
         assert!(check(&flags("--state /s"), true).is_ok() && check(&flags("--no-cover"), false).is_ok());
     }
@@ -137,24 +151,12 @@ mod tests {
             ("someone", Class::Usage),
             ("keys:", Class::Usage),
             ("keys:https://keys.test/a", Class::Usage),
-        let mut unnamed = flags("--state /s --nets anyone");
-        unnamed.names.clear();
-        assert!(check(&unnamed, true).is_err_and(|failed| failed.to_string().contains("--nets needs --name")));
             ("keys:/does/not/exist", Class::Config),
         ] {
             assert_eq!(admits(whom).err().map(|failed| failed.class), Some(class), "{whom}");
         }
     }
 
-    /// The unit writes each flag again, so that a restart serves the same.
-    #[test]
-    fn the_words_of_the_unit_have_the_flags() {
-        let given = flags("--state /srv/state --nets keys:/etc/podrelay/owners --nets-lists 9");
-        let words = given.words().join(" ");
-        assert!(words.contains("--state /srv/state --nets keys:/etc/podrelay/owners --nets-lists 9"), "{words}");
-        assert_eq!(given.state_paths().last().map(|path| path.display().to_string()).as_deref(), Some("/srv/state"));
-    }
-}
     /// A file that an editor emptied names nobody, and drops nobody.
     #[test]
     fn a_file_with_no_key_is_no_list_of_owners() {
@@ -170,3 +172,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// The unit writes each flag again, so that a restart serves the same.
+    #[test]
+    fn the_words_of_the_unit_have_the_flags() {
+        let given = flags("--state /srv/state --nets keys:/etc/podrelay/owners --nets-lists 9");
+        let words = given.words().join(" ");
+        assert!(words.contains("--state /srv/state --nets keys:/etc/podrelay/owners --nets-lists 9"), "{words}");
+        assert_eq!(given.state_paths().last().map(|path| path.display().to_string()).as_deref(), Some("/srv/state"));
+    }
+}

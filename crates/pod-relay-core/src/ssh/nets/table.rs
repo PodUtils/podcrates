@@ -1,7 +1,12 @@
 //! The records of a relay, and the limits that keep a flood of new owners
 //! from the owners that are there (section 6 of `docs/relay-nets.md`): a full
 //! table refuses a new owner, and never drops, shortens or delays what it
-//! holds.
+//! holds. Each owner whose list it knows has a place, also for a time after
+//! the list went.
+//!
+//! The time drops a list and forgets a floor, so a wrong clock could bring
+//! back an old list: nothing goes by the time until the process ran a day
+//! with its two clocks in agreement ([`STEADY_MS`]).
 //!
 //! A put is on disk before it is in the table: the caller's [`Keep`] writes
 //! the whole record in one step. Puts run one after the other; a read waits
@@ -17,15 +22,16 @@ use super::super::brake::{Brake, Braked, Clock, Who};
 use super::super::pairs;
 use super::record::{Checked, Decided, Due, Put, Record, decide};
 use super::{
-    AHEAD_S, Code, ENDED_S, Key, LIFE_S, LIST_MOST, MEMBERS_MOST, NEXT_MS, OwnerId, REQUEST_MOST, Refusal, UNUSED_MS,
-    VERSION, not_listed,
+    AHEAD_S, Code, ENDED_S, Key, LIFE_S, LIST_MOST, MEMBERS_MOST, NEXT_MS, OwnerId, REQUEST_MOST, Refusal, STEADY_MS,
+    UNUSED_MS, VERSION, not_listed,
 };
 
 /// Write the record of an owner whole and durably, or remove it (`None`); or
 /// say why it could not.
 pub type Keep = Arc<dyn Fn(&OwnerId, Option<&[u8]>) -> Result<(), String> + Send + Sync>;
-/// Whether the operator of the relay lets in the owner of a key.
-pub type Admits = Arc<dyn Fn(&Key) -> bool + Send + Sync>;
+/// Whether the operator of the relay lets in the owner of a key; or why the
+/// names cannot be read now, which drops no list and takes no new one.
+pub type Admits = Arc<dyn Fn(&Key) -> Result<bool, String> + Send + Sync>;
 
 const MINUTE_MS: u64 = 60_000;
 const HOUR_MS: u64 = 3_600_000;
@@ -34,7 +40,8 @@ const DAY_MS: u64 = 86_400_000;
 /// The limits of a relay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    /// The lists held at once.
+    /// The places of the lists: one for each list held, and for each that went
+    /// in the last [`UNUSED_MS`].
     pub lists: usize,
     /// The records, the floors with them: at least `new_in_all` times the
     /// 400 days of a floor.
@@ -83,7 +90,8 @@ pub struct Took {
 pub struct Tidied {
     /// The owners whose lists went: the caller ends their pairs.
     pub dropped: Vec<OwnerId>,
-    /// Why a file was not written; the next call tries again.
+    /// Why a file was not written, or the names of the owners not read; the
+    /// next call tries again.
     pub failed: Vec<String>,
 }
 
@@ -95,6 +103,10 @@ pub struct Nets {
     keep: Keep,
     admits: Option<Admits>,
     limits: Limits,
+    /// The clock that never goes back, and a time of it with the wall clock's,
+    /// since when the two agree.
+    clock: Clock,
+    agree: Mutex<(u64, u64)>,
     changes: Brake,
     new_by_address: Brake,
     new_in_all: Brake,
@@ -112,13 +124,14 @@ fn slow_down(what: &str, braked: Braked) -> Refusal {
 impl Nets {
     /// The nets of `records`, the files of before; each change goes to
     /// `keep`. `admits` names the owners that the operator lets in; none:
-    /// anyone. `clock` never goes back.
+    /// anyone. `clock` never goes back; `now_ms` is the wall clock's time.
     pub fn open(
         records: Vec<(OwnerId, Record)>,
         keep: Keep,
         admits: Option<Admits>,
         limits: Limits,
         clock: Clock,
+        now_ms: u64,
     ) -> Nets {
         let entries = records.into_iter().map(|(owner, record)| (owner, Entry::new(record))).collect();
         let brake = |limit, window, places| Brake::new(limit, window, places, clock.clone());
@@ -132,6 +145,8 @@ impl Nets {
             new_by_address: brake(limits.new_by_address, DAY_MS, super::super::brake::ADDRESSES),
             new_in_all: brake(limits.new_in_all, DAY_MS, 1),
             requests: brake(limits.requests, MINUTE_MS, super::super::brake::ADDRESSES),
+            agree: Mutex::new((clock(), now_ms)),
+            clock,
         }
     }
 
@@ -149,11 +164,15 @@ impl Nets {
     /// what the keys that left opened, before it answers.
     pub fn put(&self, owner: &OwnerId, put: Put, who: Who, now_ms: u64) -> Result<Took, Refusal> {
         let checked = Checked::of(put, owner)?;
-        if self.admits.as_ref().is_some_and(|admits| !admits(&checked.index().owner)) {
-            return Err(Refusal::new(
-                Code::OwnerRefused,
-                "this relay keeps the lists of the owners that it names alone",
-            ));
+        match self.admits.as_ref().map(|admits| admits(&checked.index().owner)) {
+            None | Some(Ok(true)) => {}
+            Some(Ok(false)) => {
+                let words = "this relay keeps the lists of the owners that it names alone";
+                return Err(Refusal::new(Code::OwnerRefused, words));
+            }
+            Some(Err(_)) => {
+                return Err(Refusal::new(Code::Store, "the relay cannot read the names of its owners").wait(60));
+            }
         }
         let _writing = lock(&self.writing);
         let held = self.entry(owner);
@@ -166,11 +185,11 @@ impl Nets {
                 return Ok(Took { serial, taken_ms, changed: false });
             }
         };
-        self.room(held.as_deref(), &record, who)?;
+        self.room(held.as_deref(), who, now_ms)?;
         self.changes
             .take(Who::Key(owner.0))
             .map_err(|braked| slow_down(&format!("{} changes of this owner in 1 h", self.limits.changes), braked))?;
-        (self.keep)(owner, Some(&record.to_file(owner, now_ms)))
+        (self.keep)(owner, Some(&record.to_file(owner)))
             .map_err(|_| Refusal::new(Code::Store, "the relay could not write the list; nothing changed").wait(30))?;
         if held.is_none() {
             self.new_by_address.strike(who);
@@ -181,8 +200,9 @@ impl Nets {
         Ok(took)
     }
 
-    /// Whether `record` has a place: an owner that is there needs none.
-    fn room(&self, held: Option<&Entry>, record: &Record, who: Who) -> Result<(), Refusal> {
+    /// Whether there is room for one more record of the owner whose record is
+    /// `held`: an owner that has a place needs none.
+    fn room(&self, held: Option<&Entry>, who: Who, now_ms: u64) -> Result<(), Refusal> {
         let full = |what: &str| Refusal::new(Code::Full, format!("this relay has no room for {what}; use another one"));
         if held.is_none() {
             if lock(&self.entries).len() >= self.limits.records {
@@ -192,8 +212,14 @@ impl Nets {
             self.new_by_address.held(who).map_err(new)?;
             self.new_in_all.held(Who::Unknown).map_err(new)?;
         }
-        let holds = held.is_some_and(|entry| entry.record.list.is_some());
-        if record.list.is_some() && !holds && self.counts().0 >= self.limits.lists {
+        // The owners that the operator names make no flood: the lists that are
+        // held count, so that the floors of a flood before take no place.
+        let place = |entry: &Entry| match self.admits {
+            None => entry.record.has_place(now_ms),
+            Some(_) => entry.record.list.is_some(),
+        };
+        let taken = || lock(&self.entries).values().filter(|entry| place(entry)).count();
+        if !held.is_some_and(place) && taken() >= self.limits.lists {
             return Err(full("one more list"));
         }
         Ok(())
@@ -255,24 +281,52 @@ impl Nets {
         self.entry(owner).is_some_and(|entry| entry.record.names(key))
     }
 
-    /// Drop each list that is not used or that ended, forget each floor that
-    /// protects nothing more, and write the last use of the others once a
-    /// day.
+    /// Whether the process ran [`STEADY_MS`] with its wall clock in agreement
+    /// with the clock that never goes back, [`AHEAD_S`] at most apart. A
+    /// disagreement, as a clock that was set, begins the time again.
+    fn steady(&self, now_ms: u64) -> bool {
+        let clock = (self.clock)();
+        let mut agree = lock(&self.agree);
+        let (ran, wall) = (clock.saturating_sub(agree.0), now_ms.abs_diff(agree.1));
+        if now_ms < agree.1 || ran.abs_diff(wall) > AHEAD_S * 1000 {
+            *agree = (clock, now_ms);
+            return false;
+        }
+        ran >= STEADY_MS
+    }
+
+    /// Drop each list that is not used, that ended, or whose owner the
+    /// operator lets in no more; forget each floor that protects nothing
+    /// more; and write the last use of the others once a day. The time does
+    /// nothing before [`STEADY_MS`].
     pub fn tidy(&self, now_ms: u64) -> Tidied {
         let _writing = lock(&self.writing);
+        let steady = self.steady(now_ms);
         let entries: Vec<_> = lock(&self.entries).iter().map(|(owner, entry)| (*owner, entry.clone())).collect();
         let mut done = Tidied::default();
         for (owner, entry) in entries {
             let used = entry.used.load(Ordering::Relaxed);
-            let next = match entry.record.due(used, now_ms) {
+            let admitted = match (&self.admits, &entry.record.list) {
+                (Some(admits), Some(list)) => admits(&list.owner).unwrap_or_else(|why| {
+                    done.failed.push(why);
+                    true
+                }),
+                _ => true,
+            };
+            let due = match entry.record.due(used, now_ms) {
+                _ if !admitted => Due::Drop,
+                due if steady => due,
+                _ => Due::Nothing,
+            };
+            let next = match due {
                 Due::Forget => None,
-                Due::Drop => Some(entry.record.floor()),
-                Due::Nothing if used >= entry.record.used_ms.saturating_add(DAY_MS) => {
+                Due::Drop => Some(entry.record.floor(now_ms)),
+                Due::Nothing if entry.record.list.is_some() && used >= entry.record.used_ms.saturating_add(DAY_MS) => {
                     Some(Record { used_ms: used, ..entry.record.clone() })
                 }
                 Due::Nothing => continue,
             };
-            let file = next.as_ref().map(|record| record.to_file(&owner, used));
+            let file = next.as_ref().map(|record| record.to_file(&owner));
             if let Err(why) = (self.keep)(&owner, file.as_deref()) {
                 done.failed.push(why);
                 continue;

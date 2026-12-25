@@ -1,6 +1,7 @@
 //! A restart of a relay that keeps its state in a directory: the serial of a
 //! deleted list, the pairs that live nodes join again, a stop in the middle
-//! of a write, and a second daemon on the same directory.
+//! of a write, a bad file of one net, the owners that the operator names, and
+//! a second daemon on the same directory.
 
 mod nets_harness;
 
@@ -11,7 +12,9 @@ use nets_harness::*;
 use pod_relay_core::ssh::nets::Ask;
 use pod_relay_core::ssh::nets::record::{Checked, Decided, Put, decide};
 use pod_relay_core::ssh::pairs::Role as Token;
+use pod_relay_serve::ssh::nets::{Admits, Limits};
 use pod_relay_serve::ssh::now_ms;
+use pod_relay_serve::ssh::state::State;
 use serde_json::json;
 
 /// One run of a relay in a runtime of its own, which ends with no Close, as a
@@ -111,21 +114,71 @@ async fn a_restart_in_the_middle_of_a_write_reads_the_old_list() {
     let (status, got) = ask(&run.role, OWNER, Ask::Get, LAPTOP, json!({})).await;
     assert_eq!((status, &got["serial"]), (200, &json!(7)));
     run.kill();
+}
 
-    // A record that is cut is no record: the relay does not start, as it
-    // would take an old list for this owner.
+/// The record of one net is cut and its pairs are a large file: the relay
+/// starts, and each other net goes on. The net itself takes no list from
+/// before the file was written, also after one more start, until its owner
+/// signs a new one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_bad_file_of_one_net_stops_no_other_and_brings_no_old_list_back() {
+    let dir = Dir::new("bad");
+    let run = Run::start(&dir).await;
+    let then = now_ms() / 1000 - 2_000;
+    let old = list_at(OWNER, 7, &[LAPTOP, LAB], b"old", then);
+    taken(&run.role, OWNER, &old).await;
+    taken(&run.role, OWNER, &list_at(OWNER, 8, &[LAPTOP], b"new", then + 1)).await;
+    taken(&run.role, OTHER, &list(OTHER, 1, &[PHONE, LAB])).await;
+    let (pair, _node) = node(&run.role, OTHER, LAB).await;
+    run.kill();
+    let record = file(&dir, OWNER, ".json");
+    let whole = std::fs::read(&record).unwrap();
+    std::fs::write(&record, &whole[..whole.len() / 2]).unwrap();
+    // The file was written 1000 s ago: what it held was issued before that.
+    let written = std::time::SystemTime::now() - Duration::from_secs(1_000);
+    std::fs::File::options().write(true).open(&record).unwrap().set_modified(written).unwrap();
+    std::fs::write(file(&dir, OWNER, ".pairs.json"), vec![b' '; 300 * 1024]).unwrap();
+
+    for start in ["the first start", "the next one"] {
+        let run = Run::start(&dir).await;
+        let other = join(&run.role, &pair).await;
+        let (member, id) = leg(&run.role, OTHER, PHONE, LAB, &other).await;
+        carries(&member, &other, &id).await;
+        let member = ask(&run.role, OWNER, Ask::Get, LAPTOP, json!({})).await;
+        assert_eq!(code(&member), (403, "not_listed"), "{start}");
+        assert_eq!(code(&put(&run.role, OWNER, &old).await), (422, "clock"), "{start}");
+        assert!(file(&dir, OWNER, ".json.bad").exists() && !record.exists(), "{start}: the file is set aside");
+        assert!(file(&dir, OWNER, ".pairs.json.bad").exists(), "{start}");
+        run.kill();
+    }
+    let run = Run::start(&dir).await;
+    taken(&run.role, OWNER, &list(OWNER, 9, &[LAPTOP])).await;
+    assert!(record.exists() && !file(&dir, OWNER, ".json.bad").exists(), "the record is known again");
+}
+
+/// The operator names its owners after lists of others came: the start drops
+/// those lists and their pairs, and keeps the floors.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_start_with_named_owners_drops_the_lists_of_the_others() {
+    let dir = Dir::new("named");
+    let run = Run::start(&dir).await;
+    for owner in [OWNER, OTHER] {
+        taken(&run.role, owner, &list(owner, 1, &[LAB])).await;
+    }
+    let (theirs, _node) = node(&run.role, OTHER, LAB).await;
+    run.kill();
     let deadline = Instant::now() + LIMIT;
-    std::fs::write(file(&dir, OWNER, ".json"), &whole[..whole.len() / 2]).unwrap();
-    let why = loop {
-        let mut ssh = pod_relay_serve::ssh::Ssh::new(Vec::new(), std::sync::Arc::new(pod_core::NoEvents)).unwrap();
-        let why = keep_in(&mut ssh, &dir.0).expect_err("a start on a half record");
-        if !why.contains("another podrelay") {
-            break why;
+    let state = loop {
+        match State::open(&dir.0, std::sync::Arc::new(pod_core::NoEvents)) {
+            Ok(state) => break state,
+            Err(why) => assert!(Instant::now() < deadline, "{why}"),
         }
-        assert!(Instant::now() < deadline, "{why}");
         tokio::time::sleep(Duration::from_millis(20)).await;
     };
-    assert!(why.contains("not the record of a net"), "{why}");
+    let admits: Admits = std::sync::Arc::new(|owner: &[u8; 32]| Ok(*owner == key(OWNER)));
+    let (pairs, held) = state.read(u64::MAX, Some((Limits::default(), Some(admits))), now_ms()).unwrap();
+    assert_eq!(held.unwrap().counts(), (1, 1));
+    assert!(pairs.named(theirs["name"].as_str().unwrap()).is_none(), "the pair of the list that went");
 }
 
 /// The relay stops between the write of a list and the end of the pairs of
@@ -139,7 +192,7 @@ async fn a_pair_whose_key_left_during_a_stop_does_not_come_back() {
     let (stays, _laptop) = node(&run.role, OWNER, LAPTOP).await;
     run.kill();
     let record = |list: Put| match decide(None, Checked::of(list, &owner_id(OWNER)).unwrap(), now_ms()).unwrap() {
-        Decided::Taken(record) => record.to_file(&owner_id(OWNER), now_ms()),
+        Decided::Taken(record) => record.to_file(&owner_id(OWNER)),
         Decided::Same => panic!("no list was there"),
     };
     std::fs::write(file(&dir, OWNER, ".json"), record(list(OWNER, 2, &[LAPTOP]))).unwrap();

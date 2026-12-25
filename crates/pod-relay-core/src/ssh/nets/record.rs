@@ -14,8 +14,6 @@ use super::{
     AHEAD_S, Code, ENDED_S, Key, LIFE_S, LIST_MOST, OwnerId, REQUEST_MOST, Refusal, UNUSED_MS, lower_hex, sshsig,
 };
 
-/// The most bytes of a signature's base64: one of Ed25519 has 248.
-const SIGNATURE_MOST: usize = 1024;
 /// The most bytes of the file of a record: a request, and the values beside.
 pub const FILE_MOST: u64 = REQUEST_MOST as u64 + 4096;
 
@@ -70,7 +68,7 @@ impl Checked {
     /// list that a relay gives it with the same function.
     pub fn of(put: Put, owner: &OwnerId) -> Result<Checked, Refusal> {
         let size = put.index.len().saturating_add(put.body.as_ref().map_or(0, Vec::len));
-        if size > LIST_MOST || put.signature.len() > SIGNATURE_MOST {
+        if size > LIST_MOST {
             return Err(Refusal::new(Code::TooLarge, format!("the list has {size} bytes, more than {LIST_MOST}")));
         }
         let index = Index::parse(&put.index).map_err(|fault| match fault {
@@ -113,6 +111,8 @@ impl Checked {
 /// A list that the relay holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Held {
+    /// The owner's Ed25519 key, which the operator may let in no more.
+    pub owner: Key,
     pub put: Put,
     pub listed: Listed,
 }
@@ -128,7 +128,8 @@ pub struct Record {
     pub deleted: bool,
     /// When the relay took the index, in ms.
     pub taken_ms: u64,
-    /// The last use of the list that the file knows, in ms.
+    /// The last use of the list that the file knows, in ms; for a floor, when
+    /// its list went.
     pub used_ms: u64,
     pub list: Option<Held>,
 }
@@ -162,7 +163,9 @@ pub fn decide(held: Option<&Record>, checked: Checked, now_ms: u64) -> Result<De
     }
     let now = now_ms / 1000;
     let by_time = |code, words: &str| Refusal { now_ms: Some(now_ms), ..Refusal::new(code, words) };
-    if index.list.as_ref().is_some_and(|list| list.expires <= now) {
+    // A deletion ends too, when the floor that it makes would be forgotten.
+    let ends = index.list.as_ref().map_or(index.issued.saturating_add(LIFE_S), |list| list.expires);
+    if ends <= now {
         return Err(by_time(Code::PutEnded, "the index ended by the clock of the relay"));
     }
     if index.issued > now.saturating_add(AHEAD_S) {
@@ -173,7 +176,8 @@ pub fn decide(held: Option<&Record>, checked: Checked, now_ms: u64) -> Result<De
     }
     let deleted = index.list.is_none();
     let (serial, issued) = (index.serial, index.issued);
-    let list = index.list.map(|listed| Held { put, listed });
+    let owner = index.owner;
+    let list = index.list.map(|listed| Held { owner, put, listed });
     Ok(Decided::Taken(Box::new(Record { serial, issued, digest, deleted, taken_ms: now_ms, used_ms: now_ms, list })))
 }
 
@@ -213,9 +217,26 @@ impl Record {
         self.list.as_ref().is_none_or(|list| list.listed.expires <= now_ms / 1000)
     }
 
-    /// The record with no list.
-    pub fn floor(&self) -> Record {
-        Record { list: None, ..self.clone() }
+    /// The record with no list, which went at `now_ms`.
+    pub fn floor(&self, now_ms: u64) -> Record {
+        Record { list: None, used_ms: now_ms, ..self.clone() }
+    }
+
+    /// The floor of an owner whose record cannot be read, and was written at
+    /// `written_ms`. The relay took no index that was issued more than
+    /// [`AHEAD_S`] after that, so each one issued before is refused: the
+    /// serial is not known, and none that is older comes back.
+    pub fn unknown(written_ms: u64) -> Record {
+        let issued = (written_ms / 1000).saturating_add(AHEAD_S).saturating_add(1);
+        let (serial, digest, deleted) = (0, [0; 32], false);
+        Record { serial, issued, digest, deleted, taken_ms: written_ms, used_ms: written_ms, list: None }
+    }
+
+    /// Whether the owner has a place among the lists at `now_ms`: while the
+    /// list is held, and [`UNUSED_MS`] after it went, so that it can come
+    /// back to a full relay.
+    pub fn has_place(&self, now_ms: u64) -> bool {
+        self.list.is_some() || now_ms < self.used_ms.saturating_add(UNUSED_MS)
     }
 
     /// What is due at `now_ms` for a record used last at `used_ms`.
@@ -230,8 +251,8 @@ impl Record {
         }
     }
 
-    /// The bytes of the record's file, with the last use `used_ms`.
-    pub fn to_file(&self, owner: &OwnerId, used_ms: u64) -> Vec<u8> {
+    /// The bytes of the record's file.
+    pub fn to_file(&self, owner: &OwnerId) -> Vec<u8> {
         let file = File {
             version: 1,
             owner: owner.hex(),
@@ -240,7 +261,7 @@ impl Record {
             digest: hex(&self.digest),
             deleted: self.deleted,
             taken: self.taken_ms,
-            used: used_ms,
+            used: self.used_ms,
             list: self.list.as_ref().map(|list| list.put.json()),
         };
         serde_json::to_vec(&file).unwrap_or_default()
@@ -260,11 +281,15 @@ impl Record {
                 if (checked.index.serial, checked.index.issued, checked.digest) != (file.serial, file.issued, digest) {
                     return Err("the serial is not the one of the list".into());
                 }
-                checked.index.list.map(|listed| Held { put: checked.put, listed })
+                let owner = checked.index.owner;
+                checked.index.list.map(|listed| Held { owner, put: checked.put, listed })
             }
         };
         if list.is_some() && file.deleted {
             return Err("a deletion with a list".into());
+        }
+        if file.serial > file.issued {
+            return Err("a serial higher than the time of its issue".into());
         }
         let (serial, issued, deleted) = (file.serial, file.issued, file.deleted);
         Ok((owner, Record { serial, issued, digest, deleted, taken_ms: file.taken, used_ms: file.used, list }))
