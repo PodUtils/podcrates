@@ -104,6 +104,16 @@ impl Drop for Server {
     }
 }
 
+/// Wait for the status socket, which a server makes after it listens.
+async fn made(socket: &str) {
+    soon("the status socket", async {
+        while !std::path::Path::new(socket).exists() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn a_server_takes_its_token_from_a_variable_and_removes_it() {
     pod_testkit::need_loopback!();
@@ -111,6 +121,7 @@ async fn a_server_takes_its_token_from_a_variable_and_removes_it() {
     let target = format!("vm={}", echo("hello").await);
     let socket = dir.path("status.sock");
     let mut server = Server::new(&["--target", &target, "--status-socket", &socket], &[("PODPORTAL_TOKEN", TOKEN)]);
+    made(&socket).await;
     let pid = server.child.id();
     for file in ["environ", "cmdline"] {
         let bytes = std::fs::read(format!("/proc/{pid}/{file}")).unwrap();
@@ -205,6 +216,7 @@ async fn a_new_server_takes_over_while_the_old_one_drains() {
     let socket = dir.path("status.sock");
     let args = ["--target", &target, "--status-socket", &socket, "--drain", "1h"];
     let mut first = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+    made(&socket).await;
     let old = ask(first.at, "/ws", &good()).await.unwrap();
     assert_eq!(soon("the banner", old.read_frame()).await.unwrap().payload, b"hello");
     let answers = || {
@@ -339,6 +351,7 @@ async fn a_server_with_no_descriptor_left_says_so_and_goes_on() {
     });
     let (child, port) = started.expect("a server");
     let server = Server { child, at: SocketAddr::from(([127, 0, 0, 1], port)) };
+    made(&socket).await;
     // Under the 64 places of the connections with no token, past the 32
     // descriptors.
     let mut silent = Vec::new();

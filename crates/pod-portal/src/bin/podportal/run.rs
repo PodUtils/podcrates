@@ -57,12 +57,6 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
     let mut signals = Signals::new()?;
     let listener = bind(flags.listen).await?;
     let at = listener.local_addr().unwrap_or(flags.listen);
-    // The port decides alone whether this server starts: with no status
-    // socket it is still the way into the machine.
-    let _board = flags.status_socket.as_deref().and_then(|path| {
-        let served = super::board::serve(path, portal.clone());
-        served.inspect_err(|e| log.note(&Note::warn("portal.no_status").failed(e))).ok()
-    });
     let targets: Vec<String> = portal.status().targets.into_iter().map(|target| target.name).collect();
     log.note(
         &Note::info("portal.up")
@@ -74,6 +68,13 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
             .with("version", env!("CARGO_PKG_VERSION")),
     );
     let accepts = tokio::spawn(portal.clone().serve(listener));
+    // The port decides alone whether this server starts: with no status
+    // socket it is still the way into the machine. The accepts run before
+    // the socket is made, as a file system can hang.
+    let _board = flags.status_socket.as_deref().and_then(|path| {
+        let served = super::board::serve(path, portal.clone());
+        served.inspect_err(|e| log.note(&Note::warn("portal.no_status").failed(e))).ok()
+    });
     signals.next().await;
     // The end of the task closes the listener: the port is free from here.
     accepts.abort();
