@@ -41,6 +41,9 @@ use tokio::sync::watch;
 const SMALL: usize = 2 * MIB;
 /// The bytes a second of the slow way, from the relay to the operator.
 const SLOW: usize = 8 * MIB;
+/// What the first connection of the slow way gives before it holds: more than
+/// the handshake of the layer.
+const FIRST: usize = 64 << 10;
 
 /// A node of `role` with the sessions of `handler`, while `test` runs with the
 /// part of two operators.
@@ -86,13 +89,16 @@ async fn all<F: Future>(futures: Vec<F>) -> Vec<F::Output> {
 
 /// A way to the relay at `to` on the loopback that gives the client `rate`
 /// bytes a second, and holds little itself, so that the rest waits at the
-/// relay. What the client sends passes at once.
-async fn slow_way(to: u16, rate: usize) -> u16 {
+/// relay. Its first connection gives [`FIRST`] bytes, then nothing until
+/// `open` is true. What the client sends passes at once.
+async fn slow_way(to: u16, rate: usize, open: watch::Receiver<bool>) -> u16 {
     const PIECE: usize = 32 * 1024;
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port on the loopback");
     let port = listener.local_addr().expect("its address").port();
     tokio::spawn(async move {
+        let mut left = FIRST;
         while let Ok((client, _)) = listener.accept().await {
+            let (mut left, mut open) = (std::mem::replace(&mut left, usize::MAX), open.clone());
             let relay = TcpSocket::new_v4().expect("a socket");
             // Set before the connect, so that the window of TCP stays small.
             relay.set_recv_buffer_size(PIECE as u32).expect("a small buffer");
@@ -109,6 +115,10 @@ async fn slow_way(to: u16, rate: usize) -> u16 {
                 while let Ok(n) = from_relay.read(&mut buf).await {
                     if n == 0 || to_client.write_all(&buf[..n]).await.is_err() {
                         break;
+                    }
+                    left = left.saturating_sub(n);
+                    if left == 0 {
+                        let _ = open.wait_for(|open| *open).await;
                     }
                     tokio::time::sleep(pace.mul_f64(n as f64 / PIECE as f64)).await;
                 }
@@ -140,9 +150,14 @@ async fn the_window_follows_what_the_daemon_publishes() {
 }
 
 /// The node sends 6 MiB to a relay that holds 2 MiB for an operator: the way
-/// of that operator is slow, so its session ends, one time. Its stream comes
-/// back with the small window. The other operator's stream, on the same node
-/// socket at the same time, loses no link.
+/// of that operator gives nothing until the bound is met, so its session ends,
+/// one time. Its stream comes back with the small window, on a slow way. The
+/// other operator's stream, on the same node socket at the same time, loses no
+/// link.
+///
+/// The node echoes, so it has no more to send than the operator sent. An
+/// operator with 768 KiB in flight never brings 2 MiB to its own queue, as its
+/// acknowledgements wait behind the echo: this one knows a queue of 8 MiB.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_slow_reader_ends_only_its_own_session() {
     let role = Role::with_pairs(Pairs::in_memory().with_queues(Queues::new(SMALL, None))).await;
@@ -160,15 +175,17 @@ async fn a_slow_reader_ends_only_its_own_session() {
              the relay: {said:?}\nthe node's far end: {far:?}"
         )
     };
-    let port = slow_way(role.relay.port, SLOW).await;
+    let (open, opened) = watch::channel(false);
+    let port = slow_way(role.relay.port, SLOW, opened).await;
     let (slow, other) = with_node(&role, handler, async |[mut behind, direct]| {
         behind.relay.port = port;
-        let (behind, direct) = (at(behind, None), at(direct, None));
+        let (behind, direct) = (at(behind, Some(QUEUE as u64)), at(direct, None));
         let (slow, other) = (start(&behind, layer()).await, start(&direct, layer()).await);
         // The other stream is open while the slow one meets the bound, and
         // carries less than the bound of its own queue.
         let met = async || {
             assert!(until(LIMIT, || role.said("reverse backpressure")).await, "no bound was met: {}", so_far());
+            let _ = open.send(true);
         };
         let slow = stream_seen(slow, LOSS, async || {}, |_| {}, slow_seen.clone());
         let other = stream_seen(other, SHORT, met, |_| {}, other_seen.clone());
