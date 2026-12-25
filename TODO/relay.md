@@ -18317,3 +18317,63 @@ cargo test -p pod-relay-core -p pod-relay-serve --all-features
 `the_end_frame_is_a_half_close_and_the_answer_has_the_time_of_the_session`,
 `the_end_frame_before_the_first_byte_dials_a_lazy_target` and
 `the_end_frame_is_for_a_client_that_asked_and_for_the_end_alone`.
+
+# T-4532: `pod-ws`, `pod-relay-serve`: an upload through a relay waits for a slow target, by the count of the bytes that it took
+
+**Source:** podnet, its measurement of uploads over the forward road of the default relay. It follows T-4520.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+An upload over the forward road ends with `1013 target write backlog` when the target reads slower than the client
+sends. A Worker gets each frame of a WebSocket and cannot tell the sender to wait, so its queue of 4 MiB fills.
+A caller of a stream of `pod-relay` also cannot read the code of a relay's Close: the error holds words alone.
+
+## Premise
+
+- Measured by podnet at the default relay: 4 of 8 uploads end with 1013.
+- Read: `crates/pod-relay-serve/src/ssh/pump.rs`. The role reads a frame once the write of the one before it ended, so
+  TCP makes the client wait. It has no 1013 on this road, and the option costs it a counter and a text.
+- Read: `crates/pod-relay/src/lease.rs`. A lease signs the whole path of its upgrade, with the query.
+- Read: `crates/pod-session/src/ws_link.rs`, `crates/pod-ws/src/bridge.rs`, `crates/pod-relay/src/blocking/forward.rs`:
+  each sends with `send_binary` and waits for it, so a wait there is the back-pressure of each caller.
+- Not known: whether the end of a write at the Worker means that the target has the bytes, or that the runtime has them.
+
+## Approach
+
+1. `crates/pod-relay-core/src/ssh/asked.rs`: the option, the hello for all options, the count, the header; `forward.taken`
+   of `/relays.json`; the vectors `crates/pod-relay-core/vectors/taken.json`; `docs/wire.md`, section 2.
+2. `crates/pod-relay-serve/src/ssh/taken.rs`: a byte counts once its write ended. The texts go beside the way up.
+3. `crates/pod-ws/src/taken.rs` and `crates/pod-ws/src/session/flow.rs`: `connect` of each road asks on `/connect/`, and
+   `send_binary` waits for the window. `RelaySession::taken` gives the count.
+4. `crates/pod-relay/src/stream.rs`: `RelayClosed` and `relay_closed`.
+
+## Decision
+
+- The role says a window of 16 MiB, and not 3 MiB: it has no queue, and a small window would slow a fast upload on a
+  long path.
+- A sender that waits reads the socket itself while nobody else does, up to 4 MiB. When they are full it sends with no
+  window. A program that reads nothing until its upload ended would else stand still, which TCP does not do.
+- A wrong count ends the session with 1002. To skip it can hold an upload for ever, or say that the target has bytes
+  that it has not.
+- An upgrade with a lease does not ask. A relay with no option gets no other rule: the client knows nothing there that
+  bounds the queue of the relay.
+- `RelayClosed` is a new type: `reverse::closes::Classified` reads the table of the reverse road, and
+  `blocking::Closed` has other words and needs the feature `blocking`.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-relay --all-features
+cargo test -p pod-relay-serve --all-features
+sh scripts/plant-each.sh taken-window-ignored taken-counted-before-write
+```
+
+What is open: the run of these commands, the numbers of `measure_a_fast_upload_with_the_option_and_without_it`, the
+option in the Worker of the default relay, and the uploads of podnet through it.
