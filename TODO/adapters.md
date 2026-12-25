@@ -3828,3 +3828,7 @@ cargo test -p pod-cloudflare -p pod-services --all-features
 python3 -I crates/pod-cloudflare/tools/check-upstream.py
 sh scripts/plant-each.sh cloudflare-edge-offers-tls12
 ```
+
+## Done
+
+2026-12-25, `edb06205`, on Linux x86_64: the tests of `pod-cloudflare`, `pod-tls` and `pod-services` pass, and the plant `cloudflare-edge-offers-tls12` is caught. The edge completes a handshake of TLS 1.3 at port 7844 of its two regions, with a valid certificate for `h2.cftunnel.com`.

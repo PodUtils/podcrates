@@ -24199,3 +24199,7 @@ cargo test --manifest-path fuzz/Cargo.toml --lib
 sh scripts/fuzz.sh 300 squashfs_image
 sh scripts/plant-each.sh guest-squashfs-room-of-the-stated-size guest-squashfs-cache-counts-bytes-alone guest-squashfs-read-past-the-end
 ```
+
+## Done
+
+2026-12-25, `c12b98df`, on Linux x86_64: `cargo test -p pod-guest --all-features --lib -- squashfs:: modloop::` and the tests of `fuzz` pass. `scripts/fuzz.sh 120 squashfs_image` ends with no fault, with the input of the run as a seed. The plants `guest-squashfs-room-of-the-stated-size`, `guest-squashfs-cache-counts-bytes-alone` and `guest-squashfs-read-past-the-end` are caught.
