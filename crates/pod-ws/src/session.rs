@@ -30,7 +30,7 @@ use crate::error::{SessionError, WsError};
 use crate::frame::{self, Frame};
 pub use crate::limits::{Limits, MAX_MESSAGE};
 use crate::taken::{Ahead, Window};
-use crate::wire::{next_event_from_bytes, write_frame_as};
+use crate::wire::next_event_from_bytes;
 
 /// The most bytes of one read of the socket, unless its caller sets them.
 const READ_CHUNK: usize = 16 * 1024;
@@ -39,6 +39,8 @@ const READ_CHUNK: usize = 16 * 1024;
 mod flow;
 // The constructors of the roads of the relay.
 mod roads;
+// One frame on its way out.
+mod sending;
 // The settings of one session.
 mod settings;
 
@@ -323,6 +325,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 missed += 1;
             }
             if self.pongs_received() > 0 && missed >= allowed {
+                self.no_more_counts();
                 return SessionError::Dead(format!(
                     "nothing from {} for {} s, pings unanswered: the connection is dead",
                     self.peer_name,
@@ -339,6 +342,18 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// The next data message off the socket, or the Close
     /// ([`RelaySession::read_frame`]).
     async fn message(&self, reader: &mut Reader<S>) -> Result<Frame, SessionError> {
+        loop {
+            if let Some(message) = self.buffered(reader).await? {
+                return Ok(message);
+            }
+            self.fill(reader).await?;
+        }
+    }
+
+    /// The next message, or the Close, of the bytes that were read already.
+    /// It can write (a Pong, the answer to a Close), so a caller that may
+    /// stop its wait stops it in [`RelaySession::fill`].
+    async fn buffered(&self, reader: &mut Reader<S>) -> Result<Option<Frame>, SessionError> {
         loop {
             let cap = self.receive_cap.load(Ordering::SeqCst);
             let event = match next_event_from_bytes(&mut reader.pending, self.role.peer(), cap) {
@@ -381,10 +396,10 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                         let (code, _) = close_code_and_reason(&f.payload);
                         let _ = self.write(frame::OPCODE_CLOSE, &close_payload(code, "")).await;
                     }
-                    return Ok(f);
+                    return Ok(Some(f));
                 }
                 Some(Event::Frame(f)) => match reader.assemble(f, self.peer_name, self.max_received) {
-                    Ok(Some(message)) => return Ok(message),
+                    Ok(Some(message)) => return Ok(Some(message)),
                     Ok(None) => {}
                     Err((code, why)) => {
                         let error =
@@ -392,28 +407,33 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                         return Err(self.fail(code, error).await);
                     }
                 },
-                None => {
-                    if reader.read_buf.is_empty() {
-                        reader.read_buf = vec![0u8; reader.read_chunk];
-                    }
-                    let read = reader.half.read(&mut reader.read_buf);
-                    let n = match reader.idle {
-                        Some(limit) => tokio::time::timeout(limit, read).await.map_err(|_| {
-                            SessionError::Idle(format!("no data from {} for {}s", self.peer_name, limit.as_secs()))
-                        })?,
-                        None => read.await,
-                    }
-                    .map_err(|e| SessionError::io(&e))?;
-                    if n == 0 {
-                        return Err(SessionError::ClosedWithoutClose(format!(
-                            "{} closed the connection without a WebSocket Close",
-                            self.peer_name
-                        )));
-                    }
-                    reader.pending.extend_from_slice(&reader.read_buf[..n]);
-                }
+                None => return Ok(None),
             }
         }
+    }
+
+    /// One read of the socket, within the idle bound. A drop of its future
+    /// loses no byte.
+    async fn fill(&self, reader: &mut Reader<S>) -> Result<(), SessionError> {
+        if reader.read_buf.is_empty() {
+            reader.read_buf = vec![0u8; reader.read_chunk];
+        }
+        let read = reader.half.read(&mut reader.read_buf);
+        let n = match reader.idle {
+            Some(limit) => tokio::time::timeout(limit, read)
+                .await
+                .map_err(|_| SessionError::Idle(format!("no data from {} for {}s", self.peer_name, limit.as_secs())))?,
+            None => read.await,
+        }
+        .map_err(|e| SessionError::io(&e))?;
+        if n == 0 {
+            return Err(SessionError::ClosedWithoutClose(format!(
+                "{} closed the connection without a WebSocket Close",
+                self.peer_name
+            )));
+        }
+        reader.pending.extend_from_slice(&reader.read_buf[..n]);
+        Ok(())
     }
 
     /// Fail the connection after a frame or a message that RFC 6455 forbids:
@@ -423,24 +443,6 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     async fn fail(&self, code: u16, error: SessionError) -> SessionError {
         let _ = self.send_close(code, "").await;
         error
-    }
-
-    async fn write(&self, opcode: u8, payload: &[u8]) -> Result<(), SessionError> {
-        let mut writer = self.writer.lock().await;
-        if !self.cut.load(Ordering::SeqCst) {
-            // Counted before the first byte goes, so that no count of the
-            // relay can be ahead of it.
-            if let Some(window) = self.window.as_ref().filter(|_| opcode == frame::OPCODE_BINARY) {
-                window.sends(payload.len());
-            }
-            let written = write_frame_as(&mut *writer, self.role, self.zero_mask, opcode, payload);
-            if let Ok(done) = tokio::time::timeout(self.write_timeout, written).await {
-                return done;
-            }
-            self.cut.store(true, Ordering::SeqCst);
-        }
-        let (peer, limit) = (self.peer_name, self.write_timeout.as_secs());
-        Err(SessionError::WriteStalled(format!("sending to {peer} stalled for {limit}s")))
     }
 }
 

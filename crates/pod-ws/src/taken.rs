@@ -160,6 +160,11 @@ impl Window {
         self.state().sent += n as u64;
     }
 
+    /// `n` bytes that [`Window::sends`] counted did not go.
+    pub(crate) fn took_back(&self, n: usize) {
+        self.state().sent -= n as u64;
+    }
+
     /// How much of a message of `want` bytes may go. A message larger than
     /// half the window goes in parts, so that the rest that the relay leaves
     /// uncounted never holds one back for ever.

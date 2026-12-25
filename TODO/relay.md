@@ -18360,6 +18360,9 @@ A caller of a stream of `pod-relay` also cannot read the code of a relay's Close
   window. A program that reads nothing until its upload ended would else stand still, which TCP does not do.
 - A wrong count ends the session with 1002. To skip it can hold an upload for ever, or say that the target has bytes
   that it has not.
+- A sender that waits ends at each end of the session: a Close of either side, a failure of a read or of a write, the
+  verdict of `watch_liveness`. A send that is dropped before a byte of its frame went counts for nothing; one that is
+  dropped in the middle of its frame ends the way out, as the peer would read the next frame as the rest of it.
 - An upgrade with a lease does not ask. A relay with no option gets no other rule: the client knows nothing there that
   bounds the queue of the relay.
 - `RelayClosed` is a new type: `reverse::closes::Classified` reads the table of the reverse road, and

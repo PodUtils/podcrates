@@ -49,8 +49,11 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
 
     /// Send one binary frame; several messages when the payload is over the
     /// bound of [`RelaySession::with_max_message`], or over half the window
-    /// of the relay. With a full window it waits for room; a Close, or the
-    /// end of the session, ends the wait.
+    /// of the relay. With a full window it waits for room. The wait ends with
+    /// an error at a Close of either side, at a failure of a read or of a
+    /// write, and when [`RelaySession::watch_liveness`] finds the link dead.
+    /// A future of [`RelaySession::read_frame`] that is held and not polled
+    /// holds the wait: poll it beside the send, or drop it.
     pub async fn send_binary(&self, payload: &[u8]) -> Result<(), SessionError> {
         self.no_data_after_close()?;
         let most = self.max_message.unwrap_or(usize::MAX);
@@ -117,8 +120,24 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                         // upload with no window is better than none.
                         return Ok(want);
                     }
-                    let read = self.message(&mut reader).await;
-                    if let Some(given) = self.sorted(window, read).await {
+                    let read = loop {
+                        if let Some(read) = self.buffered(&mut reader).await.transpose() {
+                            break Some(read);
+                        }
+                        // The socket can be silent for ever, so the wait for
+                        // it hears the end of the session too.
+                        let filled = tokio::select! {
+                            biased;
+                            () = &mut woken => break None,
+                            filled = self.fill(&mut reader) => filled,
+                        };
+                        if let Err(e) = filled {
+                            break Some(Err(e));
+                        }
+                    };
+                    if let Some(read) = read
+                        && let Some(given) = self.sorted(window, read).await
+                    {
                         reader.ahead.push(given);
                     }
                 }
