@@ -234,25 +234,25 @@ async fn a_program_that_ends_with_its_stream_leaves_no_session_at_the_node() {
     // The same sessions, for the test to count.
     let kept = handler.beside();
     let (lines, (stop, stopped)) = (Lines::default(), watch::channel(false));
+    let (mut app, app_end) = tokio::io::duplex(PIPE);
+    // The user of the stream is not on the runtime of the program: a task that
+    // waits there would give the last leg one more turn.
     let program = move || {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
-        let ended = runtime.block_on(async move {
-            let session = start(&over([part]), layer()).await;
-            let (mut app, app_end) = tokio::io::duplex(PIPE);
-            app.write_all(b"ask").await.expect("the ask goes");
-            let read = async {
-                let mut back = Vec::new();
-                app.read_to_end(&mut back).await.expect("the answer");
-                back
-            };
-            tokio::join!(session.carry(app_end, |_| {}), read)
-        });
+        let ended = runtime.block_on(async move { start(&over([part]), layer()).await.carry(app_end, |_| {}).await });
         runtime.shutdown_background();
         ended
     };
+    let user = async move {
+        app.write_all(b"ask").await.expect("the ask goes");
+        let mut back = Vec::new();
+        app.read_to_end(&mut back).await.expect("the answer");
+        back
+    };
     let test = async {
         until_line(&lines, "online").await;
-        let (outcome, back) = tokio::task::spawn_blocking(program).await.expect("the program");
+        let (outcome, back) = tokio::join!(tokio::task::spawn_blocking(program), user);
+        let outcome = outcome.expect("the program");
         let none = until(Duration::from_secs(5), || kept.kept() == 0 && kept.closed() == 0).await;
         let left = (kept.kept(), kept.closed());
         let _ = stop.send(true);
