@@ -35,6 +35,10 @@ pub struct Net {
 /// the owner's id, or removes the file for none.
 pub type KeepNet = Arc<dyn Fn(&[u8; 32], Option<&[u8]>) -> Result<(), String> + Send + Sync>;
 
+/// A pair whose token of one leg a member drew, the digest of that token, and
+/// the key of the member.
+pub type Found<S> = (Arc<Pair<S>>, [u8; 32], [u8; 32]);
+
 /// Why no pair of a net was made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoPair {
@@ -161,12 +165,7 @@ impl<S: Sockets> Pairs<S> {
 
     /// The pair `name` whose token of one leg `token` a member drew, live at
     /// `now_ms`; the digest of the token, and the member's key.
-    pub fn find_drawn(
-        &self,
-        name: &str,
-        token: Option<&str>,
-        now_ms: u64,
-    ) -> Option<(Arc<Pair<S>>, [u8; 32], [u8; 32])> {
+    pub fn find_drawn(&self, name: &str, token: Option<&str>, now_ms: u64) -> Option<Found<S>> {
         let digest = digest(token?);
         let pair = lock(&self.map).get(name).cloned()?;
         if pair.expires_ms() <= now_ms || pair.lock().ended {
