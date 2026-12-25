@@ -152,8 +152,10 @@ pub enum Got {
 /// relay's clock.
 const AHEAD_S: u64 = nets::AHEAD_S;
 
-/// Refuse a serial that no owner can have signed yet: an owner that signs the
-/// next one would sign itself out of its own net.
+/// Refuse a serial that no owner can have signed yet, and that is the word of
+/// the relay alone: an owner that signs the next one would sign itself out of
+/// its own net. A serial that a verified index has needs no such check, and
+/// must have none, as this host's clock can be slow.
 fn plausible(serial: u64, now_s: u64) -> Result<(), NetError> {
     let late = serial > now_s.saturating_add(AHEAD_S);
     if late {
@@ -278,10 +280,14 @@ impl<'a> Member<'a> {
 /// the owner's key, at `now_s` of this host.
 fn read(body: &[u8], owner: &OwnerId, own: bool, have: u64, now_s: u64) -> Result<Got, NetError> {
     let answer = Answer::read(body)?;
-    plausible(answer.serial, now_s)?;
     let times = answer.times();
     if answer.held == Some(false) {
-        return Ok(if own { Got::Gone { times, deleted: answer.deleted } } else { Got::None });
+        if !own {
+            return Ok(Got::None);
+        }
+        // No index proves this serial.
+        plausible(answer.serial, now_s)?;
+        return Ok(Got::Gone { times, deleted: answer.deleted });
     }
     if !answer.changed {
         let same = answer.serial == have;

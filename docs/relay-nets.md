@@ -268,8 +268,11 @@ its next index must pass. No signature proves this answer: a client takes it
 for the owner's own key alone. To a member, `"held": false` says only that
 the relay has no list, and the member keeps its own.
 
-A client refuses each `serial` of a relay that is more than 600 s ahead of
-its own clock, also in a refusal: no owner can have signed it.
+A `serial` that no index proves is a bare number of the relay: the one with
+`"held": false`, and the one in a refusal. A client refuses it when it is more
+than 600 s ahead of its own clock, as no owner can have signed it. A serial
+that a verified index has, or that the client sent as `have`, has no such
+bound: the clock of a machine can be slow, and its list is good.
 
 ### pair
 
@@ -516,7 +519,7 @@ A relay that lies can do this:
 
 | The relay | Who sees it |
 | --- | --- |
-| says a serial that no owner signed | the client: a serial past its own clock is refused; a lower one costs the owner some serials |
+| says a serial that no owner signed | the client: a bare serial past its own clock is refused; a lower one costs the owner some serials |
 | says that the owner deleted the list | nobody at once: a member keeps its own list, and asks the others |
 | uses the proof of a member at another relay | the other relay, which takes its own names alone |
 | gives an older list than a member holds | the member: `serial` is under its own. It keeps its list, and can put it. |

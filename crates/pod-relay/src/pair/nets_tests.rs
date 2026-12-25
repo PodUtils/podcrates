@@ -70,6 +70,18 @@ fn a_serial_that_no_owner_can_have_signed_is_refused() {
     assert!(matches!(refused(9_007_199_254_740_990), Err(NetError::BadAnswer(_))));
 }
 
+/// A host whose clock is slow takes a list that its owner signed, also with a
+/// serial that is the time of its issue: the signature proves the serial.
+#[test]
+fn a_slow_clock_takes_a_signed_list() {
+    let slow = 1_000 - nets::AHEAD_S - 1;
+    let (new, body) = (list(9, 1_000), answer(1_000, &list(9, 1_000)));
+    let got = read(&body, &owner(), false, 7, slow);
+    assert!(matches!(got, Ok(Got::Newer(times, got)) if times.serial == 1_000 && got.put() == &new));
+    let same = br#"{"serial":1000,"taken":5,"now":6,"changed":false}"#;
+    assert!(matches!(read(same, &owner(), false, 1_000, slow), Ok(Got::Same(_))));
+}
+
 /// A relay that lies: a list of another owner, a body that it changed, and a
 /// list under another serial are each refused.
 #[test]
