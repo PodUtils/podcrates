@@ -1,0 +1,15 @@
+diff --git a/crates/pod-relay/src/relay/own.rs b/crates/pod-relay/src/relay/own.rs
+index 1866672a..d58518e9 100644
+--- a/crates/pod-relay/src/relay/own.rs
++++ b/crates/pod-relay/src/relay/own.rs
+@@ -91,8 +91,8 @@ pub fn adopt(ctx: &Context, explicit: bool, relay: &Relay) -> Option<u64> {
+ /// here: `forward_layer::offer::ask` and `kept::keep_now` read and keep it.
+ pub fn reverse_cap(ctx: &Context, relay: &Relay) -> Option<u64> {
+     crate::forward_layer::kept::kept_now(&ctx.cache, relay)
+-        .and_then(|offer| offer.max_reverse_session_bytes)
+-        .or_else(|| crate::pool::cached_limits(&ctx.cache, &relay.host).max_reverse_session_bytes)
++        .and_then(|offer| offer.max_session_bytes)
++        .or_else(|| crate::pool::cached_limits(&ctx.cache, &relay.host).max_session_bytes)
+ }
+ 
+ /// The bytes of one link, both ways, at which the layer moves a session of

@@ -1,0 +1,8 @@
+# pod-relay: the cap of the reverse road is read from the member of the
+# forward road, so a client makes no move at a relay whose reverse road has a
+# cap that it does not publish; the test of the two members must fail.
+ENTRY=T-4525
+GROUP=relay
+EXPECT='test relay::own::tests::the_cap_of_the_reverse_road_is_its_own_member \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- relay::own::tests::the_cap_of_the_reverse_road_is_its_own_member --exact'
+LIMIT=1800
