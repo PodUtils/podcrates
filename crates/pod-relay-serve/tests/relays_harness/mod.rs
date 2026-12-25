@@ -9,6 +9,7 @@
 #[path = "../reverse_harness/mod.rs"]
 pub mod reverse_harness;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -92,6 +93,8 @@ impl Drop for Mortal {
 struct Hold {
     silent: usize,
     cut: usize,
+    /// The relay hears it when the client of a silent connection leaves.
+    tells: bool,
 }
 
 /// One connection of a [`Door`].
@@ -103,7 +106,11 @@ struct Hop {
 }
 
 /// A way of its own to a relay, on the loopback. A test can make it silent:
-/// both sockets of a connection stay open, and no byte passes.
+/// both sockets of a connection stay open, and no byte passes. The relay's
+/// socket stays open after the client left too, as on a dead path: nothing
+/// arrives there, no end and no reset. Nothing reads it, so what the relay
+/// writes fills the buffers of the kernel and then waits, as it does with no
+/// acknowledgement of the far side; no write fails.
 pub struct Door {
     port: u16,
     hold: watch::Sender<Hold>,
@@ -126,11 +133,8 @@ impl Door {
                     hops.len() - 1
                 };
                 let (held, seen) = (held.clone(), seen.clone());
-                tokio::spawn(async move {
-                    if hop(client, to, number, held).await {
-                        seen.lock().unwrap()[number].left = true;
-                    }
-                });
+                let left = move || seen.lock().unwrap()[number].left = true;
+                tokio::spawn(hop(client, to, number, held, left));
             }
         });
         Door { port, hold, hops }
@@ -161,6 +165,13 @@ impl Door {
         self.hold.send_modify(|hold| hold.silent = open);
     }
 
+    /// [`Door::silence_open`], and the relay's socket ends once the client
+    /// of a silent connection left: a way whose far part lives.
+    pub fn silence_open_until_left(&self) {
+        let open = self.opened().len();
+        self.hold.send_modify(|hold| (hold.silent, hold.tells) = (open, true));
+    }
+
     /// The connections that are open end.
     pub fn cut_open(&self) {
         let open = self.opened().len();
@@ -179,9 +190,9 @@ impl Door {
     }
 }
 
-/// Carry the connection `number` to the relay at `to`, as `held` says.
-/// Whether it ended, and not by the test.
-async fn hop(mut client: TcpStream, to: u16, number: usize, mut held: watch::Receiver<Hold>) -> bool {
+/// Carry the connection `number` to the relay at `to`, as `held` says. `left`
+/// hears that it ended, and not by the test.
+async fn hop(mut client: TcpStream, to: u16, number: usize, mut held: watch::Receiver<Hold>, left: impl FnOnce()) {
     let mut held_too = held.clone();
     let mut relay = None;
     let carried = async {
@@ -194,19 +205,22 @@ async fn hop(mut client: TcpStream, to: u16, number: usize, mut held: watch::Rec
         biased;
         _ = held.wait_for(|hold| number < hold.silent) => true,
         _ = held_too.wait_for(|hold| number < hold.cut) => false,
-        _ = carried => return true,
+        _ = carried => return left(),
     };
     if !silent {
-        return false;
+        return;
     }
     // Both sockets stay open: what the client sends is taken and goes nowhere,
     // and what the relay sends waits.
     let mut buf = vec![0u8; CHUNK];
-    let left = async { while matches!(client.read(&mut buf).await, Ok(n) if n > 0) {} };
+    let leaves = async { while matches!(client.read(&mut buf).await, Ok(n) if n > 0) {} };
     tokio::select! {
-        () = left => true,
-        _ = held_too.wait_for(|hold| number < hold.cut) => false,
+        () = leaves => left(),
+        _ = held_too.wait_for(|hold| number < hold.cut) => return,
     }
+    // The relay hears nothing of it until the test ends its door.
+    let _ = held_too.wait_for(|hold| hold.tells || number < hold.cut).await;
+    drop(relay);
 }
 
 /// The lines of a node.
@@ -273,6 +287,7 @@ pub async fn start(several: &Several, settings: Settings) -> Session {
 async fn send<W: AsyncWrite + Unpin>(
     to: &mut W,
     size: usize,
+    written: &AtomicUsize,
     half: oneshot::Sender<()>,
     go: oneshot::Receiver<()>,
 ) -> Vec<u8> {
@@ -288,13 +303,14 @@ async fn send<W: AsyncWrite + Unpin>(
         let chunk = pattern(CHUNK, 2 * n as u32 + 1);
         digest.update(&chunk);
         to.write_all(&chunk).await.expect("the application writes");
+        written.fetch_add(chunk.len(), Ordering::SeqCst);
     }
     digest.finalize().to_vec()
 }
 
 /// `size` bytes of `from`, or what came before its end: the count and the
 /// digest.
-async fn take<R: AsyncRead + Unpin>(from: &mut R, size: usize) -> (usize, Vec<u8>) {
+async fn take<R: AsyncRead + Unpin>(from: &mut R, size: usize, read: &AtomicUsize) -> (usize, Vec<u8>) {
     let (mut digest, mut count) = (Sha256::new(), 0);
     let mut buf = vec![0u8; CHUNK];
     while count < size {
@@ -303,6 +319,7 @@ async fn take<R: AsyncRead + Unpin>(from: &mut R, size: usize) -> (usize, Vec<u8
             Ok(n) if n > 0 => {
                 digest.update(&buf[..n]);
                 count += n;
+                read.fetch_add(n, Ordering::SeqCst);
             }
             _ => break,
         }
@@ -352,6 +369,25 @@ pub async fn stream_heard(
     session: Session,
     size: usize,
     half: impl AsyncFnOnce(),
+    hear: impl FnMut(&Note) + Send + 'static,
+) -> Carried {
+    stream_counted(session, size, &Bytes::default(), half, hear).await
+}
+
+/// The bytes of a stream so far: those that the application wrote, and those
+/// that came back to it.
+#[derive(Debug, Default)]
+pub struct Bytes {
+    pub written: AtomicUsize,
+    pub read: AtomicUsize,
+}
+
+/// [`stream_heard`], which counts its bytes in `bytes` as they go.
+pub async fn stream_counted(
+    session: Session,
+    size: usize,
+    bytes: &Bytes,
+    half: impl AsyncFnOnce(),
     mut hear: impl FnMut(&Note) + Send + 'static,
 ) -> Carried {
     let notes: Arc<Mutex<Vec<(Instant, Note)>>> = Arc::default();
@@ -372,7 +408,8 @@ pub async fn stream_heard(
         half().await;
         let _ = go.send(());
     };
-    let (sent, (count, back), ()) = tokio::join!(send(&mut w, size, at_half, gone), take(&mut r, size), middle);
+    let (sent, (count, back), ()) =
+        tokio::join!(send(&mut w, size, &bytes.written, at_half, gone), take(&mut r, size, &bytes.read), middle);
     let seen = || notes.lock().unwrap().clone();
     assert_eq!(count, size, "each byte came back; the steps: {:?}", seen());
     assert_eq!(back, sent, "the digest of what came back is the digest of what went; the steps: {:?}", seen());

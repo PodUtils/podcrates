@@ -1,5 +1,5 @@
 {
-  "wire": 5,
+  "wire": 6,
   "part": "closes",
   "about": "The closes of the reverse road: the payload of each, and what a client does.",
   "vectors": [
@@ -251,6 +251,16 @@
       "payload": "03e873657373696f6e20656e646564",
       "matched": true,
       "retry": "never",
+      "resumes": true
+    },
+    {
+      "name": "1001 node replaced",
+      "kind": "close",
+      "code": 1001,
+      "reason": "node replaced",
+      "payload": "03e96e6f6465207265706c61636564",
+      "matched": true,
+      "retry": "reconnect",
       "resumes": true
     },
     {

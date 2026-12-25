@@ -1,10 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/serve.rs b/crates/pod-relay/src/reverse/serve.rs
+index e2925179..0cc03594 100644
 --- a/crates/pod-relay/src/reverse/serve.rs
 +++ b/crates/pod-relay/src/reverse/serve.rs
-@@ -223,6 +223,6 @@ where
+@@ -269,7 +269,7 @@ where
                      // (podssh T-712): the watch starts again at that pace.
                      let pace = super::liveness::pace(hello.extra.get(super::liveness::MEMBER));
                      if let Some(every) = pace {
--                        liveness.set(session.watch_liveness(every, settings.pings_allowed));
+-                        liveness.set(answers.lost(&session, every, settings.pings_allowed));
 +                        let _ = every;
                      }
                      handler.liveness(pace);
+                     // A role that registers tokens of one leg (podssh T-615): the

@@ -388,6 +388,7 @@ failed and each required row passed, else 1.
 | `wrong token refused` | ssh, iroh | a token with a MAC of zeros gets `403` or `401` |
 | `wrong scope refused` | ssh, iroh | the token of a host of the other relay is refused |
 | `token opens a session` | ssh, iroh | the token of host A on host B, for each pair of one relay: `426` before the upgrade, a whole session with `--target`, an iroh login |
+| `node token renews a pair` | ssh | a new pair: its node token renews it, its connect token gets `403`; the run stops the pair (optional: a relay with no pairs, or with no renewal, is not seen) |
 | `DERP exchange` | ts | two new keys log in and a link carries bytes (`pod-derp`) |
 | `iroh exchange` | iroh | two endpoints exchange a datagram (iroh-relay's client) |
 | `STUN` | ts | a Binding success with a mapped address (a Worker: not seen) |
@@ -449,9 +450,15 @@ object.
   `relay_serve_lost.rs`, `relay_serve_spares.rs`): `pod-relay`'s own node
   and operator, and raw sockets, against the reverse road
   (`tests/reverse_harness/`): two sessions whole, the bound of 1 MiB of a
-  slow operator, the renewal, a planned stop's `1012`, a node's `close`
+  slow operator, the renewal by each token and by the node itself, a
+  planned stop's `1012`, a node's `close`
   that comes back to it, the byte cap in the node's line, a session of
   80 MiB at a road with no cap, the halt, a node whose TCP reset, the spares.
+* `tests/ssh_reverse_replace.rs`: `?replace=1`: the older node hears `1001
+  node replaced` and its operators `1011 node disconnected`; the `409` with
+  its age and the `429` of a second replacement within 5 s; a stream of the
+  layer that goes on whole when its node takes the place of its own dead
+  socket; two nodes that both may replace, for a minute of a paused clock.
 * `tests/ssh_keys.rs` (podssh's
   `a_key_past_its_share_hears_its_own_words_and_each_other_key_still_pairs`
   of `relay_serve_reverse.rs`): a road that mints for the keys of a list:

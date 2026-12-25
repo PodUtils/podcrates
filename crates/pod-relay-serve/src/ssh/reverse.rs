@@ -1,9 +1,10 @@
 //! The reverse road of the ssh contract (T-036, phase 4): `POST /v1/pair`,
 //! the node's socket at `/v1/node/<name>`, the operator's at
-//! `/v1/connect/<name>`, `GET /v1/status/<name>` and `POST /v1/stop/<name>`,
-//! as the contract gives them, so that a node and its operators of
-//! `pod-relay` work against this daemon with no other relay. Beyond the
-//! contract, as podssh's relay role:
+//! `/v1/connect/<name>`, `GET /v1/status/<name>`, `POST /v1/stop/<name>` and
+//! `POST /v1/renew/<name>` with the node token or the stop token, as the
+//! contract gives them, so that a node and its operators of `pod-relay` work
+//! against this daemon with no other relay. Beyond the contract, as podssh's
+//! relay role:
 //!
 //! * a bound of 1 MiB for a slow receiver ([`outbox`]);
 //! * a frame in flight for a session just closed is dropped, not the node's
@@ -12,8 +13,7 @@
 //!   for it, with no socket joining meanwhile ([`link::Pairs::restart`]);
 //! * a node's socket that answers nothing is let go in 30 to 40 s
 //!   ([`lost`]);
-//! * `POST /v1/renew/<name>` with the stop token renews a pair for 72 h;
-//!   `POST /v1/pair?once=1` makes a pair whose connect token takes one
+//! * `POST /v1/pair?once=1` makes a pair whose connect token takes one
 //!   upgrade alone;
 //! * a node registers tokens of one leg on its socket, and rotates its stop
 //!   token with `POST /v1/rotate/<name>`;
@@ -128,7 +128,9 @@ pub async fn request<S>(
     };
     let now = now_ms();
     let token = token_of(head.header(TOKEN_HEADER), &head.target);
-    let found = check_node_name(name).ok().and_then(|()| ssh.pairs.find(name, role, token.as_deref(), now));
+    let find = |role| check_node_name(name).ok().and_then(|()| ssh.pairs.find(name, role, token.as_deref(), now));
+    // A node renews its own pair; the connect token renews none.
+    let found = find(role).or_else(|| if kind == "renew" { find(Role::Node) } else { None });
     // A token of one leg that the pair's node registered, or that a member of
     // its net drew, for the upgrade of an operator alone.
     let (found, leg) = match (found, kind) {
@@ -277,10 +279,11 @@ where
     answer(stream, json_answer(&body)).await;
 }
 
-/// `POST /v1/renew/<name>`, whose stop token was checked: the pair ends 72 h
-/// from now, never earlier than it did, with its three tokens, so that each
-/// operator's file keeps working; `{"expires": ...}`. A pair that ended
-/// meanwhile gets the `403` of each failed authentication.
+/// `POST /v1/renew/<name>`, whose token of the node or of the stop was
+/// checked: the pair ends 72 h from now, never earlier than it did, with its
+/// three tokens, so that each operator's file keeps working; `{"name": ...,
+/// "expires": ...}`. A pair that ended meanwhile gets the `403` of each failed
+/// authentication. No socket hears of it.
 async fn renew<S>(stream: &mut S, name: &str, ssh: &Ssh, of: &Of)
 where
     S: AsyncRead + AsyncWrite + Unpin,
@@ -288,7 +291,7 @@ where
     match ssh.pairs.renew(name, now_ms()) {
         Ok(Some(expires)) => {
             ssh.event_of(of, "reverse renew");
-            answer(stream, json_answer(&json!({ "expires": expires }))).await
+            answer(stream, json_answer(&json!({ "name": name, "expires": expires }))).await
         }
         Ok(None) => answer(stream, refusal(403, "reverse: forbidden", &[])).await,
         Err(why) => answer(stream, refusal(503, &format!("/v1/renew: {why}"), &[])).await,

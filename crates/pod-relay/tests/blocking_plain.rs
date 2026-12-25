@@ -317,7 +317,9 @@ fn conflict_after_a_loss_connects_again_and_serves() {
         stand_in.refuse(409, "reverse: a node is connected under this name");
         stand_in.refuse(409, "reverse: a node is connected under this name");
         let (head, mut peer) = stand_in.accept();
-        assert!(head.starts_with(&format!("GET /v1/node/{NAME} HTTP/1.1\r\n")), "{head}");
+        // The older socket was this node's own: it asks for its replacement,
+        // which this relay does not know.
+        assert!(head.starts_with(&format!("GET /v1/node/{NAME}?replace=1 HTTP/1.1\r\n")), "{head}");
         peer.text(&open(ID2));
         assert_eq!(peer.next_text(), ready(ID2));
         peer.send(frame::OPCODE_BINARY, &data(ID2, b"again"));

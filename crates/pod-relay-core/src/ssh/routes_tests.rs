@@ -91,6 +91,15 @@ fn the_roads_that_an_owner_turns_on_answer_only_when_on() {
     assert!(!serves("/", ALL) && !serves("/derp", Served::default()));
 }
 
+/// Each path of the reverse road that the contract gives has a route.
+#[test]
+fn the_reverse_paths_of_the_contract_are_served() {
+    use crate::contract::ssh::path::{NODE, OPERATOR, PAIR, RENEW, STATUS, STOP};
+    for template in [NODE, OPERATOR, PAIR, RENEW, STATUS, STOP] {
+        assert!(reverse_serves(&template.replace("{name}", "p-1")), "{template}");
+    }
+}
+
 /// Each prefix of the reverse road, and the paths of each other road.
 #[test]
 fn each_road_knows_its_paths() {

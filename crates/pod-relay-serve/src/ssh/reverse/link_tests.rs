@@ -26,6 +26,25 @@ fn one_operator_with_four_frames() -> (Pairs, RelaySession<DuplexStream>) {
     (pairs, RelaySession::new(theirs, Vec::new(), None, Duration::from_secs(10)))
 }
 
+/// The name goes to a newer socket that asks for it, once in
+/// [`REPLACE_EVERY`]; a refusal changes nothing, and a free name counts as no
+/// replacement.
+#[tokio::test(start_paused = true)]
+async fn a_name_takes_one_replacement_in_its_time() {
+    let mut link = Link::default();
+    assert!(matches!(link.claim(1, true), Claim::Taken), "a free name");
+    assert!(matches!(link.claim(2, false), Claim::Held(_)) && link.holds(1));
+    assert!(matches!(link.claim(3, true), Claim::Replaced(None, sessions) if sessions.is_empty()));
+    assert!(matches!(link.claim(4, true), Claim::TooSoon(wait) if wait == REPLACE_EVERY) && link.holds(3));
+    tokio::time::advance(REPLACE_EVERY - Duration::from_millis(1)).await;
+    assert!(matches!(link.claim(5, true), Claim::TooSoon(_)) && link.holds(3));
+    // The node went: the name is free at once.
+    link.node = None;
+    assert!(matches!(link.claim(6, true), Claim::Taken));
+    tokio::time::advance(Duration::from_millis(1)).await;
+    assert!(matches!(link.claim(7, true), Claim::Replaced(..)) && link.holds(7));
+}
+
 /// The first byte of each binary frame that `client` reads, then its Close.
 async fn frames_then_close(client: &RelaySession<DuplexStream>) -> (Vec<u8>, (Option<u16>, String)) {
     let mut firsts = Vec::new();

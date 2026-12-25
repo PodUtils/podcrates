@@ -138,6 +138,7 @@ fn addresses(out: &mut String, site: &Site<'_>, live: &Live<'_>) {
         row(out, "Reverse operator (WebSocket)", &format!("wss://{h}/v1/connect/<name>"));
         row(out, "Reverse status", &format!("https://{h}/v1/status/<name>"));
         row(out, "Stop a node", &format!("`POST https://{h}/v1/stop/<name>`"));
+        row(out, "Renew a pair", &format!("`POST https://{h}/v1/renew/<name>`"));
         row(out, "Make a pair", &format!("`POST https://{h}{}`", path::PAIR));
     }
     out.push('\n');
@@ -169,6 +170,23 @@ fn reverse_road(out: &mut String, h: &str) {
          keeps `node_token` and gives `connect_token` to its operator on a channel that it trusts.\n",
         path::PAIR,
         text::hours(reverse::PAIR_LIFE_MS)
+    );
+    let _ = writeln!(
+        out,
+        "`POST /v1/renew/<name>` with the node token or the stop token renews a pair. The answer is\n\
+         `{{name, expires}}`: the pair ends {} from then, never earlier than before, and keeps its three\n\
+         tokens. The connect token gets `403`. A pair that ended gets `403` too: make a new one.\n\n\
+         One node socket holds a name. A second one gets `409`, with the age of the first one in seconds\n\
+         in `{}`. With `/v1/node/<name>?{}`, the relay closes the older socket\n\
+         `{} {}` and takes the new one at once; the operators of the older node get `1011 node\n\
+         disconnected`. A second replacement of a name in {} s gets `429` with `Retry-After`. A node asks\n\
+         for a replacement only when the older socket was its own.\n",
+        text::hours(reverse::PAIR_LIFE_MS),
+        reverse::NODE_AGE_HEADER,
+        reverse::REPLACE,
+        reverse::REPLACED.code,
+        reverse::REPLACED.reason,
+        reverse::REPLACE_EVERY_MS / 1000,
     );
     let _ = writeln!(
         out,

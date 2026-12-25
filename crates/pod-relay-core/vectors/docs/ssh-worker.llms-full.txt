@@ -20,6 +20,7 @@ This host: the Cloudflare deployment of the relay, the fallback route.
 | Reverse operator (WebSocket) | wss://tcp.ssh.relay.ajam.dev/v1/connect/<name> |
 | Reverse status | https://tcp.ssh.relay.ajam.dev/v1/status/<name> |
 | Stop a node | `POST https://tcp.ssh.relay.ajam.dev/v1/stop/<name>` |
+| Renew a pair | `POST https://tcp.ssh.relay.ajam.dev/v1/renew/<name>` |
 | Make a pair | `POST https://tcp.ssh.relay.ajam.dev/v1/pair` |
 
 ## Forward transport (generic TCP)
@@ -53,6 +54,16 @@ the raw-byte session of an operator. `GET /v1/status/<name>` gives the presence,
 An agent makes a pair with `POST https://tcp.ssh.relay.ajam.dev/v1/pair` and an empty body. The answer is
 `{name, node_token, connect_token, stop_token, expires}`; a pair lives 72 h at most. The agent
 keeps `node_token` and gives `connect_token` to its operator on a channel that it trusts.
+
+`POST /v1/renew/<name>` with the node token or the stop token renews a pair. The answer is
+`{name, expires}`: the pair ends 72 h from then, never earlier than before, and keeps its three
+tokens. The connect token gets `403`. A pair that ended gets `403` too: make a new one.
+
+One node socket holds a name. A second one gets `409`, with the age of the first one in seconds
+in `X-Relay-Node-Age`. With `/v1/node/<name>?replace=1`, the relay closes the older socket
+`1001 node replaced` and takes the new one at once; the operators of the older node get `1011 node
+disconnected`. A second replacement of a name in 5 s gets `429` with `Retry-After`. A node asks
+for a replacement only when the older socket was its own.
 
 The node gets the JSON control messages `hello`, `open {id}` and `close {id}`. It answers
 `ready {id}` or `reject {id,reason}` in 15 s. Each binary frame of a node starts with the 32
@@ -163,6 +174,7 @@ receive stalled`. After the Close of a client, the relay reads the target until 
 | 1000 | node-supplied | operator |
 | 1011 | node-supplied | operator |
 | 1000 | session ended | either |
+| 1001 | node replaced | node |
 
 A node `close` arrives as `1000` and a node `reject` as `1011`, each with the reason of the node,
 cut to 100 characters and 123 UTF-8 bytes.

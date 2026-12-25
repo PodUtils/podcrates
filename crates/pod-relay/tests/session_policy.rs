@@ -10,7 +10,7 @@ fn close(code: u16, reason: &str) -> RelayClose {
 }
 
 /// Resume after a lost socket, a node that went away or was slow, and the
-/// relay's own limits; stop on both `1001` rows and on each fault of
+/// relay's own limits; stop on a stopped and an expired pair and on each fault of
 /// podssh's own bytes.
 const EXPECTED: &[(u16, &str, bool)] = &[
     (1001, "operator stopped reverse relay", false),
@@ -38,6 +38,7 @@ const EXPECTED: &[(u16, &str, bool)] = &[
     (1000, "node-supplied", true),
     (1011, "node-supplied", true),
     (1000, "session ended", true),
+    (1001, "node replaced", true),
 ];
 
 #[test]

@@ -25,6 +25,8 @@ pub mod legs;
 pub use crate::liveness;
 pub mod local;
 pub mod node;
+mod node_words;
+mod older;
 pub mod operator;
 mod route;
 pub mod routes;
@@ -37,6 +39,7 @@ pub mod state;
 pub mod tcp;
 pub mod udp;
 pub mod unix_target;
+mod watch;
 pub mod wire;
 
 pub use closes::RelayClose;

@@ -43,7 +43,7 @@ resumable layer of `pod-session` runs on both.
 | --- | --- | --- | --- | --- |
 | Any count of bytes, at a relay with no cap | goes on | goes on | goes on, with no move for bytes when the client knows that there is no cap | goes on, the same |
 | The byte cap, at a relay that has one | the stream ends: `1009 session byte cap` | the stream ends: `1009 session byte cap` | goes on: the client moves the session to a new link before the cap | goes on, the same |
-| 12 h | the stream ends: `1001 session time cap` | no cap of a session's age; the pair ends 72 h after it was made: `1001 pair expired` | goes on: the client moves the session before the cap | goes on, until the pair ends. Renew the pair |
+| 12 h | the stream ends: `1001 session time cap` | no cap of a session's age; the pair ends 72 h after it was made or renewed: `1001 pair expired` | goes on: the client moves the session before the cap | goes on, until the pair ends. A node of `pod-relay` renews its pair |
 | The relay dies | the stream ends | the stream ends | the stream ends: the relay held the connection to the target | goes on over another relay where the node has a pair (section 4); with one relay, the client tries it again for 600 s while it does not answer |
 | The relay restarts by plan | the stream ends: `1012 relay restarting` | the stream ends: `1012 relay restarting` | the stream ends | goes on over another relay where the node has a pair. `podrelay` keeps the pairs in memory, so a restart ends them: with one relay, it answers HTTP `403` for the old pair, and the stream ends at once |
 
@@ -79,11 +79,21 @@ and its contract says that production leaves it off.
 ### One pair, and its node
 
 A pair is one name and three tokens at one relay. One node socket holds a
-name: a second one gets HTTP `409`.
+name: a second one gets HTTP `409`, with the age of the first one in seconds
+in `X-Relay-Node-Age`. A node whose link was lost asks for the place of its
+own older socket with `/v1/node/NAME?replace=1`: the older socket gets
+`1001 node replaced`, the operators get `1011 node disconnected`, and a
+stream of the layer goes on. A node that was replaced does not ask.
+
+A renewal, `POST /v1/renew/NAME` with the node token or the stop token, moves
+the end of the pair to 72 h from then. The three tokens stay, and no socket
+hears of it. A node of `pod-relay` does this by itself at half of the life of
+the pair (`Settings::renew`). A pair that ended cannot be renewed.
 
 | Id | Limit | Value | At the limit | What to do |
 | --- | --- | --- | --- | --- |
 | `pair-life` | life of a pair | 72 h | `1001 pair expired`, then HTTP `403`, exit code 77 | renew it with `POST /v1/renew/NAME` before its end, where the relay offers it; else make a new pair |
+| `node-replace` | time between two replacements of the node of one name | 5 s | HTTP `429` with `Retry-After`, exit code 75; the node that is there stays | wait for the time of `Retry-After`; `pod-relay` does this |
 | `token-life` | life of a forward token | 72 h | HTTP `403`, exit code 77 | mint again; `pod-relay` does this |
 | `node-sessions` | sessions of one node at once | 64 | `1011 node unavailable` | wait, or use fewer streams |
 | `node-streams` | sessions of the layer that one node keeps, with a link or waiting for one | 16 | the layer ends the new session: `this node keeps 16 resumable sessions` and what holds them | raise the budget of `Layered` (4 MiB for each session) |

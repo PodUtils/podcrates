@@ -104,5 +104,12 @@ where
         .map(|r| r.body_text(200))
         .filter(|b| !b.is_empty())
         .unwrap_or(reason);
+    // The wait that a relay's brake asks for ([`ConnectError::retry_after`]).
+    let wait = headers.iter().find(|(name, _)| name == "retry-after");
+    let wait = wait.and_then(|(_, wait)| pod_core::clock::retry_after(wait, std::time::SystemTime::now()));
+    let body = match wait {
+        Some(wait) if status == 429 => super::refusal::with_wait(body, wait.as_secs()),
+        _ => body,
+    };
     Err(ConnectError::Refused { status, body, relay })
 }

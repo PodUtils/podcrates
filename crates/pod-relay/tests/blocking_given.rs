@@ -13,7 +13,7 @@ use std::sync::{Arc, mpsc};
 
 use pod_relay::blocking::{Client, Config, Local, NodeChannel, NodeOptions, Stopper};
 use pod_relay::pair::Pair;
-use pod_relay::reverse::{Exit, Wire};
+use pod_relay::reverse::{Exit, Settings, Wire};
 use pod_ws::frame;
 use stand_in::{ID1, LIMIT, NAME, NODE, StandIn, data, open, pipe, ready};
 
@@ -32,6 +32,9 @@ fn a_node_of_given_parts_serves_and_says_each_socket() {
     let said = std::sync::Mutex::new(said);
     let options = NodeOptions {
         channel: NodeChannel::Off,
+        // The stand-in takes a node's sockets alone: a renewal would take the
+        // place of one.
+        settings: Settings { renew: false, ..Settings::default() },
         say: Some(Arc::new(move |line: String| {
             let _ = said.lock().unwrap().send(line);
         })),
