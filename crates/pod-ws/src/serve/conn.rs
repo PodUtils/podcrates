@@ -196,7 +196,8 @@ async fn shake(
 /// The head of the request: at most `bytes` bytes and `lines` lines. It
 /// gives the request and the bytes after its head.
 async fn read_head(tls: &mut ServedStream, bytes: usize, lines: usize) -> Result<(Request, Vec<u8>), RequestError> {
-    request::read_request_within(tls, Vec::with_capacity(CHUNK.min(bytes)), request::Bounds { bytes, lines }).await
+    let bounds = request::Bounds { bytes, lines, ..request::Bounds::DEFAULT };
+    request::read_request_within(tls, Vec::with_capacity(CHUNK.min(bytes)), bounds).await
 }
 
 /// Read until one whole frame of the client is in `buf`, which keeps it

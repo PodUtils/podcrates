@@ -110,6 +110,26 @@ async fn each_refusal_has_its_status_and_its_code() {
     assert!(!log.contains(TOKEN), "{log}");
 }
 
+/// A line that ends with a bare LF is refused with 400, at the first line, in
+/// the fields and at the end of the head.
+#[tokio::test]
+async fn a_bare_lf_in_the_head_is_refused() {
+    pod_testkit::need_loopback!();
+    let served = Served::new(settings(&[format!("vm={}", echo("").await)])).await;
+    let head = format!("GET /ws HTTP/1.1\r\nHost: portal.test\r\n{}\r\n", good());
+    let ends = head.matches("\r\n").count();
+    for at in [0, 1, ends - 1] {
+        let (cut, _) = head.match_indices("\r\n").nth(at).unwrap();
+        let mut tcp = TcpStream::connect(served.at).await.unwrap();
+        tcp.write_all(format!("{}{}", &head[..cut], &head[cut + 1..]).as_bytes()).await.unwrap();
+        let mut got = String::new();
+        soon("the refusal", tcp.read_to_string(&mut got)).await.unwrap();
+        assert!(got.starts_with("HTTP/1.1 400 ") && got.contains("\"not_websocket\""), "{at}: {got}");
+    }
+    assert_eq!(served.portal.status().opened_total, 0);
+    assert!(ask(served.at, "/ws", &good()).await.is_ok(), "the head with CRLF opens");
+}
+
 /// The 33rd connection gets 429 with the count and the limit, and takes the
 /// slot that a closed connection gives back.
 #[tokio::test]

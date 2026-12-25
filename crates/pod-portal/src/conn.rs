@@ -17,8 +17,9 @@ use crate::code::{Code, Refusal};
 use crate::note::Note;
 use crate::portal::Portal;
 
-/// The bounds of the head of a request.
-pub(crate) const HEAD: Bounds = Bounds { bytes: 16 * 1024, lines: 100 };
+/// The bounds of the head of a request. A line ends with CRLF alone: a proxy
+/// in front could take a bare LF for a part of a value.
+pub(crate) const HEAD: Bounds = Bounds { bytes: 16 * 1024, lines: 100, crlf: true };
 
 /// The most bytes of one read of a client's socket.
 pub(crate) const READ: usize = 64 * 1024;

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1646 entries: 219 open, 57 partial, 11 blocked, 1359 done.**
+**1647 entries: 219 open, 58 partial, 11 blocked, 1359 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 25 | 0 | 357 | 394 |
+| P1 | 12 | 26 | 0 | 357 | 395 |
 | P2 | 104 | 18 | 7 | 730 | 859 |
 | P3 | 103 | 14 | 4 | 269 | 390 |
-| **All** | 219 | 57 | 11 | 1359 | 1646 |
+| **All** | 219 | 58 | 11 | 1359 | 1647 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1693,3 +1693,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4525](relay.md) | P1 | M | M2 | defect | partial | `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json` |
 | [T-4527](relay.md) | P1 | S | M2 | feature | partial | `pod-relay`: a pair says that its node serves the resumable layer (PodUtils/podnet, item N4) |
 | [T-4528](transport.md) | P2 | M | M1 | defect | open | `pod-ws`: `watch_liveness` counts a client that nobody reads as silent, and the default `bridge` cuts its raw stream at a Close |
+| [T-4534](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client |

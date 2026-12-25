@@ -151,6 +151,7 @@ impl Settings {
             return Err(Code::Forbidden.into());
         }
         let target = self.target_of(head).ok_or(Code::UnknownTarget)?;
+        two_readings(head)?;
         match server::check_upgrade_with(head, &OriginPolicy::Any) {
             Ok(key) => Ok((target, key)),
             Err(refused) => Err(Refusal::saying(Code::NotWebsocket, format!("{}.", refused.why))),
@@ -179,6 +180,21 @@ impl Settings {
         };
         self.targets.iter().position(|target| target.name == name)
     }
+}
+
+/// An upgrade has no body and one key. The bytes after its head are frames
+/// here; a proxy that believes `Content-Length` or `Transfer-Encoding` sees a
+/// body there. The rule is of this server alone: `pod_ws::server` permits
+/// both, as a proxy in front of its other callers can add a length of 0.
+fn two_readings(head: &Request) -> Result<(), Refusal> {
+    let said = if head.has("content-length") || head.has("transfer-encoding") {
+        "An upgrade has no Content-Length and no Transfer-Encoding."
+    } else if head.headers.iter().filter(|(name, _)| name == "sec-websocket-key").count() > 1 {
+        "An upgrade has one Sec-WebSocket-Key."
+    } else {
+        return Ok(());
+    };
+    Err(Refusal::saying(Code::NotWebsocket, said))
 }
 
 /// A server.
