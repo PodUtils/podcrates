@@ -142,6 +142,11 @@ pub enum Got {
     /// For the owner's own key alone: the relay holds no list, and knows the
     /// serial.
     Gone { times: Times, deleted: bool },
+    /// For the owner's own key alone: the relay lost the record, and does not
+    /// know the serial. The owner's next index takes `next`, or one more than
+    /// its own last serial when that is higher: the time in seconds is higher
+    /// than each serial that it signed before now.
+    Unknown { next: u64 },
     /// The relay says that it has no list, to a member: its word alone, which
     /// no signature proves. The caller keeps its own, and can [`put`] it.
     None,
@@ -172,18 +177,27 @@ fn now_s() -> u64 {
 
 #[derive(Deserialize)]
 struct Answer {
+    #[serde(default)]
     serial: u64,
+    #[serde(default)]
     taken: u64,
     now: u64,
     changed: bool,
     held: Option<bool>,
+    #[serde(default)]
+    unknown: bool,
     #[serde(default)]
     deleted: bool,
 }
 
 impl Answer {
     fn read(body: &[u8]) -> Result<Answer, NetError> {
-        serde_json::from_slice(body).map_err(|_| NetError::BadAnswer("not the expected JSON"))
+        let answer: Answer = serde_json::from_slice(body).map_err(|_| NetError::BadAnswer("not the expected JSON"))?;
+        // The first serial is 1: 0 is an answer with none.
+        if answer.serial == 0 && !answer.unknown {
+            return Err(NetError::BadAnswer("an answer with no serial"));
+        }
+        Ok(answer)
     }
 
     fn times(&self) -> Times {
@@ -284,6 +298,9 @@ fn read(body: &[u8], owner: &OwnerId, own: bool, have: u64, now_s: u64) -> Resul
     if answer.held == Some(false) {
         if !own {
             return Ok(Got::None);
+        }
+        if answer.unknown {
+            return Ok(Got::Unknown { next: now_s });
         }
         // No index proves this serial.
         plausible(answer.serial, now_s)?;

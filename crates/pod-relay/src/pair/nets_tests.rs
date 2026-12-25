@@ -70,6 +70,22 @@ fn a_serial_that_no_owner_can_have_signed_is_refused() {
     assert!(matches!(refused(9_007_199_254_740_990), Err(NetError::BadAnswer(_))));
 }
 
+/// The relay lost the record: the owner that lost its files too signs the
+/// time as its serial, which is higher than the one that its members hold.
+#[test]
+fn an_unknown_serial_gives_the_owner_the_time() {
+    let unknown = br#"{"unknown":true,"now":6,"changed":false,"held":false}"#;
+    assert!(matches!(read(unknown, &owner(), true, 0, NOW), Ok(Got::Unknown { next: NOW })));
+    assert!(matches!(read(unknown, &owner(), false, 7, NOW), Ok(Got::None)));
+    let index = Index { owner: [3; 32], serial: NOW, issued: NOW, list: None };
+    assert!(index.check().is_ok(), "the time is a serial that an index may have");
+    for none in
+        [r#"{"now":6,"changed":false,"held":false}"#, r#"{"serial":0,"taken":5,"now":6,"changed":false,"held":false}"#]
+    {
+        assert!(matches!(read(none.as_bytes(), &owner(), true, 0, NOW), Err(NetError::BadAnswer(_))), "{none}");
+    }
+}
+
 /// A host whose clock is slow takes a list that its owner signed, also with a
 /// serial that is the time of its issue: the signature proves the serial.
 #[test]

@@ -233,6 +233,12 @@ impl Record {
         Record { serial, issued, digest, deleted, taken_ms: written_ms, used_ms: written_ms, list: None }
     }
 
+    /// Whether the relay does not know the serial of the owner
+    /// ([`Record::unknown`]): the first serial of an index is 1.
+    pub fn is_unknown(&self) -> bool {
+        self.serial == 0
+    }
+
     /// Whether the owner has a place among the lists at `now_ms`: while the
     /// list is held, and [`UNUSED_MS`] after it went, so that it can come
     /// back to a full relay.

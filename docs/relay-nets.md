@@ -249,7 +249,7 @@ none). The answer when the relay holds a serial that is not N:
 
 When the relay holds serial N, `changed` is `false`, and `index`,
 `signature` and `body` are not there. `serial`, `taken` and `now` are there
-always. `taken` is the time at which the relay took this serial, and `now`
+always, but for a serial that the relay does not know (below). `taken` is the time at which the relay took this serial, and `now`
 is the clock of the relay, both in milliseconds. This answer has less than
 400 bytes. It costs the relay one HMAC, one signature check and one look in
 memory, and no write.
@@ -264,7 +264,16 @@ serial that is newer.
 The owner reads also after a deletion, or after the relay dropped the list:
 `{"serial": 8, "taken": MS, "now": MS, "changed": false, "held": false,
 "deleted": true}`. So an owner that lost its files learns the serial that
-its next index must pass. No signature proves this answer: a client takes it
+its next index must pass.
+
+When the relay does not know the serial (a damaged record, section 4), the
+answer to the owner is `{"unknown": true, "now": MS, "changed": false, "held":
+false}`, with no `serial`. The owner then takes the time in seconds as the
+serial of its next index, or one more than its own last serial when that is
+higher. The time is higher than each serial that it signed before, so its
+members take the new list. With 1 they would keep the one that they hold.
+
+No signature proves these answers: a client takes them
 for the owner's own key alone. To a member, `"held": false` says only that
 the relay has no list, and the member keeps its own.
 

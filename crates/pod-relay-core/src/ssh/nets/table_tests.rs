@@ -343,6 +343,8 @@ fn an_unknown_floor_takes_no_index_from_before() {
     lock(&relay.files).insert(id(OWNER), floor.to_file(&id(OWNER)));
     let nets = relay.start(Limits::default());
     let later = NOW + 2 * AHEAD_S * 1000;
+    let told = nets.read(&id(OWNER), &key(OWNER), 0, later).unwrap();
+    assert_eq!(told, json!({ "unknown": true, "now": later, "changed": false, "held": false }), "and no serial");
     // The most that a list can have been ahead when the file was written.
     for issued in [NOW_S - DAY, NOW_S, NOW_S + AHEAD_S] {
         assert_eq!(code(nets.put(&id(OWNER), list(OWNER, 900, issued, &[LAPTOP]), from(1), later)), Code::Clock);

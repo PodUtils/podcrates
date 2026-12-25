@@ -287,6 +287,11 @@ impl Nets {
             return Err(not_listed());
         }
         entry.touch(now_ms);
+        if record.is_unknown() {
+            // No number: the owner would sign the next one, and its members,
+            // which hold a higher one, would not take it.
+            return Ok(json!({ "unknown": true, "now": now_ms, "changed": false, "held": false }));
+        }
         let mut out = json!({ "serial": record.serial, "taken": record.taken_ms, "now": now_ms, "changed": false });
         match &record.list {
             None => {

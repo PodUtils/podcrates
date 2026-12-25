@@ -148,6 +148,8 @@ async fn a_bad_file_of_one_net_stops_no_other_and_brings_no_old_list_back() {
         let member = ask(&run.role, OWNER, Ask::Get, LAPTOP, json!({})).await;
         assert_eq!(code(&member), (403, "not_listed"), "{start}");
         assert_eq!(code(&put(&run.role, OWNER, &old).await), (422, "clock"), "{start}");
+        let (status, owner) = ask(&run.role, OWNER, Ask::Get, OWNER, json!({})).await;
+        assert_eq!((status, &owner["unknown"], &owner["serial"]), (200, &json!(true), &json!(null)), "{start}");
         assert!(file(&dir, OWNER, ".json.bad").exists() && !record.exists(), "{start}: the file is set aside");
         assert!(file(&dir, OWNER, ".pairs.json.bad").exists(), "{start}");
         run.kill();
