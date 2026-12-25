@@ -27,7 +27,8 @@ async fn an_owner_and_two_machines_meet_through_the_daemon() {
     let running =
         daemon_shaped(Admission::Open, 64, Mint::Anyone, |ssh| keep_in(ssh, &dir.0).expect("the state")).await;
     let relay = Relay { host: "127.0.0.1".into(), port: running.at.port() };
-    let (ctx, trust) = (context(), pod_tls::Trust::caller(running.client_config()).expect("no ALPN"));
+    let config = std::sync::Arc::new(running.client_config());
+    let (ctx, trust) = (context(), pod_tls::Trust::caller(config).expect("no ALPN"));
     let ctx = PairContext { ctx: &ctx, relay: &relay, trust: &trust, timeout: LIMIT };
     let document = running.get(common::NAMES[0], "/relays.json").await;
     assert!(offered(&serde_json::from_str(document.split_once("\r\n\r\n").unwrap().1).unwrap()), "{document}");

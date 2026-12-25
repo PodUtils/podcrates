@@ -168,8 +168,8 @@ async fn a_removed_node_loses_its_pair() {
     taken(&role, OWNER, &list(OWNER, 2, &[LAPTOP])).await;
     let (code_of, why) = closed(&lab).await;
     assert_eq!((code_of, why.as_str()), GONE);
-    let again =
-        role.socket(&format!("/v1/node/{}", pair["name"].as_str().unwrap()), pair["node_token"].as_str().unwrap());
+    let road = format!("/v1/node/{}", pair["name"].as_str().unwrap());
+    let again = role.socket(&road, pair["node_token"].as_str().unwrap());
     assert_eq!(ssh_harness::refusal(again.await).0, 403, "its token is refused");
     taken(&role, OWNER, &deletion(OWNER, 3)).await;
     let (code_of, why) = closed(&laptop).await;
