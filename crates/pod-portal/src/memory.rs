@@ -14,6 +14,9 @@ const PROGRAM: u64 = 8 * KIB * KIB;
 /// times the message, the message, and the fragments before it.
 const COPIES: u64 = 4;
 
+/// One connection that waits ahead: its session, its task and its first bytes.
+const WAITS: u64 = 20 * KIB;
+
 /// The settings that keep a server under a limit: each one alone, with the
 /// other one as it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,10 +32,13 @@ pub struct Fits {
 
 impl Settings {
     /// The parts that no setting of [`Fits`] changes: the program, the
-    /// clients that are read while their target takes no bytes, and the
+    /// connections that wait ahead, the clients that are read while their target takes no bytes, and the
     /// connections with no token.
     fn memory_fixed(&self) -> u64 {
-        PROGRAM + quiet::MOST as u64 + self.bounds.waiting as u64 * (conn::HEAD.bytes as u64 + 4 * KIB)
+        PROGRAM
+            + quiet::MOST as u64
+            + self.max_ahead as u64 * WAITS
+            + self.bounds.waiting as u64 * (conn::HEAD.bytes as u64 + 4 * KIB)
     }
 
     /// The most memory that the server can hold, in bytes, when each client
@@ -76,7 +82,7 @@ mod tests {
     #[test]
     fn the_defaults_hold_160_mib_at_most() {
         let settings = settings();
-        assert_eq!(settings.memory_most(), 138 * MIB + 8 * MIB + 12 * MIB + 64 * 20 * KIB);
+        assert_eq!(settings.memory_most(), 138 * MIB + 8 * MIB + 12 * MIB + (64 + 32) * 20 * KIB);
         assert_eq!(settings.memory_over(settings.memory_most()), None);
         let small = Settings { max_message: 256 << 10, ..settings };
         assert_eq!(small.memory_over(64 * MIB), None);
@@ -88,12 +94,12 @@ mod tests {
     fn the_values_that_fit_keep_under_the_limit() {
         let settings = settings();
         let fits = settings.memory_over(64 * MIB).expect("the defaults are over 64 MiB");
-        assert_eq!((fits.max_connections, fits.max_message), (Some(9), Some(262 << 10)));
+        assert_eq!((fits.max_connections, fits.max_message), (Some(9), Some(257 << 10)));
         let most = |max_connections: usize, max_message: usize| {
             Settings { max_connections, max_message, ..settings.clone() }.memory_most()
         };
         assert!(most(9, 1 << 20) <= 64 * MIB && most(10, 1 << 20) > 64 * MIB);
-        assert!(most(32, 262 << 10) <= 64 * MIB && most(32, 263 << 10) > 64 * MIB);
+        assert!(most(32, 257 << 10) <= 64 * MIB && most(32, 258 << 10) > 64 * MIB);
         let tight = settings.memory_over(8 * MIB).unwrap();
         assert_eq!((tight.max_connections, tight.max_message), (None, None));
     }

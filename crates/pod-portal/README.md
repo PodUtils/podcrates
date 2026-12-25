@@ -52,6 +52,34 @@ podportal check-owner /run/portal/vm.json
    for `--drain` (7 days at most) and then gets the Close 1001. The process
    ends at most 3 s after the drain, and at once at a second signal.
 
+## A connection ahead of a login
+
+A login over a long line waits for TCP, TLS and the upgrade first. A client can
+do them ahead and keep the connection for its next login.
+
+1. The client asks with `?dial=lazy` in the query: `/ws/vm?dial=lazy`. The token,
+   the `Origin` and the target name are checked as for each upgrade.
+2. The `101` has the header `X-Podportal-Dial: lazy`. A server without the header
+   (an older one, or one with `--max-ahead 0`) dialed the target already.
+3. The connection waits in one of the places of `--max-ahead` (32). It holds no
+   slot of `--max-connections` and nothing of the target. The server pings it, and
+   a client that does not answer for `--dead-after` is dead.
+4. The first byte of a message takes a slot, checks the owner and dials the
+   target, within the 5 s of each dial. The message goes to the target whole. A
+   target that speaks first is silent until then: the client must send first, as
+   an SSH client can.
+
+| Close | Reason | When |
+| --- | --- | --- |
+| 1001 | `ahead_over` | it waited for `--ahead-life` (30 minutes; 1 day at most) |
+| 1001 | `the server stops` | a stop or a hand-over, at once: `--drain` is for sessions |
+| 1013 | `busy`, `owner_changed` | at the first byte: a second try can work |
+| 1011 | the code of another refusal | at the first byte |
+
+After each of them the target has no byte of the client, so the client can send
+the same bytes again on a new connection. One connection that waits costs 12 KiB
+of memory, measured with 1000 of them; the buffers of the kernel come on top.
+
 ## A target that stands still
 
 * The buffers of the sockets take some MB first. The server reads the client
@@ -129,6 +157,7 @@ secret, an address or a path of the host.
 | `not_websocket` | 400 | the request is not an upgrade of version 13, it has a body or two keys, or its head is too large or malformed |
 | `unknown_target` | 404 | no target has the path or the name |
 | `busy` | 429 | each slot is taken; the body has `open` and `limit`, and a header `Retry-After` |
+| `ahead_full` | 429 | each place of `--max-ahead` is taken; the body and the header as for `busy` |
 | `no_listener` | 502 | nothing listens on the port of the owner file |
 | `foreign_listener` | 502 | another process holds a socket that listens on the port |
 | `beyond_loopback` | 502 | a socket of the process listens on an address that is not the loopback |
@@ -153,11 +182,16 @@ port. The target must thus keep its listener after it accepted a connection.
 
 The check reads the sockets that listen from `/proc/net/tcp` and
 `/proc/net/tcp6`, one line at a time. Linux lists them before all others, so
-the count of the connections of the host costs nothing. Each process proves
+no line of a connection is read but one. Each process proves
 this order at its first check, with 8 listening sockets and 8 connections of
 its own on the loopback, for the time of one read. On a kernel with another
 order, such as gVisor, each check reads the whole table. A table with a line
 that does not parse is `owner_unreadable`.
+
+The check runs two times for each login, and costs 13 to 19 ms of processor time
+in all on a host with up to 5000 sockets, and 60 ms with 60000. Nearly all of it
+is the end of `/proc/net/tcp6`: with few IPv6 connections, the kernel looks
+through its whole table of connections for the next line.
 
 The check is a second line of defence: a program of the same user can still
 write the file. A target with a fixed address has no check.
@@ -174,6 +208,7 @@ Computed from the sizes of the buffers, not measured:
 
 * The connections with no token: 64 with at most 20 KiB each. The program
   itself counts as 8 MiB, an estimate.
+* The connections that wait ahead: 32 with at most 20 KiB each.
 * The clients that the server reads while their targets stand still: 12 MiB for
   all of them together.
 * 32 connections with the default `--max-message` of 1 MiB: 138 MiB, and
@@ -188,7 +223,7 @@ At the start, the server compares its worst case with the memory limit of its
 cgroup (cgroup2 or cgroup v1). When the limit is smaller, the log has one line
 `portal.memory` with the value of `--max-connections` and the value of
 `--max-message` that fit, each one alone. For a limit of 64 MiB they are 9 and
-262 KiB.
+257 KiB.
 
 **A smaller `--max-message` ends sessions.** A client that sends a larger
 message gets the Close 1009. Lower it only when you know the largest message of
@@ -208,11 +243,12 @@ listener to a new server ("The replacement of a server"). `reload`, `drain` and
 `stop` answer `unknown-method`: a signal stops the server.
 
 The result of `status` is `Status`: `version`, `pid`, `since`, `listen`,
-`limit`, `open`, `opened_total`,
+`limit`, `open`, `opened_total`, `ahead`, `ahead_limit`, `ahead_total`,
 `refused` (each code with its count), `accepts_failed` (the accepts that
 failed, as with no descriptor left), `draining`, `targets` (`name`,
 `kind`, `open`, `last_error`, `last_error_at`) and `connections` (`id`,
-`target`, `since`, `bytes_in`, `bytes_out`, `last_heard`). `open` counts the
+`target`, `since`, `bytes_in`, `bytes_out`, `last_heard`). `ahead` counts the
+connections that wait ahead, which are not in `connections`. `open` counts the
 slots in use, with the connections that dial now. `bytes_in` goes from the
 client to the target. `last_error` is the code of the last connection that the
 target did not take, or `target_stalled`.
@@ -226,7 +262,8 @@ goes on: the port alone decides whether it starts.
 
 Each line is one JSON object of `schemas/log.v1.schema.json`, on the error
 output or in `--log-file`. The events: `portal.up`, `portal.refused`,
-`portal.open`, `portal.close` (with `why`), `portal.accept_failed`,
+`portal.ahead`, `portal.ahead_close` (with `why`), `portal.open` (with `ahead`,
+the `id` of its `portal.ahead`, where it waited), `portal.close` (with `why`), `portal.accept_failed`,
 `portal.memory`, `portal.no_status`, `portal.not_replaced`, `portal.waits`,
 `portal.stopping` (with `replaced`), `portal.drains`, `portal.down` and `portal.failed`. No line
 has a token or a header. The refusals of one code give at most one line in 10 s, with their count, and so do the failed accepts. A
@@ -241,6 +278,7 @@ thread of its own writes the lines, and drops lines when 1024 wait.
 | `client_broke_the_protocol` | a frame that RFC 6455 forbids |
 | `message_too_large` | a message over `--max-message` |
 | `stopped` | the server stopped |
+| `ahead_over` | it waited ahead for `--ahead-life` |
 
 ## API
 
@@ -277,3 +315,7 @@ own. Feature `cli`: the binary, with clap, `pod-manual`,
 measures both on one Linux host in alternation, in about a minute: the
 latency of a one-byte echo, the throughput each way, the memory and the CPU
 time.
+
+`python3 -I scripts/portal-login.py --podportal EXE` measures a login: the memory
+of 1000 connections that wait ahead, the owner check with many sockets on the
+host, and `ssh HOST true` with an sshd, direct and through the server.
