@@ -22,7 +22,7 @@ pub(super) fn token(ctx: &MintContext<'_>) -> Result<Token, TokenError> {
 /// The upgrade at `config.endpoint` with `token`. A host that is not the
 /// loopback is refused before any connection (`pod_ws::plain::loopback_tcp`),
 /// so a token never leaves this host in clear; no proxy is used.
-pub(super) async fn connect(config: &WsClientConfig, token: &str) -> Result<RelaySession, ConnectError> {
+pub(crate) async fn connect(config: &WsClientConfig, token: &str) -> Result<RelaySession, ConnectError> {
     let at = &config.endpoint;
     // Another host is refused by `loopback_tcp`, with words of its own.
     if pod_proxy::env::is_loopback(&at.host) {

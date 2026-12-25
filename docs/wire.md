@@ -70,6 +70,7 @@ gives the form of the vectors, and section 8 the versions.
 - With no header and no hello as the first frame, it does so for the whole session.
 - While an upload waits, the client reads the socket on into a buffer of 4 MiB, as the counts come behind the target's bytes.
 - When that buffer is full too, the client sends with no window.
+- A blocking caller that writes with no reader has the window by the header alone: with no header, it reads the hello at its first read.
 - The end of the client's side (its Close, or the end frame) waits for no window.
 - A T that falls, that passes what was sent, or that is no whole number is a fault: the client closes `1002`.
 - A client ignores the members and the types of a text that it does not know; a client that did not ask gets no text.

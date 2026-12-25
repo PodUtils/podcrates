@@ -36,6 +36,12 @@ impl std::error::Error for Closed {}
 /// the target's bytes, and a write sends bytes to it. A read and a write may
 /// run on two threads at once, as with a `TcpStream`: `&Forward` reads and
 /// writes too. A read gives `Ok(0)` after a Close `1000`.
+///
+/// A write waits while the window of the relay is full (`pod_ws::taken`), and
+/// needs no reader for it: with nobody in a read, it reads the counts of the
+/// relay itself and keeps the target's bytes, up to
+/// [`pod_ws::taken::READ_AHEAD`], for the next read. Past them it sends with
+/// no window.
 pub struct Forward<'c> {
     client: &'c Client,
     socket: Socket,
