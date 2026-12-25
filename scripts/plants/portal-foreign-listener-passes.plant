@@ -1,0 +1,6 @@
+# The owner check of podportal takes a listener that another process holds:
+# the test of a foreign socket on the port must fail.
+ENTRY=T-4522
+GROUP=relay
+EXPECT='test owner::tests::a_listener_of_another_process_is_foreign \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- owner::tests::a_listener_of_another_process_is_foreign'

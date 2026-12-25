@@ -18044,3 +18044,61 @@ The issue asks for more than T-4513:
 ```sh
 cargo test -p pod-rdcleanpath --all-features
 ```
+
+# T-4522: `pod-portal`: a server of WebSockets that copies each one to a fixed local target, and `podportal`
+
+**Source:** the session of dot-bridge (Azathothas/ToolKit), its answers of 2026-12-25 about `dbrelay ws-serve`.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+`dbrelay ws-serve` serves WebSockets in a container with no root and copies each one to an sshd or to a guest's router on
+the loopback. Its port, process id and start time are fixed at the start, so each restart of the router needs a new
+start of the relay and a new approval of the machine. It takes 4 connections, has no ping of its own, gives one word for
+each fault of a target, and does not say how many connections are open. The consumer asks for:
+
+- two named targets, by path or by header;
+- the owner of a target in a file that each connection reads, a mode with no such check, and its own answer for no
+  listener, a foreign listener, a missing or stale file and a process that is not dumpable;
+- a header of its choice for the token, the SHA-256 of the token in place of the token, a compare in constant time, and
+  the exact `Origin`;
+- the address, the port and the path as settings; a limit with a reason in the 429, and a count that a program can read;
+- a ping of the server that frees the slot of a dead connection, and a stop that frees the port at once.
+
+## Premise
+
+- Read: `wsServe`, `ownsListenerAt` and `bridgeWS` of the relay of ToolKit, and the answers of its session.
+- Measured by the consumer: the entry of its platform passes its own headers and `Origin`, and negotiates no
+  compression. Not measured: whether it passes `Authorization`.
+- Read: `RelaySession::watch_liveness` counts a client as silent while its caller does not read. A target that takes no
+  bytes stops the reads, so the count of the missed answers can end a client that lives.
+- Read: `pod_ws::bridge` ends the raw stream at once after a Close of the far end. A TCP socket that closes with unread
+  bytes is reset, and its peer can lose bytes that it did not read.
+
+## Approach
+
+1. `pod-ws`: `bridge_with` over a session of the caller, with `Copying { chunk, linger }`; `with_read_chunk`; a large
+   frame of a server with no copy of its payload. The present callers of `bridge` keep what they get.
+2. The crate `pod-portal`: the owner check over the socket parser of `pod-hostprobe`, the codes, the token, the
+   targets, the slots, the line of the connections with no token, the copy, the stop.
+3. The server sends its pings with `watch_liveness` and no count of the missed answers. The idle bound of a read finds a
+   dead client; `TCP_USER_TIMEOUT` ends a connection whose bytes nobody acknowledges.
+4. The binary `podportal`. The status socket is a socket of `pod-control` with the tier `read`.
+5. The static job, the release assets, the installer, and `scripts/portal-compare.py` against `dbrelay`.
+
+What is written: each step. What is open: the first build, the files of `crates/pod-portal/man`, the run of the tests
+and of the two plants, the numbers of `scripts/portal-compare.py`, the size of the binary, and the trial of the consumer.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+cargo test -p pod-portal --all-features -- --ignored write_the_generated_files
+cargo test -p pod-portal --all-features
+sh scripts/plant-each.sh portal-foreign-listener-passes portal-any-token-opens
+sh scripts/install/test-podportal.sh --strict
+```
