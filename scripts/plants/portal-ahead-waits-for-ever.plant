@@ -1,0 +1,5 @@
+# A connection that waits ahead has no longest time: its test must fail.
+ENTRY=T-4556
+GROUP=relay
+EXPECT='test ahead::tests::a_connection_ahead_has_a_longest_time \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- ahead::tests::a_connection_ahead_has_a_longest_time'

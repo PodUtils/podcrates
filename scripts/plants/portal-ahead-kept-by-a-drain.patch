@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/ahead.rs b/crates/pod-portal/src/ahead.rs
+index 9cd6d3e8..8f3e48ac 100644
+--- a/crates/pod-portal/src/ahead.rs
++++ b/crates/pod-portal/src/ahead.rs
+@@ -60,7 +60,7 @@ where
+             Err(lost) => Err(failed(lost.into())),
+         },
+         lost = session.watch_liveness(times.ping, u32::MAX) => Err(failed(lost.into())),
+-        () = stopped => {
++        () = async { stopped.await; sleep(times.drain).await } => {
+             leave(session, times.close, code::GOING_AWAY, STOPS).await;
+             Err(Ended { why: "stopped", failure: None })
+         }

@@ -1,0 +1,6 @@
+# A stop keeps a connection that waits ahead for its drain: the test of the
+# stop must fail.
+ENTRY=T-4556
+GROUP=relay
+EXPECT='test ahead::tests::a_stop_ends_a_connection_ahead_at_once \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- ahead::tests::a_stop_ends_a_connection_ahead_at_once'
