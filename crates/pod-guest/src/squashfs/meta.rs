@@ -14,7 +14,10 @@ use crate::Result;
 /// The ceiling of the cache of decoded metadata blocks. The cache empties
 /// when it is full: it is a cache, and a walk of a large image can touch
 /// each block of its tables.
-const CACHE_BYTES: usize = 8 << 20;
+pub(super) const CACHE_BYTES: usize = 8 << 20;
+/// What a cached block costs beside its bytes: its entry in the map and its
+/// allocations. A table of many blocks of one byte thus fills the cache too.
+pub(super) const BLOCK_COST: usize = 128;
 
 /// One decoded metadata block, and the place of the block after it.
 pub(super) struct Block {
@@ -24,8 +27,8 @@ pub(super) struct Block {
 
 #[derive(Default)]
 pub(super) struct Cache {
-    blocks: HashMap<u64, Rc<Block>>,
-    bytes: usize,
+    pub(super) blocks: HashMap<u64, Rc<Block>>,
+    pub(super) bytes: usize,
 }
 
 /// A place in a metadata table: the block at `block` (an offset of the
@@ -55,11 +58,13 @@ impl<R: Read + Seek> Image<R> {
         }
         let raw = self.bytes_at("a metadata block", at + 2, usize::from(size))?;
         let data = if word & 0x8000 != 0 { raw } else { self.decode(at + 2, &raw, METADATA_SIZE)? };
+        // The capacity, not the length: a decoded block keeps its 8 KiB.
+        let cost = data.capacity() + BLOCK_COST;
         let block = Rc::new(Block { data, next: at + 2 + u64::from(size) });
-        if self.meta.bytes + block.data.len() > CACHE_BYTES {
+        if self.meta.bytes + cost > CACHE_BYTES {
             self.meta = Cache::default();
         }
-        self.meta.bytes += block.data.len();
+        self.meta.bytes += cost;
         self.meta.blocks.insert(at, Rc::clone(&block));
         Ok(block)
     }
@@ -94,9 +99,22 @@ impl<R: Read + Seek> Image<R> {
 
     /// `len` bytes of metadata at `place`.
     pub(super) fn meta_vec(&mut self, place: &mut Place, len: usize) -> Result<Vec<u8>> {
-        let mut out = vec![0u8; len];
-        self.read_meta(place, &mut out)?;
+        let mut out = Vec::new();
+        self.meta_fill(place, len, &mut out)?;
         Ok(out)
+    }
+
+    /// Add `len` bytes of metadata at `place` to `out`, which is empty, in
+    /// steps of one block: `out` grows as the blocks read.
+    pub(super) fn meta_fill(&mut self, place: &mut Place, len: usize, out: &mut Vec<u8>) -> Result<()> {
+        while out.len() < len {
+            let start = out.len();
+            let step = (len - start).min(METADATA_SIZE);
+            super::grow(out, step, len);
+            out.resize(start + step, 0);
+            self.read_meta(place, &mut out[start..])?;
+        }
+        Ok(())
     }
 
     /// Entry `index` of a lookup table: the table at `start` holds the

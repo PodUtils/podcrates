@@ -1,0 +1,13 @@
+diff --git a/crates/pod-guest/src/squashfs/meta.rs b/crates/pod-guest/src/squashfs/meta.rs
+index 08673725..f5eab3af 100644
+--- a/crates/pod-guest/src/squashfs/meta.rs
++++ b/crates/pod-guest/src/squashfs/meta.rs
+@@ -59,7 +59,7 @@ impl<R: Read + Seek> Image<R> {
+         let raw = self.bytes_at("a metadata block", at + 2, usize::from(size))?;
+         let data = if word & 0x8000 != 0 { raw } else { self.decode(at + 2, &raw, METADATA_SIZE)? };
+         // The capacity, not the length: a decoded block keeps its 8 KiB.
+-        let cost = data.capacity() + BLOCK_COST;
++        let cost = data.len();
+         let block = Rc::new(Block { data, next: at + 2 + u64::from(size) });
+         if self.meta.bytes + cost > CACHE_BYTES {
+             self.meta = Cache::default();

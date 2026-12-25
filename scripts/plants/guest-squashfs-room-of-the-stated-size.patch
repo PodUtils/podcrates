@@ -1,0 +1,13 @@
+diff --git a/crates/pod-guest/src/squashfs.rs b/crates/pod-guest/src/squashfs.rs
+index eb20ad2f..2add9776 100644
+--- a/crates/pod-guest/src/squashfs.rs
++++ b/crates/pod-guest/src/squashfs.rs
+@@ -345,7 +345,7 @@ impl<R: Read + Seek> Image<R> {
+ fn grow(out: &mut Vec<u8>, more: usize, size: usize) {
+     let need = out.len() + more;
+     if need > out.capacity() {
+-        let room = out.capacity().saturating_mul(2).min(size).max(need);
++        let room = size.max(need);
+         out.reserve_exact(room - out.len());
+     }
+ }
