@@ -139,8 +139,33 @@ pub enum Got {
     /// The relay's serial is lower than the caller's: the relay lost or holds
     /// back a list. The caller keeps its own, and can [`put`] it.
     Older(Times),
-    /// For the owner alone: the relay holds no list, and knows the serial.
+    /// For the owner's own key alone: the relay holds no list, and knows the
+    /// serial.
     Gone { times: Times, deleted: bool },
+    /// The relay says that it has no list, to a member: its word alone, which
+    /// no signature proves. The caller keeps its own, and can [`put`] it.
+    None,
+}
+
+/// How far a serial may be ahead of this host's clock, in seconds: a serial is
+/// never higher than the time of its issue, which may be so far ahead of the
+/// relay's clock.
+const AHEAD_S: u64 = nets::AHEAD_S;
+
+/// Refuse a serial that no owner can have signed yet: an owner that signs the
+/// next one would sign itself out of its own net.
+fn plausible(serial: u64, now_s: u64) -> Result<(), NetError> {
+    let late = serial > now_s.saturating_add(AHEAD_S);
+    if late {
+        Err(NetError::BadAnswer("a serial higher than the time, which no owner can have signed"))
+    } else {
+        Ok(())
+    }
+}
+
+/// This host's clock, in seconds since 1970.
+fn now_s() -> u64 {
+    u64::try_from(super::now_ms() / 1000).unwrap_or(0)
 }
 
 #[derive(Deserialize)]
@@ -178,7 +203,7 @@ pub async fn put(ctx: &PairContext<'_>, list: &Put) -> Result<Taken, NetError> {
     let (host, port) = (&ctx.relay.host, ctx.relay.port);
     let path = nets::path(&owner, &Ask::Put);
     let answer = pod_ws::client::https_post_json(&ctx.ctx.way, host, port, &path, &body, ctx.trust, ctx.timeout).await;
-    let response = accepted(answer.map_err(NetError::Connect)?)?;
+    let response = accepted(answer.map_err(NetError::Connect)?, now_s())?;
     let answer = Answer::read(&response.body)?;
     if answer.serial != index.serial {
         return Err(NetError::BadAnswer("the serial of another list"));
@@ -218,7 +243,7 @@ impl<'a> Member<'a> {
             ctx.trust,
             ctx.timeout,
         );
-        let response = accepted(asked.await.map_err(NetError::Connect)?)?;
+        let response = accepted(asked.await.map_err(NetError::Connect)?, now_s())?;
         self.next = serde_json::from_slice::<Value>(&response.body)
             .ok()
             .and_then(|body| body.pointer("/next/challenge")?.as_str().and_then(keyed::usable));
@@ -229,7 +254,8 @@ impl<'a> Member<'a> {
     /// It costs one small answer when nothing is new.
     pub async fn get(&mut self, have: u64) -> Result<Got, NetError> {
         let response = self.ask(&Ask::Get, &json!({ "have": have })).await?;
-        read(&response.body, &self.owner, have)
+        let own = owner_id(&self.identity.public()) == self.owner;
+        read(&response.body, &self.owner, own, have, now_s())
     }
 
     /// A pair for this member's node, which the other members reach by
@@ -248,12 +274,14 @@ impl<'a> Member<'a> {
     }
 }
 
-/// The answer of a `get`, checked by the owner's key.
-fn read(body: &[u8], owner: &OwnerId, have: u64) -> Result<Got, NetError> {
+/// The answer of a `get` by the owner itself (`own`) or a member, checked by
+/// the owner's key, at `now_s` of this host.
+fn read(body: &[u8], owner: &OwnerId, own: bool, have: u64, now_s: u64) -> Result<Got, NetError> {
     let answer = Answer::read(body)?;
+    plausible(answer.serial, now_s)?;
     let times = answer.times();
     if answer.held == Some(false) {
-        return Ok(Got::Gone { times, deleted: answer.deleted });
+        return Ok(if own { Got::Gone { times, deleted: answer.deleted } } else { Got::None });
     }
     if !answer.changed {
         let same = answer.serial == have;
@@ -301,8 +329,9 @@ fn pair_of(body: &[u8]) -> Result<Pair, NetError> {
     })
 }
 
-/// `response` when it is a `2xx`, else the refusal that it gives.
-fn accepted(response: Response) -> Result<Response, NetError> {
+/// `response` when it is a `2xx`, else the refusal that it gives; `now_s` is
+/// this host's clock.
+fn accepted(response: Response, now_s: u64) -> Result<Response, NetError> {
     let status = response.status;
     if (200..300).contains(&status) {
         return Ok(response);
@@ -317,13 +346,15 @@ fn accepted(response: Response) -> Result<Response, NetError> {
         let words = response.body_text(WORDS_MOST);
         return Err(NetError::Refused(Refused { status, code, retry, retry_after, serial: None, words }));
     };
+    let serial = body["serial"].as_u64();
+    plausible(serial.unwrap_or(0), now_s)?;
     let words = pod_core::text::one_line(body["words"].as_str().unwrap_or_default());
     Err(NetError::Refused(Refused {
         status,
         code: code.chars().filter(|c| c.is_ascii_lowercase() || *c == '_').take(32).collect(),
         retry: body["retry"].as_bool().unwrap_or(false),
         retry_after: seconds(&response),
-        serial: body["serial"].as_u64(),
+        serial,
         words: words.chars().take(WORDS_MOST).collect(),
     }))
 }

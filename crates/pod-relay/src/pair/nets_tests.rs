@@ -6,6 +6,9 @@ use sha2::{Digest, Sha256};
 
 use super::*;
 
+/// This host's clock in the tests, in seconds.
+const NOW: u64 = 1_500;
+
 /// The list of the owner of the seed `seed`, as its owner signs one.
 fn list(seed: u8, serial: u64) -> Put {
     let (owner, body) = (Identity::from_seed(&[seed; 32]), b"the body".to_vec());
@@ -36,14 +39,35 @@ fn answer(serial: u64, list: &Put) -> Vec<u8> {
 fn a_new_list_is_checked_and_an_older_one_is_never_new() {
     let times = Times { serial: 7, taken_ms: 5, now_ms: 6 };
     let body = answer(7, &list(9, 7));
-    assert!(matches!(read(&body, &owner(), 6), Ok(Got::Newer(t, got)) if t == times && got.put() == &list(9, 7)));
-    assert!(matches!(read(&body, &owner(), 8), Ok(Got::Older(t)) if t == times));
-    assert!(matches!(read(&body, &owner(), 7), Ok(Got::Same(_))));
+    assert!(
+        matches!(read(&body, &owner(), false, 6, NOW), Ok(Got::Newer(t, got)) if t == times && got.put() == &list(9, 7))
+    );
+    assert!(matches!(read(&body, &owner(), false, 8, NOW), Ok(Got::Older(t)) if t == times));
+    assert!(matches!(read(&body, &owner(), false, 7, NOW), Ok(Got::Same(_))));
     let same = br#"{"serial":7,"taken":5,"now":6,"changed":false}"#;
-    assert!(matches!(read(same, &owner(), 7), Ok(Got::Same(t)) if t == times));
-    assert!(matches!(read(same, &owner(), 6), Err(NetError::BadAnswer(_))), "nothing new, with another serial");
+    assert!(matches!(read(same, &owner(), false, 7, NOW), Ok(Got::Same(t)) if t == times));
+    assert!(
+        matches!(read(same, &owner(), false, 6, NOW), Err(NetError::BadAnswer(_))),
+        "nothing new, with another serial"
+    );
     let gone = br#"{"serial":8,"taken":5,"now":6,"changed":false,"held":false,"deleted":true}"#;
-    assert!(matches!(read(gone, &owner(), 7), Ok(Got::Gone { deleted: true, .. })));
+    assert!(matches!(read(gone, &owner(), true, 7, NOW), Ok(Got::Gone { deleted: true, .. })));
+    // To a member it is the word of the relay, and no deletion.
+    assert!(matches!(read(gone, &owner(), false, 7, NOW), Ok(Got::None)));
+}
+
+/// A relay that lies about the serial would let the owner sign itself out of
+/// its net: a serial higher than the time is refused in each answer.
+#[test]
+fn a_serial_that_no_owner_can_have_signed_is_refused() {
+    let most = NOW + nets::AHEAD_S;
+    let gone = |serial: u64| format!(r#"{{"serial":{serial},"taken":5,"now":6,"changed":false,"held":false}}"#);
+    assert!(matches!(read(gone(most).as_bytes(), &owner(), true, 7, NOW), Ok(Got::Gone { .. })));
+    assert!(matches!(read(gone(most + 1).as_bytes(), &owner(), true, 7, NOW), Err(NetError::BadAnswer(_))));
+    let old = |serial: u64| format!(r#"{{"code":"old_serial","retry":false,"words":"no","serial":{serial}}}"#);
+    let refused = |serial| accepted(response(409, &[], &old(serial)), NOW);
+    assert!(matches!(refused(most), Err(NetError::Refused(why)) if why.serial == Some(most)));
+    assert!(matches!(refused(9_007_199_254_740_990), Err(NetError::BadAnswer(_))));
 }
 
 /// A relay that lies: a list of another owner, a body that it changed, and a
@@ -57,7 +81,7 @@ fn a_list_that_its_owner_did_not_sign_is_refused() {
         ("another serial", answer(8, &list(9, 7))),
         ("no JSON", b"<html>".to_vec()),
     ] {
-        assert!(matches!(read(&body, &owner(), 0), Err(NetError::BadAnswer(_))), "{what}");
+        assert!(matches!(read(&body, &owner(), false, 0, NOW), Err(NetError::BadAnswer(_))), "{what}");
     }
 }
 
@@ -73,7 +97,7 @@ fn response(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
 
 #[test]
 fn a_refusal_says_whether_to_try_again() {
-    let refused = |answer| match accepted(answer) {
+    let refused = |answer| match accepted(answer, NOW) {
         Err(NetError::Refused(refused)) => refused,
         other => panic!("{other:?}"),
     };
@@ -84,8 +108,8 @@ fn a_refusal_says_whether_to_try_again() {
     // A proxy on the way: no code, and the status decides.
     let proxy = refused(response(502, &[], "bad gateway"));
     assert_eq!((proxy.code.as_str(), proxy.retry), ("", true));
-    assert!(matches!(accepted(response(404, &[], "not found")), Err(NetError::NotServed)));
-    assert!(accepted(response(200, &[], "{}")).is_ok());
+    assert!(matches!(accepted(response(404, &[], "not found"), NOW), Err(NetError::NotServed)));
+    assert!(accepted(response(200, &[], "{}"), NOW).is_ok());
 }
 
 #[test]
