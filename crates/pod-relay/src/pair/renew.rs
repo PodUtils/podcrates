@@ -1,17 +1,21 @@
-//! A pair that its owner renews in podssh's relay role (podssh T-592), beside the
-//! contract, which renews none. `POST /v1/renew/<name>` with the stop token,
-//! which the owner alone holds, extends the pair to 72 h from then with its
-//! three tokens, so that each operator's file keeps working; and the role's
-//! status names the pair's end beside the contract's fields, so that an
-//! operator's host, whose file names the end that it was given, learns the
-//! new one. A relay of the contract answers the path as one that it does not
-//! have (404, or 405), which is no refusal: it renews no pair. The default
-//! relay answers it with `400` and the list of the contract's reverse paths
-//! (PodUtils/podssh#294), which says the same.
+//! A pair that its owner or its node renews (T-2049). `POST /v1/renew/<name>`
+//! with the stop token or the node token extends the pair to 72 h from then
+//! with its three tokens, so that each operator's file keeps working; and the
+//! relay role's status names the pair's end beside the contract's fields, so
+//! that an operator's host, whose file names the end that it was given,
+//! learns the new one. A relay that renews no pair answers the path as one
+//! that it does not have (404, or 405), which is no refusal, or with `400`
+//! and the list of its reverse paths (PodUtils/podssh#294), which says the
+//! same. An older relay role renews with the stop token alone. A node that
+//! runs renews its pair by itself ([`own`]).
 
 use serde::Deserialize;
 
+use super::given::UNKNOWN_EXPIRY;
 use super::{OperatorPart, Pair, PairContext, PairError, Presence, checked, refused, with_token};
+
+/// The renewal that a node does while it runs.
+pub(crate) mod own;
 
 /// The path of a renewal, before the pair's name.
 pub const PATH: &str = "/v1/renew/";
@@ -27,27 +31,45 @@ pub enum Renewed {
 
 #[derive(Deserialize)]
 struct Answer {
+    /// The pair's name; an older relay role does not give it.
+    #[serde(default)]
+    name: Option<String>,
     expires: i64,
 }
 
-/// `POST /v1/renew/<name>` with `pair`'s stop token. A `403` is the
-/// contract's refusal of a token: the pair was stopped, or it ended.
+/// `POST /v1/renew/<name>` with `pair`'s stop token, or with its node token
+/// where the pair has no stop token (`Pair::for_node`). A `403` is the
+/// contract's refusal of a token: the pair was stopped, or it ended; or an
+/// older relay role renews with the stop token alone.
 pub async fn renew(ctx: &PairContext<'_>, pair: &Pair) -> Result<Renewed, PairError> {
-    let path = format!("{PATH}{}", checked(&pair.name)?);
-    let response = with_token(ctx, "POST", &path, pair.stop_token()).await?;
+    let token = if pair.stop_token().is_empty() { pair.node_token() } else { pair.stop_token() };
+    let response = with_token(ctx, "POST", &path_of(pair)?, token).await?;
+    read(pair, &response)
+}
+
+/// The path of the renewal of `pair`.
+fn path_of(pair: &Pair) -> Result<String, PairError> {
+    Ok(format!("{PATH}{}", checked(&pair.name)?))
+}
+
+/// What the relay's answer to a renewal of `pair` says.
+fn read(pair: &Pair, response: &pod_proxy::http::Response) -> Result<Renewed, PairError> {
     match response.status {
         200..=299 => {
             let answer: Answer = serde_json::from_slice(&response.body)
                 .map_err(|_| PairError::BadAnswer("not the expected answer to renew"))?;
-            // The role's end is never earlier than it was: an answer that
+            if answer.name.is_some_and(|name| name != pair.name) {
+                return Err(PairError::BadAnswer("the renewal of another pair"));
+            }
+            // The relay's end is never earlier than it was: an answer that
             // says so renewed nothing.
-            if answer.expires < pair.expires_ms {
+            if pair.expires_ms != UNKNOWN_EXPIRY && answer.expires < pair.expires_ms {
                 return Err(PairError::BadAnswer("an end before the pair's own"));
             }
             Ok(Renewed::Until(answer.expires))
         }
         status if not_served(status, &response.body) => Ok(Renewed::NotServed),
-        status => Err(refused(status, &response)),
+        status => Err(refused(status, response)),
     }
 }
 
@@ -146,6 +168,27 @@ mod tests {
         assert!(!not_served(400, b"reverse: the pair's name is not valid"));
         assert!(!not_served(400, b"bad request"));
         assert!(!not_served(403, body));
+    }
+
+    /// The name of the answer is the pair's, or is not given; the end is not
+    /// before the pair's own, where the pair knows its own.
+    #[test]
+    fn an_answer_of_another_pair_or_of_an_earlier_end_renews_nothing() {
+        let relay = || crate::relay::Relay { host: "relay.test".into(), port: 443 };
+        let given = Pair::for_node(relay(), "p-1", "testonlynodetoken").unwrap();
+        let answer = |body: &str| pod_proxy::http::Response {
+            status: 200,
+            reason: "OK".into(),
+            headers: Vec::new(),
+            body: body.as_bytes().to_vec(),
+            url: String::new(),
+        };
+        let kept = given.with_expiry(1_000);
+        assert!(matches!(read(&given, &answer(r#"{"name":"p-1","expires":5}"#)), Ok(Renewed::Until(5))));
+        assert!(matches!(read(&kept, &answer(r#"{"expires":1000}"#)), Ok(Renewed::Until(1_000))), "an older role");
+        for bad in [r#"{"name":"p-1","expires":999}"#, r#"{"name":"p-2","expires":2000}"#, r#"{"name":"p-1"}"#] {
+            assert!(matches!(read(&kept, &answer(bad)), Err(PairError::BadAnswer(_))), "{bad}");
+        }
     }
 
     #[test]

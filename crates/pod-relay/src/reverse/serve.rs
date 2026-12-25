@@ -78,6 +78,21 @@ pub struct Settings {
     /// new pair or another relay. `rejoin` stays the bound of the
     /// whole wait; a value of `rejoin` or more gives the wait of `rejoin`.
     pub lost_hold: Duration,
+    /// An older socket of the pair's name is this node's own: its first
+    /// upgrade asks the relay to replace it (`?replace=1`). For a service
+    /// that holds the lock of its pair file, so that no other program runs
+    /// the pair: the socket is then that of its run before. Two programs of
+    /// one pair that both set it: the one that comes last has the name, and
+    /// the other one stands back. `false` by default. A node that lost its
+    /// link asks for it with no setting.
+    pub replace: bool,
+    /// The node renews its pair by itself, at half of the pair's life, where
+    /// the relay renews one. On by default.
+    pub renew: bool,
+    /// The file of the pair that the caller read with `pair::read_file`: a
+    /// renewal writes the new end into it, as into the file of
+    /// `NodeConfig::label`.
+    pub pair_file: Option<std::path::PathBuf>,
     /// The sessions that the relay role keeps readied ahead for this node's
     /// operators, where its `hello` offers them (podssh T-650): none by default, as
     /// each is a session at rest here; `super::spares::MOST` at most.
@@ -127,6 +142,9 @@ impl Default for Settings {
             rejoin: pod_session::resume::RESUME_DEADLINE,
             first_conflict: FIRST_CONFLICT,
             lost_hold: LOST_HOLD,
+            replace: false,
+            renew: true,
+            pair_file: None,
             spares: 0,
             node: Arc::default(),
             half_close: None,

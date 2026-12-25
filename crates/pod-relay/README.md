@@ -163,6 +163,34 @@ drop the socket, and an operator's connection reaches it and stops. A new
 pair or another relay of the pool serves; podssh's wait of `rejoin` is
 `lost_hold: Settings::default().rejoin`.
 
+### The older socket of a node, and the renewal of its pair
+
+A relay takes one node socket for a name. A node whose link was lost with no
+Close joins again with `/v1/node/NAME?replace=1`: the relay closes the older
+socket `1001 node replaced` and takes the new one at once, and the operators
+get `1011 node disconnected`. A relay that does not know the ask answers
+`409`, and the node waits as before. A `429` is waited for (`Retry-After`,
+`ConnectError::retry_after`).
+
+A node that was replaced says so in one line, asks for no replacement again
+and waits for the name as after a `409`: `Settings::first_conflict`, then
+`Exit::NameInUse`. So two programs with one pair end with one of them.
+
+A node that runs renews its pair by itself (`POST /v1/renew/NAME`) at half of
+the life of the pair, up to a tenth of the wait sooner, with the stop token,
+or with the node token where the pair has no stop token. After a failure it
+tries again after 1 min, then less and less often, at least once in 90 min. It
+says one line at the first failure, and one line with the end of the pair at a
+relay that renews no pair (`404`, `405`) or refuses (`403`). `NodeConfig::pair`
+has the new end when the node ends. An operator hears nothing and needs
+nothing.
+
+| Setting of `reverse::Settings` | Default | What |
+| --- | --- | --- |
+| `replace` | `false` | an older socket of the name is this node's own, also at the start: for a service that holds the lock of its pair file |
+| `renew` | `true` | the node renews its pair |
+| `pair_file` | `None` | the file of `pair::read_file`, which gets each new end; the file of `NodeConfig::label` gets it too |
+
 ### The HTTP road
 
 `http_road` carries a forward session over plain requests of HTTP/1.1

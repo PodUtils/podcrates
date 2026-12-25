@@ -1,7 +1,7 @@
 //! The wait after a `409` of the reverse road never passes the time that the
 //! window has left (PodUtils/podssh#409): with a window of 3 s, the node ends
 //! at 3 s, not after a whole backoff. Paused time, on a carrier's door that
-//! answers `409`.
+//! answers `409`. A `429` that names its wait is waited for.
 #![cfg(feature = "pair")]
 
 mod support;
@@ -45,6 +45,53 @@ impl Door for Held {
     fn label(&self) -> String {
         "a held name".into()
     }
+}
+
+/// A door that answers `429` with a wait of 40 s once, and then ends; it
+/// keeps when each open came.
+struct Braked(Arc<Mutex<Vec<Instant>>>);
+
+impl Door for Braked {
+    fn open<'a>(&'a self, _: &'a str, _: Duration) -> BoxFuture<'a, Result<RelaySession<DuplexStream>, ConnectError>> {
+        let mut opens = self.0.lock().unwrap();
+        opens.push(Instant::now());
+        let answer = match opens.len() {
+            // As `pod-ws` gives the words of a `429` with `Retry-After: 40`.
+            1 => {
+                let body = "reverse: a node of this name was replaced a moment ago (Retry-After: 40 s)".into();
+                ConnectError::Refused { status: 429, body, relay: true }
+            }
+            _ => ConnectError::Ended("the test is over".into()),
+        };
+        Box::pin(async { Err(answer) })
+    }
+
+    fn label(&self) -> String {
+        "a braked relay".into()
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_429_at_a_node_s_upgrade_is_waited_for() {
+    let opens: Arc<Mutex<Vec<Instant>>> = Arc::default();
+    let (trust, ctx) = (Trust::Default, support::context());
+    let mut config = NodeConfig {
+        pair: support::pair(NAME),
+        label: None,
+        trust: &trust,
+        ctx: &ctx,
+        timeout: Duration::from_secs(10),
+        settings: Settings { replace: true, ..Settings::default() },
+        repair: None,
+        wire: Wire::Carrier(Carrier::of(Braked(opens.clone()))),
+        say: None,
+    };
+    let exit = reverse::run(&mut config, Arc::new(Nobody), std::future::pending::<()>()).await;
+    assert!(matches!(exit, Exit::Unusable(_)), "{exit:?}");
+    let opens = opens.lock().unwrap().clone();
+    assert_eq!(opens.len(), 2, "{opens:?}");
+    let waited = opens[1].duration_since(opens[0]);
+    assert!(waited >= Duration::from_secs(40) && waited < Duration::from_secs(42), "{waited:?}");
 }
 
 #[tokio::test(start_paused = true)]

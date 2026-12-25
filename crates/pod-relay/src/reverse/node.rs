@@ -15,9 +15,12 @@ use tokio::time::Instant;
 
 use super::closes::RelayClose;
 use super::framing::SessionId;
+pub use super::node_words::{held_line, is_no_road, no_road_line, refused_upgrade};
+use super::older::{Older, STANDS_BACK};
 use super::serve::{End, Settings, serve};
 use super::wire::{self, Socket, Wire};
 use crate::pair::Pair;
+use crate::pair::renew::own::{Own, Renewer};
 
 /// The local side of a session, as a handler opens it.
 pub type Opening<S> = Pin<Box<dyn Future<Output = Result<S, String>> + Send>>;
@@ -222,42 +225,6 @@ fn unreached(e: &ConnectError) -> String {
     )
 }
 
-/// What a `426` with no words says for the relay.
-const UNSAID_426: &str = "the relay refused this node's upgrade (426) and said no more: it may read another \
-                          dialect of the reverse road; update this node or the relay";
-
-/// The words of a `426` to this node's upgrade (podssh T-643): the relay's own
-/// sentence, which podssh's relay role makes name both dialects and whom to
-/// update; a relay that gave none gets that said for it.
-pub fn refused_upgrade(body: &str) -> String {
-    match pod_core::text::one_line(body) {
-        said if said.is_empty() => UNSAID_426.to_string(),
-        said => format!("the relay refused this node's upgrade (426): {said}"),
-    }
-}
-
-/// Whether a `503` says that the relay's reverse road is off.
-pub fn is_no_road(status: u16, body: &str) -> bool {
-    status == 503 && body.to_ascii_lowercase().contains("reverse: unavailable")
-}
-
-/// The line of a node that ends with [`Exit::NoReverseRoad`].
-pub fn no_road_line() -> String {
-    "the relay answered 503 (reverse: unavailable): it has no reverse road; use another relay whose /health says \
-     reverse is on"
-        .to_string()
-}
-
-/// The line of a node that ends with [`Exit::NameInUse`] at
-/// `Settings::lost_hold`, after `held` of `409`.
-pub fn held_line(held: Duration) -> String {
-    format!(
-        "the relay still holds the node's lost socket after {} s of 409: an operator's connection reaches that \
-         socket and stops; the node stops on this route (take a new pair, or another relay)",
-        held.as_secs()
-    )
-}
-
 /// Run the node until it ends; reconnect after a broken socket, at once the
 /// first time after a socket that served ([`again_at_once`]), else with the
 /// jittered backoff of the forward opener, with a line that says how the
@@ -272,7 +239,28 @@ pub fn held_line(held: Duration) -> String {
 /// as the sessions that the resumable layer keeps wait that long (podssh T-261;
 /// rule 6 of `docs/reverse.md`), but for `Settings::lost_hold` of `409` at
 /// most (PodUtils/podnet#604).
+///
+/// A socket that this node lost with no Close is its own: the node asks the
+/// relay to replace it (`?replace=1`), so a relay that holds it answers
+/// no `409`. While it runs, the node renews its pair ([`Settings::renew`]).
 pub async fn run<H, F>(config: &mut NodeConfig<'_>, handler: Arc<H>, stop: F) -> Exit
+where
+    H: Handler,
+    F: Future<Output = ()>,
+{
+    let own = Own::default();
+    let renewal = Box::pin(own.keep(Renewer::of(config)));
+    let exit = tokio::select! {
+        biased;
+        exit = joined(config, handler, stop, &own) => exit,
+        never = renewal => match never {},
+    };
+    own.sync(&mut config.pair);
+    exit
+}
+
+/// [`run`], with its pair's end in `own`.
+async fn joined<H, F>(config: &mut NodeConfig<'_>, handler: Arc<H>, stop: F, own: &Own) -> Exit
 where
     H: Handler,
     F: Future<Output = ()>,
@@ -287,7 +275,9 @@ where
     let mut held: Option<Instant> = None;
     // When the node last connected again at once (podssh T-255).
     let mut at_once: Option<Instant> = None;
+    let mut older = Older::new(config.settings.replace);
     loop {
+        own.sync(&mut config.pair);
         // How the socket ended, when one served this time: the words of the
         // next try's line.
         let mut ended: Option<String> = None;
@@ -297,7 +287,9 @@ where
         // The time that the window of a `409` still has: the wait before the
         // next try ends with it, so that the next `409` ends the node on time.
         let mut window: Option<Duration> = None;
-        let path = match crate::relay::node_path(&config.pair.name) {
+        // The wait that the relay asked for with a `429`.
+        let mut asked: Option<Duration> = None;
+        let path = match older.path(&config.pair.name) {
             Ok(path) => path,
             Err(_) => return Exit::Forbidden,
         };
@@ -319,6 +311,7 @@ where
             Ok(socket) => {
                 retry = 0;
                 held = None;
+                own.joined(&config.pair);
                 // Only now can an operator reach the node: a user, and a
                 // test, wait for this line, not for the start.
                 if let Some(say) = config.say {
@@ -337,6 +330,13 @@ where
                 };
                 lost = Some(Instant::now());
                 ended = ended_words(&end);
+                if older.ended(&end) {
+                    // Said once; then the wait of a `409` for another node.
+                    if let Some(say) = config.say {
+                        say(STANDS_BACK.to_string());
+                    }
+                    (lost, first_conflict, ended) = (None, None, None);
+                }
                 match end {
                     End::Stopped => return Exit::Stopped,
                     // Never a reconnection: the relay would say the same
@@ -420,6 +420,7 @@ where
             // A stream that ended for good: a new socket meets the same end.
             Err(ConnectError::Ended(why)) => return Exit::Unusable(why),
             Err(e) => {
+                asked = e.retry_after();
                 failed = Some(unreached(&e));
                 Next::Reconnect
             }
@@ -429,6 +430,7 @@ where
                 let Some(hook) = config.repair.clone() else { return Exit::PairExpired };
                 let Some(pair) = hook().await else { return Exit::PairExpired };
                 config.pair = pair;
+                older = Older::new(config.settings.replace);
             }
             Next::Reconnect => {
                 // The first try after a socket that served goes at once: its
@@ -442,7 +444,8 @@ where
                     continue;
                 }
                 retry = retry.saturating_add(1);
-                let wait = crate::open::backoff(retry).min(window.unwrap_or(Duration::MAX));
+                let asked = asked.map_or(Duration::ZERO, |a| a.min(crate::gate::RETRY_AFTER_MOST));
+                let wait = crate::open::backoff(retry).max(asked).min(window.unwrap_or(Duration::MAX));
                 if let (Some(say), Some(why)) = (config.say, ended.as_ref().or(failed.as_ref())) {
                     say(format!("{why}; connecting again in {:.1} s", wait.as_secs_f64()));
                 }
