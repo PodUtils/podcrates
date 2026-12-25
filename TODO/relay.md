@@ -18874,3 +18874,35 @@ cargo test -p pod-relay-serve --all-features --lib ssh::reverse
 ```
 
 A test for each place repeats the sequence and finds the size at its bound.
+
+# T-4555: `pod-broker`: the test of Node.js fails in one of four runs with Node.js 24.24.0
+
+**Source:** the complete check of 2026-12-25 on two hosts: `node_takes_the_bundle` ended with `tls: ECONNRESET`.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The script of the test gave `http.request` a socket whose TLS handshake still ran. Node.js 24.24.0 looks for bytes on the socket at the start of a request (`MSG_PEEK`). It found the first bytes of the handshake of the server, closed the socket and named `ECONNRESET`.
+
+## Premise
+
+- Proven with `strace`: Node.js reads one byte with `MSG_PEEK`, then closes the socket. The broker did not close it.
+- Proven with no code of this workspace, a TLS server and a client of Node.js: 198 of 200 requests fail with 24.24.0 when the client is busy for 4 ms, and 0 of 200 with 24.22.3. With a request after `secureConnect`, 0 of 200 fail with each version.
+
+## Approach
+
+The script starts its request at `secureConnect`. The broker does not change.
+
+## Prove
+
+```sh
+cargo test -p pod-broker --all-features --test tls_clients -- node_takes_the_bundle --exact
+```
+
+## Done
+
+2026-12-25, on the host that failed, with Node.js 24.24.0: 0 of 60 runs of `node_takes_the_bundle` failed, four at a time. Before, 3 of 9 runs of the whole program and 4 of 32 runs of the test failed.
