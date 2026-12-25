@@ -125,7 +125,7 @@ fn a_watch_names_its_kind_and_its_arguments() {
     let watch = &relay.watches()[0];
     assert_eq!(watch.kind(), "http-json");
     assert_eq!(watch.arg("pointer").and_then(Value::as_text), Some("/limits"));
-    assert_eq!(watch.arg("facts").and_then(Value::as_texts).map(<[_]>::len), Some(5));
+    assert_eq!(watch.arg("facts").and_then(Value::as_texts).map(<[_]>::len), Some(7));
     assert!(watch.arg("no-such-argument").is_none());
 }
 
