@@ -3,6 +3,7 @@
 
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use pod_core::http1::Request;
@@ -204,6 +205,8 @@ pub struct Portal {
     pub(crate) state: Arc<State>,
     pub(crate) waiting: Arc<Waiting>,
     pub(crate) stop: Stop,
+    /// A stop lets a request that came before it have its answer.
+    pub(crate) patient: AtomicBool,
     /// The memory for the clients whose target takes no bytes.
     pub(crate) room: Room,
     notes: Notes,
@@ -223,6 +226,7 @@ impl Portal {
             state: State::new(settings.max_connections, &settings.targets),
             waiting: Waiting::new(settings.bounds.waiting),
             stop: Stop::default(),
+            patient: AtomicBool::new(false),
             room: Room::new(quiet::MOST),
             notes,
             settings,
@@ -248,7 +252,9 @@ impl Portal {
         loop {
             match listener.accept().await {
                 Ok((tcp, from)) => {
-                    tokio::spawn(conn::serve(self.clone(), tcp, from));
+                    // Counted before its task runs: a stop waits for it.
+                    let socket = self.stop.socket();
+                    tokio::spawn(conn::serve(self.clone(), socket, tcp, from));
                 }
                 Err(e) => {
                     self.refused_accept(&e);
@@ -274,6 +280,16 @@ impl Portal {
     pub async fn stop(&self) -> bool {
         self.state.drains();
         self.stop.run(self.settings.drain + self.settings.bounds.close + Duration::from_secs(1)).await
+    }
+
+    /// [`Portal::stop`] of a server whose listener another server has now: a
+    /// connection that this one accepted, and that has no answer to its
+    /// request, still gets it. The bounds of the head and of the dial hold.
+    pub async fn hand_over(&self) -> bool {
+        self.patient.store(true, Ordering::SeqCst);
+        self.state.drains();
+        let Bounds { head, dial, close, .. } = self.settings.bounds;
+        self.stop.run(self.settings.drain + head + dial + close + Duration::from_secs(1)).await
     }
 
     /// The times of one connection.

@@ -1,0 +1,130 @@
+//! A new server that takes the listener of the old one, and a server that
+//! waits for its port.
+#![cfg(target_os = "linux")]
+
+mod common;
+#[path = "common/server.rs"]
+mod server;
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Duration;
+
+use common::{TOKEN, ask, echo, good, limit, soon};
+use server::{Dir, Server, made, podportal, run};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::TcpStream;
+
+/// Wait until the server with the process id `pid` answers at `socket`.
+async fn answers(socket: &str, pid: u32) {
+    soon("the status of the new server", async {
+        loop {
+            let (code, json, _) = run(&["status", "--socket", socket, "--json"]);
+            if code == Some(0) && serde_json::from_str::<pod_portal::Status>(&json).unwrap().pid == pid {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+}
+
+/// Clients connect with no pause while ten new servers take the port, one
+/// after the other: each one gets its upgrade and the first bytes of its
+/// target. No other program can bind beside the server.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_connect_is_refused_or_reset_while_servers_are_replaced() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-replace-load");
+    let (socket, log) = (dir.path("status.sock"), dir.path("log"));
+    let target = format!("vm={}", echo("hello").await);
+    let args = ["--target", &target, "--status-socket", &socket, "--replace", "--drain", "7d", "--log-file", &log];
+    let mut old = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+    made(&socket).await;
+    let at = old.at;
+    let (over, count) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::new(0)));
+    let mut clients = Vec::new();
+    for _ in 0..2 {
+        let (over, count) = (over.clone(), count.clone());
+        clients.push(tokio::spawn(async move {
+            while !over.load(Ordering::SeqCst) || count.load(Ordering::SeqCst) < 200 {
+                let client = ask(at, "/ws", &good()).await.expect("an upgrade");
+                assert_eq!(soon("the banner", client.read_frame()).await.unwrap().payload, b"hello");
+                count.fetch_add(1, Ordering::SeqCst);
+            }
+        }));
+    }
+    for _ in 0..10 {
+        let new = Server::after(at, &args);
+        answers(&socket, new.child.id()).await;
+        // Its clients left: the old server ends long before its drain.
+        let (code, err) = old.end();
+        assert_eq!((code, err.as_str()), (Some(0), ""));
+        old = new;
+    }
+    over.store(true, Ordering::SeqCst);
+    for client in clients {
+        client.await.expect("no connect is refused and none is reset");
+    }
+    let log = std::fs::read_to_string(&log).unwrap();
+    assert_eq!(log.matches("\"replaced\":true").count(), 10);
+    assert!(!log.contains("portal.not_replaced"), "{log}");
+    let beside = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None).unwrap();
+    beside.set_reuse_port(true).unwrap();
+    let refused = beside.bind(&at.into()).expect_err("the port has one owner");
+    assert_eq!(refused.kind(), std::io::ErrorKind::AddrInUse);
+}
+
+/// A connection that the old server accepted, and whose request is not
+/// whole at the replacement, still gets its answer from the old server.
+#[tokio::test]
+async fn a_request_that_is_not_whole_at_the_replacement_gets_its_answer() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-replace-head");
+    let socket = dir.path("status.sock");
+    let target = format!("vm={}", echo("hello").await);
+    let args = ["--target", &target, "--status-socket", &socket, "--replace", "--drain", "1h"];
+    let old = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+    made(&socket).await;
+    let head = format!("GET /ws HTTP/1.1\r\nHost: portal.test\r\n{}\r\n", good());
+    let (first, rest) = head.split_at(40);
+    let mut tcp = TcpStream::connect(old.at).await.unwrap();
+    tcp.write_all(first.as_bytes()).await.unwrap();
+    // The server accepts in order: it has the first connection then.
+    drop(ask(old.at, "/ws", &good()).await.unwrap());
+    let new = Server::after(old.at, &args);
+    answers(&socket, new.child.id()).await;
+    tcp.write_all(rest.as_bytes()).await.unwrap();
+    let mut got = [0; 12];
+    soon("the answer", tcp.read_exact(&mut got)).await.unwrap();
+    assert_eq!(&got, b"HTTP/1.1 101");
+}
+
+/// A server with `--wait-port` starts once another program leaves the port,
+/// and ends with the code to try again when the time is over.
+#[tokio::test]
+async fn a_server_waits_for_its_port_for_a_time() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-replace-wait");
+    let log = dir.path("log");
+    let target = format!("vm={}", echo("hello").await);
+    let held = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = held.local_addr().unwrap();
+    let listen = at.to_string();
+    let args = ["serve", "--listen", &listen, "--target", &target, "--log-file", &log, "--wait-port"];
+    let short = podportal(&args).arg("1s").env("PODPORTAL_TOKEN", TOKEN).output().unwrap();
+    assert_eq!(short.status.code(), Some(75));
+    let waits = || std::fs::read_to_string(&log).unwrap().matches("\"portal.waits\"").count();
+    assert_eq!(waits(), 1);
+    let child = podportal(&args).arg("1h").env("PODPORTAL_TOKEN", TOKEN).spawn().unwrap();
+    let mut server = Server { child, at };
+    soon("the line of the wait", async {
+        while waits() < 2 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    drop(held);
+    pod_testkit::listener::own_listener(&mut server.child, at, limit()).expect("the server listens");
+    assert!(ask(at, "/ws", &good()).await.is_ok());
+}

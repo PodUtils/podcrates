@@ -4,9 +4,11 @@
 
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use pod_core::http1::{Bounds, Request, RequestError};
+use pod_core::stop::Socket;
 use pod_proxy::http::request::read_request_within;
 use pod_ws::{Limits, server};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -31,15 +33,14 @@ const REFUSE: Duration = Duration::from_secs(1);
 const REFUSE_REST: usize = 64 * 1024;
 
 /// Serve the connection `tcp` of the peer `from` until its end.
-pub(crate) async fn serve(portal: Arc<Portal>, mut tcp: TcpStream, from: SocketAddr) {
-    // Held to the end: a stop waits for it.
-    let mut socket = portal.stop.socket();
+/// `socket` is held to the end: a stop waits for it.
+pub(crate) async fn serve(portal: Arc<Portal>, mut socket: Socket, mut tcp: TcpStream, from: SocketAddr) {
     let (ticket, mut cut) = portal.waiting.enter();
     tune(&tcp, portal.settings.dead_after);
     let head = tokio::select! {
         biased;
         _ = &mut cut => return,
-        () = socket.stopped() => return,
+        () = hurried(&portal, &mut socket) => return,
         head = tokio::time::timeout(portal.settings.bounds.head, admitted(&portal, &mut tcp)) => head,
     };
     let (target, key, pending) = match head {
@@ -106,6 +107,14 @@ pub(crate) async fn serve(portal: Arc<Portal>, mut tcp: TcpStream, from: SocketA
     drop(slot);
     drop(session);
     portal.note(note);
+}
+
+/// Until a stop that does not wait for a request with no answer.
+async fn hurried(portal: &Portal, socket: &mut Socket) {
+    socket.stopped().await;
+    if portal.patient.load(Ordering::SeqCst) {
+        std::future::pending::<()>().await;
+    }
 }
 
 /// The options of a client's socket: no wait before a small frame, a bound

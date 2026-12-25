@@ -1,6 +1,6 @@
 [package]
 name = "pod-portal"
-description = "A server of plain WebSockets that copies each one to a TCP target that its start names: a token, an exact Origin, named targets with a check of the process that listens, a cap of the connections with a reason in each refusal, pings that find a dead client, and a stop that frees the port at once; and the binary podportal with serve, status and check-owner."
+description = "A server of plain WebSockets that copies each one to a TCP target that its start names: a token, an exact Origin, named targets with a check of the process that listens, a cap of the connections with a reason in each refusal, pings that find a dead client, a stop that frees the port at once, and a new server that takes the listener of the old one; and the binary podportal with serve, status and check-owner."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,12 +16,14 @@ required-features = ["cli"]
 
 [features]
 # The binary `podportal`: clap, its help and manual from pod-manual, the
-# status socket of pod-control, the signals and the threads of tokio.
+# status socket of pod-control, the pass of the listener from pod-hold, the
+# signals and the threads of tokio.
 cli = [
     "dep:clap",
     "dep:pod-manual",
     "dep:pod-control",
     "dep:zeroize",
+    "dep:pod-hold",
     "pod-manual/clap",
     "tokio/signal",
     "tokio/rt-multi-thread",
@@ -43,8 +45,8 @@ sha2 = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
-# TCP_USER_TIMEOUT of a client's socket; pure Rust over libc, as tokio
-# takes it.
+# TCP_USER_TIMEOUT of a client's socket, and a second descriptor of the
+# listener; pure Rust over libc, as tokio takes it.
 socket2 = { version = "0.6", features = ["all"] }
 # The diagnostics: an accept that failed.
 tracing = { workspace = true }
@@ -58,6 +60,10 @@ zeroize = { workspace = true, optional = true }
 # SIOCOUTQ, and getenv for the wipe of a variable that holds the token.
 libc = "0.2"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The pass of a descriptor over a Unix socket (SCM_RIGHTS).
+pod-hold = { workspace = true, optional = true }
+
 [dev-dependencies]
 # The refused address, and the validator of schemas/log.v1.schema.json.
 pod-testkit = { workspace = true, features = ["refused", "schema"] }
@@ -69,4 +75,8 @@ libc = "0.2"
 
 [[test]]
 name = "cli"
+required-features = ["cli"]
+
+[[test]]
+name = "replace"
 required-features = ["cli"]
