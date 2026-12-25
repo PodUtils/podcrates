@@ -104,6 +104,7 @@ pub fn keep_in(ssh: &mut Ssh, dir: &Path) -> Result<(), String> {
     let state = State::open(dir, Arc::new(NoEvents))?;
     let (pairs, held) = state.read(ssh.pairs.session_bytes(), Some((Limits::default(), None)), now_ms())?;
     (ssh.pairs, ssh.nets) = (Arc::new(pairs), held);
+    ssh.names = vec!["127.0.0.1".to_string()];
     Ok(())
 }
 

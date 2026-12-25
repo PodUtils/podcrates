@@ -242,6 +242,8 @@ fn roads(
         ssh.iroh = iroh_secrets;
         let lists = mint::Lists::of(&flags.mint, flags.list_ttl, flags.list_stale)?;
         ssh.mint = mint::mint_of(&flags.mint, lists, flags.net.as_deref(), way)?;
+        // A proof of a key names this relay by one of these.
+        ssh.names = flags.names.clone();
         ssh.policy.private = flags.allow_private;
         ssh.cleartext = !flags.no_cleartext;
         ssh.sshd = door::sshd_of(flags.sshd.as_deref()).map_err(usage)?;

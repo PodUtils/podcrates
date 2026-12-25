@@ -225,6 +225,10 @@ pub struct Ssh {
     pub usage: Usage,
     /// The pairs of the reverse road, their sockets, and the mailbox.
     pub pairs: Arc<reverse::Pairs>,
+    /// The names of this relay, with no port: a proof of a key names one of
+    /// them, for a mint and for a net. With none, a mint compares the `Host`
+    /// with the name of the TLS alone, and no net takes a proof.
+    pub names: Vec<String>,
     /// The nets that the relay keeps, whose pairs are in `pairs`: none by
     /// default.
     pub nets: Option<Arc<nets::Nets>>,
@@ -292,6 +296,7 @@ impl Ssh {
             brake: Brake::standard(monotonic),
             usage: Usage::in_memory(Arc::new(now_ms)),
             pairs: Arc::new(reverse::Pairs::in_memory()),
+            names: Vec::new(),
             nets: None,
             http: Arc::default(),
             split: Arc::default(),
@@ -308,6 +313,15 @@ impl Ssh {
     /// so, so that a node goes to a host that serves it.
     pub fn reverse_on(&self) -> bool {
         !matches!(self.mint, Mint::Nobody)
+    }
+
+    /// What the owner must hear at the start: the road mints for keys, and
+    /// does not know its own names.
+    pub fn unnamed(&self) -> Option<&'static str> {
+        (self.mint.keyed() && self.names.is_empty()).then_some(
+            "the mint for keys does not know the names of this relay: a relay in the middle could use the proof of \
+             a key here",
+        )
     }
 
     /// The caps of the daemon's budget, which `/relays.json` names; the

@@ -22,7 +22,7 @@ use super::once::Once;
 use super::proof::{self as proving, Read};
 
 /// The proof itself, which each keyed request of the relay takes.
-pub use super::proof::{Answered, Asked, CHALLENGE_MS, LABEL, SIGN, ask_body, message, same_name};
+pub use super::proof::{Answered, Asked, CHALLENGE_MS, LABEL, Names, SIGN, ask_body, message, same_name};
 
 #[cfg(feature = "net")]
 pub mod net;

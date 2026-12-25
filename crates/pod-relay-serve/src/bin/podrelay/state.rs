@@ -35,6 +35,9 @@ pub fn check(flags: &Flags, ssh_on: bool) -> Result<(), Failure> {
     if flags.nets.is_some() && flags.state.is_none() {
         return Err(usage("--nets needs --state DIR: the serial of each list must survive a restart"));
     }
+    if flags.nets.is_some() && flags.names.iter().all(|name| name.trim().is_empty()) {
+        return Err(usage("--nets needs --name: the proof of a member names this relay"));
+    }
     if flags.nets_lists.is_some() && flags.nets.is_none() {
         return Err(usage("--nets-lists goes with --nets"));
     }
@@ -134,6 +137,9 @@ mod tests {
             ("someone", Class::Usage),
             ("keys:", Class::Usage),
             ("keys:https://keys.test/a", Class::Usage),
+        let mut unnamed = flags("--state /s --nets anyone");
+        unnamed.names.clear();
+        assert!(check(&unnamed, true).is_err_and(|failed| failed.to_string().contains("--nets needs --name")));
             ("keys:/does/not/exist", Class::Config),
         ] {
             assert_eq!(admits(whom).err().map(|failed| failed.class), Some(class), "{whom}");
@@ -149,3 +155,18 @@ mod tests {
         assert_eq!(given.state_paths().last().map(|path| path.display().to_string()).as_deref(), Some("/srv/state"));
     }
 }
+    /// A file that an editor emptied names nobody, and drops nobody.
+    #[test]
+    fn a_file_with_no_key_is_no_list_of_owners() {
+        let dir = std::env::temp_dir().join(format!("podrelay-nets-owners-{}", std::process::id()));
+        pod_core::files::private_dir(&dir).unwrap();
+        let file = dir.join("owners");
+        let key = PublicKey([0x21; 32]);
+        std::fs::write(&file, format!("{}\n", key.fingerprint())).unwrap();
+        let admits = admits(&format!("keys:{}", file.display())).unwrap().expect("a file of owners");
+        assert_eq!((admits(&key.0), admits(&[0x22; 32])), (Ok(true), Ok(false)));
+        std::fs::write(&file, "").unwrap();
+        assert!(admits(&key.0).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+

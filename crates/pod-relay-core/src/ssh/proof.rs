@@ -8,7 +8,9 @@
 //! ([`Once::challenge`]). The request that comes back names its key, the
 //! challenge and the key's signature of [`message`]. The message names the
 //! relay and the path, so that no proof serves another request or another
-//! relay.
+//! relay: the relay takes a message with a name of its own alone
+//! ([`Names`]). Without that, a hostile relay asks this one for a challenge
+//! under the hostile name, and hands the member's signature on.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -81,12 +83,38 @@ impl Answered {
     }
 }
 
+/// The names of this relay, against which a proof is read.
+#[derive(Debug, Clone, Copy)]
+pub enum Names<'a> {
+    /// The relay's own names, with no port: the `Host` must be one, and the
+    /// name of the TLS too, where it asked for one. No name takes no proof.
+    Own(&'a [String]),
+    /// A relay whose caller gave no name: the `Host` must be the name of the
+    /// TLS. A relay in the middle can use a proof there.
+    Unknown,
+}
+
+impl Names<'_> {
+    /// Whether a request of `host`, whose TLS asked for `sni`, came to this
+    /// relay by a name of its own.
+    fn take(self, host: &str, sni: Option<&str>) -> bool {
+        match self {
+            Names::Own(names) => {
+                let own = |name: &str| names.iter().any(|own| same_name(name, own));
+                own(host) && sni.is_none_or(own)
+            }
+            Names::Unknown => sni.is_none_or(|sni| same_name(host, sni)),
+        }
+    }
+}
+
 /// A request to prove: the `Host` of its head, the name that its TLS asked
-/// for, its path, and its body.
+/// for, the relay's own names, its path, and its body.
 #[derive(Debug, Clone, Copy)]
 pub struct Asked<'a> {
     pub host: &'a str,
     pub sni: Option<&'a str>,
+    pub names: Names<'a>,
     pub path: &'a str,
     pub body: &'a [u8],
 }
@@ -121,10 +149,13 @@ pub fn read(once: &Once, asked: &Asked<'_>, now_ms: u64, key_of: impl Fn(&str) -
     let (Some(key), Some(challenge), Some(signature)) = (field("key"), field("challenge"), field("signature")) else {
         return Read::Bare;
     };
-    // A request that names another relay than the one that its TLS reached
-    // was sent on by a relay in the middle, with a signature made for it.
-    if asked.sni.is_some_and(|sni| !same_name(asked.host, sni)) {
-        return Read::Refused("the request's Host is not the name that its TLS asked for".into());
+    // The name in the signed bytes is the Host: a name that is not this
+    // relay's came with a signature made for another one.
+    if !asked.names.take(asked.host, asked.sni) {
+        return Read::Refused(match asked.names {
+            Names::Own(_) => "the request's Host, or the name that its TLS asked for, is no name of this relay".into(),
+            Names::Unknown => "the request's Host is not the name that its TLS asked for".into(),
+        });
     }
     let Some(ends) = once.check_challenge(challenge, now_ms) else { return Read::Stale };
     let Some(key) = key_of(key) else {
@@ -156,4 +187,57 @@ pub fn same_name(host: &str, sni: &str) -> bool {
         },
     };
     name.trim_end_matches('.').eq_ignore_ascii_case(sni.trim_end_matches('.'))
+}
+
+#[cfg(test)]
+mod tests {
+    use ed25519_dalek::{Signer, SigningKey};
+
+    use super::*;
+
+    const HONEST: &str = "honest.test";
+    const HOSTILE: &str = "hostile.test";
+
+    /// The body of the member's proof for `challenge` at the relay `host`.
+    fn proof(host: &str, challenge: &str) -> Vec<u8> {
+        let member = SigningKey::from_bytes(&[1; 32]);
+        let signature = member.sign(&message(host, "/v1/mint", challenge)).to_bytes();
+        let key: String = member.verifying_key().to_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        json!({ "key": key, "challenge": challenge, "signature": STANDARD.encode(signature) }).to_string().into_bytes()
+    }
+
+    fn hex_key(text: &str) -> Option<[u8; 32]> {
+        super::super::pairs::parse_digest(text)
+    }
+
+    /// A member asks the hostile relay, which asks the honest one under the
+    /// hostile name, hands the challenge to the member, and sends the
+    /// member's signature on: the honest relay takes no such proof, whatever
+    /// the TLS asked for.
+    #[test]
+    fn a_relay_in_the_middle_gets_nothing_for_a_proof_made_for_it() {
+        let honest = Once::new([1; 32]);
+        let names = [HONEST.to_string(), "second.honest.test".to_string()];
+        let (challenge, _) = honest.challenge(1_000, CHALLENGE_MS, [7; 16]);
+        let body = proof(HOSTILE, &challenge);
+        let read = |host: &str, sni: Option<&str>, body: &[u8], names: Names<'_>| {
+            read(&honest, &Asked { host, sni, names, path: "/v1/mint", body }, 2_000, hex_key)
+        };
+        let own = Names::Own(&names);
+        for sni in [Some(HOSTILE), Some(HONEST), None] {
+            let got = read(HOSTILE, sni, &body, own);
+            assert!(matches!(&got, Read::Refused(why) if why.contains("no name of this relay")), "{sni:?}: {got:?}");
+        }
+        assert!(matches!(read(HONEST, Some(HONEST), &body, own), Read::Refused(why) if why.contains("not verify")));
+        // The member at the honest relay itself, by each name of it.
+        let direct = proof("Honest.test:8443", &challenge);
+        for sni in [Some(HONEST), Some("second.honest.test"), None] {
+            assert!(matches!(read("Honest.test:8443", sni, &direct, own), Read::Signed(_)), "{sni:?}");
+        }
+        assert!(matches!(read(HONEST, Some(HOSTILE), &proof(HONEST, &challenge), own), Read::Refused(_)));
+        assert!(matches!(read(HONEST, None, &proof(HONEST, &challenge), Names::Own(&[])), Read::Refused(_)));
+        // With no name configured, the TLS name alone is compared.
+        assert!(matches!(read(HOSTILE, Some(HOSTILE), &body, Names::Unknown), Read::Signed(_)));
+        assert!(matches!(read(HOSTILE, Some(HONEST), &body, Names::Unknown), Read::Refused(_)));
+    }
 }

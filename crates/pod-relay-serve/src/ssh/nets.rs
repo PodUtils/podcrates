@@ -23,7 +23,7 @@ use pod_relay_core::ssh::nets::{
     Ask, Code, GONE, GONE_CODE, Key, NEXT_MS, OwnerId, REQUEST_MOST, Refusal, asked, lower_hex, not_listed, record::Put,
 };
 use pod_relay_core::ssh::pairs::{Net, NoLeg, NoPair};
-use pod_relay_core::ssh::proof::{self, Asked, Read};
+use pod_relay_core::ssh::proof::{self, Asked, Names, Read};
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -85,7 +85,9 @@ async fn served(
     let now = now_ms();
     let (challenge, ends) = next(ssh, now)?;
     let host = head.header("host").unwrap_or_default();
-    let signed = match proof::read(&ssh.once, &Asked { host, sni, path, body: &sent }, now, lower_hex) {
+    // With no name of its own, the road takes no proof of a net.
+    let asked = Asked { host, sni, names: Names::Own(&ssh.names), path, body: &sent };
+    let signed = match proof::read(&ssh.once, &asked, now, lower_hex) {
         Read::Signed(signed) => signed,
         Read::Bare | Read::Stale => return Ok(ask_for(&challenge, ends)),
         Read::Refused(why) => return Err(Refusal::new(Code::BadProof, why)),
