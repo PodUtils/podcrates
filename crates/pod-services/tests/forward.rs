@@ -217,8 +217,8 @@ fn the_rule_of_each_relay_picks_the_url_of_the_banner_of_its_source() {
         // serveousercontent.com, and the console, which the rule skips.
         (
             "serveo",
-            "Forwarding HTTP traffic from https://c629a466dce8453e-38-25-151-89.serveousercontent.com\r\nhttps://console.serveo.net/settings\r\n",
-            "https://c629a466dce8453e-38-25-151-89.serveousercontent.com",
+            "Forwarding HTTP traffic from https://c629a466dce8453e-203-0-113-89.serveousercontent.com\r\nhttps://console.serveo.net/settings\r\n",
+            "https://c629a466dce8453e-203-0-113-89.serveousercontent.com",
         ),
         (
             "serveo",
