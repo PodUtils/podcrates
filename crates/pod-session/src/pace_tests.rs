@@ -53,6 +53,41 @@ fn a_full_window_doubles_while_no_queue_shows_and_stops_at_the_road_s() {
     assert_eq!(windows[7], 6 * MIB, "{windows:?}");
 }
 
+/// The start on a path of 10 Mbit/s: the first acknowledgement comes in time
+/// and makes room. The ones after it come while the answer is late, which is
+/// the first sign of a queue: they make none, and the window then falls to what
+/// the path delivers.
+#[test]
+fn the_start_ends_at_the_first_late_answer() {
+    let (mut pace, start) = (Pace::new(6 * MIB), Instant::now());
+    assert!(pace.sending(start, (0, START as u64), 0, true));
+    pace.acknowledged(start + 40 * MS, 0, true);
+    assert_eq!((pace.base(), pace.window()), (Some(40 * MS), START));
+    let mut heard = |at: u32, lumps: u64| {
+        pace.acknowledged(start + at * MS, lumps * ACK_EVERY, false);
+        pace.window()
+    };
+    let lump = ACK_EVERY as usize;
+    assert_eq!(heard(92, 1), START + lump);
+    assert_eq!([heard(145, 2), heard(197, 3), heard(250, 4)], [START + 2 * lump; 3], "the answer is late");
+    let after = heard(302, 5);
+    assert!((FLOOR..START / 2).contains(&after), "{after} bytes for a path that takes 64 KiB in 52 ms");
+}
+
+/// A link that takes the place of another one over the same relay keeps the
+/// base, and three quarters of the window until its first round.
+#[test]
+fn a_move_keeps_the_base_and_three_quarters_of_the_window() {
+    let mut round = Round::new(6 * MIB);
+    (0..8).for_each(|_| round.goes(100 * MS));
+    let next = round.pace.moved(6 * MIB);
+    assert_eq!((next.base(), next.window()), (Some(100 * MS), 6 * MIB / 4 * 3));
+    let mut round = Round { pace: next, ..round };
+    (0..4).for_each(|_| round.goes(100 * MS));
+    assert_eq!(round.pace.window(), 6 * MIB);
+    assert_eq!(round.pace.moved(PAIR_WINDOW).window(), PAIR_WINDOW, "never above the window of the road");
+}
+
 /// An echo, a shell, a small answer: nothing is asked, and the window stays.
 #[test]
 fn a_stream_of_small_messages_asks_nothing_and_never_grows() {

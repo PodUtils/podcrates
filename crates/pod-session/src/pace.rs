@@ -16,8 +16,10 @@
 //!   queue that the rule allows: half of `base`, from [`ROOM_LEAST`] to
 //!   [`ROOM_MOST`]. `lump` is what a far end can hold back: [`ACK_EVERY`]
 //!   bytes, or those of [`ACK_DELAY`].
-//! * While the window is full and no queue shows, it doubles for each round. It
-//!   starts at [`START`].
+//! * It starts at [`START`]. Up to the first sign of a queue it grows by each
+//!   byte that is acknowledged, so it doubles in each round trip: an answer that
+//!   is late is the sign. After that it doubles for a round that filled it with
+//!   no queue.
 //! * It is never above the window of the road, and never below [`FLOOR`]. A
 //!   late answer, or none, makes it smaller at most.
 //! * The base is of use only while a round trip near it comes now and then.
@@ -26,7 +28,8 @@
 //!   and measures. Only two such measures in a row make the base larger: one
 //!   can hold the queue of another stream.
 //! * A link that carried nothing for [`FORGET`] measures from the start, as
-//!   each new link does.
+//!   each new link does. A link that takes the place of another one over the
+//!   same relay goes on from there ([`Pace::moved`]).
 //!
 //! Sans-IO: the caller gives the time and the offsets. Each step is an event of
 //! `tracing` at the level `TRACE` with the target [`TRACE`].
@@ -93,6 +96,8 @@ enum Drain {
 pub struct Pace {
     most: usize,
     window: usize,
+    /// No queue showed yet: the window grows with the acknowledged bytes.
+    starts: bool,
     base: Option<Duration>,
     /// When the base is measured again; `None`: at the next answer.
     check_at: Option<Instant>,
@@ -148,6 +153,7 @@ impl Pace {
         Pace {
             most,
             window: most.min(START),
+            starts: true,
             base: None,
             check_at: None,
             longer: None,
@@ -184,7 +190,21 @@ impl Pace {
         (self.base, self.check_at, self.longer) = (None, None, None);
         (self.slow, self.rate) = (0, 0);
         (self.drain, self.question) = (Drain::Off, None);
+        self.starts = true;
         self.says("start again", None, Duration::ZERO);
+    }
+
+    /// This pace for a new link over the same relay, whose road allows `most`:
+    /// the path is the same, and its base and rate hold. Three quarters of the
+    /// window go first, as the new connection has no speed yet.
+    pub fn moved(self, most: usize) -> Pace {
+        let most = most.max(1);
+        let window = (self.window / 4 * 3).max(FLOOR).min(most);
+        let acked = self.acked;
+        let next = Pace { most, window, slow: 0, longer: None, sent: acked, question: None, asked: None, ..self };
+        let next = Pace { drain: Drain::Off, moved: None, ..next };
+        next.says("moved", None, Duration::ZERO);
+        next
     }
 
     /// The event of a step: why, the window in KiB, the round trip `took` and
@@ -230,6 +250,7 @@ impl Pace {
         let progress = acked > self.acked;
         if progress {
             self.moves(now);
+            self.grows(now, acked);
         }
         self.acked = self.acked.max(acked);
         self.sent = self.sent.max(acked);
@@ -240,6 +261,17 @@ impl Pace {
         // No question follows an answer that moved nothing: a far end whose
         // application stands still is asked again once it moves.
         progress && self.asks(now, false)
+    }
+
+    /// The start: each byte that the far end has makes room for two, while the
+    /// bytes in flight use the window and no answer is late.
+    fn grows(&mut self, now: Instant, acked: u64) {
+        let Some(base) = self.base.filter(|_| self.starts && self.drain == Drain::Off) else { return };
+        let waits = self.question.map(|question| now.saturating_duration_since(question.at));
+        let used = self.sent.saturating_sub(self.acked).saturating_mul(2) >= self.window as u64;
+        if used && waits.is_none_or(|waits| waits <= base + room(base) / 2) {
+            self.window = self.window.saturating_add((acked - self.acked) as usize).min(self.most);
+        }
     }
 
     /// Whether a question goes at `now`, which is then the one that waits. A
@@ -277,6 +309,7 @@ impl Pace {
         let Some(base) = self.base.filter(|_| self.drain == Drain::Off) else { return };
         let rate = per_second(self.acked - question.acked, took);
         if is_slow(took, rate, base) {
+            self.starts = false;
             let window = self.window.min(goal(rate, base)).max(self.floor());
             if std::mem::replace(&mut self.window, window) > window {
                 self.says("cut before the answer", Some(&question), took);
@@ -343,7 +376,11 @@ impl Pace {
         // reads: a slow application there holds the rest back.
         let taken = self.acked + 2 * ACK_EVERY >= question.sent;
         let quiet = took <= base + allowed / 2 && taken;
+        let starts = self.starts;
+        self.starts = starts && quiet;
         let (window, why) = match (quiet, filled) {
+            (true, _) if starts => (self.window, "start: no queue"),
+            (false, _) if starts => (goal.min(self.window), "start: a queue"),
             (true, true) if question.window == self.most => (twice, "no queue: the most"),
             (true, true) => (twice, "no queue: twice"),
             (true, false) => (question.window, "no queue: not filled"),

@@ -162,6 +162,12 @@ impl Stream {
         self.gave.iter().find(|(_, had)| *had >= bytes).map(|(at, _)| *at)
     }
 
+    /// The longest delay in ms of a message that went before the second `end`.
+    pub fn worst(&self, end: f64) -> u64 {
+        let before = self.took.iter().filter(|(at, _)| (*at as f64) < end * SECOND as f64);
+        before.map(|(_, took)| took / MS).max().unwrap_or(u64::MAX)
+    }
+
     /// From the second `from` to the second `to`; the messages are those that
     /// went in it.
     pub fn seen(&self, from: f64, to: f64) -> Seen {
