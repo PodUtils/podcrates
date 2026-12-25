@@ -1,6 +1,6 @@
 //! The operator's DERP relay for `podssh ts` (`ajam-ts-relay` of
-//! `pod-services`), in the order of its Worker: a `preferred` middleware
-//! before the Worker, a `slow` one after it, one with no state out; and a
+//! `pod-services`), in the order of its Worker: a `preferred` and a `slow`
+//! middleware before the Worker, one with no state out; and a
 //! client with no list of its own tries the rest of the relay after the
 //! ticket's server.
 
@@ -30,9 +30,9 @@ fn a_middleware_with_no_state_is_out_and_the_worker_is_the_list() {
 }
 
 #[test]
-fn a_preferred_middleware_comes_first_and_a_slow_one_last() {
+fn each_middleware_that_answers_comes_before_the_worker() {
     assert_eq!(authorities(&servers::operator_with(&probed(State::Preferred))), [MIDDLEWARE, WORKER]);
-    assert_eq!(authorities(&servers::operator_with(&probed(State::Slow))), [WORKER, MIDDLEWARE]);
+    assert_eq!(authorities(&servers::operator_with(&probed(State::Slow))), [MIDDLEWARE, WORKER]);
     assert_eq!(authorities(&servers::operator_with(&probed(State::Down))), [WORKER]);
 }
 

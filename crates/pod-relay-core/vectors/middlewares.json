@@ -163,15 +163,15 @@
         "mw-sin-1": [{ "at_ms": 1767225600000, "reason": "status 503" }]
       },
       "own": [{ "name": "cloudflare", "host": "tcp.ts.relay.ajam.dev", "region": "default" }],
-      "order": ["mw-lax-1", "cloudflare", "mw-fra-1"],
+      "order": ["mw-lax-1", "mw-fra-1", "cloudflare"],
       "left_out": ["mw-nrt-1", "mw-sin-1"],
       "hosts": [
         { "rank": 0, "name": "mw-lax-1", "host": "mw-lax-1.ts.relay.ajam.dev", "region": "us-west", "colo": "LAX",
           "kind": "middleware", "state": "preferred", "probe_ms": 70, "url": "wss://mw-lax-1.ts.relay.ajam.dev/derp" },
-        { "rank": 1, "name": "cloudflare", "host": "tcp.ts.relay.ajam.dev", "region": "default", "colo": null,
-          "kind": "cloudflare", "url": "wss://tcp.ts.relay.ajam.dev/derp" },
-        { "rank": 2, "name": "mw-fra-1", "host": "mw-fra-1.ts.relay.ajam.dev", "region": "eu-central", "colo": "FRA",
-          "kind": "middleware", "state": "slow", "probe_ms": 300, "url": "wss://mw-fra-1.ts.relay.ajam.dev/derp" }
+        { "rank": 1, "name": "mw-fra-1", "host": "mw-fra-1.ts.relay.ajam.dev", "region": "eu-central", "colo": "FRA",
+          "kind": "middleware", "state": "slow", "probe_ms": 300, "url": "wss://mw-fra-1.ts.relay.ajam.dev/derp" },
+        { "rank": 2, "name": "cloudflare", "host": "tcp.ts.relay.ajam.dev", "region": "default", "colo": null,
+          "kind": "cloudflare", "url": "wss://tcp.ts.relay.ajam.dev/derp" }
       ],
       "derp_region": { "code": "ajam", "name": "ajam.dev relay-middlewares" },
       "derp_map": {

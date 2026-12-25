@@ -165,8 +165,8 @@ pub fn fleet_with(main: bool) -> Vec<Server> {
 }
 
 /// The operator's DERP relay for `podssh ts` (`ajam-ts-relay` of
-/// `pod-services`): each `preferred` middleware, the Worker, each `slow`
-/// middleware, by the order of `pod_relay_core::middleware`. A middleware
+/// `pod-services`): each `preferred` middleware, each `slow` one, then the
+/// Worker, by the order of `pod_relay_core::middleware`. A middleware
 /// with no state of a fact is out of the list: a stale middleware never
 /// goes first.
 pub fn operator() -> Vec<Server> {

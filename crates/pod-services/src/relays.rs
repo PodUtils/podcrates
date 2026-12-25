@@ -1,6 +1,6 @@
 //! The hosts of an own relay in the order of its Worker (feature `relays`):
 //! the `preferred` middlewares, then the own hosts, then the `slow`
-//! middlewares, by `pod_relay_core::middleware::plan`. A `down` or
+//! middlewares (at the DERP relay the own hosts last), by `pod_relay_core::middleware::plan`. A `down` or
 //! `unknown` middleware is out of the order.
 //!
 //! A middleware of a service is an endpoint with the facts `NAME-colo` and
