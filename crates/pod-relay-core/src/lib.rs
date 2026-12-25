@@ -25,7 +25,8 @@
 //! global and prints nothing, so that it builds for each native target and
 //! for `wasm32-unknown-unknown` (call C1684).
 //!
-//! The vectors of the middlewares are `vectors/middlewares.json`; the facts
+//! The vectors of the index of a net are `vectors/net-index.json`
+//! (`docs/relay-nets.md`). The vectors of the middlewares are `vectors/middlewares.json`; the facts
 //! of the three relays are `vectors/relay-facts.json`. The
 //! vectors of the token are `vectors/tokens.json`: the tests of this
 //! crate, the test `wire_vectors` of `pod-relay` and

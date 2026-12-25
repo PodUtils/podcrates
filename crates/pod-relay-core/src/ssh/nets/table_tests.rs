@@ -1,0 +1,299 @@
+//! The tests of the table of the nets: who reads, what a put changes, the
+//! floor of a serial, and the limits against a flood.
+
+use std::sync::atomic::AtomicBool;
+
+use base64::Engine as _;
+use ed25519_dalek::{Signer, SigningKey};
+use sha2::{Digest, Sha256};
+
+use super::super::index::{Index, Listed};
+use super::super::sshsig;
+use super::*;
+
+const NOW_S: u64 = 1_793_577_600;
+const NOW: u64 = NOW_S * 1000;
+const DAY: u64 = 86_400;
+
+fn key(seed: u8) -> Key {
+    SigningKey::from_bytes(&[seed; 32]).verifying_key().to_bytes()
+}
+
+fn id(seed: u8) -> OwnerId {
+    OwnerId::of(&key(seed))
+}
+
+/// The put of `index` with the signature of the owner of `seed`.
+fn signed(seed: u8, index: &Index, body: Option<&[u8]>) -> Put {
+    let text = index.to_text();
+    let signature = SigningKey::from_bytes(&[seed; 32]).sign(&sshsig::to_sign(sshsig::NAMESPACE, text.as_bytes()));
+    let blob = sshsig::blob(&index.owner, sshsig::NAMESPACE, &signature.to_bytes());
+    let signature = base64::engine::general_purpose::STANDARD.encode(blob);
+    Put { index: text, signature, body: body.map(<[u8]>::to_vec) }
+}
+
+/// A list of the owner of `seed`, signed at `issued` for 90 days.
+fn list(seed: u8, serial: u64, issued: u64, members: &[u8]) -> Put {
+    let body = b"the body";
+    let list = Listed {
+        expires: issued + 90 * DAY,
+        body: Sha256::digest(body).into(),
+        size: body.len() as u64,
+        members: members.iter().map(|seed| key(*seed)).collect(),
+    };
+    signed(seed, &Index { owner: key(seed), serial, issued, list: Some(list) }, Some(body))
+}
+
+fn deletion(seed: u8, serial: u64, issued: u64) -> Put {
+    signed(seed, &Index { owner: key(seed), serial, issued, list: None }, None)
+}
+
+/// The files of a relay, which a test makes fail, and its clock.
+#[derive(Clone, Default)]
+struct Relay {
+    files: Arc<Mutex<BTreeMap<OwnerId, Vec<u8>>>>,
+    broken: Arc<AtomicBool>,
+    clock: Arc<AtomicU64>,
+}
+
+impl Relay {
+    /// The nets that a start reads from the files.
+    fn start(&self, limits: Limits) -> Nets {
+        let records = lock(&self.files).values().map(|file| Record::from_file(file).expect("a record")).collect();
+        let (files, broken, clock) = (self.files.clone(), self.broken.clone(), self.clock.clone());
+        let keep: Keep = Arc::new(move |owner: &OwnerId, body: Option<&[u8]>| {
+            if broken.load(Ordering::SeqCst) {
+                return Err("no space".into());
+            }
+            match body {
+                Some(body) => lock(&files).insert(*owner, body.to_vec()),
+                None => lock(&files).remove(owner),
+            };
+            Ok(())
+        });
+        Nets::open(records, keep, None, limits, Arc::new(move || clock.load(Ordering::SeqCst)))
+    }
+}
+
+/// An address of its own for each `n`.
+fn from(n: u8) -> Who {
+    Who::of(Some(std::net::Ipv4Addr::new(192, 0, 2, n).into()))
+}
+
+fn code<T: std::fmt::Debug>(got: Result<T, Refusal>) -> Code {
+    got.expect_err("a refusal").code
+}
+
+const LAPTOP: u8 = 1;
+const LAB: u8 = 2;
+const OWNER: u8 = 0x5a;
+
+#[test]
+fn a_member_and_the_owner_read_the_newest_list_and_nobody_else() {
+    let nets = Relay::default().start(Limits::default());
+    let put = list(OWNER, 7, NOW_S, &[LAPTOP, LAB]);
+    let took = nets.put(&id(OWNER), put.clone(), from(1), NOW).unwrap();
+    assert_eq!(took, Took { serial: 7, taken_ms: NOW, changed: true });
+    for reader in [LAPTOP, LAB, OWNER] {
+        let got = nets.read(&id(OWNER), &key(reader), 0, NOW + 5).unwrap();
+        assert_eq!((&got["serial"], &got["taken"], &got["now"]), (&json!(7), &json!(NOW), &json!(NOW + 5)));
+        assert_eq!((&got["changed"], &got["index"]), (&json!(true), &json!(put.index)));
+        assert_eq!(Put::read(got.to_string().as_bytes()), Ok(put.clone()), "the list as the owner gave it");
+    }
+    let stranger = nets.read(&id(OWNER), &key(9), 0, NOW).unwrap_err();
+    assert_eq!(stranger.code, Code::NotListed);
+    // An owner with no list here gives the same answer.
+    assert_eq!(nets.read(&id(0x5b), &key(9), 0, NOW).unwrap_err(), stranger);
+}
+
+#[test]
+fn a_member_with_the_serial_gets_the_time_and_no_list() {
+    let nets = Relay::default().start(Limits::default());
+    nets.put(&id(OWNER), list(OWNER, 7, NOW_S, &[LAPTOP]), from(1), NOW).unwrap();
+    let got = nets.read(&id(OWNER), &key(LAPTOP), 7, NOW + 60_000).unwrap();
+    assert_eq!(got, json!({ "serial": 7, "taken": NOW, "now": NOW + 60_000, "changed": false }));
+    let behind = nets.read(&id(OWNER), &key(LAPTOP), 6, NOW).unwrap();
+    assert_eq!(behind["changed"], json!(true));
+    let ahead = nets.read(&id(OWNER), &key(LAPTOP), 8, NOW).unwrap();
+    assert_eq!((&ahead["changed"], &ahead["serial"]), (&json!(true), &json!(7)), "the member sees an older one");
+}
+
+#[test]
+fn a_list_that_ended_is_read_and_gives_no_leg() {
+    let nets = Relay::default().start(Limits::default());
+    nets.put(&id(OWNER), list(OWNER, 7, NOW_S, &[LAPTOP, LAB]), from(1), NOW).unwrap();
+    let end = NOW + 90 * DAY * 1000;
+    assert!(nets.leg(&id(OWNER), &key(LAPTOP), &key(LAB), end - 1000).is_ok());
+    assert_eq!(code(nets.leg(&id(OWNER), &key(LAPTOP), &key(LAB), end)), Code::Ended);
+    assert_eq!(code(nets.member(&id(OWNER), &key(LAPTOP), end)), Code::Ended);
+    assert!(nets.read(&id(OWNER), &key(LAPTOP), 0, end).is_ok());
+    assert!(nets.names(&id(OWNER), &key(LAPTOP)), "what it opened stays");
+}
+
+#[test]
+fn a_leg_needs_both_keys_in_one_list() {
+    let nets = Relay::default().start(Limits::default());
+    nets.put(&id(OWNER), list(OWNER, 1, NOW_S, &[LAPTOP]), from(1), NOW).unwrap();
+    nets.put(&id(0x5b), list(0x5b, 1, NOW_S, &[LAB]), from(1), NOW).unwrap();
+    assert_eq!(code(nets.leg(&id(OWNER), &key(LAPTOP), &key(LAB), NOW)), Code::NotInNet);
+    assert_eq!(code(nets.leg(&id(0x5b), &key(LAPTOP), &key(LAB), NOW)), Code::NotListed);
+}
+
+/// The serial of a deleted list survives a restart: the old list with the
+/// machine that was thrown out does not come back.
+#[test]
+fn an_old_list_does_not_come_back_after_a_deletion_and_a_restart() {
+    let relay = Relay::default();
+    let nets = relay.start(Limits::default());
+    let old = list(OWNER, 7, NOW_S, &[LAPTOP]);
+    nets.put(&id(OWNER), old.clone(), from(1), NOW).unwrap();
+    nets.put(&id(OWNER), deletion(OWNER, 8, NOW_S + 1), from(1), NOW + 1000).unwrap();
+    assert_eq!(code(nets.read(&id(OWNER), &key(LAPTOP), 7, NOW + 2000)), Code::NotListed);
+    let file = String::from_utf8(lock(&relay.files)[&id(OWNER)].clone()).unwrap();
+    assert!(!file.contains(&pairs::hex(&key(LAPTOP))) && !file.contains("index"), "the floor alone: {file}");
+
+    let nets = relay.start(Limits::default());
+    let refused = nets.put(&id(OWNER), old, from(1), NOW + 3000).unwrap_err();
+    assert_eq!((refused.code, refused.known), (Code::OldSerial, Some((8, true))));
+    let owner = nets.read(&id(OWNER), &key(OWNER), 0, NOW + 3000).unwrap();
+    assert_eq!((&owner["serial"], &owner["held"], &owner["deleted"]), (&json!(8), &json!(false), &json!(true)));
+    assert!(nets.put(&id(OWNER), list(OWNER, 9, NOW_S + 2, &[LAB]), from(1), NOW + 3000).unwrap().changed);
+}
+
+/// The floor stays until each older index has ended, and then goes.
+#[test]
+fn the_floor_goes_when_each_older_index_has_ended() {
+    let relay = Relay::default();
+    let nets = relay.start(Limits::default());
+    nets.put(&id(OWNER), deletion(OWNER, 8, NOW_S), from(1), NOW).unwrap();
+    let last = NOW + (LIFE_S + AHEAD_S) * 1000;
+    assert!(nets.tidy(last).dropped.is_empty());
+    assert_eq!(nets.counts(), (0, 1));
+    nets.tidy(last + 1000);
+    assert_eq!((nets.counts(), lock(&relay.files).len()), ((0, 0), 0));
+    let old = list(OWNER, 7, NOW_S, &[LAPTOP]);
+    assert_eq!(code(nets.put(&id(OWNER), old, from(1), last + 1000)), Code::PutEnded);
+}
+
+#[test]
+fn an_unused_list_goes_and_its_floor_stays() {
+    let relay = Relay::default();
+    let nets = relay.start(Limits::default());
+    let put = list(OWNER, 7, NOW_S, &[LAPTOP]);
+    nets.put(&id(OWNER), put.clone(), from(1), NOW).unwrap();
+    // A read 20 days later is a use, which the file learns of.
+    nets.read(&id(OWNER), &key(LAPTOP), 7, NOW + 20 * DAY * 1000).unwrap();
+    assert!(nets.tidy(NOW + 20 * DAY * 1000).dropped.is_empty());
+    let nets = relay.start(Limits::default());
+    assert!(nets.tidy(NOW + 40 * DAY * 1000).dropped.is_empty(), "used 20 days ago, also after a restart");
+    assert_eq!(nets.tidy(NOW + 50 * DAY * 1000).dropped, [id(OWNER)]);
+    assert_eq!(nets.counts(), (0, 1));
+    let old = list(OWNER, 6, NOW_S, &[LAB]);
+    assert_eq!(code(nets.put(&id(OWNER), old, from(1), NOW + 50 * DAY * 1000)), Code::OldSerial);
+    // A member that holds the list gives it back.
+    assert!(nets.put(&id(OWNER), put, from(1), NOW + 50 * DAY * 1000).unwrap().changed);
+    assert!(nets.member(&id(OWNER), &key(LAPTOP), NOW + 50 * DAY * 1000).is_ok());
+}
+
+#[test]
+fn a_write_that_fails_changes_nothing() {
+    let relay = Relay::default();
+    let nets = relay.start(Limits::default());
+    nets.put(&id(OWNER), list(OWNER, 7, NOW_S, &[LAPTOP]), from(1), NOW).unwrap();
+    relay.broken.store(true, Ordering::SeqCst);
+    let failed = nets.put(&id(OWNER), list(OWNER, 8, NOW_S, &[]), from(1), NOW).unwrap_err();
+    assert_eq!((failed.code, failed.wait_s), (Code::Store, Some(30)));
+    assert!(!failed.words.contains("no space"), "the fault of the host is not the client's to read");
+    assert!(nets.names(&id(OWNER), &key(LAPTOP)));
+    relay.broken.store(false, Ordering::SeqCst);
+    assert!(nets.put(&id(OWNER), list(OWNER, 8, NOW_S, &[]), from(1), NOW).unwrap().changed, "the same put again");
+}
+
+/// A flood fills the table: a new owner is refused, and the owner that was
+/// there still changes, deletes and brings back its list.
+#[test]
+fn a_full_table_refuses_a_new_owner_and_never_one_that_is_there() {
+    let nets = Relay::default().start(Limits { lists: 3, new_by_address: 100, ..Limits::default() });
+    nets.put(&id(OWNER), list(OWNER, 1, NOW_S, &[LAPTOP]), from(1), NOW).unwrap();
+    for seed in [10, 11] {
+        nets.put(&id(seed), list(seed, 1, NOW_S, &[]), from(2), NOW).unwrap();
+    }
+    assert_eq!(code(nets.put(&id(12), list(12, 1, NOW_S, &[]), from(3), NOW)), Code::Full);
+    assert!(nets.put(&id(OWNER), list(OWNER, 2, NOW_S, &[LAPTOP, LAB]), from(1), NOW).unwrap().changed);
+    assert!(nets.names(&id(OWNER), &key(LAPTOP)));
+    assert_eq!(nets.counts(), (3, 0));
+}
+
+#[test]
+fn a_table_full_of_floors_keeps_each_one() {
+    let nets = Relay::default().start(Limits { records: 2, ..Limits::default() });
+    for seed in [10, 11] {
+        nets.put(&id(seed), deletion(seed, 5, NOW_S), from(1), NOW).unwrap();
+    }
+    assert_eq!(code(nets.put(&id(12), list(12, 1, NOW_S, &[]), from(1), NOW)), Code::Full);
+    for seed in [10, 11] {
+        assert_eq!(code(nets.put(&id(seed), list(seed, 4, NOW_S, &[]), from(1), NOW)), Code::OldSerial);
+    }
+}
+
+#[test]
+fn new_owners_have_a_rate_for_an_address_and_for_all() {
+    let relay = Relay::default();
+    let nets = relay.start(Limits { new_by_address: 2, new_in_all: 3, ..Limits::default() });
+    for seed in [10, 11] {
+        nets.put(&id(seed), list(seed, 1, NOW_S, &[]), from(1), NOW).unwrap();
+    }
+    let braked = nets.put(&id(12), list(12, 1, NOW_S, &[]), from(1), NOW).unwrap_err();
+    assert_eq!((braked.code, braked.wait_s), (Code::SlowDown, Some(DAY)));
+    nets.put(&id(12), list(12, 1, NOW_S, &[]), from(2), NOW).unwrap();
+    assert_eq!(code(nets.put(&id(13), list(13, 1, NOW_S, &[]), from(3), NOW)), Code::SlowDown);
+    assert!(nets.put(&id(10), list(10, 2, NOW_S, &[]), from(1), NOW).unwrap().changed, "an owner that is there");
+    relay.clock.store(DAY * 1000, Ordering::SeqCst);
+    assert!(nets.put(&id(13), list(13, 1, NOW_S, &[]), from(3), NOW).is_ok(), "a day later");
+}
+
+/// With the default limits, the floors of a flood that never ends fit.
+#[test]
+fn the_new_owners_of_the_life_of_a_floor_fit_the_records() {
+    let limits = Limits::default();
+    assert!(limits.new_in_all as u64 * LIFE_S / DAY <= limits.records as u64);
+}
+
+#[test]
+fn an_owner_has_a_rate_of_changes_and_an_address_one_of_requests() {
+    let nets = Relay::default().start(Limits { changes: 2, requests: 2, ..Limits::default() });
+    for serial in [1, 2] {
+        nets.put(&id(OWNER), list(OWNER, serial, NOW_S, &[]), from(1), NOW).unwrap();
+    }
+    assert_eq!(code(nets.put(&id(OWNER), list(OWNER, 3, NOW_S, &[]), from(2), NOW)), Code::SlowDown);
+    assert!(!nets.put(&id(OWNER), list(OWNER, 2, NOW_S, &[]), from(1), NOW).unwrap().changed, "no change, no rate");
+    assert!(nets.put(&id(10), list(10, 1, NOW_S, &[]), from(1), NOW).is_ok(), "another owner");
+    assert!(nets.count(from(1)).is_ok() && nets.count(from(1)).is_ok());
+    assert_eq!(code(nets.count(from(1))), Code::SlowDown);
+    assert!(nets.count(from(2)).is_ok(), "another address");
+}
+
+#[test]
+fn the_operator_names_the_owners() {
+    let mut nets = Relay::default().start(Limits::default());
+    nets.admits = Some(Arc::new(|owner: &Key| *owner == key(OWNER)));
+    assert!(nets.put(&id(OWNER), list(OWNER, 1, NOW_S, &[]), from(1), NOW).is_ok());
+    assert_eq!(code(nets.put(&id(10), list(10, 1, NOW_S, &[]), from(1), NOW)), Code::OwnerRefused);
+    assert_eq!(nets.offer()["owners"], "listed");
+}
+
+/// A file that a hand changed is no record: the relay does not start on it.
+#[test]
+fn a_record_that_does_not_verify_is_refused() {
+    let relay = Relay::default();
+    let nets = relay.start(Limits::default());
+    nets.put(&id(OWNER), list(OWNER, 7, NOW_S, &[LAPTOP]), from(1), NOW).unwrap();
+    let text = String::from_utf8(lock(&relay.files)[&id(OWNER)].clone()).unwrap();
+    assert!(Record::from_file(text.as_bytes()).is_ok());
+    for (from, to) in [("\"serial\":7", "\"serial\":6"), ("serial 7", "serial 8"), ("\"version\":1", "\"version\":2")] {
+        let changed = text.replacen(from, to, 1);
+        assert_ne!(changed, text, "{from}");
+        assert!(Record::from_file(changed.as_bytes()).is_err(), "{to}");
+    }
+    assert!(Record::from_file(&text.as_bytes()[..text.len() / 2]).is_err(), "a half file");
+}

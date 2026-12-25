@@ -17,14 +17,23 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 zeroize = { workspace = true }
-# The keys of the mint for keys: the allowlist of a node, the Ed25519 check
-# of a signature. Optional, so that a Worker links no key code.
+# The Ed25519 check of a signature (feature `proof`): pure Rust, with no
+# randomness.
+ed25519-dalek = { workspace = true, optional = true }
+# The keys of the mint for keys: the allowlist of a node, the forms of a key.
+# Optional, as it reads the system's randomness, which a Worker does not have.
 pod-identity = { workspace = true, optional = true }
 
 [features]
+default = ["nets"]
+# The proof of an Ed25519 key for a request (`ssh::proof`).
+proof = ["dep:ed25519-dalek"]
+# The nets that a public relay keeps (`ssh::nets`, docs/relay-nets.md): the
+# signed index, the put, the store, and the pairs of a net.
+nets = ["proof"]
 # The mint for keys of the ssh relay (`ssh::keys`): a key's proof of a
 # challenge, a list of keys, the members of a net.
-keys = ["dep:pod-identity"]
+keys = ["proof", "dep:pod-identity"]
 # The mint for the members of a net (`ssh::keys::net`): the verdict of the
 # net's document and its policy on a key.
 net = ["keys", "pod-identity/net"]

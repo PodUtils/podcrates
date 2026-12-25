@@ -13,35 +13,19 @@
 //! them again for each request, from a file or from the copy of a URL's
 //! list ([`Held`]).
 
-use std::collections::HashMap;
-use std::sync::Mutex;
-
 use base64::Engine as _;
 use pod_identity::PublicKey;
 use pod_identity::allow::Allowlist;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::once::Once;
+use super::proof::{self as proving, Read};
+
+/// The proof itself, which each keyed request of the relay takes.
+pub use super::proof::{Answered, Asked, CHALLENGE_MS, LABEL, SIGN, ask_body, message, same_name};
 
 #[cfg(feature = "net")]
 pub mod net;
-
-/// How long a challenge may be answered.
-pub const CHALLENGE_MS: u64 = 60_000;
-
-/// The first bytes of each signed message: its purpose and its version, so
-/// that no signature of the key serves another proof. The client
-/// (`pod_relay::keyed`) signs with this one, and sends [`proof`].
-pub const LABEL: &[u8] = b"podssh relay key, version 1\0";
-
-/// The words of the `401` that say what to sign.
-pub const SIGN: &str = "podssh relay key, version 1";
-
-/// What a key signs: the label, the relay's name as the request's `Host`
-/// sends it, the path, and the relay's challenge, apart by a zero byte.
-pub fn message(host: &str, path: &str, challenge: &str) -> Vec<u8> {
-    [LABEL, host.as_bytes(), b"\0", path.as_bytes(), b"\0", challenge.as_bytes()].concat()
-}
 
 /// The body that proves the key `identity` for `challenge`: the key, the
 /// challenge and the key's signature of [`message`], as a client sends it.
@@ -124,19 +108,6 @@ impl<'a> Whom<'a> {
     }
 }
 
-/// The challenges answered, each until its end, so that none is taken twice.
-#[derive(Default)]
-pub struct Answered(Mutex<HashMap<String, u64>>);
-
-impl Answered {
-    /// Take `challenge`, which ends at `ends`: false when it was taken before.
-    pub fn take(&self, challenge: &str, ends: u64, now_ms: u64) -> bool {
-        let mut taken = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        taken.retain(|_, end| *end > now_ms);
-        taken.insert(challenge.to_string(), ends).is_none()
-    }
-}
-
 /// The copy of a list that a URL serves, and when it came: read until its
 /// TTL and its stale window pass, then no one mints.
 #[derive(Debug, Clone)]
@@ -192,16 +163,6 @@ pub enum Proof {
     Refused(String),
 }
 
-/// A request to prove: the `Host` of its head, the name that its TLS asked
-/// for, its path, and its body.
-#[derive(Debug, Clone, Copy)]
-pub struct Asked<'a> {
-    pub host: &'a str,
-    pub sni: Option<&'a str>,
-    pub path: &'a str,
-    pub body: &'a [u8],
-}
-
 /// The challenges of this run and the ones that a key answered.
 pub struct Prover<'a> {
     pub once: &'a Once,
@@ -213,32 +174,18 @@ impl Prover<'_> {
     /// request with no proof gets a challenge of `nonce`, 16 bytes that the
     /// caller drew.
     pub fn prove(&self, whom: &Whom<'_>, asked: &Asked<'_>, now_ms: u64, nonce: [u8; 16]) -> Proof {
-        let value: Value = serde_json::from_slice(asked.body).unwrap_or(Value::Null);
-        let field = |name: &str| value.get(name).and_then(Value::as_str);
-        let (Some(key), Some(challenge), Some(signature)) = (field("key"), field("challenge"), field("signature"))
-        else {
-            let (challenge, ends) = self.once.challenge(now_ms, CHALLENGE_MS, nonce);
-            return Proof::Ask(challenge, ends);
+        let signed = match proving::read(self.once, asked, now_ms, |key| PublicKey::parse(key).map(|key| key.0)) {
+            Read::Bare => {
+                let (challenge, ends) = self.once.challenge(now_ms, CHALLENGE_MS, nonce);
+                return Proof::Ask(challenge, ends);
+            }
+            Read::Stale => {
+                return Proof::Refused("the challenge is not this relay's, or it ended; ask again".into());
+            }
+            Read::Refused(why) => return Proof::Refused(why),
+            Read::Signed(signed) => signed,
         };
-        // A request that names another relay than the one that its TLS
-        // reached was sent on by a relay in the middle, with a signature made
-        // for it.
-        if asked.sni.is_some_and(|sni| !same_name(asked.host, sni)) {
-            return Proof::Refused("the request's Host is not the name that its TLS asked for".into());
-        }
-        let Some(ends) = self.once.check_challenge(challenge, now_ms) else {
-            return Proof::Refused("the challenge is not this relay's, or it ended; ask again".into());
-        };
-        let Some(key) = PublicKey::parse(key) else {
-            return Proof::Refused("the key is not an Ed25519 key in 64 hex digits".into());
-        };
-        let signature = base64::engine::general_purpose::STANDARD.decode(signature).ok();
-        let Some(signature) = signature.and_then(|s| <[u8; 64]>::try_from(s).ok()) else {
-            return Proof::Refused("the signature is not 64 bytes in base64".into());
-        };
-        if !key.verifies(&message(asked.host, asked.path, challenge), &signature) {
-            return Proof::Refused(format!("the signature does not verify for the key {}", key.fingerprint()));
-        }
+        let key = PublicKey(signed.key);
         // Whom the key is, once its holder proved itself: the net's words
         // name the net and the member, which a stranger with a member's
         // public key and no signature of it must not learn.
@@ -246,29 +193,11 @@ impl Prover<'_> {
             Ok(member) => member,
             Err(why) => return Proof::Refused(why),
         };
-        if !self.answered.take(challenge, ends, now_ms) {
+        if !self.answered.take(&signed.challenge, signed.ends, now_ms) {
             return Proof::Refused("this challenge was answered before; ask again".into());
         }
         Proof::Key(key, member)
     }
-}
-
-/// The body of the `401` that asks for a key: the challenge and its end.
-pub fn ask_body(challenge: &str, ends: u64) -> String {
-    json!({ "challenge": challenge, "expires": ends, "sign": SIGN }).to_string()
-}
-
-/// Whether the `Host` of a request names `sni`, with no port and in any
-/// case.
-pub fn same_name(host: &str, sni: &str) -> bool {
-    let name = match host.strip_prefix('[') {
-        Some(rest) => rest.split(']').next().unwrap_or_default(),
-        None => match host.rsplit_once(':') {
-            Some((name, port)) if port.bytes().all(|b| b.is_ascii_digit()) => name,
-            _ => host,
-        },
-    };
-    name.trim_end_matches('.').eq_ignore_ascii_case(sni.trim_end_matches('.'))
 }
 
 #[cfg(test)]

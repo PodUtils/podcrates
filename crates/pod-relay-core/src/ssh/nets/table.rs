@@ -1,0 +1,334 @@
+//! The records of a relay, and the limits that keep a flood of new owners
+//! from the owners that are there (section 6 of `docs/relay-nets.md`): a full
+//! table refuses a new owner, and never drops, shortens or delays what it
+//! holds.
+//!
+//! A put is on disk before it is in the table: the caller's [`Keep`] writes
+//! the whole record in one step. Puts run one after the other; a read waits
+//! for none of them.
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use serde_json::{Value, json};
+
+use super::super::brake::{Brake, Braked, Clock, Who};
+use super::super::pairs;
+use super::record::{Checked, Decided, Due, Put, Record, decide};
+use super::{
+    AHEAD_S, Code, ENDED_S, Key, LIFE_S, LIST_MOST, MEMBERS_MOST, NEXT_MS, OwnerId, REQUEST_MOST, Refusal, UNUSED_MS,
+    VERSION,
+};
+
+/// Write the record of an owner whole and durably, or remove it (`None`); or
+/// say why it could not.
+pub type Keep = Arc<dyn Fn(&OwnerId, Option<&[u8]>) -> Result<(), String> + Send + Sync>;
+/// Whether the operator of the relay lets in the owner of a key.
+pub type Admits = Arc<dyn Fn(&Key) -> bool + Send + Sync>;
+
+const MINUTE_MS: u64 = 60_000;
+const HOUR_MS: u64 = 3_600_000;
+const DAY_MS: u64 = 86_400_000;
+
+/// The limits of a relay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// The lists held at once.
+    pub lists: usize,
+    /// The records, the floors with them: at least `new_in_all` times the
+    /// 400 days of a floor.
+    pub records: usize,
+    /// The changes of one owner in an hour.
+    pub changes: usize,
+    /// The new owners of one address, and of all, in a day.
+    pub new_by_address: usize,
+    pub new_in_all: usize,
+    /// The requests of one address in a minute.
+    pub requests: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Limits {
+        Limits { lists: 256, records: 65_536, changes: 120, new_by_address: 8, new_in_all: 160, requests: 600 }
+    }
+}
+
+/// A record in the table, with its last use, which a read moves.
+struct Entry {
+    record: Record,
+    used: AtomicU64,
+}
+
+impl Entry {
+    fn new(record: Record) -> Arc<Entry> {
+        Arc::new(Entry { used: AtomicU64::new(record.used_ms), record })
+    }
+
+    fn touch(&self, now_ms: u64) {
+        self.used.fetch_max(now_ms, Ordering::Relaxed);
+    }
+}
+
+/// What a put did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Took {
+    pub serial: u64,
+    pub taken_ms: u64,
+    pub changed: bool,
+}
+
+/// What [`Nets::tidy`] did.
+#[derive(Debug, Default)]
+pub struct Tidied {
+    /// The owners whose lists went: the caller ends their pairs.
+    pub dropped: Vec<OwnerId>,
+    /// Why a file was not written; the next call tries again.
+    pub failed: Vec<String>,
+}
+
+/// The nets of a relay.
+pub struct Nets {
+    entries: Mutex<BTreeMap<OwnerId, Arc<Entry>>>,
+    /// One put at a time.
+    writing: Mutex<()>,
+    keep: Keep,
+    admits: Option<Admits>,
+    limits: Limits,
+    changes: Brake,
+    new_by_address: Brake,
+    new_in_all: Brake,
+    requests: Brake,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn slow_down(what: &str, braked: Braked) -> Refusal {
+    Refusal::new(Code::SlowDown, format!("{what}; ask again in {} s", braked.wait_s)).wait(braked.wait_s)
+}
+
+fn not_listed() -> Refusal {
+    Refusal::new(Code::NotListed, "this relay holds no list of that owner that names the key")
+}
+
+impl Nets {
+    /// The nets of `records`, the files of before; each change goes to
+    /// `keep`. `admits` names the owners that the operator lets in; none:
+    /// anyone. `clock` never goes back.
+    pub fn open(
+        records: Vec<(OwnerId, Record)>,
+        keep: Keep,
+        admits: Option<Admits>,
+        limits: Limits,
+        clock: Clock,
+    ) -> Nets {
+        let entries = records.into_iter().map(|(owner, record)| (owner, Entry::new(record))).collect();
+        let brake = |limit, window, places| Brake::new(limit, window, places, clock.clone());
+        Nets {
+            entries: Mutex::new(entries),
+            writing: Mutex::default(),
+            keep,
+            admits,
+            limits,
+            changes: brake(limits.changes, HOUR_MS, limits.lists.saturating_add(limits.new_in_all)),
+            new_by_address: brake(limits.new_by_address, DAY_MS, super::super::brake::ADDRESSES),
+            new_in_all: brake(limits.new_in_all, DAY_MS, 1),
+            requests: brake(limits.requests, MINUTE_MS, super::super::brake::ADDRESSES),
+        }
+    }
+
+    fn entry(&self, owner: &OwnerId) -> Option<Arc<Entry>> {
+        lock(&self.entries).get(owner).cloned()
+    }
+
+    /// Count a request of `who`.
+    pub fn count(&self, who: Who) -> Result<(), Refusal> {
+        let most = self.limits.requests;
+        self.requests.take(who).map_err(|braked| slow_down(&format!("{most} requests of this address in 60 s"), braked))
+    }
+
+    /// Take `put` for `owner`, from `who`, at `now_ms`. The caller then ends
+    /// what the keys that left opened, before it answers.
+    pub fn put(&self, owner: &OwnerId, put: Put, who: Who, now_ms: u64) -> Result<Took, Refusal> {
+        let checked = Checked::of(put, owner)?;
+        if self.admits.as_ref().is_some_and(|admits| !admits(&checked.index().owner)) {
+            return Err(Refusal::new(
+                Code::OwnerRefused,
+                "this relay keeps the lists of the owners that it names alone",
+            ));
+        }
+        let _writing = lock(&self.writing);
+        let held = self.entry(owner);
+        let record = match decide(held.as_ref().map(|entry| &entry.record), checked, now_ms)? {
+            Decided::Taken(record) => *record,
+            Decided::Same => {
+                let entry = held.ok_or_else(not_listed)?;
+                entry.touch(now_ms);
+                let Record { serial, taken_ms, .. } = entry.record;
+                return Ok(Took { serial, taken_ms, changed: false });
+            }
+        };
+        self.room(held.as_deref(), &record, who)?;
+        self.changes
+            .take(Who::Key(owner.0))
+            .map_err(|braked| slow_down(&format!("{} changes of this owner in 1 h", self.limits.changes), braked))?;
+        (self.keep)(owner, Some(&record.to_file(owner, now_ms)))
+            .map_err(|_| Refusal::new(Code::Store, "the relay could not write the list; nothing changed").wait(30))?;
+        if held.is_none() {
+            self.new_by_address.strike(who);
+            self.new_in_all.strike(Who::Unknown);
+        }
+        let took = Took { serial: record.serial, taken_ms: record.taken_ms, changed: true };
+        lock(&self.entries).insert(*owner, Entry::new(record));
+        Ok(took)
+    }
+
+    /// Whether `record` has a place: an owner that is there needs none.
+    fn room(&self, held: Option<&Entry>, record: &Record, who: Who) -> Result<(), Refusal> {
+        let full = |what: &str| Refusal::new(Code::Full, format!("this relay has no room for {what}; use another one"));
+        if held.is_none() {
+            if lock(&self.entries).len() >= self.limits.records {
+                return Err(full("a new owner"));
+            }
+            let new = |braked| slow_down("too many new owners in 24 h", braked);
+            self.new_by_address.held(who).map_err(new)?;
+            self.new_in_all.held(Who::Unknown).map_err(new)?;
+        }
+        let holds = held.is_some_and(|entry| entry.record.list.is_some());
+        if record.list.is_some() && !holds && self.counts().0 >= self.limits.lists {
+            return Err(full("one more list"));
+        }
+        Ok(())
+    }
+
+    /// The answer of a read by `key`, which holds the serial `have`: a key of
+    /// the newest list, or the owner's.
+    pub fn read(&self, owner: &OwnerId, key: &Key, have: u64, now_ms: u64) -> Result<Value, Refusal> {
+        let entry = self.entry(owner).ok_or_else(not_listed)?;
+        let record = &entry.record;
+        if !record.names(key) && OwnerId::of(key) != *owner {
+            return Err(not_listed());
+        }
+        entry.touch(now_ms);
+        let mut out = json!({ "serial": record.serial, "taken": record.taken_ms, "now": now_ms, "changed": false });
+        match &record.list {
+            None => {
+                out["held"] = json!(false);
+                out["deleted"] = json!(record.deleted);
+            }
+            Some(list) if have != record.serial => {
+                out["changed"] = json!(true);
+                if let (Some(out), Value::Object(fields)) = (out.as_object_mut(), list.put.json()) {
+                    out.extend(fields);
+                }
+            }
+            Some(_) => {}
+        }
+        Ok(out)
+    }
+
+    /// Whether `key` may make a pair and draw a leg in the net of `owner`
+    /// now.
+    pub fn member(&self, owner: &OwnerId, key: &Key, now_ms: u64) -> Result<(), Refusal> {
+        self.member_beside(owner, key, None, now_ms)
+    }
+
+    /// Whether `key` may draw a leg to the node of `node`.
+    pub fn leg(&self, owner: &OwnerId, key: &Key, node: &Key, now_ms: u64) -> Result<(), Refusal> {
+        self.member_beside(owner, key, Some(node), now_ms)
+    }
+
+    fn member_beside(&self, owner: &OwnerId, key: &Key, node: Option<&Key>, now_ms: u64) -> Result<(), Refusal> {
+        let entry = self.entry(owner).filter(|entry| entry.record.names(key)).ok_or_else(not_listed)?;
+        entry.touch(now_ms);
+        if entry.record.ended(now_ms) {
+            let words = "the list ended by the clock of the relay; its owner signs a new one";
+            return Err(Refusal { now_ms: Some(now_ms), ..Refusal::new(Code::Ended, words) });
+        }
+        if node.is_some_and(|node| !entry.record.names(node)) {
+            return Err(Refusal::new(Code::NotInNet, "the key of the node is not in the list"));
+        }
+        Ok(())
+    }
+
+    /// Whether the newest list of `owner` names `key`, also one that ended:
+    /// what the key opened stays.
+    pub fn names(&self, owner: &OwnerId, key: &Key) -> bool {
+        self.entry(owner).is_some_and(|entry| entry.record.names(key))
+    }
+
+    /// Drop each list that is not used or that ended, forget each floor that
+    /// protects nothing more, and write the last use of the others once a
+    /// day.
+    pub fn tidy(&self, now_ms: u64) -> Tidied {
+        let _writing = lock(&self.writing);
+        let entries: Vec<_> = lock(&self.entries).iter().map(|(owner, entry)| (*owner, entry.clone())).collect();
+        let mut done = Tidied::default();
+        for (owner, entry) in entries {
+            let used = entry.used.load(Ordering::Relaxed);
+            let next = match entry.record.due(used, now_ms) {
+                Due::Forget => None,
+                Due::Drop => Some(entry.record.floor()),
+                Due::Nothing if used >= entry.record.used_ms.saturating_add(DAY_MS) => {
+                    Some(Record { used_ms: used, ..entry.record.clone() })
+                }
+                Due::Nothing => continue,
+            };
+            let file = next.as_ref().map(|record| record.to_file(&owner, used));
+            if let Err(why) = (self.keep)(&owner, file.as_deref()) {
+                done.failed.push(why);
+                continue;
+            }
+            if entry.record.list.is_some() && next.as_ref().is_none_or(|record| record.list.is_none()) {
+                done.dropped.push(owner);
+            }
+            let mut entries = lock(&self.entries);
+            match next {
+                Some(record) => entries.insert(owner, Entry::new(record)),
+                None => entries.remove(&owner),
+            };
+        }
+        done
+    }
+
+    /// The lists, and the floors with no list.
+    pub fn counts(&self) -> (usize, usize) {
+        let entries = lock(&self.entries);
+        let lists = entries.values().filter(|entry| entry.record.list.is_some()).count();
+        (lists, entries.len() - lists)
+    }
+
+    /// `nets` of `/relays.json`.
+    pub fn offer(&self) -> Value {
+        let l = &self.limits;
+        json!({
+            "version": VERSION,
+            "owners": if self.admits.is_some() { "listed" } else { "anyone" },
+            "owner_keys": [super::super::proof::ED25519],
+            "limits": {
+                "list_bytes": LIST_MOST,
+                "request_bytes": REQUEST_MOST,
+                "members": MEMBERS_MOST,
+                "life_s": LIFE_S,
+                "ahead_s": AHEAD_S,
+                "lists": l.lists,
+                "unused_s": UNUSED_MS / 1000,
+                "ended_s": ENDED_S,
+                "changes_per_hour": l.changes,
+                "new_owners_per_address_day": l.new_by_address,
+                "new_owners_per_day": l.new_in_all,
+                "requests_per_minute": l.requests,
+                "pairs_per_key": pairs::PER_KEY,
+                "pairs_per_net": pairs::PER_NET,
+                "leg_token_s": pairs::DRAWN_MS / 1000,
+                "challenge_s": NEXT_MS / 1000,
+            },
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "table_tests.rs"]
+mod tests;

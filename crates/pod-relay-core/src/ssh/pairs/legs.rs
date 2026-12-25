@@ -19,7 +19,8 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use super::{Kept, Pair, Pairs, Sockets, digest, hex, lock, parse_digest, same};
+use super::kept::Kept;
+use super::{Pair, Pairs, Sockets, digest, hex, lock, parse_digest, same};
 
 /// The tokens of one leg, and the spent ones, that a pair keeps: 64 sessions
 /// of a node, with a window of 4 each.
@@ -32,6 +33,8 @@ pub const LEG_LIFE_MS: u64 = 24 * 3600 * 1000;
 #[derive(Default)]
 pub struct Held {
     legs: Mutex<Legs>,
+    /// The tokens that members of its net drew.
+    pub(super) drawn: Mutex<super::nets::DrawnLegs>,
     stop: Mutex<Stop>,
 }
 
@@ -117,6 +120,8 @@ impl<S: Sockets> Pair<S> {
             spent: self.connect_spent(),
             next_stop: stop.next.map(|next| hex(&next)),
             maker: self.maker.clone(),
+            net: self.net.map(|net| hex(&net.owner)),
+            member: self.net.map(|net| hex(&net.member)),
         }
     }
 
@@ -197,7 +202,7 @@ impl<S: Sockets> Pairs<S> {
             let current = stop.current.unwrap_or(pair.digests[2]);
             core::mem::replace(&mut stop.next, (!same(&current, &next)).then_some(next))
         };
-        if let Err(why) = self.save() {
+        if let Err(why) = self.save(pair.owner()) {
             lock(&pair.held.stop).next = before;
             return Err(why);
         }

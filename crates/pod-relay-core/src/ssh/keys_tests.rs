@@ -1,5 +1,6 @@
 use super::*;
 use pod_identity::Identity;
+use serde_json::Value;
 
 /// A list of the text of a file, or one that cannot be read.
 struct Text(Option<String>);

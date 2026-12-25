@@ -4,6 +4,7 @@
 
 use std::sync::atomic::AtomicU64;
 
+use super::kept::is_pair_name;
 use super::*;
 
 /// A time of the tests, in ms since the epoch.

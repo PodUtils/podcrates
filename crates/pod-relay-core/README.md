@@ -292,6 +292,14 @@ tokio call them; a Worker can call them too.
   is a strike.
 * `slots`: the open connections of a listener, by address and in all; a
   `Slot` gives its place back when it drops. `now_ms` is the caller's.
+* `proof` (feature `proof`): the proof of an Ed25519 key for a request: the
+  bytes that it signs, and the check. The mint for keys and the nets take it.
+* `nets` (feature `nets`, on by default): the nets of a public relay
+  (`docs/relay-nets.md`). `nets::index` reads and writes the signed text,
+  `nets::sshsig` checks its signature, `nets::record` decides a put and has
+  the file of a record, and `nets::table::Nets` holds the records with their
+  limits. `pairs::Net` is the net of a pair: `Pairs::make_in`, `draw_in` and
+  `part`. The vectors are `vectors/net-index.json`.
 * `keys` (feature `keys`): the mint for keys, the proof of a key of a
   challenge, a list of keys and the members of a net. `keys::net` (feature
   `net`): the verdict of a net's document (`pod_identity::net`) on a key:

@@ -20,8 +20,6 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use serde::{Deserialize, Serialize};
-
 use crate::contract::ssh::{LIMITS, reverse};
 
 /// The contract's longest life of a pair.
@@ -135,6 +133,8 @@ pub struct Pair<S: Sockets = ()> {
     /// The fingerprint of the key that made it, for its share; none for a
     /// role that mints for anyone, and for a pair of before.
     maker: Option<String>,
+    /// The net that it is of, and its member; none for each other pair.
+    net: Option<Net>,
 }
 
 impl<S: Sockets> Pair<S> {
@@ -147,8 +147,8 @@ impl<S: Sockets> Pair<S> {
 
     fn new(name: String, expires_ms: u64, session_bytes: u64, digests: [[u8; 32]; 3]) -> Pair<S> {
         let (expires, state, held) = (AtomicU64::new(expires_ms), Default::default(), Default::default());
-        let (once, spent, maker) = (false, AtomicBool::new(false), None);
-        Pair { name, expires, session_bytes, digests, state, once, spent, held, maker }
+        let (once, spent, maker, net) = (false, AtomicBool::new(false), None, None);
+        Pair { name, expires, session_bytes, digests, state, once, spent, held, maker, net }
     }
 
     /// Take the one upgrade of a pair of `once`: `true` the first time
@@ -172,6 +172,11 @@ impl<S: Sockets> Pair<S> {
         lock(&self.state)
     }
 
+    /// The id of the owner of its net.
+    fn owner(&self) -> Option<&[u8; 32]> {
+        self.net.as_ref().map(|net| &net.owner)
+    }
+
     fn takes(&self, role: Role, token: &str) -> bool {
         // The stop token as its node rotated it.
         if role == Role::Stop {
@@ -191,6 +196,10 @@ pub struct Pairs<S: Sockets = ()> {
     map: Mutex<BTreeMap<String, Arc<Pair<S>>>>,
     /// Where they are kept, when the user named a file.
     keep: Option<Keep>,
+    /// Where the pairs of each net are kept.
+    keep_net: Option<KeepNet>,
+    /// One write at a time, so that an older table never lands on a newer.
+    saving: Mutex<()>,
     random: Random,
     serial: AtomicU64,
     /// A planned stop closes each socket: none joins meanwhile.
@@ -207,7 +216,8 @@ impl<S: Sockets> Pairs<S> {
     pub fn new(random: Random) -> Pairs<S> {
         let (map, serial, stopping) = (Mutex::default(), AtomicU64::new(0), AtomicBool::new(false));
         let session_bytes = LIMITS.max_reverse_session_bytes;
-        Pairs { map, keep: None, random, serial, stopping, room: None, session_bytes }
+        let (keep, keep_net, saving) = (None, None, Mutex::default());
+        Pairs { map, keep, keep_net, saving, random, serial, stopping, room: None, session_bytes }
     }
 
     /// The same pairs, with a cap of `bytes` for each session, both ways
@@ -236,12 +246,7 @@ impl<S: Sockets> Pairs<S> {
         let file: File = serde_json::from_str(text).map_err(|e| format!("{shown}: not a file of pairs: {e}"))?;
         let mut map = lock(&pairs.map);
         for kept in file.pairs.into_iter().filter(|p| p.expires > now_ms) {
-            let digests = kept.digests()?;
-            let mut pair = Pair::new(kept.name, kept.expires, pairs.session_bytes, digests);
-            // Its maker's share holds across a restart.
-            (pair.once, pair.spent, pair.maker) = (kept.once, AtomicBool::new(kept.spent), kept.maker);
-            // The stop token to come, which its node asked for.
-            pair.held.next_stop(kept.next_stop.as_deref(), &pair.name)?;
+            let pair = kept.pair::<S>(pairs.session_bytes)?;
             map.insert(pair.name.clone(), Arc::new(pair));
         }
         drop(map);
@@ -277,7 +282,8 @@ impl<S: Sockets> Pairs<S> {
             if map.contains_key(&made.name) {
                 return Err(NotMade::NameInUse);
             }
-            if map.len() >= self.room() {
+            // The pairs of the nets have places of their own.
+            if map.values().filter(|p| p.net.is_none()).count() >= self.room() {
                 return Err(NotMade::Full);
             }
             if let Some(asker) = asker {
@@ -288,7 +294,7 @@ impl<S: Sockets> Pairs<S> {
             (pair.once, pair.maker) = (once, asker.map(|a| a.key.clone()));
             map.insert(made.name.clone(), Arc::new(pair));
         }
-        if let Err(why) = self.save() {
+        if let Err(why) = self.save(None) {
             // A pair that its file did not take is no pair: nobody holds it.
             lock(&self.map).remove(&made.name);
             return Err(NotMade::Failed(why));
@@ -321,7 +327,7 @@ impl<S: Sockets> Pairs<S> {
     /// of `once` that an upgrade took, and for one whose use the keep could
     /// not hold, so that a restart never gives it a second.
     pub fn spend_connect(&self, pair: &Pair<S>) -> bool {
-        pair.take_connect() && (!pair.once || self.save().is_ok())
+        pair.take_connect() && (!pair.once || self.save(pair.owner()).is_ok())
     }
 
     /// Renew the pair `name` at `now_ms`: it ends [`LIFETIME_MS`] after,
@@ -335,7 +341,7 @@ impl<S: Sockets> Pairs<S> {
             return Ok(None);
         }
         let before = pair.expires.fetch_max(now_ms.saturating_add(LIFETIME_MS), Ordering::SeqCst);
-        if let Err(why) = self.save() {
+        if let Err(why) = self.save(pair.owner()) {
             pair.expires.store(before, Ordering::SeqCst);
             return Err(why);
         }
@@ -347,7 +353,7 @@ impl<S: Sockets> Pairs<S> {
     /// from now on. Whether a node was joined, and the sessions that it had.
     pub fn end(&self, name: &str, code: u16, why: &str) -> Option<(bool, usize)> {
         let pair = lock(&self.map).remove(name)?;
-        let _ = self.save();
+        let _ = self.save(pair.owner());
         let mut state = pair.lock();
         state.ended = true;
         let taken = state.sockets.take();
@@ -390,14 +396,6 @@ impl<S: Sockets> Pairs<S> {
     pub fn stopping(&self) -> bool {
         self.stopping.load(Ordering::SeqCst)
     }
-
-    fn save(&self) -> Result<(), String> {
-        let Some(keep) = &self.keep else { return Ok(()) };
-        // Each pair as its file keeps it, its stop token as rotated.
-        let kept: Vec<Kept> = lock(&self.map).values().map(|p| p.kept()).collect();
-        let body = serde_json::to_vec(&File { pairs: kept }).map_err(|e| e.to_string())?;
-        keep(&body)
-    }
 }
 
 /// While it lives, no socket joins a pair of the role; its end lets them in
@@ -410,61 +408,16 @@ impl Drop for Stopping<'_> {
     }
 }
 
-/// The file: each pair with the digests of its tokens.
-#[derive(Serialize, Deserialize)]
-struct File {
-    pairs: Vec<Kept>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct Kept {
-    name: String,
-    expires: u64,
-    node: String,
-    connect: String,
-    stop: String,
-    /// A pair of `once`, and whether its connect token was taken; a file of
-    /// before has neither.
-    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
-    once: bool,
-    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
-    spent: bool,
-    /// The digest of the stop token to come, which its node asked for and
-    /// whose first use makes it the stop token; a file of before has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    next_stop: Option<String>,
-    /// The fingerprint of the key that made it; a file of before, and a pair
-    /// of a role for anyone, have none, and count against no key.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    maker: Option<String>,
-}
-
-impl Kept {
-    fn digests(&self) -> Result<[[u8; 32]; 3], String> {
-        let one = |text: &str| {
-            let bytes = text.is_ascii().then(|| parse_digest(text)).flatten();
-            bytes.ok_or_else(|| format!("pair {}: a digest is not 64 hex digits", self.name))
-        };
-        if !is_pair_name(&self.name) {
-            return Err(format!("pair {:?}: not a name of a pair", self.name));
-        }
-        Ok([one(&self.node)?, one(&self.connect)?, one(&self.stop)?])
-    }
-}
-
-/// The form of a node name in the path of the reverse road: 1 to 128 bytes
-/// of `[a-z0-9._-]`, not first `-` or `.`.
-fn is_pair_name(name: &str) -> bool {
-    let allowed = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'_');
-    let first_ok = !name.starts_with(['-', '.']);
-    !name.is_empty() && name.len() <= 128 && first_ok && name.bytes().all(allowed)
-}
-
 // The names and tokens that a pair draws, and their digests.
 #[path = "pairs/draw.rs"]
 mod draw;
 pub use draw::{Random, digest, hex, parse_digest, random};
 use draw::{base36, same};
+
+// The file of the pairs, and its writes.
+#[path = "pairs/kept.rs"]
+mod kept;
+use kept::File;
 
 // A key's share of the table.
 #[path = "pairs/share.rs"]
@@ -481,6 +434,15 @@ pub use legs::{LEG_LIFE_MS, Leg, MAX_LEGS};
 mod member_leg;
 pub use member_leg::NoLeg;
 
+// The pairs of a net, and the legs that its members draw.
+#[path = "pairs/nets.rs"]
+mod nets;
+pub use nets::{DRAWN_MS, KeepNet, NET_FILE_MOST, Net, NoPair, PER_KEY, PER_NET};
+
 #[cfg(test)]
 #[path = "pairs/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "pairs/nets_tests.rs"]
+mod nets_tests;
