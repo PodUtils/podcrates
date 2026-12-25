@@ -175,7 +175,7 @@ the node.
 The larger window is the most, not what a stream always has in flight. The
 sender measures its path with one `PING` for each round trip, and keeps what the
 path delivers in that time and a queue of 40 ms to 75 ms. A link starts at
-768 KiB and doubles in each round trip while its path takes it. A path of
+768 KiB, and doubles in each round trip once that much came back with no queue. A path of
 10 Mbit/s and 40 ms then holds about 160 KiB and not 6 MiB: in the simulation,
 an echo behind a bulk copy in the same session takes 0.14 s and not 5 s.
 `crates/pod-session/README.md`, "The window follows the path", has the rule, its

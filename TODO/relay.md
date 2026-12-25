@@ -18269,7 +18269,25 @@ What the steps of that run show:
 - The rate counts from 1.5 s after the first byte, and the window was full after 1.0 s. The loss in it is a move at 2.2 s to 2.5 s: the new link started at 768 KiB. The slow start costs a short copy, not this number.
 - The session moved after 48 MiB, as the measure did not say that the relay has no cap. `Several` had the same fault: it took the queue from the kept document of the relay, and not the cap beside it.
 
-Changed after it, and not measured: the window grows with the acknowledged bytes at the start (20 MB at 1 Gbit/s and 150 ms take 0.85 s in the simulation, and 1.15 s before), a move over the same relay keeps the pace, and `Several` takes the cap from the kept document. The p95 of 529 ms at 10 Mbit/s is not explained: an earlier run had 283 ms, and the simulation has 227 ms to 331 ms with jitter. The measure now shows the steps of that run, and the delay without the first second.
+Changed after it: the window grows with the acknowledged bytes at the start, a move over the same relay keeps the pace, and `Several` takes the cap from the kept document. Measured at `8080b33a` on the same kind of machine:
+
+| Run | 768 KiB | 6 MiB | The rule |
+| --- | --- | --- | --- |
+| 10 Mbit/s: MB/s, p50 / p95 | 1.3, 563 / 617 | 1.2, 2326 / 4384 | 1.2, 304 / 781 |
+| The same, after the first second | 571 / 605 | none came | 293 / 345 |
+| 100 Mbit/s: MB/s, p50 / p95 | 4.6, 91 / 141 | 12.5, 426 / 439 | 12.5, 166 / 278 |
+| No limit, the operator sends, with the messages | 4.6 | 37.9 | 37.6 |
+| No limit, one from the node | 4.8 | 38.6 | 39.3 |
+| No limit, four from the node | 19.5 | 150.6 | 147.3 |
+| No limit, one from the operator | 4.7 | 37.0 | 37.8 |
+| No limit, four from the operator | 18.8 | 151.0 | 149.7 |
+| One stream that moves two times, from the node and from the operator | not run | not run | 32.9 and 29.8 |
+
+There was no loss. In these lines one stream and four carry 97 percent and more of the 6 MiB.
+
+On 10 Mbit/s the start put 300 KiB on top of the first 768 KiB, and the first second was worse than with 768 KiB. So nothing grows now before a first full window came back with no queue. In the simulation the first second is then the same as with 768 KiB, and 20 MB at 1 Gbit/s and 150 ms take 0.87 s. That change is not measured.
+
+What stays on 10 Mbit/s: the base was 214 ms, and the path has 155 ms. The first `PING` can share a frame of 64 KiB with the first `DATA`, which takes 52 ms at that rate (read, not proven). The allowed queue is then longer by as much, until a measure of the empty path after 5 s. 345 ms is accepted: the 768 KiB of now give 605 ms.
 
 Not taken for the other roads and for the 768 KiB of a relay that publishes nothing. In the simulation 768 KiB on 10 Mbit/s also hold a small message for 0.6 s, so the rule can help there. But the rule only makes a window of 768 KiB smaller, and no measure on the default relay shows that it loses no speed.
 

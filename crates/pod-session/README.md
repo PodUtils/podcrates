@@ -164,9 +164,10 @@ can be one of before.
   rounds, the smallest round trip, a queue of half of that round trip from
   40 ms to 75 ms, and what a far end can hold back (64 KiB, or 200 ms of the
   rate). It is 64 KiB at least.
-* A link starts at 768 KiB. Up to the first sign of a queue, each acknowledged
-  byte makes room for two, so the window doubles in each round trip: 6 MiB after
-  three of them. After that it doubles for a round that filled it with no queue.
+* A link starts at 768 KiB, and stays there until that window came back with no
+  queue. Then it doubles, and each acknowledged byte makes room for two, so it
+  doubles in each round trip. After the first sign of a queue it doubles only for
+  a round that filled it with no queue.
 * One `PING` for each round trip measures, while 64 KiB or more are in flight. A
   stream of small messages asks nothing and never grows. An answer that is late,
   or that never comes, stops no stream.
@@ -189,15 +190,15 @@ one that 95 of 100 messages stay under. The numbers are of a simulation.
 
 | Path | 768 KiB | 6 MiB | The rule |
 | --- | --- | --- | --- |
-| 10 Mbit/s, 40 ms | 1.25 MB/s, 632 ms | 1.25 MB/s, 5036 ms | 1.24 MB/s, 137 ms |
+| 10 Mbit/s, 40 ms | 1.25 MB/s, 632 ms | 1.25 MB/s, 5036 ms | 1.24 MB/s, 136 ms |
 | 100 Mbit/s, 150 ms | 4.9 MB/s, 145 ms | 12.5 MB/s, 430 ms | 12.3 MB/s, 157 ms |
 | 1 Gbit/s, 150 ms | 5.0 MB/s, 205 ms | 41.7 MB/s, 148 ms | 41.7 MB/s, 126 ms |
-| 10 Mbit/s, 290 ms | 1.25 MB/s, 507 ms | 1.25 MB/s, 4911 ms | 1.19 MB/s, 302 ms |
+| 10 Mbit/s, 290 ms | 1.25 MB/s, 507 ms | 1.25 MB/s, 4911 ms | 1.19 MB/s, 300 ms |
 | 100 Mbit/s, 290 ms | 2.6 MB/s, 341 ms | 12.5 MB/s, 360 ms | 12.1 MB/s, 227 ms |
-| 100, now 10 Mbit/s, 150 ms | 1.25 MB/s, 577 ms | 1.25 MB/s, 4981 ms | 1.20 MB/s, 227 ms |
+| 100, now 10 Mbit/s, 150 ms | 1.25 MB/s, 577 ms | 1.25 MB/s, 4981 ms | 1.21 MB/s, 271 ms |
 | 10, now 100 Mbit/s, 150 ms | 4.9 MB/s, 120 ms | 12.5 MB/s, 430 ms | 12.3 MB/s, 157 ms |
 | 100 Mbit/s, 40 ms, now 190 ms | 3.9 MB/s, 155 ms | 12.5 MB/s, 410 ms | 12.2 MB/s, 177 ms |
-| 100 Mbit/s, 150 ms, 2 % lost | 4.1 MB/s, 223 ms | 12.5 MB/s, 559 ms | 10.8 MB/s, 426 ms |
+| 100 Mbit/s, 150 ms, 2 % lost | 4.1 MB/s, 223 ms | 12.5 MB/s, 559 ms | 10.7 MB/s, 412 ms |
 
 What remains:
 
@@ -206,14 +207,14 @@ What remains:
   at the speed of the path: 52 ms at 10 Mbit/s, and 524 ms at 1 Mbit/s. With a
   loss it waits for the lost bytes too.
 * When a path becomes slower, the bytes that are in flight then go first: 2 s
-  from 100 to 10 Mbit/s at 150 ms. The start of a copy on 10 Mbit/s holds a
-  small message for 0.7 s to 0.9 s in its first second. When its round trip becomes longer by more
+  from 100 to 10 Mbit/s at 150 ms. In the first second of a copy, a small
+  message waits as long as with 768 KiB: 0.7 s to 0.8 s on 10 Mbit/s. When its round trip becomes longer by more
   than the queue, the stream is slow for some seconds, until two measures show
   it.
 * Streams that share a path can share it unevenly. Each one gets a fifth of its
-  fair part at least in the tests; the least in the model is 0.23, with four on
+  fair part at least in the tests; the least in the model is 0.31, with four on
   10 Mbit/s. Each one adds its own queue: with four on 100 Mbit/s, a small
-  message waits 301 ms to 474 ms,
+  message waits 338 ms to 488 ms,
   and 279 ms with 768 KiB for each.
 * A program that can use a stream of its own for its keys does so. That stream
   does not wait behind the lost bytes of the copy, nor behind those that a slow
