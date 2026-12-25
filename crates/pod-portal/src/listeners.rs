@@ -154,6 +154,8 @@ pub(crate) fn on_port(root: &Path, port: u16, order: Order) -> Result<Vec<(IpAdd
 
 #[cfg(test)]
 mod tests {
+    use std::io::BufRead as _;
+
     use super::*;
 
     fn line(port: u16, state: u8) -> String {
@@ -185,14 +187,13 @@ mod tests {
         let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-portal-table").unwrap();
         let path = dir.join("tcp");
         for lines in [1, 40, 600] {
-            let text = line(1, 10).repeat(lines);
-            std::fs::write(&path, &text).unwrap();
-            let mut got = vec![0; text.len()];
+            std::fs::write(&path, line(1, 10).repeat(lines)).unwrap();
             let mut table = table(&path).unwrap();
-            table.read_exact(&mut got).unwrap();
-            assert!(got == text.as_bytes(), "{lines} lines");
+            // Line by line, as a scan reads: a large read goes past the buffer.
+            let read = table.by_ref().lines().take(lines).filter(|line| line.is_ok()).count();
+            assert_eq!(read, lines);
             assert!(table.get_ref().ended, "{lines} lines: one more read would come");
-            assert_eq!(table.read_to_end(&mut got).unwrap(), 0);
+            assert_eq!(table.read_to_end(&mut Vec::new()).unwrap(), 0);
         }
         std::fs::remove_dir_all(dir).unwrap();
     }
