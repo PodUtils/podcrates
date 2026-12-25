@@ -22,6 +22,7 @@ const THREADS: usize = 4;
 /// is the only one, so that each line there is of the log.
 pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
     let settings = flags.settings(given)?;
+    let memory = super::memory::note(&settings);
     let log = Arc::new(Log::open(flags.log, flags.log_file.as_deref())?);
     let sink = log.clone();
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(THREADS);
@@ -31,6 +32,9 @@ pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
         .build()
         .map_err(|e| Failure::caused(Stage::Host, Class::Internal, "starting the threads of the server", e))
         .and_then(|runtime| {
+            if let Some(note) = &memory {
+                log.note(note);
+            }
             let portal = Portal::new(settings, Arc::new(move |note: &Note| sink.note(note)))?;
             let served = runtime.block_on(until_stopped(flags, portal, &log));
             // A read of an owner file that hangs does not hold the exit.
@@ -53,15 +57,12 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
     let mut signals = Signals::new()?;
     let listener = bind(flags.listen).await?;
     let at = listener.local_addr().unwrap_or(flags.listen);
-    #[cfg(unix)]
-    let _board = match &flags.status_socket {
-        Some(path) => Some(super::board::serve(path, portal.clone())?),
-        None => None,
-    };
-    #[cfg(not(unix))]
-    if flags.status_socket.is_some() {
-        return Err(Failure::new(Stage::Host, Class::Unsupported, "this system has no status socket"));
-    }
+    // The port decides alone whether this server starts: with no status
+    // socket it is still the way into the machine.
+    let _board = flags.status_socket.as_deref().and_then(|path| {
+        let served = super::board::serve(path, portal.clone());
+        served.inspect_err(|e| log.note(&Note::warn("portal.no_status").failed(e))).ok()
+    });
     let targets: Vec<String> = portal.status().targets.into_iter().map(|target| target.name).collect();
     log.note(
         &Note::info("portal.up")

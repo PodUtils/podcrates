@@ -113,6 +113,27 @@ fn flags(words: &[&str]) -> Result<super::args::Flags, String> {
     }
 }
 
+/// The settings of `podportal serve` with `words` and a made-up token.
+fn settings(words: &[&str]) -> pod_portal::Settings {
+    flags(words).unwrap().settings(super::args::Given::of("a-made-up-token-of-a-test")).unwrap()
+}
+
+/// The note of the memory names both flags with values that the parser takes
+/// and that fit.
+#[test]
+fn a_memory_limit_under_the_most_gives_values_that_fit() {
+    let limit = 64 << 20;
+    let note = super::memory::over(&settings(&[]), limit).expect("the defaults are over 64 MiB");
+    let text = note.fields["text"].as_str().unwrap();
+    let faults = pod_manual::rules::faults(text, pod_manual::rules::Kind::Description);
+    assert!(faults.is_empty(), "{faults:?}");
+    assert!(text.contains("Give --max-connections 12, or --max-message 358KiB."), "{text}");
+    for fits in [["--max-connections", "12"], ["--max-message", "358KiB"]] {
+        assert!(super::memory::over(&settings(&fits), limit).is_none(), "{fits:?}");
+    }
+    assert!(super::memory::over(&settings(&[]), 1 << 30).is_none());
+}
+
 #[test]
 fn the_flags_have_the_defaults_of_the_contract() {
     let f = flags(&[]).unwrap();
@@ -121,6 +142,9 @@ fn the_flags_have_the_defaults_of_the_contract() {
     assert_eq!((f.max_connections, f.max_message), (32, 1 << 20));
     let secs = Duration::from_secs;
     assert_eq!((f.ping, f.dead_after, f.drain), (secs(20), secs(60), secs(0)));
+    assert_eq!(settings(&[]).stall_after, secs(120));
+    assert_eq!(settings(&["--dead-after", "90s"]).stall_after, secs(180), "two times --dead-after");
+    assert_eq!(settings(&["--stall-after", "10m"]).stall_after, secs(600));
     assert_eq!((f.log, f.allow_remote_target), (Shape::Json, false));
 }
 
@@ -134,6 +158,7 @@ fn a_flag_with_a_bad_value_is_refused() {
         ["--ping", "20"],
         ["--ping", "0s"],
         ["--dead-after", "1m30"],
+        ["--stall-after", "0s"],
         ["--drain", "-1s"],
         ["--listen", "8080"],
         ["--log", "xml"],
@@ -175,7 +200,8 @@ fn a_line_of_the_log_is_valid_under_the_schema_of_each_tool() {
 fn the_status_for_a_person_has_one_line_for_each_part() {
     let status: Status = serde_json::from_value(serde_json::json!({
         "version": "1.2.3", "pid": 7, "since": "2027-01-15T08:00:00Z", "listen": "0.0.0.0:8080", "limit": 32,
-        "open": 1, "opened_total": 5, "refused": { "busy": 2, "forbidden": 0 }, "draining": false,
+        "open": 1, "opened_total": 5, "refused": { "busy": 2, "forbidden": 0 }, "accepts_failed": 3,
+        "draining": false,
         "targets": [
             { "name": "vm", "kind": "owner_file", "open": 1, "last_error": "no_listener",
               "last_error_at": "2027-01-15T08:00:01Z" },
@@ -190,6 +216,7 @@ fn the_status_for_a_person_has_one_line_for_each_part() {
                 target vm (owner_file): 1 open, last error no_listener at 2027-01-15T08:00:01Z\n\
                 target host (address): 0 open\n\
                 refused busy: 2\n\
+                accepts failed: 3\n\
                 connection 5 to vm since 2027-01-15T08:00:02Z: 10 bytes in, 20 bytes out, heard at \
                 2027-01-15T08:00:03Z\n";
     assert_eq!(super::board::shown(&status), want);

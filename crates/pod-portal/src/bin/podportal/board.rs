@@ -30,6 +30,7 @@ impl pod_control::Host for Board {
         for (code, count) in status.refused {
             metrics.counters.insert(format!("refused_{code}_total"), count);
         }
+        metrics.counters.insert("accepts_failed_total".into(), status.accepts_failed);
         metrics.gauges.insert("open".into(), i64::try_from(status.open).unwrap_or(i64::MAX));
         metrics.gauges.insert("limit".into(), i64::try_from(status.limit).unwrap_or(i64::MAX));
         Ok(metrics)
@@ -49,20 +50,54 @@ impl pod_control::Host for Board {
 }
 
 /// Serve the status of `portal` at `path` until the value is dropped, which
-/// removes the socket.
+/// removes the socket, unless another server took its place. The server that
+/// starts last has the path: one that drains still holds its own socket.
 #[cfg(unix)]
 pub fn serve(path: &Path, portal: Arc<Portal>) -> Result<pod_control::unix::Server, Failure> {
     let mut settings = pod_control::Settings::new("podportal", env!("CARGO_PKG_VERSION"));
     settings.same_user = pod_control::Tier::Read;
-    let (server, incoming) = pod_control::unix::serve(path, settings, pod_control::Catalogue::core()).map_err(|e| {
-        let class = if e.kind() == std::io::ErrorKind::AddrInUse { Class::TempFail } else { Class::CantCreate };
-        Failure::caused(Stage::Host, class, format!("binding the status socket {}", path.display()), e)
+    let listener = take(path, settings.mode).map_err(|e| {
+        Failure::caused(Stage::Host, Class::CantCreate, format!("making the status socket {}", path.display()), e)
     })?;
+    let catalogue = pod_control::Catalogue::core();
+    let (server, incoming) = pod_control::unix::serve_listener(listener, path, settings, catalogue);
     std::thread::Builder::new()
         .name("status".into())
         .spawn(move || incoming.serve(&mut Board(portal)))
         .map_err(|e| Failure::caused(Stage::Host, Class::Internal, "starting the thread of the status", e))?;
     Ok(server)
+}
+
+/// This system has no Unix socket of a server.
+#[cfg(not(unix))]
+pub fn serve(_path: &Path, _portal: std::sync::Arc<pod_portal::Portal>) -> Result<(), Failure> {
+    Err(Failure::new(Stage::Host, Class::Unsupported, "this system has no status socket"))
+}
+
+/// A socket at `path` with `mode`, in the place of the socket that is there.
+/// It is bound beside the path and renamed over it, so that a server answers
+/// at the path at each moment. A path that is not a socket stays.
+#[cfg(unix)]
+fn take(path: &Path, mode: u32) -> std::io::Result<std::os::unix::net::UnixListener> {
+    use std::io::{Error, ErrorKind};
+    use std::os::unix::fs::FileTypeExt as _;
+    match std::fs::symlink_metadata(path) {
+        Ok(there) if !there.file_type().is_socket() => {
+            return Err(Error::new(ErrorKind::AlreadyExists, "the path is not a socket"));
+        }
+        Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
+    let name = path.file_name().ok_or_else(|| Error::new(ErrorKind::InvalidInput, "the path has no file name"))?;
+    let beside = path.with_file_name(format!(".{}.{}", name.to_string_lossy(), std::process::id()));
+    // A process with this id was killed before its rename.
+    let _ = std::fs::remove_file(&beside);
+    let listener = pod_core::files::bind_staged(&beside, mode)?;
+    if let Err(e) = std::fs::rename(&beside, path) {
+        let _ = std::fs::remove_file(&beside);
+        return Err(e);
+    }
+    Ok(listener)
 }
 
 /// The state of the server at the socket `path`, as JSON or as text.
@@ -111,6 +146,9 @@ pub fn shown(status: &Status) -> String {
     }
     for (code, count) in status.refused.iter().filter(|(_, count)| **count > 0) {
         let _ = writeln!(out, "refused {code}: {count}");
+    }
+    if status.accepts_failed > 0 {
+        let _ = writeln!(out, "accepts failed: {}", status.accepts_failed);
     }
     for c in &status.connections {
         let _ = writeln!(
