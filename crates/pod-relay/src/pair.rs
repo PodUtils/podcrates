@@ -27,6 +27,9 @@ pub mod given;
 pub mod halt;
 /// A leg to a member's node at a member's relay role, by its key (podssh T-434).
 pub mod leg;
+/// The nets of a public relay: the signed list of an owner, the pair of a
+/// member's node, and a leg by key (`docs/relay-nets.md`).
+pub mod nets;
 /// A pair whose connect token takes one upgrade alone (podssh T-226).
 pub mod once;
 /// The operator's part kept under a label on an operator's host (podssh T-086).

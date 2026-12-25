@@ -52,11 +52,15 @@ pub async fn request<S>(
         let _ = body(stream, head, pending, BODY_MOST, &path).await;
         return answer(stream, refusal(404, &format!("{path}: not found"), &[])).await;
     };
-    let reply = match body(stream, head, pending, REQUEST_MOST, &path).await {
+    // A request past the bound is read whole up to twice of it, so that its
+    // client reads the answer, and not a reset.
+    let too_large = || refused(&Refusal::new(Code::TooLarge, format!("a request of {REQUEST_MOST} bytes at most")));
+    let reply = match body(stream, head, pending, 2 * REQUEST_MOST, &path).await {
+        Ok(sent) if sent.len() > REQUEST_MOST => too_large(),
         Ok(sent) => served(&held, ssh, head, sni, from, &path, sent).await.unwrap_or_else(|why| refused(&why)),
         // The client went away.
         Err(reply) if reply.is_empty() => return,
-        Err(_) => refused(&Refusal::new(Code::TooLarge, format!("a request of {REQUEST_MOST} bytes at most"))),
+        Err(_) => too_large(),
     };
     answer(stream, reply).await;
 }

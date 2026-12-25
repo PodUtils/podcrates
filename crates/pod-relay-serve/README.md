@@ -539,6 +539,9 @@ object.
   and keeps its sockets: the dropped leg, a spare past a relay whose way to
   the node is dead, two streams of one operator, and the backoff of legs
   that end soon.
+* `tests/nets.rs`, `tests/nets_state.rs` and `tests/nets_client.rs`: the nets
+  of a public relay request by request, their state across a restart, and
+  `pod-relay`'s client over TLS.
 * `tests/relay_limits.rs`: `docs/relay-limits.md` against the constants.
 * `tests/ssh_mailbox.rs` (podssh's `pair_code.rs` at the role's mailbox):
   two ends of a code agree, a wrong code, a second use, a third end, an
