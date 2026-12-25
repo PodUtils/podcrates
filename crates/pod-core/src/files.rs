@@ -30,7 +30,7 @@ mod secret;
 mod socket;
 mod temp;
 #[cfg(windows)]
-pub use closed_win::{PrivateAttributes, sid_of_process, user_sid};
+pub use closed_win::{PrivateAttributes, file_index, sid_of_process, user_sid};
 #[cfg(unix)]
 pub use dirs::places_with;
 pub use dirs::{App, Chosen, Passed, Places, candidate_dirs_from, chosen_from, places_from};
