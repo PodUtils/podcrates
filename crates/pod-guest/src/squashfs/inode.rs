@@ -173,6 +173,14 @@ impl<R: Read + Seek> Image<R> {
     /// length that the file gives it; a block of size 0 is sparse (zeros);
     /// the tail is in the last block or in a fragment.
     pub fn read(&mut self, file: &File) -> Result<Vec<u8>> {
+        let mut out = Vec::new();
+        self.fill(file, &mut out)?;
+        Ok(out)
+    }
+
+    /// Add the bytes of `file` to `out`, which is empty. `out` grows as the
+    /// blocks read: the size of the inode alone allocates nothing.
+    pub(super) fn fill(&mut self, file: &File, out: &mut Vec<u8>) -> Result<()> {
         if file.size > MAX_FILE {
             return Err(Fault::TooLarge { what: "a file", size: file.size, limit: MAX_FILE }.into());
         }
@@ -181,12 +189,13 @@ impl<R: Read + Seek> Image<R> {
             Some(_) => file.size / bs,
             None => file.size.div_ceil(bs),
         };
-        let mut out = Vec::with_capacity(file.size as usize);
+        let size = file.size as usize;
         let (mut list, mut at) = (file.list, file.start);
         for i in 0..blocks {
             let word = u32::from_le_bytes(self.meta_array(&mut list)?);
             let want = (file.size - i * bs).min(bs) as usize;
             if word == 0 {
+                super::grow(out, want, size);
                 out.resize(out.len() + want, 0);
                 continue;
             }
@@ -198,6 +207,7 @@ impl<R: Read + Seek> Image<R> {
             if data.len() != want {
                 return Err(Fault::Length { at, want, got: data.len() }.into());
             }
+            super::grow(out, want, size);
             out.extend_from_slice(&data);
             at += u64::from(disk);
         }
@@ -213,9 +223,11 @@ impl<R: Read + Seek> Image<R> {
             }
             let block = self.fragment.as_ref().map(|(_, d)| d.as_slice()).unwrap_or_default();
             let bytes = block.get(offset as usize..).and_then(|b| b.get(..tail));
-            out.extend_from_slice(bytes.ok_or(Fault::Fragment { index })?);
+            let bytes = bytes.ok_or(Fault::Fragment { index })?;
+            super::grow(out, tail, size);
+            out.extend_from_slice(bytes);
         }
-        Ok(out)
+        Ok(())
     }
 
     /// A data or fragment block at `at` by its size word: stored, or

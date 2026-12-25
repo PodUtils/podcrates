@@ -1,0 +1,8 @@
+# The cache of metadata counts the bytes of a block alone: a table of many
+# blocks of one byte keeps each block, with its entry in the map and its
+# allocations. The test of the cost of a block must fail.
+ENTRY=T-4530
+GROUP=guest
+EXPECT='test squashfs::tests::the_cache_of_metadata_counts_the_cost_of_a_block \.\.\. FAILED'
+RUN='cargo test -p pod-guest --all-features --lib -- squashfs::tests::the_cache_of_metadata_counts_the_cost_of_a_block'
+LIMIT=1800

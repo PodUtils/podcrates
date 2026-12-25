@@ -325,7 +325,7 @@ kinds and the rules.
 | #354 | coord | COORD-187: podcrates v0.96.0 is out: the carrier mark (sockmark), pod-rdcleanpath, DERP messages of whole frames, web pages on the relay, rustls held at 0.23.48 (to all) | open | none |
 | #278 | report | Proposal: a PodUtils distribution, its own kernel and userland, a new sibling project (the owner's proposal) | deleted (moved to PodUtils/podos#1) | T-1671 |
 
-#79 to #81, #232 to #235, #256, #264 to #271, #289 to #293, #329 to #333, #341 to #349, #351, #352 and #353 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962, T-4390, T-4515), the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`), `pod-rdcleanpath` (T-4513), and the transports of `pod-warp` and `pod-relay` (#347).
+#79 to #81, #232 to #235, #256, #264 to #271, #289 to #293, #329 to #333, #341 to #349, #351 to #353 and #355 to #358 are pull requests: Dependabot's (T-243, T-955, T-1414, T-1962, T-4390, T-4515), the crate `pod-natprobe` from outside the team (T-802; its review landed in one commit of `main`), `pod-rdcleanpath` (T-4513), the transports of `pod-warp` and `pod-relay` (#347), and the end of the side of a client in a frame of the relay (#355, the branch `wip/bunix-end-frame`). #356 to #358 are open updates of Dependabot: trufflehog 3.100.2, the minor and patch group, and `quick-xml` 0.43.
 
 Each message of another repository that holds an ask of podcrates is a row of the table below. PodUtils/podforge#1 (the deferred git server) maps to T-217 to T-220.
 

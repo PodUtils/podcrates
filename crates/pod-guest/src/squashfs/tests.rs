@@ -275,6 +275,73 @@ fn a_ceiling_holds_before_an_allocation() {
     assert_eq!(fault_of(open(&img).lookup("l")), Fault::TooLarge { what: "a link", size: 4097, limit: MAX_LINK });
 }
 
+/// The memory of a file and of a listing follows the bytes that the image
+/// gives: an inode that states the ceiling over one block of content is a
+/// fault with little memory (the input of the fuzz target of T-4530).
+#[test]
+fn a_size_that_the_image_does_not_hold_allocates_little() {
+    let img = one_file(vec![Block::Stored(bytes(4096, 1))], MAX_FILE, None, false);
+    let mut image = open(&img);
+    let file = image.file_at("f").unwrap();
+    assert_eq!(file.size(), MAX_FILE);
+    let mut out = Vec::new();
+    // The second word of the list is the start of the next inode.
+    assert!(matches!(fault_of(image.fill(&file, &mut out)), Fault::BlockLength { .. }));
+    assert_eq!(out, bytes(4096, 1));
+    assert!(out.capacity() <= 2 * 4096, "{} bytes for one block", out.capacity());
+
+    let table = image.superblock().directory_table;
+    let mut out = Vec::new();
+    let mut place = meta::Place { block: table, offset: 0 };
+    image.meta_fill(&mut place, MAX_LISTING as usize, &mut out).expect_err("the image ends first");
+    assert!(out.capacity() <= 2 * METADATA_SIZE, "{} bytes for one block", out.capacity());
+}
+
+/// A valid sparse file of the ceiling reads, in memory of its size.
+#[test]
+fn a_sparse_file_of_the_ceiling_reads() {
+    let w = Writer { block_size: 1 << 20, ..Writer::default() };
+    let file = Node::File { size: MAX_FILE, blocks: vec![Block::Sparse; 64], fragment: None, ext: true };
+    let got = read(&w.image(&dir(vec![("f", file)])), "f").unwrap();
+    assert_eq!(got.len() as u64, MAX_FILE);
+    assert_eq!(got.capacity(), got.len());
+    assert!(got.iter().all(|&b| b == 0));
+}
+
+/// The capacity doubles, stays at the size, and always holds what comes.
+#[test]
+fn the_room_of_a_read_doubles_up_to_its_size() {
+    let mut out = Vec::new();
+    let mut seen = Vec::new();
+    for _ in 0..10 {
+        grow(&mut out, 100, 1000);
+        out.resize(out.len() + 100, 0u8);
+        seen.push(out.capacity());
+    }
+    assert_eq!(seen, [100, 200, 400, 400, 800, 800, 800, 800, 1000, 1000]);
+}
+
+/// The cache of metadata counts what a block costs: many blocks of one
+/// byte, and a short block that decoded into 8 KiB.
+#[test]
+fn the_cache_of_metadata_counts_the_cost_of_a_block() {
+    let entries = (0..400).map(|i| (format!("{i:0250}").into_bytes(), Node::Fifo)).collect();
+    let w = Writer { meta_chunk: 1, ..Writer::default() };
+    let img = w.image(&Node::Dir { entries, ext: true });
+    let mut image = open(&img);
+    let Kind::Directory(root) = image.root().unwrap().kind else { panic!("the root is a directory") };
+    assert_eq!(image.entries(&root).unwrap().len(), 400);
+    let blocks = image.meta.blocks.len();
+    assert!(blocks * meta::BLOCK_COST <= meta::CACHE_BYTES, "{blocks} blocks in the cache");
+
+    let block = [&(TAIL_XZ.len() as u16).to_le_bytes()[..], TAIL_XZ].concat();
+    let img = one_file(vec![Block::Raw(block.len() as u32, block)], 4096, None, false);
+    let mut image = open(&img);
+    let mut place = meta::Place { block: SUPERBLOCK_LEN as u64, offset: 0 };
+    assert_eq!(image.meta_array::<4>(&mut place).unwrap(), TAIL[..4]);
+    assert!(image.meta.bytes >= METADATA_SIZE, "{} bytes counted", image.meta.bytes);
+}
+
 /// Each mutation of a valid image reads to a value or a fault, with no
 /// panic (the fuzz target `squashfs_image` does the same with libFuzzer).
 #[test]

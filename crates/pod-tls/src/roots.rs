@@ -175,8 +175,24 @@ impl Context {
     /// provider and the groups of this context. Each call makes a new
     /// configuration: the caller keeps it when TLS must resume.
     pub fn client_config_with(&self, extra: &[&[u8]], alpn: &[&[u8]]) -> Result<ClientConfig, Error> {
+        self.config_of(extra, alpn, rustls::DEFAULT_VERSIONS)
+    }
+
+    /// [`Context::client_config_with`] for a server that speaks TLS 1.3 for
+    /// certain (Cloudflare's edge of the tunnels): TLS 1.2 is not offered,
+    /// and an answer in it is refused.
+    pub fn client_config_tls13(&self, extra: &[&[u8]], alpn: &[&[u8]]) -> Result<ClientConfig, Error> {
+        self.config_of(extra, alpn, &[&rustls::version::TLS13])
+    }
+
+    fn config_of(
+        &self,
+        extra: &[&[u8]],
+        alpn: &[&[u8]],
+        versions: &[&'static rustls::SupportedProtocolVersion],
+    ) -> Result<ClientConfig, Error> {
         let store = self.roots()?.with_extra(extra)?;
-        let mut config = crate::context::config_over(store, self.provider().clone(), self.groups().clone())?;
+        let mut config = crate::context::config_over(store, self.provider().clone(), self.groups().clone(), versions)?;
         config.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
         Ok(config)
     }

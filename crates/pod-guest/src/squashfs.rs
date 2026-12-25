@@ -11,9 +11,10 @@
 //! The reader trusts nothing in the image. Each offset and each size is
 //! checked against the end of the image, each block decodes to the length
 //! that its table gives, and a file, a listing and the cache of metadata
-//! have a ceiling. A malformed image is a [`Fault`] in the chain of a
-//! [`pod_core::Failure`], never a panic or an allocation that the image
-//! sizes. The reader takes a `Read + Seek` and reads only the blocks that a
+//! have a ceiling. The memory of a file or a listing grows with the bytes
+//! that the image gave, not with the size that an inode states. A malformed
+//! image is a [`Fault`] in the chain of a [`pod_core::Failure`], never a
+//! panic. The reader takes a `Read + Seek` and reads only the blocks that a
 //! call needs.
 
 mod inode;
@@ -315,18 +316,37 @@ impl<R: Read + Seek> Image<R> {
     /// Fill `out` from the image at `at`, which must end at or before the
     /// end of the image.
     fn read_at(&mut self, what: &'static str, at: u64, out: &mut [u8]) -> Result<()> {
-        let end = at.checked_add(out.len() as u64);
-        if end.is_none_or(|end| end > self.sb.bytes_used) {
-            return Err(Fault::Past { what, at }.into());
-        }
+        self.within(what, at, out.len())?;
         self.src.seek(SeekFrom::Start(at)).and_then(|_| self.src.read_exact(out)).map_err(|e| io_failure(at, e))
     }
 
-    /// `len` bytes of the image at `at`.
+    /// A fault when `len` bytes at `at` go past the end of the image.
+    fn within(&self, what: &'static str, at: u64, len: usize) -> Result<()> {
+        let end = at.checked_add(len as u64);
+        if end.is_none_or(|end| end > self.sb.bytes_used) {
+            return Err(Fault::Past { what, at }.into());
+        }
+        Ok(())
+    }
+
+    /// `len` bytes of the image at `at`. The check of the end comes before
+    /// the allocation.
     fn bytes_at(&mut self, what: &'static str, at: u64, len: usize) -> Result<Vec<u8>> {
+        self.within(what, at, len)?;
         let mut out = vec![0u8; len];
         self.read_at(what, at, &mut out)?;
         Ok(out)
+    }
+}
+
+/// Make room for `more` bytes in `out`, which gets `size` bytes in all. The
+/// capacity doubles at most, and stays at or below `size`: an image that
+/// states a large size and holds few bytes gets little memory.
+fn grow(out: &mut Vec<u8>, more: usize, size: usize) {
+    let need = out.len() + more;
+    if need > out.capacity() {
+        let room = out.capacity().saturating_mul(2).min(size).max(need);
+        out.reserve_exact(room - out.len());
     }
 }
 

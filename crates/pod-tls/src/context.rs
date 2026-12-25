@@ -250,22 +250,24 @@ pub fn client_config(
     provider: Arc<CryptoProvider>,
     groups: Arc<Kept>,
 ) -> Result<Arc<ClientConfig>, Error> {
-    config_over(roots.roots.clone(), provider, groups).map(Arc::new)
+    config_over(roots.roots.clone(), provider, groups, rustls::DEFAULT_VERSIONS).map(Arc::new)
 }
 
 /// [`client_config`] over the store `roots`, as a value that the caller can
-/// still change (its ALPN, for example).
+/// still change (its ALPN, for example). It offers the TLS versions
+/// `versions`.
 pub(crate) fn config_over(
     roots: rustls::RootCertStore,
     provider: Arc<CryptoProvider>,
     groups: Arc<Kept>,
+    versions: &[&'static rustls::SupportedProtocolVersion],
 ) -> Result<ClientConfig, Error> {
     let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
         .build()
         .map_err(|e| Error::Config(format!("server certificate verifier: {e}")))?;
 
     let mut config = ClientConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
+        .with_protocol_versions(versions)
         .map_err(|e| Error::Config(e.to_string()))?
         .dangerous()
         .with_custom_certificate_verifier(verifier)
