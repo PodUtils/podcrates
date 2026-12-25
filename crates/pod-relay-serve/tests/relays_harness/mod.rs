@@ -9,6 +9,7 @@
 #[path = "../reverse_harness/mod.rs"]
 pub mod reverse_harness;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -268,11 +269,29 @@ pub async fn start(several: &Several, settings: Settings) -> Session {
     starting.await.expect("a start in time").unwrap_or_else(|e| panic!("no session: {e}"))
 }
 
+/// What a stream did so far, for the words of a test that meets its time
+/// limit.
+#[derive(Clone, Default)]
+pub struct Seen {
+    notes: Arc<Mutex<Vec<(Instant, Note)>>>,
+    /// The bytes that the application wrote, and those that came back.
+    went: Arc<AtomicUsize>,
+    back: Arc<AtomicUsize>,
+}
+
+impl std::fmt::Display for Seen {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (went, back) = (self.went.load(Ordering::SeqCst), self.back.load(Ordering::SeqCst));
+        write!(f, "{went} bytes went, {back} came back, the steps: {:?}", self.notes.lock().unwrap())
+    }
+}
+
 /// `size` bytes into `to`, no two chunks the same: their digest. At half of
 /// them, `half` hears it, and the rest waits for `go`.
 async fn send<W: AsyncWrite + Unpin>(
     to: &mut W,
     size: usize,
+    went: &AtomicUsize,
     half: oneshot::Sender<()>,
     go: oneshot::Receiver<()>,
 ) -> Vec<u8> {
@@ -288,13 +307,14 @@ async fn send<W: AsyncWrite + Unpin>(
         let chunk = pattern(CHUNK, 2 * n as u32 + 1);
         digest.update(&chunk);
         to.write_all(&chunk).await.expect("the application writes");
+        went.fetch_add(chunk.len(), Ordering::SeqCst);
     }
     digest.finalize().to_vec()
 }
 
 /// `size` bytes of `from`, or what came before its end: the count and the
 /// digest.
-async fn take<R: AsyncRead + Unpin>(from: &mut R, size: usize) -> (usize, Vec<u8>) {
+async fn take<R: AsyncRead + Unpin>(from: &mut R, size: usize, back: &AtomicUsize) -> (usize, Vec<u8>) {
     let (mut digest, mut count) = (Sha256::new(), 0);
     let mut buf = vec![0u8; CHUNK];
     while count < size {
@@ -303,6 +323,7 @@ async fn take<R: AsyncRead + Unpin>(from: &mut R, size: usize) -> (usize, Vec<u8
             Ok(n) if n > 0 => {
                 digest.update(&buf[..n]);
                 count += n;
+                back.fetch_add(n, Ordering::SeqCst);
             }
             _ => break,
         }
@@ -352,9 +373,20 @@ pub async fn stream_heard(
     session: Session,
     size: usize,
     half: impl AsyncFnOnce(),
-    mut hear: impl FnMut(&Note) + Send + 'static,
+    hear: impl FnMut(&Note) + Send + 'static,
 ) -> Carried {
-    let notes: Arc<Mutex<Vec<(Instant, Note)>>> = Arc::default();
+    stream_seen(session, size, half, hear, Seen::default()).await
+}
+
+/// [`stream_heard`], whose steps and bytes `so_far` has as they come.
+pub async fn stream_seen(
+    session: Session,
+    size: usize,
+    half: impl AsyncFnOnce(),
+    mut hear: impl FnMut(&Note) + Send + 'static,
+    so_far: Seen,
+) -> Carried {
+    let Seen { notes, went, back: returned } = so_far;
     let (app, app_end) = tokio::io::duplex(PIPE);
     // A consumer runs the session in a task of its own.
     let session = {
@@ -372,7 +404,8 @@ pub async fn stream_heard(
         half().await;
         let _ = go.send(());
     };
-    let (sent, (count, back), ()) = tokio::join!(send(&mut w, size, at_half, gone), take(&mut r, size), middle);
+    let (sent, (count, back), ()) =
+        tokio::join!(send(&mut w, size, &went, at_half, gone), take(&mut r, size, &returned), middle);
     let seen = || notes.lock().unwrap().clone();
     assert_eq!(count, size, "each byte came back; the steps: {:?}", seen());
     assert_eq!(back, sent, "the digest of what came back is the digest of what went; the steps: {:?}", seen());

@@ -14,22 +14,24 @@
 mod relays_harness;
 
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::task::Poll;
 use std::time::Duration;
 
+use pod_core::Event;
 use pod_relay::forward_layer::offer;
 use pod_relay::pair::OperatorPart;
 use pod_relay::relay::reverse_window;
 use pod_relay::reverse::several::{Place, Several};
-use pod_relay::reverse::{ChannelHandler, Layered};
+use pod_relay::reverse::{ChannelHandler, Layered, layered::NODE_BUDGET};
 use pod_relay_serve::ssh::reverse::queues::{QUEUE, Queues};
 use pod_relay_serve::ssh::reverse::{Pairs, outbox};
+use pod_session::budget::Tell;
 use pod_session::replay::PAIR_WINDOW_MAX;
 use relays_harness::reverse_harness::{Role, echo};
 use relays_harness::{
-    Carried, LOSS, Lines, MIB, SHORT, WHOLE, assert_ended_well, layer, node, over, sessions, start, stream, until,
-    until_line,
+    Carried, LIMIT, LOSS, Lines, MIB, SHORT, Seen, WHOLE, assert_ended_well, layer, node, over, sessions, start,
+    stream, stream_seen, until, until_line,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket};
@@ -144,7 +146,20 @@ async fn the_window_follows_what_the_daemon_publishes() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_slow_reader_ends_only_its_own_session() {
     let role = Role::with_pairs(Pairs::in_memory().with_queues(Queues::new(SMALL, None))).await;
-    let handler = sessions(echo(Arc::default())).within(PAIR_WINDOW_MAX);
+    // What the node's far end says of each resume, and of a wait that holds.
+    let far: Arc<Mutex<Vec<String>>> = Arc::default();
+    let heard = far.clone();
+    let tell = Tell::new(Arc::new(move |event: Event| heard.lock().unwrap().push(event.text)), "");
+    let handler = Layered::telling(echo(Arc::default()), layer().on_the_pair(), NODE_BUDGET, tell);
+    let handler = handler.within(PAIR_WINDOW_MAX);
+    let (slow_seen, other_seen) = (Seen::default(), Seen::default());
+    let so_far = || {
+        let (held, said, far) = (role.ssh.pairs.queues.held(), role.events.lock().unwrap(), far.lock().unwrap());
+        format!(
+            "{held} bytes wait at the relay\nthe slow stream: {slow_seen}\nthe other stream: {other_seen}\n\
+             the relay: {said:?}\nthe node's far end: {far:?}"
+        )
+    };
     let port = slow_way(role.relay.port, SLOW).await;
     let (slow, other) = with_node(&role, handler, async |[mut behind, direct]| {
         behind.relay.port = port;
@@ -152,8 +167,14 @@ async fn a_slow_reader_ends_only_its_own_session() {
         let (slow, other) = (start(&behind, layer()).await, start(&direct, layer()).await);
         // The other stream is open while the slow one meets the bound, and
         // carries less than the bound of its own queue.
-        let met = async || assert!(until(WHOLE, || role.said("reverse backpressure")).await, "no bound was met");
-        tokio::join!(stream(slow, LOSS, async || {}), stream(other, SHORT, met))
+        let met = async || {
+            assert!(until(LIMIT, || role.said("reverse backpressure")).await, "no bound was met: {}", so_far());
+        };
+        let slow = stream_seen(slow, LOSS, async || {}, |_| {}, slow_seen.clone());
+        let other = stream_seen(other, SHORT, met, |_| {}, other_seen.clone());
+        let both = async { tokio::join!(slow, other) };
+        let carried = tokio::time::timeout(3 * LIMIT, both).await;
+        carried.unwrap_or_else(|_| panic!("the bound was met, and a stream stands still: {}", so_far()))
     })
     .await;
     assert_ended_well(&slow);
