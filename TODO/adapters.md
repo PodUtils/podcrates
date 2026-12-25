@@ -3792,7 +3792,7 @@ sh scripts/plant-each.sh warp-tun-first-syn-late
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -3807,6 +3807,7 @@ Read, in the compare `2026.12.0...2026.12.2` (24 commits) through the mirror of 
 - The TXT record has no such key on 2026-12-25 (a DoH query), so the share is 0.
 - Outside the files of the pin: an edge connection needs TLS 1.3 (`CHANGES.md`, a breaking change), and `P256Kyber768Draft00` is not offered. `pod-cloudflare` offered TLS 1.2 on the HTTP/2 leg. It never offered that group.
 - The schemas and the roots are the same.
+- Measured, 2026-12-25: `openssl s_client -tls1_3` with the name `h2.cftunnel.com` completes at port 7844 of `region1.v2.argotunnel.com` and of `region2.v2.argotunnel.com`, with a valid certificate. The tests of `pod-cloudflare`, `pod-tls` and `pod-services` pass, and the plant is caught.
 - Not measured: a live tunnel with the change.
 
 ## Approach

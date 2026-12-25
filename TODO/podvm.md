@@ -24167,7 +24167,7 @@ sh scripts/plant-each.sh enter-range-child-dumpable enter-writer-misses-dumpable
 **Milestone:** M6
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -24181,7 +24181,7 @@ libFuzzer stops the target `squashfs_image` with out-of-memory after 218,511 run
   - The cache of metadata counted the length of a block alone. A decoded block of one byte keeps 8 KiB, and a stored block of one byte keeps its entry in the map.
   - A block took its buffer (at most 1 MiB, or 8 KiB of metadata) before the check of the end of the image.
   - The dictionary of xz, a link, a name and the entries under one header have their bounds, and a table reads one entry at a time.
-- Not measured: the target with the change.
+- Measured, 2026-12-25, `edb06205` on Linux x86_64: `scripts/fuzz.sh 120 squashfs_image` ends with no fault, with the input as a seed. The tests of the reader pass, and each of the three plants is caught.
 
 ## Approach
 
