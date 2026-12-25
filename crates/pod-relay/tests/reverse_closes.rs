@@ -117,7 +117,7 @@ fn a_codec_fault_is_never_retried_because_the_next_attempt_sends_the_same_bytes(
 
 #[test]
 fn a_session_byte_cap_means_a_new_session_and_not_a_reconnect() {
-    // One session passed 64 MiB: the socket is fine, and a reconnection would
+    // One session passed the relay's cap: the socket is fine, and a reconnection would
     // throw it away. A stale id and data before `ready` call for a new session
     // too, as their rows say; a reconnection would change nothing.
     let stale_id = classify(&closed(1003, "unknown session id"));

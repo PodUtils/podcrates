@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/several.rs b/crates/pod-relay/src/reverse/several.rs
+index 033f3ad8..046bf3ad 100644
+--- a/crates/pod-relay/src/reverse/several.rs
++++ b/crates/pod-relay/src/reverse/several.rs
+@@ -135,7 +135,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+ /// `moving`, else from the one after it, without each that is over.
+ fn order(at: usize, moving: bool, over: &[Option<String>]) -> Vec<usize> {
+     let n = over.len();
+-    let first = if moving { at } else { at + 1 };
++    let first = if moving { at } else { at.max(n - 1) + 1 };
+     (0..n).map(|i| (first + i) % n).filter(|i| over[*i].is_none()).collect()
+ }
+ 

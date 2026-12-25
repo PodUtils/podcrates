@@ -6,7 +6,9 @@
 //! legs with a token of one leg each, where podssh's relay role registers
 //! them (podssh T-615); and the queue of a socket's data, a turn for each session
 //! (podssh T-648), which both ends of a reverse socket use; and a node's ask for
-//! sessions readied ahead, where the role offers them (podssh T-650). The
+//! sessions readied ahead, where the role offers them (podssh T-650); and an
+//! operator's session over several relays, each with a pair of the node
+//! ([`several`]). The
 //! plain mode of podnet is the same API with no layer and no channel: a
 //! handler of a TCP or Unix target ([`local`]), the half close of a node's
 //! session (`Settings::half_close`) and the wait of an operator for the
@@ -28,6 +30,7 @@ mod route;
 pub mod routes;
 pub mod serve;
 pub mod sessions;
+pub mod several;
 pub mod spares;
 pub mod sshd;
 pub mod state;

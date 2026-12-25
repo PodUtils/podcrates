@@ -1,11 +1,12 @@
 //! The node's journal line for a session that the road closed at its byte
 //! cap, against the daemon's reverse road: `pod-relay`'s own node
 //! (`reverse::run`) behind a pair of the road, and an operator whose echoed
-//! session carries more than the contract's 64 MiB, both ways together. The
-//! road ends it with `close {id, reason: "session byte cap"}`, and the node
-//! says one line of it (`pod_relay::reverse::close_say`): the first 8
-//! characters of the session's id and the reason. A session that ends by its
-//! operator's end of input, before it, says nothing.
+//! session carries more than the 64 MiB that the road's owner set as its cap,
+//! both ways together. The road ends it with `close {id, reason: "session
+//! byte cap"}`, and the node says one line of it
+//! (`pod_relay::reverse::close_say`): the first 8 characters of the session's
+//! id and the reason. A session that ends by its operator's end of input,
+//! before it, says nothing.
 
 mod reverse_harness;
 
@@ -117,6 +118,27 @@ async fn until_lines(lines: &Mutex<Vec<String>>, n: usize) {
     }
 }
 
+/// The default road has no cap of bytes: one session with no layer carries
+/// 80 MiB, both ways together, and ends by its operator's end of input.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_of_the_default_road_carries_more_than_64_mib() {
+    let role = Role::start().await;
+    let pair = role.pair();
+    let (name, token) = (pair.name.clone(), pair.connect_token().to_string());
+    let (stop, stopped) = oneshot::channel();
+    let test = async {
+        role.until_said("reverse node").await;
+        let carried = operate(&role, &name, &token, 40 * MIB).await;
+        let _ = stop.send(());
+        carried
+    };
+    let both = async { tokio::join!(test, node(pair, Arc::new(pod_core::NoEvents), stopped)) };
+    let ((outcome, got), exit) = tokio::time::timeout(10 * LIMIT, both).await.expect("in time");
+    assert!(outcome.is_success(), "{outcome:?}, {got} bytes came back");
+    assert_eq!(got, 40 * MIB, "each byte came back");
+    assert!(matches!(exit, Exit::Stopped), "{exit:?}");
+}
+
 // PodUtils/podssh@T-701: the road's close at its cap reaches the node's journal, with the
 // session's id and the reason, once; a session that ended normally before
 // said nothing.
@@ -129,7 +151,7 @@ async fn a_session_that_the_role_closes_at_its_byte_cap_is_named_in_the_nodes_jo
             kept.lock().unwrap().push(event.text);
         }
     });
-    let role = Role::start().await;
+    let role = Role::capped(64 * MIB as u64).await;
     let pair = role.pair();
     let (name, token) = (pair.name.clone(), pair.connect_token().to_string());
     let (stop, stopped) = oneshot::channel();

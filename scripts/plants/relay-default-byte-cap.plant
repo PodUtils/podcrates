@@ -1,0 +1,8 @@
+# The contract gives a session of each road the cap of 64 MiB again, so a
+# podrelay with no flag ends a longer session; the test of one session of
+# 80 MiB at the default road must fail.
+ENTRY=T-4525
+GROUP=relay
+EXPECT='test a_session_of_the_default_road_carries_more_than_64_mib \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_cap a_session_of_the_default_road_carries_more_than_64_mib -- --exact'
+LIMIT=1800

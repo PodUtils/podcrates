@@ -43,7 +43,7 @@ and prints nothing.
 | (root) | `Context`, `Settings`, `Names`, `open`, `Request`, `Opened`, `OpenError`, `Failure` (`lines`; `lines_unsaid`: less the line of each attempt that a note said), `Tried` (`host`, `error`, `noted`), `Relay`, `default_relay_host`, `RelayBudget` |
 | `budget` | `RelayBudget`: `meter` (bytes and an age), `meter_for` (the budgets of the run's relay and of `Settings::session_budget`), `bytes`, `spent` |
 | `stream` | `of`: a forward session as a byte stream (`pod_core::BoxedIo`) |
-| `relay` | `Relay` (`name`, `url`: an IPv6 address in brackets), `RelayList`, `LiveList` (a list for a long run: it reads the pool again when the pool file changed), `parse_relay` (`[ADDR]:PORT`), `select_relays`, `parse_relay_list`, `url_host`, `forward_path`, `node_path`, `operator_path`, the budgets (`byte_budget`, `byte_budget_under`, `time_budget`, `idle_secs`), the limits of the default deployment; the user's own relay: `UNLIMITED`, `default_deployment(host)`, `own_cap(explicit, host, published)`, `adopt(ctx, explicit, relay)` (sets `pool::Limits::own`) |
+| `relay` | `Relay` (`name`, `url`: an IPv6 address in brackets), `RelayList`, `LiveList` (a list for a long run: it reads the pool again when the pool file changed), `parse_relay` (`[ADDR]:PORT`), `select_relays`, `parse_relay_list`, `url_host`, `forward_path`, `node_path`, `operator_path`, the budgets (`byte_budget`, `byte_budget_under`, `time_budget`, `idle_secs`), the limits of the default deployment; the user's own relay: `UNLIMITED`, `default_deployment(host)`, `own_cap(explicit, host, published)`, `adopt(ctx, explicit, relay)` (sets `pool::Limits::own`); the reverse road: `reverse_cap(ctx, relay)`, `reverse_move_bytes(cap)` |
 | `pool` | `alternates`, `refresh`, `parse_pool`, `parse_limits`, `Limits` (`http_forms`: `limits.http.forms`), `same_deployment`; `signed` (the signed lists, `Keys`), `kept` (the lists kept), `members` (the relay members of a net; `members::meet`, `Meet`: the meeting points of a member, iroh and DERP, on its own host) |
 | `token`, `cache` | `obtain`, `kept` (the token of the settings, the run or the cache, with no mint), `MintContext`, `Token`, `TokenError`, `token_key`, `remember`, `forget` (the tokens of a run); `Cache`, `Cached`, `valid_token` |
 | `lease` | a lease of one use for one relay host, one path and one window (`docs/wire.md`, "Leases"): `mint`, `Unsigned`, `Lease` (`read`, `is_for`, `digest`), `Leases` (`verify`: the check of a relay role, each lease once), `Refused`, `Verified`, `read_file` (a client's file, read as a key), `HEADER`, `PREFIX`, `LIFE`, `SKEW`; `Settings::lease` sends it in `X-Relay-Lease` in the place of each token, to its audience alone (`TokenError::LeaseElsewhere`, `TokenError::BadLease`) |
@@ -53,7 +53,7 @@ and prints nothing.
 | `h2_road`, `quic_road`, `http_road`, `cleartext`, `forward_layer` | the roads to a relay; `http_road`: `Form` (`Split`, `Serial`, `One`; `name`, `parse`), `Forms`, `client::{open, open_layer, Road (dial, dial_alpn, with_forms, in_run), Opened}`, `OPEN_LAYER`, `ONE_LAYER`, `layer_route`; `forward_layer`: `Dialer` (`link`, `link_or_road`, `over_road`, `with_road_form`, `by_road`), `Link` (`Ws`, `Road`), `carry`, `carry_or_road`, `Missed::Road`; `way_refusal::upgrade_refused`, `conn::{Dial, DialAlpn, Dialed, ALPN_OFFER, H2}`, `one::{Learned, MARK_WAIT}` (`Context::http_road_learned`) |
 | `health`, `addresses`, `keyed` | `/health` of a host; the addresses that carried a session; a request that the relay asks this client's key to sign |
 | `pair` (feature `pair`) | `PairContext`, `create`, `status`, `stop`, `revoke`, `halt`, `rotate`, the stores of a pair and of an operator's part, `newest` (the stored pair with the most time left, or the next one), `Pair::for_node` (a node's part of the name and the node token that its user gives, call C130); `Pair::once` and `OperatorPart::once` (the relay said that the connect token takes one upgrade; the stores and the operator's file keep the mark, and a `403` of such a token names a spent token); `Pair::layered`, `OperatorPart::layered`, `OperatorPart::token_text`, `read_token_text` and `LAYER_MARK` ("The sign of the resumable layer") |
-| `reverse` (feature `pair`) | `run` (the node), `NodeConfig`, `NodeState`, `Handler`, `TcpHandler`, `UdpHandler`, `local::{Target, LocalHandler}`, `channel` and `ChannelHandler` (each session to a service of the process, T-150), `Layered`, `E2e`, `routes::Routes`, `operator` (`OperatorLimits::eof_idle`, `EOF_IDLE`; a drop of the future of `exchange`, as an abort of its task, closes the socket and the local stream at once), `serve`, `Settings` (`half_close`, `drain`, `lost_hold`), `HALF_CLOSE_IDLE`, `DRAIN`, `FIRST_CONFLICT`, `LOST_HOLD`, `held_line`, `wire::{Wire, Door, Carrier}`, the codecs; `closes::pending` (the relay's Close behind a failed ping, read for `closes::LOOK_WAIT`, 1 s, and `closes::LOOK_BYTES`, 4 MiB of payload, at most) |
+| `reverse` (feature `pair`) | `run` (the node), `NodeConfig`, `NodeState`, `Handler`, `TcpHandler`, `UdpHandler`, `local::{Target, LocalHandler}`, `channel` and `ChannelHandler` (each session to a service of the process, T-150), `Layered` (`beside`: the same far end for a node socket at one relay more), `several::{Several, Config, carry}` (an operator's session over the node's pairs at several relays), `E2e`, `routes::Routes`, `operator` (`OperatorLimits::eof_idle`, `EOF_IDLE`; a drop of the future of `exchange`, as an abort of its task, closes the socket and the local stream at once), `serve`, `Settings` (`half_close`, `drain`, `lost_hold`), `HALF_CLOSE_IDLE`, `DRAIN`, `FIRST_CONFLICT`, `LOST_HOLD`, `held_line`, `wire::{Wire, Door, Carrier}`, the codecs; `closes::pending` (the relay's Close behind a failed ping, read for `closes::LOOK_WAIT`, 1 s, and `closes::LOOK_BYTES`, 4 MiB of payload, at most) |
 | `cover` (feature `cover`) | `request_and_verify`: `POST /v1/delegate` on an authenticated TLS connection to a covered relay, and the credential of its answer checked by `pod_cover::delegate`; `exporter`, the TLS exporter that the credential binds; `connect`, the session of a covered relay: the credential of the caller's subject key, then the upgrade on the same connection with the credential in `X-Cover-Credential`, and `CoverError` |
 | `grant` (feature `grant`) | `Cert`, `Door`, `Extension`, `Mint` (`sign`, `sign_with` for a stock sshd; `sign_by` and `unsigned` with a CA of any type), `Issuer`, `Detached`, `ForeignCert`, `ToSign`, `EcdsaP256` (feature `grant-ecdsa`), `Spent`, `parse_public`; `bearer` (`Bearer` with `read` and `to_bytes`, `Bearers`, `Unsigned`, `Refused`, `Verified`, `mint`, `jti`, `is_bearer`, `MAGIC`, `LEN`, `LIFE`, `SKEW`, `SEEN`) |
 | (lines) | a line that shows an `io::Error` has its words by `pod_core::text::io_words`, with no ` (os error N)`; the source chain of a `Failure` is not changed (T-1421, T-1422) |
@@ -334,7 +334,18 @@ refusal holds the nonce, the `jti`, the signature or the binding.
 
 ## The layer under the cap of a relay
 
-A relay that gives `limits.max_session_bytes` ends a link at that cap
+| What the client knows | Forward road, `Offer::fit_at` | Reverse road, `relay::reverse_move_bytes` |
+| --- | --- | --- |
+| No cap (9007199254740991 or more), at a relay that it trusts | no move for bytes | 0: no move for bytes |
+| A cap | three quarters of the cap | the same |
+| Nothing | 48 MiB | 48 MiB |
+
+The two roads have a cap each. `relay::reverse_cap` gives the cap that the
+relay published as `limits.max_reverse_session_bytes`, from the kept offer or
+the cached pool. It never takes `limits.max_session_bytes` in its place. The
+move for the age, at 11 h, stays at each relay.
+
+A relay with a cap in `limits.max_session_bytes` ends a link at that cap
 with `1009 session byte cap`. `forward_layer::Offer::fit(settings)` puts
 the settings of `pod-session` under it: the move at three quarters of the
 cap (`Offer::move_bytes`) and a window of an eighth of it
@@ -350,6 +361,18 @@ the far end sends its window at most. The old link then carries seven
 eighths of the cap and the records in flight at most (T-958).
 `tests/layer_cap.rs` moves a session at the rate of a loopback, with a
 handshake of 30 ms for each new link, and no link meets the cap.
+
+## A session over several relays
+
+A pair is of one relay. A node that must live on the loss of a relay makes
+a pair at each of two, and runs `reverse::run` for each one: the first
+with a `Layered` handler, the second with its `Layered::beside`, which has
+the same sessions. The operator gives the part of each pair to
+`reverse::several::Several`; `start` opens the session on the first relay
+that reaches the node, and `several::carry` takes each new leg to the next
+relay after a loss. `docs/relay-limits.md` gives the limits of a relay and
+what the client sees at each one. The tests are
+`crates/pod-relay-serve/tests/ssh_reverse_relays.rs`.
 
 ## The user's own relay
 

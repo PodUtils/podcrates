@@ -147,6 +147,21 @@ fn each_fact_of_the_contract_is_in_the_full_document() {
     }
 }
 
+/// The full document gives the limits in force on its host: no cap of bytes
+/// by default, and the cap where the owner set one.
+#[test]
+fn the_full_document_gives_the_byte_caps_in_force() {
+    let all = deployments();
+    let site = docs::site(&all, Some("mw-lax-1.ssh.relay.ajam.dev")).expect("site");
+    let text = |live: &Live<'_>| docs::files(&site, live).full;
+    let none = text(&Live::of(Kind::Middleware, Relay::Ssh));
+    assert!(none.contains("It has no cap of bytes.") && !none.contains("64 MiB"), "{none}");
+    let limits = ssh::Limits { max_session_bytes: 64 << 20, max_reverse_session_bytes: 32 << 20, ..ssh::LIMITS };
+    let capped = text(&Live { limits, ..Live::of(Kind::Middleware, Relay::Ssh) });
+    assert!(capped.contains("or 64 MiB in the two directions together") && !capped.contains("no cap of bytes"));
+    assert!(capped.contains("`max_session_bytes` 67108864") && capped.contains("`max_reverse_session_bytes` 33554432"));
+}
+
 /// The URLs of the table of `/relays.json` in the full document of the iroh
 /// relay are the URLs of `shape::iroh_hosts` in their order.
 #[test]

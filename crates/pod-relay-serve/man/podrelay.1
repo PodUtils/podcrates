@@ -82,6 +82,14 @@ outlives its link, and the target stays open while the client connects again.
 \-\-resume\-deadline sets how long a session with no link is kept, and
 \-\-resume\-budget sets the replay buffers of all sessions.
 .PP
+A session of the ssh relay has no cap of bytes by default.
+\-\-max\-session\-mib sets one for each road, the reverse road too: a session
+past it ends with the close code 1009. A session of the forward road ends
+after 12 hours, or after \-\-session\-hours. \-\-idle, \-\-keepalive and
+\-\-connect move its other times. /relays.json gives the limits in force.
+max_session_bytes is the cap of the forward road and max_reverse_session_bytes
+is the cap of the reverse road; 9007199254740991 is no cap.
+.PP
 The cleartext road is on the HTTPS port beside TLS, for a client whose proxy
 cuts TLS: a connection whose first byte begins no TLS handshake. It has
 /health, POST /v1/mint?once=1, which mints a token of one session, and
@@ -347,6 +355,27 @@ Dial private, loopback and link\-local targets too.
 A range of addresses (ADDR or ADDR/BITS) whose targets the forward road dials
 too, though they are not public.
 .TP
+\fB\-\-max\-session\-mib\fR \fIMIB\fR
+End a session of any road after this many MiB of payload, both ways together:
+from 1 to 4096, or unlimited for no cap. The default is unlimited.
+.TP
+\fB\-\-session\-hours\fR \fIHOURS\fR
+End a session of the forward road after this many hours, from 1 to 168. The
+default is 12.
+.TP
+\fB\-\-idle\fR \fISECONDS\fR
+End a connection of the forward road after this many seconds with no payload,
+from 1 to 86400. The default is 180. The split HTTP transport waits 60 seconds
+at most.
+.TP
+\fB\-\-keepalive\fR \fISECONDS\fR
+Send each client of the forward road an empty frame at this interval in
+seconds, from 1 to 3600. The default is 25.
+.TP
+\fB\-\-connect\fR \fISECONDS\fR
+Wait this many seconds for the dial of a target, from 1 to 120. The default is
+10.
+.TP
 \fB\-\-resume\-deadline\fR \fITIME\fR
 How long the road keeps a session of the resumable layer whose link is lost: a
 span of time from 1m to 3d.
@@ -548,6 +577,27 @@ Dial private, loopback and link\-local targets too.
 \fB\-\-route\fR \fIRANGE\fR
 A range of addresses (ADDR or ADDR/BITS) whose targets the forward road dials
 too, though they are not public.
+.TP
+\fB\-\-max\-session\-mib\fR \fIMIB\fR
+End a session of any road after this many MiB of payload, both ways together:
+from 1 to 4096, or unlimited for no cap. The default is unlimited.
+.TP
+\fB\-\-session\-hours\fR \fIHOURS\fR
+End a session of the forward road after this many hours, from 1 to 168. The
+default is 12.
+.TP
+\fB\-\-idle\fR \fISECONDS\fR
+End a connection of the forward road after this many seconds with no payload,
+from 1 to 86400. The default is 180. The split HTTP transport waits 60 seconds
+at most.
+.TP
+\fB\-\-keepalive\fR \fISECONDS\fR
+Send each client of the forward road an empty frame at this interval in
+seconds, from 1 to 3600. The default is 25.
+.TP
+\fB\-\-connect\fR \fISECONDS\fR
+Wait this many seconds for the dial of a target, from 1 to 120. The default is
+10.
 .TP
 \fB\-\-resume\-deadline\fR \fITIME\fR
 How long the road keeps a session of the resumable layer whose link is lost: a

@@ -53,7 +53,8 @@ pub enum SessionAction {
     ShrinkControl,
     /// `1009 bad multiplex frame`: the whole id, in the same frame.
     AlwaysPrefixFullId,
-    /// `1009 session byte cap`: one session passed 64 MiB, both ways together.
+    /// `1009 session byte cap`: one session passed the relay's cap,
+    /// both ways together.
     OpenNewSession,
     /// `1009 frame byte cap`: an operator frame over 65536 bytes.
     ChunkTo64K,
@@ -93,7 +94,7 @@ impl SessionAction {
             SessionAction::WaitForReady => "data arrived before ready; wait for it",
             SessionAction::ShrinkControl => "node JSON control exceeded 4 KiB; keep controls small",
             SessionAction::AlwaysPrefixFullId => "the id and the payload must be one frame",
-            SessionAction::OpenNewSession => "one session exceeded 64 MiB; open a new one",
+            SessionAction::OpenNewSession => "one session exceeded the relay's cap of bytes; open a new one",
             SessionAction::ChunkTo64K => "one operator frame exceeded 65536; chunk to 64 KiB",
             SessionAction::SlowDown => "over 1 MiB queued and the frame was dropped; slow down",
             SessionAction::RetryOpen => "the open could not be queued; retry opening",
@@ -270,7 +271,7 @@ pub fn classify(close: &RelayClose) -> Classified {
         | SessionAction::ChunkTo64K
         | SessionAction::Unknown
         | SessionAction::SlowDown => Retry::Never,
-        // One session passed 64 MiB: the socket is fine.
+        // One session passed the relay's cap: the socket is fine.
         SessionAction::OpenNewSession => Retry::NewSession,
         // The pair is over; no session on it opens again.
         SessionAction::MintNewPair => Retry::NewPair,

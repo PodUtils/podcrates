@@ -1,7 +1,7 @@
 # tcp.ssh.relay.ajam.dev: WebSocket to TCP relay
 
 A WebSocket to TCP relay: binary WebSocket frames carry the raw TCP stream in each direction.
-The contract has the version **2026-12-08-r8** and the protocol `rfc6455-binary-raw-tcp`.
+The contract has the version **2026-12-20-r1** and the protocol `rfc6455-binary-raw-tcp`.
 This host: the Cloudflare deployment of the relay, the fallback route.
 
 ## Exact addresses
@@ -58,9 +58,10 @@ The node gets the JSON control messages `hello`, `open {id}` and `close {id}`. I
 `ready {id}` or `reject {id,reason}` in 15 s. Each binary frame of a node starts with the 32
 lowercase hex characters of the session id, then at most 65536 bytes of payload (65568 bytes in all).
 A control frame of a node has at most 4096 bytes. The operator leg has no framing: it gets text
-control frames and sends binary frames of at most 65536 bytes. A session carries at most 64 MiB in
-the two directions together. Over 1 MiB in the queue of a slow receiver, the relay closes
-`1011 relay backpressure`.
+control frames and sends binary frames of at most 65536 bytes. `limits.max_reverse_session_bytes`
+of `/relays.json` is the cap of a session, in the two directions together. Where a relay does not
+give it, a session can end at 64 MiB (`1009 session byte cap`). Over 1 MiB in the queue of a slow
+receiver, the relay closes `1011 relay backpressure`.
 
 ## Hosts in order (`/relays.json`)
 
@@ -98,7 +99,7 @@ The state follows the minimum of the last 5 healthy probe times in 10 min. A mid
 then the hosts of the deployment, then the slow middlewares. A down middleware, and one with no
 probe from this colo yet, is not in the order.
 
-## Forward close codes (version 2026-12-08-r8)
+## Forward close codes (version 2026-12-20-r1)
 
 A reason in angle brackets holds the text of the runtime or of the target.
 
@@ -133,7 +134,7 @@ relay closes `1013`. A client that reads nothing for 60 s over the pause closes 
 receive stalled`. After the Close of a client, the relay reads the target until it is silent for
 15 s.
 
-## Reverse close codes (version 2026-12-08-r8)
+## Reverse close codes (version 2026-12-20-r1)
 
 | Code | Reason | Observed by |
 | --- | --- | --- |
@@ -181,7 +182,7 @@ cut to 100 characters and 123 UTF-8 bytes.
 - TCP only; no UDP on the forward road.
 - No payload in either direction for 180000 ms closes `1001 idle timeout`. A keepalive frame does not
   count as payload.
-- A session ends after 720 min (`1001 session time cap`) or 64 MiB in the two directions together
-  (`1009 session byte cap`).
+- A session ends after 720 min (`1001 session time cap`). It has no cap of bytes.
 - A frame of a client has at most 262144 bytes.
-- `/relays.json` gives the limits as `limits`: `connect_timeout_ms` 10000, `idle_timeout_ms` 180000, `max_session_ms` 43200000, `max_session_bytes` 67108864, `max_frame_bytes` 262144.
+- `/relays.json` gives the limits as `limits`: `connect_timeout_ms` 10000, `idle_timeout_ms` 180000, `max_session_ms` 43200000, `max_session_bytes` 9007199254740991, `max_frame_bytes` 262144.
+- A limit of bytes of 9007199254740991 or more is no cap.

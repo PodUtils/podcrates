@@ -114,9 +114,9 @@ source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json?host=github.com&por
 
 [[fact]]
 name = "max-session-bytes"
-value = 67108864
+value = 9007199254740991
 unit = "bytes"
-source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json?host=github.com&port=22", read = 2026-11-06, note = "the member max_session_bytes of limits; podssh relay-limits.toml read the same on 2026-10-31" }
+source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json?host=github.com&port=22", read = 2026-12-25, note = "the member max_session_bytes of limits: the largest whole number of JavaScript, which is no cap" }
 
 [[fact]]
 name = "max-frame-bytes"
@@ -127,8 +127,8 @@ source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json?host=github.com&por
 # The version of the relay that podssh's doctor names.
 [[fact]]
 name = "measured-version"
-value = "2026-12-08-r8"
-source = { url = "https://tcp.ssh.relay.ajam.dev/health", read = 2026-12-08, note = "the member version" }
+value = "2026-12-20-r1"
+source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json", read = 2026-12-25, note = "the member version" }
 
 # The place of each middleware: the members region and colo of the
 # MIDDLEWARES list of the Worker (pod_relay_core::middleware::Middleware).

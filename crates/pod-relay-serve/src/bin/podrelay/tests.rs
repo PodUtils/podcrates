@@ -133,6 +133,22 @@ fn print_unit_keeps_each_secret_file_out_of_exec_start() {
     assert!(text.contains("Environment=\"PODRELAY_IROH_SECRET_FILE=/run/credentials/podrelay.service/iroh-secret\"\n"));
 }
 
+/// The unit keeps each limit of a session that its owner set: a middleware
+/// with a cap has it after each start.
+#[test]
+fn print_unit_keeps_each_limit_of_a_session() {
+    let limits = "--max-session-mib 64 --session-hours 24 --idle 60 --keepalive 20 --connect 5";
+    let line = format!("print-unit --name mw-1.ssh.example --acme {limits}");
+    let words: Vec<&str> = line.split(' ').collect();
+    let super::Cmd::PrintUnit { program, flags } = parse(&words) else { panic!("not print-unit") };
+    let text = super::print_unit(program, &flags).expect("a unit");
+    let exec = text.lines().find_map(|l| l.strip_prefix("ExecStart=")).expect("ExecStart");
+    assert!(exec.contains(limits), "{exec}");
+    let again: Vec<&str> = exec.split(' ').skip(1).collect();
+    let super::Cmd::Serve { flags: back } = parse(&again) else { panic!("not serve: {exec}") };
+    assert_eq!(back.limits.given(), flags.limits.given());
+}
+
 #[test]
 fn a_file_of_secrets_holds_one_on_each_line_the_current_first() {
     let a = "a".repeat(32);

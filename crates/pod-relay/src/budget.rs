@@ -1,6 +1,6 @@
 //! The budget of one stream through the relay (podnet's `RelayBudget`): the
 //! stream counts its bytes, both ways, and the budget is spent at a number
-//! of bytes or at an age. The relay ends a session at its caps
+//! of bytes or at an age. A relay can end a session at its caps
 //! (`relay::session_byte_cap`, `relay::session_time_cap`), so a caller
 //! replaces a spent stream first: it takes no new work, and its open work
 //! goes on until it ends.

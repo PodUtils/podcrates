@@ -206,14 +206,14 @@ async fn sleep_until(at: Option<Instant>) {
     }
 }
 
-/// End the session for `why`: the node hears `close {id}` with the reason,
-/// and the operator the Close.
 /// Whether the node readied session `id`, and so the operator heard its
 /// `ready`.
 fn readied(pair: &Pair, id: &SessionId) -> bool {
     pair.lock().sockets.sessions.get(id).is_some_and(|session| session.ready)
 }
 
+/// End the session for `why`: the node hears `close {id}` with the reason,
+/// and the operator the Close.
 fn end(pair: &Pair, id: &SessionId, operator: &Outbox, why: (u16, &str)) {
     let (session, node) = {
         let mut state = pair.lock();

@@ -13,6 +13,7 @@
 pub mod ssh_harness;
 pub use ssh_harness::{LIMIT, next};
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use pod_core::Event;
@@ -20,6 +21,7 @@ use pod_relay::Context;
 use pod_relay::cache::Cache;
 use pod_relay::pair::{self, Pair};
 use pod_relay::relay::Relay;
+use pod_relay::reverse::{self as client, ChannelHandler};
 use pod_relay_core::ssh::said;
 use pod_relay_serve::ssh::{self, Ssh, reverse};
 use pod_ws::client::ConnectError;
@@ -43,6 +45,15 @@ impl Role {
     /// The road with `pairs`: the times of a test's spares.
     pub async fn with_pairs(pairs: reverse::Pairs) -> Role {
         Role::shaped(|ssh| ssh.pairs = Arc::new(pairs)).await
+    }
+
+    /// The road whose owner set a cap of `bytes` for a session on each road.
+    pub async fn capped(bytes: u64) -> Role {
+        Role::shaped(|ssh| {
+            ssh.limits.bytes = bytes;
+            ssh.pairs = Arc::new(reverse::Pairs::in_memory().with_session_bytes(bytes));
+        })
+        .await
     }
 
     /// The road with the defaults of [`Ssh::new`], as `shape` changes them.
@@ -156,6 +167,22 @@ pub fn context() -> Context {
     let provider = Arc::new(pod_tls::crypto::ring_classical());
     let tls = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-relay"))));
     Context::new(pod_ws::Way::new(tls, dialer, "pod-relay-serve/test"), Cache::none())
+}
+
+/// Each session echoes what it takes: the node's channel of its sessions,
+/// each one copied back to itself; `opened` counts them.
+pub fn echo(opened: Arc<AtomicUsize>) -> ChannelHandler {
+    let (handler, mut taken) = client::channel(16);
+    tokio::spawn(async move {
+        while let Some((_, stream)) = taken.recv().await {
+            opened.fetch_add(1, Ordering::SeqCst);
+            tokio::spawn(async move {
+                let (mut r, mut w) = tokio::io::split(stream);
+                let _ = tokio::io::copy(&mut r, &mut w).await;
+            });
+        }
+    });
+    handler
 }
 
 /// The next text frame of `socket`, as JSON.

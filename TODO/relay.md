@@ -18090,3 +18090,114 @@ cargo test -p pod-relay --all-features --test pair_layered --test pair_code --te
 cargo test -p pod-relay-serve --all-features --test ssh_reverse_sign
 sh scripts/plant-each.sh relay-layer-mark-unknown-taken relay-t1407-once-not-stored
 ```
+
+# T-4523: `pod-relay`: one stream past the limits of a relay's session and past the loss of a relay, and the limits as a document
+
+**Source:** the need C5 of the bridge that runs the machines of two teams (29 and 20 machines), 2026-12-25; T-124.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+Machines with outgoing HTTPS alone reach each other through a relay. Their user copies gigabytes, and asks for:
+
+1. The limits of the relay (rate, sessions, bytes, time) in a document, with what happens at each one.
+2. One stream that goes on past 64 MiB and past 12 h, with no sign to the program on top.
+3. A second relay when one is down, and a test of the loss of one relay.
+
+## Premise
+
+Read in the code at `4cc78b26`; nothing was compiled or measured for this entry on the host that wrote it.
+
+- 64 MiB: a relay ends a forward session (`crates/pod-relay-serve/src/ssh/pump.rs:109`) and a reverse one (`crates/pod-relay-serve/src/ssh/reverse/node.rs:415`, `crates/pod-relay-serve/src/ssh/reverse/operator.rs:249`) with `1009 session byte cap`. The layer moves the session at 48 MiB (`crates/pod-session/src/resume.rs:55`), on both roads.
+- 12 h: a relay ends a forward session (`crates/pod-relay-serve/src/ssh/pump.rs:169`). The reverse road has no cap of the age: the pair ends after 72 h. The layer moves the session at 11 h (`crates/pod-session/src/resume.rs:58`).
+- The relay dies: a session with no layer ends. On the forward road with the layer, the relay holds the connection to the target (`crates/pod-relay-serve/src/ssh/layer.rs:65`), so the stream ends, and no other host is asked (`crates/pod-relay/src/forward_layer/client.rs:218`). On the reverse road with the layer, the node holds the session, and a leg of any relay can resume it. At `4cc78b26` no code gave the node's sessions to a second node socket, and no code took a leg to a second relay.
+- A `podrelay` keeps its pairs in memory (`crates/pod-relay-serve/src/ssh.rs:283`): a restart ends them, and the node ends with `Exit::Forbidden`.
+- A node keeps 16 sessions of the layer by default (`crates/pod-relay/src/reverse/layered.rs:25`, 4 MiB for each one), not the 64 of its `hello`.
+- The cap `1013 reverse message rate cap` is an option of the default relay. Its contract says that production leaves it off. `podrelay` does not have it.
+
+## Approach
+
+Written:
+
+1. `docs/relay-limits.md`, and `crates/pod-relay-serve/tests/relay_limits.rs`, which makes each value from the constants.
+2. `Layered::beside` and `reverse::several` (`crates/pod-relay/src/reverse/several.rs`).
+3. `crates/pod-relay-serve/tests/ssh_reverse_relays.rs`: a stream of 80 MiB each way through one relay; the relay of a stream dies in its middle; a start with the first relay down; a first relay where the node is not joined.
+4. The plant `relay-several-asks-the-first-again`.
+5. `crates/pod-session/tests/session_age.rs`: a stream of 26 h, on a paused clock, over links that end at 12 h.
+
+To do:
+
+1. Compile the work, run the Prove, and correct what fails.
+2. The pairs of a `podrelay` across a restart: T-2048.
+3. A driver of the node: it holds a pair at each relay of a list, renews each one before its end, makes a new pair after `Exit::Forbidden`, and gives each new part to the operators inside a session. Put it beside `several.rs`, with a way to add a part to a `Several` that runs.
+4. The tokens of one leg at more than one relay: `Leases::attach` (`crates/pod-e2e/src/legs.rs:170`) holds one socket, so the last relay that joined gets the registrations. The legs of `Several` use the connect token of the pair, and need no such token. Hold a socket for each relay, and register each window at each one.
+5. A text frame on the forward road: the relay closes `1003 text frames are not accepted` (`crates/pod-relay-serve/src/ssh/pump.rs:117`), and the contract gives `1003 unsupported frame type` (`crates/pod-relay-core/src/contract/ssh.rs:151`). Take the words of the contract, in the code and in the test of `crates/pod-relay-serve/tests/ssh_forward.rs`.
+6. A measurement with two relays on two hosts: the pause of a stream when one of them stops, and the rate of a copy of 1 GiB.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib reverse::several
+cargo test -p pod-session --all-features --test session_age
+cargo test -p pod-relay-serve --all-features --test relay_limits
+cargo test -p pod-relay-serve --all-features --test ssh_reverse_relays
+cargo test -p pod-relay-serve --all-features --test ssh_reverse_restart
+```
+
+# T-4525: `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json`
+
+**Source:** the owner, 2026-12-25: "the ajam relay caps were lifted weeks ago"; a question of podnet on the cap of the reverse road; T-4523.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+1. The relays of the owner have no cap of the bytes of a session. The contract constants and `docs/relay-limits.md` give 64 MiB.
+2. `podrelay serve` takes the cap from the constant and has no flag for it. `podssh relay serve` has `--max-session-mib`. A middleware that moves to `podrelay` gets the cap of 64 MiB back.
+3. `/relays.json` gives the cap of a forward session alone. A client of the reverse road cannot learn its cap, and moves each 48 MiB.
+
+## Premise
+
+Read on 2026-12-25. Nothing was compiled or measured for this entry on the host that wrote it.
+
+- The default relay publishes in `/relays.json` the version `2026-12-20-r1`, `max_session_bytes` 9007199254740991, `max_session_ms` 43200000, `idle_timeout_ms` 180000 and `max_frame_bytes` 262144. Its middleware publishes `max_session_bytes` 18446744073709551615.
+- The page of the default relay has the row `1009 session byte cap` with 64 MiB for the reverse road. Whether that cap is in force there is not measured.
+- At `39f90ec0`, the constant of 64 MiB was the cap of each forward session and of each pair of a `podrelay`.
+- `podssh relay serve` has five flags for the limits of a session: `--max-session-mib`, `--session-hours`, `--idle`, `--keepalive` and `--connect`. `podrelay` had none of them.
+- The split HTTP transport of `podrelay` did not end a session at the age of the road.
+
+## Approach
+
+Written:
+
+1. `NO_BYTE_CAP` and `UNPUBLISHED_SESSION_BYTES` (`crates/pod-relay-core/src/contract/ssh.rs`). `LIMITS` has no cap of bytes on each road. The version is `2026-12-20-r1`.
+2. `max_reverse_session_bytes` in `/relays.json` (`crates/pod-relay-core/src/ssh/relays.rs`), and the limits in force in the pages of a host.
+3. The five flags (`crates/pod-relay-serve/src/bin/podrelay/limits.rs`). `--max-session-mib` caps each road.
+4. The client: `relay::reverse_cap` and `relay::reverse_move_bytes` (`crates/pod-relay/src/relay/own.rs`). A client with no knowledge keeps 48 MiB.
+5. The age of a session on the split HTTP transport (`crates/pod-relay-serve/src/ssh/split_http/session.rs`).
+6. `docs/relay-limits.md`, the call C2431, and the plants `relay-default-byte-cap` and `relay-reverse-cap-from-the-forward`.
+
+To do:
+
+1. Compile the work, run the Prove, and correct what fails.
+2. Compare `man/`, `vectors/docs/` and `vectors/relay-facts.json` with their models: they were written by hand.
+3. Read the contract document of the default relay again. `contract-sha256` and `contract-bytes` of `crates/pod-services/services/ajam-relay.toml` are of the version `2026-12-08-r8`. Compare its close codes with the constants.
+4. Measure the cap of the reverse road of the default relay. Where there is none, ask its owner to publish `max_reverse_session_bytes`.
+5. `crates/pod-relay-serve/tests/ssh_reverse_relays.rs`: start the relay of the stream past the cap with `Role::capped(SESSION_BYTES_MAX)`. The default relay of the test has no cap. Then remove the second name `reverse::SESSION_BYTES_MAX`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-services --all-features --test relay_facts --test moved
+cargo test -p pod-relay --all-features --lib relay::
+cargo test -p pod-relay-serve --all-features --bin podrelay
+cargo test -p pod-relay-serve --all-features --test relay_limits --test ssh_forward --test ssh_layer --test ssh_reverse_cap --test split_http
+```

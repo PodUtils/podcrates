@@ -5,8 +5,8 @@ use std::fmt::Write as _;
 use super::text::{self, row};
 use super::{Kind, Live, Site};
 use crate::contract::Close;
-use crate::contract::ssh::{FORWARD_CLOSES, LIMITS, PROTOCOL, REVERSE_CLOSES, TOKEN, TOKEN_HEADER, VERSION};
-use crate::contract::ssh::{flow, path, reverse};
+use crate::contract::ssh::{FORWARD_CLOSES, NO_BYTE_CAP, PROTOCOL, REVERSE_BYTES, REVERSE_CLOSES};
+use crate::contract::ssh::{TOKEN, TOKEN_HEADER, UNPUBLISHED_SESSION_BYTES, VERSION, flow, path, reverse};
 
 /// The URL of the forward road of a host.
 fn connect(host: &str) -> String {
@@ -115,8 +115,8 @@ pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
             reverse::CLOSE_REASON_MAX_BYTES
         );
     }
-    protocol(&mut out);
-    limits(&mut out);
+    protocol(&mut out, live);
+    limits(&mut out, site, live);
     out
 }
 
@@ -176,16 +176,17 @@ fn reverse_road(out: &mut String, h: &str) {
          `ready {{id}}` or `reject {{id,reason}}` in {} s. Each binary frame of a node starts with the {}\n\
          lowercase hex characters of the session id, then at most {} bytes of payload ({} bytes in all).\n\
          A control frame of a node has at most {} bytes. The operator leg has no framing: it gets text\n\
-         control frames and sends binary frames of at most {} bytes. A session carries at most {} MiB in\n\
-         the two directions together. Over {} MiB in the queue of a slow receiver, the relay closes\n\
-         `1011 relay backpressure`.\n",
+         control frames and sends binary frames of at most {} bytes. `limits.{REVERSE_BYTES}`\n\
+         of `/relays.json` is the cap of a session, in the two directions together. Where a relay does not\n\
+         give it, a session can end at {} MiB (`1009 session byte cap`). Over {} MiB in the queue of a slow\n\
+         receiver, the relay closes `1011 relay backpressure`.\n",
         reverse::OPEN_TIMEOUT_S,
         reverse::SESSION_ID_LEN,
         reverse::NODE_PAYLOAD_MAX,
         reverse::NODE_FRAME_MAX,
         reverse::CONTROL_FRAME_MAX,
         reverse::OPERATOR_PAYLOAD_MAX,
-        reverse::SESSION_BYTES_MAX >> 20,
+        UNPUBLISHED_SESSION_BYTES >> 20,
         reverse::BACKPRESSURE_BYTES >> 20,
     );
 }
@@ -233,7 +234,7 @@ fn flow_part(out: &mut String) {
     );
 }
 
-fn protocol(out: &mut String) {
+fn protocol(out: &mut String, live: &Live<'_>) {
     out.push_str("## Protocol (for other clients)\n\n");
     let _ = writeln!(
         out,
@@ -244,27 +245,43 @@ fn protocol(out: &mut String) {
          4. `?precheck=<ms>` waits for the first bytes of the target before the upgrade, at most {} ms.\n\
          5. Send a zero-length frame each {} s to keep a quiet session. A client ignores an empty frame.\n\
          6. After `101`, a failure closes the WebSocket with a reason (the tables above).\n",
-        LIMITS.connect_timeout_ms,
+        live.limits.connect_timeout_ms,
         flow::PRECHECK_MAX_MS,
         flow::KEEPALIVE_MS / 1000,
     );
 }
 
-fn limits(out: &mut String) {
+/// The end of a session by its age, and by its bytes where `cap` is one.
+fn ends(minutes: u64, cap: u64) -> String {
+    if cap >= NO_BYTE_CAP {
+        return format!("- A session ends after {minutes} min (`1001 session time cap`). It has no cap of bytes.");
+    }
+    format!(
+        "- A session ends after {minutes} min (`1001 session time cap`) or {} MiB in the two directions together\n  \
+         (`1009 session byte cap`).",
+        cap >> 20
+    )
+}
+
+/// The limits in force. The Worker does not publish the cap of the reverse
+/// road, so its document does not name a value of it.
+fn limits(out: &mut String, site: &Site<'_>, live: &Live<'_>) {
+    let l = live.limits.published();
+    let reverse = (site.kind == Kind::Middleware).then_some((REVERSE_BYTES, l.max_reverse_session_bytes));
+    let named: Vec<String> = l.named().into_iter().chain(reverse).map(|(k, v)| format!("`{k}` {v}")).collect();
     out.push_str("## Limits\n\n");
     let _ = writeln!(
         out,
         "- TCP only; no UDP on the forward road.\n\
          - No payload in either direction for {} ms closes `1001 idle timeout`. A keepalive frame does not\n  \
          count as payload.\n\
-         - A session ends after {} min (`1001 session time cap`) or {} MiB in the two directions together\n  \
-         (`1009 session byte cap`).\n\
+         {}\n\
          - A frame of a client has at most {} bytes.\n\
-         - `/relays.json` gives the limits as `limits`: {}.",
-        LIMITS.idle_timeout_ms,
-        LIMITS.max_session_ms / 60_000,
-        LIMITS.max_session_bytes >> 20,
-        LIMITS.max_frame_bytes,
-        LIMITS.named().iter().map(|(k, v)| format!("`{k}` {v}")).collect::<Vec<_>>().join(", "),
+         - `/relays.json` gives the limits as `limits`: {}.\n\
+         - A limit of bytes of {NO_BYTE_CAP} or more is no cap.",
+        l.idle_timeout_ms,
+        ends(l.max_session_ms / 60_000, l.max_session_bytes),
+        l.max_frame_bytes,
+        named.join(", "),
     );
 }

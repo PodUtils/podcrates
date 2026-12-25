@@ -51,7 +51,7 @@ pub struct Session {
     pub ready: bool,
     /// Told when the node readies the session; dropped when it refuses it.
     pub answer: Option<oneshot::Sender<Answer>>,
-    /// Payload both ways, for the contract's cap of 64 MiB a session.
+    /// Payload both ways, for the pair's cap of the bytes of a session.
     pub bytes: u64,
 }
 
@@ -172,6 +172,13 @@ impl Pairs {
     /// The same pairs in a table of `room` places: a test's.
     pub fn with_room(mut self, room: usize) -> Pairs {
         self.table = self.table.with_room(room);
+        self
+    }
+
+    /// The same pairs with a cap of `bytes` for each session, both ways
+    /// together. `/relays.json` publishes it.
+    pub fn with_session_bytes(mut self, bytes: u64) -> Pairs {
+        self.table = self.table.with_session_bytes(bytes);
         self
     }
 

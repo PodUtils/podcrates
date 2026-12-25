@@ -51,8 +51,8 @@ const SINK: u8 = b'S';
 /// The answer to [`SINK`]: the node is ready. A session takes at most 1 MiB
 /// before the node is ready (`Exit::NeverReady`), so a copy waits for it.
 const READY: u8 = b'K';
-/// The copy of T-835: sessions of this many bytes, one way, under the cap
-/// of 64 MiB of a session of the default relay.
+/// The copy of T-835: sessions of this many bytes, one way, under the 64 MiB
+/// that a client counts on at a relay whose cap it does not know.
 const COPY_SESSION: usize = 56 * MIB;
 const COPY_SESSIONS: usize = 5;
 

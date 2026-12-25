@@ -155,7 +155,8 @@ pub struct Settings {
     /// records of `MAX_DATA` bytes from either; 0 is [`pump::CHUNK`].
     pub chunk: usize,
     /// The bytes of one link, both ways, after which the client moves the
-    /// session to a new link: under the relay's cap of a session.
+    /// session to a new link: under the relay's cap of a session. 0 is no
+    /// move for bytes, for a relay with no cap.
     pub move_bytes: u64,
     /// The age of one link after which the client moves the session: under
     /// the relay's limit of the age of a session.

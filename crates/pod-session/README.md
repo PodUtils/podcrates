@@ -98,8 +98,10 @@ leg stays under a relay's cap (`None` when no move fits).
 | The handshake of the leg, which the relay counts | 1296 |
 | The small records of a hold of 100 s, and a last `CLOSE` of the far end | 8 KiB, and 1029 |
 
-Under the relay's cap of 64 MiB with the window of the pair's road
-(768 KiB), the largest move is 53.4 MiB, so `MOVE_BYTES` (48 MiB) fits.
+Under a relay's cap of 64 MiB with the window of the pair's road
+(768 KiB), the largest move is 53.4 MiB, so `MOVE_BYTES` (48 MiB) fits. It is
+the default, for a relay whose cap the client does not know. For a relay with
+no cap, `move_bytes` 0 is no move for bytes.
 Under a cap of 1 MiB, the window of the pair's road gives no move: a window
 of 64 KiB gives a move at 54988 bytes. The bound counts the bytes of the
 records; a road that adds bytes to each frame adds them to each record.
@@ -116,7 +118,7 @@ state, except the task-local id of `handover::scope`.
 | Value | Where |
 | --- | --- |
 | The features, the replay buffer, the window, the deadlines, the move, the spare link, `--no-resume`, the end of one direction | `Settings` |
-| The limits of the relay: the window of the pair's road (1 MiB held for a slow receiver), the bytes (64 MiB) and the age (12 h) of a session | `Settings::pair_window`, `move_bytes`, `move_age`; `Settings::under_cap(cap)` checks `move_bytes` |
+| The limits of the relay: the window of the pair's road (1 MiB held for a slow receiver), the bytes (a cap of 64 MiB where the relay is not known) and the age (12 h) of a session | `Settings::pair_window`, `move_bytes`, `move_age`; `Settings::under_cap(cap)` checks `move_bytes` |
 | The value of the replay buffer of the consumer (podssh's `PODSSH_REPLAY_BUFFER`) | `replay::capacity(Option<&str>)` |
 | Where the budget's lines go, and the words of what changes the budget | `Keeper::with_tell(Tell::new(events, change))`: the events `session.budget.refused` and `session.budget.filling` |
 | Where the line of each resume goes | the same sink: the event `session.resume` (level `Info`), below |

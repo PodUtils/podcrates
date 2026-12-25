@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use pod_core::Event;
 use pod_relay::pair::{self, Pair};
 use pod_relay::relay::Relay;
-use pod_relay::reverse::{self, ChannelHandler, Exit, Layered, NodeConfig, OperatorConfig, operator};
+use pod_relay::reverse::{self, Exit, Layered, NodeConfig, OperatorConfig, operator};
 use pod_relay::reverse::{OperatorLimits, Outcome as LegOutcome, Wire};
 use pod_relay_core::ssh::pairs::{self as table, Keep};
 use pod_relay_core::ssh::said;
@@ -27,7 +27,7 @@ use pod_session::client::{self, Outcome};
 use pod_session::resume::{self, Next, Note};
 use pod_session::{Ask, End, Ended, OsEntropy, Settings};
 use pod_ws::Trust;
-use reverse_harness::{context, pattern};
+use reverse_harness::{context, echo, pattern};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::sync::{oneshot, watch};
@@ -146,21 +146,6 @@ fn pair_of(run: &Run, relay: &Relay) -> Pair {
     pair::parse(relay, body.to_string().as_bytes(), now as i64).expect("the road's pair, as the client reads it")
 }
 
-/// Each session echoes what it takes: the node's channel of its sessions,
-/// each one copied back to itself.
-fn echo() -> ChannelHandler {
-    let (handler, mut taken) = reverse::channel(16);
-    tokio::spawn(async move {
-        while let Some((_, stream)) = taken.recv().await {
-            tokio::spawn(async move {
-                let (mut r, mut w) = tokio::io::split(stream);
-                let _ = tokio::io::copy(&mut r, &mut w).await;
-            });
-        }
-    });
-    handler
-}
-
 /// `pod-relay`'s node for `pair`, with the layer, on the plain wire, until
 /// `stop`; each of its lines into `lines`.
 async fn node(pair: Pair, lines: Lines, stop: oneshot::Receiver<()>) -> Exit {
@@ -177,7 +162,7 @@ async fn node(pair: Pair, lines: Lines, stop: oneshot::Receiver<()>) -> Exit {
         wire: Wire::PlainLoopback,
         say: Some(&say),
     };
-    let handler = Arc::new(Layered::new(echo(), layer(), reverse::layered::NODE_BUDGET));
+    let handler = Arc::new(Layered::new(echo(Arc::default()), layer(), reverse::layered::NODE_BUDGET));
     reverse::run(&mut config, handler, async {
         let _ = stop.await;
     })

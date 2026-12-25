@@ -46,6 +46,10 @@ pub struct Offer {
     /// (`limits.max_session_bytes`, by the rule of
     /// [`crate::pool::parse_limits`]); `None`: the host gave none.
     pub max_session_bytes: Option<u64>,
+    /// The same for a session of the reverse road
+    /// (`limits.max_reverse_session_bytes`), for
+    /// [`crate::relay::reverse_move_bytes`]; `None`: the host gave none.
+    pub max_reverse_session_bytes: Option<u64>,
     /// Whether the document is of podssh's relay role: it has the member
     /// `forward`, which a relay of the contract does not have.
     pub role: bool,
@@ -64,7 +68,7 @@ impl Offer {
     /// The bytes of one link, both ways, at which the layer moves a session
     /// to a new link (`pod_session::Settings::move_bytes`): pod-session's
     /// [`MOVE_BYTES`], or three quarters of a smaller cap of the host, as
-    /// [`MOVE_BYTES`] is of the default relay's cap.
+    /// [`MOVE_BYTES`] is of [`crate::relay::session_byte_cap`].
     pub fn move_bytes(&self) -> u64 {
         let under = self.max_session_bytes.map(crate::relay::three_quarters);
         under.map_or(MOVE_BYTES, |n| n.min(MOVE_BYTES))
@@ -99,7 +103,7 @@ impl Offer {
     }
 
     /// [`Offer::fit`] at a trusted relay when `own` (`crate::relay::own_cap`):
-    /// there a cap above the default deployment's compiled-in cap keeps
+    /// there a cap above [`crate::relay::session_byte_cap`] keeps
     /// `three_quarters(cap)` (e.g. `768 MiB` at `1 GiB`) as the conservative
     /// resumable-layer threshold, within `move_under`, leaving room for the
     /// replay window and in-flight bytes on the old leg during a move. Under
@@ -155,14 +159,15 @@ pub fn of(body: &[u8], asked: &Relay) -> Offer {
     let quic = forward.and_then(|forward| forward.get("quic")).and_then(serde_json::Value::as_u64);
     let quic = quic.and_then(|port| u16::try_from(port).ok()).filter(|port| *port != 0);
     let liveness = crate::liveness::pace(forward.and_then(|forward| forward.get(crate::liveness::MEMBER)));
-    let max_session_bytes = crate::pool::parse_limits(body).max_session_bytes;
+    let crate::pool::Limits { max_session_bytes, max_reverse_session_bytes, .. } = crate::pool::parse_limits(body);
     let role = forward.is_some_and(serde_json::Value::is_object);
     let split = doc.get("split") == Some(&serde_json::Value::Bool(true))
         || doc
             .get("transports")
             .and_then(serde_json::Value::as_array)
             .is_some_and(|list| list.iter().any(|v| v.as_str() == Some("split")));
-    let mut offer = Offer { layer, quic, liveness, max_session_bytes, role, split, ..Offer::default() };
+    let caps = Offer { max_session_bytes, max_reverse_session_bytes, ..Offer::default() };
+    let mut offer = Offer { layer, quic, liveness, role, split, ..caps };
     match forward.and_then(|forward| forward.get("host")) {
         None | Some(serde_json::Value::Null) => {}
         Some(serde_json::Value::String(name)) => match named(asked, name) {

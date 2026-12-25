@@ -9,5 +9,5 @@ index 1f5f69062..720ff2ae5 100644
 -    idle_timeout_ms: 180_000,
 +    idle_timeout_ms: 120_000,
      max_session_ms: 43_200_000,
-     max_session_bytes: 64 * 1024 * 1024,
-     max_frame_bytes: 256 * 1024,
+     max_session_bytes: NO_BYTE_CAP,
+     max_reverse_session_bytes: NO_BYTE_CAP,

@@ -62,6 +62,10 @@ pub struct Limits {
     pub idle_timeout_ms: Option<u64>,
     pub max_session_ms: Option<u64>,
     pub max_session_bytes: Option<u64>,
+    /// The cap of a session of the reverse road; none where the relay does
+    /// not give it, which the cap of a forward session does not replace.
+    #[serde(default)]
+    pub max_reverse_session_bytes: Option<u64>,
     pub max_frame_bytes: Option<u64>,
     /// The forms of the HTTP road that `limits.http.forms` names; none when
     /// the body names no list.
@@ -84,6 +88,7 @@ pub fn parse_limits(body: &[u8]) -> Limits {
         idle_timeout_ms: get("idle_timeout_ms"),
         max_session_ms: get("max_session_ms"),
         max_session_bytes: get("max_session_bytes"),
+        max_reverse_session_bytes: get(pod_relay_core::contract::ssh::REVERSE_BYTES),
         max_frame_bytes: get("max_frame_bytes"),
         http_forms: doc
             .pointer("/limits/http/forms")
@@ -102,7 +107,7 @@ pub fn cached_limits(cache: &Cache, primary: &str) -> Limits {
         .unwrap_or_default()
 }
 
-/// Clear only `limits.max_session_bytes` from `primary`'s cached pool file
+/// Clear only the byte caps of a session from `primary`'s cached pool file
 /// (keeping alternate hosts intact) so an immediate reconnect after a server
 /// cap rollback falls back safely to the compiled-in default budget.
 pub(crate) fn forget_session_cap(cache: &Cache, primary: &str) {
@@ -110,7 +115,8 @@ pub(crate) fn forget_session_cap(cache: &Cache, primary: &str) {
     let Some(mut pool) = cache.load_file(&name).and_then(|text| serde_json::from_str::<CachedPool>(&text).ok()) else {
         return;
     };
-    if pool.limits.max_session_bytes.take().is_some()
+    let caps = (pool.limits.max_session_bytes.take(), pool.limits.max_reverse_session_bytes.take());
+    if caps != (None, None)
         && let Ok(body) = serde_json::to_vec(&pool)
     {
         let _ = cache.store_file(&name, &body);
@@ -411,11 +417,15 @@ mod tests {
                 idle_timeout_ms: Some(180_000),
                 max_session_ms: Some(43_200_000),
                 max_session_bytes: Some(64 << 20),
+                max_reverse_session_bytes: None,
                 max_frame_bytes: Some(262_144),
                 http_forms: None,
                 own: false,
             }
         );
+        let both = br#"{"limits":{"max_session_bytes":67108864,"max_reverse_session_bytes":9007199254740991}}"#;
+        let reverse = parse_limits(both).max_reverse_session_bytes;
+        assert!(reverse.is_some_and(crate::relay::is_unlimited), "the reverse road's own member: {reverse:?}");
         let http = br#"{"limits":{"http":{"forms":["split","serial","one"]}}}"#;
         let forms = parse_limits(http).http_forms.expect("the forms");
         assert!(forms.has(crate::http_road::Form::One) && forms.has(crate::http_road::Form::Split));

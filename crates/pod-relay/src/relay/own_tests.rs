@@ -195,3 +195,63 @@ fn adopt_takes_the_cap_of_explicit_and_default_deployment_relays() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The move of the reverse road by the cap that the caller knows: with no
+/// knowledge, 48 MiB; at a relay with no cap, no move for bytes; under each
+/// other cap, the move of the forward road at a trusted relay. From a cap of
+/// 4 MiB, the move and the window of the pair's road stay under the cap.
+#[test]
+fn the_move_of_the_reverse_road_goes_by_the_known_cap() {
+    use pod_session::resume::MOVE_BYTES;
+    assert_eq!(MOVE_BYTES, 48 * MIB);
+    let rows: [(Option<u64>, u64); 9] = [
+        (None, MOVE_BYTES),
+        (Some(0), MOVE_BYTES),
+        (Some(MIB), 768 << 10),
+        (Some(8 * MIB), 6 * MIB),
+        (Some(64 * MIB), MOVE_BYTES),
+        (Some(256 * MIB), 192 * MIB),
+        (Some(4096 * MIB), 3072 * MIB),
+        (Some(JS_MAX_SAFE_INTEGER), 0),
+        (Some(UNLIMITED), 0),
+    ];
+    for (cap, moves) in rows {
+        assert_eq!(reverse_move_bytes(cap), moves, "cap {cap:?}");
+    }
+    for cap in [4 * MIB, 8 * MIB, 64 * MIB, 256 * MIB, UNLIMITED] {
+        let move_bytes = reverse_move_bytes(Some(cap));
+        let settings = pod_session::Settings { move_bytes, ..pod_session::Settings::default().on_the_pair() };
+        assert!(settings.under_cap(cap).is_ok(), "cap {cap}: {:?}", settings.under_cap(cap).err());
+    }
+}
+
+/// The cap of the reverse road comes from its own member of the document,
+/// from the kept offer or the cached pool. A document without the member
+/// gives no knowledge, whatever its cap of a forward session, and the move
+/// stays at 48 MiB.
+#[test]
+fn the_cap_of_the_reverse_road_is_its_own_member() {
+    use crate::forward_layer::{kept, offer};
+    use pod_session::resume::MOVE_BYTES;
+    let dir = std::env::temp_dir().join(format!("pod-relay-reverse-cap-{}", std::process::id()));
+    let ctx = Context::new(crate::testing::way(), crate::cache::Cache::in_dirs(vec![dir.clone()]));
+    let relay = |host: &str| Relay { host: host.into(), port: 443 };
+    let keep = |host: &str, limits: &str| {
+        let body = format!(r#"{{"forward":{{"layer":true}},"limits":{{{limits}}}}}"#);
+        kept::keep_now(&ctx.cache, &relay(host), &offer::of(body.as_bytes(), &relay(host)));
+    };
+    keep("none.example", r#""max_session_bytes":9007199254740991"#);
+    keep("free.example", r#""max_session_bytes":67108864,"max_reverse_session_bytes":9007199254740991"#);
+    keep("small.example", r#""max_session_bytes":9007199254740991,"max_reverse_session_bytes":8388608"#);
+    let rows = [
+        ("unread.example", None, MOVE_BYTES),
+        ("none.example", None, MOVE_BYTES),
+        ("free.example", Some(JS_MAX_SAFE_INTEGER), 0),
+        ("small.example", Some(8 * MIB), 6 * MIB),
+    ];
+    let got = rows.map(|(host, ..)| reverse_cap(&ctx, &relay(host)));
+    let _ = std::fs::remove_dir_all(&dir);
+    for ((host, cap, moves), got) in rows.into_iter().zip(got) {
+        assert_eq!((got, reverse_move_bytes(got)), (cap, moves), "{host}");
+    }
+}

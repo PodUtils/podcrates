@@ -151,6 +151,8 @@ pub struct Flags {
     /// road dials too, though they are not public.
     #[arg(long = "route", value_name = "RANGE")]
     pub routes: Vec<String>,
+    #[command(flatten)]
+    pub limits: super::limits::LimitFlags,
     /// How long the road keeps a session of the resumable layer whose link
     /// is lost: a span of time from 1m to 3d.
     #[arg(long, value_name = "TIME")]
@@ -288,6 +290,9 @@ impl Flags {
             if let Some(value) = value {
                 flag(name, value.display().to_string());
             }
+        }
+        for (name, value) in self.limits.given() {
+            flag(name, value.to_string());
         }
         let resumes = [
             ("resume-deadline", &self.resume_deadline),

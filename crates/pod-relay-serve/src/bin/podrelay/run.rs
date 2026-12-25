@@ -247,6 +247,7 @@ fn roads(
         // each client of PodUtils reaches its relay.
         let proxy = Egress::from_vars(|name| vars.get(name));
         ssh.egress = proxy.map_err(|why| config(format!("the proxy of this host: {why}")))?;
+        let limited = flags.limits.put(&mut ssh).map_err(usage)?;
         let (deadline, budget, host) =
             (flags.resume_deadline.as_deref(), flags.resume_budget.as_deref(), flags.resume_host.as_deref());
         let (resumes, resumed) = resumes::of(deadline, budget, host).map_err(usage)?;
@@ -267,10 +268,11 @@ fn roads(
         }
         let through = ssh.egress.shown().map(|words| format!(", {words}")).unwrap_or_default();
         let sshd = door::sshd_shown(ssh.sshd, &ssh.egress);
-        // The words of the egress, of the sessions and of the sshd, where a
-        // variable or a flag gave them.
-        if !through.is_empty() || !resumed.is_empty() || !sshd.is_empty() {
-            events.event(Event::info("relay.up", format!("the forward road{through}{resumed}{sshd}")));
+        // The words of the egress, of the limits, of the sessions and of the
+        // sshd, where a variable or a flag gave them.
+        let words = format!("{through}{limited}{resumed}{sshd}");
+        if !words.is_empty() {
+            events.event(Event::info("relay.up", format!("the ssh road{words}")));
         }
         roads.ssh = Some(Arc::new(ssh));
     }

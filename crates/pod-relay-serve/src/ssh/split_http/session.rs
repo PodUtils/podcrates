@@ -163,6 +163,7 @@ pub(super) fn spawn_reaper(ssh: Arc<Ssh>, sid: String, session: Arc<SplitSession
     let idle_ms = idle.as_millis().max(1) as u64;
     let tick = idle.min(Duration::from_secs(1)).max(Duration::from_millis(10));
     let weak = Arc::downgrade(&session);
+    let (started, longest) = (tokio::time::Instant::now(), ssh.limits.session);
     let handle = tokio::spawn(async move {
         loop {
             tokio::select! {
@@ -171,12 +172,17 @@ pub(super) fn spawn_reaper(ssh: Arc<Ssh>, sid: String, session: Arc<SplitSession
                 () = tokio::time::sleep(tick) => {
                     let Some(sess) = weak.upgrade() else { break };
                     let last = sess.last_activity_ms.load(Ordering::Relaxed);
-                    if super::super::now_ms().saturating_sub(last) >= idle_ms {
-                        ssh.split.remove(&sid);
-                        ssh.event_of(&sess.of, "split idle timeout");
-                        sess.close_with(410, "split: idle timeout").await;
-                        break;
-                    }
+                    let why = if super::super::now_ms().saturating_sub(last) >= idle_ms {
+                        "idle timeout"
+                    } else if started.elapsed() >= longest {
+                        "session time cap"
+                    } else {
+                        continue;
+                    };
+                    ssh.split.remove(&sid);
+                    ssh.event_of(&sess.of, &format!("split {why}"));
+                    sess.close_with(410, &format!("split: {why}")).await;
+                    break;
                 }
             }
         }
