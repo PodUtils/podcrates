@@ -336,8 +336,8 @@ def main(argv: list[str]) -> int:
         print(f"check-wire-vectors: cannot read: {e}", file=sys.stderr)
         return 2
     rows, refusals = close_table(page)
-    if len(rows) != 25 or len(refusals) != 9:
-        problems.append(f"docs/wire.md: {len(rows)} rows of closes and {len(refusals)} refusals, not 25 and 9")
+    if len(rows) != 26 or len(refusals) != 9:
+        problems.append(f"docs/wire.md: {len(rows)} rows of closes and {len(refusals)} refusals, not 26 and 9")
     checkers = {
         "forward": check_forward, "tokens": check_tokens, "reverse": check_reverse,
         "closes": lambda v: check_closes(v, rows, refusals), "layer": check_layer, "grants": check_grants,

@@ -34,6 +34,8 @@ pub mod path {
     pub const STATUS: &str = "/v1/status/{name}";
     /// `POST`: stop an admitted node and its sessions.
     pub const STOP: &str = "/v1/stop/{name}";
+    /// `POST`: renew a pair with the token of its node or of its stop.
+    pub const RENEW: &str = "/v1/renew/{name}";
     /// `POST`: a pair of the reverse road made by an agent.
     pub const PAIR: &str = "/v1/pair";
 }
@@ -177,8 +179,20 @@ pub mod reverse {
     /// The bytes that a client counts on for one session of the reverse
     /// road at a relay that does not publish its cap.
     pub const SESSION_BYTES_MAX: u64 = super::UNPUBLISHED_SESSION_BYTES;
-    /// The life of a pair.
+    /// The life of a pair, from its make and from each renewal.
     pub const PAIR_LIFE_MS: u64 = crate::token::LIFE_MAX_MS;
+    /// The query of a node's upgrade that asks the relay to close the older
+    /// socket of the name and to take this one.
+    pub const REPLACE: &str = "replace=1";
+    /// A name takes one replacement in this time; the next one gets `429`
+    /// with `Retry-After`.
+    pub const REPLACE_EVERY_MS: u64 = 5_000;
+    /// The header of a `409` to a node's upgrade: the age of the socket that
+    /// holds the name, in whole seconds.
+    pub const NODE_AGE_HEADER: &str = "X-Relay-Node-Age";
+    /// The Close of a node's socket that a newer one replaced. The operators
+    /// of the older node get `1011 node disconnected`.
+    pub const REPLACED: super::Close = super::Close { code: 1001, reason: "node replaced", side: "node" };
 }
 
 /// Each Close of the forward road after `101`, in the order of the contract.
@@ -233,6 +247,7 @@ pub const REVERSE_CLOSES: &[Close] = &[
     Close { code: 1000, reason: "node-supplied", side: "operator" },
     Close { code: 1011, reason: "node-supplied", side: "operator" },
     Close { code: 1000, reason: "session ended", side: "either" },
+    reverse::REPLACED,
 ];
 
 /// The contract of the ssh relay as JSON.
@@ -253,6 +268,7 @@ pub fn json() -> Value {
             "operator": path::OPERATOR,
             "status": path::STATUS,
             "stop": path::STOP,
+            "renew": path::RENEW,
             "pair": path::PAIR,
         },
         "token": TOKEN.json(),
@@ -281,6 +297,9 @@ pub fn json() -> Value {
             "backpressure_bytes": reverse::BACKPRESSURE_BYTES,
             "session_bytes_max": LIMITS.max_reverse_session_bytes,
             "pair_life_ms": reverse::PAIR_LIFE_MS,
+            "replace_query": reverse::REPLACE,
+            "replace_every_ms": reverse::REPLACE_EVERY_MS,
+            "node_age_header": reverse::NODE_AGE_HEADER,
         },
         "closes": {"forward": closes_json(FORWARD_CLOSES), "reverse": closes_json(REVERSE_CLOSES)},
     })

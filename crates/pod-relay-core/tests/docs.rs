@@ -125,6 +125,9 @@ fn each_fact_of_the_contract_is_in_the_full_document() {
     for c in ssh::FORWARD_CLOSES.iter().chain(ssh::REVERSE_CLOSES) {
         assert!(ssh_doc.contains(&format!("| {} | {} |", c.code, c.reason)), "{} {}", c.code, c.reason);
     }
+    for fact in ["/v1/renew/<name>", ssh::reverse::REPLACE, ssh::reverse::NODE_AGE_HEADER] {
+        assert!(ssh_doc.contains(fact), "{fact}");
+    }
     for (key, value) in ssh::LIMITS.named() {
         assert!(ssh_doc.contains(&format!("`{key}` {value}")), "{key}");
     }

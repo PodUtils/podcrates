@@ -1,6 +1,6 @@
 # The wire of the relay of PodUtils
 
-Wire version: 5
+Wire version: 6
 
 This page gives the bytes of the relay's roads of PodUtils in one place, with
 a version. It is for another implementation: podnet, a Worker, a relay of
@@ -105,6 +105,10 @@ gives the form of the vectors, and section 8 the versions.
 - The relay role adds `"once": true` to a pair whose connect token takes one upgrade.
 - `GET /v1/status/<name>` with the connect token answers `{"online": BOOL, "sessions": N}`; the relay role adds `"expires": MS`.
 - `POST /v1/stop/<name>` with the stop token answers `{"stopped": BOOL, "sessions": N}`.
+- `POST /v1/renew/<name>` with the node token or the stop token answers `{"name": NAME, "expires": MS}`.
+- A renewal moves the end to 72 hours from then, never earlier than it was; the three tokens stay.
+- A renewal with the connect token, or of a pair that ended, gets the `403` of a failed authentication.
+- A relay that renews no pair answers `404` or `405`, or a `400` that lists its reverse paths; one that renews with the stop token alone answers `403` to the node token.
 - A failed authentication is `403 reverse: forbidden`, whichever token failed.
 
 ### Sockets
@@ -113,7 +117,12 @@ gives the form of the vectors, and section 8 the versions.
 - The operator opens `/v1/connect/<name>` with `connect_token`.
 - Each upgrade may state the road's dialect in `X-Podssh-Proto`; none means dialect 1.
 - A relay that does not read the stated dialect answers `426`, its own dialect in `X-Podssh-Proto`.
-- One node socket holds a name; a second gets `409`.
+- One node socket holds a name; a second gets `409`, with the age of the first in whole seconds in `X-Relay-Node-Age`.
+- `/v1/node/<name>?replace=1` closes the older socket `1001 node replaced` and takes the new one at once.
+- The operators of the older node get `1011 node disconnected`, never the `1001`.
+- A second replacement of a name in 5 s gets `429` with `Retry-After`; the node that is there stays.
+- A relay that does not know `?replace=1` answers `409`.
+- A node asks for a replacement only when the older socket was its own; a node that was replaced does not ask.
 - A request with no upgrade gets `426`.
 
 ### Frames of the node
@@ -186,6 +195,7 @@ gives the form of the vectors, and section 8 the versions.
 | 1000 | node-supplied | never | yes |
 | 1011 | node-supplied | never | yes |
 | 1000 | session ended | never | yes |
+| 1001 | node replaced | reconnect | yes |
 
 - A close that matches no row resumes, but for codes 1001 to 1003, 1007 to 1010, and 4000 and up.
 
@@ -360,3 +370,4 @@ The digest is SHA-256, in hex, of the vector files in the order of their names: 
 | 3 | 2026-12-04 | 2e69b5f98ef4026479676685c4799f70e10c83db26f3cfcc719397e0d6c1dd97 |
 | 4 | 2026-12-08 | e8fa969d99abcd4785691959836c39942967f7c7ea0d74d7defa5f79dc5cf20b |
 | 5 | 2026-12-08 | 854a8a140e3f9231786639e663f803f205af69b8448065cf49b9a378e89331f0 |
+| 6 | 2026-12-25 | ce60a509d2d022cf44337b7dcfe9eb91cc584e17225e2c3b2bab1945d7832f00 |

@@ -20,13 +20,17 @@ fn closed(code: u16, reason: &str) -> RelayClose {
 
 #[test]
 fn the_table_has_twenty_four_rows_and_one_per_published_line() {
+    // The row of a replaced node is newer than the pinned copy.
+    let published: Vec<_> = CLOSE_ROWS.iter().filter(|r| r.spec_line != 0).collect();
+    let newer: Vec<&str> = CLOSE_ROWS.iter().filter(|r| r.spec_line == 0).map(|r| r.reason).collect();
+    assert_eq!(newer, ["node replaced"]);
     assert_eq!(
-        CLOSE_ROWS.len(),
+        published.len(),
         25,
         "24 rows are published and 25 are in Rust: one row has the codes 1000 and 1011, and each \
          code needs its own entry, or a `reject` would read as a `close`"
     );
-    let mut lines: Vec<u16> = CLOSE_ROWS.iter().map(|r| r.spec_line).collect();
+    let mut lines: Vec<u16> = published.iter().map(|r| r.spec_line).collect();
     lines.sort_unstable();
     lines.dedup();
     // Each published line has a row, with no gap and no line invented; the
@@ -40,7 +44,7 @@ fn the_table_has_twenty_four_rows_and_one_per_published_line() {
     // Each citation holds the row that it names: a run of numbers shifted by
     // two is as unbroken as the right one.
     let document: Vec<&str> = SPEC_COPY.split('\n').collect();
-    for row in CLOSE_ROWS {
+    for row in published {
         let line = document
             .get((row.spec_line - 1) as usize)
             .unwrap_or_else(|| panic!("spec line {} is past the document", row.spec_line));
@@ -90,6 +94,17 @@ fn a_1001_is_never_retried_and_the_two_rows_are_never_confused() {
     assert_eq!(blank.row, None, "a guess here would make a new pair after a revocation");
     assert_eq!(blank.retry, Retry::Never);
     assert_eq!(blank.session, SessionAction::Unknown);
+}
+
+/// A node that a newer one replaced connects again, and its message cites
+/// no line of a copy that does not have the row.
+#[test]
+fn a_replaced_node_reconnects_and_its_row_cites_no_line() {
+    let replaced = classify(&closed(1001, "node replaced"));
+    assert_eq!((replaced.session, replaced.retry), (SessionAction::StandBack, Retry::Reconnect));
+    let message = replaced.message();
+    assert!(message.starts_with("relay closed 1001 node replaced (node leg"), "{message}");
+    assert!(!message.contains("spec line"), "{message}");
 }
 
 #[test]
@@ -212,7 +227,7 @@ fn the_observed_by_column_is_carried_and_the_node_exception_is_recorded() {
     let node_rows = CLOSE_ROWS.iter().filter(|r| r.observed_by == Leg::Node).count();
     let operator_rows = CLOSE_ROWS.iter().filter(|r| r.observed_by == Leg::Operator).count();
     let either_rows = CLOSE_ROWS.iter().filter(|r| r.observed_by == Leg::Either).count();
-    assert_eq!(node_rows + operator_rows + either_rows, 25, "25 rows in Rust: one row has two codes");
+    assert_eq!(node_rows + operator_rows + either_rows, 26, "26 rows in Rust: one row has two codes");
 
     // A close that the relay makes on the node's socket for cause reaches the
     // operator's sessions too, so a row of the node can land on the operator.
