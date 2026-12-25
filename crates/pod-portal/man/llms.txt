@@ -1,0 +1,34 @@
+# podportal
+
+> Copy each WebSocket to a fixed local TCP target.
+
+podportal takes WebSockets on a plain HTTP/1.1 port and copies each one to a TCP target that its start names. A client cannot name an address. TLS ends in front of podportal.
+Each target has a name. The path PATH/NAME or the header of --target-header selects a target. With no name, a connection goes to the first target.
+A target NAME=@FILE has an owner file: one JSON object with port, pid and start. start is field 22 of /proc/PID/stat, as text. podportal reads the file again for each connection. A supervisor writes a new file when the process starts again, and podportal does not start again. Write the new file beside the old one, then rename it.
+For an owner file, podportal checks that the process still has the start time. Then it checks that the process holds each socket that listens on the port, and that each one is on the loopback.
+Each request must carry the token. Give the token, or its SHA-256, in exactly one place: --token-file, --token-sha256-file, PODPORTAL_TOKEN or PODPORTAL_TOKEN_SHA256. No flag takes the token itself. --token-header names the header of the token. With --token-form hex, the header has 64 hex digits and the SHA-256 covers their 32 bytes.
+A refusal is a JSON object with error and message. The code forbidden is for a wrong token or a wrong Origin, and the answer does not say which one. not_websocket, unknown_target and busy are about the request and the limit. The other codes are about the target: no_listener, foreign_listener, beyond_loopback, owner_file_missing, owner_file_bad, owner_changed, owner_unreadable and refused.
+Past --max-connections, a request gets 429 with the open connections, the limit and Retry-After. A connection that did not show a token takes no place of this limit. 64 of them wait at most, 5 seconds each. A new one then takes the place of the oldest one.
+Each binary message has the bytes of one read of the target, at most 256 KiB. There is no compression. podportal sends a ping each --ping. A client that sends nothing for --dead-after, no pong either, loses its place.
+The end of one side ends the other side. The bytes that came before the end still go out, for 5 seconds at most.
+At SIGTERM or SIGINT, podportal frees its port at once. Open connections go on for --drain and then get the close code 1001. A second signal ends podportal at once.
+podportal status asks the server at its --status-socket. podportal check-owner does the check of one owner file and writes its code.
+
+Run `podportal man` for the manual, `podportal man --json` for the manual as JSON,
+and `podportal COMMAND --help --json` for one command as JSON.
+llms-full.txt has the manual and the documents in one file.
+
+## Commands
+
+- `podportal serve`: Serve WebSockets until SIGTERM or SIGINT
+- `podportal status`: Show the state of a server: its targets, its connections and its refusals
+- `podportal check-owner`: Check one owner file as a connection does, and write the code: ok, or the code of the refusal
+- `podportal man`: The manual: each command, exit code and variable. A pager shows it on a terminal
+
+## Documents
+
+- [README.md](https://github.com/PodUtils/podcrates/blob/main/crates/pod-portal/README.md): The server: its answers, its owner files, its memory and the library under it.
+
+## Manual
+
+- [llms-full.txt](llms-full.txt): the manual and the documents.

@@ -155,7 +155,13 @@ async fn a_stop_closes_with_1001_after_the_drain() {
 #[tokio::test(start_paused = true)]
 async fn a_stop_under_load_ends_in_its_time() {
     let (far, mut target, task) = open(ROOM, times(), sleep(Duration::from_secs(3)));
-    let load = tokio::spawn(async move { while target.write_all(&[5; 4096]).await.is_ok() {} });
+    // A target that never waits would hold the paused clock: after the Close
+    // its bytes are read and dropped, and no task waits.
+    let load = tokio::spawn(async move {
+        while target.write_all(&[5; 4096]).await.is_ok() {
+            sleep(Duration::from_millis(1)).await;
+        }
+    });
     let client = client(far);
     let mut bytes = 0;
     let code = loop {
