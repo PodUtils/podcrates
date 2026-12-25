@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/quiet.rs b/crates/pod-portal/src/quiet.rs
+index b92b48b7..1d33958f 100644
+--- a/crates/pod-portal/src/quiet.rs
++++ b/crates/pod-portal/src/quiet.rs
+@@ -62,7 +62,7 @@ impl Room {
+ 
+     /// The turn, when no other client has it.
+     fn turn(&self) -> Option<Turn<'_>> {
+-        (!self.taken.swap(true, Ordering::SeqCst)).then(|| Turn(self, Instant::now()))
++        (!self.taken.swap(false, Ordering::SeqCst)).then(|| Turn(self, Instant::now()))
+     }
+ }
+ 
