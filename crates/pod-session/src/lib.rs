@@ -37,6 +37,8 @@
 //!   times, for a spare link; [`once`]: a session that ends with its
 //!   link, at its client's ask; [`half_close`]: the end of one
 //!   direction, `END`, where both sides name it;
+//! - [`pace`]: the bytes in flight of a link as its path takes them, under the
+//!   window of its road;
 //! - [`shell`]: the record of a shell session that a reboot keeps, and the
 //!   store of the records;
 //! - [`sessions`]: the secrets and offsets that a far end keeps, by id;
@@ -70,6 +72,7 @@ pub mod keep;
 pub mod link;
 pub mod offset;
 pub mod once;
+pub mod pace;
 pub mod profile;
 pub mod pump;
 pub mod race;
@@ -137,6 +140,11 @@ pub struct Settings {
     /// [`replay::pair_window`] gives the one of a relay that publishes what
     /// it holds.
     pub pair_window: usize,
+    /// Whether [`Settings::window`] is the most, and the bytes in flight of a
+    /// link follow its path under it ([`pace`]). [`Settings::on_the_pair`]
+    /// sets it where the road allows more than [`replay::PAIR_WINDOW`]; a
+    /// window of the caller's own stays as it is.
+    pub paced: bool,
     /// How long after a loss the session waits for a new link: a
     /// far end keeps a lost session this long, and names it in its
     /// `GREETING`; a client waits this long when the far end names none
@@ -204,6 +212,7 @@ impl Default for Settings {
             replay_capacity: replay::DEFAULT_CAPACITY,
             window: None,
             pair_window: replay::PAIR_WINDOW,
+            paced: false,
             resume_deadline: resume::RESUME_DEADLINE,
             client_deadline: None,
             wall_clock: std::time::SystemTime::now,
@@ -224,9 +233,11 @@ impl Default for Settings {
 impl Settings {
     /// These settings on the pair's road: each link carries
     /// [`Settings::pair_window`] at most with no acknowledgement, under the
-    /// relay's bound for a slow receiver.
+    /// relay's bound for a slow receiver. Where that is more than each relay
+    /// holds, the bytes in flight follow the path ([`Settings::paced`]).
     pub fn on_the_pair(self) -> Settings {
-        Settings { window: Some(self.pair_window), ..self }
+        let paced = self.pair_window > replay::PAIR_WINDOW;
+        Settings { window: Some(self.pair_window), paced, ..self }
     }
 
     /// These settings with `window` as the window of the pair's road, for a
@@ -250,7 +261,7 @@ impl Settings {
     /// ends (iroh, DERP, a quick tunnel): the replay buffer alone bounds the
     /// bytes in flight.
     pub fn off_the_pair(self) -> Settings {
-        Settings { window: None, ..self }
+        Settings { window: None, paced: false, ..self }
     }
 
     /// The feature names that this end gives: [`Settings::features`], with
