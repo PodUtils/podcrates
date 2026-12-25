@@ -22,7 +22,6 @@ cli = [
     "dep:pod-manual",
     "dep:pod-control",
     "dep:zeroize",
-    "dep:libc",
     "pod-manual/clap",
     "tokio/signal",
     "tokio/rt-multi-thread",
@@ -56,8 +55,8 @@ pod-control = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
 
 [target.'cfg(unix)'.dependencies]
-# getenv, for the wipe of a variable that holds the token.
-libc = { version = "0.2", optional = true }
+# SIOCOUTQ, and getenv for the wipe of a variable that holds the token.
+libc = "0.2"
 
 [dev-dependencies]
 # The refused address, and the validator of schemas/log.v1.schema.json.

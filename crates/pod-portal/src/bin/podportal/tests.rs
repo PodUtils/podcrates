@@ -127,8 +127,8 @@ fn a_memory_limit_under_the_most_gives_values_that_fit() {
     let text = note.fields["text"].as_str().unwrap();
     let faults = pod_manual::rules::faults(text, pod_manual::rules::Kind::Description);
     assert!(faults.is_empty(), "{faults:?}");
-    assert!(text.contains("Give --max-connections 12, or --max-message 358KiB."), "{text}");
-    for fits in [["--max-connections", "12"], ["--max-message", "358KiB"]] {
+    assert!(text.contains("Give --max-connections 9, or --max-message 262KiB."), "{text}");
+    for fits in [["--max-connections", "9"], ["--max-message", "262KiB"]] {
         assert!(super::memory::over(&settings(&fits), limit).is_none(), "{fits:?}");
     }
     assert!(super::memory::over(&settings(&[]), 1 << 30).is_none());

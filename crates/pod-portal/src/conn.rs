@@ -89,7 +89,7 @@ pub(crate) async fn serve(portal: Arc<Portal>, mut tcp: TcpStream, from: SocketA
     let line = |note: Note| note.with("id", slot.id).with("target", name);
     portal.note(line(Note::info("portal.open")).with("from", from.to_string()));
     let start = Instant::now();
-    let ended = carry::carry(&session, up, &*slot.counts, portal.times(), socket.stopped()).await;
+    let ended = carry::carry(&session, up, &*slot.counts, portal.times(), &portal.room, socket.stopped()).await;
     let (bytes_in, bytes_out) = slot.counts.both();
     let mut note = line(Note::info("portal.close"))
         .with("why", ended.why)

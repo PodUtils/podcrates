@@ -13,6 +13,7 @@ use tokio::net::TcpListener;
 
 use crate::code::{Code, Refusal};
 use crate::note::{Note, Notes};
+use crate::quiet::{self, Room};
 use crate::state::{State, Status};
 use crate::target::Target;
 use crate::token::{Token, check_header, sole};
@@ -203,6 +204,8 @@ pub struct Portal {
     pub(crate) state: Arc<State>,
     pub(crate) waiting: Arc<Waiting>,
     pub(crate) stop: Stop,
+    /// The memory for the clients whose target takes no bytes.
+    pub(crate) room: Room,
     notes: Notes,
 }
 
@@ -220,6 +223,7 @@ impl Portal {
             state: State::new(settings.max_connections, &settings.targets),
             waiting: Waiting::new(settings.bounds.waiting),
             stop: Stop::default(),
+            room: Room::new(quiet::MOST),
             notes,
             settings,
         }))
@@ -274,8 +278,9 @@ impl Portal {
 
     /// The times of one connection.
     pub(crate) fn times(&self) -> carry::Times {
-        let Settings { ping, stall_after: stall, drain, bounds, .. } = &self.settings;
-        carry::Times { ping: *ping, stall: *stall, linger: bounds.linger, drain: *drain, close: bounds.close }
+        let Settings { ping, dead_after, stall_after, drain, bounds, .. } = &self.settings;
+        let (linger, close) = (bounds.linger, bounds.close);
+        carry::Times { ping: *ping, dead: *dead_after, stall: *stall_after, linger, drain: *drain, close }
     }
 
     /// Count a refusal and tell it, where the log is due a line.
