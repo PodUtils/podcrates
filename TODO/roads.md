@@ -8801,9 +8801,9 @@ T-039 is done.
 4. The client in `pod-relay`: put, get with a known serial, pair and leg by key.
 5. A test for each rule of the page. Plants for the end of the legs of a removed member and for the serial after a deletion.
 
-What is written (call C2433), and not compiled:
+What is written (call C2433):
 
-- The page, the vectors (57 puts, 2 proofs) and their script. `ssh-keygen -Y verify` and WebCrypto agree with the signatures.
+- The page, the vectors (66 puts, 7 proofs, 14 asks) and their script. `ssh-keygen -Y verify` and WebCrypto agree with the signatures.
 - `crates/pod-relay-core/src/ssh/nets.rs` with its modules, `crates/pod-relay-core/src/ssh/proof.rs`, and `crates/pod-relay-core/src/ssh/pairs/nets.rs`.
 - `crates/pod-relay-serve/src/ssh/nets.rs`, `crates/pod-relay-serve/src/ssh/state.rs`, and the flags `--state`, `--nets` and `--nets-lists` of `podrelay serve`.
 - `crates/pod-relay/src/pair/nets.rs`: `put`, and `Member` with `get`, `pair` and `leg`.
@@ -8811,7 +8811,8 @@ What is written (call C2433), and not compiled:
 
 What is open:
 
-- The first compile, the tests, the wasm check (the budget of `scripts/wasm-class.txt`) and the generated files of `crates/pod-relay-serve/man/`.
+- The compile and the tests of the repairs of the review: the names of a proof, the serial bound, the files of one net, the owners of `--nets`, the clock of the floors, the end of a deletion, the codes, and the `open` of a leg.
+- The wasm check (the budget of `scripts/wasm-class.txt`).
 - The use by podssh, and the relay in JavaScript.
 - An index of a net whose document is near its bound of 60 KiB has room for about 50 members.
 - The rates of new owners are in memory: a restart begins them again. The bound of the records holds across a restart.
@@ -8824,5 +8825,6 @@ python3 -I scripts/net-index-vectors.py
 cargo test -p pod-relay --all-features --lib nets
 cargo test -p pod-relay-core --all-features
 cargo test -p pod-relay-serve --all-features --test nets --test nets_state --test nets_client
-sh scripts/plant-each.sh net-removed-member-keeps-its-legs net-serial-lost-after-a-deletion
+sh scripts/plant-each.sh net-removed-member-keeps-its-legs net-serial-lost-after-a-deletion \
+  net-proof-of-another-relay net-serial-past-its-issue
 ```

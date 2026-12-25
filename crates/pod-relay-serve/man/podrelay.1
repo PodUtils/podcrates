@@ -173,17 +173,21 @@ ssh contract gets 501: this daemon does not serve it yet.
 \-\-state DIR keeps the pairs in a directory of mode 0700. podrelay writes
 each change whole before it answers, and reads the directory at its start. A
 node then joins again with its old pair. One podrelay alone uses a directory:
-a second one does not start. A file that podrelay cannot read stops the start.
+a second one does not start. A file of the pairs that podrelay cannot read
+stops the start. A bad file of one net is set aside with a warning, and the
+other nets go on.
 .PP
 \-\-nets lets this relay keep nets that it does not know before. The owner of
 a net signs a list of the keys of its machines, and gives it to
-/v1/net/OWNER/put. The members of the list read it, make the pairs of their
-nodes, and draw legs to each other by key, while the computer of the owner is
-off. A new list ends the legs and the pairs of each key that it does not name.
-\-\-nets anyone takes the lists of each owner. \-\-nets keys:FILE takes those
-of the owners whose keys are in the file, in the format of a node's allowlist.
-podrelay reads the file again for each list. A relay that is full refuses a
-new owner, and keeps each owner that is there. \-\-nets\-lists sets the most
+/v1/net/OWNER/put. The members of the list read it, and make the pairs of
+their nodes. They draw legs to each other by key, also while the computer of
+the owner is off. A new list ends the legs and the pairs of each key that it
+does not name. \-\-nets anyone takes the lists of each owner. \-\-nets
+keys:FILE takes those of the owners whose keys are in the file, in the format
+of a node's allowlist. podrelay reads the file again for each list and each
+hour, and drops the lists of the other owners. A member signs a name of this
+relay, so give each of them with \-\-name. A relay that is full refuses a new
+owner, and keeps each owner that is there. \-\-nets\-lists sets the most
 lists. \-\-nets needs \-\-state, and it turns the default cover off.
 /relays.json gives the limits of the nets, and /health counts them.
 .PP

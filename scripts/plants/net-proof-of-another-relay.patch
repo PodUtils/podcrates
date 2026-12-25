@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-core/src/ssh/proof.rs b/crates/pod-relay-core/src/ssh/proof.rs
+index 4e8bc16e..c7a4574f 100644
+--- a/crates/pod-relay-core/src/ssh/proof.rs
++++ b/crates/pod-relay-core/src/ssh/proof.rs
+@@ -101,7 +101,7 @@ impl Names<'_> {
+         match self {
+             Names::Own(names) => {
+                 let own = |name: &str| names.iter().any(|own| same_name(name, own));
+-                own(host) && sni.is_none_or(own)
++                own(host) && sni.is_none_or(own) || sni.is_some_and(|sni| same_name(host, sni))
+             }
+             Names::Unknown => sni.is_none_or(|sni| same_name(host, sni)),
+         }
