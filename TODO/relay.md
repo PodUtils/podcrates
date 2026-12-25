@@ -18044,3 +18044,60 @@ The issue asks for more than T-4513:
 ```sh
 cargo test -p pod-rdcleanpath --all-features
 ```
+
+# T-4523: `pod-relay`: one stream past the limits of a relay's session and past the loss of a relay, and the limits as a document
+
+**Source:** the need C5 of the bridge that runs the machines of two teams (29 and 20 machines), 2026-12-25; T-124.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+Machines with outgoing HTTPS alone reach each other through a relay. Their user copies gigabytes, and asks for:
+
+1. The limits of the relay (rate, sessions, bytes, time) in a document, with what happens at each one.
+2. One stream that goes on past 64 MiB and past 12 h, with no sign to the program on top.
+3. A second relay when one is down, and a test of the loss of one relay.
+
+## Premise
+
+Read in the code at `4cc78b26`; nothing was compiled or measured for this entry on the host that wrote it.
+
+- 64 MiB: a relay ends a forward session (`crates/pod-relay-serve/src/ssh/pump.rs:109`) and a reverse one (`crates/pod-relay-serve/src/ssh/reverse/node.rs:415`, `crates/pod-relay-serve/src/ssh/reverse/operator.rs:249`) with `1009 session byte cap`. The layer moves the session at 48 MiB (`crates/pod-session/src/resume.rs:55`), on both roads.
+- 12 h: a relay ends a forward session (`crates/pod-relay-serve/src/ssh/pump.rs:169`). The reverse road has no cap of the age: the pair ends after 72 h. The layer moves the session at 11 h (`crates/pod-session/src/resume.rs:58`).
+- The relay dies: a session with no layer ends. On the forward road with the layer, the relay holds the connection to the target (`crates/pod-relay-serve/src/ssh/layer.rs:65`), so the stream ends, and no other host is asked (`crates/pod-relay/src/forward_layer/client.rs:218`). On the reverse road with the layer, the node holds the session, and a leg of any relay can resume it. At `4cc78b26` no code gave the node's sessions to a second node socket, and no code took a leg to a second relay.
+- A `podrelay` keeps its pairs in memory (`crates/pod-relay-serve/src/ssh.rs:283`): a restart ends them, and the node ends with `Exit::Forbidden`.
+- A node keeps 16 sessions of the layer by default (`crates/pod-relay/src/reverse/layered.rs:25`, 4 MiB for each one), not the 64 of its `hello`.
+- The cap `1013 reverse message rate cap` is an option of the default relay. Its contract says that production leaves it off. `podrelay` does not have it.
+
+## Approach
+
+Written:
+
+1. `docs/relay-limits.md`, and `crates/pod-relay-serve/tests/relay_limits.rs`, which makes each value from the constants.
+2. `Layered::beside` and `reverse::several` (`crates/pod-relay/src/reverse/several.rs`).
+3. `crates/pod-relay-serve/tests/ssh_reverse_relays.rs`: a stream of 80 MiB each way through one relay; the relay of a stream dies in its middle; a start with the first relay down; a first relay where the node is not joined.
+4. The plant `relay-several-asks-the-first-again`.
+5. `crates/pod-session/tests/session_age.rs`: a stream of 26 h, on a paused clock, over links that end at 12 h.
+
+To do:
+
+1. Compile the work, run the Prove, and correct what fails.
+2. The pairs of a `podrelay` across a restart: T-2048.
+3. A driver of the node: it holds a pair at each relay of a list, renews each one before its end, makes a new pair after `Exit::Forbidden`, and gives each new part to the operators inside a session. Put it beside `several.rs`, with a way to add a part to a `Several` that runs.
+4. The tokens of one leg at more than one relay: `Leases::attach` (`crates/pod-e2e/src/legs.rs:170`) holds one socket, so the last relay that joined gets the registrations. The legs of `Several` use the connect token of the pair, and need no such token. Hold a socket for each relay, and register each window at each one.
+5. A text frame on the forward road: the relay closes `1003 text frames are not accepted` (`crates/pod-relay-serve/src/ssh/pump.rs:117`), and the contract gives `1003 unsupported frame type` (`crates/pod-relay-core/src/contract/ssh.rs:151`). Take the words of the contract, in the code and in the test of `crates/pod-relay-serve/tests/ssh_forward.rs`.
+6. A measurement with two relays on two hosts: the pause of a stream when one of them stops, and the rate of a copy of 1 GiB.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib reverse::several
+cargo test -p pod-session --all-features --test session_age
+cargo test -p pod-relay-serve --all-features --test relay_limits
+cargo test -p pod-relay-serve --all-features --test ssh_reverse_relays
+cargo test -p pod-relay-serve --all-features --test ssh_reverse_restart
+```

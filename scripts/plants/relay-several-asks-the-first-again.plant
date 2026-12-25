@@ -1,0 +1,8 @@
+# pod-relay: after a loss, the legs of a session ask the first relay of the
+# list again, not the next one: a relay that takes the leg while the node is
+# not joined there holds the session's start, and the test must fail.
+ENTRY=T-4523
+GROUP=relay
+EXPECT='no session: no relay reached the node'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_relays a_stream_starts_on_the_relay_where_the_node_is_joined'
+LIMIT=1800
