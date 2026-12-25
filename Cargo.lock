@@ -5390,6 +5390,7 @@ dependencies = [
  "ssh-key",
  "tokio",
  "tokio-rustls",
+ "tracing",
  "zeroize",
 ]
 
@@ -5490,6 +5491,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "tokio",
+ "tracing",
  "x25519-dalek",
  "zeroize",
 ]

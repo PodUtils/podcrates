@@ -1,10 +1,12 @@
 //! Two measures of the reverse road on the loopback, with no root and no live
-//! relay, with 75 ms from end to end each way. Both take about a minute and a
-//! half together, print a table and assert nothing.
+//! relay, with 75 ms from end to end each way. Both take about two minutes
+//! together, print a table and assert nothing.
 //!
 //! * The rate of one stream of the resumable layer and of four, from the node
 //!   and to it, at a relay that holds 1 MiB for a slow receiver and publishes
-//!   nothing, and at one that publishes 8 MiB.
+//!   nothing, and at one that publishes 8 MiB, there with the whole window in
+//!   flight and with the one that follows the path. In brackets: the rate of
+//!   the second half alone. After the table come the steps of the window.
 //! * The rate of one copy from the operator, and the delay of a small message
 //!   in the same stream, on a way of 10 Mbit/s, of 100 Mbit/s and with no
 //!   limit. Each has the fixed window of 768 KiB, the fixed one of 6 MiB, and
@@ -24,6 +26,7 @@
 //! which gives each byte to the other side 37.5 ms after it came, or after the
 //! limit of its speed let it go. It holds what waits, with no bound.
 
+mod pace_trace;
 mod relays_harness;
 
 use std::io::{BufRead, BufReader, Read};
@@ -110,12 +113,15 @@ struct Row {
     ended: String,
     /// The relay's, the node's and the operator's.
     peaks: [String; 3],
+    /// The steps of the window at the sender.
+    steps: Vec<String>,
 }
 
 /// One process of the measure.
 struct Part {
     child: Child,
     lines: BufReader<ChildStdout>,
+    steps: Vec<String>,
 }
 
 impl Part {
@@ -125,10 +131,11 @@ impl Part {
         command.env(PART, asked.to_string()).stdin(Stdio::piped()).stdout(Stdio::piped());
         let mut child = command.spawn().expect("a process of the measure");
         let lines = BufReader::new(child.stdout.take().expect("its output"));
-        Part { child, lines }
+        Part { child, lines, steps: Vec::new() }
     }
 
-    /// The value that the part says for `key`; the lines before it go.
+    /// The value that the part says for `key`; of the lines before it, the
+    /// steps of the window stay.
     fn said(&mut self, key: &str) -> String {
         let mark = format!("@{key} ");
         loop {
@@ -138,13 +145,16 @@ impl Part {
             if let Some(at) = line.find(&mark) {
                 return line[at + mark.len()..].trim().to_string();
             }
+            if let Some(at) = line.find(pace_trace::MARK) {
+                self.steps.push(line[at + pace_trace::MARK.len()..].to_string());
+            }
         }
     }
 
-    /// End the part: its losses, or 0, and the peak of its memory.
-    fn end(mut self) -> (String, String) {
+    /// End the part: its losses, or 0, the peak of its memory, and its steps.
+    fn end(mut self) -> (String, String, Vec<String>) {
         drop(self.child.stdin.take());
-        (self.said("lost"), self.said("peak"))
+        (self.said("lost"), self.said("peak"), std::mem::take(&mut self.steps))
     }
 }
 
@@ -214,16 +224,22 @@ async fn drain_timed(mut from: impl AsyncRead + Unpin, counted: Arc<AtomicU64>, 
     }
 }
 
-/// The bytes a second that `counted` grows by, in MB, after [`WARM`].
+/// The bytes a second that `counted` grows by, in MB, after [`WARM`], and in
+/// the second half of that.
 async fn rate(counted: &AtomicU64) -> String {
     while counted.load(Ordering::Relaxed) == 0 {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
     tokio::time::sleep(WARM).await;
-    let (before, at) = (counted.load(Ordering::Relaxed), Instant::now());
-    tokio::time::sleep(COUNTED).await;
-    let bytes = counted.load(Ordering::Relaxed) - before;
-    format!("{:.1}", bytes as f64 / at.elapsed().as_secs_f64() / 1e6)
+    let now = || (counted.load(Ordering::Relaxed), Instant::now());
+    let since = |(bytes, at): (u64, Instant)| {
+        (counted.load(Ordering::Relaxed) - bytes) as f64 / at.elapsed().as_secs_f64() / 1e6
+    };
+    let start = now();
+    tokio::time::sleep(COUNTED / 2).await;
+    let half = now();
+    tokio::time::sleep(COUNTED / 2).await;
+    format!("{:.1} ({:.1})", since(start), since(half))
 }
 
 /// Bytes into `to` until it ends.
@@ -347,6 +363,7 @@ async fn operator_part(asked: &Value) {
 async fn a_part_of_the_measure() {
     let Ok(text) = std::env::var(PART) else { return };
     let asked: Value = serde_json::from_str(&text).expect("the part of the measure");
+    pace_trace::listen();
     let work = async {
         match asked["part"].as_str() {
             Some("relay") => relay_part(&asked).await,
@@ -423,10 +440,11 @@ async fn carried(run: Run) -> Row {
     let rate = block_in_place(|| receiver.said("rate"));
     let delay = if down { String::new() } else { block_in_place(|| far.said("delay")) };
     // The operator first: the end of the node would be a loss.
-    let (lost, near) = block_in_place(|| near.end());
-    let (_, far) = block_in_place(|| far.end());
-    let (ended, relay) = block_in_place(|| relay.end());
-    Row { rate, delay, lost, ended, peaks: [relay, far, near] }
+    let (lost, near, near_steps) = block_in_place(|| near.end());
+    let (_, far, far_steps) = block_in_place(|| far.end());
+    let (ended, relay, _) = block_in_place(|| relay.end());
+    let steps = if down { far_steps } else { near_steps };
+    Row { rate, delay, lost, ended, peaks: [relay, far, near], steps }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -436,9 +454,10 @@ async fn the_rate_of_one_stream_and_of_four() {
     println!("\n{delay} ms each way between the ends; MB = 10^6 bytes; {counted} s for each row\n");
     println!("| Window | Streams | Sender | MB/s | Lost / ended | Peak: relay | node | operator |");
     println!("| --- | --- | --- | --- | --- | --- | --- | --- |");
+    let mut steps = String::new();
     for down in [true, false] {
         for streams in [1, 4] {
-            for window in [Window::Small, Window::Path] {
+            for window in [Window::Small, Window::Whole, Window::Path] {
                 let row = carried(Run { window, streams, down, timed: false, mbit: None }).await;
                 let (from, [relay, far, near]) = (if down { "node" } else { "operator" }, &row.peaks);
                 println!(
@@ -448,9 +467,14 @@ async fn the_rate_of_one_stream_and_of_four() {
                     row.lost,
                     row.ended
                 );
+                if matches!(window, Window::Path) {
+                    let told = pace_trace::told(&row.steps, streams == 1);
+                    steps.push_str(&format!("\n{streams} from the {from}:\n{told}"));
+                }
             }
         }
     }
+    println!("{steps}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

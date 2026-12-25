@@ -28,7 +28,8 @@
 //! * A link that carried nothing for [`FORGET`] measures from the start, as
 //!   each new link does.
 //!
-//! Sans-IO: the caller gives the time and the offsets.
+//! Sans-IO: the caller gives the time and the offsets. Each step is an event of
+//! `tracing` at the level `TRACE` with the target [`TRACE`].
 
 use std::time::Duration;
 
@@ -60,6 +61,9 @@ const ASK_EVERY: Duration = Duration::from_millis(25);
 /// After as long with no byte either way, or with no answer, the measure
 /// starts again.
 pub const FORGET: Duration = Duration::from_secs(10);
+
+/// The target of the event of each step.
+pub const TRACE: &str = "pod_session::pace";
 
 /// One `PING` that waits for its `PONG`.
 #[derive(Debug, Clone, Copy)]
@@ -180,6 +184,23 @@ impl Pace {
         (self.base, self.check_at, self.longer) = (None, None, None);
         (self.slow, self.rate) = (0, 0);
         (self.drain, self.question) = (Drain::Off, None);
+        self.says("start again", None, Duration::ZERO);
+    }
+
+    /// The event of a step: why, the window in KiB, the round trip `took` and
+    /// the base in ms, the rate in KB/s, and the KiB in flight at `question`.
+    /// `link` tells the links of a process apart.
+    fn says(&self, why: &str, question: Option<&Question>, took: Duration) {
+        tracing::trace!(
+            target: TRACE,
+            why,
+            link = std::ptr::from_ref(self) as usize as u64,
+            window = (self.window() >> 10) as u64,
+            took = took.as_millis() as u64,
+            base = self.base.unwrap_or_default().as_millis() as u64,
+            rate = self.rate / 1000,
+            flight = question.map_or(0, |question| (question.sent - question.acked) >> 10),
+        );
     }
 
     fn moves(&mut self, now: Instant) {
@@ -250,12 +271,16 @@ impl Pace {
             // An end that does not answer: the window of now stays.
             (self.question, self.drain) = (None, Drain::Off);
             self.check_at = Some(now + CHECK_EVERY);
+            self.says("no answer", Some(&question), took);
             return;
         }
         let Some(base) = self.base.filter(|_| self.drain == Drain::Off) else { return };
         let rate = per_second(self.acked - question.acked, took);
         if is_slow(took, rate, base) {
-            self.window = self.window.min(goal(rate, base)).max(self.floor());
+            let window = self.window.min(goal(rate, base)).max(self.floor());
+            if std::mem::replace(&mut self.window, window) > window {
+                self.says("cut before the answer", Some(&question), took);
+            }
         }
     }
 
@@ -267,11 +292,16 @@ impl Pace {
                 // Bytes before the question can have made it wait.
                 let alone = question.sent - question.acked < ACK_EVERY;
                 self.check_at = alone.then(|| now + CHECK_EVERY);
+                self.says(if alone { "base" } else { "base behind bytes" }, Some(&question), took);
             }
-            (Some(_), Drain::Empties) => self.drain = Drain::Measures,
+            (Some(_), Drain::Empties) => {
+                self.drain = Drain::Measures;
+                self.says("drain: measures", Some(&question), took);
+            }
             (Some(base), Drain::Measures) => {
                 self.drain = Drain::Off;
                 self.measured(base, took, now);
+                self.says("drain: ends", Some(&question), took);
             }
             (Some(base), Drain::Off) => self.judge(question, base, took, now),
         }
@@ -312,17 +342,22 @@ impl Pace {
         // The far end has each byte sent before the question, but for its last
         // reads: a slow application there holds the rest back.
         let taken = self.acked + 2 * ACK_EVERY >= question.sent;
-        self.window = if took <= base + allowed / 2 && taken {
-            if filled { twice } else { question.window }
-        } else if filled || goal < question.window {
-            goal.min(twice)
-        } else {
-            question.window
+        let quiet = took <= base + allowed / 2 && taken;
+        let (window, why) = match (quiet, filled) {
+            (true, true) if question.window == self.most => (twice, "no queue: the most"),
+            (true, true) => (twice, "no queue: twice"),
+            (true, false) => (question.window, "no queue: not filled"),
+            (false, true) if goal >= question.window => (goal.min(twice), "queue: grows to the rate"),
+            (false, _) if goal < question.window => (goal, "queue: falls to the rate"),
+            (false, _) => (question.window, "queue: not filled"),
         };
+        self.window = window;
+        self.says(why, Some(&question), took);
         self.slow = if is_slow(took, rate, base) { self.slow + 1 } else { 0 };
         if self.slow >= SLOW_ROUNDS || self.check_at.is_none_or(|at| now >= at) {
             self.drain = Drain::Empties;
             self.drained = (bytes_in(best, base) / 4 * 3).max(DRAIN_FLOOR).min(self.window);
+            self.says("drain: empties", Some(&question), took);
         }
     }
 }

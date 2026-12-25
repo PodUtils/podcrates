@@ -15,6 +15,8 @@ pod-core = { workspace = true, features = ["async"] }
 # that slept (pump.rs).
 pod-ws = { workspace = true }
 tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "macros"] }
+# The steps of the window that follows the path (pace.rs), at the level TRACE.
+tracing = { workspace = true }
 # A peer's answer (answer.rs) is JSON.
 serde_json = { workspace = true }
 # A new session gets its secret from X25519 through HKDF-SHA-256, and

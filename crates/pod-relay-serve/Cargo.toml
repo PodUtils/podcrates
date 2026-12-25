@@ -101,6 +101,8 @@ pod-relay = { workspace = true, features = ["pair", "plain-ws", "code", "cover"]
 pod-wormhole = { workspace = true }
 zeroize = { workspace = true }
 sha2 = { workspace = true }
+# The steps of the window that follows the path, in the measure of the rate.
+tracing = { workspace = true }
 # The owner's OpenSSH key that signs the net's document of a test, as
 # `ssh-keygen -Y sign` does.
 ssh-key = { version = "=0.7.0-rc.12", default-features = false, features = ["std", "ed25519"] }
