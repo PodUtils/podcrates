@@ -1,10 +1,13 @@
 //! The log: one line for each note, as JSON in the form of
 //! `schemas/log.v1.schema.json` or as text, to the error output or to a
 //! file. A thread of its own writes the lines: a pipe that nobody reads
-//! does not stop a connection.
+//! does not stop a connection. At SIGHUP the thread opens the file again, so
+//! that logrotate can rename it.
 
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::{Duration, SystemTime};
 
@@ -30,12 +33,21 @@ enum Item {
     Line(String),
     /// Tell when each line before this one is written.
     Flush(SyncSender<()>),
+    /// Look at [`Log::again`] with no line to write.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    Wake,
 }
 
 /// The log of one process.
 pub struct Log {
     shape: Shape,
     to: SyncSender<Item>,
+    /// Open the file again before the next line. It is no [`Item`], as a full
+    /// queue drops one.
+    again: Arc<AtomicBool>,
+    /// Whether the log goes to a file.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    file: bool,
 }
 
 /// One JSON line: its keys in the order of the schema.
@@ -78,11 +90,38 @@ impl Log {
             None => Box::new(std::io::stderr()),
         };
         let (to, items) = sync_channel(WAITING);
+        let again = Arc::new(AtomicBool::new(false));
+        let mut writer = Writer { out, shape, file: file.map(Path::to_path_buf), again: again.clone() };
         std::thread::Builder::new()
             .name("log".into())
-            .spawn(move || write(out, &items))
+            .spawn(move || writer.run(&items))
             .map_err(|e| Failure::caused(Stage::Host, Class::Internal, "starting the thread of the log", e))?;
-        Ok(Log { shape, to })
+        Ok(Log { shape, to, again, file: file.is_some() })
+    }
+
+    /// Open the file again at each SIGHUP, from now on, inside a runtime of
+    /// tokio. With no file, SIGHUP keeps its default action.
+    #[cfg(unix)]
+    pub fn open_again_at_hangup(&self) -> Result<(), Failure> {
+        use tokio::signal::unix::{SignalKind, signal};
+        if !self.file {
+            return Ok(());
+        }
+        let mut hangup = signal(SignalKind::hangup())
+            .map_err(|e| Failure::caused(Stage::Host, Class::Internal, "taking the signal of the log", e))?;
+        let (to, again) = (self.to.clone(), self.again.clone());
+        tokio::spawn(async move {
+            while hangup.recv().await.is_some() {
+                again.store(true, Ordering::SeqCst);
+                let _ = to.try_send(Item::Wake);
+            }
+        });
+        Ok(())
+    }
+
+    #[cfg(not(unix))]
+    pub fn open_again_at_hangup(&self) -> Result<(), Failure> {
+        Ok(())
     }
 
     pub fn note(&self, note: &Note) {
@@ -98,14 +137,45 @@ impl Log {
     }
 }
 
-fn write(mut out: Box<dyn Write + Send>, items: &Receiver<Item>) {
-    while let Ok(item) = items.recv() {
-        match item {
-            // A full disk loses lines, not connections.
-            Item::Line(line) => drop(out.write_all(line.as_bytes())),
-            Item::Flush(done) => {
-                let _ = out.flush();
-                let _ = done.send(());
+/// What the thread of the log holds.
+struct Writer {
+    out: Box<dyn Write + Send>,
+    shape: Shape,
+    file: Option<PathBuf>,
+    again: Arc<AtomicBool>,
+}
+
+impl Writer {
+    fn run(&mut self, items: &Receiver<Item>) {
+        while let Ok(item) = items.recv() {
+            if self.again.swap(false, Ordering::SeqCst) {
+                self.open_again();
+            }
+            match item {
+                Item::Line(line) => self.write(&line),
+                Item::Flush(done) => {
+                    let _ = self.out.flush();
+                    let _ = done.send(());
+                }
+                Item::Wake => {}
+            }
+        }
+    }
+
+    // A full disk loses lines, not connections.
+    fn write(&mut self, line: &str) {
+        let _ = self.out.write_all(line.as_bytes());
+    }
+
+    /// The file at the path of the log, in place of the open one. When it
+    /// cannot be opened, the lines go on into the open one.
+    fn open_again(&mut self) {
+        let Some(path) = &self.file else { return };
+        match append(path) {
+            Ok(file) => self.out = Box::new(file),
+            Err(e) => {
+                let note = Note::warn("portal.log_kept").failed(&e);
+                self.write(&line(self.shape, &note, SystemTime::now()));
             }
         }
     }

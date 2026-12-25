@@ -115,6 +115,12 @@ At SIGTERM or SIGINT, podportal frees its port at once. Open connections go on
 for \-\-drain and then get the close code 1001. A second signal ends podportal
 at once.
 .PP
+With \-\-log\-file, podportal opens the file again at SIGHUP. For logrotate,
+rename the file and send SIGHUP to each podportal that writes it, also to one
+that ends after a replacement. A file that cannot be opened gives the line
+portal.log_kept in the old file, which podportal then keeps. Without
+\-\-log\-file, SIGHUP ends podportal at once.
+.PP
 To replace a server, start the new one with the same \-\-listen and
 \-\-status\-socket, and with \-\-replace. Do not stop the old one first. The
 new server gets the listener of the old one, so no connection is refused or

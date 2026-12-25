@@ -275,6 +275,53 @@ async fn a_server_with_no_descriptor_left_says_so_and_goes_on() {
     assert!(text.matches("portal.accept_failed").count() < 5, "a line in 10 s: {text}");
 }
 
+/// A file that logrotate renames gets no line after SIGHUP: each new file
+/// has the lines of its own time alone. When the file cannot be opened
+/// again, the lines go on into the open one.
+#[tokio::test]
+async fn the_log_file_is_opened_again_at_sighup() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-cli-rotate");
+    let target = format!("vm={}", echo("hello").await);
+    std::fs::create_dir(dir.path("logs")).unwrap();
+    let log = dir.path("logs/log");
+    let mut server = Server::new(&["--target", &target, "--log-file", &log], &[("PODPORTAL_TOKEN", TOKEN)]);
+    let has = async |file: &str, words: &str, times: usize| {
+        soon(words, async {
+            while std::fs::read_to_string(file).unwrap_or_default().matches(words).count() < times {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await;
+    };
+    has(&log, "\"portal.up\"", 1).await;
+    for n in 1..=3 {
+        let old = format!("{log}.{n}");
+        std::fs::rename(&log, &old).unwrap();
+        let before = std::fs::metadata(&old).unwrap().len();
+        server.signal(libc::SIGHUP);
+        soon("the new file", async {
+            while !std::path::Path::new(&log).exists() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await;
+        drop(ask(server.at, "/ws", &good()).await.expect("the server goes on"));
+        has(&log, "\"portal.close\"", 1).await;
+        assert_eq!(std::fs::metadata(&old).unwrap().len(), before, "a line went into the old file {n}");
+        let text = std::fs::read_to_string(&log).unwrap();
+        assert_eq!(text.matches("\"portal.open\"").count(), 1, "the file of its own time: {text}");
+    }
+    let moved = dir.path("moved");
+    std::fs::rename(dir.path("logs"), &moved).unwrap();
+    server.signal(libc::SIGHUP);
+    has(&format!("{moved}/log"), "\"portal.log_kept\"", 1).await;
+    drop(ask(server.at, "/ws", &good()).await.expect("the server goes on"));
+    has(&format!("{moved}/log"), "\"portal.close\"", 2).await;
+    server.signal(libc::SIGTERM);
+    assert_eq!(server.end().0, Some(0));
+}
+
 #[test]
 fn a_port_in_use_has_its_own_word_and_a_code_to_try_again() {
     pod_testkit::need_loopback!();
