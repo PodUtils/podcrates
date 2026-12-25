@@ -415,9 +415,11 @@ failed and each required row passed, else 1.
 | --- | --- | --- |
 | `health` | each | `/health` passes the health judgement of the Workers (`pod_relay_core::middleware::judge`) |
 | `llms.txt` | each | `200` and a title line |
-| `contract version` | each | `/llms-full.txt` names the contract version of this build |
-| `close codes` | ssh, ts | each close of the contract is a row of a table of `/llms-full.txt` |
-| `relays.json` | each | a JSON object; of ts and iroh, the service and the version of this build |
+| `contract version` | each | `/llms-full.txt` names a contract version. A newer one than that of this build passes with the remark "newer than this build". An older one passes with the parts that it can lack, and fails with the name of a part that the clients need |
+| `close codes` | ssh, ts | each close of the contract is in a table or a list of `/llms-full.txt`: the reverse road's where the host has it, the Worker's own at a Worker, and none that is newer than the version of the host |
+| `routes` | each | `/llms-full.txt` names each path that the clients use |
+| `relays.json` | each | a JSON object with the fields that the clients read: the hosts of the pool, the options of the forward road; of ts and iroh, the service and the hosts |
+| `limits` | ssh | each limit is a whole number over 0; the largest frame and the queue of the reverse road are not under what the clients send |
 | `mint` | ssh, iroh | `POST /v1/mint` gives an `ephm1` token of the scope (optional: `503` and `401` are not seen) |
 | `wrong token refused` | ssh, iroh | a token with a MAC of zeros gets `403` or `401` |
 | `wrong scope refused` | ssh, iroh | the token of a host of the other relay is refused |

@@ -6,13 +6,13 @@ use std::sync::Arc;
 use pod_proxy::client::Request;
 use pod_proxy::http::Response;
 use pod_proxy::{ProxyChoice, Settings};
-use pod_relay_core::contract::{iroh, ssh, ts};
+use pod_relay_core::contract::ssh;
 use pod_relay_core::middleware::{Relay, judge};
 use pod_relay_core::token::{self, Scope};
 use serde_json::Value;
 
-use super::doc::{closes, closes_of, index, version, version_of};
-use super::{Host, Options, Row, Verdict, row};
+use super::doc::{closes, index};
+use super::{Host, Options, Row, Verdict, parts, row};
 
 /// The largest body that a case reads.
 const BODY_MAX: usize = 256 * 1024;
@@ -99,20 +99,26 @@ impl Web {
         match self.body(host, "/llms-full.txt").await {
             Ok(answer) => {
                 let text = answer.text();
-                rows.push(row(host, "contract version", true, verdict(version(host.relay, &text))));
-                if let Some(list) = closes_of(host.relay) {
+                rows.push(row(host, "contract version", true, parts::version(host.relay, &text)));
+                if host.relay != Relay::Iroh {
+                    let list = parts::closes_of(host.relay, host.kind, &text);
                     rows.push(row(host, "close codes", true, verdict(closes(list, &text))));
                 }
+                rows.push(row(host, "routes", true, verdict(parts::routes(host.relay, &text))));
             }
             Err(why) => {
-                rows.push(row(host, "contract version", true, Verdict::Fail(why.clone())));
-                if closes_of(host.relay).is_some() {
-                    rows.push(row(host, "close codes", true, Verdict::Fail(why)));
+                for case in ["contract version", "close codes", "routes"] {
+                    if case != "close codes" || host.relay != Relay::Iroh {
+                        rows.push(row(host, case, true, Verdict::Fail(why.clone())));
+                    }
                 }
             }
         }
-        let relays = self.body(host, "/relays.json").await.and_then(|a| relays(host.relay, &a.body));
-        rows.push(row(host, "relays.json", true, verdict(relays)));
+        let relays = self.body(host, "/relays.json").await.and_then(|a| parts::document(&a.body));
+        rows.push(row(host, "relays.json", true, verdict(relays.clone().and_then(|d| parts::fields(host.relay, &d)))));
+        if host.relay == Relay::Ssh {
+            rows.push(row(host, "limits", true, verdict(relays.and_then(|d| parts::limits(&d)))));
+        }
         rows
     }
 
@@ -161,27 +167,6 @@ fn verdict(result: Result<(), String>) -> Verdict {
         Ok(()) => Verdict::Pass,
         Err(why) => Verdict::Fail(why),
     }
-}
-
-/// `/relays.json` is a JSON object; of the ts and iroh relays, with the
-/// service and the contract version of this build.
-fn relays(relay: Relay, body: &[u8]) -> Result<(), String> {
-    let doc: Value = serde_json::from_slice(body).map_err(|_| "/relays.json is not JSON".to_string())?;
-    if !doc.is_object() {
-        return Err("/relays.json is not a JSON object".into());
-    }
-    let service = match relay {
-        Relay::Ssh => return Ok(()),
-        Relay::Ts => ts::SERVICE,
-        Relay::Iroh => iroh::SERVICE,
-    };
-    if doc["service"] != service {
-        return Err(format!("/relays.json names the service {}, not {service}", doc["service"]));
-    }
-    if doc["version"] != version_of(relay) {
-        return Err(format!("/relays.json names the version {}, not {}", doc["version"], version_of(relay)));
-    }
-    Ok(())
 }
 
 /// The token of the answer of a mint, of `scope`.
