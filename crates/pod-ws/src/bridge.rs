@@ -261,8 +261,9 @@ where
                 io_ended.notify_one();
             }
         };
-        // No Close goes after a part of a frame.
-        if !cut {
+        // No Close goes after a part of a frame, and a session that took no
+        // message takes no Close.
+        if !cut && lost.is_none() {
             let _ = session.send_close(code::NORMAL, "").await;
         }
         io_ended.notify_one();
