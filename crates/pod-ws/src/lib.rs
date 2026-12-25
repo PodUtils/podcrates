@@ -77,5 +77,5 @@ pub use headers::{Extra, Headers};
 pub use limits::Limits;
 pub use pod_proxy::{Cut, DialError, Missed, TlsFailure};
 pub use pod_tls::Trust;
-pub use session::RelaySession;
+pub use session::{ReadAhead, RelaySession};
 pub use way::Way;
