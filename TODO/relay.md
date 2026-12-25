@@ -18250,7 +18250,26 @@ Written:
 8. The measure `crates/pod-relay-serve/tests/reverse_rate.rs`, the tests, and the plant `relay-reverse-window-ignores-the-queue`.
 9. The bytes in flight follow the path under that window, where it is over 768 KiB (`crates/pod-session/src/pace.rs`, `crates/pod-session/src/pump/paced.rs`). `crates/pod-session/README.md`, "The window follows the path", has the rule, the table of the simulation and what remains. The plant is `session-window-ignores-the-path`.
 
-Measured on a leased machine on 2026-12-25 with 75 ms of delay each way, with the whole window in flight, before the rule of 9: one stream 4.5 MB/s with 768 KiB and 32.5 MB/s with 6 MiB; four streams 18.8 MB/s and 135.9 MB/s; no loss. The rule is simulated and not measured.
+Measured on a leased machine on 2026-12-25 with 75 ms of delay each way, with the whole window in flight, before the rule of 9: one stream 4.5 MB/s with 768 KiB and 32.5 MB/s with 6 MiB; four streams 18.8 MB/s and 135.9 MB/s; no loss.
+
+Measured on the same kind of machine (5 CPUs, release build) at `7776b2df`, whose rule doubled the window in each second round trip and started again at a move. MB/s, in brackets the second half of the run; the delay is the p50 and p95 in ms of a small message behind the copy:
+
+| Run | 768 KiB | 6 MiB | The rule |
+| --- | --- | --- | --- |
+| 10 Mbit/s, one stream | 1.2, 562 / 601 | 1.2, 3088 / 4429 | 1.3, 265 / 529 |
+| 100 Mbit/s, one stream | 4.7, 90 / 127 | 11.8, 427 / 587 | 11.6, 160 / 165 |
+| No limit, the node sends | 4.7 (4.8) | 35.6 (34.4) | 26.8 (33.6) |
+| No limit, the operator sends | 4.6 (4.5) | 32.4 (31.3) | 23.6 (30.0) |
+| No limit, four from the node | 19.6 (20.6) | 142.4 (138.9) | 89.2 (103.5) |
+| No limit, four from the operator | 18.2 (18.5) | 111.7 (130.7) | 98.4 (95.6) |
+
+What the steps of that run show:
+
+- One stream keeps the full window once it has it, with a round trip at the base. So the size of the queue that the rule allows is not the cause.
+- The rate counts from 1.5 s after the first byte, and the window was full after 1.0 s. The loss in it is a move at 2.2 s to 2.5 s: the new link started at 768 KiB. The slow start costs a short copy, not this number.
+- The session moved after 48 MiB, as the measure did not say that the relay has no cap. `Several` had the same fault: it took the queue from the kept document of the relay, and not the cap beside it.
+
+Changed after it, and not measured: the window grows with the acknowledged bytes at the start (20 MB at 1 Gbit/s and 150 ms take 0.85 s in the simulation, and 1.15 s before), a move over the same relay keeps the pace, and `Several` takes the cap from the kept document. The p95 of 529 ms at 10 Mbit/s is not explained: an earlier run had 283 ms, and the simulation has 227 ms to 331 ms with jitter. The measure now shows the steps of that run, and the delay without the first second.
 
 Not taken for the other roads and for the 768 KiB of a relay that publishes nothing. In the simulation 768 KiB on 10 Mbit/s also hold a small message for 0.6 s, so the rule can help there. But the rule only makes a window of 768 KiB smaller, and no measure on the default relay shows that it loses no speed.
 
@@ -18267,7 +18286,7 @@ To do:
 3. Run the measure on one machine, and one stream between two machines over a `podrelay`. Write the numbers here.
 4. The default relay: its owner publishes `reverse_queue_bytes` after the repair of its queue, and measures again.
 5. A consumer reads `/relays.json` one time a day (`offer::ask`, `kept::keep_now`) before its first stream. Else its window stays at 768 KiB.
-6. Run `the_delay_of_a_small_message_during_a_copy`, and write its numbers here beside the table of the simulation. The least that has to hold: 29 MB/s for one stream with no limit, 90 percent of the measure above.
+6. Run `the_delay_of_a_small_message_during_a_copy`, and write its numbers here beside the table of the simulation. The least that has to hold: 90 percent of the 6 MiB of the same run in each line with no limit, and a p95 under 300 ms at 10 Mbit/s after the first second.
 
 A known limit, which stays (call C2432): the relay sends the close `relay backpressure` of a session to the node after the bytes that the session's operator sent, 1 MiB at most (`text_after`), and the `open` of the next link before them. It shows when the operator uploads while it reads too slowly, and the node takes longer for those bytes than the operator for a new link. The node then opens that link with the large window, and the session can meet the bound one more time. The next link has the 768 KiB. With the rule of 9 a slow operator seldom meets the bound at all.
 

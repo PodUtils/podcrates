@@ -211,7 +211,8 @@ the layer is the node's, not the relay's, and it goes on over either relay.
 3. The operator gives both parts to one `reverse::several::Several`. Give
    the known byte cap of each relay with its part (`Place::byte_cap`): the
    smallest one sets when a stream moves, and relays with no cap give no
-   move for bytes. Give the queue that each one published too
+   move for bytes. Where the part does not say it, the kept `/relays.json` of
+   the relay does. Give the queue that each one published too
    (`Place::queue_bytes`): the smallest one sets the window. One `Several`
    serves all streams of the operator.
 4. The operator calls `Several::start` one time for each stream, and
