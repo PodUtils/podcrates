@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::linux::check_at;
 use super::*;
+use crate::listeners::Order;
 
 const PID: u32 = 4242;
 const HEAD: &str = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n";
@@ -61,7 +62,10 @@ fn loopback(inode: u64) -> String {
 }
 
 fn check(root: &Root) -> Result<String, Code> {
-    check_at(&root.0, &owner()).map(|at| at.to_string())
+    let whole = check_at(&root.0, &owner(), Order::Any).map(|at| at.to_string());
+    let early = check_at(&root.0, &owner(), Order::ListenersFirst).map(|at| at.to_string());
+    assert_eq!(whole, early, "a table with its listeners first gives one answer");
+    whole
 }
 
 #[test]
@@ -88,7 +92,7 @@ fn a_host_with_no_ipv6_has_one_table() {
 fn a_port_with_no_listener_is_told() {
     let connection = row(&format!("{}:07E6", word([127, 0, 0, 1])), V4_ANY, "01", 11);
     let other = row(&format!("{}:0016", word([127, 0, 0, 1])), V4_ANY, "0A", 11);
-    assert_eq!(check(&root(&[11], &format!("{connection}{other}"), "")), Err(Code::NoListener));
+    assert_eq!(check(&root(&[11], &format!("{other}{connection}"), "")), Err(Code::NoListener));
 }
 
 /// One socket of another process on the port is enough, also beside one of
@@ -98,6 +102,27 @@ fn a_listener_of_another_process_is_foreign() {
     assert_eq!(check(&root(&[9], &loopback(11), "")), Err(Code::ForeignListener));
     let both = format!("{}{}", loopback(9), row(&format!("{}:07E6", word([127, 0, 0, 2])), V4_ANY, "0A", 11));
     assert_eq!(check(&root(&[9], &both, "")), Err(Code::ForeignListener));
+}
+
+/// More than 8 MiB of sockets in TIME_WAIT: the check still has its answer,
+/// with each order.
+#[test]
+fn a_host_with_many_sockets_has_its_answer() {
+    let waits = row(&format!("{}:07E6", word([127, 0, 0, 1])), V4_ANY, "06", 0);
+    let many = waits.repeat((9 << 20) / waits.len());
+    assert_eq!(check(&root(&[11], &format!("{}{many}", loopback(11)), "")), Ok("127.0.0.1:2022".into()));
+    assert_eq!(check(&root(&[9], &format!("{}{many}", loopback(11)), "")), Err(Code::ForeignListener));
+}
+
+/// Where the kernel does not list the listeners first, one of another process
+/// after a connection is found. A line that does not parse gives no answer.
+#[test]
+fn a_foreign_listener_behind_a_connection_is_found() {
+    let waits = row(&format!("{}:0050", word([127, 0, 0, 1])), V4_ANY, "06", 0);
+    let behind = root(&[9], &format!("{}{waits}{}", loopback(9), loopback(11)), "");
+    assert_eq!(check_at(&behind.0, &owner(), Order::Any), Err(Code::ForeignListener));
+    let cut = root(&[11], &format!("{}   1: 0100", loopback(11)), "");
+    assert_eq!(check(&cut), Err(Code::OwnerUnreadable));
 }
 
 #[test]

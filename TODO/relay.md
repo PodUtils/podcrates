@@ -18517,3 +18517,68 @@ sh scripts/plant-each.sh portal-stalled-target-kept
 
 - Each test of `pod-portal` passes, and the tests of `serve` and `replace` pass five times more. The four plants of this entry are caught, with `portal-owner-checked-one-time` and `portal-full-line-cuts-nobody`. The tests `a_stopped_client_of_a_target_that_stands_still_is_dead` and `the_pings_go_on_while_the_target_stands_still` hold the slot and the pings.
 - `scripts/portal-compare.py` with the static binary, three runs of 20 s that take turns with the build before this entry: the p50 of an echo is 46 to 58 us (before: 46 to 51 us), and dbrelay in the same runs has 55 to 106 us. The p95 is below that of dbrelay in each of the three runs; one run of 60 s before them gave 366 us against 293 us, so the p95 on this shared host is not proven better. The memory is 4.0 to 4.5 MiB (dbrelay: 14 to 15 MiB).
+
+# T-4535: `pod-portal`: each login refused on a host with many sockets, memory that grows with the logins, and four small faults of the second trial
+
+**Source:** the second trial of `podportal` by dot-bridge (Azathothas/ToolKit), its report of 2026-12-25 on `f91016b9` (T-4534).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+1. With more than about 56000 sockets on the host, TIME_WAIT included, `/proc/net/tcp` is larger than 8 MiB, and each login
+   to a target with an owner file gets 502 `owner_unreadable`. Each login reads the table two times: 25 ms of processor time.
+2. The memory grows to 36.6 MiB after 40000 logins with an owner file. With a fixed address it stays under 2.1 MiB.
+3. One `Content-Length: 0` on the upgrade gets 400, and an entry in front can add it.
+4. A status socket at a path of more than 107 bytes is made, and no program can connect to it. The next `--replace` ends with
+   75 and no reason.
+5. Three or more clients that flood and then stop share the 12 MiB of `quiet`, and keep their slots until `--stall-after`.
+6. The first SIGTERM to the old server after a hand-over ends its connections at once. The manual does not say in which parts
+   a target acknowledges.
+
+## Premise
+
+- Read, `net/ipv4/tcp_ipv4.c` of Linux 4.3, 5.10 and 6.18: `tcp_get_idx`, `tcp_seq_next` and `tcp_seek_last_pos` read the
+  listening hash to its end, then the established one. `tcp6_seq_ops` of `net/ipv6/tcp_ipv6.c` (6.18) has the same
+  `tcp_seq_start` and `tcp_seq_next`. Linux 4.3 lists the requests of a listener (SYN_RECV) under it, between two
+  listeners.
+- Read, `commonGenerateTCP` of gVisor: one list of the sockets of all states. An early end can miss a listener there.
+- Read: no login leaves a value in the program. The slot, the place in the line, the session and the count of the stop end
+  with their task, the maps have one item for each code or target, and the log holds 1024 lines. What differs from a
+  fixed address is the owner check: it grew a buffer to the size of the table, and one vector for each line.
+- Measured by the consumer: a target acknowledges in parts of up to about 450 KB, near 1/16 of its receive buffer.
+- Not measured: the memory after the change. The growth is the allocator's by this reading, and the ignored test proves it or
+  not.
+
+## Approach
+
+1. `scan` of `pod-hostprobe` streams a table in the memory of one line. `podportal` stops at the first line of a connection.
+   SYN_RECV, NEW_SYN_RECV and CLOSE do not stop it. The order is proven one time for each process, with sockets of its own
+   made in turn. With no proof, each table is read to its end. A line that does not parse gives no answer: the check never
+   takes a foreign listener for the owner.
+2. The same change: no buffer of the size of the table, and some lines in place of thousands for each login.
+   `tests/memory.rs` compares the memory after 10000 and after 40000 logins.
+3. One `Content-Length: 0` passes. Another value, two of them and `Transfer-Encoding` stay refused.
+4. The start refuses the path with 64 and the reason.
+5. Not changed. A fair share is cheap and does not help: the bytes that were read cannot go back to the kernel, and a client
+   is judged only when it is read to its end. A third of 12 MiB is less than what one such client sent (9 to 23 MB). To judge
+   one client after the other needs an owner of the room and a queue. Then 20 small clients, which end together in about
+   a minute now, would wait for each other. The manual says it.
+6. After a hand-over the first signal is a line of the log (`portal.drains`), and the second one ends the server.
+
+What is written: each step. What is open: the compile and the run of the Prove, the generated manual, and the numbers of the
+memory.
+
+## Prove
+
+```sh
+cargo test -p pod-hostprobe --all-features --lib net::listen
+cargo test -p pod-portal --all-features -- --ignored write_the_generated_files
+cargo test -p pod-portal --all-features
+cargo test --release -p pod-portal --all-features --test memory -- --ignored --nocapture
+sh scripts/plant-each.sh portal-large-table-refused portal-order-not-proven portal-foreign-listener-passes
+sh scripts/plant-each.sh hostprobe-listen-table-keeps-each-state
+```

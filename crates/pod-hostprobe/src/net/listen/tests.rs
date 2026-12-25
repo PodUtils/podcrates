@@ -208,3 +208,33 @@ fn a_socket_link_gives_its_inode() {
     assert_eq!(socket_link_inode(b"/dev/null"), None);
     assert_eq!(socket_link_inode(b"socket:[x]"), None);
 }
+
+/// A stream gives each state, stops where its caller says, and counts a line
+/// that does not parse; a table larger than [`MAX_BYTES`] is no fault.
+#[test]
+fn a_scan_gives_each_line_until_its_caller_stops() {
+    let line = |state: &str, inode: u64| {
+        format!("   0: 0100007F:07E6 00000000:0000 {state} 00000000:00000000 00:00000000 00000000 0 0 {inode} 1\n")
+    };
+    let long = format!("{}\n", "x".repeat(MAX_LINE * 2));
+    let text = format!("  sl  local_address\n{}{}{long}{}", line("0A", 1), line("06", 2), line("0A", 3));
+    let seen = |stop: u64| {
+        let mut seen = Vec::new();
+        let bad = scan(text.as_bytes(), Family::V4, |line| {
+            seen.push((line.state, line.port, line.inode));
+            line.inode != stop
+        });
+        (seen, bad.unwrap() > 0)
+    };
+    assert_eq!(seen(2), (vec![(0x0A, 2022, 1), (6, 2022, 2)], false));
+    assert_eq!(seen(9), (vec![(0x0A, 2022, 1), (6, 2022, 2), (0x0A, 2022, 3)], true));
+    let one = line("06", 7).into_bytes();
+    let lines = MAX_BYTES / one.len() + 2;
+    let mut count = 0;
+    let table = std::io::BufReader::new(std::io::Cursor::new(one.repeat(lines)));
+    let bad = scan(table, Family::V4, |_| {
+        count += 1;
+        true
+    });
+    assert_eq!((bad.unwrap(), count), (0, lines));
+}
