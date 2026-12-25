@@ -3,7 +3,7 @@
 //
 // Wire contract:
 //   GET    /health
-//   GET    /relays.json  -> advertises max_session_bytes = u64::MAX (Limits::own) & transports ["split", "ws"]
+//   GET    /relays.json  -> advertises max_session_bytes = 9007199254740991 (no cap) & transports ["split", "ws"]
 //   POST   /s/<sid>?host=<h>&port=<p>&piggyback=0|1&max=262144&wait=30
 //   GET    /s/<sid>?host=<h>&port=<p>&max=262144&wait=2000
 //   DELETE /s/<sid>
@@ -14,7 +14,7 @@ const HARD_MAX_BYTES = 262144;
 const WRITE_CHUNK = 32768; // 32 KiB chunks avoid workerd #7074 large-write stalls
 const MAX_WAIT_MS = 5000;
 const RELAYS_JSON =
-  '{"service":"cf-split-relay","limits":{"max_session_bytes":18446744073709551615},"transports":["split","ws"]}';
+  '{"service":"cf-split-relay","limits":{"max_session_bytes":9007199254740991},"transports":["split","ws"]}';
 
 function jsonHeaders(extra = {}) {
   return {
