@@ -275,7 +275,7 @@ impl Core {
                 Ok(()) => {
                     let shown = source.map_or(conn.local.addr(), |ip| SocketAddr::new(ip, conn.local.port));
                     let len = outbound.data.len();
-                    let _ = self.events.send(StackEvent::Datagram { from: shown, to: remote, len });
+                    self.events.send(StackEvent::Datagram { from: shown, to: remote, len });
                     NetStats::count(&self.stats.datagrams);
                 }
                 Err(udp::SendError::BufferFull) => {

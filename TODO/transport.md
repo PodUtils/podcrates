@@ -10720,3 +10720,34 @@ the same median.
 
 System calls of podnet for one 64 KiB out of the guest (`strace`, one run): 15.8 sends to the client before, 1.00 after.
 The time for each GB at the MTU of 65520 stays high: the sends were not the main cost there.
+
+# T-4551: `pod-netstack`: the events of a stack stay in memory when nobody reads them
+
+**Source:** podnet, 2026-12-25: `podnet route` after 40,000 short connections and 75 s of rest, three times in one process, holds 10.4, 17.1 and 23.8 MiB.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+`NetStack::new` makes an unbounded channel of `StackEvent` and keeps its receiver for `take_events`. Each connection sends two events, and each datagram of a program sends one. No consumer takes them, so they stay for as long as the stack runs.
+
+## Premise
+
+- Measured by podnet: about 175 bytes stay for each connection.
+- Read: `udp_service.rs` sends `StackEvent::Datagram` for each datagram. Its size in memory is not measured.
+- Read: no crate of this workspace calls `take_events` but one test. podnet says the same of its code and of podssh's.
+
+## Approach
+
+The channel is made when the caller takes the stream (`stack/events.rs`), and a stack with no taker sends nothing. The stream has the events from the call on, and ends with the reactor.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib events
+```
+
+podnet repeats its 40,000 connections with the tag.

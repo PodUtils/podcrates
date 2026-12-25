@@ -91,6 +91,7 @@ fn endpoint_to_socket(endpoint: IpEndpoint) -> SocketAddr {
 
 mod config;
 mod datagrams;
+mod events;
 mod held;
 mod listen;
 mod reactor;
@@ -101,6 +102,7 @@ mod stats;
 mod udp_service;
 pub use config::StackConfig;
 pub use datagrams::UdpDatagrams;
+use events::*;
 use held::*;
 use listen::*;
 use reactor::*;
@@ -123,7 +125,7 @@ pub struct NetStack {
     kick: Arc<Notify>,
     halt: Arc<Halt>,
     reset: StackReset,
-    events_rx: Option<mpsc::UnboundedReceiver<StackEvent>>,
+    events: EventsDoor,
     task: Option<tokio::task::JoinHandle<()>>,
 }
 
@@ -156,11 +158,12 @@ impl NetStack {
         let link_in = device.inbound();
         let link_out = device.outbound();
         let device_stats = device.stats();
-        let (events_tx, events_rx) = mpsc::unbounded_channel();
+        let events = Events::default();
+        let door = events.door();
         let kick = Arc::new(Notify::new());
         let max_poll_interval = config.max_poll_interval;
         let socket_count = Arc::new(SocketCount::default());
-        let core = Core::new(config, device, events_tx, kick.clone(), socket_count.clone());
+        let core = Core::new(config, device, events, kick.clone(), socket_count.clone());
         let stats = core.stats.clone();
         let halt = core.halt.clone();
         let reset = StackReset { slot: core.reset_slot.clone(), kick: kick.clone() };
@@ -183,7 +186,7 @@ impl NetStack {
             kick,
             halt,
             reset,
-            events_rx: Some(events_rx),
+            events: door,
             task: Some(task),
         }
     }
@@ -281,9 +284,11 @@ impl NetStack {
         (self.socket_count.live(), self.socket_count.peak())
     }
 
-    /// Take the stream of events, at most once.
+    /// Take the stream of events, at most once. It has each event from this
+    /// call on; the stack keeps none before it. An event that the caller does
+    /// not read stays in memory.
     pub fn take_events(&mut self) -> Option<mpsc::UnboundedReceiver<StackEvent>> {
-        self.events_rx.take()
+        self.events.open()
     }
 
     /// Stop the reactor, and wait at most 2 s for its task.

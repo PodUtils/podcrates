@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1656 entries: 217 open, 63 partial, 11 blocked, 1365 done.**
+**1657 entries: 217 open, 64 partial, 11 blocked, 1365 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
-| P0 | 0 | 0 | 0 | 3 | 3 |
+| P0 | 0 | 1 | 0 | 3 | 4 |
 | P1 | 12 | 29 | 0 | 360 | 401 |
 | P2 | 104 | 18 | 7 | 733 | 862 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 217 | 63 | 11 | 1365 | 1656 |
+| **All** | 217 | 64 | 11 | 1365 | 1657 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1703,3 +1703,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4534](relay.md) | P1 | M | M4 | defect | done | `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client |
 | [T-4535](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: each login refused on a host with many sockets, memory that grows with the logins, and four small faults of the second trial |
 | [T-4536](relay.md) | P1 | S | M4 | defect | partial | `pod-services`, `pod-relay-core`, `pod-relay-serve`: the contracts of 2026-12-25 of the three relays, and a newer contract is no failure of `podrelay conform` |
+| [T-4551](transport.md) | P0 | S | M1 | defect | partial | `pod-netstack`: the events of a stack stay in memory when nobody reads them |
