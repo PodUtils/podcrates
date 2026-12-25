@@ -1,0 +1,8 @@
+# pod-session: a link keeps the whole window of its road in flight, whatever
+# its path takes, so a small message behind a copy waits for seconds on a slow
+# path; the test of the delay in the pump must fail.
+ENTRY=T-4526
+GROUP=session
+EXPECT='test a_small_message_behind_a_copy_waits_a_short_queue_and_not_a_whole_window \.\.\. FAILED'
+RUN='cargo test -p pod-session --all-features --test session_paced'
+LIMIT=1800
