@@ -172,6 +172,11 @@ get `1011 node disconnected`. A relay that does not know the ask answers
 `409`, and the node waits as before. A `429` is waited for (`Retry-After`,
 `ConnectError::retry_after`).
 
+The node pings its relay each `Settings::ping_every` and takes a link with no
+frame for `Settings::pings_allowed` intervals for a dead one, also before the
+first Pong. At a relay that never answered a ping, each such link makes the
+next wait 4 times longer, and the node says so in one line.
+
 A node that was replaced says so in one line, asks for no replacement again
 and waits for the name as after a `409`: `Settings::first_conflict`, then
 `Exit::NameInUse`. So two programs with one pair end with one of them.

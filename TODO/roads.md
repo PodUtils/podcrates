@@ -3540,6 +3540,19 @@ their tests and three plants, and not compiled on the host of the writer
   replacement: the pin of `pod-services` is the version of the live document.
 - The word of podnet that a node that renews by itself is its ask 3.
 
+2026-12-25, a defect of the released versions that the test of the
+replacement found: the watch of a node's socket waited for a first Pong, so
+it never found a link that died before it. `reverse/watch.rs` of `pod-relay`
+has the repair. The tests are
+`a_stream_goes_on_whole_when_the_link_of_its_node_dies_before_the_first_pong`
+and `crates/pod-relay/tests/node_watch.rs`. The other callers are in T-4528.
+The line for the notes of the next release:
+
+- `pod-relay`: a node whose link died in its first ten seconds, before the
+  relay answered its first ping, did not find that and stayed away until its
+  program was started again. It now finds the dead link in 40 s and joins
+  again.
+
 # T-2106: `pod-wormhole` and the code pairing of `pod-relay`: an ML-KEM-768 exchange under the SPAKE2 key, so a recorded mailbox gives no secret (GitHub #294)
 
 **Source:** GitHub #294 (author COLLABORATOR), with T-1977.
