@@ -18969,6 +18969,15 @@ Measured on 2026-12-25 with the static binary on a host of 5 processors (Linux 6
 - The tests of `pod-ws` and `pod-portal` pass, those of `ahead`, `replace` and the library ten times more, and the four plants
   are caught.
 
+Measured on 2026-12-26, after the read past the end of a table went (`38f3b2f6` before it), 300 logins each, the p50 and the
+processor time of a login with an owner file: with 5000 lines 17.8 ms and 22.5 ms before, 11.2 ms and 13.0 ms now; with 49400
+lines 37.9 ms and 39.7 ms before, 21.4 ms and 23.4 ms now.
+
+Not taken: a bind of `[::1]:PORT` (`IPV6_V6ONLY`, `SO_REUSEADDR`) in place of the read of `/proc/net/tcp6`. Measured on Linux
+6.18: while the probe is bound, another program that binds `[::1]:PORT` or `[::]:PORT` with no `SO_REUSEADDR` gets
+`EADDRINUSE`, and without the probe its bind works. So the probe can stop the start of a program. It also sees no listener on
+another IPv6 address of the host, which is `foreign_listener` today.
+
 What is open: the trial of the consumer behind the entry of its platform. The owner check costs what the kernel needs to end
 the read of `/proc/net/tcp6`: after the last listener it looks through each bucket of its table of connections (524288 on
 the measured host) for the next socket of IPv6. 16 open pairs of IPv6 sockets on the loopback made one read 0.3 ms in place
@@ -18980,6 +18989,6 @@ of 9 ms there. A server could hold some pairs for that; it does not.
 cargo test -p pod-ws --all-features --lib session::first
 cargo test -p pod-portal --all-features
 sh scripts/plant-each.sh portal-ahead-dials-at-upgrade portal-ahead-waits-for-ever
-sh scripts/plant-each.sh portal-ahead-kept-by-a-drain portal-ahead-takes-a-slot
+sh scripts/plant-each.sh portal-ahead-kept-by-a-drain portal-ahead-takes-a-slot portal-table-read-past-its-end
 python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/release/podportal --part memory
 ```

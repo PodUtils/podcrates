@@ -191,8 +191,8 @@ its own on the loopback, for the time of one read. On a kernel with another
 order, such as gVisor, each check reads the whole table. A table with a line
 that does not parse is `owner_unreadable`.
 
-The check runs two times for each login, and costs 13 to 19 ms of processor time
-in all on a host with up to 5000 sockets, and 60 ms with 60000. Nearly all of it
+The check runs two times for each login, and costs about 13 ms of processor
+time in all on a host with 5000 sockets, and 23 ms with 50000. Nearly all of it
 is the end of `/proc/net/tcp6`: with few IPv6 connections, the kernel looks
 through its whole table of connections for the next line.
 
