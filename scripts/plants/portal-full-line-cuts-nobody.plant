@@ -1,0 +1,6 @@
+# A full line of the connections with no token cuts nobody: the test of the
+# cut must fail.
+ENTRY=T-4522
+GROUP=relay
+EXPECT='test connections_with_no_token_take_no_slot \.\.\. FAILED'
+RUN='cargo test -p pod-portal --test serve -- connections_with_no_token_take_no_slot'

@@ -1,0 +1,6 @@
+# podportal does not check the owner again after the connect: the test of an
+# owner that changes in between must fail.
+ENTRY=T-4522
+GROUP=relay
+EXPECT='test target::tests::the_owner_is_checked_again_after_the_connect \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- target::tests::the_owner_is_checked_again_after_the_connect'

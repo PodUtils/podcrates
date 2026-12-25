@@ -119,8 +119,8 @@ async fn a_target_that_takes_no_bytes_is_left_after_its_time() {
     let (_target, client, task) = narrow(&[7; 1000]).await;
     // Bytes that the server did not read when the target stalled.
     client.send_binary(&[8; 1000]).await.unwrap();
-    // The read answers no ping late: each one is answered at its arrival.
-    let close = client.read_frame().await.unwrap();
+    // The read answers each ping: the client lives.
+    let close = timeout(DEAD * 10, client.read_frame()).await.expect("a Close in time").unwrap();
     assert_eq!((close.opcode, &close.payload[..2]), (OPCODE_CLOSE, &1011u16.to_be_bytes()[..]));
     let ended = task.await.unwrap();
     assert_eq!(ended.why, "target_stalled");

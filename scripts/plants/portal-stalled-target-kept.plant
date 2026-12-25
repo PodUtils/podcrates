@@ -1,0 +1,6 @@
+# podportal waits with no bound for a target that takes no bytes: the test of
+# its time must fail.
+ENTRY=T-4522
+GROUP=relay
+EXPECT='test carry::tests::a_target_that_takes_no_bytes_is_left_after_its_time \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- carry::tests::a_target_that_takes_no_bytes_is_left_after_its_time'
