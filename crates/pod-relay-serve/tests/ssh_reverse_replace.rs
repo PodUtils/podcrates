@@ -174,23 +174,39 @@ async fn node<H: Handler>(
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_stream_goes_on_whole_when_the_link_of_its_node_dies_before_the_first_pong() {
     // The first Ping goes after 1 s, and half of 1 MiB takes less.
-    goes_on_past_a_dead_link(SHORT, Duration::ZERO).await;
+    goes_on_past_a_dead_link(SHORT, Duration::ZERO, Path::Dead).await;
 }
 
 /// A link that dies after the relay answered a Ping.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_stream_goes_on_whole_when_its_node_takes_the_place_of_its_own_dead_socket() {
-    goes_on_past_a_dead_link(LOSS, Duration::from_millis(2_500)).await;
+    goes_on_past_a_dead_link(LOSS, Duration::from_millis(2_500), Path::Dead).await;
+}
+
+/// The role hears that the node left its silent socket, so the name can be
+/// free before the node asks for it: the stream goes on in either order.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stream_goes_on_whole_when_the_role_hears_that_the_node_left() {
+    goes_on_past_a_dead_link(SHORT, Duration::ZERO, Path::Tells).await;
+}
+
+/// What the role hears of a silent link that its node left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Path {
+    /// Nothing, as on a path that is dead.
+    Dead,
+    /// The end of the socket.
+    Tells,
 }
 
 /// The bound on the stream whose node takes the place of its own socket.
 const INNER: Duration = Duration::from_secs(40);
 
 /// The link of the node goes silent in the middle of a stream of `size` bytes
-/// each way, `after` its half, and the role still holds its socket: the node
+/// each way, `after` its half. On a dead path the role holds its socket: the node
 /// finds that in 3 s, takes the place of its own socket, and the stream goes
 /// on, each byte once, long before the role finds the silence (30 s to 40 s).
-async fn goes_on_past_a_dead_link(size: usize, after: Duration) {
+async fn goes_on_past_a_dead_link(size: usize, after: Duration, path: Path) {
     let role = Role::start().await;
     let pair = role.pair();
     let way = Door::before(role.relay.port).await;
@@ -211,7 +227,10 @@ async fn goes_on_past_a_dead_link(size: usize, after: Duration) {
         let hear = move |note: &Note| heard.lock().unwrap().push(format!("{note:?}"));
         let half = async || {
             tokio::time::sleep(after).await;
-            way.silence_open();
+            match path {
+                Path::Dead => way.silence_open(),
+                Path::Tells => way.silence_open_until_left(),
+            }
             silent = Some(Instant::now());
             mark(format!("the way is silent, with {} connection(s) of the node", way.opened().len()));
         };
@@ -250,7 +269,9 @@ async fn goes_on_past_a_dead_link(size: usize, after: Duration) {
     let Some(((carried, silent), exit)) = ended else { panic!("no end within {INNER:?}:\n{trace}") };
 
     assert_ended_well(&carried);
-    assert!(role.said("reverse node replaced"), "{trace}");
+    if path == Path::Dead {
+        assert!(role.said("reverse node replaced"), "{trace}");
+    }
     assert!(carried.losses() >= 1 && carried.resumes() >= 1, "a loss, then a resume: {:?}", carried.notes);
     let took = carried.resumed_at().duration_since(silent);
     assert!(took < Duration::from_secs(10), "the stream resumed after {took:?}:\n{trace}");

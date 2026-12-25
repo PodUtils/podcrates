@@ -93,6 +93,8 @@ impl Drop for Mortal {
 struct Hold {
     silent: usize,
     cut: usize,
+    /// The relay hears it when the client of a silent connection leaves.
+    tells: bool,
 }
 
 /// One connection of a [`Door`].
@@ -104,7 +106,11 @@ struct Hop {
 }
 
 /// A way of its own to a relay, on the loopback. A test can make it silent:
-/// both sockets of a connection stay open, and no byte passes.
+/// both sockets of a connection stay open, and no byte passes. The relay's
+/// socket stays open after the client left too, as on a dead path: nothing
+/// arrives there, no end and no reset. Nothing reads it, so what the relay
+/// writes fills the buffers of the kernel and then waits, as it does with no
+/// acknowledgement of the far side; no write fails.
 pub struct Door {
     port: u16,
     hold: watch::Sender<Hold>,
@@ -127,11 +133,8 @@ impl Door {
                     hops.len() - 1
                 };
                 let (held, seen) = (held.clone(), seen.clone());
-                tokio::spawn(async move {
-                    if hop(client, to, number, held).await {
-                        seen.lock().unwrap()[number].left = true;
-                    }
-                });
+                let left = move || seen.lock().unwrap()[number].left = true;
+                tokio::spawn(hop(client, to, number, held, left));
             }
         });
         Door { port, hold, hops }
@@ -162,6 +165,13 @@ impl Door {
         self.hold.send_modify(|hold| hold.silent = open);
     }
 
+    /// [`Door::silence_open`], and the relay's socket ends once the client
+    /// of a silent connection left: a way whose far part lives.
+    pub fn silence_open_until_left(&self) {
+        let open = self.opened().len();
+        self.hold.send_modify(|hold| (hold.silent, hold.tells) = (open, true));
+    }
+
     /// The connections that are open end.
     pub fn cut_open(&self) {
         let open = self.opened().len();
@@ -180,9 +190,9 @@ impl Door {
     }
 }
 
-/// Carry the connection `number` to the relay at `to`, as `held` says.
-/// Whether it ended, and not by the test.
-async fn hop(mut client: TcpStream, to: u16, number: usize, mut held: watch::Receiver<Hold>) -> bool {
+/// Carry the connection `number` to the relay at `to`, as `held` says. `left`
+/// hears that it ended, and not by the test.
+async fn hop(mut client: TcpStream, to: u16, number: usize, mut held: watch::Receiver<Hold>, left: impl FnOnce()) {
     let mut held_too = held.clone();
     let mut relay = None;
     let carried = async {
@@ -195,19 +205,22 @@ async fn hop(mut client: TcpStream, to: u16, number: usize, mut held: watch::Rec
         biased;
         _ = held.wait_for(|hold| number < hold.silent) => true,
         _ = held_too.wait_for(|hold| number < hold.cut) => false,
-        _ = carried => return true,
+        _ = carried => return left(),
     };
     if !silent {
-        return false;
+        return;
     }
     // Both sockets stay open: what the client sends is taken and goes nowhere,
     // and what the relay sends waits.
     let mut buf = vec![0u8; CHUNK];
-    let left = async { while matches!(client.read(&mut buf).await, Ok(n) if n > 0) {} };
+    let leaves = async { while matches!(client.read(&mut buf).await, Ok(n) if n > 0) {} };
     tokio::select! {
-        () = left => true,
-        _ = held_too.wait_for(|hold| number < hold.cut) => false,
+        () = leaves => left(),
+        _ = held_too.wait_for(|hold| number < hold.cut) => return,
     }
+    // The relay hears nothing of it until the test ends its door.
+    let _ = held_too.wait_for(|hold| hold.tells || number < hold.cut).await;
+    drop(relay);
 }
 
 /// The lines of a node.
