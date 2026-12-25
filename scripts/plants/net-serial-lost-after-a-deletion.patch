@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-core/src/ssh/nets/table.rs b/crates/pod-relay-core/src/ssh/nets/table.rs
+index 60623f60..a3faca86 100644
+--- a/crates/pod-relay-core/src/ssh/nets/table.rs
++++ b/crates/pod-relay-core/src/ssh/nets/table.rs
+@@ -170,7 +170,7 @@ impl Nets {
+         self.changes
+             .take(Who::Key(owner.0))
+             .map_err(|braked| slow_down(&format!("{} changes of this owner in 1 h", self.limits.changes), braked))?;
+-        (self.keep)(owner, Some(&record.to_file(owner, now_ms)))
++        (self.keep)(owner, record.list.is_some().then(|| record.to_file(owner, now_ms)).as_deref())
+             .map_err(|_| Refusal::new(Code::Store, "the relay could not write the list; nothing changed").wait(30))?;
+         if held.is_none() {
+             self.new_by_address.strike(who);
