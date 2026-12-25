@@ -223,9 +223,10 @@ fn parse_uuid(s: &str) -> Result<[u8; 16], Failure> {
 /// certificate of the edge chains to internal CAs. `alpn` is empty for the
 /// HTTP/2 transport, as cloudflared requires. The edge opens each stream, so
 /// a negotiation of `h2` changes the shape of the handshake and breaks it.
+/// The edge gets an offer of TLS 1.3 alone, as from cloudflared 2026.12.2.
 pub fn edge_tls_config(tls: &pod_tls::Context, alpn: &[u8]) -> Result<Arc<rustls::ClientConfig>, Failure> {
     let alpns: &[&[u8]] = if alpn.is_empty() { &[] } else { &[alpn] };
-    tls.client_config_with(&[edge_roots_pem()], alpns).map(Arc::new).map_err(Failure::from)
+    tls.client_config_tls13(&[edge_roots_pem()], alpns).map(Arc::new).map_err(Failure::from)
 }
 
 #[cfg(test)]
@@ -309,5 +310,17 @@ mod tests {
         assert!(h2.alpn_protocols.is_empty(), "the HTTP/2 transport must send no ALPN");
         let quic = edge_tls_config(quic_alpn()).expect("quic config");
         assert_eq!(quic.alpn_protocols, vec![b"argotunnel".to_vec()]);
+    }
+
+    /// cloudflared 2026.12.2 takes no TLS 1.2 from the edge. The hello has
+    /// the extension `supported_versions` (43) with one version, 0x0304.
+    #[test]
+    fn the_edge_gets_an_offer_of_tls_1_3_alone() {
+        let config = http2::edge_tls(&crate::testing::tls()).expect("h2 config");
+        let name = rustls_pki_types::ServerName::try_from(h2_sni().to_string()).expect("a name");
+        let mut client = rustls::ClientConnection::new(config, name).expect("a client");
+        let mut hello = Vec::new();
+        client.write_tls(&mut hello).expect("a hello");
+        assert!(hello.windows(7).any(|w| w == [0, 43, 0, 3, 2, 3, 4]), "the hello offers another version too");
     }
 }

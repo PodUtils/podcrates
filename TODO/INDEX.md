@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1647 entries: 219 open, 58 partial, 11 blocked, 1359 done.**
+**1648 entries: 219 open, 59 partial, 11 blocked, 1359 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 25 | 0 | 357 | 394 |
-| P2 | 104 | 19 | 7 | 730 | 860 |
+| P2 | 104 | 20 | 7 | 730 | 861 |
 | P3 | 103 | 14 | 4 | 269 | 390 |
-| **All** | 219 | 58 | 11 | 1359 | 1647 |
+| **All** | 219 | 59 | 11 | 1359 | 1648 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1694,3 +1694,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4527](relay.md) | P1 | S | M2 | feature | partial | `pod-relay`: a pair says that its node serves the resumable layer (PodUtils/podnet, item N4) |
 | [T-4528](transport.md) | P2 | M | M1 | defect | open | `pod-ws`: `watch_liveness` counts a client that nobody reads as silent, and the default `bridge` cuts its raw stream at a Close |
 | [T-4530](podvm.md) | P2 | S | M6 | defect | partial | `pod-guest`: the squashfs reader makes room for the size that an inode states before a block reads |
+| [T-4531](adapters.md) | P2 | S | M5 | defect | partial | `pod-cloudflare`: cloudflared 2026.12.2: the edge gets TLS 1.3 alone, and the pin moves |

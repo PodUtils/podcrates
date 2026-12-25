@@ -2182,6 +2182,7 @@ The pin of cloudflared is 2026.10.7. cloudflared 2026.11.0 (released 2026-11-12,
 
 ```sh
 python3 -I crates/pod-cloudflare/tools/check-upstream.py
+sh scripts/plant-each.sh cloudflare-edge-offers-tls12
 cargo test -p pod-cloudflare -p pod-services --all-features
 ```
 
@@ -3782,4 +3783,47 @@ sh scripts/plant-each.sh warp-odd-field-costs-the-device
 ```sh
 cargo test -p pod-warp --lib -- tun::
 sh scripts/plant-each.sh warp-tun-first-syn-late
+```
+
+# T-4531: `pod-cloudflare`: cloudflared 2026.12.2: the edge gets TLS 1.3 alone, and the pin moves
+
+**Source:** the scheduled run of `upstream.yml` of 2026-12-24 on `main`, the job `cloudflared`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The newest release of cloudflared is 2026.12.2 and the pin of `pod-cloudflare` is 2026.12.0. Five files of the pin have another sum: `connection/http2.go`, `connection/control.go`, `connection/quic_connection.go`, `features/features.go` and `features/selector.go`. `connection/protocol.go` of the fact `cloudflared-files` changed too.
+
+## Premise
+
+Read, in the compare `2026.12.0...2026.12.2` (24 commits) through the mirror of the forge:
+
+- The three files of `connection/` give the key exchange and the signature algorithm of the edge's TLS to the log, the event and the metrics. No byte on the wire changes. `connection/protocol.go` changes the pre-flight probe alone.
+- `features/` has `support_tunnel_bootstrap` in place of `support_regionalization`. cloudflared sends it when the user asks for it, with `--post-quantum`, or for a share of the accounts that the key `support_tunnel_bootstrap` of the TXT record `cfd-features.argotunnel.com` gives. A connector that sends it takes the TLS settings and the roots of the edge from an API before its first connection.
+- The TXT record has no such key on 2026-12-25 (a DoH query), so the share is 0.
+- Outside the files of the pin: an edge connection needs TLS 1.3 (`CHANGES.md`, a breaking change), and `P256Kyber768Draft00` is not offered. `pod-cloudflare` offered TLS 1.2 on the HTTP/2 leg. It never offered that group.
+- The schemas and the roots are the same.
+- Not measured: a live tunnel with the change.
+
+## Approach
+
+1. `pod_tls::Context::client_config_tls13` offers TLS 1.3 alone, and `edge_tls_config` takes it for the two legs. The TLS of an origin keeps TLS 1.2.
+2. `FEATURES` stays. Its comment names `support_tunnel_bootstrap`.
+3. The pin, the facts `cloudflared-tag`, `cloudflared-commit`, `cloudflared-released` and `cloudflared-files` move to 2026.12.2.
+
+## Decision
+
+`pod-cloudflare` does not send `support_tunnel_bootstrap`: the edge takes a connector without it as before. The bootstrap API is a larger build. It becomes necessary when the edge refuses a connector that does not send the feature; the watch of `features/selector.go` shows a change of the rule.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features --test roots
+cargo test -p pod-cloudflare -p pod-services --all-features
+python3 -I crates/pod-cloudflare/tools/check-upstream.py
+sh scripts/plant-each.sh cloudflare-edge-offers-tls12
 ```
