@@ -18262,6 +18262,20 @@ To do:
 3. Run the measure on one machine, and one stream between two machines over a `podrelay`. Write the numbers here.
 4. The default relay: its owner publishes `reverse_queue_bytes` after the repair of its queue, and measures again.
 5. A consumer reads `/relays.json` one time a day (`offer::ask`, `kept::keep_now`) before its first stream. Else its window stays at 768 KiB.
+6. The close of a session with `relay backpressure` waits at the relay behind the bytes that the operator sent to the node, 1 MiB at most (`text_after`). The `open` of the next link goes before them. A node that reads slowly can thus open that link with the large window, and meet the bound one more time. Read, not seen in a run. A close before those bytes repairs it, and cuts the last bytes of a session with no layer.
+
+The bytes of a bulk copy with the seal, for each MiB, as the code gives them. Read, not measured:
+
+| Step | Size | For each MiB |
+| --- | --- | --- |
+| A seal of the channel (`crates/pod-e2e/src/channel/carry.rs`) | 65518 bytes of the application at most, 65537 with its head and tag | 16 |
+| A `DATA` of the layer (`CHUNK` in `crates/pod-session/src/pump.rs`) | 32 KiB and a head of 13 bytes | 32; a seal that finds an empty pipe gives a third record of 1 byte |
+| A WebSocket frame | one read of the pipe, 64 KiB at most | 16 to 48, one flush each |
+| A record of TLS | 16 KiB | 64 to 96 |
+| A read of the socket under TLS | 4 KiB at most: `prepare_read` of rustls 0.23.48 asks for no more | 256 and more, at each end and at the relay |
+| An `ACK` | 13 bytes in a frame of its own | 16 |
+
+At 5.2 MB/s the reads of the socket are about 1300 a second, and the frames about 250. These counts alone do not explain 1.1 cores, so the profile has to name the cause. Two candidates to look at in it: the reads of 4 KiB, which a buffer of 64 KiB under TLS makes 16 times fewer, and the record of 1 byte, which a seal of 65517 bytes avoids. Nothing is changed for them.
 
 Other bounds of one stream in the client, none of them written:
 
