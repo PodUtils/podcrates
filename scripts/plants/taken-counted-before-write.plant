@@ -1,0 +1,6 @@
+# podrelay counts the bytes of a frame before its write to the target ended:
+# the test of a target that is full must fail.
+ENTRY=T-4532
+GROUP=relay
+EXPECT='test ssh::taken::tests::a_byte_counts_once_its_write_ended \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --lib -- ssh::taken::tests::a_byte_counts_once_its_write_ended'

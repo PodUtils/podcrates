@@ -410,9 +410,9 @@ fn the_status_code_survives_into_the_error() {
 }
 
 /// The relay's connect knobs are the one exception: `-4`/`-6` add
-/// `?family=`, and `?dial=lazy`, `?path=` and `?precheck=` are documented
-/// knobs, and `?replace=1` is a node's. None can carry a secret; anything else
-/// is still refused.
+/// `?family=`, and `?dial=lazy`, `?path=`, `?precheck=`, `?end=frame` and
+/// `?taken=frame` are documented knobs, and `?replace=1` is a node's. None can
+/// carry a secret; anything else is still refused.
 #[test]
 fn only_the_relays_connect_knobs_may_ride_in_the_path() {
     let config = |path: &str| pod_ws::WsClientConfig {
@@ -429,6 +429,8 @@ fn only_the_relays_connect_knobs_may_ride_in_the_path() {
         "/connect/h/22?family=6",
         "/connect/h/22?dial=lazy&precheck=0",
         "/connect/h/22?path=vpc",
+        "/connect/h/22?end=frame&dial=lazy",
+        "/connect/h/22?end=frame&taken=frame",
         "/v1/node/p-1?replace=1",
     ] {
         assert!(config(ok).validate().is_ok(), "{ok} must be accepted");
@@ -439,6 +441,8 @@ fn only_the_relays_connect_knobs_may_ride_in_the_path() {
         "/connect/h/22?",
         "/connect/h/22?precheck=12345678",
         "/connect/h/22?dial=eager",
+        "/connect/h/22?end=now",
+        "/connect/h/22?taken=now",
         "/v1/node/p-1?replace=SECRET",
     ] {
         let err = config(bad).validate().expect_err(bad);

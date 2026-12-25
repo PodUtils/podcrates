@@ -4,7 +4,10 @@
 //! target, its policy and its route come before the `426` of a GET with no
 //! upgrade, as the default relay checks them; a bad target by its form is a
 //! `400` before any resolver. A client frame past `max_frame_bytes` gets the
-//! contract's Close, `1009 frame larger than 262144 bytes`. The token is the
+//! contract's Close, `1009 frame larger than 262144 bytes`. A client of
+//! `?end=frame` or `?taken=frame` gets one hello for both as its first frame,
+//! before a lazy dial too, and with `?taken=frame` the window in the head of
+//! the `101` (the module `taken`). The token is the
 //! credential of each upgrade, so a page of each origin can open one.
 
 use std::net::IpAddr;
@@ -13,7 +16,7 @@ use std::sync::Arc;
 use pod_proxy::http::request::Request;
 
 use crate::ssh::request::refusal;
-use pod_relay_core::ssh::asked::{asked, oversize};
+use pod_relay_core::ssh::asked::{self, Asked, asked, oversize, taken::HEADER};
 use pod_relay_core::ssh::policy::shown;
 use pod_relay_core::ssh::stop;
 use pod_relay_core::ssh::target::{TOKEN_HEADER, token_of};
@@ -26,8 +29,9 @@ use tokio::net::TcpStream;
 use super::Ssh;
 use super::dial::{cannot_reach, plan, target as dial};
 use super::egress::Plan;
-use super::pump::{AfterClose, closing, pump};
+use super::pump::{AfterClose, EndFrame, closing, pump};
 use super::request::answer;
+use super::taken::WINDOW;
 
 /// The largest client frame that the session reads, so that one past the
 /// contract's `max_frame_bytes` gets the contract's Close, where the reader
@@ -110,24 +114,41 @@ where
             }
         }
     };
-    if stream.write_all(&server::switching(&key)).await.is_err() {
+    let window = WINDOW.to_string();
+    let said = [(HEADER, window.as_str())];
+    let switching = server::switching_with(&key, if asked.taken_frame { &said[..] } else { &[] });
+    if stream.write_all(&switching).await.is_err() {
         return;
     }
     ssh.event_of(&of, "upgrade");
     // The client's Close is answered once the target's bytes are over.
     let session = Arc::new(server::session(stream, pending, None).holding_close_answer());
     session.set_receive_cap(OVERSIZE_READ);
+    if let Some(hello) = asked.hello(WINDOW)
+        && session.send_text(&hello).await.is_err()
+    {
+        return;
+    }
+    // The bytes that the target took before the pump.
+    let mut taken = 0;
+    let mut end_frame = if asked.end_frame { EndFrame::Asked } else { EndFrame::Off };
     let tcp = match dialed {
         Some(tcp) => tcp,
         // `?dial=lazy`: the target is dialed once the client's first bytes
         // come, or a planned stop ends the wait.
-        None => match lazy(&session, &asked.host, &planned, &ssh).await {
+        None => match lazy(&session, &asked, &planned, &ssh).await {
             Ok((mut tcp, first)) => {
                 if tcp.write_all(&first).await.is_err() {
                     let _ = session.send_close(1011, "write failed: the target took no bytes").await;
                     return;
                 }
+                if first.is_empty() {
+                    // The client's side ended before its first byte.
+                    let _ = tcp.shutdown().await;
+                    end_frame = EndFrame::Came;
+                }
                 meter.up(first.len());
+                taken = first.len() as u64;
                 tcp
             }
             Err(Some(why)) => {
@@ -137,7 +158,8 @@ where
             Err(None) => return,
         },
     };
-    let after = AfterClose::Drains(ssh.limits.half_closed);
+    let taken = asked.taken_frame.then_some(taken);
+    let after = AfterClose::Drains { idle: ssh.limits.half_closed, end_frame, taken };
     pump(session, tcp.into_split(), early, ssh, after, meter, of).await;
 }
 
@@ -145,7 +167,7 @@ where
 /// session with `1012` and its client answered.
 async fn lazy<S>(
     session: &RelaySession<S>,
-    host: &str,
+    asked: &Asked,
     planned: &Plan,
     ssh: &Ssh,
 ) -> Result<(TcpStream, Vec<u8>), Option<String>>
@@ -154,7 +176,7 @@ where
 {
     let mut socket = ssh.stop.socket();
     tokio::select! {
-        first = first_then_dial(session, host, planned, ssh) => first,
+        first = first_then_dial(session, asked, planned, ssh) => first,
         () = socket.stopped() => {
             if session.send_close(stop::CODE, stop::REASON).await.is_ok() {
                 closing(session).await;
@@ -164,11 +186,12 @@ where
     }
 }
 
-/// `?dial=lazy`: wait for the client's first payload, then dial.
-/// `Err(None)` when the client went first.
+/// `?dial=lazy`: wait for the client's first payload, then dial. The payload
+/// is empty when an end frame came first. `Err(None)` when the client went
+/// first.
 async fn first_then_dial<S>(
     session: &RelaySession<S>,
-    host: &str,
+    asked: &Asked,
     planned: &Plan,
     ssh: &Ssh,
 ) -> Result<(TcpStream, Vec<u8>), Option<String>>
@@ -183,7 +206,10 @@ where
                 return Err(None);
             }
             frame::OPCODE_BINARY | frame::OPCODE_CONTINUATION if !f.payload.is_empty() => {
-                return dial(host, planned, ssh).await.map(|tcp| (tcp, f.payload)).map_err(Some);
+                return dial(&asked.host, planned, ssh).await.map(|tcp| (tcp, f.payload)).map_err(Some);
+            }
+            frame::OPCODE_TEXT if asked.end_frame && asked::end_frame::is_end(&f.payload) => {
+                return dial(&asked.host, planned, ssh).await.map(|tcp| (tcp, Vec::new())).map_err(Some);
             }
             frame::OPCODE_CLOSE => {
                 let _ = session.send_close(1000, "client closed before the target was dialed").await;

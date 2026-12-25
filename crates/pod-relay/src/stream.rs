@@ -2,7 +2,9 @@
 //! memory whose far end a task bridges to the session (`pod_ws::bridge`),
 //! each read of the stream to one binary message and each message to one
 //! write. The end of the stream's writes sends a Close 1000; the relay's
-//! Close, or the end of the session, ends the stream's reads.
+//! Close, or the end of the session, ends the stream's reads. A Close with a
+//! code other than 1000 is the error of the reads and of the writes, and
+//! [`relay_closed`] finds its code in it.
 
 use std::io;
 use std::pin::Pin;
@@ -11,13 +13,58 @@ use std::task::{Context, Poll};
 
 use pod_core::BoxedIo;
 use pod_ws::CloseInfo;
+use pod_ws::close::{ForwardClose, forward_close};
 use pod_ws::session::RelaySession;
 use tokio::io::{AsyncRead, AsyncWrite, DuplexStream, ReadBuf};
 
 /// The bytes that the pipe between the stream and the session holds.
 pub const PIPE: usize = 256 * 1024;
 
-pub(crate) type CloseSlot = Arc<Mutex<Option<String>>>;
+pub(crate) type CloseSlot = Arc<Mutex<Option<Ended>>>;
+
+/// Why a stream ended, where its end was no clean one.
+#[derive(Debug, Clone)]
+pub(crate) enum Ended {
+    Relay(RelayClosed),
+    /// A road with no Close, in words.
+    Failed(String),
+}
+
+/// The relay ended a stream with a Close whose code is not 1000. A read, and
+/// a write after the end, give it in an `io::Error` of the kind
+/// `ConnectionReset`; [`relay_closed`] finds it there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelayClosed {
+    pub code: u16,
+    /// The relay's own words, safe to print.
+    pub reason: String,
+    /// The part of the session that the Close names.
+    pub class: ForwardClose,
+}
+
+impl std::fmt::Display for RelayClosed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&CloseInfo { code: Some(self.code), reason: self.reason.clone() }.describe())
+    }
+}
+
+impl std::error::Error for RelayClosed {}
+
+/// The Close of the relay in `error`, also where another error wraps it.
+pub fn relay_closed(error: &io::Error) -> Option<&RelayClosed> {
+    let mut at: Option<&(dyn std::error::Error + 'static)> = Some(error);
+    while let Some(error) = at {
+        if let Some(closed) = error.downcast_ref() {
+            return Some(closed);
+        }
+        at = match error.downcast_ref::<io::Error>() {
+            // The source of an `io::Error` is the one below its inner error.
+            Some(io) => io.get_ref().map(|inner| inner as &(dyn std::error::Error + 'static)),
+            None => error.source(),
+        };
+    }
+    None
+}
 
 /// A duplex stream backed by a relay WebSocket bridge: an abnormal Close from
 /// the relay (such as `1009 session byte cap`) surfaces as a `ConnectionReset`
@@ -30,11 +77,11 @@ pub(crate) struct RelayStream {
 
 impl RelayStream {
     fn abnormal_error(&self) -> Option<io::Error> {
-        self.close
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
-            .map(|why| io::Error::new(io::ErrorKind::ConnectionReset, why))
+        let ended = self.close.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+        Some(match ended {
+            Ended::Relay(closed) => io::Error::new(io::ErrorKind::ConnectionReset, closed),
+            Ended::Failed(why) => io::Error::new(io::ErrorKind::ConnectionReset, why),
+        })
     }
 }
 
@@ -76,8 +123,10 @@ pub(crate) fn is_byte_cap_close(info: &CloseInfo) -> bool {
 }
 
 fn note_close(slot: &CloseSlot, info: &CloseInfo) {
-    if info.is_abnormal() {
-        *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(info.describe());
+    if let Some(code) = info.code.filter(|_| info.is_abnormal()) {
+        let class = forward_close(info.code, &info.reason);
+        let closed = RelayClosed { code, reason: info.reason.clone(), class };
+        *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(Ended::Relay(closed));
     }
 }
 
@@ -285,5 +334,54 @@ mod tests {
         assert_eq!(err.kind(), io::ErrorKind::ConnectionReset);
         let msg = err.to_string();
         assert!(msg.contains("1009") && msg.contains("session byte cap"), "{msg}");
+    }
+
+    /// The reads and the writes give the code, the reason and the class of
+    /// the relay's Close, in today's words, and a caller finds them below the
+    /// errors that it wraps around.
+    #[tokio::test]
+    async fn the_code_of_the_relay_s_close_is_in_the_error_of_a_read_and_of_a_write() {
+        for (code, reason, class, words) in [
+            (
+                1013,
+                "target write backlog",
+                ForwardClose::Target,
+                "the relay closed the session (1013 target write backlog) (the relay is busy; try again later)",
+            ),
+            (
+                1009,
+                "session byte cap",
+                ForwardClose::Limit,
+                "the relay closed the session (1009 session byte cap) (the session passed the byte limit of the \
+                 relay; open a new session)",
+            ),
+        ] {
+            let (client, mut relay) = tokio::io::duplex(1 << 16);
+            let mut io = of(RelaySession::new(client, Vec::new(), None, Duration::from_secs(5)));
+            send(&mut relay, frame::OPCODE_CLOSE, &pod_ws::close::close_payload(Some(code), reason)).await;
+            let limit = Duration::from_secs(5);
+            let mut rest = Vec::new();
+            let read = tokio::time::timeout(limit, io.read_to_end(&mut rest)).await.expect("the close").unwrap_err();
+            let write = async {
+                loop {
+                    // The bridge ends a moment after the reads.
+                    if let Err(e) = io.write_all(b"more").await {
+                        return e;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            };
+            let write = tokio::time::timeout(limit, write).await.expect("an error of the write");
+            let want = RelayClosed { code, reason: reason.into(), class };
+            for error in [read, write] {
+                assert_eq!((error.kind(), error.to_string().as_str()), (io::ErrorKind::ConnectionReset, words));
+                assert_eq!(relay_closed(&error), Some(&want));
+                let failure = pod_core::Failure::io(pod_core::Stage::Connect, "a copy", error);
+                let wrapped = io::Error::other(io::Error::other(failure));
+                assert_eq!(relay_closed(&wrapped), Some(&want), "below two errors and a failure");
+            }
+        }
+        assert_eq!(relay_closed(&io::Error::from(io::ErrorKind::ConnectionReset)), None);
+        assert_eq!(relay_closed(&io::Error::other("another end")), None);
     }
 }

@@ -491,7 +491,7 @@ mod lines;
 
 #[cfg(feature = "plain-ws")]
 #[path = "open_plain.rs"]
-mod plain;
+pub(crate) mod plain;
 
 #[cfg(test)]
 #[path = "open_tests.rs"]

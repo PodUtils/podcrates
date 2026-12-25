@@ -9,6 +9,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use super::{ConnectError, UPGRADE_HEAD};
 use crate::handshake;
 use crate::headers::Extra;
+use crate::taken::{self, Offer};
 
 /// Send the upgrade request and read the answer. On `101`, returns the stream
 /// and any bytes that arrived after the response head (the relay dials the
@@ -38,6 +39,26 @@ where
     upgrade_with(tls, &request, &key).await.map_err(|e| extra.masked(e))
 }
 
+/// [`upgrade_carrying`], which asks for the window of an upload where `path`
+/// is of the forward road ([`crate::taken`]): with what was asked and
+/// answered, for [`crate::RelaySession::with_taken`].
+pub async fn upgrade_taking<S>(
+    tls: S,
+    host_header: &str,
+    path: &str,
+    token: &str,
+    extra: &Extra,
+) -> Result<(S, Vec<u8>, Offer), ConnectError>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let (path, offer) = taken::ask(path, token);
+    let key = handshake::generate_key().map_err(|e| ConnectError::Upgrade(e.to_string()))?;
+    let request = handshake::build_request_with(host_header, &path, token, &key, extra);
+    let opened = opened(tls, &request, &key).await.map_err(|e| extra.masked(e))?;
+    Ok((opened.stream, opened.pending, offer.answered(opened.taken.as_deref())))
+}
+
 /// [`upgrade`] with a request that the caller built with `key`, as another
 /// road's upgrade needs. The `Location` of a redirect comes back as
 /// the body of the refusal, without its query, which a login page may fill.
@@ -52,10 +73,28 @@ where
 /// (`Sec-WebSocket-Protocol`), if one: a caller that offered one checks it
 /// (RFC 6455, section 4.1).
 pub async fn upgrade_answering<S>(
-    mut tls: S,
+    tls: S,
     request: &[u8],
     key: &str,
 ) -> Result<(S, Vec<u8>, Option<String>), ConnectError>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    opened(tls, request, key).await.map(|opened| (opened.stream, opened.pending, opened.protocol))
+}
+
+/// An upgrade that the far end took.
+struct Opened<S> {
+    stream: S,
+    /// The bytes after the head of the answer.
+    pending: Vec<u8>,
+    /// `Sec-WebSocket-Protocol`.
+    protocol: Option<String>,
+    /// The window of the relay ([`taken::HEADER`]).
+    taken: Option<String>,
+}
+
+async fn opened<S>(mut tls: S, request: &[u8], key: &str) -> Result<Opened<S>, ConnectError>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
@@ -82,9 +121,12 @@ where
     let (status, reason, headers) = http::parse_head(&head).map_err(ConnectError::Upgrade)?;
     if status == 101 {
         handshake::check_response(&head, key).map_err(|e| ConnectError::Upgrade(e.to_string()))?;
-        let protocol =
-            headers.iter().find(|(name, _)| name == "sec-websocket-protocol").map(|(_, p)| p.trim().to_string());
-        return Ok((tls, buf.split_off(head_end), protocol));
+        let header = |wanted: &str| {
+            let found = headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(wanted));
+            found.map(|(_, value)| value.trim().to_string())
+        };
+        let (protocol, taken) = (header("sec-websocket-protocol"), header(taken::HEADER));
+        return Ok(Opened { stream: tls, pending: buf.split_off(head_end), protocol, taken });
     }
     // The relay role's mark: its own answer, no proxy's page.
     let marked = super::ANSWER_HEADER.to_ascii_lowercase();

@@ -1,18 +1,28 @@
-//! The reads of a session while nobody takes its frames: a caller that waits
-//! in a write to its own target does not call `read_frame`, and learns here
-//! whether the far end still sends. The bytes stay as they came, and
-//! `read_frame` takes them before it reads the socket again.
+//! What a session reads while nobody takes its frames, for its two users:
+//!
+//! * a caller that waits in a write to its own target does not call
+//!   `read_frame`, and learns by [`RelaySession::read_ahead`] whether the far
+//!   end still sends. The bytes stay as they came: no Ping has its Pong and
+//!   no Close its answer before the caller takes a frame again;
+//! * a sender that waits for the window of an upload needs the counts of the
+//!   relay ([`crate::taken`]), so it reads whole messages.
+//!
+//! Both keep what they read here, with one count of it
+//! ([`RelaySession::ahead`]), and each gives its own bound. `read_frame`
+//! takes the messages, then the bytes, before it reads the socket again.
 
 use std::collections::VecDeque;
 use std::future::poll_fn;
 use std::pin::Pin;
-use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Poll;
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 use super::RelaySession;
-use crate::frame;
+use crate::error::SessionError;
+use crate::frame::{self, Frame};
 
 /// What [`RelaySession::read_ahead`] found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,25 +36,67 @@ pub enum ReadAhead {
     Ended,
     /// [`RelaySession::read_frame`] reads now.
     InUse,
+    /// The session keeps as much as the bound of the caller permits.
+    Full,
 }
 
-/// The bytes that were read ahead, and where they are in the frames.
-#[derive(Default)]
-pub(super) struct Parts {
+/// What a kept message costs beside its payload, so that empty messages meet
+/// a bound too.
+const MESSAGE_COST: usize = 64;
+
+/// What was read ahead: the messages come before the bytes that the reader
+/// has not decoded, and the parts after them.
+pub(super) struct Ahead {
+    messages: VecDeque<Result<Frame, SessionError>>,
     parts: VecDeque<Vec<u8>>,
-    /// None once `read_frame` reads the socket itself.
+    /// Where the end of the parts is in the frames; none once the reader
+    /// reads the socket itself.
     walk: Option<Walk>,
+    /// The bytes of the messages and the parts, which the session shows.
+    held: Arc<AtomicUsize>,
 }
 
-impl Parts {
+impl Ahead {
+    /// Nothing yet; `held` counts what comes.
+    pub(super) fn counted_by(held: Arc<AtomicUsize>) -> Ahead {
+        Ahead { messages: VecDeque::new(), parts: VecDeque::new(), walk: None, held }
+    }
+
+    /// The bytes that still go under the bound `most`.
+    pub(super) fn room(&self, most: usize) -> usize {
+        most.saturating_sub(self.held.load(Ordering::SeqCst))
+    }
+
+    /// Keep a message that a waiting sender read.
+    pub(super) fn keep(&mut self, read: Result<Frame, SessionError>) {
+        self.held.fetch_add(cost(&read), Ordering::SeqCst);
+        self.messages.push_back(read);
+    }
+
+    /// The oldest message that was kept.
+    pub(super) fn message(&mut self) -> Option<Result<Frame, SessionError>> {
+        let read = self.messages.pop_front()?;
+        self.held.fetch_sub(cost(&read), Ordering::SeqCst);
+        if self.messages.is_empty() {
+            // The memory of a long wait goes with its last message.
+            self.messages = VecDeque::new();
+        }
+        Some(read)
+    }
+
     /// The oldest part. With none, the caller reads the socket.
     pub(super) fn take(&mut self) -> Option<Vec<u8>> {
-        let part = self.parts.pop_front();
-        if part.is_none() {
+        let Some(part) = self.parts.pop_front() else {
             self.walk = None;
-        }
-        part
+            return None;
+        };
+        self.held.fetch_sub(part.len(), Ordering::SeqCst);
+        Some(part)
     }
+}
+
+fn cost(read: &Result<Frame, SessionError>) -> usize {
+    MESSAGE_COST + read.as_ref().map_or(0, |f| f.payload.len())
 }
 
 /// A walk over the heads of the frames, which keeps no payload.
@@ -95,11 +147,12 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// Read what waits in the socket now, at most one read, with no wait. It
     /// is for a caller that takes no frame for a time and must know whether
     /// the far end lives: new bytes set [`RelaySession::last_heard`]. The
-    /// caller bounds the bytes ([`RelaySession::ahead`]).
-    pub async fn read_ahead(&self) -> ReadAhead {
+    /// session keeps `most` bytes at the most ([`RelaySession::ahead`]).
+    pub async fn read_ahead(&self, most: usize) -> ReadAhead {
         let Ok(mut guard) = self.reader.try_lock() else { return ReadAhead::InUse };
         // A plain `&mut` so the fields can be borrowed separately below.
         let reader = &mut *guard;
+        let room = reader.ahead.room(most);
         let pending = &reader.pending;
         let walk = reader.ahead.walk.get_or_insert_with(|| {
             let mut walk = Walk::default();
@@ -109,10 +162,14 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         if reader.close_received || walk.closed {
             return ReadAhead::Ended;
         }
+        if room == 0 {
+            return ReadAhead::Full;
+        }
         if reader.read_buf.is_empty() {
             reader.read_buf = vec![0u8; reader.read_chunk];
         }
-        let mut buf = ReadBuf::new(&mut reader.read_buf);
+        let size = room.min(reader.read_buf.len());
+        let mut buf = ReadBuf::new(&mut reader.read_buf[..size]);
         let half = &mut reader.half;
         // Out of the budget of the task: a spent budget is not an empty socket.
         let read = tokio::task::coop::unconstrained(poll_fn(|cx| match Pin::new(&mut *half).poll_read(cx, &mut buf) {
@@ -135,7 +192,8 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         ReadAhead::Bytes(bytes)
     }
 
-    /// The bytes that were read ahead and that no frame took.
+    /// The bytes that were read ahead and that no frame took, by either user.
+    /// A whole message counts 64 bytes more than its payload.
     pub fn ahead(&self) -> usize {
         self.ahead.load(Ordering::SeqCst)
     }
@@ -150,6 +208,8 @@ mod tests {
     use super::*;
     use crate::frame::{OPCODE_BINARY, OPCODE_CLOSE, OPCODE_PONG, Role, encode_slice};
     use crate::server;
+
+    const MOST: usize = 1 << 20;
 
     fn framed(opcode: u8, payload: &[u8]) -> Vec<u8> {
         encode_slice(true, opcode, payload, Role::Client, [1, 2, 3, 4])
@@ -182,21 +242,57 @@ mod tests {
         let (near, mut far) = tokio::io::duplex(1 << 16);
         let first = framed(OPCODE_BINARY, b"one");
         let session = server::session(near, first[..4].to_vec(), None);
-        assert_eq!(session.read_ahead().await, ReadAhead::Nothing);
+        assert_eq!(session.read_ahead(MOST).await, ReadAhead::Nothing);
         far.write_all(&first[4..]).await.unwrap();
-        assert_eq!(session.read_ahead().await, ReadAhead::Bytes(first.len() - 4));
+        assert_eq!(session.read_ahead(MOST).await, ReadAhead::Bytes(first.len() - 4));
         tokio::time::sleep(Duration::from_secs(9)).await;
         far.write_all(&framed(OPCODE_BINARY, b"two")).await.unwrap();
-        assert_eq!(session.read_ahead().await, ReadAhead::Bytes(9));
+        assert_eq!(session.read_ahead(MOST).await, ReadAhead::Bytes(9));
         assert_eq!(session.last_heard().elapsed(), Duration::ZERO);
         assert_eq!(session.ahead(), first.len() + 5);
         far.write_all(&framed(OPCODE_CLOSE, &1000u16.to_be_bytes())).await.unwrap();
-        assert_eq!(session.read_ahead().await, ReadAhead::Bytes(8));
-        assert_eq!(session.read_ahead().await, ReadAhead::Ended);
+        assert_eq!(session.read_ahead(MOST).await, ReadAhead::Bytes(8));
+        assert_eq!(session.read_ahead(MOST).await, ReadAhead::Ended);
         for want in [&b"one"[..], b"two"] {
             assert_eq!(session.read_frame().await.unwrap().payload, want);
         }
         assert_eq!(session.read_frame().await.unwrap().opcode, OPCODE_CLOSE);
+        assert_eq!(session.ahead(), 0);
+    }
+    /// Each read stops at the bound of its caller, and goes on once a frame
+    /// took the bytes.
+    #[tokio::test(start_paused = true)]
+    async fn the_bound_of_the_caller_holds_to_the_byte() {
+        let (near, mut far) = tokio::io::duplex(1 << 16);
+        let session = server::session(near, Vec::new(), None);
+        far.write_all(&framed(OPCODE_BINARY, &[7; 100])).await.unwrap();
+        assert_eq!(session.read_ahead(60).await, ReadAhead::Bytes(60));
+        assert_eq!((session.read_ahead(60).await, session.ahead()), (ReadAhead::Full, 60));
+        assert_eq!(session.read_ahead(MOST).await, ReadAhead::Bytes(46));
+        assert_eq!(session.read_frame().await.unwrap().payload, [7; 100]);
+        assert_eq!((session.read_ahead(1).await, session.ahead()), (ReadAhead::Nothing, 0));
+    }
+
+    /// The two users on one session: the messages come before the bytes, and
+    /// one count holds both. An empty message has a cost too.
+    #[tokio::test(start_paused = true)]
+    async fn messages_and_bytes_share_one_count_and_keep_their_order() {
+        let (near, mut far) = tokio::io::duplex(1 << 16);
+        let session = server::session(near, Vec::new(), None);
+        let message = |payload: &[u8]| Frame { fin: true, opcode: OPCODE_BINARY, payload: payload.to_vec() };
+        {
+            let mut reader = session.reader.lock().await;
+            reader.ahead.keep(Ok(message(b"one")));
+            reader.ahead.keep(Ok(message(b"")));
+            assert_eq!(reader.ahead.room(2 * MESSAGE_COST + 3), 0);
+        }
+        assert_eq!(session.read_ahead(2 * MESSAGE_COST + 3).await, ReadAhead::Full);
+        far.write_all(&framed(OPCODE_BINARY, b"two")).await.unwrap();
+        assert_eq!(session.read_ahead(MOST).await, ReadAhead::Bytes(9));
+        assert_eq!(session.ahead(), 2 * MESSAGE_COST + 3 + 9);
+        for want in [&b"one"[..], b"", b"two"] {
+            assert_eq!(session.read_frame().await.unwrap().payload, want);
+        }
         assert_eq!(session.ahead(), 0);
     }
 }

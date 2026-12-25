@@ -117,6 +117,13 @@ pub fn relays(offer: &Offer<'_>) -> Value {
             "probe": super::probe::limits(),
         },
     });
+    // The end of the client's side in a frame (`super::asked::end_frame`) and
+    // the count of the bytes taken (`super::asked::taken`), beside the
+    // contract: a client reads here whether the host takes them.
+    if let Some(forward) = doc["forward"].as_object_mut() {
+        forward.insert("end".into(), json!("frame"));
+        forward.insert("taken".into(), json!("frame"));
+    }
     if let Some(http) = &offer.http {
         doc["limits"]["http"] = http.clone();
     }

@@ -56,7 +56,8 @@ async fn eight_sessions_share_one_tls_connection_and_carry_4_mib_each_way() {
     let authority = format!("{NAME}:{port}");
     for asked in connects.iter() {
         assert_eq!(asked.protocol.as_deref(), Some("websocket"), "{asked:?}");
-        assert_eq!((asked.scheme.as_deref(), asked.path.as_deref()), (Some("https"), Some(PATH)), "{asked:?}");
+        let path = format!("{PATH}?taken=frame");
+        assert_eq!((asked.scheme.as_deref(), asked.path.as_deref()), (Some("https"), Some(&*path)), "{asked:?}");
         assert_eq!(asked.authority.as_deref(), Some(authority.as_str()), "{asked:?}");
         assert_eq!(asked.version.as_deref(), Some("13"), "{asked:?}");
         assert_eq!(asked.key, None, "RFC 8441 drops Sec-WebSocket-Key: {asked:?}");

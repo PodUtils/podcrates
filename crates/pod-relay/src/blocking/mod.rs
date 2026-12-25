@@ -430,9 +430,10 @@ impl Client {
             way: self.config.ctx.way.clone(),
             limits: pod_ws::Limits::RELAY,
         };
-        let socket =
-            self.block_on(reverse::wire::open(Wire::PlainLoopback, &config, token))?.map_err(Error::Connect)?;
-        Ok(Forward::new(self, socket, relay.clone(), Vec::new()))
+        // The opener's own plain wire, so that a test has what `open_forward`
+        // has: the client asks for the window of an upload.
+        let session = self.block_on(crate::open::plain::connect(&config, token))?.map_err(Error::Connect)?;
+        Ok(Forward::new(self, reverse::wire::Socket::Tls(session), relay.clone(), Vec::new()))
     }
 }
 

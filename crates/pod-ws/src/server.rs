@@ -176,10 +176,17 @@ pub fn switching(key: &str) -> Vec<u8> {
 /// [`switching`], naming `protocol` in `Sec-WebSocket-Protocol` when one
 /// is given: the subprotocol that [`check_protocol`] found in the request.
 pub fn switching_to(key: &str, protocol: Option<&str>) -> Vec<u8> {
+    let protocol = protocol.map(|protocol| ("Sec-WebSocket-Protocol", protocol));
+    switching_with(key, protocol.as_slice())
+}
+
+/// [`switching`] with the caller's `headers`, each a name and a value with
+/// no line break.
+pub fn switching_with(key: &str, headers: &[(&str, &str)]) -> Vec<u8> {
     let accept = handshake::accept_key(key);
     let mut head = String::from("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n");
-    if let Some(protocol) = protocol {
-        head.push_str(&format!("Sec-WebSocket-Protocol: {protocol}\r\n"));
+    for (name, value) in headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
     }
     format!("{head}Sec-WebSocket-Accept: {accept}\r\n\r\n").into_bytes()
 }

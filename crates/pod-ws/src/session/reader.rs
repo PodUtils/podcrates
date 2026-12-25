@@ -6,7 +6,7 @@ use std::time::Duration;
 use bytes::BytesMut;
 use tokio::io::ReadHalf;
 
-use super::ahead::Parts;
+use super::ahead::Ahead;
 use crate::frame::{self, Frame};
 
 pub(super) struct Reader<S> {
@@ -14,8 +14,9 @@ pub(super) struct Reader<S> {
     /// Bytes read off the socket and not yet decoded (the first may have
     /// arrived with the upgrade response).
     pub(super) pending: BytesMut,
-    /// The bytes after `pending` that were read while nobody took a frame.
-    pub(super) ahead: Parts,
+    /// What was read while nobody took a frame: the messages before
+    /// `pending`, and the bytes after it.
+    pub(super) ahead: Ahead,
     /// The buffer of the reads of the socket: one for the session, made at
     /// the first read, so that an idle session holds none.
     pub(super) read_buf: Vec<u8>,

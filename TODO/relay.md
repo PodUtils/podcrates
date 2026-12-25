@@ -18210,6 +18210,177 @@ cargo test -p pod-relay-serve --all-features --bin podrelay
 cargo test -p pod-relay-serve --all-features --test relay_limits --test ssh_forward --test ssh_layer --test ssh_reverse_cap --test split_http
 ```
 
+# T-4522: `pod-portal`: a server of WebSockets that copies each one to a fixed local target, and `podportal`
+
+**Source:** the session of dot-bridge (Azathothas/ToolKit), its answers of 2026-12-25 about `dbrelay ws-serve`.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+`dbrelay ws-serve` serves WebSockets in a container with no root and copies each one to an sshd or to a guest's router on
+the loopback. Its port, process id and start time are fixed at the start, so each restart of the router needs a new
+start of the relay and a new approval of the machine. It takes 4 connections, has no ping of its own, gives one word for
+each fault of a target, and does not say how many connections are open. The consumer asks for:
+
+- two named targets, by path or by header;
+- the owner of a target in a file that each connection reads, a mode with no such check, and its own answer for no
+  listener, a foreign listener, a missing or stale file and a process that is not dumpable;
+- a header of its choice for the token, the SHA-256 of the token in place of the token, a compare in constant time, and
+  the exact `Origin`;
+- the address, the port and the path as settings; a limit with a reason in the 429, and a count that a program can read;
+- a ping of the server that frees the slot of a dead connection, and a stop that frees the port at once.
+
+## Premise
+
+- Read: `wsServe`, `ownsListenerAt` and `bridgeWS` of the relay of ToolKit, and the answers of its session.
+- Measured by the consumer: the entry of its platform passes its own headers and `Origin`, and negotiates no
+  compression. Not measured: whether it passes `Authorization`.
+- Read: `RelaySession::watch_liveness` counts a client as silent while its caller does not read. A target that takes no
+  bytes stops the reads, so the count of the missed answers can end a client that lives.
+- Read: `pod_ws::bridge` ends the raw stream at once after a Close of the far end. A TCP socket that closes with unread
+  bytes is reset, and its peer can lose bytes that it did not read.
+
+## Approach
+
+1. `pod-ws`: `bridge_with` over a session of the caller, with `Copying { chunk, linger }`; `with_read_chunk`; a large
+   frame of a server with no copy of its payload. The present callers of `bridge` keep what they get. After a write that
+   passed its bound, a session sends no frame: the far end would read it as the rest of the frame that was cut.
+2. The crate `pod-portal`: the owner check over the socket parser of `pod-hostprobe`, the codes, the token, the
+   targets, the slots, the line of the connections with no token, the copy, the stop.
+3. The server sends its pings with `watch_liveness` and no count of the missed answers. The idle bound of a read finds a
+   dead client; `TCP_USER_TIMEOUT` ends a connection whose bytes nobody acknowledges. A write to a target fails when the
+   target took no byte for `--stall-after` (by default two times `--dead-after`): the Close 1011 and `target_stalled`.
+4. The binary `podportal`. The status socket is a socket of `pod-control` with the tier `read`. A start binds it beside
+   its path and renames it over the socket of a server that drains; a socket that cannot be made does not stop a start.
+   The start compares the most memory of the connections with the limit of the cgroup.
+5. The owner of a target is checked before the connect and after it; both checks and the connect share one time.
+6. The static job, the release assets, the installer, and `scripts/portal-compare.py` against `dbrelay`.
+
+What is written: each step. What is open: the generated manual of the present flags (crates/pod-portal/man), the run of the
+tests and of the five plants, one bound for the buffers of all the connections together, the numbers of `scripts/portal-compare.py`, the size of the binary, and the trial of the consumer.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+cargo test -p pod-portal --all-features -- --ignored write_the_generated_files
+cargo test -p pod-portal --all-features
+cargo test -p pod-hostprobe --lib memory
+sh scripts/plant-each.sh portal-foreign-listener-passes portal-any-token-opens portal-owner-checked-one-time
+sh scripts/plant-each.sh portal-stalled-target-kept portal-full-line-cuts-nobody
+sh scripts/install/test-podportal.sh --strict
+```
+
+# T-4520: `pod-relay-serve`: a client that cannot read after its own Close says the end of its side in a frame
+
+**Source:** bunix, a Linux in a web page (its `net/README.md`, "What each way can do"). It follows T-4508.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The Close of a client is the half-close of the forward road: the relay shuts the writing side of the target, and the
+bytes of the target still come. A web page cannot use it. After its own Close a page gets no message, so it loses the
+answer. A page also cannot learn whether the target took all of an upload.
+
+## Premise
+
+- Read: `crates/pod-relay-serve/src/ssh/{forward,pump}.rs`, `crates/pod-relay-core/src/ssh/{asked,layer,relays}.rs`.
+- Measured, 2026-12-23, Chromium 161: after `close()` a `WebSocketStream` gives no more bytes. `echo x | nc HOST PORT`
+  in a guest of the page so has no answer that comes after the end of its input.
+- A subprotocol cannot carry the option: a browser fails the connection when a server does not select one.
+
+## Approach
+
+1. `?end=frame` asks for it. The relay then says a hello as its first frame, so a client never uses it with a relay
+   that does not know it, also in a pool of mixed versions.
+2. The text frame `{"type":"end"}` shuts the writing side of the target. The session goes on with its limits.
+3. `/relays.json` has `forward.end`, beside the contract. The contract of the default relay does not change.
+4. `docs/wire.md` and the document `llms-full.txt` of a middleware say so.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core -p pod-relay-serve --all-features
+```
+
+## Done
+
+2026-12-23, the commit of this entry. Tests in `crates/pod-relay-serve/tests/ssh_forward.rs`:
+`the_end_frame_is_a_half_close_and_the_answer_has_the_time_of_the_session`,
+`the_end_frame_before_the_first_byte_dials_a_lazy_target` and
+`the_end_frame_is_for_a_client_that_asked_and_for_the_end_alone`.
+
+# T-4532: `pod-ws`, `pod-relay-serve`: an upload through a relay waits for a slow target, by the count of the bytes that it took
+
+**Source:** podnet, its measurement of uploads over the forward road of the default relay. It follows T-4520.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+An upload over the forward road ends with `1013 target write backlog` when the target reads slower than the client
+sends. A Worker gets each frame of a WebSocket and cannot tell the sender to wait, so its queue of 4 MiB fills.
+A caller of a stream of `pod-relay` also cannot read the code of a relay's Close: the error holds words alone.
+
+## Premise
+
+- Measured by podnet at the default relay: 4 of 8 uploads end with 1013.
+- Read: `crates/pod-relay-serve/src/ssh/pump.rs`. The role reads a frame once the write of the one before it ended, so
+  TCP makes the client wait. It has no 1013 on this road, and the option costs it a counter and a text.
+- Read: `crates/pod-relay/src/lease.rs`. A lease signs the whole path of its upgrade, with the query.
+- Read: `crates/pod-session/src/ws_link.rs`, `crates/pod-ws/src/bridge.rs`, `crates/pod-relay/src/blocking/forward.rs`:
+  each sends with `send_binary` and waits for it, so a wait there is the back-pressure of each caller.
+- Not known: whether the end of a write at the Worker means that the target has the bytes, or that the runtime has them.
+
+## Approach
+
+1. `crates/pod-relay-core/src/ssh/asked.rs`: the option, the hello for all options, the count, the header; `forward.taken`
+   of `/relays.json`; the vectors `crates/pod-relay-core/vectors/taken.json`; `docs/wire.md`, section 2.
+2. `crates/pod-relay-serve/src/ssh/taken.rs`: a byte counts once its write ended. The texts go beside the way up.
+3. `crates/pod-ws/src/taken.rs` and `crates/pod-ws/src/session/flow.rs`: `connect` of each road asks on `/connect/`, and
+   `send_binary` waits for the window. `RelaySession::taken` gives the count.
+4. `crates/pod-relay/src/stream.rs`: `RelayClosed` and `relay_closed`.
+
+## Decision
+
+- The role says a window of 16 MiB, and not 3 MiB: it has no queue, and a small window would slow a fast upload on a
+  long path.
+- A sender that waits reads the socket itself while nobody else does, up to 4 MiB. When they are full it sends with no
+  window. A program that reads nothing until its upload ended would else stand still, which TCP does not do.
+- A wrong count ends the session with 1002. To skip it can hold an upload for ever, or say that the target has bytes
+  that it has not.
+- A sender that waits ends at each end of the session: a Close of either side, a failure of a read or of a write, the
+  verdict of `watch_liveness`. A send that is dropped before a byte of its frame went counts for nothing; one that is
+  dropped in the middle of its frame ends the way out, as the peer would read the next frame as the rest of it.
+- An upgrade with a lease does not ask. A relay with no option gets no other rule: the client knows nothing there that
+  bounds the queue of the relay.
+- `RelayClosed` is a new type: `reverse::closes::Classified` reads the table of the reverse road, and
+  `blocking::Closed` has other words and needs the feature `blocking`.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-relay --all-features
+cargo test -p pod-relay-serve --all-features
+sh scripts/plant-each.sh taken-window-ignored taken-counted-before-write
+```
+
+What is open: the run of these commands, the numbers of `measure_a_fast_upload_with_the_option_and_without_it`, the
+option in the Worker of the default relay, and the uploads of podnet through it.
+
 # T-4526: `pod-relay`: one stream over the reverse road carries 10 MB/s and more: the relay publishes its queue, and the window follows it
 
 **Source:** the owner, 2026-12-25: copies of gigabytes between two machines that have outgoing HTTPS alone; the measures of podnet on the default relay.
@@ -18382,71 +18553,6 @@ Not proven, and not part of this entry's result:
 - A bound for all uploads to one node of operators that do not know of each other. It needs the record `WINDOW` of the Approach.
 - The rule on the other roads, and under 768 KiB.
 - The cause of the 1.1 cores of podnet. The sizes above are read, not measured.
-
-# T-4522: `pod-portal`: a server of WebSockets that copies each one to a fixed local target, and `podportal`
-
-**Source:** the session of dot-bridge (Azathothas/ToolKit), its answers of 2026-12-25 about `dbrelay ws-serve`.
-**Category:** feature
-**Milestone:** M4
-**Priority:** P1
-**Effort:** M
-**Status:** partial
-
-## Problem
-
-`dbrelay ws-serve` serves WebSockets in a container with no root and copies each one to an sshd or to a guest's router on
-the loopback. Its port, process id and start time are fixed at the start, so each restart of the router needs a new
-start of the relay and a new approval of the machine. It takes 4 connections, has no ping of its own, gives one word for
-each fault of a target, and does not say how many connections are open. The consumer asks for:
-
-- two named targets, by path or by header;
-- the owner of a target in a file that each connection reads, a mode with no such check, and its own answer for no
-  listener, a foreign listener, a missing or stale file and a process that is not dumpable;
-- a header of its choice for the token, the SHA-256 of the token in place of the token, a compare in constant time, and
-  the exact `Origin`;
-- the address, the port and the path as settings; a limit with a reason in the 429, and a count that a program can read;
-- a ping of the server that frees the slot of a dead connection, and a stop that frees the port at once.
-
-## Premise
-
-- Read: `wsServe`, `ownsListenerAt` and `bridgeWS` of the relay of ToolKit, and the answers of its session.
-- Measured by the consumer: the entry of its platform passes its own headers and `Origin`, and negotiates no
-  compression. Not measured: whether it passes `Authorization`.
-- Read: `RelaySession::watch_liveness` counts a client as silent while its caller does not read. A target that takes no
-  bytes stops the reads, so the count of the missed answers can end a client that lives.
-- Read: `pod_ws::bridge` ends the raw stream at once after a Close of the far end. A TCP socket that closes with unread
-  bytes is reset, and its peer can lose bytes that it did not read.
-
-## Approach
-
-1. `pod-ws`: `bridge_with` over a session of the caller, with `Copying { chunk, linger }`; `with_read_chunk`; a large
-   frame of a server with no copy of its payload. The present callers of `bridge` keep what they get. After a write that
-   passed its bound, a session sends no frame: the far end would read it as the rest of the frame that was cut.
-2. The crate `pod-portal`: the owner check over the socket parser of `pod-hostprobe`, the codes, the token, the
-   targets, the slots, the line of the connections with no token, the copy, the stop.
-3. The server sends its pings with `watch_liveness` and no count of the missed answers. The idle bound of a read finds a
-   dead client; `TCP_USER_TIMEOUT` ends a connection whose bytes nobody acknowledges. A write to a target fails when the
-   target took no byte for `--stall-after` (by default two times `--dead-after`): the Close 1011 and `target_stalled`.
-4. The binary `podportal`. The status socket is a socket of `pod-control` with the tier `read`. A start binds it beside
-   its path and renames it over the socket of a server that drains; a socket that cannot be made does not stop a start.
-   The start compares the most memory of the connections with the limit of the cgroup.
-5. The owner of a target is checked before the connect and after it; both checks and the connect share one time.
-6. The static job, the release assets, the installer, and `scripts/portal-compare.py` against `dbrelay`.
-
-What is written: each step. What is open: the generated manual of the present flags (crates/pod-portal/man), the run of the
-tests and of the five plants, one bound for the buffers of all the connections together, the numbers of `scripts/portal-compare.py`, the size of the binary, and the trial of the consumer.
-
-## Prove
-
-```sh
-cargo test -p pod-ws --all-features
-cargo test -p pod-portal --all-features -- --ignored write_the_generated_files
-cargo test -p pod-portal --all-features
-cargo test -p pod-hostprobe --lib memory
-sh scripts/plant-each.sh portal-foreign-listener-passes portal-any-token-opens portal-owner-checked-one-time
-sh scripts/plant-each.sh portal-stalled-target-kept portal-full-line-cuts-nobody
-sh scripts/install/test-podportal.sh --strict
-```
 
 # T-4534: `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client
 

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-ws/src/taken.rs b/crates/pod-ws/src/taken.rs
+index a71b4e7b..85f17105 100644
+--- a/crates/pod-ws/src/taken.rs
++++ b/crates/pod-ws/src/taken.rs
+@@ -165,7 +165,7 @@ impl Window {
+     /// uncounted never holds one back for ever.
+     pub(crate) fn room_for(&self, want: usize) -> Room {
+         let state = self.state();
+-        let Some(window) = state.window else { return Room::For(want) };
++        let Some(window) = state.window.map(|_| u64::MAX) else { return Room::For(want) };
+         let part = want.min(usize::try_from(window / 2).unwrap_or(usize::MAX));
+         if state.sent - state.taken + part as u64 <= window {
+             Room::For(part)

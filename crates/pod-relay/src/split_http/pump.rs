@@ -9,7 +9,7 @@ use tokio::sync::{oneshot, watch};
 use crate::context::Context;
 use crate::http_road::conn::{Conn, Dial, request};
 use crate::relay::Relay;
-use crate::stream::CloseSlot;
+use crate::stream::{CloseSlot, Ended};
 use pod_ws::Trust;
 
 use super::{CLOSE_TIMEOUT, EOF_HEADER, GET_WAIT_MS, MAX_CHUNK, POST_WAIT_MS, REQUEST_TIMEOUT, auth_headers};
@@ -44,7 +44,7 @@ pub(super) fn is_cap_hit(status: u16, reason: &str, body: &str) -> bool {
 fn note_err(slot: &CloseSlot, msg: String) {
     let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
     if guard.is_none() {
-        *guard = Some(msg);
+        *guard = Some(Ended::Failed(msg));
     }
 }
 

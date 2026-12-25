@@ -93,7 +93,7 @@ where
             if !share.hold(session.ahead() + READ) {
                 break ReadAhead::InUse;
             }
-            match session.read_ahead().await {
+            match session.read_ahead(share.bytes).await {
                 ReadAhead::Bytes(_) => came = true,
                 end => break end,
             }

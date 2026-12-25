@@ -1,0 +1,14 @@
+diff --git a/crates/pod-relay-serve/src/ssh/taken.rs b/crates/pod-relay-serve/src/ssh/taken.rs
+index 77f0eb44..7afb5bdb 100644
+--- a/crates/pod-relay-serve/src/ssh/taken.rs
++++ b/crates/pod-relay-serve/src/ssh/taken.rs
+@@ -40,8 +40,8 @@ impl Count {
+ 
+     /// Write `bytes` to the target, and count them once it took them all.
+     pub(super) async fn write<W: AsyncWrite + Unpin>(&self, target: &mut W, bytes: &[u8]) -> io::Result<()> {
+-        target.write_all(bytes).await?;
+         self.taken.fetch_add(bytes.len() as u64, Ordering::SeqCst);
++        target.write_all(bytes).await?;
+         self.more.notify_one();
+         Ok(())
+     }

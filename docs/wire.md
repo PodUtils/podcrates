@@ -38,7 +38,7 @@ gives the form of the vectors, and section 8 the versions.
 - An IPv6 address is written bare in the path: `/connect/2001:db8::1/22`.
 - The relay dials the target before the upgrade; a target it cannot reach is a plain HTTP `502`.
 - After the `101`, binary frames carry the raw TCP stream, both ways.
-- There is no prefix, no control message and no subprotocol.
+- There is no prefix and no subprotocol, and no control message but those of `?end=frame` and `?taken=frame`.
 - Frame boundaries mean nothing; the receiver joins the bytes.
 - A client masks each frame it sends, with a fresh key (RFC 6455, section 5.3).
 - A server masks no frame.
@@ -47,6 +47,36 @@ gives the form of the vectors, and section 8 the versions.
 - A zero-length binary frame is a keepalive; the receiver skips it.
 - The relay's largest frame is 262144 bytes; podssh sends 32 KiB at most in one.
 - A Close payload is a u16 code, then a reason of 123 bytes at most.
+- After the client's Close, the relay shuts the writing side of the target, and the target's bytes still come.
+- A web page reads nothing after its own Close, so it asks for `?end=frame` in the upgrade.
+- The relay role's first frame is then the text `{"type":"hello","end":"frame"}`, before a lazy dial too.
+- A relay that does not know the option sends no such frame; the client then sends no end frame.
+- The client's text frame `{"type":"end"}` shuts the writing side of the target, after the bytes before it.
+- The session goes on: the target's bytes come until its own end, which closes `1000 target closed`.
+- Payload after the end frame closes `1003 data after the end frame`; a second end frame is skipped.
+- A reader of each of the two frames ignores the members that it does not know.
+- `/relays.json` has `forward.end` with the value `frame` where the relay takes the option.
+- A WebSocket cannot tell a sender to wait, so a client asks for `?taken=frame`, alone or with other options.
+- A client that sends a lease does not ask, as the lease signs its whole path.
+- A relay that knows the option says its window N, in bytes, in the header `X-Relay-Taken` of the `101` (of the `200` over HTTP/2).
+- Its first frame is one hello for all options: `{"type":"hello","taken":"frame","window":N}`, with `"end":"frame"` where that was asked too.
+- A relay can count and take no end frame, as the Worker of the default relay: its hello then has no `end`, also when both were asked, and the client sends no end frame.
+- N is the payload that the client may have sent and the relay has not counted: 3 MiB at a relay with a queue of 4 MiB, 16 MiB at the relay role.
+- The relay's text frame `{"type":"taken","bytes":T}` counts all payload bytes from the start whose write to the target ended.
+- The count says what the relay's connection to the target took. It says nothing of the program of the target.
+- The relay sends a count after each N/8 more, and one when its last count is old; never more than one for each 64 KiB.
+- Thus less than 64 KiB can stay uncounted. A client keeps no window under 128 KiB, and sends as with no option.
+- The client keeps (sent - T) at N or less. With the header, it does so from its first byte.
+- With no header, it sends with no wait until the hello comes, and what it sent before the hello counts.
+- With no header and no hello as the first frame, it does so for the whole session.
+- While an upload waits, the client reads the socket on into a buffer of 4 MiB, as the counts come behind the target's bytes.
+- When that buffer is full too, the client sends with no window.
+- A blocking caller that writes with no reader has the window by the header alone: with no header, it reads the hello at its first read.
+- The end of the client's side (its Close, or the end frame) waits for no window.
+- A T that falls, that passes what was sent, or that is no whole number is a fault: the client closes `1002`.
+- A client ignores the members and the types of a text that it does not know; a client that did not ask gets no text.
+- `/relays.json` has `forward.taken` with the value `frame` where the relay takes the option.
+- The texts, with the reading of each, are `crates/pod-relay-core/vectors/taken.json`, beside the vectors of section 7.
 - A normal end is `1000`; the other forward codes are in `PodUtils/podssh:docs/relay.md`, "Errors and close codes".
 - The relay role also serves `/v1/layer/<host>/<port>`: the same upgrade, and each link carries the layer of section 5.
 

@@ -11,7 +11,7 @@
 use ed25519_dalek::VerifyingKey;
 use pod_cover::delegate::{self, DelegatedError};
 use pod_cover::{Credential, wire};
-use pod_ws::client::{ConnectError, WRITE_TIMEOUT, upgrade_carrying};
+use pod_ws::client::{ConnectError, WRITE_TIMEOUT, upgrade_taking};
 use pod_ws::headers::{Extra, Header, Zeroizing};
 use pod_ws::{RelaySession, WsClientConfig};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -80,11 +80,12 @@ pub async fn connect(config: &WsClientConfig, token: &str, subject: [u8; 32]) ->
     carried.push((wire::CREDENTIAL_HEADER, Zeroizing::new(wire::encode_wire(&credential))));
     let extra = Extra::checked(carried)?;
     let host_header = pod_proxy::authority(&at.host, at.port);
-    let upgraded = upgrade_carrying(tls, &host_header, &at.path, token, &extra);
-    let (tls, pending) = tokio::time::timeout(config.timeout, upgraded)
+    let upgraded = upgrade_taking(tls, &host_header, &at.path, token, &extra);
+    let (tls, pending, offer) = tokio::time::timeout(config.timeout, upgraded)
         .await
         .map_err(|_| ConnectError::Timeout { step: "the WebSocket upgrade", after: config.timeout })??;
-    Ok(RelaySession::over_tls(tls, peer, pending, config.idle_timeout, WRITE_TIMEOUT).with_limits(config.limits))
+    let session = RelaySession::over_tls(tls, peer, pending, config.idle_timeout, WRITE_TIMEOUT);
+    Ok(session.with_limits(config.limits).with_taken(offer))
 }
 
 /// The exporter of a client's TLS connection that a credential binds: the

@@ -1,0 +1,6 @@
+# A client reads the counts of the relay and ignores its window: the relay's
+# queue passes its bound, and the test of the slow target must fail.
+ENTRY=T-4532
+GROUP=relay
+EXPECT='test an_upload_to_a_slow_target_is_whole_with_the_count_and_ends_with_1013_without \.\.\. FAILED'
+RUN='cargo test -p pod-ws --test taken -- an_upload_to_a_slow_target_is_whole_with_the_count_and_ends_with_1013_without'

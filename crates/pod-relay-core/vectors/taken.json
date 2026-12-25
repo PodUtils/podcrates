@@ -1,0 +1,143 @@
+{
+  "about": "The texts of ?taken=frame on the forward road. hello: the query, the window of the relay, and its first frame (null: none). count: a text after `before` bytes counted of `sent`; `taken` is the count after it (null: a fault of the relay); written: a relay writes this text.",
+  "vectors": [
+    {
+      "name": "no option gets no text",
+      "kind": "hello",
+      "query": "",
+      "counts": false,
+      "window": 3145728,
+      "text": null
+    },
+    {
+      "name": "the count alone",
+      "kind": "hello",
+      "query": "?taken=frame",
+      "counts": true,
+      "window": 3145728,
+      "text": "{\"type\":\"hello\",\"taken\":\"frame\",\"window\":3145728}"
+    },
+    {
+      "name": "the end frame alone",
+      "kind": "hello",
+      "query": "?end=frame",
+      "counts": false,
+      "window": 3145728,
+      "text": "{\"type\":\"hello\",\"end\":\"frame\"}"
+    },
+    {
+      "name": "both options, one hello",
+      "kind": "hello",
+      "query": "?end=frame&taken=frame",
+      "counts": true,
+      "window": 3145728,
+      "text": "{\"type\":\"hello\",\"end\":\"frame\",\"taken\":\"frame\",\"window\":3145728}"
+    },
+    {
+      "name": "both options in the other order, and a lazy dial",
+      "kind": "hello",
+      "query": "?taken=frame&dial=lazy&end=frame",
+      "counts": true,
+      "window": 16777216,
+      "text": "{\"type\":\"hello\",\"end\":\"frame\",\"taken\":\"frame\",\"window\":16777216}"
+    },
+    {
+      "name": "another value asks for nothing",
+      "kind": "hello",
+      "query": "?taken=1",
+      "counts": false,
+      "window": 3145728,
+      "text": null
+    },
+    {
+      "name": "a first count",
+      "kind": "count",
+      "sent": 400000,
+      "before": 0,
+      "text": "{\"type\":\"taken\",\"bytes\":393216}",
+      "taken": 393216,
+      "written": true
+    },
+    {
+      "name": "a count of all that was sent",
+      "kind": "count",
+      "sent": 400000,
+      "before": 393216,
+      "text": "{\"type\":\"taken\",\"bytes\":400000}",
+      "taken": 400000,
+      "written": true
+    },
+    {
+      "name": "the same count again",
+      "kind": "count",
+      "sent": 400000,
+      "before": 393216,
+      "text": "{\"type\":\"taken\",\"bytes\":393216}",
+      "taken": 393216,
+      "written": true
+    },
+    {
+      "name": "a member that is not known",
+      "kind": "count",
+      "sent": 400000,
+      "before": 0,
+      "text": "{\"type\":\"taken\",\"bytes\":65536,\"later\":[1]}",
+      "taken": 65536,
+      "written": false
+    },
+    {
+      "name": "a type that is not known",
+      "kind": "count",
+      "sent": 400000,
+      "before": 7,
+      "text": "{\"type\":\"later\",\"bytes\":9}",
+      "taken": 7,
+      "written": false
+    },
+    {
+      "name": "a count that falls",
+      "kind": "count",
+      "sent": 400000,
+      "before": 393216,
+      "text": "{\"type\":\"taken\",\"bytes\":393215}",
+      "taken": null,
+      "written": false
+    },
+    {
+      "name": "a count past what was sent",
+      "kind": "count",
+      "sent": 400000,
+      "before": 0,
+      "text": "{\"type\":\"taken\",\"bytes\":400001}",
+      "taken": null,
+      "written": false
+    },
+    {
+      "name": "a count that is no number",
+      "kind": "count",
+      "sent": 400000,
+      "before": 0,
+      "text": "{\"type\":\"taken\",\"bytes\":\"65536\"}",
+      "taken": null,
+      "written": false
+    },
+    {
+      "name": "a negative count",
+      "kind": "count",
+      "sent": 400000,
+      "before": 0,
+      "text": "{\"type\":\"taken\",\"bytes\":-1}",
+      "taken": null,
+      "written": false
+    },
+    {
+      "name": "a count with no bytes",
+      "kind": "count",
+      "sent": 400000,
+      "before": 0,
+      "text": "{\"type\":\"taken\"}",
+      "taken": null,
+      "written": false
+    }
+  ]
+}

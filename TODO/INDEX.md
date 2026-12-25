@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1651 entries: 217 open, 60 partial, 11 blocked, 1363 done.**
+**1653 entries: 217 open, 61 partial, 11 blocked, 1364 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 26 | 0 | 359 | 397 |
-| P2 | 104 | 18 | 7 | 732 | 861 |
+| P1 | 12 | 27 | 0 | 359 | 398 |
+| P2 | 104 | 18 | 7 | 733 | 862 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 217 | 60 | 11 | 1363 | 1651 |
+| **All** | 217 | 61 | 11 | 1364 | 1653 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1686,6 +1686,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4517](roads.md) | P2 | L | M4 | feature | open | `pod-ts`: a node on a private tailnet with a long path and loss: its DERP map, WebSocket for each region, the queue and the path choice (GitHub #339) |
 | [T-4518](upkeep.md) | P2 | S | M5 | defect | open | `cloud-setup.sh`: hold the pins of zig and cargo-zigbuild, and fail when a requested tool is missing (GitHub #340) |
 | [T-4519](upkeep.md) | P3 | S | M5 | defect | done | `pod-todo`: a pull request that GitHub deleted has a line in the list of the numbers |
+| [T-4520](relay.md) | P2 | S | M2 | feature | done | `pod-relay-serve`: a client that cannot read after its own Close says the end of its side in a frame |
 | [T-4521](adapters.md) | P1 | S | M3 | defect | partial | `pod-warp`: a team account has a word in `managed`, and a field of an unknown form costs the device (PodUtils/podnet#1075) |
 | [T-4522](relay.md) | P1 | M | M4 | feature | partial | `pod-portal`: a server of WebSockets that copies each one to a fixed local target, and `podportal` |
 | [T-4523](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream past the limits of a relay's session and past the loss of a relay, and the limits as a document |
@@ -1697,4 +1698,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4529](roads.md) | P1 | L | M4 | feature | partial | `podrelay`: nets that the relay does not know before: a signed list for each owner's key, legs by key between its members, and pairs that survive a restart |
 | [T-4530](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the squashfs reader makes room for the size that an inode states before a block reads |
 | [T-4531](adapters.md) | P2 | S | M5 | defect | done | `pod-cloudflare`: cloudflared 2026.12.2: the edge gets TLS 1.3 alone, and the pin moves |
+| [T-4532](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`, `pod-relay-serve`: an upload through a relay waits for a slow target, by the count of the bytes that it took |
 | [T-4534](relay.md) | P1 | M | M4 | defect | done | `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client |

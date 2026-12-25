@@ -94,8 +94,10 @@ async fn serve(mut socket: TcpStream, expected: String, target: SocketAddr) {
         head.lines()
             .find_map(|l| l.split_once(':').filter(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim()))
     };
-    let path = head.split(' ').nth(1);
-    let (Some(key), true, Some(GOOD)) = (header("sec-websocket-key"), path == Some(&expected), header("x-relay-token"))
+    // A relay that does not know an option ignores the query.
+    let path = head.split(' ').nth(1).and_then(|target| target.split('?').next());
+    let (Some(key), true, Some(GOOD)) =
+        (header("sec-websocket-key"), path == Some(expected.as_str()), header("x-relay-token"))
     else {
         let body = "missing or wrong token";
         let answer =
