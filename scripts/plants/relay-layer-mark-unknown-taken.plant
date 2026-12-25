@@ -1,0 +1,7 @@
+# The reader of a connect token's text takes a text with an unknown mark of
+# the layer as a bare token, so an operator sends the mark to the relay and
+# says no reason; the test of the unknown marks must fail.
+ENTRY=T-4527
+GROUP=relay
+EXPECT='test pair::sign::tests::an_unknown_mark_is_refused_and_no_error_holds_the_token \.\.\. FAILED'
+RUN='cargo test -p pod-relay --features pair --lib -- pair::sign::tests::an_unknown_mark_is_refused_and_no_error_holds_the_token --exact'

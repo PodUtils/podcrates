@@ -77,6 +77,7 @@ impl Pair {
             stop_token: self.stop_token.clone(),
             expires_ms,
             once: self.once,
+            layered: self.layered,
         }
     }
 }

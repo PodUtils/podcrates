@@ -35,11 +35,14 @@ pub mod part;
 pub mod renew;
 /// A pair's stop token, rotated in podssh's relay role (podssh T-615).
 pub mod rotate;
+/// The text of a connect token with the sign of the resumable layer.
+pub mod sign;
 /// The labels of the store, and the pair with the most time left (podnet).
 pub mod stored;
 
 pub use error::PairError;
 pub(crate) use error::{check_label, not_made, refused};
+pub use sign::{LAYER_MARK, read_token_text};
 pub use stored::{labels, labels_from, newest, newest_from};
 
 /// A pair, as `POST /v1/pair` gives it.
@@ -58,6 +61,11 @@ pub struct Pair {
     /// (`"once": true`): the store keeps the mark, so that a `403` of a spent
     /// token is named as such.
     pub once: bool,
+    /// Whether the pair's node serves the resumable layer of `pod-session`;
+    /// `None` is not stated. The relay cannot say it: the caller that makes
+    /// the pair, or runs its node, sets it before it gives the operator's
+    /// part away.
+    pub layered: Option<bool>,
 }
 
 impl Pair {
@@ -88,6 +96,7 @@ impl Pair {
             stop_token: self.stop_token.clone(),
             expires_ms: self.expires_ms,
             once: self.once,
+            layered: self.layered,
         }
     }
 }
@@ -100,6 +109,7 @@ impl std::fmt::Debug for Pair {
             .field("tokens", &"<redacted>")
             .field("expires_ms", &self.expires_ms)
             .field("once", &self.once)
+            .field("layered", &self.layered)
             .finish()
     }
 }
@@ -139,7 +149,16 @@ pub fn parse(relay: &Relay, body: &[u8], now_ms: i64) -> Result<Pair, PairError>
         return Err(PairError::ShortLived { left_ms });
     }
     let once = once::said_once(body);
-    Ok(Pair { relay: relay.clone(), name, node_token, connect_token, stop_token, expires_ms: expires, once })
+    Ok(Pair {
+        relay: relay.clone(),
+        name,
+        node_token,
+        connect_token,
+        stop_token,
+        expires_ms: expires,
+        once,
+        layered: None,
+    })
 }
 
 /// `POST /v1/pair` with `{}`, and once more with this client's key when the
@@ -239,6 +258,8 @@ struct StoredRef<'a> {
     expires: i64,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     once: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    layered: Option<bool>,
 }
 
 /// A pair as it is read; its tokens go into `Zeroizing` at once.
@@ -252,6 +273,8 @@ struct Stored {
     expires: i64,
     #[serde(default)]
     once: bool,
+    #[serde(default)]
+    layered: Option<bool>,
 }
 
 /// The operator's part of a pair, as its file holds it: what an operator
@@ -264,6 +287,8 @@ struct OperatorPartRef<'a> {
     expires: i64,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     once: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    layered: Option<bool>,
 }
 
 /// The operator's part, as it is read back; a whole pair has these fields too.
@@ -275,6 +300,8 @@ struct OperatorStored {
     expires: i64,
     #[serde(default)]
     once: bool,
+    #[serde(default)]
+    layered: Option<bool>,
 }
 
 /// The operator's part of a pair: the relay, the pair's name and the connect
@@ -287,6 +314,8 @@ pub struct OperatorPart {
     pub expires_ms: i64,
     /// The connect token takes one upgrade alone ([`Pair::once`]).
     pub once: bool,
+    /// Whether the node serves the resumable layer ([`Pair::layered`]).
+    pub layered: Option<bool>,
 }
 
 impl OperatorPart {
@@ -298,6 +327,7 @@ impl OperatorPart {
             connect_token: pair.connect_token.clone(),
             expires_ms: pair.expires_ms,
             once: pair.once,
+            layered: pair.layered,
         }
     }
 
@@ -314,6 +344,7 @@ impl std::fmt::Debug for OperatorPart {
             .field("connect_token", &"<redacted>")
             .field("expires_ms", &self.expires_ms)
             .field("once", &self.once)
+            .field("layered", &self.layered)
             .finish()
     }
 }
@@ -326,14 +357,14 @@ pub fn read_operator_file(path: &Path) -> Result<OperatorPart, PairError> {
     let refused = |why: &str| PairError::File { path: path.to_path_buf(), why: why.to_string() };
     let stored: OperatorStored =
         serde_json::from_str(&text).map_err(|_| refused("it holds no operator's part of a pair"))?;
-    let OperatorStored { relay, name, connect_token, expires, once } = stored;
+    let OperatorStored { relay, name, connect_token, expires, once, layered } = stored;
     let connect_token = Zeroizing::new(connect_token);
     check_node_name(&name).map_err(|_| refused("it names no pair"))?;
     if !valid_token(&connect_token) {
         return Err(refused("it holds no usable connect token"));
     }
     let relay = parse_relay(&relay).map_err(|_| refused("it names no relay"))?;
-    Ok(OperatorPart { relay, name, connect_token, expires_ms: expires, once })
+    Ok(OperatorPart { relay, name, connect_token, expires_ms: expires, once, layered })
 }
 
 /// `pair-<label>.json`. A label is the user's name for a pair (podssh T-083); it must
@@ -360,6 +391,7 @@ pub fn store_in_first(dirs: &[PathBuf], label: &str, pair: &Pair) -> Result<Path
         stop_token: pair.stop_token(),
         expires: pair.expires_ms,
         once: pair.once,
+        layered: pair.layered,
     };
     let body = Zeroizing::new(serde_json::to_vec(&stored).map_err(|e| PairError::Store(e.to_string()))?);
     cache::store_file_in_first(dirs, &name, &body).map_err(PairError::Store)
@@ -396,11 +428,11 @@ fn parse_stored(text: &str) -> Result<Pair, &'static str> {
             .is_ok_and(|v| v.get("connect_token").is_some() && v.get("node_token").is_none());
         if operator_part { "is the operator's part of a pair, with no node token" } else { "does not parse as a pair" }
     })?;
-    let Stored { relay, name, node_token, connect_token, stop_token, expires, once } = stored;
+    let Stored { relay, name, node_token, connect_token, stop_token, expires, once, layered } = stored;
     let (node_token, connect_token, stop_token) =
         (Zeroizing::new(node_token), Zeroizing::new(connect_token), Zeroizing::new(stop_token));
     let relay = parse_relay(&relay).map_err(|_| "names no relay")?;
-    Ok(Pair { relay, name, node_token, connect_token, stop_token, expires_ms: expires, once })
+    Ok(Pair { relay, name, node_token, connect_token, stop_token, expires_ms: expires, once, layered })
 }
 
 /// Forget the pair kept under `label`, in each directory where it is ours, a
@@ -424,6 +456,7 @@ pub fn write_operator_file(path: &Path, pair: &Pair) -> std::io::Result<()> {
         connect_token: pair.connect_token(),
         expires: pair.expires_ms,
         once: pair.once,
+        layered: pair.layered,
     };
     let body = Zeroizing::new(serde_json::to_vec_pretty(&part).map_err(std::io::Error::other)?);
     let mut file = cache::create_new_private(path)?;
