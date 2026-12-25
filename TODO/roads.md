@@ -3468,7 +3468,7 @@ middleware can keep the same state.
 **Milestone:** M4
 **Priority:** P3
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -3484,16 +3484,39 @@ middleware can keep the same state.
 
 ## Approach
 
-1. After T-036: the role serves `POST /v1/pair/NAME/renew` with the node token; the old path stays until podssh moves.
-2. The role writes `expires` in each mint and pair answer, refuses an expired token with 401, and issues a long-lived token only on a request that asks for it, with a field that says so.
-3. `pod-relay`: `renew` takes the new path and the node token; the node renews at half of the life; a pair file keeps `expires`.
-4. Tests on the loopback: a renewal keeps the name and moves `expires`; an expired token gets 401; plants.
+The contract, agreed with the agent of the default relay, whose Worker gets
+the same. The path stays `/v1/renew/NAME`; the path of the ask is not taken.
+
+1. The renewal: `POST /v1/renew/NAME`, `X-Relay-Token` with the node token
+   or the stop token. `200 {"name","expires"}`, the end in ms since the
+   epoch: 72 h from then, and never earlier than it was. The three tokens
+   stay, and a live socket hears nothing. The connect token and a pair that
+   ended get `403`: a renewal brings no pair back.
+2. The replacement (PodUtils/podssh@T-1155), as a frozen node holds its name
+   for more than 10 minutes: `WSS /v1/node/NAME?replace=1` with the node
+   token. The older socket gets `1001 node replaced`, and the new node is
+   taken at once with a new generation. The operators of the older node get
+   `1011 node disconnected`: a released client resumes after it, and ends
+   its session after a `1001` that it does not know.
+3. More than one replacement of a name in 5 s: `429` with `Retry-After`, and
+   the node that is there stays. Without `?replace=1`: `409`, with the age
+   in whole seconds in `X-Relay-Node-Age`. A relay that does not know
+   `?replace=1` answers `409`.
+4. `pod-relay`: a node renews its pair by itself at half of the life, with a
+   jitter, and keeps the new end in the file of the pair. It asks for a
+   replacement of its own older socket alone, and never after it was
+   replaced itself.
+5. The expiry of each token (ask 4): the Correction of 2026-12-08.
 
 ## Prove
 
 ```sh
-cargo test -p pod-relay-serve --all-features renew
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-ws --all-features retry_after
 cargo test -p pod-relay --all-features renew
+cargo test -p pod-relay --all-features --test node_renews --test reverse_conflict --test reverse_closes --test session_policy --test wire_vectors
+cargo test -p pod-relay-serve --all-features --test ssh_reverse --test ssh_reverse_replace --test conform --test relay_limits
+python3 -I scripts/check-wire-vectors.py
 ```
 
 ## Start condition
@@ -3505,6 +3528,17 @@ T-036 is done.
 2026-12-08, the ruling "Relays" (GitHub #312, `docs/decisions.md`; calls C1681 to C1687). The tokens and their expiry are T-3100's (`pod_relay_core::token`):
 each token carries its `expMs`, and a token past it is refused. The
 renewal goes with T-036 and T-3106.
+
+2026-12-25, on the branch `pair-renew`: the parts 1 to 4 are written, with
+their tests and three plants, and not compiled on the host of the writer
+(call C2434). Open:
+
+- The Prove, the three plants, and the generated files: `relay-facts.json`,
+  `vectors/docs/` and the manual of `podrelay`.
+- The Worker of the default relay. The version of the contract
+  (`contract::ssh::VERSION`) stays until it serves the renewal and the
+  replacement: the pin of `pod-services` is the version of the live document.
+- The word of podnet that a node that renews by itself is its ask 3.
 
 # T-2106: `pod-wormhole` and the code pairing of `pod-relay`: an ML-KEM-768 exchange under the SPAKE2 key, so a recorded mailbox gives no secret (GitHub #294)
 

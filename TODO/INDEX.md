@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1646 entries: 219 open, 57 partial, 11 blocked, 1359 done.**
+**1646 entries: 218 open, 58 partial, 11 blocked, 1359 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
 | P1 | 12 | 25 | 0 | 357 | 394 |
 | P2 | 104 | 18 | 7 | 730 | 859 |
-| P3 | 103 | 14 | 4 | 269 | 390 |
-| **All** | 219 | 57 | 11 | 1359 | 1646 |
+| P3 | 102 | 15 | 4 | 269 | 390 |
+| **All** | 218 | 58 | 11 | 1359 | 1646 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1302,7 +1302,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2046](roads.md) | P2 | M | M4 | feature | done | `pod-egress`: a stand-in proxy that refuses IP literals, maps names, and has plain TCP, SOCKS5 and MITM TLS faces (PodUtils/podnet#820) |
 | [T-2047](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: a session budget in `Settings` that `byte_budget`, `meter_for` and the edge leg of `pod-cloudflare` read (PodUtils/podnet#821) |
 | [T-2048](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve`: a state file that a second host of the deployment reads, so that it serves the pairs of the first (PodUtils/podnet#822, asks 1, 2 and 5) |
-| [T-2049](roads.md) | P3 | M | M4 | feature | open | `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4) |
+| [T-2049](roads.md) | P3 | M | M4 | feature | partial | `pod-relay-serve` and `pod-relay`: the renewal of a pair with the node token, and the expiry of each token (PodUtils/podnet#822, asks 3 and 4) |
 | [T-2050](relay.md) | P2 | M | M2 | feature | done | `pod-link` and `pod-session`: a link profile from which each timeout comes, with the profiles `default` and `degraded` (PodUtils/podnet#823) |
 | [T-2051](relay.md) | P2 | M | M2 | feature | done | `pod-offline`: a queue of jobs over the spool, run one time with no shell and collected by id (PodUtils/podnet#824) |
 | [T-2052](relay.md) | P2 | S | M2 | defect | done | `pod-link`: the text of a key that the pin refused names the key two times and keeps a Debug dump as its source (PodUtils/podnet#868, ask 1) |

@@ -209,6 +209,11 @@ is data of `pod-services` (`ajam-relay.toml`, `ajam-ts-relay.toml`,
 relay that does not publish its cap. `Limits::published` gives the limits as
 a document writes them.
 
+`ssh::path::RENEW` is the renewal of a pair, by the node token or the stop
+token. `ssh::reverse` has the replacement of a node: `REPLACE` (the query
+`replace=1`), `REPLACE_EVERY_MS`, `NODE_AGE_HEADER` and `REPLACED`, the
+Close of the older socket.
+
 `contract::facts::document` makes one JSON document from the constants
 and the facts of each deployment that the caller gives:
 `vectors/relay-facts.json` (schema `relay-facts.v1`). Its parts:
