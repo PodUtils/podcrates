@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/bin/podportal/run.rs b/crates/pod-portal/src/bin/podportal/run.rs
+index da3de005..890ee366 100644
+--- a/crates/pod-portal/src/bin/podportal/run.rs
++++ b/crates/pod-portal/src/bin/podportal/run.rs
+@@ -122,7 +122,7 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
+ /// The listener of the server that runs, with `--replace`. A failure is a
+ /// line of the log, and the start goes on: the port decides.
+ async fn replaced(flags: &Flags, log: &Log) -> Option<(std::net::TcpListener, Old)> {
+-    let path = flags.status_socket.clone().filter(|_| flags.replace)?;
++    let path = flags.status_socket.clone().filter(|_| flags.replace && flags.max_connections == 0)?;
+     let at = flags.listen;
+     let taken = tokio::task::spawn_blocking(move || replace::take(&path, at)).await.ok()?;
+     taken.unwrap_or_else(|e| {

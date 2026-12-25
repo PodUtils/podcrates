@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1649 entries: 218 open, 59 partial, 11 blocked, 1361 done.**
+**1650 entries: 218 open, 59 partial, 11 blocked, 1362 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 26 | 0 | 357 | 395 |
+| P1 | 12 | 26 | 0 | 358 | 396 |
 | P2 | 104 | 18 | 7 | 732 | 861 |
 | P3 | 102 | 15 | 4 | 269 | 390 |
-| **All** | 218 | 59 | 11 | 1361 | 1649 |
+| **All** | 218 | 59 | 11 | 1362 | 1650 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1696,3 +1696,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4529](roads.md) | P1 | L | M4 | feature | partial | `podrelay`: nets that the relay does not know before: a signed list for each owner's key, legs by key between its members, and pairs that survive a restart |
 | [T-4530](podvm.md) | P2 | S | M6 | defect | done | `pod-guest`: the squashfs reader makes room for the size that an inode states before a block reads |
 | [T-4531](adapters.md) | P2 | S | M5 | defect | done | `pod-cloudflare`: cloudflared 2026.12.2: the edge gets TLS 1.3 alone, and the pin moves |
+| [T-4534](relay.md) | P1 | M | M4 | defect | done | `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client |

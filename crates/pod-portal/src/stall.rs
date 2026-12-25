@@ -1,15 +1,27 @@
-//! The watch of a target that takes no bytes: a write to it that waits past
-//! a bound fails, so that a target that stands still does not hold a slot.
+//! The watch of a target that takes no bytes: a write to it fails once the
+//! target took no byte for a bound, so that a target that stands still does
+//! not hold a slot.
+//!
+//! What counts is what the target acknowledged, and not what the send buffer
+//! of this host took: a full buffer can take one more part from time to time
+//! with no acknowledgement. Linux and Android tell the bytes of a socket that
+//! the peer did not acknowledge ([`Up::queued`]). Where nothing tells them,
+//! the bytes that the buffer takes count. The buffer is then tried at each
+//! look, so that it is full soon.
 
 use std::io;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::sync::Notify;
-use tokio::time::{Sleep, sleep};
+use tokio::time::{Instant, Sleep, sleep};
+
+/// The longest time between two looks at a target that takes no bytes.
+const LOOK: Duration = Duration::from_secs(1);
 
 /// The stream of a target.
 pub(crate) trait Up: AsyncRead + AsyncWrite + Send + Unpin {
@@ -19,28 +31,97 @@ pub(crate) trait Up: AsyncRead + AsyncWrite + Send + Unpin {
     fn push(&self, _bytes: &[u8]) -> io::Result<usize> {
         Err(io::ErrorKind::WouldBlock.into())
     }
+
+    /// The bytes that the stream took and that the target did not
+    /// acknowledge, where the system tells them.
+    fn queued(&self) -> Option<u64> {
+        None
+    }
 }
 
 impl Up for TcpStream {
     fn push(&self, bytes: &[u8]) -> io::Result<usize> {
         socket2::SockRef::from(self).send(bytes)
     }
+
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    fn queued(&self) -> Option<u64> {
+        use std::os::fd::AsRawFd as _;
+        let mut bytes: libc::c_int = 0;
+        // SAFETY: the descriptor is open, and the call (SIOCOUTQ, with the
+        // number of TIOCOUTQ) writes one int into `bytes`.
+        let told = unsafe { libc::ioctl(self.as_raw_fd(), libc::TIOCOUTQ, &raw mut bytes) };
+        if told == 0 { u64::try_from(bytes).ok() } else { None }
+    }
+}
+
+/// What a [`Watched`] stream tells the other parts of its connection.
+#[derive(Default)]
+pub(crate) struct Held {
+    /// Told at the failure.
+    pub(crate) stalled: Notify,
+    waits: AtomicBool,
+}
+
+impl Held {
+    /// Whether a write waits for the target now: the client is not read then.
+    pub(crate) fn waits(&self) -> bool {
+        self.waits.load(Ordering::Relaxed)
+    }
+}
+
+/// A target that did not take the bytes of a write at once.
+struct Wait {
+    /// The last time that the target took a byte, or the start of the wait.
+    since: Instant,
+    /// The bytes that the target had acknowledged at the last look.
+    acked: Option<u64>,
+    /// The time of the next look.
+    look: Pin<Box<Sleep>>,
 }
 
 /// The stream `up`, whose write fails with `TimedOut` once `up` took no byte
-/// for `limit`.
+/// for `limit`. A write that does not wait makes no system call of its own.
 pub(crate) struct Watched<'a, I> {
     up: I,
     limit: Duration,
-    /// The end of the wait of the write that waits now.
-    wait: Option<Pin<Box<Sleep>>>,
-    /// Told at the failure.
-    stalled: &'a Notify,
+    /// The bytes that `up` took.
+    sent: u64,
+    /// It outlives a write that `up` took in a part, until the target
+    /// acknowledges a byte.
+    wait: Option<Wait>,
+    held: &'a Held,
 }
 
 impl<'a, I: Up> Watched<'a, I> {
-    pub(crate) fn new(up: I, limit: Duration, stalled: &'a Notify) -> Watched<'a, I> {
-        Watched { up, limit, wait: None, stalled }
+    pub(crate) fn new(up: I, limit: Duration, held: &'a Held) -> Watched<'a, I> {
+        Watched { up, limit, sent: 0, wait: None, held }
+    }
+
+    /// `up` ended a write with no push. A wait ends with it, unless the
+    /// target acknowledged nothing since the last look.
+    fn ended(&mut self, done: io::Result<usize>) -> Poll<io::Result<usize>> {
+        self.took(&done);
+        if let Some(wait) = &self.wait {
+            let acked = self.up.queued().map(|queued| self.sent.saturating_sub(queued));
+            if wait.acked.is_none() || acked.is_none() || acked > wait.acked {
+                self.wait = None;
+            }
+        }
+        Poll::Ready(done)
+    }
+
+    /// Count the bytes of a write that ended.
+    fn took(&mut self, done: &io::Result<usize>) {
+        self.held.waits.store(false, Ordering::Relaxed);
+        self.sent += done.as_ref().map_or(0, |bytes| *bytes as u64);
+    }
+
+    /// The target took nothing for the limit.
+    fn stalled(&mut self) -> Poll<io::Result<usize>> {
+        self.held.waits.store(false, Ordering::Relaxed);
+        self.held.stalled.notify_one();
+        Poll::Ready(Err(io::Error::new(io::ErrorKind::TimedOut, words(self.limit))))
     }
 }
 
@@ -59,18 +140,39 @@ impl<I: Up> AsyncWrite for Watched<'_, I> {
     fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, bytes: &[u8]) -> Poll<io::Result<usize>> {
         let this = self.get_mut();
         if let Poll::Ready(done) = Pin::new(&mut this.up).poll_write(cx, bytes) {
-            this.wait = None;
-            return Poll::Ready(done);
+            return this.ended(done);
         }
-        let limit = this.limit;
-        ready!(this.wait.get_or_insert_with(|| Box::pin(sleep(limit))).as_mut().poll(cx));
-        this.wait = None;
-        match this.up.push(bytes) {
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                this.stalled.notify_one();
-                Poll::Ready(Err(io::Error::new(io::ErrorKind::TimedOut, words(limit))))
+        this.held.waits.store(true, Ordering::Relaxed);
+        let every = (this.limit / 8).min(LOOK);
+        loop {
+            let start = || Wait { since: Instant::now(), acked: None, look: Box::pin(sleep(every)) };
+            let wait = this.wait.get_or_insert_with(start);
+            ready!(wait.look.as_mut().poll(cx));
+            let now = Instant::now();
+            wait.look.as_mut().reset(now + every);
+            let queued = this.up.queued();
+            let acked = queued.map(|queued| this.sent.saturating_sub(queued));
+            // With none queued, the target has all that this host sent: the
+            // bytes that wait are in the memory of this program alone.
+            if acked.is_some() && (queued == Some(0) || wait.acked.is_none() || acked > wait.acked) {
+                wait.since = now;
             }
-            done => Poll::Ready(done),
+            wait.acked = acked;
+            let over = now.duration_since(wait.since) >= this.limit;
+            if over && acked.is_some() {
+                return this.stalled();
+            }
+            match this.up.push(bytes) {
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock && over => return this.stalled(),
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+                done => {
+                    if acked.is_none() {
+                        wait.since = now;
+                    }
+                    this.took(&done);
+                    return Poll::Ready(done);
+                }
+            }
         }
     }
 
@@ -82,3 +184,7 @@ impl<I: Up> AsyncWrite for Watched<'_, I> {
         Pin::new(&mut self.get_mut().up).poll_shutdown(cx)
     }
 }
+
+#[cfg(test)]
+#[path = "stall_tests.rs"]
+mod tests;

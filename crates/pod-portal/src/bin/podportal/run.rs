@@ -8,10 +8,12 @@ use std::time::Duration;
 use pod_core::{Class, Failure, Stage};
 use pod_portal::{Note, Portal};
 use tokio::net::TcpListener;
+use tokio::time::Instant;
 
 use super::args::{Flags, Given};
 use super::log::Log;
 use super::manual;
+use super::replace::{self, Handing, Old};
 
 /// The most threads that carry connections: the copy of 32 connections needs
 /// no more, and a host shows each of its processors to a container.
@@ -55,7 +57,20 @@ pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
 async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<(), Failure> {
     // The signals first: one that comes during the start stops the server too.
     let mut signals = Signals::new()?;
-    let listener = bind(flags.listen).await?;
+    let start = async {
+        match replaced(flags, log).await {
+            Some((listener, old)) => {
+                Ok::<_, Failure>((TcpListener::from_std(listener).map_err(no_listener)?, Some(old)))
+            }
+            None => Ok((bind(flags.listen, flags.wait_port, log).await?, None)),
+        }
+    };
+    let (listener, old) = tokio::select! {
+        started = start => started?,
+        () = signals.next() => return Ok(()),
+    };
+    let second = socket2::SockRef::from(&listener).try_clone().map_err(no_listener)?;
+    let handing = Handing::new(second.into());
     let at = listener.local_addr().unwrap_or(flags.listen);
     let targets: Vec<String> = portal.status().targets.into_iter().map(|target| target.name).collect();
     log.note(
@@ -72,28 +87,78 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
     // socket it is still the way into the machine. The accepts run before
     // the socket is made, as a file system can hang.
     let _board = flags.status_socket.as_deref().and_then(|path| {
-        let served = super::board::serve(path, portal.clone());
+        let served = super::board::serve(path, portal.clone(), handing.clone());
         served.inspect_err(|e| log.note(&Note::warn("portal.no_status").failed(e))).ok()
     });
-    signals.next().await;
-    // The end of the task closes the listener: the port is free from here.
+    // This server accepts and has the path of the status socket.
+    if let Some(Err(e)) = old.map(Old::end) {
+        log.note(&Note::warn("portal.not_replaced").with("text", e.to_string()));
+    }
+    let replaced = tokio::select! {
+        () = signals.next() => false,
+        () = handing.gone() => true,
+    };
+    // The end of the task and of the second descriptor closes the listener:
+    // the port is free from here, or a new server has it.
+    handing.close();
     accepts.abort();
     let _ = accepts.await;
     let open = portal.status().open;
-    log.note(&Note::info("portal.stopping").with("open", open).with("drain_seconds", flags.drain.as_secs()));
+    log.note(
+        &Note::info("portal.stopping")
+            .with("open", open)
+            .with("drain_seconds", flags.drain.as_secs())
+            .with("replaced", replaced),
+    );
+    let ended = async { if replaced { portal.hand_over().await } else { portal.stop().await } };
     let each = tokio::select! {
-        each = portal.stop() => each,
+        each = ended => each,
         () = signals.next() => false,
     };
     log.note(&Note::info("portal.down").with("each_connection_ended", each));
     Ok(())
 }
 
-/// The listener at `at`. A port in use has words of its own and is worth a
-/// second try; a port that this user cannot take is not.
-async fn bind(at: SocketAddr) -> Result<TcpListener, Failure> {
+/// The listener of the server that runs, with `--replace`. A failure is a
+/// line of the log, and the start goes on: the port decides.
+async fn replaced(flags: &Flags, log: &Log) -> Option<(std::net::TcpListener, Old)> {
+    let path = flags.status_socket.clone().filter(|_| flags.replace)?;
+    let at = flags.listen;
+    let taken = tokio::task::spawn_blocking(move || replace::take(&path, at)).await.ok()?;
+    taken.unwrap_or_else(|e| {
+        log.note(&Note::warn("portal.not_replaced").failed(&e));
+        None
+    })
+}
+
+fn no_listener(e: std::io::Error) -> Failure {
+    Failure::caused(Stage::Host, Class::Internal, "a second descriptor of the listener", e)
+}
+
+/// The time between two tries of a port that another program has.
+const TRY_AGAIN: Duration = Duration::from_millis(20);
+
+/// The listener at `at`, after at most `wait` for another program that has
+/// the port. A port in use has words of its own and is worth a second try; a
+/// port that this user cannot take is not.
+async fn bind(at: SocketAddr, wait: Duration, log: &Log) -> Result<TcpListener, Failure> {
     use std::io::ErrorKind as K;
-    TcpListener::bind(at).await.map_err(|e| {
+    let end = Instant::now() + wait;
+    let mut told = false;
+    let bound = loop {
+        match TcpListener::bind(at).await {
+            Err(e) if e.kind() == K::AddrInUse && Instant::now() < end => {
+                if !told {
+                    let seconds = wait.as_secs();
+                    log.note(&Note::info("portal.waits").with("listen", at.to_string()).with("seconds", seconds));
+                }
+                told = true;
+                tokio::time::sleep(TRY_AGAIN).await;
+            }
+            bound => break bound,
+        }
+    };
+    bound.map_err(|e| {
         let (class, words) = match e.kind() {
             K::AddrInUse => (Class::TempFail, format!("port_in_use: another program listens on {at}")),
             K::PermissionDenied => (Class::Permission, format!("this user cannot listen on {at}")),

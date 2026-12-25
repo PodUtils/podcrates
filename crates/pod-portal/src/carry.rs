@@ -13,7 +13,8 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::Notify;
 use tokio::time::{sleep, timeout};
 
-use crate::stall::{self, Up, Watched};
+use crate::quiet::{self, Room};
+use crate::stall::{self, Held, Up, Watched};
 
 /// The most bytes of one read of a target, and so of one message: a bulk
 /// copy is not cut in small pieces.
@@ -25,7 +26,7 @@ const STOPS: &str = "the server stops";
 /// The reason of the Close for a target that takes no bytes.
 const STALLS: &str = "the target takes no bytes";
 
-/// The word of a connection whose target took no byte for
+/// The word of a connection whose target acknowledged no byte for
 /// [`Times::stall`].
 pub(crate) const STALLED: &str = "target_stalled";
 
@@ -33,6 +34,9 @@ pub(crate) const STALLED: &str = "target_stalled";
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Times {
     pub(crate) ping: Duration,
+    /// The bound of a silent client while its target takes no bytes; else
+    /// the idle bound of the session holds.
+    pub(crate) dead: Duration,
     pub(crate) stall: Duration,
     pub(crate) linger: Duration,
     pub(crate) drain: Duration,
@@ -49,12 +53,14 @@ pub(crate) struct Ended {
 /// Copy between the session of a client and the stream `up` of its target
 /// until one of them ends, the client is silent for the idle bound of the
 /// session, the target takes no byte for `stall`, or `drain` passed after
-/// `stopped`.
+/// `stopped`. `room` holds the bytes of a client that is read while its target
+/// takes nothing.
 pub(crate) async fn carry<S, I>(
     session: &RelaySession<S>,
     up: I,
     counts: &dyn Tally,
     times: Times,
+    room: &Room,
     stopped: impl Future<Output = ()>,
 ) -> Ended
 where
@@ -65,8 +71,8 @@ where
     let client_first = AtomicBool::new(false);
     let closed = Notify::new();
     let stopping = AtomicBool::new(false);
-    let stalled = Notify::new();
-    let up = Watched::new(up, times.stall, &stalled);
+    let held = Held::default();
+    let up = Watched::new(up, times.stall, &held);
     let how = Copying { chunk: CHUNK, linger: Some(times.linger) };
     let copied = bridge_with(session, up, how, counts, |_| {
         client_first.store(!session.close_sent(), Ordering::SeqCst);
@@ -74,8 +80,11 @@ where
     });
     let pinged = async {
         // The pings alone, with no count of the missed answers: while the
-        // target takes no bytes, the client is not read, and its silence says
-        // nothing. A read that waits past the idle bound finds a dead client.
+        // target takes no bytes, the client is not read, and the count says
+        // nothing. A read that waits past the idle bound finds a dead client,
+        // and `quiet` finds one that nobody reads. The pings go on in that
+        // time: a client that counts each byte as life can wait for a target
+        // that stands still, and find a dead network.
         let lost = session.watch_liveness(times.ping, u32::MAX).await;
         // The bytes that came before the loss still go to the target.
         sleep(times.linger).await;
@@ -92,7 +101,7 @@ where
         .await;
     };
     let stuck = async {
-        stalled.notified().await;
+        held.stalled.notified().await;
         let _ = timeout(times.close, async {
             let _ = session.send_close(code::ERROR, STALLS).await;
             // The client was not read while the target took nothing. A
@@ -113,6 +122,10 @@ where
         },
         lost = pinged => {
             let failure = Failure::from(lost);
+            Ended { why: word(&failure), failure: Some(failure) }
+        }
+        () = quiet::dead(session, &held, times.dead, room) => {
+            let failure = Failure::new(Stage::WebSocket, Class::Timeout, quiet::words(times.dead));
             Ended { why: word(&failure), failure: Some(failure) }
         }
         () = stuck => {

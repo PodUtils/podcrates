@@ -1,0 +1,6 @@
+# A new podportal does not ask the old one for its listener: the test of the
+# connects during replacements must fail.
+ENTRY=T-4534
+GROUP=relay
+EXPECT='test no_connect_is_refused_or_reset_while_servers_are_replaced \.\.\. FAILED'
+RUN='cargo test -p pod-portal --features cli --test replace -- no_connect_is_refused_or_reset_while_servers_are_replaced'

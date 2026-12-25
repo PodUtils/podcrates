@@ -24,7 +24,8 @@ const DAY: u64 = 24 * 60 * 60;
 const PING: Rule = Rule::new("--ping", SPAN, Kind::Span, 1, DAY);
 const DEAD_AFTER: Rule = Rule::new("--dead-after", SPAN, Kind::Span, 2, DAY);
 const STALL_AFTER: Rule = Rule::new("--stall-after", SPAN, Kind::Span, 1, 2 * DAY);
-const DRAIN: Rule = Rule::new("--drain", SPAN, Kind::Span, 0, DAY);
+const DRAIN: Rule = Rule::new("--drain", SPAN, Kind::Span, 0, 7 * DAY);
+const WAIT_PORT: Rule = Rule::new("--wait-port", SPAN, Kind::Span, 0, 60 * 60);
 const MAX_MESSAGE: Rule = Rule::new("--max-message", SIZE, Kind::Bytes, 1, MESSAGE_MOST as u64);
 
 fn ping(raw: &str) -> Result<Duration, String> {
@@ -41,6 +42,10 @@ fn stall_after(raw: &str) -> Result<Duration, String> {
 
 fn drain(raw: &str) -> Result<Duration, String> {
     number::check(&DRAIN, raw).map(Duration::from_secs)
+}
+
+fn wait_port(raw: &str) -> Result<Duration, String> {
+    number::check(&WAIT_PORT, raw).map(Duration::from_secs)
 }
 
 fn max_message(raw: &str) -> Result<usize, String> {
@@ -70,6 +75,15 @@ pub struct Flags {
     /// The address of the listener. It speaks plain HTTP/1.1.
     #[arg(long, value_name = "ADDR:PORT", default_value = "0.0.0.0:8080")]
     pub listen: SocketAddr,
+    /// Wait for the port for at most this time when another program has it.
+    #[arg(long, value_name = "TIME", default_value = "0s", value_parser = wait_port)]
+    pub wait_port: Duration,
+    /// Take the listener of the server that answers at --status-socket. No
+    /// connection is refused or lost. The old server then ends as after a
+    /// signal, with its own --drain. With no such server, this flag does
+    /// nothing.
+    #[arg(long, requires = "status_socket")]
+    pub replace: bool,
     /// The path of the upgrade. PATH/NAME selects the target NAME.
     #[arg(long, value_name = "PATH", default_value = "/ws")]
     pub path: String,
@@ -110,10 +124,10 @@ pub struct Flags {
     /// End a client that sends nothing for this time, no pong either.
     #[arg(long, value_name = "TIME", default_value = "60s", value_parser = dead_after)]
     pub dead_after: Duration,
-    /// End a connection when its target takes no bytes for this time. The
-    /// default is two times --dead-after. A guest can stand still for minutes
-    /// while its disk is busy, and then go on. Give a longer time for such a
-    /// guest. In that time the client gets no pong, and it can leave first.
+    /// End a connection when bytes wait for its target, and the target
+    /// acknowledges none for this time. The default is two times --dead-after.
+    /// A guest can stand still for minutes while its disk is busy, and then go
+    /// on. Give a longer time for such a guest.
     #[arg(long, value_name = "TIME", value_parser = stall_after)]
     pub stall_after: Option<Duration>,
     /// The most bytes of one message of a client, 4 MiB at most. A client
@@ -131,7 +145,8 @@ pub struct Flags {
     /// Append the log to this file. The default is the error output.
     #[arg(long, value_name = "FILE")]
     pub log_file: Option<PathBuf>,
-    /// The time that open connections get after a signal to stop.
+    /// The time that open connections get after a signal to stop, 7 days at
+    /// most.
     #[arg(long, value_name = "TIME", default_value = "0s", value_parser = drain)]
     pub drain: Duration,
 }

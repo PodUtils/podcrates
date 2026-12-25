@@ -1,5 +1,6 @@
-//! The status socket: the control API of `pod-control` with its read tier
-//! alone, and the question of `podportal status`.
+//! The status socket: the state of the server on the control API of
+//! `pod-control`, the method that gives the listener to a new server, and the
+//! question of `podportal status`.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -11,20 +12,27 @@ use pod_core::{Class, Failure, Stage};
 use pod_portal::Portal;
 use pod_portal::Status;
 
-/// The host of the control API: it answers `status`. The tier of the socket
-/// is `read`, so the methods that change a program are not there.
+use super::replace;
 #[cfg(unix)]
-struct Board(Arc<Portal>);
+use super::replace::Handing;
+
+/// The host of the control API: it answers `status`, `metrics` and the
+/// method of [`replace`]. A signal stops the server, and no method does.
+#[cfg(unix)]
+struct Board {
+    portal: Arc<Portal>,
+    handing: Arc<Handing>,
+}
 
 #[cfg(unix)]
 impl pod_control::Host for Board {
     fn status(&mut self, _: &mut pod_control::Context) -> pod_control::Outcome {
-        serde_json::to_value(self.0.status())
+        serde_json::to_value(self.portal.status())
             .map_err(|e| pod_control::Fault::new(pod_control::Code::Internal, e.to_string()))
     }
 
     fn metrics(&mut self, _: &mut pod_control::Context) -> Result<pod_control::Metrics, pod_control::Fault> {
-        let status = self.0.status();
+        let status = self.portal.status();
         let mut metrics = pod_control::Metrics::default();
         metrics.counters.insert("opened_total".into(), status.opened_total);
         for (code, count) in status.refused {
@@ -47,30 +55,40 @@ impl pod_control::Host for Board {
     fn stop(&mut self, _: &mut pod_control::Context) -> pod_control::Outcome {
         Err(pod_control::Fault::unknown_method())
     }
+
+    /// The method of [`replace`] is the only extra one.
+    fn extra(&mut self, _: &str, params: &serde_json::Value, _: &mut pod_control::Context) -> pod_control::Outcome {
+        self.handing.answer(params)
+    }
 }
 
-/// Serve the status of `portal` at `path` until the value is dropped, which
+/// Serve the status of `portal` and the pass of its listener at `path` until the value is dropped, which
 /// removes the socket, unless another server took its place. The server that
 /// starts last has the path: one that drains still holds its own socket.
 #[cfg(unix)]
-pub fn serve(path: &Path, portal: Arc<Portal>) -> Result<pod_control::unix::Server, Failure> {
+pub fn serve(path: &Path, portal: Arc<Portal>, handing: Arc<Handing>) -> Result<pod_control::unix::Server, Failure> {
     let mut settings = pod_control::Settings::new("podportal", env!("CARGO_PKG_VERSION"));
-    settings.same_user = pod_control::Tier::Read;
+    settings.same_user = pod_control::Tier::Operate;
     let listener = take(path, settings.mode).map_err(|e| {
         Failure::caused(Stage::Host, Class::CantCreate, format!("making the status socket {}", path.display()), e)
     })?;
-    let catalogue = pod_control::Catalogue::core();
+    let catalogue = pod_control::Catalogue::new(vec![replace::method()])
+        .map_err(|e| Failure::caused(Stage::Host, Class::Internal, "the methods of the status socket", e))?;
     let (server, incoming) = pod_control::unix::serve_listener(listener, path, settings, catalogue);
     std::thread::Builder::new()
         .name("status".into())
-        .spawn(move || incoming.serve(&mut Board(portal)))
+        .spawn(move || incoming.serve(&mut Board { portal, handing }))
         .map_err(|e| Failure::caused(Stage::Host, Class::Internal, "starting the thread of the status", e))?;
     Ok(server)
 }
 
 /// This system has no Unix socket of a server.
 #[cfg(not(unix))]
-pub fn serve(_path: &Path, _portal: std::sync::Arc<pod_portal::Portal>) -> Result<(), Failure> {
+pub fn serve(
+    _path: &Path,
+    _portal: std::sync::Arc<pod_portal::Portal>,
+    _handing: std::sync::Arc<replace::Handing>,
+) -> Result<(), Failure> {
     Err(Failure::new(Stage::Host, Class::Unsupported, "this system has no status socket"))
 }
 

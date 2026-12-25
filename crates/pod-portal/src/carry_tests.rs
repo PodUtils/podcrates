@@ -17,7 +17,7 @@ const DEAD: Duration = Duration::from_secs(60);
 
 fn times() -> Times {
     let secs = Duration::from_secs;
-    Times { ping: secs(20), stall: DEAD * 2, linger: secs(5), drain: Duration::ZERO, close: secs(2) }
+    Times { ping: secs(20), dead: DEAD, stall: DEAD * 2, linger: secs(5), drain: Duration::ZERO, close: secs(2) }
 }
 
 impl Up for DuplexStream {}
@@ -32,7 +32,7 @@ where
     let (up, target) = tokio::io::duplex(room);
     let task = tokio::spawn(async move {
         let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
-        carry(&session, up, &NoTally, times, stopped).await
+        carry(&session, up, &NoTally, times, &Room::new(ROOM), stopped).await
     });
     (far, target, task)
 }
@@ -82,7 +82,8 @@ async fn a_target_that_waits_does_not_make_its_client_dead() {
     let (up, mut target) = tokio::io::duplex(16);
     let task = tokio::spawn(async move {
         let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
-        carry(&session, up, &NoTally, Times { stall: DEAD * 20, ..times() }, pending()).await
+        let times = Times { stall: DEAD * 20, ..times() };
+        carry(&session, up, &NoTally, times, &Room::new(ROOM), pending()).await
     });
     let client = client(far);
     let sent: Vec<u8> = (0..1000usize).map(|n| (n % 251) as u8).collect();
@@ -104,7 +105,7 @@ async fn narrow(sent: &[u8]) -> (DuplexStream, RelaySession<DuplexStream>, JoinH
     let (up, target) = tokio::io::duplex(16);
     let task = tokio::spawn(async move {
         let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
-        carry(&session, up, &NoTally, times(), pending()).await
+        carry(&session, up, &NoTally, times(), &Room::new(ROOM), pending()).await
     });
     let client = client(far);
     client.send_binary(sent).await.unwrap();
@@ -158,7 +159,7 @@ async fn a_client_that_takes_no_bytes_is_dead() {
     target.write_all(&vec![7; 100 << 10]).await.unwrap();
     let task = tokio::spawn(async move {
         let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
-        carry(&session, up, &NoTally, times(), pending()).await
+        carry(&session, up, &NoTally, times(), &Room::new(ROOM), pending()).await
     });
     assert_eq!(task.await.unwrap().why, "client_dead");
     let took = start.elapsed();
@@ -188,7 +189,7 @@ async fn a_message_over_the_limit_has_its_own_word() {
     let task = tokio::spawn(async move {
         let limits = pod_ws::Limits { message: 1000, frame: 1000 };
         let session = server::session(near, Vec::new(), Some(DEAD)).with_limits(limits);
-        carry(&session, up, &NoTally, times(), pending()).await
+        carry(&session, up, &NoTally, times(), &Room::new(ROOM), pending()).await
     });
     let client = client(far);
     client.send_binary(&[1; 1001]).await.unwrap();

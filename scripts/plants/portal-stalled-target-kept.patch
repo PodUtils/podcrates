@@ -1,15 +1,15 @@
 diff --git a/crates/pod-portal/src/stall.rs b/crates/pod-portal/src/stall.rs
-index 7e285e1c..04474ec3 100644
+index 56220f99..199f2ff8 100644
 --- a/crates/pod-portal/src/stall.rs
 +++ b/crates/pod-portal/src/stall.rs
-@@ -63,7 +63,9 @@ impl<I: Up> AsyncWrite for Watched<'_, I> {
-             return Poll::Ready(done);
-         }
-         let limit = this.limit;
--        ready!(this.wait.get_or_insert_with(|| Box::pin(sleep(limit))).as_mut().poll(cx));
-+        if this.limit > Duration::ZERO {
-+            return Poll::Pending;
-+        }
-         this.wait = None;
-         match this.up.push(bytes) {
-             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+@@ -147,7 +147,9 @@ impl<I: Up> AsyncWrite for Watched<'_, I> {
+         loop {
+             let start = || Wait { since: Instant::now(), acked: None, look: Box::pin(sleep(every)) };
+             let wait = this.wait.get_or_insert_with(start);
+-            ready!(wait.look.as_mut().poll(cx));
++            if wait.look.as_mut().poll(cx).is_pending() || every > Duration::ZERO {
++                return Poll::Pending;
++            }
+             let now = Instant::now();
+             wait.look.as_mut().reset(now + every);
+             let queued = this.up.queued();

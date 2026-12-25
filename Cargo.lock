@@ -5218,6 +5218,7 @@ dependencies = [
  "libc",
  "pod-control",
  "pod-core",
+ "pod-hold",
  "pod-hostprobe",
  "pod-manual",
  "pod-proxy",

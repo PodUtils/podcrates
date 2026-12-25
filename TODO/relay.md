@@ -18274,3 +18274,73 @@ sh scripts/plant-each.sh portal-foreign-listener-passes portal-any-token-opens p
 sh scripts/plant-each.sh portal-stalled-target-kept portal-full-line-cuts-nobody
 sh scripts/install/test-podportal.sh --strict
 ```
+
+# T-4534: `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client
+
+**Source:** the trial of `podportal` by dot-bridge (Azathothas/ToolKit), its message of 2026-12-25 (T-4522).
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+1. `--stall-after` can come far too late: 75 s set, 225 s and 452 s measured, and once not in 470 s. A TCP sink that is
+   stopped, and messages with no pause, show it in 2 of 7 runs with messages of 1 MiB.
+2. At a replacement the port refuses connects for 7 ms (median) to 85 ms, at 57 of 60 replacements. A server that starts
+   before the port is free ends with 75 (`port_in_use`).
+3. A bare LF ends a line of the head. An upgrade with `Content-Length`, `Transfer-Encoding` or two `Sec-WebSocket-Key`
+   fields opens.
+4. A client that is stopped while its target stands still keeps its slot: not free in 420 s with `--stall-after 15m`.
+5. The consumer asks for a `--drain` of 7 days, and for a manual that says when the client gets no pong and that the pings
+   of the server go on during a stall.
+
+## Premise
+
+- Read: at the end of the time, `Watched::poll_write` tries `send` one more time. The send buffer of this host has room
+  for a part, and each byte that it takes starts the time again. The consumer saw this with strace: `bytes_acked` of the
+  socket does not move.
+- Read: while a write to the target waits, nobody calls `read_frame`, so the idle bound of a read does not run. The kernel
+  of a stopped client acknowledges each ping, so `TCP_USER_TIMEOUT` does not end the connection.
+- Read: `conn::serve` ends a connection with no whole request at a stop, and takes its place in the count of the stop
+  only when its task runs.
+- Read: two sockets with `SO_REUSEPORT` have two backlogs, and a program of the same user can bind a third one.
+- Not measured: the bytes of a stopped client in the kernels behind a proxy.
+
+## Approach
+
+1. Count what the target acknowledged: the bytes that its socket took less `SIOCOUTQ`. A look each second (at most an
+   eighth of the limit), while a write waits. A wait outlives a write that the buffer took in a part. With no such count
+   (a system other than Linux, a stream in memory), the bytes that the buffer takes count, and each look tries the
+   buffer.
+2. `--replace`: the old server passes its listener over the status socket (`SCM_RIGHTS`, `pod-hold`). One socket has one
+   backlog, so nothing is lost. The old server stops when the new one says that it serves, and answers each request that
+   it accepted. `--wait-port` waits for a port of another program, for 1 hour at most.
+3. `Bounds::crlf` of `pod-core` refuses a bare LF where a reader asks for it. `podportal` asks for it, and refuses the
+   body and the second key itself. The other readers keep their rule: a proxy in front of them can be sloppy.
+4. `RelaySession::read_ahead` of `pod-ws` reads with no frame taken. After `--dead-after` with no byte of a client whose
+   target takes nothing, the server reads what the client sent, and waits for `--dead-after` again. A client whose Close
+   or end came is not judged, and neither is one that sent more than the 12 MiB for all such clients.
+5. `--drain` up to 7 days, and the text of the manual.
+
+What is written: each step. What is open: the compile and the run of the Prove, the generated manual
+(crates/pod-portal/man), the numbers of `scripts/portal-compare.py` after the change, and the second trial of the consumer.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features --lib http1
+cargo test -p pod-ws --all-features
+cargo test -p pod-portal --all-features -- --ignored write_the_generated_files
+cargo test -p pod-portal --all-features
+sh scripts/plant-each.sh portal-own-buffer-is-the-target portal-new-server-binds-alone portal-silent-client-kept
+sh scripts/plant-each.sh portal-stalled-target-kept
+```
+
+## Done
+
+2026-12-25, `f91016b9`, on Linux x86_64:
+
+- Each test of `pod-portal` passes, and the tests of `serve` and `replace` pass five times more. The four plants of this entry are caught, with `portal-owner-checked-one-time` and `portal-full-line-cuts-nobody`. The tests `a_stopped_client_of_a_target_that_stands_still_is_dead` and `the_pings_go_on_while_the_target_stands_still` hold the slot and the pings.
+- `scripts/portal-compare.py` with the static binary, three runs of 20 s that take turns with the build before this entry: the p50 of an echo is 46 to 58 us (before: 46 to 51 us), and dbrelay in the same runs has 55 to 106 us. The p95 is below that of dbrelay in each run. The memory is 4.0 to 4.5 MiB (dbrelay: 14 to 15 MiB).

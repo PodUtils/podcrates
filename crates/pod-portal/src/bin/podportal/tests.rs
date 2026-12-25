@@ -127,8 +127,8 @@ fn a_memory_limit_under_the_most_gives_values_that_fit() {
     let text = note.fields["text"].as_str().unwrap();
     let faults = pod_manual::rules::faults(text, pod_manual::rules::Kind::Description);
     assert!(faults.is_empty(), "{faults:?}");
-    assert!(text.contains("Give --max-connections 12, or --max-message 358KiB."), "{text}");
-    for fits in [["--max-connections", "12"], ["--max-message", "358KiB"]] {
+    assert!(text.contains("Give --max-connections 9, or --max-message 262KiB."), "{text}");
+    for fits in [["--max-connections", "9"], ["--max-message", "262KiB"]] {
         assert!(super::memory::over(&settings(&fits), limit).is_none(), "{fits:?}");
     }
     assert!(super::memory::over(&settings(&[]), 1 << 30).is_none());
@@ -141,7 +141,7 @@ fn the_flags_have_the_defaults_of_the_contract() {
     assert_eq!((f.token_header.as_str(), f.token_form), ("Authorization", Form::Text));
     assert_eq!((f.max_connections, f.max_message), (32, 1 << 20));
     let secs = Duration::from_secs;
-    assert_eq!((f.ping, f.dead_after, f.drain), (secs(20), secs(60), secs(0)));
+    assert_eq!((f.ping, f.dead_after, f.drain, f.wait_port), (secs(20), secs(60), secs(0), secs(0)));
     assert_eq!(settings(&[]).stall_after, secs(120));
     assert_eq!(settings(&["--dead-after", "90s"]).stall_after, secs(180), "two times --dead-after");
     assert_eq!(settings(&["--stall-after", "10m"]).stall_after, secs(600));
@@ -150,7 +150,7 @@ fn the_flags_have_the_defaults_of_the_contract() {
 
 #[test]
 fn a_flag_with_a_bad_value_is_refused() {
-    assert_eq!(flags(&["--max-message", "4MiB", "--drain", "2m"]).unwrap().max_message, 4 << 20);
+    assert_eq!(flags(&["--max-message", "4MiB", "--drain", "7d"]).unwrap().max_message, 4 << 20);
     for bad in [
         ["--max-message", "5MiB"],
         ["--max-message", "0"],
@@ -160,12 +160,16 @@ fn a_flag_with_a_bad_value_is_refused() {
         ["--dead-after", "1m30"],
         ["--stall-after", "0s"],
         ["--drain", "-1s"],
+        ["--drain", "8d"],
+        ["--wait-port", "2h"],
         ["--listen", "8080"],
         ["--log", "xml"],
         ["--token-form", "base64"],
     ] {
         assert!(flags(&bad).is_err(), "{bad:?}");
     }
+    assert!(flags(&["--replace"]).is_err(), "the old server is at --status-socket");
+    assert!(flags(&["--replace", "--status-socket", "/run/s"]).unwrap().replace);
     assert!(flags(&["--token", "a-made-up-token-of-a-test"]).is_err(), "no flag takes a token");
 }
 

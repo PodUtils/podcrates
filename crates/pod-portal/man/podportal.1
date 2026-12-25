@@ -69,9 +69,11 @@ A refusal is a JSON object with error and message. The code forbidden is for a
 wrong token or a wrong Origin, and the answer does not say which one.
 not_websocket, unknown_target and busy are about the request and the limit. A
 request head that is too large or malformed gets not_websocket with no check
-of its token. The other codes are about the target: no_listener,
-foreign_listener, beyond_loopback, owner_file_missing, owner_file_bad,
-owner_changed, owner_unreadable and refused.
+of its token. Each line of the head ends with CRLF. An upgrade with
+Content\-Length, Transfer\-Encoding or two keys gets not_websocket too. The
+other codes are about the target: no_listener, foreign_listener,
+beyond_loopback, owner_file_missing, owner_file_bad, owner_changed,
+owner_unreadable and refused.
 .PP
 Past \-\-max\-connections, a request gets 429 with the open connections, the
 limit and Retry\-After. A connection that did not show a token takes no place
@@ -82,10 +84,22 @@ Each binary message has the bytes of one read of the target, at most 256 KiB.
 There is no compression. podportal sends a ping each \-\-ping. A client that
 sends nothing for \-\-dead\-after, no pong either, loses its place.
 .PP
-While a target takes no bytes, podportal does not read its client. After
-\-\-stall\-after, podportal ends the connection with the close code 1011. The
-log then has the reason target_stalled, and the status shows it as the last
-error of the target.
+When a target takes no bytes, the buffers of the sockets fill first, with some
+MB. Until then, podportal reads its client, and the client gets its pongs.
+After that, the client gets no pong. The pings of podportal go on at all
+times. A client that counts each byte as life can thus wait, and still notice
+a dead network.
+.PP
+podportal counts what the target acknowledged. When bytes wait and the target
+acknowledges none for \-\-stall\-after, podportal ends the connection with the
+close code 1011. The log then has the reason target_stalled, and the status
+shows it as the last error of the target. A target that acknowledges slowly
+keeps its connection.
+.PP
+A client that sends nothing while its target takes no bytes loses its place
+after two to three times \-\-dead\-after. This holds when podportal can read
+all that the client sent. It keeps 12 MiB at most for all such clients. A
+client that sent more keeps its place until \-\-stall\-after.
 .PP
 At the start, podportal compares the memory that its connections can need with
 the memory limit of its cgroup. When the limit is smaller, the log has one
@@ -99,10 +113,23 @@ At SIGTERM or SIGINT, podportal frees its port at once. Open connections go on
 for \-\-drain and then get the close code 1001. A second signal ends podportal
 at once.
 .PP
-podportal status asks the server at its \-\-status\-socket. A new server can
-start with the same socket as soon as the old one freed the port. The new one
-then answers, and the old one ends its connections. podportal check\-owner
-does the check of one owner file and writes its code.
+To replace a server, start the new one with the same \-\-listen and
+\-\-status\-socket, and with \-\-replace. Do not stop the old one first. The
+new server gets the listener of the old one, so no connection is refused or
+lost. The old server then goes on for its own \-\-drain and ends with the exit
+code 0. Its supervisor must not start it again.
+.PP
+Only a program that can open the status socket can replace the server. The
+socket has the mode 0600. No other program can bind the port beside the
+server. When a replacement fails, the log has the line portal.not_replaced,
+and the old server goes on. The new one then tries the port itself.
+.PP
+With \-\-wait\-port, a server waits for a port that another program has.
+Without it, the server ends at once with port_in_use.
+.PP
+podportal status asks the server at its \-\-status\-socket. The server that
+starts last has the path. podportal check\-owner does the check of one owner
+file and writes its code.
 .SH COMMANDS
 .SS "podportal serve"
 Serve WebSockets until SIGTERM or SIGINT.
@@ -113,6 +140,15 @@ Usage: \fBpodportal serve [OPTIONS]\fR
 .TP
 \fB\-\-listen\fR \fIADDR:PORT\fR
 The address of the listener. It speaks plain HTTP/1.1. Default: 0.0.0.0:8080.
+.TP
+\fB\-\-wait\-port\fR \fITIME\fR
+Wait for the port for at most this time when another program has it. Default:
+0s.
+.TP
+\fB\-\-replace\fR
+Take the listener of the server that answers at \-\-status\-socket. No
+connection is refused or lost. The old server then ends as after a signal,
+with its own \-\-drain. With no such server, this flag does nothing.
 .TP
 \fB\-\-path\fR \fIPATH\fR
 The path of the upgrade. PATH/NAME selects the target NAME. Default: /ws.
@@ -155,10 +191,10 @@ The time between two pings of the server. Default: 20s.
 End a client that sends nothing for this time, no pong either. Default: 60s.
 .TP
 \fB\-\-stall\-after\fR \fITIME\fR
-End a connection when its target takes no bytes for this time. The default is
-two times \-\-dead\-after. A guest can stand still for minutes while its disk
-is busy, and then go on. Give a longer time for such a guest. In that time the
-client gets no pong, and it can leave first.
+End a connection when bytes wait for its target, and the target acknowledges
+none for this time. The default is two times \-\-dead\-after. A guest can
+stand still for minutes while its disk is busy, and then go on. Give a longer
+time for such a guest.
 .TP
 \fB\-\-max\-message\fR \fISIZE\fR
 The most bytes of one message of a client, 4 MiB at most. A client that sends
@@ -177,10 +213,15 @@ json.
 Append the log to this file. The default is the error output.
 .TP
 \fB\-\-drain\fR \fITIME\fR
-The time that open connections get after a signal to stop. Default: 0s.
+The time that open connections get after a signal to stop, 7 days at most.
+Default: 0s.
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print the help of this command.
+.PP
+\fBRules:\fR
+.PP
+\-\-replace needs \-\-status\-socket.
 .PP
 \fBExamples:\fR
 .PP
@@ -195,6 +236,14 @@ Serve two targets, one with an owner file, and a status socket.
 .RS 4
 .nf
 $ podportal serve \-\-target vm=@/run/portal/vm.json \-\-target host=127.0.0.1:2222 \-\-target\-header X\-Plane \-\-token\-header X\-Lease\-Token \-\-token\-sha256\-file /run/portal/token.sha256 \-\-status\-socket /run/portal/status.sock
+.fi
+.RE
+.PP
+Take the port of the server that runs. That server then ends after its own
+\-\-drain.
+.RS 4
+.nf
+$ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-drain 7d
 .fi
 .RE
 .SS "podportal status"
@@ -369,6 +418,14 @@ Serve two targets, one with an owner file, and a status socket.
 .RS 4
 .nf
 $ podportal serve \-\-target vm=@/run/portal/vm.json \-\-target host=127.0.0.1:2222 \-\-target\-header X\-Plane \-\-token\-header X\-Lease\-Token \-\-token\-sha256\-file /run/portal/token.sha256 \-\-status\-socket /run/portal/status.sock
+.fi
+.RE
+.PP
+Take the port of the server that runs. That server then ends after its own
+\-\-drain.
+.RS 4
+.nf
+$ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-drain 7d
 .fi
 .RE
 .PP

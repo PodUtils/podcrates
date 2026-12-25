@@ -38,11 +38,15 @@ pub struct Bounds {
     /// The most lines of the head: the first line and the header fields,
     /// not the empty line at the end.
     pub lines: usize,
+    /// Each line of a request ends with CRLF: a bare LF is malformed. RFC 9112
+    /// section 2.2 lets a server take a bare LF, and a reader in front of it
+    /// can then see other lines than the server does.
+    pub crlf: bool,
 }
 
 impl Bounds {
-    /// [`MAX_HEAD`] bytes, in any number of lines.
-    pub const DEFAULT: Bounds = Bounds { bytes: MAX_HEAD, lines: usize::MAX };
+    /// [`MAX_HEAD`] bytes, in any number of lines, each with either end.
+    pub const DEFAULT: Bounds = Bounds { bytes: MAX_HEAD, lines: usize::MAX, crlf: false };
 }
 
 impl Default for Bounds {

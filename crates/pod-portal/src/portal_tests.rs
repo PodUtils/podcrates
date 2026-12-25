@@ -63,6 +63,22 @@ fn the_token_comes_before_each_other_check() {
     assert_eq!(asked(&settings, "/ws", &old), Err(Code::NotWebsocket));
 }
 
+/// An upgrade that a proxy in front could read another way is refused, after
+/// its token is checked.
+#[test]
+fn an_upgrade_with_a_body_or_two_keys_is_refused() {
+    let settings = settings();
+    for more in [
+        "Content-Length: 0\r\n",
+        "Content-Length: 5\r\n",
+        "Transfer-Encoding: chunked\r\n",
+        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n",
+    ] {
+        assert_eq!(asked(&settings, "/ws", &format!("{SHOWN}{UPGRADE}{more}")), Err(Code::NotWebsocket), "{more}");
+        assert_eq!(asked(&settings, "/ws", &format!("{UPGRADE}{more}")), Err(Code::Forbidden), "{more}");
+    }
+}
+
 #[test]
 fn a_wrong_origin_and_a_wrong_token_give_one_answer() {
     let settings =
