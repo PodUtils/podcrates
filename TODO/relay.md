@@ -18623,3 +18623,62 @@ sh scripts/plant-each.sh portal-stalled-target-kept
 
 - Each test of `pod-portal` passes, and the tests of `serve` and `replace` pass five times more. The four plants of this entry are caught, with `portal-owner-checked-one-time` and `portal-full-line-cuts-nobody`. The tests `a_stopped_client_of_a_target_that_stands_still_is_dead` and `the_pings_go_on_while_the_target_stands_still` hold the slot and the pings.
 - `scripts/portal-compare.py` with the static binary, three runs of 20 s that take turns with the build before this entry: the p50 of an echo is 46 to 58 us (before: 46 to 51 us), and dbrelay in the same runs has 55 to 106 us. The p95 is below that of dbrelay in each of the three runs; one run of 60 s before them gave 366 us against 293 us, so the p95 on this shared host is not proven better. The memory is 4.0 to 4.5 MiB (dbrelay: 14 to 15 MiB).
+
+# T-4536: `pod-services`, `pod-relay-core`, `pod-relay-serve`: the contracts of 2026-12-25 of the three relays, and a newer contract is no failure of `podrelay conform`
+
+**Source:** the coordinator of the tag, 2026-12-25; the public documents of the three relays of that day.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+1. The pins, the constants and the vectors give older contracts (ssh 2026-12-20-r1, ts 2026-12-08-r8, iroh 2026-12-08-r6)
+   than the relays serve (ssh 2026-12-25-r2, ts and iroh 2026-12-25-r1).
+2. `podrelay conform` fails a relay whose contract is newer than the build, also when each part that a client uses holds.
+3. No fact says that the Worker takes `?taken=frame` and not `?end=frame`.
+
+## Premise
+
+- Read: `llms.txt`, `llms-full.txt`, `relays.json` and `health` of the three Workers, each one time on 2026-12-25. Each close
+  of the ssh relay is the same as in `contract::ssh`.
+- What differs from the constants or the code:
+  - ssh, forward: the queue to the client pauses the target at 4 MiB (we had 1 MiB), resumes at 1 MiB (256 KiB) and closes
+    at 8 MiB (2 MiB); the queue to the target closes at 4 MiB (2 MiB).
+  - ssh, reverse: the Worker publishes `max_reverse_session_bytes` (no cap) and `reverse_queue_bytes` (8 MiB). Past the
+    queue it closes the slowest operator, and not the node.
+  - ts: a receiver loses packets over 2 MiB (1 MiB); over 32 MiB for all, `1011 relay backpressure`, a new close.
+  - ts: the Worker is the last host of the order, after each `slow` middleware. `pod-derp` had it before them.
+  - iroh: the version alone. Its probe of a middleware is one GET, and our text said two.
+- Two faults of the live texts, for the operator: "session caps (720 min / 8589934592 MiB)" is the value of no cap, and the
+  list of the close codes of the ts relay does not have its `1011`.
+- Not measured: a second read of each document, so the sums can hold a line that changes.
+
+## Approach
+
+1. The pins and the facts of `pod-services`, the constants of `pod_relay_core::contract`, the documents and the vectors.
+2. `middleware::Relay::own_last`: the order of the DERP relay.
+3. `conform::parts`: the closes, the routes, the fields of `/relays.json` and the limits by their meaning, each one a row. A
+   newer version passes with a remark. An older one fails with the name of a part that a client needs, else it passes with the
+   parts that it can lack.
+4. `contract::ssh::options`: each option of the forward road with the hosts that offer it, in `relay-facts.json` and in the
+   documents.
+
+What is written: each step, and the plant `relay-serve-conform-newer-fails`. What is open: the compile, the Prove and the
+generated files.
+
+## Prove
+
+```sh
+cargo test -p pod-services --features relays --test relay_facts -- --ignored write_the_generated_files
+cargo test -p pod-relay-core --test docs -- --ignored write_the_generated_files
+cargo test -p pod-relay-serve --features cli -- --ignored write_the_generated_files
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-services --all-features
+cargo test -p pod-derp --all-features --test derp_operator
+cargo test -p pod-relay-serve --all-features conform
+cargo test -p pod-relay-serve --all-features --test relay_limits
+sh scripts/plant-each.sh relay-serve-conform-newer-fails relay-serve-conform-closes-any
+```
