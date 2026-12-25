@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1645 entries: 218 open, 57 partial, 11 blocked, 1359 done.**
+**1646 entries: 218 open, 58 partial, 11 blocked, 1359 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 25 | 0 | 357 | 394 |
+| P1 | 12 | 26 | 0 | 357 | 395 |
 | P2 | 103 | 18 | 7 | 730 | 858 |
 | P3 | 103 | 14 | 4 | 269 | 390 |
-| **All** | 218 | 57 | 11 | 1359 | 1645 |
+| **All** | 218 | 58 | 11 | 1359 | 1646 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1691,4 +1691,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4523](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream past the limits of a relay's session and past the loss of a relay, and the limits as a document |
 | [T-4524](adapters.md) | P1 | S | M3 | defect | partial | `pod-warp`: a new TUN session sends TCP at once, and the caller filters its packets (PodUtils/podnet#1075) |
 | [T-4525](relay.md) | P1 | M | M2 | defect | partial | `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json` |
+| [T-4526](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream over the reverse road carries 10 MB/s and more: the relay publishes its queue, and the window follows it |
 | [T-4527](relay.md) | P1 | S | M2 | feature | partial | `pod-relay`: a pair says that its node serves the resumable layer (PodUtils/podnet, item N4) |

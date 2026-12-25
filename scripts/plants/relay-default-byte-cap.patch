@@ -1,8 +1,8 @@
 diff --git a/crates/pod-relay-core/src/contract/ssh.rs b/crates/pod-relay-core/src/contract/ssh.rs
-index 5047c804..9158d302 100644
+index 4fd81bcc..84c774b2 100644
 --- a/crates/pod-relay-core/src/contract/ssh.rs
 +++ b/crates/pod-relay-core/src/contract/ssh.rs
-@@ -85,8 +85,8 @@ pub const LIMITS: Limits = Limits {
+@@ -95,8 +95,8 @@ pub const LIMITS: Limits = Limits {
      connect_timeout_ms: 10_000,
      idle_timeout_ms: 180_000,
      max_session_ms: 43_200_000,
@@ -10,6 +10,6 @@ index 5047c804..9158d302 100644
 -    max_reverse_session_bytes: NO_BYTE_CAP,
 +    max_session_bytes: UNPUBLISHED_SESSION_BYTES,
 +    max_reverse_session_bytes: UNPUBLISHED_SESSION_BYTES,
+     reverse_queue_bytes: reverse::BACKPRESSURE_BYTES,
      max_frame_bytes: 256 * 1024,
  };
- 

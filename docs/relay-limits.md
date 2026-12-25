@@ -172,6 +172,11 @@ and that operator sends 768 KiB to the node. A stream over two relays takes the
 smaller window of the two at the operator, and that of the relay of its leg at
 the node.
 
+A larger window holds more bytes before a slow path. A program that sends an
+interactive stream and a bulk copy in one session waits longer for its echo:
+6 MiB take 5 s on a path of 10 Mbit/s. Give such a session a
+`Settings::window` of its own, which no published queue changes.
+
 All uploads at once to one node share the queue of the node. At a relay that
 closes the node past it, the windows of all of them together have to stay under
 that queue. `Several::sharing(N)` gives each of N sessions of one program its
