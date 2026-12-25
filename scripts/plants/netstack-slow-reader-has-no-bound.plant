@@ -1,0 +1,8 @@
+# The reactor counts places and not bytes: an app that reads nothing then
+# holds 64 events of up to 64 KiB for each connection, and 1000 slow readers
+# cost gigabytes. The bound in bytes must fail.
+ENTRY=T-4533
+GROUP=netstack
+EXPECT='the app holds [0-9]+ bytes'
+RUN='cargo test -p pod-netstack --lib an_app_that_reads_nothing_holds_a_bound_of_bytes_in_few_events'
+LIMIT=900

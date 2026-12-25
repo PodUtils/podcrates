@@ -143,6 +143,25 @@ the guest has no network.
 | --- | --- |
 | `ipv4-fragmentation` | The IPv4 fragmentation of smoltcp (`proto-ipv4-fragmentation`, `fragmentation-buffer-size-65536`): a UDP datagram to IPv4 holds up to 65507 bytes in both directions over each MTU. Each interface of smoltcp in the binary then holds a buffer of 64 KiB for the fragments that it sends. smoltcp puts together one datagram at a time, and a lost fragment holds that place for 60 s; a binary that needs more sets `SMOLTCP_REASSEMBLY_BUFFER_COUNT` in the `[env]` table of its `.cargo/config.toml`. Off by default (call C85). Turn on this feature, not the feature of smoltcp: the stack reads its own feature for `max_datagram`. |
 
+## The read side of a TCP stream
+
+* An event to the app holds at most 64 KiB (`APP_CHUNK`): a packet of the
+  largest MTU is one allocation and one message.
+* The bound of a slow reader is in bytes: the app of one connection holds at
+  most 256 KiB (`APP_BYTES`), in the channel and in the stream. The other
+  bytes stay in the socket, so the window of the peer closes
+  (`an_app_that_reads_nothing_holds_a_bound_of_bytes_in_few_events`; the
+  plant `netstack-slow-reader-has-no-bound`). The read that makes room kicks
+  the reactor.
+* A read fills its buffer from the events that are there, and waits only
+  when it has no byte. An idle stream holds no buffer
+  (`a_read_takes_what_is_there_and_an_idle_stream_keeps_no_buffer`; the
+  plant `netstack-read-gives-one-event`).
+* The end (a FIN or a reset) comes after each byte, also after the bytes
+  that wait in the socket (`the_end_comes_in_the_read_after_the_bytes`,
+  `a_reset_after_a_full_channel_reads_as_a_reset`; the plant
+  `netstack-end-before-the-bytes-of-the-socket`).
+
 ## UDP
 
 T-257 to T-259 (PodUtils/podnet#464):

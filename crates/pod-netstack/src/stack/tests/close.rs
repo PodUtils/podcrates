@@ -211,11 +211,10 @@ async fn a_reset_after_a_full_channel_reads_as_a_reset() {
     let mut listener = server_net.listen(addr).await.unwrap();
     let mut client = client_net.connect(addr).await.unwrap();
     let mut server = tokio::time::timeout(Duration::from_secs(3), listener.accept()).await.expect("no accept").unwrap();
-    // More than the window of the client: its channel to the app (64 chunks
-    // of 4 KiB at most) fills, the rest stays in its socket, and the app
-    // reads nothing yet.
+    // More than the window of the client: the app holds its bound,
+    // the rest stays in its socket, and the app reads nothing yet.
     server.write_all(&vec![7u8; 512 * 1024]).await.unwrap();
-    let channel = 64 * 4096;
+    let channel = APP_BYTES as u64;
     let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
     // The payload, with at most 60 bytes of headers in each packet.
     let payload = |stats: crate::DeviceStatsSnapshot| stats.rx_bytes.saturating_sub(60 * stats.rx_packets);

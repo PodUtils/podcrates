@@ -1,0 +1,8 @@
+# The reactor frees a socket that the peer reset while the app holds its
+# bound of bytes: the channel has a place for the end, so the bytes that wait
+# in the socket are lost. The app must read them before the reset.
+ENTRY=T-4533
+GROUP=netstack
+EXPECT='a_reset_after_a_full_channel_reads_as_a_reset \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --lib a_reset_after_a_full_channel_reads_as_a_reset'
+LIMIT=900

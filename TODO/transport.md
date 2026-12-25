@@ -10582,3 +10582,70 @@ cargo test -p pod-identity --all-features net
 ## Done
 
 2026-12-10, the commit of T-4370 on the branch `w-netdoc`. The API is call C2419. Ask 1: `net::Program { name, update, clear }` and `net::PROGRAM`; `Doc::parse_as`, `sign::verify_as` and `sign::verify_signed_as` word the refusals of the form and of `requires` as "which this NAME does not read; UPDATE" and "UPDATE, then take it again"; a `Doc` keeps its program for the next document and for `policy::checked`. Ask 2: `Doc::new` (with a `Program`), `Doc::to_bytes`, `Doc::next`, `Doc::next_whole`, `Doc::program` and `net::member_value` are public. Ask 3: `sign::check_owner` reads the type of the signer's key from the armour, and refuses a certificate with "WHAT is signed with a certificate; a net's owner signs with a plain key"; before, ssh-key read the certificate as another key, and the refusal named a wrong key. Ask 4: `policy::Want` has `Node`, `AnyOf`, `Exit`, `Egress` and `Addr` beside `Relay`, with podssh's words; `Src` and `Dest` (`net::policy_words`) read each word of podssh; `policy::checked`, `FROM_FORMS` and `TO_FORMS` are public. Fix in place: `pod_core::deny::Net::parse` refused no sign in the prefix (`10.0.0.0/+8`); it takes digits alone now, as `Range::parse` does. Tests: `crates/pod-identity/src/net/owner_tests.rs` (`the_refusals_of_the_form_and_of_requires_name_the_caller_s_program`, `the_owner_writes_the_next_document_and_keeps_each_field_it_does_not_know`, `a_signature_made_with_a_certificate_is_refused_with_its_own_cause`), `crates/pod-identity/src/net/policy_tests.rs` (`a_node_a_route_an_exit_and_a_range_are_reached_by_their_words`, `the_owner_s_check_refuses_each_word_that_it_does_not_read_in_the_caller_s_words`), `a_net_clears_its_host_bits_and_holds_its_range` (`crates/pod-core/src/deny/tests.rs`). The plant `identity-net-signed-with-a-certificate` lets a certificate through, and the test of ask 3 fails. Ask 5 stays podssh's (`Member::ranges`, `TICKETS`).
+
+# T-4533: `pod-netstack`: the data to the app goes in pieces of 4 KiB, and a read gives one piece
+
+**Source:** podnet's measurement of `podnet route` against `passt` (PodUtils/podnet@T-961).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+One stream out of a guest of `podnet route` has 0.26 of the speed of `passt` and uses 7.4 times its CPU for each GB. For
+one frame of 64 KiB, podnet makes 15.9 sends of 4 KiB to the client; `passt` makes 0.29.
+
+## Premise
+
+- Read: `move_to_app` in `crates/pod-netstack/src/stack/service.rs` gives the app events of at most 4096 bytes
+  (`APP_CHUNK`), each in a new `Vec`. `poll_read` in `stack/socket.rs` gives the bytes of one event for each call. The
+  copy loop of a consumer then makes one write for each 4 KiB.
+- Read: the bound of a slow reader is the 64 places of the channel, so it is 256 KiB only while an event has 4 KiB.
+
+## Approach
+
+1. An event holds at most 64 KiB. The bound of what the app holds is 256 KiB, counted in bytes, in the channel and in
+   the stream (`stack/held.rs`).
+2. A read fills its buffer from the events that are there. It waits only when it has no byte. An end behind the bytes
+   goes to the next read.
+3. The stack ends a connection after the socket has no byte: with a bound in bytes, the channel can have a place for the
+   end while bytes wait in the socket.
+4. A stream gives its buffer back after the last byte of it.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib held
+cargo test -p pod-netstack -p pod-warp -p pod-wg -p pod-hold --all-features
+sh scripts/plant-each.sh netstack-slow-reader-has-no-bound netstack-read-gives-one-event
+sh scripts/plant-each.sh netstack-end-before-the-bytes-of-the-socket netstack-receive-with-no-room
+```
+
+## Done
+
+2026-12-25, the commit of T-4533. Tests in `crates/pod-netstack/src/stack/tests/held.rs`:
+`an_app_that_reads_nothing_holds_a_bound_of_bytes_in_few_events`,
+`a_read_takes_what_is_there_and_an_idle_stream_keeps_no_buffer`, `the_end_comes_in_the_read_after_the_bytes`. The four
+plants of the Prove are caught.
+
+Measured with podnet on one machine with 4 CPUs (a UML guest), a TAP as the guest, 9 rounds in alternation: the program
+before, the program after, and `passt`. A rank test of the 9 and 9 samples gives p < 0.05 for four lines: the
+speed of one stream out of the guest at both MTUs, its CPU at the MTU of 1500, and the speed of the stream that the guest
+opened (p = 0.03). The CPU at the MTU of 65520 has p = 0.19. It gives no other difference, also in the lines that are not here. The echo has
+the same median.
+
+| line | unit | n | before: p50 | p95 | after: p50 | p95 | after / before | `passt`: p50 |
+|---|---|---|---|---|---|---|---|---|
+| echo 1 B, published port | us | 27000 | 267 | 1630 | 267 | 1800 | 1.00 | 283 |
+| 1 stream into the guest, MTU 65520 | MB/s | 9 | 270 | 297 | 271 | 305 | 1.00 | 512 |
+| 1 stream out of the guest, MTU 65520 | MB/s | 9 | 92.6 | 106 | 109 | 121 | 1.17 | 318 |
+| CPU of the router for 1 GB out of the guest, MTU 65520 | s | 9 | 14.4 | 19.2 | 13.5 | 16.5 | 0.94 | 1.46 |
+| 8 streams out of the guest, MTU 65520 | MB/s | 9 | 107 | 119 | 111 | 122 | 1.03 | 314 |
+| 1 stream out of the guest, MTU 1500 | MB/s | 9 | 35.9 | 40.1 | 40.7 | 49.0 | 1.13 | 122 |
+| CPU of the router for 1 GB out of the guest, MTU 1500 | s | 9 | 28.4 | 35.3 | 18.3 | 20.0 | 0.64 | 6.07 |
+| 1 stream out of the guest, opened by the guest, MTU 65520 | MB/s | 9 | 85.1 | 104 | 105 | 118 | 1.24 | 168 |
+
+System calls of podnet for one 64 KiB out of the guest (`strace`, one run): 15.8 sends to the client before, 1.00 after.
+The time for each GB at the MTU of 65520 stays high: the sends were not the main cost there.
