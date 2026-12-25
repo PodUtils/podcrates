@@ -1,39 +1,49 @@
-//! A measure of the reverse road on the loopback, with no root and no live
-//! relay: the rate of one stream of the resumable layer and of four, from the
-//! node and to it, with 75 ms from end to end each way, at a relay that holds
-//! 1 MiB for a slow receiver and publishes nothing, and at one that publishes
-//! 8 MiB. It takes about a minute, and it prints a table and asserts nothing:
+//! Two measures of the reverse road on the loopback, with no root and no live
+//! relay, with 75 ms from end to end each way. Both take about a minute and a
+//! half together, print a table and assert nothing.
+//!
+//! * The rate of one stream of the resumable layer and of four, from the node
+//!   and to it, at a relay that holds 1 MiB for a slow receiver and publishes
+//!   nothing, and at one that publishes 8 MiB.
+//! * The rate of one copy from the operator, and the delay of a small message
+//!   in the same stream, on a way of 10 Mbit/s, of 100 Mbit/s and with no
+//!   limit. Each has the fixed window of 768 KiB, the fixed one of 6 MiB, and
+//!   the one that follows the path. The delay is one way, from the write of the
+//!   application to the read of the target. The queue of 6 MiB on the way of
+//!   10 Mbit/s still grows while it counts: it is 5 s at the end of that.
 //!
 //! ```sh
 //! cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- \
-//!     --ignored --nocapture the_rate_of_one_stream_and_of_four
+//!     --ignored --nocapture --test-threads=1 the_
 //! ```
 //!
 //! The relay, the node and the operator are a process each, so that the peak
 //! of the memory of each one is its own (`VmHWM`, on Linux; `-` elsewhere).
 //! They are this test binary, which runs [`a_part_of_the_measure`]. The delay
 //! is in the process of the measure: a way before the relay for each end,
-//! which gives each byte to the other side 37.5 ms after it came.
+//! which gives each byte to the other side 37.5 ms after it came, or after the
+//! limit of its speed let it go. It holds what waits, with no bound.
 
 mod relays_harness;
 
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, ChildStdout, Command, Stdio};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pod_relay::pair::{self, OperatorPart, Pair};
 use pod_relay::relay::{Relay, reverse_window};
 use pod_relay::reverse::several::Place;
-use pod_relay::reverse::{self, ChannelHandler};
+use pod_relay::reverse::{self, ChannelHandler, Layered, layered::NODE_BUDGET};
 use pod_relay_serve::budget::MEMORY;
 use pod_relay_serve::ssh::now_ms;
 use pod_relay_serve::ssh::reverse::queues::{QUEUE, Queues};
 use pod_relay_serve::ssh::reverse::{Pairs, outbox};
+use pod_session::Settings;
 use pod_session::resume::Note;
 use relays_harness::reverse_harness::Role;
-use relays_harness::{Lines, PIPE, layer, node, over, sessions, start, until_line};
+use relays_harness::{Lines, PIPE, layer, node, over, start, until_line};
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -44,19 +54,62 @@ use tokio::task::block_in_place;
 const DELAY: Duration = Duration::from_millis(75);
 /// The first bytes are not counted for this long, then the rest for so long.
 const WARM: Duration = Duration::from_millis(1500);
-const COUNTED: Duration = Duration::from_secs(4);
+const COUNTED: Duration = Duration::from_secs(3);
 /// The bound on one part of one run.
 const PART_LIMIT: Duration = Duration::from_secs(60);
 /// What a part does, as JSON, in the environment of its process.
 const PART: &str = "PODRELAY_RATE_PART";
 
-/// One run: the queue that the relay publishes (`None`: 1 MiB, and nothing
-/// published), the streams at once, and whether the node sends.
+/// One write of a copy whose messages are timed, and the pipe to its session:
+/// little waits before the session.
+const PIECE: usize = 4 << 10;
+const SHORT_PIPE: usize = 32 << 10;
+
+/// The bytes in flight.
+#[derive(Clone, Copy)]
+enum Window {
+    /// 768 KiB, at a relay that holds 1 MiB and publishes nothing.
+    Small,
+    /// 6 MiB, at a relay that publishes 8 MiB.
+    Whole,
+    /// As the path takes them, 6 MiB at most, at the same relay.
+    Path,
+}
+
+impl Window {
+    fn published(self) -> Option<u64> {
+        (!matches!(self, Window::Small)).then_some(QUEUE as u64)
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Window::Small => "768 KiB",
+            Window::Whole => "6 MiB",
+            Window::Path => "follows the path",
+        }
+    }
+}
+
+/// One run: its window, the streams at once, whether the node sends, whether
+/// the operator times the messages in its copy, and the speed of the
+/// operator's way in Mbit/s.
 #[derive(Clone, Copy)]
 struct Run {
-    published: Option<u64>,
+    window: Window,
     streams: u64,
     down: bool,
+    timed: bool,
+    mbit: Option<u64>,
+}
+
+/// What one run gave.
+struct Row {
+    rate: String,
+    delay: String,
+    lost: String,
+    ended: String,
+    /// The relay's, the node's and the operator's.
+    peaks: [String; 3],
 }
 
 /// One process of the measure.
@@ -121,6 +174,46 @@ fn peak() -> String {
     kib.map_or("-".to_string(), |kib| format!("{} MiB", kib.div_ceil(1024)))
 }
 
+/// The time of the host's clock in microseconds, which each process reads
+/// alike.
+fn clock() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_micros() as u64)
+}
+
+/// When each piece came, and how long it took, in microseconds.
+type Delays = Arc<Mutex<Vec<(u64, u64)>>>;
+
+/// The delay that 50 and 95 of 100 pieces stay under, in ms, of those that
+/// came from `from` on.
+fn shown(delays: &Delays, from: u64) -> String {
+    let came = delays.lock().unwrap();
+    let mut took: Vec<u64> = came.iter().filter(|(at, _)| *at >= from).map(|(_, took)| *took).collect();
+    took.sort_unstable();
+    let part = |of: usize| took.get(took.len() * of / 100).map_or("-".to_string(), |us| (us / 1000).to_string());
+    format!("{} / {}", part(50), part(95))
+}
+
+/// Pieces into `to` until it ends, each with the time of its write.
+async fn pour_timed(mut to: impl AsyncWrite + Unpin) {
+    let mut piece = vec![0x5a_u8; PIECE];
+    loop {
+        piece[..8].copy_from_slice(&clock().to_be_bytes());
+        if to.write_all(&piece).await.is_err() {
+            return;
+        }
+    }
+}
+
+/// Each piece of [`pour_timed`] until the end, counted, with its delay.
+async fn drain_timed(mut from: impl AsyncRead + Unpin, counted: Arc<AtomicU64>, delays: Delays) {
+    let mut piece = vec![0u8; PIECE];
+    while from.read_exact(&mut piece).await.is_ok() {
+        let (now, went) = (clock(), u64::from_be_bytes(piece[..8].try_into().expect("8 bytes")));
+        delays.lock().unwrap().push((now, now.saturating_sub(went)));
+        counted.fetch_add(PIECE as u64, Ordering::Relaxed);
+    }
+}
+
 /// The bytes a second that `counted` grows by, in MB, after [`WARM`].
 async fn rate(counted: &AtomicU64) -> String {
     while counted.load(Ordering::Relaxed) == 0 {
@@ -150,16 +243,17 @@ async fn drain(mut from: impl AsyncRead + Unpin, counted: Arc<AtomicU64>) {
     }
 }
 
-/// The target of the node: it sends without an end, or takes and counts.
-fn target(down: bool, counted: Arc<AtomicU64>) -> ChannelHandler {
+/// The target of the node: it sends without an end, or takes and counts, with
+/// the delay of each piece where they are `timed`.
+fn target(down: bool, counted: Arc<AtomicU64>, timed: Option<Delays>) -> ChannelHandler {
     let (handler, mut taken) = reverse::channel(16);
     tokio::spawn(async move {
         while let Some((_, stream)) = taken.recv().await {
-            if down {
-                tokio::spawn(pour(stream));
-            } else {
-                tokio::spawn(drain(stream, counted.clone()));
-            }
+            match &timed {
+                _ if down => tokio::spawn(pour(stream)),
+                Some(delays) => tokio::spawn(drain_timed(stream, counted.clone(), delays.clone())),
+                None => tokio::spawn(drain(stream, counted.clone())),
+            };
         }
     });
     handler
@@ -170,6 +264,11 @@ fn pair_of(asked: &Value) -> Pair {
     let port = asked["port"].as_u64().and_then(|port| u16::try_from(port).ok()).expect("a port");
     let relay = Relay { host: "127.0.0.1".into(), port };
     pair::parse(&relay, asked["pair"].to_string().as_bytes(), now_ms() as i64).expect("the pair of the relay")
+}
+
+/// The settings of both ends of `asked`.
+fn settings(asked: &Value) -> Settings {
+    Settings { paced: asked["paced"] == true, ..layer() }
 }
 
 async fn relay_part(asked: &Value) {
@@ -188,7 +287,10 @@ async fn relay_part(asked: &Value) {
 
 async fn node_part(asked: &Value) {
     let (down, counted) = (asked["down"] == true, Arc::new(AtomicU64::new(0)));
-    let mut handler = sessions(target(down, counted.clone()));
+    let delays = Delays::default();
+    let timed = (asked["timed"] == true).then(|| delays.clone());
+    let target = target(down, counted.clone(), timed);
+    let mut handler = Layered::new(target, settings(asked).on_the_pair(), NODE_BUDGET);
     if let Some(queue) = asked["published"].as_u64() {
         handler = handler.within(reverse_window(Some(queue), None));
     }
@@ -198,6 +300,7 @@ async fn node_part(asked: &Value) {
         say("online", "");
         if !down {
             say("rate", rate(&counted).await);
+            say("delay", shown(&delays, clock() - COUNTED.as_micros() as u64));
         }
         ended().await;
         let _ = stop.send(true);
@@ -210,9 +313,10 @@ async fn operator_part(asked: &Value) {
     let (down, counted) = (asked["down"] == true, Arc::new(AtomicU64::new(0)));
     let place = Place { queue_bytes: asked["published"].as_u64(), ..Place::from(OperatorPart::of(&pair_of(asked))) };
     let (several, lost) = (over([place]), Arc::new(AtomicUsize::new(0)));
+    let timed = asked["timed"] == true;
     for _ in 0..asked["streams"].as_u64().unwrap_or(1) {
-        let session = start(&several, layer()).await;
-        let (app, app_end) = tokio::io::duplex(PIPE);
+        let session = start(&several, settings(asked)).await;
+        let (app, app_end) = tokio::io::duplex(if timed { SHORT_PIPE } else { PIPE });
         let losses = lost.clone();
         tokio::spawn(async move {
             let note = move |note: Note| {
@@ -224,6 +328,8 @@ async fn operator_part(asked: &Value) {
         });
         if down {
             tokio::spawn(drain(app, counted.clone()));
+        } else if timed {
+            tokio::spawn(pour_timed(app));
         } else {
             tokio::spawn(pour(app));
         }
@@ -253,14 +359,18 @@ async fn a_part_of_the_measure() {
 }
 
 /// One direction of a way: each piece goes to `to` once `delay` passed since
-/// it came, and the way never waits with a read, as a network does not.
-async fn later(mut from: impl AsyncRead + Unpin, mut to: impl AsyncWrite + Unpin, delay: Duration) {
+/// it came, or since the ones before it went at `mbit`. The way never waits
+/// with a read, as a network does not.
+async fn later(mut from: impl AsyncRead + Unpin, mut to: impl AsyncWrite + Unpin, delay: Duration, mbit: Option<u64>) {
     let (due, mut pieces) = mpsc::unbounded_channel::<(tokio::time::Instant, Vec<u8>)>();
     let take = async move {
+        let mut busy = tokio::time::Instant::now();
         loop {
             let mut piece = Vec::with_capacity(64 * 1024);
             let read = from.read_buf(&mut piece).await.unwrap_or(0);
-            if read == 0 || due.send((tokio::time::Instant::now() + delay, piece)).is_err() {
+            let takes = mbit.map_or(0, |mbit| read as u64 * 8 / mbit);
+            busy = busy.max(tokio::time::Instant::now()) + Duration::from_micros(takes);
+            if read == 0 || due.send((busy + delay, piece)).is_err() {
                 return;
             }
         }
@@ -277,8 +387,8 @@ async fn later(mut from: impl AsyncRead + Unpin, mut to: impl AsyncWrite + Unpin
     tokio::join!(take, give);
 }
 
-/// The port of a way to the relay at `to`, with `delay` each way.
-async fn way(to: u16, delay: Duration) -> u16 {
+/// The port of a way to the relay at `to`, with `delay` and `mbit` each way.
+async fn way(to: u16, delay: Duration, mbit: Option<u64>) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port on the loopback");
     let port = listener.local_addr().expect("its address").port();
     tokio::spawn(async move {
@@ -286,35 +396,37 @@ async fn way(to: u16, delay: Duration) -> u16 {
             let Ok(relay) = TcpStream::connect(("127.0.0.1", to)).await else { return };
             let _ = (client.set_nodelay(true), relay.set_nodelay(true));
             let ((from_client, to_client), (from_relay, to_relay)) = (client.into_split(), relay.into_split());
-            tokio::spawn(later(from_client, to_relay, delay));
-            tokio::spawn(later(from_relay, to_client, delay));
+            tokio::spawn(later(from_client, to_relay, delay, mbit));
+            tokio::spawn(later(from_relay, to_client, delay, mbit));
         }
     });
     port
 }
 
-/// One run: a row of the table.
-async fn row(run: Run) -> String {
-    let Run { published, streams, down } = run;
-    let mut asked = json!({ "part": "relay", "published": published, "streams": streams, "down": down });
+/// One run, with a process for each part.
+async fn carried(run: Run) -> Row {
+    let Run { window, streams, down, timed, mbit } = run;
+    let paced = matches!(window, Window::Path);
+    let mut asked = json!({
+        "part": "relay", "published": window.published(), "paced": paced, "streams": streams, "down": down,
+        "timed": timed,
+    });
     let mut relay = Part::start(&asked);
     let port = block_in_place(|| relay.said("port")).parse().expect("the port of the relay");
     asked["pair"] = serde_json::from_str(&block_in_place(|| relay.said("pair"))).expect("a pair");
-    (asked["part"], asked["port"]) = (json!("node"), json!(way(port, DELAY / 2).await));
+    (asked["part"], asked["port"]) = (json!("node"), json!(way(port, DELAY / 2, None).await));
     let mut far = Part::start(&asked);
     block_in_place(|| far.said("online"));
-    (asked["part"], asked["port"]) = (json!("operator"), json!(way(port, DELAY / 2).await));
+    (asked["part"], asked["port"]) = (json!("operator"), json!(way(port, DELAY / 2, mbit).await));
     let mut near = Part::start(&asked);
     let receiver = if down { &mut near } else { &mut far };
     let rate = block_in_place(|| receiver.said("rate"));
+    let delay = if down { String::new() } else { block_in_place(|| far.said("delay")) };
     // The operator first: the end of the node would be a loss.
     let (lost, near) = block_in_place(|| near.end());
     let (_, far) = block_in_place(|| far.end());
     let (ended, relay) = block_in_place(|| relay.end());
-    let queue = published.map_or("1 MiB, not published".to_string(), |queue| format!("{} MiB", queue >> 20));
-    let window = reverse_window(published, None) >> 10;
-    let from = if down { "node" } else { "operator" };
-    format!("| {queue} | {window} KiB | {streams} | {from} | {rate} | {lost} / {ended} | {relay} | {far} | {near} |")
+    Row { rate, delay, lost, ended, peaks: [relay, far, near] }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -322,13 +434,37 @@ async fn row(run: Run) -> String {
 async fn the_rate_of_one_stream_and_of_four() {
     let (delay, counted) = (DELAY.as_millis(), COUNTED.as_secs());
     println!("\n{delay} ms each way between the ends; MB = 10^6 bytes; {counted} s for each row\n");
-    println!("| Queue | Window | Streams | Sender | MB/s | Lost / ended | Peak: relay | node | operator |");
-    println!("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+    println!("| Window | Streams | Sender | MB/s | Lost / ended | Peak: relay | node | operator |");
+    println!("| --- | --- | --- | --- | --- | --- | --- | --- |");
     for down in [true, false] {
         for streams in [1, 4] {
-            for published in [None, Some(QUEUE as u64)] {
-                println!("{}", row(Run { published, streams, down }).await);
+            for window in [Window::Small, Window::Path] {
+                let row = carried(Run { window, streams, down, timed: false, mbit: None }).await;
+                let (from, [relay, far, near]) = (if down { "node" } else { "operator" }, &row.peaks);
+                println!(
+                    "| {} | {streams} | {from} | {} | {} / {} | {relay} | {far} | {near} |",
+                    window.name(),
+                    row.rate,
+                    row.lost,
+                    row.ended
+                );
             }
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "a measure of about a minute: run it by hand, in release mode, with --nocapture"]
+async fn the_delay_of_a_small_message_during_a_copy() {
+    let (delay, counted) = (DELAY.as_millis(), COUNTED.as_secs());
+    println!("\n{delay} ms each way between the ends; MB = 10^6 bytes; {counted} s for each row\n");
+    println!("| Way of the operator | Window | MB/s | Delay in ms, p50 / p95 | Lost / ended |");
+    println!("| --- | --- | --- | --- | --- |");
+    for mbit in [Some(10), Some(100), None] {
+        let way = mbit.map_or("no limit".to_string(), |mbit| format!("{mbit} Mbit/s"));
+        for window in [Window::Small, Window::Whole, Window::Path] {
+            let row = carried(Run { window, streams: 1, down: false, timed: true, mbit }).await;
+            println!("| {way} | {} | {} | {} | {} / {} |", window.name(), row.rate, row.delay, row.lost, row.ended);
         }
     }
 }
