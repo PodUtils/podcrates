@@ -75,9 +75,12 @@ async fn a_relay_that_ended_a_slow_session_gets_the_small_window_for_a_minute() 
 fn each_node_socket_has_a_number_of_its_own() {
     let first = node(Settings::default().on_the_pair());
     let second = first.beside();
+    // Another road's handler, whose far end shares the sessions.
+    let third = Layered::with_keeper(Nothing, Settings::default(), NODE_BUDGET, first.keeper.clone());
     let of = |node: &Layered<Nothing>| node.now().road;
     let (one, two) = (of(&first), of(&second));
     assert!(one != 0 && two != 0 && one != two, "{one} and {two}");
+    assert!(![0, one, two].contains(&of(&third)), "{}", of(&third));
     assert_eq!(of(&first), one, "each link of the socket");
     first.window(None);
     let again = of(&first);

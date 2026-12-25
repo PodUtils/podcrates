@@ -25,6 +25,7 @@ mod admit;
 mod handover;
 mod lend;
 mod resumed;
+mod roads;
 mod sweep;
 
 pub use admit::{Admitted, UNADMITTED_WAIT, admitted_at_once};
@@ -117,6 +118,7 @@ pub struct Keeper<A> {
     told: Mutex<Told>,
     /// Where the budget's lines go.
     tell: Tell,
+    roads: roads::Roads,
 }
 
 impl<A> Keeper<A>
@@ -132,6 +134,7 @@ where
             deadline,
             told: Mutex::new(Told::default()),
             tell: Tell::default(),
+            roads: roads::Roads::default(),
         }
     }
 

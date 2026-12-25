@@ -45,10 +45,8 @@ pub struct Layered<H: Handler> {
     /// The window of a link at this handler's relay, once it is known; 0
     /// before that.
     window: AtomicUsize,
-    /// The numbers of the relays, one count for each handler of the node, as a
-    /// session goes from one to the other; and the number of this one: a new
-    /// one for each node socket ([`Settings::road`]).
-    roads: Arc<AtomicU64>,
+    /// The number of this handler's relay in the keeper: a new one for each
+    /// node socket ([`Settings::road`]).
     road: AtomicU64,
     /// When the relay last ended a session with [`super::node::BACKPRESSURE`].
     crowded: Mutex<Option<Instant>>,
@@ -76,19 +74,12 @@ impl<H: Handler> Layered<H> {
     /// With `keeper`, which another road's far end may share: a session
     /// then resumes on either road (podssh T-164).
     pub fn with_keeper(inner: H, settings: Settings, budget: usize, keeper: Arc<Keeper<H::Stream>>) -> Layered<H> {
-        Layered::of(Arc::new(inner), settings, budget, keeper, Arc::default())
+        Layered::of(Arc::new(inner), settings, budget, keeper)
     }
 
-    fn of(
-        inner: Arc<H>,
-        settings: Settings,
-        budget: usize,
-        keeper: Arc<Keeper<H::Stream>>,
-        roads: Arc<AtomicU64>,
-    ) -> Layered<H> {
+    fn of(inner: Arc<H>, settings: Settings, budget: usize, keeper: Arc<Keeper<H::Stream>>) -> Layered<H> {
         Layered {
-            road: AtomicU64::new(next_road(&roads)),
-            roads,
+            road: AtomicU64::new(keeper.next_road()),
             inner,
             keeper,
             settings,
@@ -118,7 +109,7 @@ impl<H: Handler> Layered<H> {
     /// here; the first handler keeps the settings that [`Layered::new`] got.
     pub fn beside(&self) -> Layered<H> {
         let settings = if self.settings.window.is_none() { self.settings.on_the_pair() } else { self.settings };
-        Layered::of(self.inner.clone(), settings, self.budget, self.keeper.clone(), self.roads.clone())
+        Layered::of(self.inner.clone(), settings, self.budget, self.keeper.clone())
     }
 
     /// The settings of a link that opens now.
@@ -156,11 +147,6 @@ impl<H: Handler> Layered<H> {
     fn sweep(&self) {
         pod_session::keep::sweep(&self.keeper, &self.sweeping);
     }
-}
-
-/// The next number of a relay, from 1.
-fn next_road(roads: &AtomicU64) -> u64 {
-    roads.fetch_add(1, Ordering::Relaxed) + 1
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -222,7 +208,7 @@ impl<H: Handler> Handler for Layered<H> {
     /// nothing changes nothing. The node asks before each socket, whose relay
     /// can be another one: its links share no pace with those of before.
     fn window(&self, published: Option<usize>) {
-        self.road.store(next_road(&self.roads), Ordering::Relaxed);
+        self.road.store(self.keeper.next_road(), Ordering::Relaxed);
         if let Some(window) = published {
             self.window.store(window, Ordering::Relaxed);
         }
