@@ -60,6 +60,7 @@ mod tests {
             stop_token: token(),
             expires_ms,
             once: false,
+            layered: None,
         }
     }
 

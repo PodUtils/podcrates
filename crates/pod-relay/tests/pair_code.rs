@@ -70,7 +70,8 @@ fn ends(mailboxes: Vec<WsUrl>, said: &Said) -> Ends {
 fn offer() -> Offer {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
     let token = Zeroizing::new(TOKEN.to_string());
-    let part = OperatorPart::checked("relay.example.org", NAME.into(), token, now + 3_600_000, now).unwrap();
+    let mut part = OperatorPart::checked("relay.example.org", NAME.into(), token, now + 3_600_000, now).unwrap();
+    part.layered = Some(true);
     Offer { label: "lab".into(), node: NODE, part: Some(part) }
 }
 
@@ -150,7 +151,7 @@ async fn two_podssh_ends_of_one_code_agree_and_move_each_part() {
         assert_eq!((taken.offer.label.as_str(), taken.offer.node), ("lab", NODE), "{name}");
         let part = taken.offer.part.as_ref().expect("the operator's part");
         assert_eq!((part.name.as_str(), part.connect_token()), (NAME, TOKEN), "{name}");
-        assert_eq!(part.relay.host, "relay.example.org", "{name}");
+        assert_eq!((part.relay.host.as_str(), part.layered), ("relay.example.org", Some(true)), "{name}");
         assert_eq!(taken.done, Done { admitted: true, said: "in the test's allowlist".into() }, "{name}");
     }
 }

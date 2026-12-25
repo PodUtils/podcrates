@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1641 entries: 218 open, 53 partial, 11 blocked, 1359 done.**
+**1642 entries: 218 open, 54 partial, 11 blocked, 1359 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 0 | 0 | 3 | 3 |
-| P1 | 12 | 21 | 0 | 357 | 390 |
+| P1 | 12 | 22 | 0 | 357 | 391 |
 | P2 | 103 | 18 | 7 | 730 | 858 |
 | P3 | 103 | 14 | 4 | 269 | 390 |
-| **All** | 218 | 53 | 11 | 1359 | 1641 |
+| **All** | 218 | 54 | 11 | 1359 | 1642 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1688,3 +1688,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4519](upkeep.md) | P3 | S | M5 | defect | done | `pod-todo`: a pull request that GitHub deleted has a line in the list of the numbers |
 | [T-4521](adapters.md) | P1 | S | M3 | defect | partial | `pod-warp`: a team account has a word in `managed`, and a field of an unknown form costs the device (PodUtils/podnet#1075) |
 | [T-4524](adapters.md) | P1 | S | M3 | defect | partial | `pod-warp`: a new TUN session sends TCP at once, and the caller filters its packets (PodUtils/podnet#1075) |
+| [T-4527](relay.md) | P1 | S | M2 | feature | partial | `pod-relay`: a pair says that its node serves the resumable layer (PodUtils/podnet, item N4) |

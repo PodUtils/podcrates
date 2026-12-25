@@ -221,6 +221,46 @@ mod tests {
         assert!(why.starts_with("the node's offer: \"../lab\" is not a label: it begins with '.'"), "{why}");
     }
 
+    /// The part of an offer as an end of before the sign of the layer reads
+    /// it: it ignores a field that it does not know.
+    #[derive(Deserialize)]
+    struct OldPart {
+        relay: String,
+        name: String,
+        connect_token: String,
+        expires: i64,
+        #[serde(default)]
+        once: bool,
+    }
+
+    #[derive(Deserialize)]
+    struct OldOffer {
+        label: String,
+        node: String,
+        part: Option<OldPart>,
+    }
+
+    #[test]
+    fn the_sign_of_the_layer_goes_with_the_offer_and_an_older_end_reads_it() {
+        for layered in [Some(true), Some(false), None] {
+            let mut part = part();
+            part.layered = layered;
+            let offer = Offer { label: "lab".into(), node: PublicKey([9; 32]), part: Some(part) };
+            let bytes = offer.to_bytes();
+            let read = Offer::from_bytes(&bytes, NOW).unwrap().part.unwrap();
+            assert_eq!((read.layered, read.connect_token()), (layered, TOKEN));
+
+            let old: OldOffer = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!((old.label.as_str(), old.node), ("lab", "09".repeat(32)), "{layered:?}");
+            let old = old.part.unwrap();
+            assert_eq!((old.relay.as_str(), old.name.as_str()), ("relay.example.org:8443", NAME), "{layered:?}");
+            assert_eq!((old.connect_token.as_str(), old.expires, old.once), (TOKEN, NOW + 3_600_000, false));
+            // Not stated is not written: these are the bytes of an older end.
+            let written = serde_json::from_slice::<Value>(&bytes).unwrap()["part"].get("layered").cloned();
+            assert_eq!(written, layered.map(Value::from));
+        }
+    }
+
     #[test]
     fn the_answer_and_the_last_word_go_and_come_back() {
         let answer = Answer { operator: PublicKey([3; 32]) };

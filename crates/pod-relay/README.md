@@ -52,7 +52,7 @@ and prints nothing.
 | `rank`, `rank_list`, `rank_auto`, `rates` | the rank of the hosts, the order of the default list, the rank in a session's background (`Races`; `Figures` keeps the lazy open `open_p50_ms` and the medians `client_leg_ms` and `target_leg_ms` of the rounds (`Round`: the connect and TLS and the first byte of a session to the target, the upgrade of a lazy one), `Basis` and `Entry::basis` name the figure of the order; `rank_auto::{legs_due, with_round}` give a round to each host that opened, `TARGET_PROBES` for each run, T-3695; `Rank` keeps an `Entry` for each target, `HOLDS` and `MOST_TARGETS` bound them, `Rank::for_target` gives the own entry or the last one with `Order::Other`, T-3696); the delivered rate of each host (`stream::of_measured`, `rates::order`), an order in shadow (T-814) |
 | `h2_road`, `quic_road`, `http_road`, `cleartext`, `forward_layer` | the roads to a relay; `http_road`: `Form` (`Split`, `Serial`, `One`; `name`, `parse`), `Forms`, `client::{open, open_layer, Road (dial, dial_alpn, with_forms, in_run), Opened}`, `OPEN_LAYER`, `ONE_LAYER`, `layer_route`; `forward_layer`: `Dialer` (`link`, `link_or_road`, `over_road`, `with_road_form`, `by_road`), `Link` (`Ws`, `Road`), `carry`, `carry_or_road`, `Missed::Road`; `way_refusal::upgrade_refused`, `conn::{Dial, DialAlpn, Dialed, ALPN_OFFER, H2}`, `one::{Learned, MARK_WAIT}` (`Context::http_road_learned`) |
 | `health`, `addresses`, `keyed` | `/health` of a host; the addresses that carried a session; a request that the relay asks this client's key to sign |
-| `pair` (feature `pair`) | `PairContext`, `create`, `status`, `stop`, `revoke`, `halt`, `rotate`, the stores of a pair and of an operator's part, `newest` (the stored pair with the most time left, or the next one), `Pair::for_node` (a node's part of the name and the node token that its user gives, call C130); `Pair::once` and `OperatorPart::once` (the relay said that the connect token takes one upgrade; the stores and the operator's file keep the mark, and a `403` of such a token names a spent token) |
+| `pair` (feature `pair`) | `PairContext`, `create`, `status`, `stop`, `revoke`, `halt`, `rotate`, the stores of a pair and of an operator's part, `newest` (the stored pair with the most time left, or the next one), `Pair::for_node` (a node's part of the name and the node token that its user gives, call C130); `Pair::once` and `OperatorPart::once` (the relay said that the connect token takes one upgrade; the stores and the operator's file keep the mark, and a `403` of such a token names a spent token); `Pair::layered`, `OperatorPart::layered`, `OperatorPart::token_text`, `read_token_text` and `LAYER_MARK` ("The sign of the resumable layer") |
 | `reverse` (feature `pair`) | `run` (the node), `NodeConfig`, `NodeState`, `Handler`, `TcpHandler`, `UdpHandler`, `local::{Target, LocalHandler}`, `channel` and `ChannelHandler` (each session to a service of the process, T-150), `Layered`, `E2e`, `routes::Routes`, `operator` (`OperatorLimits::eof_idle`, `EOF_IDLE`; a drop of the future of `exchange`, as an abort of its task, closes the socket and the local stream at once), `serve`, `Settings` (`half_close`, `drain`, `lost_hold`), `HALF_CLOSE_IDLE`, `DRAIN`, `FIRST_CONFLICT`, `LOST_HOLD`, `held_line`, `wire::{Wire, Door, Carrier}`, the codecs; `closes::pending` (the relay's Close behind a failed ping, read for `closes::LOOK_WAIT`, 1 s, and `closes::LOOK_BYTES`, 4 MiB of payload, at most) |
 | `cover` (feature `cover`) | `request_and_verify`: `POST /v1/delegate` on an authenticated TLS connection to a covered relay, and the credential of its answer checked by `pod_cover::delegate`; `exporter`, the TLS exporter that the credential binds; `connect`, the session of a covered relay: the credential of the caller's subject key, then the upgrade on the same connection with the credential in `X-Cover-Credential`, and `CoverError` |
 | `grant` (feature `grant`) | `Cert`, `Door`, `Extension`, `Mint` (`sign`, `sign_with` for a stock sshd; `sign_by` and `unsigned` with a CA of any type), `Issuer`, `Detached`, `ForeignCert`, `ToSign`, `EcdsaP256` (feature `grant-ecdsa`), `Spent`, `parse_public`; `bearer` (`Bearer` with `read` and `to_bytes`, `Bearers`, `Unsigned`, `Refused`, `Verified`, `mint`, `jti`, `is_bearer`, `MAGIC`, `LEN`, `LIFE`, `SKEW`, `SEEN`) |
@@ -104,6 +104,39 @@ try. The opener's notes are `Send`
 `forward_layer::client::Dialer::link`), so that an open runs in a spawned
 task of a runtime of more than one thread (podnet's edge leg and its
 dialers).
+
+### The sign of the resumable layer
+
+A pair can say that its node serves the resumable layer of `pod-session`.
+The relay does not carry this sign: its answer to `/v1/pair` leaves
+`Pair::layered` at `None`, and the crate does not choose the layer by it.
+The caller does both:
+
+1. The caller that makes the pair sets `Pair::layered` before it stores the
+   pair or gives the operator's part away.
+2. The operator's side reads `OperatorPart::layered` and speaks the layer
+   for `Some(true)` only. `None` is "not stated".
+
+| The part goes by | The sign | An older version |
+| --- | --- | --- |
+| the store, the operator's file | the field `layered`, not written for `None` | ignores the field; its own files read as `None` |
+| a code (`exchange::Offer`) | the same field in the sealed offer | ignores the field; its own offers read as `None` |
+| the text of the connect token | `layer1+TOKEN` for `Some(true)`, else the bare token | sends the whole text, and the relay refuses it with `403` |
+
+`OperatorPart::token_text` gives the text, and `read_token_text` gives the
+bare token and the sign: `None` for a bare token, so `Some(false)` is lost
+in the text. An unknown mark (`layer2+...`) is an error, and no error holds
+a part of the text. The relays make a token of `[0-9a-z]` or of hex digits:
+no token has a `+`.
+
+An operator of an older version that takes the part by a file or by a code
+has no refusal: it opens a plain session on the node with the layer, and
+gets bytes that are not of its target.
+
+The facade (`blocking`) has no layer of its own. `Client::pair` gives a
+`Pair` whose sign the caller sets, and `Client::run_node` keeps it.
+`Operator::new` takes the bare token: read a text with `read_token_text`
+first.
 
 ### The plain mode of the reverse road
 

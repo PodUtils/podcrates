@@ -93,6 +93,7 @@ impl Pair {
             stop_token: Zeroizing::new(stop_token.to_string()),
             expires_ms: self.expires_ms,
             once: self.once,
+            layered: self.layered,
         }
     }
 }

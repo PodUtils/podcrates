@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/pair/sign.rs b/crates/pod-relay/src/pair/sign.rs
+--- a/crates/pod-relay/src/pair/sign.rs
++++ b/crates/pod-relay/src/pair/sign.rs
+@@ -42,7 +42,7 @@
+         Some(token) => (token, Some(true)),
+         None => (text, None),
+     };
+-    if has_mark(token) {
++    if false && has_mark(token) {
+         return Err(format!(
+             "the connect token has a mark of the layer that this version does not know (it knows {LAYER_MARK}): use a \
+              newer version of this program"

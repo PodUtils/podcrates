@@ -25,6 +25,8 @@ pub(crate) struct PartRef<'a> {
     expires: i64,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     once: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    layered: Option<bool>,
 }
 
 /// The part as it is read; its token goes into `Zeroizing` at once.
@@ -36,6 +38,8 @@ pub(crate) struct PartStored {
     expires: i64,
     #[serde(default)]
     once: bool,
+    #[serde(default)]
+    layered: Option<bool>,
 }
 
 impl OperatorPart {
@@ -58,7 +62,7 @@ impl OperatorPart {
         if left_ms < MIN_REMAINING_MS {
             return Err(PairError::ShortLived { left_ms });
         }
-        Ok(OperatorPart { relay, name, connect_token, expires_ms, once: false })
+        Ok(OperatorPart { relay, name, connect_token, expires_ms, once: false, layered: None })
     }
 
     /// The part in the form of the operator's file, for a message.
@@ -69,6 +73,7 @@ impl OperatorPart {
             connect_token: self.connect_token(),
             expires: self.expires_ms,
             once: self.once,
+            layered: self.layered,
         }
     }
 
@@ -76,9 +81,9 @@ impl OperatorPart {
     /// its one reader.
     #[cfg(feature = "code")]
     pub(crate) fn from_wire(stored: PartStored, now_ms: i64) -> Result<OperatorPart, PairError> {
-        let PartStored { relay, name, connect_token, expires, once } = stored;
+        let PartStored { relay, name, connect_token, expires, once, layered } = stored;
         let part = OperatorPart::checked(&relay, name, Zeroizing::new(connect_token), expires, now_ms)?;
-        Ok(OperatorPart { once, ..part })
+        Ok(OperatorPart { once, layered, ..part })
     }
 }
 
@@ -114,14 +119,14 @@ pub fn load_from(dirs: &[PathBuf], label: &str) -> Result<Option<OperatorPart>, 
     let what = format!("the operator's part stored under {label:?}");
     let stored: PartStored = serde_json::from_str(&text)
         .map_err(|_| PairError::Store(format!("{what} does not parse as an operator's part of a pair")))?;
-    let PartStored { relay, name, connect_token, expires, once } = stored;
+    let PartStored { relay, name, connect_token, expires, once, layered } = stored;
     let connect_token = Zeroizing::new(connect_token);
     check_node_name(&name).map_err(|_| PairError::Store(format!("{what} names no pair")))?;
     if !valid_token(&connect_token) {
         return Err(PairError::Store(format!("{what} holds no usable connect token")));
     }
     let relay = parse_relay(&relay).map_err(|_| PairError::Store(format!("{what} names no relay")))?;
-    Ok(Some(OperatorPart { relay, name, connect_token, expires_ms: expires, once }))
+    Ok(Some(OperatorPart { relay, name, connect_token, expires_ms: expires, once, layered }))
 }
 
 /// Forget the part kept under `label`, in each directory where it is ours.
