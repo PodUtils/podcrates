@@ -50,18 +50,20 @@ impl TunProbe {
             }
         }
         self.waiting = true;
+        self.seq = self.seq.wrapping_mul(1_103_515_245).wrapping_add(12_345);
         Ok(self.syn())
     }
 
     /// The SYN of a session that has no answer yet; `None` after the first
     /// answer. It is not a probe of [`TunProbe::tick`]: no miss counts, so it
-    /// ends no session.
-    pub fn early(&mut self) -> Option<Vec<u8>> {
+    /// ends no session. Each repeat has the same sequence number, as a
+    /// retransmission has: a half-open connection answers another number with
+    /// an ACK in place of a SYN-ACK.
+    pub fn early(&self) -> Option<Vec<u8>> {
         (!self.answered).then(|| self.syn())
     }
 
-    fn syn(&mut self) -> Vec<u8> {
-        self.seq = self.seq.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+    fn syn(&self) -> Vec<u8> {
         tcp_packet(self.source, self.target.ip().to_owned(), PROBE_PORT, self.target.port(), self.seq, 0, SYN)
     }
 
@@ -229,10 +231,13 @@ mod tests {
     #[test]
     fn the_early_syn_stops_at_the_first_answer_and_counts_no_miss() {
         let mut p = probe();
+        let first = p.early().unwrap();
+        assert_eq!(parse(&first).unwrap().flags, SYN);
         for _ in 0..10 {
-            assert_eq!(parse(&p.early().unwrap()).unwrap().flags, SYN);
+            assert_eq!(p.early().as_ref(), Some(&first), "a retransmission");
         }
-        for _ in 0..3 {
+        assert_ne!(p.tick().unwrap(), first, "the probe itself is a new connection");
+        for _ in 0..2 {
             assert!(p.tick().is_ok());
         }
         assert_eq!(p.tick(), Err(3), "the third miss of the probe itself");
