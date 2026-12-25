@@ -164,11 +164,14 @@ file in their place.
 .PP
 The reverse road of the ssh relay comes on with the forward road. It has
 /v1/pair, /v1/node/NAME, /v1/connect/NAME, /v1/status/NAME and /v1/stop/NAME,
-with /v1/renew, /v1/rotate, /v1/halt and /v1/resume. /v1/mailbox is the
-mailbox of the pairing by a code. The pairs are in memory: a restart of
-podrelay ends them. With \-\-mint nobody, /v1/pair makes no pair, and /health
-says reverse: false. Another path of the ssh contract gets 501: this daemon
-does not serve it yet.
+with /v1/renew, /v1/rotate, /v1/halt and /v1/resume. POST /v1/renew/NAME takes
+the node token or the stop token. The pair then ends 72 h later, and its
+tokens stay. A node that lost its link connects with /v1/node/NAME?replace=1.
+It then takes the place of its older socket at once, one time in 5 s.
+/v1/mailbox is the mailbox of the pairing by a code. The pairs are in memory:
+a restart of podrelay ends them. With \-\-mint nobody, /v1/pair makes no pair,
+and /health says reverse: false. Another path of the ssh contract gets 501:
+this daemon does not serve it yet.
 .PP
 Each name has /llms.txt and /llms\-full.txt: the documents of the relay of the
 name, made from the facts of the relays and the roads that are on. Each name
@@ -212,13 +215,13 @@ gives one row: pass, fail with the reason, or not seen with the reason. The
 checks are the health of /health, /llms.txt, the contract version and the
 close codes of /llms\-full.txt, and /relays.json; the mint, a token with a
 wrong MAC and a token of the other scope; the token that each host minted, on
-each host of its relay; a DERP exchange between two keys; an exchange of iroh
-datagrams; STUN and QUIC address discovery of a middleware. Before the checks,
-podrelay admits its two DERP keys at the origin of the ts relay for 15 minutes
-(POST /v1/admit). A middleware can take 2 minutes to accept a key. \-\-json
-writes the rows as one JSON object. The exit code is 0 when no check failed
-and each required check passed. podrelay connects to the hosts directly, not
-through a proxy.
+each host of its relay; the renewal of a pair of an ssh relay; a DERP exchange
+between two keys; an exchange of iroh datagrams; STUN and QUIC address
+discovery of a middleware. Before the checks, podrelay admits its two DERP
+keys at the origin of the ts relay for 15 minutes (POST /v1/admit). A
+middleware can take 2 minutes to accept a key. \-\-json writes the rows as one
+JSON object. The exit code is 0 when no check failed and each required check
+passed. podrelay connects to the hosts directly, not through a proxy.
 .PP
 Each secret is in a file: the iroh secrets, the forward secrets, the bearer of
 the DERP keys and the TLS key. podrelay print\-unit writes a unit of systemd
