@@ -16707,7 +16707,7 @@ The next `nightly.yml` run passes on both Windows jobs.
 ## Problem
 
 - `crates/pod-relay/tests/pair.rs:262` `a_pair_file_that_cannot_be_used_holds_its_path_apart`: left `"Access is denied."`, right `"it is not a regular file: name one (a process substitution, <(...), gives a pipe)"`. `pair::read_file` of a directory fails at the open on Windows, before the check of the file type.
-- `crates/pod-relay/tests/forward_plain.rs:246` `an_attempt_that_a_note_said_is_noted` (ARM): `the refusal ends the run with no note: []`, left `[false]`, right `[true, false]`. Only one attempt ran.
+- `crates/pod-relay/tests/forward_plain.rs:248` `an_attempt_that_a_note_said_is_noted` (ARM): `the refusal ends the run with no note: []`, left `[false]`, right `[true, false]`. Only one attempt ran.
 
 ## Premise
 
@@ -17018,13 +17018,13 @@ cargo test -p pod-relay --all-features open
 
 ## Problem
 
-The forward road of `pod-relay` has no setting for the shape of its HTTP/2 connections. `crates/pod-relay/src/h2_road.rs` calls `pod_ws::h2_road::connect_link` (the `Some(links)` arm) and `pod_ws::h2_road::connect` (the other arm). In `crates/pod-ws/src/h2_road/mod.rs` these two call `connect_link_with` with `Shape::existing()` (`connect_link`, `crates/pod-ws/src/h2_road/mod.rs:207`). So each HTTP/2 connection of the road sends the shape `existing`. `pod_ws::h2_road::connect_with` and `connect_link_with` take a shape, but `pod-relay` does not call them. A consumer that wants the shape `browser` (PodUtils/podssh@T-1173, the operator's GitHub #400) can choose it only on its own road (`--h2-shape`), which gives up failover, the resumable layer and QUIC.
+The forward road of `pod-relay` has no setting for the shape of its HTTP/2 connections. `crates/pod-relay/src/h2_road.rs` calls `pod_ws::h2_road::connect_link` (the `Some(links)` arm) and `pod_ws::h2_road::connect` (the other arm). In `crates/pod-ws/src/h2_road/mod.rs` these two call `connect_link_with` with `Shape::existing()` (`connect_link`, `crates/pod-ws/src/h2_road/mod.rs:208`). So each HTTP/2 connection of the road sends the shape `existing`. `pod_ws::h2_road::connect_with` and `connect_link_with` take a shape, but `pod-relay` does not call them. A consumer that wants the shape `browser` (PodUtils/podssh@T-1173, the operator's GitHub #400) can choose it only on its own road (`--h2-shape`), which gives up failover, the resumable layer and QUIC.
 
 Ask of the source: `Settings::h2_shape: Option<pod_ws::h2_road::Shape>`, which `h2_road::connect` passes to `connect_with` and `connect_link_with`; `existing` when it is unset. podssh sets `browser`. Acceptance: a test that the shape of the setting reaches the server's SETTINGS frame.
 
 ## Premise
 
-- Read: `crates/pod-relay/src/h2_road.rs` (`connect`), `crates/pod-relay/src/settings.rs` (`Settings`, which has no `h2_shape`), `crates/pod-ws/src/h2_road/mod.rs:185` (`connect_with`, `connect_link`, `connect_link_with`, to 215), and `crates/pod-ws/tests/h2_road.rs` (the test `a_session_opens_on_the_browser_shape_when_a_caller_asks_for_it` shows how a stand-in server reads the SETTINGS frame).
+- Read: `crates/pod-relay/src/h2_road.rs` (`connect`), `crates/pod-relay/src/settings.rs` (`Settings`, which has no `h2_shape`), `crates/pod-ws/src/h2_road/mod.rs:186` (`connect_with`, `connect_link`, `connect_link_with`, to 215), and `crates/pod-ws/tests/h2_road.rs` (the test `a_session_opens_on_the_browser_shape_when_a_caller_asks_for_it` shows how a stand-in server reads the SETTINGS frame).
 - `Shape` is `Copy`, `Debug` and `PartialEq` (`crates/pod-ws/src/h2_road/shape.rs`), so a `Settings` field of it needs no new bound. Check that `Settings` keeps its `Debug` and its `Clone`.
 - Not measured: a run against a relay that refuses the browser shape (T-3991 covers that).
 

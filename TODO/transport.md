@@ -10384,13 +10384,13 @@ sets them in `Known`. The `Display` and the `line` are the same. Test:
 
 ## Problem
 
-`crates/pod-ws/src/h2_road/mod.rs`, `connect_link_with`: the loop `for _ in 0..2` takes the same `shape` in both turns. When `open_on` returns `Carry::Connection` (a GOAWAY, an I/O end, or a refused stream; `Carry::of` at `crates/pod-ws/src/h2_road/mod.rs:154`), the arm retires the connection and the second turn calls `pool.place(config, after, shape)` with the same shape. After two ends the road falls back to HTTP/1.1 with the words "two connections of HTTP/2 ended under the CONNECT, the last: ...". A relay that refuses the browser shape (it ends the connection on the browser SETTINGS) so loses HTTP/2 for a session that `existing` would have carried.
+`crates/pod-ws/src/h2_road/mod.rs`, `connect_link_with`: the loop `for _ in 0..2` takes the same `shape` in both turns. When `open_on` returns `Carry::Connection` (a GOAWAY, an I/O end, or a refused stream; `Carry::of` at `crates/pod-ws/src/h2_road/mod.rs:155`), the arm retires the connection and the second turn calls `pool.place(config, after, shape)` with the same shape. After two ends the road falls back to HTTP/1.1 with the words "two connections of HTTP/2 ended under the CONNECT, the last: ...". A relay that refuses the browser shape (it ends the connection on the browser SETTINGS) so loses HTTP/2 for a session that `existing` would have carried.
 
 Ask of the source: the second turn uses `Shape::existing()` when the first used another shape, and the words of the road say so (for example "the server ended the browser shape; existing carried it"), so that a client's `-v` line can show it. Acceptance: a stand-in h2 server that sends GOAWAY on the browser SETTINGS gets one `existing` connection, then a session on h2.
 
 ## Premise
 
-- Read: `crates/pod-ws/src/h2_road/mod.rs:211` (the loop and its `Carry::Connection` arm, to 275), `Carry` (`crates/pod-ws/src/h2_road/mod.rs:140` to 160), `crates/pod-ws/src/h2_road/shape.rs` (`Shape` is `Copy` and `PartialEq`; `Shape::words`), and `crates/pod-ws/src/h2_road/fallback.rs:64` (`Fallback::words`) and `crates/pod-ws/src/h2_road/dial.rs:127` (`Road::words`), which carry the words of the road.
+- Read: `crates/pod-ws/src/h2_road/mod.rs:212` (the loop and its `Carry::Connection` arm, to 275), `Carry` (`crates/pod-ws/src/h2_road/mod.rs:141` to 160), `crates/pod-ws/src/h2_road/shape.rs` (`Shape` is `Copy` and `PartialEq`; `Shape::words`), and `crates/pod-ws/src/h2_road/fallback.rs:64` (`Fallback::words`) and `crates/pod-ws/src/h2_road/dial.rs:127` (`Road::words`), which carry the words of the road.
 - The pool keys its connections by host and shape or not: read `Pool::place` before the change. A connection that the pool made under `browser` must not serve the `existing` turn.
 - Not measured: a real relay that ends the browser shape.
 
