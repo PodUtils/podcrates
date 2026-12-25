@@ -1,0 +1,8 @@
+# pod-relay: a leg counts as soon as its relay opens it, before the node
+# greets: a relay whose way to the node is dead takes each spare, and the
+# test must fail.
+ENTRY=T-4523
+GROUP=relay
+EXPECT='test a_spare_goes_to_the_next_relay_when_the_way_to_the_node_is_dead \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_silent -- a_spare_goes_to_the_next_relay_when_the_way_to_the_node_is_dead --exact'
+LIMIT=1800

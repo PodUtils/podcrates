@@ -1,0 +1,7 @@
+# pod-relay: a leg that ends soon after it took the session gets no backoff:
+# the next leg comes at once, and the test must fail.
+ENTRY=T-4523
+GROUP=relay
+EXPECT='test a_leg_that_ends_soon_after_it_took_the_session_gets_a_backoff \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_silent -- a_leg_that_ends_soon_after_it_took_the_session_gets_a_backoff --exact'
+LIMIT=1800

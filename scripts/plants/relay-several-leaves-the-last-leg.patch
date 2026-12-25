@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/reverse/several.rs b/crates/pod-relay/src/reverse/several.rs
+index d7cb9d30..4205166b 100644
+--- a/crates/pod-relay/src/reverse/several.rs
++++ b/crates/pod-relay/src/reverse/several.rs
+@@ -310,7 +310,6 @@ impl Session {
+         // On the heap: the layer's future is larger than a small thread's
+         // stack in a debug build.
+         let outcome = Box::pin(resume::run(client, app, connect, heard, &mut OsEntropy)).await;
+-        legs.last().await;
+         outcome
+     }
+ }

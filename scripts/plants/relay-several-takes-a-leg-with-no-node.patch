@@ -1,0 +1,14 @@
+diff --git a/crates/pod-relay/src/reverse/several/legs.rs b/crates/pod-relay/src/reverse/several/legs.rs
+index 150d1033..1294a18c 100644
+--- a/crates/pod-relay/src/reverse/several/legs.rs
++++ b/crates/pod-relay/src/reverse/several/legs.rs
+@@ -189,6 +189,9 @@ impl Relays {
+         let (link, end) = tokio::io::duplex(PIPE);
+         let task = operator::start(&config, end).await.map_err(Miss::Connect)?;
+         let mut leg = Leg { at, part: part.clone(), task };
++        if leg.at < usize::MAX {
++            return Ok((Rewound::new(Vec::new(), link), leg));
++        }
+         let why = match client::greeted(link).await {
+             Ok(greeted) => match greeted.unheard() {
+                 None => return Ok((greeted.rewound(), leg)),

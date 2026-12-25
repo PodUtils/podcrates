@@ -1,0 +1,8 @@
+# pod-relay: a session ends with no wait for its last leg: a program that
+# exits then loses its last records, the node keeps the session, and the test
+# must fail.
+ENTRY=T-4523
+GROUP=relay
+EXPECT='test a_program_that_ends_with_its_stream_leaves_no_session_at_the_node \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_relays -- a_program_that_ends_with_its_stream_leaves_no_session_at_the_node --exact'
+LIMIT=1800

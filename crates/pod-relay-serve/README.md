@@ -511,11 +511,16 @@ object.
   planned stop during two sessions of the layer through `pod-relay`'s node
   and operator; the road comes back with the pairs that it kept, and both
   sessions resume.
-* `tests/ssh_reverse_relays.rs`: a stream of the layer of 80 MiB each way
+* `tests/ssh_reverse_relays.rs`: a stream of the layer of 40 MiB each way
   through one relay, past the cap of a session; a stream whose relay dies
   in its middle goes on over the other relay; a start with the first relay
-  down, and with a first relay where the node is not joined. Each is
+  down, and with a first relay where the node is not joined; a new pair for
+  a stream that runs; a program that ends with its stream. Each stream is
   compared by its digest.
+* `tests/ssh_reverse_silent.rs`: the same over a relay that goes silent
+  and keeps its sockets: the dropped leg, a spare past a relay whose way to
+  the node is dead, two streams of one operator, and the backoff of legs
+  that end soon.
 * `tests/relay_limits.rs`: `docs/relay-limits.md` against the constants.
 * `tests/ssh_mailbox.rs` (podssh's `pair_code.rs` at the role's mailbox):
   two ends of a code agree, a wrong code, a second use, a third end, an

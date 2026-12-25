@@ -1,0 +1,186 @@
+//! The order of the relays, what the end of a leg says of its relay, the
+//! refusals of a pair, the settings of a session, and the backoff.
+
+use pod_session::replay::PAIR_WINDOW;
+use pod_session::resume::MOVE_BYTES;
+use tokio::time::Instant;
+
+use super::super::operator::Outcome;
+use super::legs::{Said, Soon, order, said_of};
+use super::*;
+use crate::pair::parse;
+use crate::relay::{Relay, UNLIMITED};
+
+const MIB: u64 = 1 << 20;
+const NOW: i64 = 1_791_500_000_000;
+const HOUR: i64 = 3600 * 1000;
+/// A made-up connect token.
+const CONNECT: &str = "testonlyconnect0000000000000000000000000000000000000000000000000";
+
+/// The operator's part of a pair at `host`.
+fn part(host: &str, once: bool) -> OperatorPart {
+    let body = serde_json::json!({
+        "name": "podssh-test-pair-0123456789abcdef0",
+        "node_token": "testonlynode0000000000000000000000000000000000000000000000000000",
+        "connect_token": CONNECT,
+        "stop_token": "testonlystop0000000000000000000000000000000000000000000000000000",
+        "expires": NOW + HOUR, "once": once,
+    });
+    let relay = Relay { host: host.into(), port: 443 };
+    OperatorPart::of(&parse(&relay, body.to_string().as_bytes(), NOW).expect("a pair"))
+}
+
+fn config(parts: Vec<OperatorPart>) -> Config {
+    Config {
+        places: parts.into_iter().map(Place::from).collect(),
+        trust: Trust::Default,
+        ctx: crate::testing::context(),
+        timeout: Duration::from_secs(1),
+        limits: OperatorLimits::default(),
+        wire: Wire::Tls,
+    }
+}
+
+fn ended(code: u16, reason: &str) -> Said {
+    said_of(Outcome::Ended { code, reason: reason.into() })
+}
+
+#[test]
+fn a_loss_asks_the_next_relay_first_and_a_move_the_same_one() {
+    let none = [None, None, None];
+    assert_eq!(order(2, false, &none), [0, 1, 2], "the first leg asks the list in its order");
+    assert_eq!(order(0, false, &none), [1, 2, 0], "the relay of the lost leg comes last");
+    assert_eq!(order(0, true, &none), [0, 1, 2]);
+    let one_over = [None, Some("over".to_string()), None];
+    assert_eq!(order(0, false, &one_over), [2, 0], "a relay whose pair is over is not asked");
+    assert_eq!(order(1, true, &one_over), [2, 0]);
+    assert_eq!(order(0, false, &[None]), [0], "one relay is asked again");
+    assert!(order(0, false, &[Some("over".to_string())]).is_empty());
+}
+
+#[test]
+fn only_a_stopped_or_an_expired_pair_takes_its_relay_out() {
+    let expired = ended(1001, "pair expired");
+    assert_eq!(expired, Said { words: Some("relay close 1001: pair expired".into()), over: true });
+    assert!(ended(1001, "operator stopped reverse relay").over);
+    let stopped = Outcome::NeverReady { code: Some(1001), reason: "operator stopped reverse relay".into() };
+    assert!(said_of(stopped).over);
+    let passing = [
+        (1000, ""),
+        (1001, ""),
+        (1001, "going away"),
+        (1003, "invalid token frame"),
+        (1003, "unknown session id"),
+        (1003, "binary frames required"),
+        (1006, "the relay connection broke"),
+        (1008, "wait for ready"),
+        (1009, "session byte cap"),
+        (1009, "frame byte cap"),
+        (1011, "node disconnected"),
+        (1011, "relay backpressure"),
+        (1012, "relay restarting"),
+        (1013, "node open timeout"),
+        (4000, "a proxy's own"),
+    ];
+    for (code, reason) in passing {
+        let said = ended(code, reason);
+        assert!(!said.over, "{code} {reason}");
+        assert!(said.words.is_some_and(|words| words.starts_with(&format!("relay close {code}"))), "{code} {reason}");
+    }
+    let never = Outcome::NeverReady { code: Some(1011), reason: "node unavailable".into() };
+    assert_eq!(said_of(never), Said { words: Some("relay close 1011: node unavailable".into()), over: false });
+    let silent = Outcome::NeverReady { code: None, reason: "no ready".into() };
+    assert_eq!(said_of(silent), Said { words: Some("no ready".into()), over: false });
+    assert_eq!(said_of(Outcome::LocalEnd), Said::default());
+}
+
+#[test]
+fn a_miss_is_final_when_each_relay_would_say_the_same_again() {
+    let refused = |status: u16, body: &str| ConnectError::Refused { status, body: body.into(), relay: true };
+    let finals = [
+        refused(403, "reverse: forbidden"),
+        refused(426, "another dialect"),
+        refused(503, "reverse: unavailable"),
+        ConnectError::Config("no such path".into()),
+        ConnectError::Dial(DialError::BadProxy("a proxy that no dial can use".into())),
+        ConnectError::Dial(DialError::InvalidTarget("no name".into())),
+        ConnectError::Ended("over".into()),
+    ];
+    for e in finals {
+        let words = e.to_string();
+        assert!(Missed(vec![("a".into(), Miss::Connect(e))]).is_final(), "{words}");
+    }
+    let late = || Miss::Connect(ConnectError::Timeout { step: "connect", after: Duration::from_secs(20) });
+    let unheard = |over: bool| Miss::Unheard { why: "relay close 1011: node unavailable".into(), over };
+    for again in [late(), Miss::Connect(refused(503, "busy")), Miss::Connect(refused(429, "")), unheard(false)] {
+        let words = again.to_string();
+        assert!(!Missed(vec![("a".into(), again)]).is_final(), "{words}");
+    }
+    assert!(Missed(vec![("a".into(), unheard(true))]).is_final(), "its pair is over");
+    let forbidden = Miss::Connect(refused(403, "reverse: forbidden"));
+    let one = Missed(vec![("a".into(), forbidden), ("b".into(), late())]);
+    assert!(!one.is_final(), "the relay that said nothing can come back");
+    let words = one.to_string();
+    assert!(words.starts_with("a: ") && words.contains("; b: "), "{words}");
+}
+
+#[test]
+fn a_pair_whose_token_takes_one_upgrade_is_refused_with_no_token_in_the_words() {
+    let two = config(vec![part("a.example", false), part("b.example", false)]);
+    let several = Several::new(two).unwrap_or_else(|why| panic!("{why}"));
+    let Err(why) = Several::new(config(vec![part("a.example", false), part("b.example", true)])) else {
+        panic!("a pair of one use was taken");
+    };
+    assert!(why.contains("b.example") && why.contains("one use") && why.contains("once"), "{why}");
+    assert!(!why.contains(CONNECT), "{why}");
+    let why = several.replace(1, part("b.example", true)).expect_err("a new pair of one use");
+    assert!(why.contains("one use") && !why.contains(CONNECT), "{why}");
+    assert!(Several::new(config(Vec::new())).is_err(), "no relay");
+}
+
+#[test]
+fn a_new_pair_is_of_the_relay_of_its_place() {
+    let relays = Relays::new(config(vec![part("a.example", false), part("b.example", false)]));
+    relays.replace(0, part("a.example", false)).expect("the same relay");
+    let why = relays.replace(0, part("b.example", false)).expect_err("another relay");
+    assert!(why.contains("a.example") && why.contains("b.example") && !why.contains(CONNECT), "{why}");
+    let why = relays.replace(2, part("a.example", false)).expect_err("no such place");
+    assert!(why.contains("place 2 of 2"), "{why}");
+}
+
+#[test]
+fn a_session_takes_the_window_of_the_pair_s_road_and_the_smallest_known_cap() {
+    let plain = settled(Settings::default(), under(&[None, None]));
+    assert_eq!((plain.window, plain.move_bytes), (Some(PAIR_WINDOW), MOVE_BYTES), "no cap is known");
+    let own = Settings { window: Some(64 << 10), move_bytes: MIB, ..Settings::default() };
+    let kept = settled(own, None);
+    assert_eq!((kept.window, kept.move_bytes), (Some(64 << 10), MIB), "the caller's own stay");
+    let moves = |caps: &[Option<u64>]| settled(Settings::default(), under(caps)).move_bytes;
+    assert_eq!(moves(&[Some(UNLIMITED), Some(UNLIMITED)]), 0, "no relay has a cap: no move for bytes");
+    assert_eq!(moves(&[Some(UNLIMITED), None]), MOVE_BYTES, "the cap that nobody knows can be 64 MiB");
+    assert_eq!(moves(&[Some(UNLIMITED), Some(8 * MIB)]), 6 * MIB);
+    assert_eq!(moves(&[Some(8 * MIB), Some(64 * MIB)]), 6 * MIB);
+    let small = settled(Settings::default(), under(&[Some(MIB), None]));
+    assert!(small.under_cap(MIB).is_ok(), "the window goes under a small cap too: {:?}", small.window);
+}
+
+#[test]
+fn legs_that_end_soon_after_a_loss_count_and_one_that_lived_does_not() {
+    let start = Instant::now();
+    let soon_after = LIVED - Duration::from_millis(1);
+    let mut soon = Soon::default();
+    soon.took(false, start);
+    assert_eq!(soon.lost(start), 0, "the first leg of a session");
+    for times in 1..=3 {
+        soon.took(true, start);
+        assert_eq!(soon.lost(start + soon_after), times);
+        assert_eq!(soon.lost(start + soon_after), 0, "an attempt that opened no leg has the driver's own backoff");
+    }
+    soon.took(true, start);
+    assert_eq!(soon.lost(start + LIVED), 0, "a leg that lived");
+    soon.took(true, start);
+    assert_eq!(soon.lost(start), 1, "the count starts again");
+    soon.took(true, start);
+    soon.took(false, start);
+    assert_eq!(soon.lost(start), 0, "a move: the leg before it did its work");
+}
