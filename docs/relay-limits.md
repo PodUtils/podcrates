@@ -128,26 +128,51 @@ the layer is the node's, not the relay's, and it goes on over either relay.
 
 1. The node makes one pair at each relay, and gives the operator's part of
    both to the operator. A relay that is down gives no pair: make that
-   pair when the relay is back.
-2. The node makes one `Layered` handler, and one more with
-   `Layered::beside` for the second relay. It runs `reverse::run` for each
-   pair.
-3. The operator gives both parts to `reverse::several::Several`. It calls
-   `Several::start`, then `several::carry`.
+   pair when the relay is back. Make each pair with no `once`: a stream
+   opens more legs than one, and `Several` refuses a pair of one use.
+2. The node makes one `Layered` handler, with settings of
+   `Settings::on_the_pair`, and one more with `Layered::beside` for the
+   second relay. With no window, the replay buffer of 4 MiB meets a queue
+   of 1 MiB at the relay (`reverse-queue`). `Layered::beside` gives that
+   window itself; `Layered::new` does not. The node runs `reverse::run` for
+   each pair.
+3. The operator gives both parts to one `reverse::several::Several`. Give
+   the known byte cap of each relay with its part (`Place::byte_cap`): the
+   smallest one sets when a stream moves, and relays with no cap give no
+   move for bytes. One `Several` serves all streams of the operator.
+4. The operator calls `Several::start` one time for each stream, and
+   `Session::carry` on what it gives. `carry` waits 2 s at most for the
+   last leg, so that the program can exit after it.
 
 | Event | What the operator does |
 | --- | --- |
 | The first relay is down at the start | the second relay starts at once when the first one refuses, or after 2 s of silence |
 | The relay takes the leg, and the node is not joined there | the session starts on the next relay |
+| No relay reaches the node at the start | `Several::start` ends after one round over the relays, with the words of each: call it again |
 | The relay of a stream dies and its connection ends | the stream resumes on the other relay at once |
-| The relay of a stream goes silent, with no end of its connection | the stream resumes after `layer-dead`, or after 3 s to 5 s with `Settings::spare_links`: the silent relay is asked first, for 2 s |
-| The pair ends at one relay | that relay is not asked again; the stream goes on over the other one |
-| No relay answers | the operator tries again until `layer-wait` |
+| The relay of a stream goes silent, or its way to the node is dead, and its connection stays | the stream resumes 1 s after `layer-dead`, or after 3 s to 5 s with `Settings::spare_links`: the same relay is asked first, for 2 s |
+| A new leg ends less than 10 s after it took the stream | the next one waits: 1 s, then 2 s, up to 30 s, each with a random factor of 0.5 to 1.5 |
+| The pair ends at one relay (`1001 pair expired`, `1001 operator stopped reverse relay`) | that relay is not asked again until it has a new pair; the stream goes on over the other one |
+| The pair ends at each relay | the stream ends, with the words of each relay |
+| No relay answers in the middle of a stream | `Session::carry` tries again until `layer-wait` |
 
 After a restart of a `podrelay`, its pairs are gone, and `reverse::run`
 ends with `Exit::Forbidden`. The node then makes a new pair there and
-gives the new part to the operator. The other relay carries the streams
-meanwhile.
+gives the new part to the operator, which calls `Several::replace` with it.
+Each stream that runs then has two relays again; it stays on the relay that
+carries it until the next loss. Without `Several::replace`, a stream that
+runs has one relay from the restart on, and the loss of that one ends it.
+The program carries the new part from the node to the operator: over a
+stream that runs, for example.
+
+A relay reads each byte of a stream that has no encryption of its own. A
+relay in the middle of the first handshake of a session can also learn its
+secret, and take the session over later on any relay. The secret refuses
+only a reader of the logs of a relay. SSH in the stream keeps its bytes
+secret and whole. Give each other stream the end-to-end channel: the
+handler `reverse::E2e` inside `Layered` at the node, and the channel of
+`pod-e2e` around the application at the operator. Use it also when both
+relays are yours and other persons can administer one of them.
 
 Use two relays on two hosts. Two names of one host are one relay.
 
