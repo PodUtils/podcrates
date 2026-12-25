@@ -18078,19 +18078,26 @@ Read in the code at `4cc78b26`; nothing was compiled or measured for this entry 
 Written:
 
 1. `docs/relay-limits.md`, and `crates/pod-relay-serve/tests/relay_limits.rs`, which makes each value from the constants.
-2. `Layered::beside` and `reverse::several` (`crates/pod-relay/src/reverse/several.rs`).
-3. `crates/pod-relay-serve/tests/ssh_reverse_relays.rs`: a stream of 80 MiB each way through one relay; the relay of a stream dies in its middle; a start with the first relay down; a first relay where the node is not joined.
-4. The plant `relay-several-asks-the-first-again`.
-5. `crates/pod-session/tests/session_age.rs`: a stream of 26 h, on a paused clock, over links that end at 12 h.
+2. `Layered::beside` and `reverse::several` (`crates/pod-relay/src/reverse/several.rs`, `crates/pod-relay/src/reverse/several/legs.rs`): a `Several` is the relays, and `Several::start` gives one `Session` for each stream, which owns its legs.
+   - A leg counts once its node greets, in the race over the relays: a relay whose way to the node is dead costs the 2 s of a silent relay, not the 15 s of its `1013 node open timeout`.
+   - Only a stopped or an expired pair takes its relay out. `Several::replace` gives a relay a new pair, for the sessions that run too.
+   - A pair of `once` is refused. `Session::carry` waits 2 s at most for its last leg.
+   - `Several::start` gives the window of the pair's road, and the smallest known cap (`Place::byte_cap`) sets the move.
+   - The backoff of legs that end soon after they took the session is in `several/legs.rs`, not in `pod_session::resume`: a held link (`crates/pod-session/tests/held_link.rs`) loses its socket each few messages, and its session must go on with no wait.
+3. `crates/pod-relay-serve/tests/ssh_reverse_relays.rs`: a stream past 64 MiB through one relay; the relay of a stream dies in its middle; a start with the first relay down; a first relay where the node is not joined; a new pair for a stream that runs; a program that ends with its stream.
+4. `crates/pod-relay-serve/tests/ssh_reverse_silent.rs`: a relay that goes silent and keeps its sockets; a relay whose way to the node is dead; two streams of one `Several`; the backoff.
+5. The plants `relay-several-asks-the-first-again`, `relay-several-keeps-a-silent-leg`, `relay-several-takes-a-leg-with-no-node`, `relay-several-leaves-the-last-leg` and `relay-several-no-backoff`.
+6. `crates/pod-session/tests/session_age.rs`: a stream of 26 h, on a paused clock, over links that end at 12 h.
 
 To do:
 
-1. Compile the work, run the Prove, and correct what fails.
+1. Compile the work, run the Prove and the plants, and correct what fails.
 2. The pairs of a `podrelay` across a restart: T-2048.
-3. A driver of the node: it holds a pair at each relay of a list, renews each one before its end, makes a new pair after `Exit::Forbidden`, and gives each new part to the operators inside a session. Put it beside `several.rs`, with a way to add a part to a `Several` that runs.
-4. The tokens of one leg at more than one relay: `Leases::attach` (`crates/pod-e2e/src/legs.rs:170`) holds one socket, so the last relay that joined gets the registrations. The legs of `Several` use the connect token of the pair, and need no such token. Hold a socket for each relay, and register each window at each one.
-5. A text frame on the forward road: the relay closes `1003 text frames are not accepted` (`crates/pod-relay-serve/src/ssh/pump.rs:117`), and the contract gives `1003 unsupported frame type` (`crates/pod-relay-core/src/contract/ssh.rs:151`). Take the words of the contract, in the code and in the test of `crates/pod-relay-serve/tests/ssh_forward.rs`.
-6. A measurement with two relays on two hosts: the pause of a stream when one of them stops, and the rate of a copy of 1 GiB.
+3. A driver of the node: it holds a pair at each relay of a list, renews each one before its end, makes a new pair after `Exit::Forbidden`, and gives each new part to the operators inside a session, which call `Several::replace`. Put it beside `several.rs`.
+4. A session whose relays all refuse its pairs ends at once, so a new pair comes too late when the node has one relay alone. Let the caller give a time that such a session waits for `Several::replace`, `layer-wait` at most.
+5. The tokens of one leg at more than one relay: `Leases::attach` (`crates/pod-e2e/src/legs.rs:170`) holds one socket, so the last relay that joined gets the registrations. The legs of `Several` use the connect token of the pair, and need no such token. Hold a socket for each relay, and register each window at each one.
+6. A text frame on the forward road: the relay closes `1003 text frames are not accepted` (`crates/pod-relay-serve/src/ssh/pump.rs:117`), and the contract gives `1003 unsupported frame type` (`crates/pod-relay-core/src/contract/ssh.rs:151`). Take the words of the contract, in the code and in the test of `crates/pod-relay-serve/tests/ssh_forward.rs`.
+7. A measurement with two relays on two hosts: the pause of a stream when one of them stops, and the rate of a copy of 1 GiB.
 
 ## Prove
 
@@ -18099,5 +18106,6 @@ cargo test -p pod-relay --all-features --lib reverse::several
 cargo test -p pod-session --all-features --test session_age
 cargo test -p pod-relay-serve --all-features --test relay_limits
 cargo test -p pod-relay-serve --all-features --test ssh_reverse_relays
+cargo test -p pod-relay-serve --all-features --test ssh_reverse_silent
 cargo test -p pod-relay-serve --all-features --test ssh_reverse_restart
 ```
