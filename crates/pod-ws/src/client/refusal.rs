@@ -76,17 +76,16 @@ const WAIT: (&str, &str) = (" (Retry-After: ", " s)");
 
 /// The words of a `429` with the seconds of its `Retry-After`, which a line
 /// says and [`ConnectError::retry_after`] reads.
-pub(super) fn with_wait(body: String, seconds: u32) -> String {
+pub(super) fn with_wait(body: String, seconds: u64) -> String {
     format!("{body}{}{seconds}{}", WAIT.0, WAIT.1)
 }
 
 impl ConnectError {
-    /// The wait that a `429` to an upgrade asked for in `Retry-After`, in
-    /// seconds; an HTTP date is not read.
+    /// The wait that a `429` to an upgrade asked for in `Retry-After`.
     pub fn retry_after(&self) -> Option<Duration> {
         let ConnectError::Refused { status: 429, body, .. } = self else { return None };
         let (_, wait) = body.rsplit_once(WAIT.0)?;
-        wait.strip_suffix(WAIT.1)?.parse().ok().map(|seconds: u32| Duration::from_secs(seconds.into()))
+        wait.strip_suffix(WAIT.1)?.parse().ok().map(Duration::from_secs)
     }
 }
 

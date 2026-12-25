@@ -238,8 +238,9 @@ fn again(failed: u32, left: Option<Duration>, asked: Duration) -> Duration {
 
 /// The wait that the relay asked for with a `429`, [`FAILED_MOST`] at most.
 fn asked(e: &PairError) -> Duration {
-    let PairError::RateLimited { retry_after: Some(seconds), .. } = e else { return Duration::ZERO };
-    seconds.trim().parse().map_or(Duration::ZERO, |s| Duration::from_secs(s).min(FAILED_MOST))
+    let PairError::RateLimited { retry_after: Some(wait), .. } = e else { return Duration::ZERO };
+    let wait = pod_core::clock::retry_after(wait, std::time::SystemTime::now());
+    wait.unwrap_or(Duration::ZERO).min(FAILED_MOST)
 }
 
 /// Wait `wait` by the wall clock or by the monotonic one, which ends first: a
