@@ -75,10 +75,27 @@ impl Pipe {
         self.opened.load(Ordering::SeqCst)
     }
 
+    /// Open the connection when there is none, within the time of a connection
+    /// of the settings. Questions that call it at once share one open.
+    pub async fn connect(&self) -> Result<(), Missed> {
+        self.open_in(&mut *self.conn.lock().await).await
+    }
+
+    async fn open_in(&self, slot: &mut Option<Conn>) -> Result<(), Missed> {
+        if slot.is_none() {
+            let way = Way { settings: &self.settings, context: &self.context, dial: &*self.dial, kept: None };
+            *slot = Some(open(&way, &self.resolver, &self.host, self.settings.connect, true).await?);
+            self.opened.fetch_add(1, Ordering::SeqCst);
+        }
+        Ok(())
+    }
+
     /// One DNS message `message` to the resolver, and its answer: the status,
     /// the headers and the body (the DNS message of the answer at a `200`).
     /// The caller bounds the time: a question that it drops closes an
-    /// HTTP/1.1 connection, and the next question opens a new one.
+    /// HTTP/1.1 connection, and the next question opens a new one. A drop
+    /// also ends an open that this question started: call [`Pipe::connect`]
+    /// first, outside the bound of the question.
     pub async fn ask(&self, message: &[u8]) -> Result<Response, Missed> {
         let code = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(message);
         let mark = if self.path.contains('?') { '&' } else { '?' };
@@ -96,13 +113,8 @@ impl Pipe {
         let accept = Form::Wire.accept();
         let mut slot = self.conn.lock().await;
         let kept = slot.is_some();
-        if slot.is_none() {
-            let way = Way { settings: &self.settings, context: &self.context, dial: &*self.dial, kept: None };
-            match open(&way, &self.resolver, &self.host, self.settings.connect, true).await {
-                Ok(conn) => *slot = Some(conn),
-                Err(missed) => return (Err(missed), false),
-            }
-            self.opened.fetch_add(1, Ordering::SeqCst);
+        if let Err(missed) = self.open_in(&mut slot).await {
+            return (Err(missed), false);
         }
         match slot.take() {
             Some(Conn::Two(conn)) => {

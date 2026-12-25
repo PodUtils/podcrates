@@ -219,7 +219,7 @@ async fn query(driver: &Driver, counter: u32, payload: &[u8]) -> io::Result<Vec<
     let wait = driver.settings.query_timeout;
     let answer = match &driver.route {
         Route::Udp { socket, server, pending } => ask_udp(socket, *server, pending, id, &message, wait).await,
-        Route::Https(https) => timeout(wait, https.ask(&message)).await.ok().flatten(),
+        Route::Https(https) => https.ask(&message, wait).await,
     };
     let Some(message) = answer else { return Ok(Vec::new()) };
     Ok(datagrams(&message, id, &name))

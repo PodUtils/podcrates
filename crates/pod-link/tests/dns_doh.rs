@@ -88,6 +88,27 @@ async fn a_resolver_that_picks_http2_shares_the_connection() {
     a_link_over(false, BOTH, true).await;
 }
 
+/// A connection that opens slower than the time limit of one query opens
+/// once: a query that waits for it does not cut it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_connection_slower_than_a_query_opens_once() {
+    pod_testkit::need_loopback!();
+    let client = id(2);
+    let mut door = bound(&carrier(1, &[client.public()])).await;
+    let (port, seen) = stand_in(door.local_addr(), BOTH).await;
+    let mut dialing = carrier(2, &[]);
+    dialing.dns.query_timeout = pod_testkit::host::scaled(Duration::from_millis(500));
+    *seen.slow.lock().unwrap() = dialing.dns.query_timeout * 3;
+    let proxy = Tunnel::start(([127, 0, 0, 1], port).into()).await;
+    let dialing = dialing.with_way(proxy.way()).over_https(over(port, true));
+    let address = at(&id(1).public());
+    let both = async { tokio::join!(dialing.dial(&address), door.accept_key()) };
+    let (near, far) = timeout(limit(), both).await.expect("the dial and the accept in time");
+    near.expect("the dial over a slow proxy");
+    far.expect("the accept");
+    assert_eq!(seen.connections.load(Ordering::SeqCst), 1, "one connection");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_429_pauses_the_queries_for_its_retry_after() {
     pod_testkit::need_loopback!();

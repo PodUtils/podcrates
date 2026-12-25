@@ -33,6 +33,8 @@ pub struct Seen {
     pub requests: Mutex<Vec<(Instant, bool)>>,
     /// The next answers of `429`, each with its `Retry-After` when given.
     pub refuse: Mutex<VecDeque<Option<String>>>,
+    /// The time before the TLS handshake of a connection, as a slow proxy.
+    pub slow: Mutex<Duration>,
 }
 
 /// A stand-in at a free port of the loopback, before the listener of the
@@ -49,6 +51,8 @@ pub async fn stand_in(listener: SocketAddr, alpn: &[&[u8]]) -> (u16, Arc<Seen>) 
             state.connections.fetch_add(1, Ordering::SeqCst);
             let (acceptor, state) = (acceptor.clone(), state.clone());
             tokio::spawn(async move {
+                let slow = *state.slow.lock().unwrap();
+                tokio::time::sleep(slow).await;
                 let Ok(tls) = acceptor.accept(stream).await else { return };
                 if tls.get_ref().1.alpn_protocol() == Some(b"h2") {
                     state.over_h2.fetch_add(1, Ordering::SeqCst);
