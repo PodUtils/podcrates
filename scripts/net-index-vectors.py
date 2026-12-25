@@ -22,7 +22,6 @@ Usage:
 from __future__ import annotations
 
 import base64
-import binascii
 import hashlib
 import json
 import re
@@ -53,6 +52,14 @@ def string(raw: bytes) -> bytes:
 
 def b64(raw: bytes) -> str:
     return base64.b64encode(raw).decode()
+
+
+def strict(text: str) -> bytes:
+    """The bytes of the one base64 form of section 1: no space, no loose bit."""
+    raw = base64.b64decode(text, validate=True)
+    if b64(raw) != text:
+        raise ValueError("another form of base64")
+    return raw
 
 
 def key_blob(key: bytes) -> bytes:
@@ -112,12 +119,14 @@ def read_index(text: str) -> dict:
     if kind != "ssh-ed25519":
         raise Refused("key_type")
     try:
-        blob = base64.b64decode(key, validate=True)
-    except (binascii.Error, ValueError):
+        blob = strict(key)
+    except ValueError:
         raise Refused("bad_index") from None
-    if b64(blob) != key or len(blob) != 51 or blob[:19] != key_blob(b"\0" * 32)[:19]:
+    if len(blob) != 51 or blob[:19] != key_blob(b"\0" * 32)[:19]:
         raise Refused("bad_index")
     out = {"blob": blob, "serial": number(take("serial", 1)[0], 1), "issued": number(take("issued", 1)[0], 0)}
+    if out["serial"] > out["issued"]:
+        raise Refused("bad_index")
     if lines == ["deleted"]:
         return out | {"deleted": True}
     out["expires"] = number(take("expires", 1)[0], 0)
@@ -135,8 +144,8 @@ def read_index(text: str) -> dict:
 
 def verified(index: str, signature: str, blob: bytes) -> bool:
     try:
-        raw = base64.b64decode(signature, validate=True)
-    except (binascii.Error, ValueError):
+        raw = strict(signature)
+    except ValueError:
         return False
     head = b"SSHSIG" + struct.pack(">I", 1) + string(blob) + string(NAMESPACE.encode()) + string(b"")
     head += string(b"sha512") + struct.pack(">I", 83) + string(b"ssh-ed25519") + struct.pack(">I", 64)
@@ -148,7 +157,10 @@ def verified(index: str, signature: str, blob: bytes) -> bool:
 def body_of(row: dict) -> bytes | None:
     if "body_zeros" in row:
         return b"\0" * row["body_zeros"]
-    return None if row["body"] is None else base64.b64decode(row["body"], validate=True)
+    try:
+        return None if row["body"] is None else strict(row["body"])
+    except ValueError:
+        raise Refused("bad_request") from None
 
 
 def verdict(row: dict) -> str:
@@ -180,7 +192,7 @@ def decided(row: dict) -> str:
                 raise Refused("serial_conflict")
             if held["list"] or held["deleted"]:
                 return "same"
-    if not read["deleted"] and read["expires"] <= now:
+    if read.get("expires", read["issued"] + LIFE) <= now:
         raise Refused("ended")
     if read["issued"] > now + AHEAD or (held is not None and read["issued"] < held["issued"]):
         raise Refused("clock")
@@ -235,7 +247,7 @@ def put_rows() -> list[dict]:
     add("a first list", "taken", good)
     add("a list with no member", "taken", index_of(members=()))
     add("a list of the longest life", "taken", index_of(expires=NOW + LIFE))
-    add("a list with the largest numbers", "taken", index_of(serial=EXACT))
+    add("a serial as high as its issue", "taken", index_of(serial=NOW))
     add("a higher serial", "taken", index_of(serial=8, members=(1, 3)), seven)
     add("the same list again", "same", good, seven)
     add("the same list again after its end", "same", good, seven, now=NOW + 91 * 86400)
@@ -244,6 +256,8 @@ def put_rows() -> list[dict]:
     add("a deletion", "taken", gone, seven, body=None)
     add("a deletion at a relay that knows no list", "taken", gone, body=None)
     add("the same deletion again", "same", gone, held_of(gone), body=None)
+    add("the same deletion again after 400 days", "same", gone, held_of(gone), now=NOW + LIFE, body=None)
+    add("a deletion 1 s before its end", "taken", gone, now=NOW + LIFE - 1, body=None)
     add("a list after a deletion", "taken", index_of(serial=9), held_of(gone))
 
     add("an older serial", "old_serial", index_of(serial=6), seven)
@@ -252,6 +266,7 @@ def put_rows() -> list[dict]:
     add("another list of the same serial", "serial_conflict", index_of(members=(1, 3)), seven)
     add("a list of the serial of a deletion", "serial_conflict", index_of(serial=8), held_of(gone))
     add("a list that ends now", "ended", good, now=NOW + 90 * 86400)
+    add("a deletion 400 days old", "ended", gone, now=NOW + LIFE, body=None)
     add("an issue 601 s ahead of the relay", "clock", index_of(issued=NOW + 601))
     add("an issue before that of the last serial", "clock", index_of(serial=8, issued=NOW - 1), seven)
 
@@ -265,6 +280,17 @@ def put_rows() -> list[dict]:
     more = int.from_bytes(raw[-32:], "little") + ed.L
     add("a signature whose S is not reduced", "bad_signature", good, signature=b64(raw[:-32] + more.to_bytes(32, "little")))
 
+    wrapped = b64(raw)[:70] + "\n" + b64(raw)[70:]
+    add("a signature with a line end in its base64", "bad_signature", good, signature=wrapped)
+    add("a signature of more than 1024 characters", "bad_signature", good, signature=b64(raw + b"\0" * 600))
+
+    # The body ends with one `=`, so its last digit has two bits that are 0.
+    text = b64(BODY)
+    loose = text[:-2] + chr(ord(text[-2]) + 1) + "="
+    assert base64.b64decode(loose) == BODY and loose != text
+    add("a body with a loose bit in its base64", "bad_request", good, body=loose)
+    add("a body with no padding in its base64", "bad_request", good, body=text[:-1])
+    add("a body with a space in its base64", "bad_request", good, body=text[:8] + " " + text[8:])
     add("a body with one byte changed", "bad_body", good, body=b64(BODY[:-1] + b"!"))
     add("a list with no body", "bad_body", good, body=None)
     add("a deletion with a body", "bad_body", gone)
@@ -287,7 +313,8 @@ def put_rows() -> list[dict]:
     bad("the serial 0", index_of(serial=0))
     bad("a serial with a leading zero", good.replace("serial 7", "serial 07"))
     bad("a serial with a sign", good.replace("serial 7", "serial +7"))
-    bad("a serial past 2^53 - 1", index_of(serial=EXACT + 1))
+    bad("a serial higher than its issue", index_of(serial=NOW + 1))
+    bad("an issue past 2^53 - 1", index_of(issued=EXACT + 1, expires=EXACT + 2))
     bad("an end at the issue", index_of(expires=NOW))
     bad("a life of 400 days and 1 s", index_of(expires=NOW + LIFE + 1))
     bad("two lines in the other order", "\n".join([*lines[:3], lines[4], lines[3], *lines[5:]]))
@@ -303,11 +330,57 @@ def put_rows() -> list[dict]:
     return rows
 
 
-def proof_row(name: str, n: int, host: str, path: str) -> dict:
+def same_name(host: str, name: str) -> bool:
+    """Whether a Host, with a port or not, is `name`."""
+    return re.sub(r":[0-9]+$", "", host).rstrip(".").lower() == name.rstrip(".").lower()
+
+
+def proof_verdict(row: dict) -> str:
+    """What the relay of `names` says of the proof of `row`."""
+    own = [any(same_name(got, name) for name in row["names"]) for got in (row["request_host"], row["sni"]) if got]
+    message = LABEL + b"\0".join(row[k].encode() for k in ("request_host", "path", "challenge"))
+    good = ed.verify(bytes.fromhex(row["key"]), message, strict(row["signature"]))
+    return "ok" if all(own) and good else "bad_proof"
+
+
+def ask_verdict(body: str) -> tuple[str, int]:
+    """Whether the body of a get, pair or leg has a proof, and its `have`."""
+    try:
+        read = json.loads(body)
+    except ValueError:
+        return "bad_request", 0
+    if not isinstance(read, dict):
+        return "bad_request", 0
+    proof = [read[k] for k in ("key", "challenge", "signature") if k in read]
+    have = read.get("have", 0)
+    if proof and not (len(proof) == 3 and all(isinstance(p, str) for p in proof)):
+        return "bad_request", 0
+    if type(have) is not int or not 0 <= have <= EXACT:
+        return "bad_request", 0
+    return ("proof" if proof else "bare"), have
+
+
+def ask_rows() -> list[dict]:
+    given = '"key":"k","challenge":"c","signature":"s"'
+    rows = [
+        ("no proof", "{}"), ("no proof, with a serial", '{"have":7}'), ("a proof", "{" + given + "}"),
+        ("a proof with the largest serial", "{" + given + f',"have":{EXACT}}}'), ("no byte", ""),
+        ("no JSON", "{"), ("a list", "[]"), ("a serial as a text", '{"have":"7"}'),
+        ("a serial under 0", '{"have":-1}'), ("a serial with a fraction", '{"have":1.5}'),
+        ("a serial past 2^53 - 1", f'{{"have":{EXACT + 1}}}'), ("a serial of null", '{"have":null}'),
+        ("a part of a proof", '{"key":"k"}'),
+        ("a signature that is no text", '{"key":"k","challenge":"c","signature":7}'),
+    ]
+    return [{"name": name, "body": body} | dict(zip(("want", "have"), ask_verdict(body))) for name, body in rows]
+
+
+def proof_row(name: str, n: int, host: str, path: str, want="ok", request_host=None, sni=None) -> dict:
     seed, challenge = bytes([n]) * 32, "c1.1793577900000.AAAAAAAAAAAAAAAAAAAAAA.made-up"
     message = LABEL + host.encode() + b"\0" + path.encode() + b"\0" + challenge.encode()
     return {"name": name, "seed": seed.hex(), "key": ed.public(seed).hex(), "host": host, "path": path,
-            "challenge": challenge, "message": message.hex(), "signature": b64(ed.sign(seed, message))}
+            "challenge": challenge, "message": message.hex(), "signature": b64(ed.sign(seed, message)),
+            "names": ["relay.example", "second.example"], "request_host": request_host or host, "sni": sni,
+            "want": want}
 
 
 def document() -> dict:
@@ -322,7 +395,16 @@ def document() -> dict:
         "proofs": [
             proof_row("a member reads the list", 1, "relay.example", f"{base}/get"),
             proof_row("a member asks for a leg, at a port", 1, "relay.example:8443", f"{base}/leg/{member(2)}"),
+            proof_row("a name of TLS of the relay's own", 1, "relay.example", f"{base}/get", sni="second.example"),
+            proof_row("a relay in the middle, with its own name in Host and TLS", 1, "hostile.example",
+                      f"{base}/get", "bad_proof", sni="hostile.example"),
+            proof_row("a relay in the middle, with no name of TLS", 1, "hostile.example", f"{base}/get", "bad_proof"),
+            proof_row("a relay in the middle, with the relay's name in TLS", 1, "hostile.example", f"{base}/get",
+                      "bad_proof", sni="relay.example"),
+            proof_row("a relay in the middle, with the relay's name in Host", 1, "hostile.example", f"{base}/get",
+                      "bad_proof", request_host="relay.example", sni="relay.example"),
         ],
+        "asks": ask_rows(),
         "puts": put_rows(),
     }
 
@@ -359,11 +441,14 @@ def main(argv: list[str]) -> int:
         got = verdict(row)
         if got != row["want"]:
             problems.append(f"{row['name']}: {got}, not {row['want']}")
+    for row in doc["proofs"]:
+        if proof_verdict(row) != row["want"]:
+            problems.append(f"{row['name']}: {proof_verdict(row)}, not {row['want']}")
     names = [r["name"] for r in doc["puts"]]
     problems += [f"two vectors have the name {n!r}" for n in sorted({n for n in names if names.count(n) > 1})]
     for p in problems:
         print(f"net-index-vectors: {p}")
-    print(f"net-index-vectors: {len(names)} puts, {len(doc['proofs'])} proofs: "
+    print(f"net-index-vectors: {len(names)} puts, {len(doc['proofs'])} proofs, {len(doc['asks'])} asks: "
           + ("ok" if not problems else f"{len(problems)} problems"))
     return 1 if problems else 0
 

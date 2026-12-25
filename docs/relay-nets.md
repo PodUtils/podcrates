@@ -40,7 +40,7 @@ member 7d8e...64 hex digits
 | --- | --- |
 | `podssh-net-index` | The version of the format: `1`. |
 | `owner` | The type and the base64 (with its padding) of the public key, as in an OpenSSH `.pub` file, with no comment. |
-| `serial` | 1 or more. Each change has a higher serial. |
+| `serial` | 1 or more, and at most `issued`. Each change has a higher serial. |
 | `issued` | When the owner signed it, in seconds since 1970. |
 | `expires` | When it ends, in seconds since 1970: later than `issued`, and at most 34560000 s (400 days) later. |
 | `body` | The SHA-256 of the body, in hexadecimal, and the count of its bytes (1 or more). |
@@ -54,7 +54,13 @@ The rules of the bytes:
 3. Hexadecimal is in lower case.
 4. A number is decimal, with no sign and no leading zero, and at most
    9007199254740991 (the largest exact integer of JavaScript).
-5. There is no CR, no tab, no comment, no empty line and no other space.
+5. `serial` is not higher than `issued`.
+6. There is no CR, no tab, no comment, no empty line and no other space.
+
+Rule 5 stops a lockout. Without it, a relay that lies says that it knows a
+serial near the largest number, the owner signs the next one, and no change
+after that has a higher one. With it, the highest serial that a relay takes
+is 600 s ahead, so the owner can sign the next one after that time.
 
 One index thus has one form. A simple reader takes the values, writes the
 index again from them, and refuses the text when the two texts differ.
@@ -70,6 +76,9 @@ issued 1793664000
 deleted
 ```
 
+A deletion ends 400 days after `issued`: the relay then refuses it, as it
+refuses an index past `expires`.
+
 The index can end before the document in its body. An owner whose document
 lives longer than 400 days signs an index with a shorter end, and signs a
 new one in time.
@@ -84,9 +93,19 @@ OpenSSH), as `ssh-keygen -Y sign -n podssh-net-index` does:
   other.
 * The hash is `sha512`. The version is 1 and the reserved field is empty.
 * The key in the signature is the key of the `owner` line.
-* On the wire, the signature is the base64 (standard alphabet, padding) of
-  the SSHSIG blob in one line: the armour with no `-----` lines and no line
-  ends.
+* On the wire, the signature is the base64 of the SSHSIG blob in one line:
+  the armour with no `-----` lines and no line ends. It has 248 characters
+  for Ed25519, and the relay refuses one of more than 1024.
+
+### The base64
+
+Each base64 of this page (the owner's key, the signature of an index, the
+body, the signature of a proof) has one form: the standard alphabet (`+` and
+`/`), the padding with `=`, no space and no line end, and 0 in the bits that
+are left over. A relay refuses each other form. `atob` of JavaScript takes
+spaces, a text with no padding and loose bits, so check that `btoa(atob(x))`
+is `x`. The code is that of the field: `bad_index`, `bad_signature`,
+`bad_request` for the body, `bad_proof`.
 
 The key signs these bytes: `SSHSIG`, then the strings `podssh-net-index`,
 an empty string, `sha512` and the SHA-512 of the index, each string with
@@ -153,10 +172,12 @@ The relay checks in this order, and the first fault is the answer:
    owner's key. Then OWNER must be the digest of that key.
 2. The signature.
 3. The size and the SHA-256 of the body.
-4. The serial against the one that the relay knows for OWNER (section 4).
-5. The times: `expires` is later than now, `issued` is at most 600 s later
-   than now, and `issued` is not earlier than that of the last serial.
-6. The limits (section 6).
+4. The owner, where the operator names the owners (`owner_refused`).
+5. The serial against the one that the relay knows for OWNER (section 4).
+6. The times: the end (`expires`, or 400 days after `issued` for a deletion)
+   is later than now, `issued` is at most 600 s later than now, and `issued`
+   is not earlier than that of the last serial.
+7. The limits (section 6).
 
 The answer, after the list is on the disk of the relay:
 
@@ -180,9 +201,26 @@ and `/v1/leg/KEY` use:
    request, a zero byte, the path with no query, a zero byte, and C.
 
 The path is in the signature, so a proof for one request, one owner or one
-node is no proof for another. The `Host` is in it too: a relay in the
-middle cannot use the proof at another relay. Where the relay knows the
-name that TLS asked for, it must be the name of `Host`.
+node is no proof for another.
+
+**The relay checks that the name is its own.** It has a list of its names.
+The `Host` that the key signed must be one of them, with any port, in upper
+or lower case. The name that TLS asked for, where there is one, must be one
+of them too. Else the answer is `403 bad_proof`. It is not enough that the
+two names agree. A hostile relay M can connect to this relay with its own
+name in both, and give the challenge to a member that asked M. The member
+signs the name of M, and M sends that proof here. A relay with no list of
+its names must not serve nets. `podrelay` takes the names of `--name`. A
+Worker takes them from its configuration, and never from the request; the
+`Host` is the host of `request.url`.
+
+The names of one relay belong to one operator, on each port. A member signs
+the name that it dialed, and no name that the relay gives it.
+
+The first request has a JSON object too. JSON that does not parse, a value
+that is no object, a proof with a field that is absent or is no text, and a
+`have` that is no whole number from 0 to 9007199254740991 get `400
+bad_request`, and no challenge.
 
 Each `200` of a proven request has the next challenge:
 
@@ -226,7 +264,12 @@ serial that is newer.
 The owner reads also after a deletion, or after the relay dropped the list:
 `{"serial": 8, "taken": MS, "now": MS, "changed": false, "held": false,
 "deleted": true}`. So an owner that lost its files learns the serial that
-its next index must pass.
+its next index must pass. No signature proves this answer: a client takes it
+for the owner's own key alone. To a member, `"held": false` says only that
+the relay has no list, and the member keeps its own.
+
+A client refuses each `serial` of a relay that is more than 600 s ahead of
+its own clock, also in a refusal: no owner can have signed it.
 
 ### pair
 
@@ -291,7 +334,7 @@ request can work later with no change by a person. With `true` there is a
 | 400 | `bad_request` | no | The path, the JSON or a field has a wrong form, or OWNER is not the digest of the key in the index. |
 | 405 | `method` | no | Not a `POST`. |
 | 401 | (the challenge) | sign it | No proof, or a challenge that ended, was used or is not known. |
-| 403 | `bad_proof` | no | The signature does not verify, or `Host` is not the name of TLS. |
+| 403 | `bad_proof` | no | The key or the signature has a wrong form, the signature does not verify, or `Host` or the name of TLS is no name of this relay. |
 | 403 | `not_listed` | no | No list of OWNER at this relay names the key. |
 | 403 | `ended` | no | `pair`, `leg`: the index is past `expires`. The owner signs a new one. |
 | 403 | `owner_refused` | no | `put`: the operator of the relay lets in named owners alone. |
@@ -299,17 +342,17 @@ request can work later with no change by a person. With `true` there is a
 | 404 | `no_node` | yes | `leg`: the node of KEY is not on its socket in this net. |
 | 409 | `old_serial` | no | `put`: the relay knows a higher serial, which `serial` gives; `deleted` says if it is a deletion. |
 | 409 | `serial_conflict` | no | `put`: the relay knows another index with this serial. |
-| 413 | `too_large` | no | The request, or the index with its body, is too large. |
+| 413 | `too_large` | no | The request, or the index with its body, is too large, on each version of HTTP. |
 | 422 | `bad_index` | no | The index is not in the form of section 1. |
 | 422 | `key_type` | no | The relay does not verify this type of key. |
 | 422 | `bad_signature` | no | The signature is not the owner's for this index in this namespace. |
 | 422 | `bad_body` | no | The body does not have the size and the SHA-256 of the index. |
-| 422 | `ended` | no | `put`: `expires` is not later than the clock of the relay (`now`). |
+| 422 | `ended` | no | `put`: `expires`, or 400 days after `issued` of a deletion, is not later than the clock of the relay (`now`). |
 | 422 | `clock` | no | `put`: `issued` is more than 600 s after `now`, or before that of the last serial. |
 | 429 | `slow_down` | yes | A rate of section 6. |
 | 429 | `pairs_full` | yes | `pair`: the key or the net has its pairs, each with a node. |
-| 503 | `store` | yes | The relay could not write. Nothing changed. |
-| 507 | `full` | no | `put`: no room for a new owner. Use another relay. |
+| 503 | `store` | yes | The relay could not write, or cannot read the names of its owners now. Nothing changed. |
+| 507 | `full` | no | `put`: no place for an owner that has none (section 6). Use another relay. |
 
 A client that gets a status with no `code` treats 5xx and 429 as "try
 again" and each other status as "will not work". `404` with no `code` says
@@ -336,18 +379,32 @@ list. It has no member key and no body.
 * No member and no owner asked for it, and none put it, for 30 days.
 * Its index ended 30 days ago. Until then the members can read it, and can
   say why they have no leg.
+* The operator names the owners, and does not name this one.
 
 **How long the floor stays.** An index lives at most 400 days, and `issued`
 never goes back from one serial to the next. So 400 days and 600 s after
-`issued` of the floor, each older index of that owner has ended, and rule 5
+`issued` of the floor, each older index of that owner has ended, and step 6
 of `put` refuses it. The relay then forgets the floor. Before that time it
 never drops one, also not when its store is full. The limit of 400 days has
 no other purpose.
 
+**A wrong clock.** A relay that starts with a clock that is a year ahead
+would forget floors that still protect. So the time drops no list and
+forgets no floor until the process ran 24 h, and its wall clock moved as its
+monotonic clock did, at most 600 s apart. When the two disagree, the 24 h
+begin again. A Worker has no monotonic clock and no long process: it can use
+the clock of its platform, which the platform sets.
+
 The relay writes the record to disk before it answers a put, whole and in
-one step, and it reads the records at its start. A relay whose record cannot
-be read does not start: with that owner unknown, a machine that was thrown
-out could bring back an old list.
+one step, and it reads the records at its start.
+
+**A record that cannot be read** stops no other net. The relay sets the file
+aside with a warning, and does not know the serial of that owner. It then
+refuses each index whose `issued` is not more than 600 s later than the time
+at which the file was written (`422 clock`): the record held no index that
+was issued later, so no older list comes back. The members have no list
+until the owner signs a new one. A file of pairs that cannot be read is set
+aside too, and the nodes of that net pair again.
 
 A restart keeps the pairs too: the name, the end, the digests of the tokens,
 the net and the key of each one. A node comes back with its node token, and
@@ -368,8 +425,9 @@ When the relay takes an index, and before it answers the put:
 
 A leg that begins while the put runs must not slip through. The relay looks
 at the list again after the session is in its table, and ends it when the
-key is gone. A deletion and a dropped list do the same with each pair of the
-net.
+key is gone. The node hears `open` only while the session is in the table,
+and never a `close` before its `open`. A deletion and a dropped list do the
+same with each pair of the net.
 
 This ends what goes through this relay. A leg by another road (a direct
 path, DERP) is not the relay's. Each node must also take the new list and
@@ -402,20 +460,25 @@ relay can have other values, but must keep the two rules below the table.
 | What an abuser does | Limit | At the limit |
 | --- | --- | --- |
 | Large lists | 65536 bytes, 512 members | 413, 422 |
-| Many owners | 256 lists held | 507 `full` for a new owner |
+| Many owners | 256 places | 507 `full` for an owner with no place |
 | Many new owners from one address | 8 in 24 h (an IPv6 address counts by its /64) | 429 |
 | Many new owners in all | 160 in 24 h | 429 |
-| Lists that are made and left | 30 days with no use | dropped, the floor stays |
+| Lists that are made and left | 30 days with no use | dropped; the floor stays, and the place for 30 days more |
 | Floors | 65536 records | 507 `full` for a new owner |
 | Many writes of one owner | 120 changes in 1 h | 429 |
 | Guesses of an owner or of a key | 600 requests in 60 s of one address | 429 |
 | Pairs | 4 of a key in a net, 128 of a net | the oldest with no node, else 429 |
 | Sockets | the caps of the relay for connections | as for each road |
 
-**The owners that are there.** A full store refuses a new owner. It never
-drops, shortens or delays a list, a floor or a pair of an owner that it
-holds. The room of a held owner is counted at its full size from its first
-put, so its changes need no room. The pairs of nets do not count in the
+**The owners that are there.** An owner has a place from its first put until
+30 days after its list went by a deletion or by the time. A place counts at
+the full size of a list, so no change of an owner with a place needs room,
+and its list can come back to a full relay. A full store refuses an owner
+with no place. It never drops, shortens or delays a list, a floor or a pair
+of another owner for it. An owner that stays away longer keeps its floor,
+and needs a free place as a new owner does: with a place for each floor, a
+flood that makes and deletes lists could bring back 64000 of them at once,
+which is 4 GiB. The pairs of nets do not count in the
 table of the other pairs, and each net has its own count, so no owner uses
 the places of another one.
 
@@ -426,7 +489,11 @@ with floors for 400 days.
 A flood can use the 160 places of a day and the 256 lists, and then keep
 new owners out while it lasts. No rule can tell a new owner from an abuser
 here. An operator who sees it in `/health` names the owners that the relay
-takes (`--nets keys:FILE`), or gives the relay more lists.
+takes (`--nets keys:FILE`), or gives the relay more lists. The relay then
+drops the lists of the other owners at its start and each hour, and keeps
+their floors. Where the operator names the owners, the lists that are held
+count, and a floor has no place. Names that cannot be read, or a file with
+no key, drop no list and take no new one (`503 store`).
 
 A guess is hopeless: OWNER and KEY have 256 bits, and a key that is known
 still needs its signature.
@@ -445,6 +512,9 @@ A relay that lies can do this:
 
 | The relay | Who sees it |
 | --- | --- |
+| says a serial that no owner signed | the client: a serial past its own clock is refused; a lower one costs the owner some serials |
+| says that the owner deleted the list | nobody at once: a member keeps its own list, and asks the others |
+| uses the proof of a member at another relay | the other relay, which takes its own names alone |
 | gives an older list than a member holds | the member: `serial` is under its own. It keeps its list, and can put it. |
 | holds back a new list from all | the owner, who reads back what it put; a member that meets another member with a higher serial in the Noise channel |
 | shows the new list to the owner and the old one to a member | the member, at its first session with a member that has the new one |
@@ -506,7 +576,10 @@ one time, and then asks each 10 minutes or less often.
 `taken`, `same`, or a `code` of section 3. There is one row for each kind of
 good index and one for each fault of one put. `body_zeros` in the place of
 `body` is a body of so many zero bytes. `proofs` has the bytes that a key
-signs and the signature. `owner_ids` has the digest of a public key.
+signs and the signature, with the names of the relay, the `Host` and the
+name of TLS (`sni`) of the request, and what the relay says: `ok` or
+`bad_proof`. `asks` has the body of a `get`, `pair` or `leg`, and what it is:
+`bare`, `proof` or `bad_request`. `owner_ids` has the digest of a public key.
 
 `scripts/net-index-vectors.py` writes the file and checks it, from this page
 alone. It shares no code with the Rust reader.

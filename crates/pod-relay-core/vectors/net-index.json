@@ -27,7 +27,14 @@
       "path": "/v1/net/f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8/get",
       "challenge": "c1.1793577900000.AAAAAAAAAAAAAAAAAAAAAA.made-up",
       "message": "706f647373682072656c6179206b65792c2076657273696f6e20310072656c61792e6578616d706c65002f76312f6e65742f663139306165353531393266376133346565623331623732323237643163393964393237613537646238633737363533303666363963393730373065663264382f6765740063312e313739333537373930303030302e414141414141414141414141414141414141414141412e6d6164652d7570",
-      "signature": "AUwy3Id4SS01qLZ5lqmB5/I1xZWfMeZFRltoSWx8mNz44X3LGak0/KTxLSH/8iyLSJ36ncxtAOegTeHxAYhYAQ=="
+      "signature": "AUwy3Id4SS01qLZ5lqmB5/I1xZWfMeZFRltoSWx8mNz44X3LGak0/KTxLSH/8iyLSJ36ncxtAOegTeHxAYhYAQ==",
+      "names": [
+        "relay.example",
+        "second.example"
+      ],
+      "request_host": "relay.example",
+      "sni": null,
+      "want": "ok"
     },
     {
       "name": "a member asks for a leg, at a port",
@@ -37,7 +44,185 @@
       "path": "/v1/net/f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8/leg/8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
       "challenge": "c1.1793577900000.AAAAAAAAAAAAAAAAAAAAAA.made-up",
       "message": "706f647373682072656c6179206b65792c2076657273696f6e20310072656c61792e6578616d706c653a38343433002f76312f6e65742f663139306165353531393266376133346565623331623732323237643163393964393237613537646238633737363533303666363963393730373065663264382f6c65672f383133393737306561383764313735663536613335343636633334633765636363623864386139316234656533376132356466363066356238666339623339340063312e313739333537373930303030302e414141414141414141414141414141414141414141412e6d6164652d7570",
-      "signature": "ez/Ju7HrcrfExaUmajED8QRYPc4J1lncQIpajZw5kLS//0VZQvONV4I7dEr0YewImAibssPIF5uIW16+c9nZCA=="
+      "signature": "ez/Ju7HrcrfExaUmajED8QRYPc4J1lncQIpajZw5kLS//0VZQvONV4I7dEr0YewImAibssPIF5uIW16+c9nZCA==",
+      "names": [
+        "relay.example",
+        "second.example"
+      ],
+      "request_host": "relay.example:8443",
+      "sni": null,
+      "want": "ok"
+    },
+    {
+      "name": "a name of TLS of the relay's own",
+      "seed": "0101010101010101010101010101010101010101010101010101010101010101",
+      "key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+      "host": "relay.example",
+      "path": "/v1/net/f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8/get",
+      "challenge": "c1.1793577900000.AAAAAAAAAAAAAAAAAAAAAA.made-up",
+      "message": "706f647373682072656c6179206b65792c2076657273696f6e20310072656c61792e6578616d706c65002f76312f6e65742f663139306165353531393266376133346565623331623732323237643163393964393237613537646238633737363533303666363963393730373065663264382f6765740063312e313739333537373930303030302e414141414141414141414141414141414141414141412e6d6164652d7570",
+      "signature": "AUwy3Id4SS01qLZ5lqmB5/I1xZWfMeZFRltoSWx8mNz44X3LGak0/KTxLSH/8iyLSJ36ncxtAOegTeHxAYhYAQ==",
+      "names": [
+        "relay.example",
+        "second.example"
+      ],
+      "request_host": "relay.example",
+      "sni": "second.example",
+      "want": "ok"
+    },
+    {
+      "name": "a relay in the middle, with its own name in Host and TLS",
+      "seed": "0101010101010101010101010101010101010101010101010101010101010101",
+      "key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+      "host": "hostile.example",
+      "path": "/v1/net/f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8/get",
+      "challenge": "c1.1793577900000.AAAAAAAAAAAAAAAAAAAAAA.made-up",
+      "message": "706f647373682072656c6179206b65792c2076657273696f6e203100686f7374696c652e6578616d706c65002f76312f6e65742f663139306165353531393266376133346565623331623732323237643163393964393237613537646238633737363533303666363963393730373065663264382f6765740063312e313739333537373930303030302e414141414141414141414141414141414141414141412e6d6164652d7570",
+      "signature": "/ApSApZkCZnxL/9uABQaZKPQC7E4d0Di8E/+kXVOLrqU3vXKTuXgSArG+GIYclRnzLFmZRCad0mxkF160dqICA==",
+      "names": [
+        "relay.example",
+        "second.example"
+      ],
+      "request_host": "hostile.example",
+      "sni": "hostile.example",
+      "want": "bad_proof"
+    },
+    {
+      "name": "a relay in the middle, with no name of TLS",
+      "seed": "0101010101010101010101010101010101010101010101010101010101010101",
+      "key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+      "host": "hostile.example",
+      "path": "/v1/net/f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8/get",
+      "challenge": "c1.1793577900000.AAAAAAAAAAAAAAAAAAAAAA.made-up",
+      "message": "706f647373682072656c6179206b65792c2076657273696f6e203100686f7374696c652e6578616d706c65002f76312f6e65742f663139306165353531393266376133346565623331623732323237643163393964393237613537646238633737363533303666363963393730373065663264382f6765740063312e313739333537373930303030302e414141414141414141414141414141414141414141412e6d6164652d7570",
+      "signature": "/ApSApZkCZnxL/9uABQaZKPQC7E4d0Di8E/+kXVOLrqU3vXKTuXgSArG+GIYclRnzLFmZRCad0mxkF160dqICA==",
+      "names": [
+        "relay.example",
+        "second.example"
+      ],
+      "request_host": "hostile.example",
+      "sni": null,
+      "want": "bad_proof"
+    },
+    {
+      "name": "a relay in the middle, with the relay's name in TLS",
+      "seed": "0101010101010101010101010101010101010101010101010101010101010101",
+      "key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+      "host": "hostile.example",
+      "path": "/v1/net/f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8/get",
+      "challenge": "c1.1793577900000.AAAAAAAAAAAAAAAAAAAAAA.made-up",
+      "message": "706f647373682072656c6179206b65792c2076657273696f6e203100686f7374696c652e6578616d706c65002f76312f6e65742f663139306165353531393266376133346565623331623732323237643163393964393237613537646238633737363533303666363963393730373065663264382f6765740063312e313739333537373930303030302e414141414141414141414141414141414141414141412e6d6164652d7570",
+      "signature": "/ApSApZkCZnxL/9uABQaZKPQC7E4d0Di8E/+kXVOLrqU3vXKTuXgSArG+GIYclRnzLFmZRCad0mxkF160dqICA==",
+      "names": [
+        "relay.example",
+        "second.example"
+      ],
+      "request_host": "hostile.example",
+      "sni": "relay.example",
+      "want": "bad_proof"
+    },
+    {
+      "name": "a relay in the middle, with the relay's name in Host",
+      "seed": "0101010101010101010101010101010101010101010101010101010101010101",
+      "key": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+      "host": "hostile.example",
+      "path": "/v1/net/f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8/get",
+      "challenge": "c1.1793577900000.AAAAAAAAAAAAAAAAAAAAAA.made-up",
+      "message": "706f647373682072656c6179206b65792c2076657273696f6e203100686f7374696c652e6578616d706c65002f76312f6e65742f663139306165353531393266376133346565623331623732323237643163393964393237613537646238633737363533303666363963393730373065663264382f6765740063312e313739333537373930303030302e414141414141414141414141414141414141414141412e6d6164652d7570",
+      "signature": "/ApSApZkCZnxL/9uABQaZKPQC7E4d0Di8E/+kXVOLrqU3vXKTuXgSArG+GIYclRnzLFmZRCad0mxkF160dqICA==",
+      "names": [
+        "relay.example",
+        "second.example"
+      ],
+      "request_host": "relay.example",
+      "sni": "relay.example",
+      "want": "bad_proof"
+    }
+  ],
+  "asks": [
+    {
+      "name": "no proof",
+      "body": "{}",
+      "want": "bare",
+      "have": 0
+    },
+    {
+      "name": "no proof, with a serial",
+      "body": "{\"have\":7}",
+      "want": "bare",
+      "have": 7
+    },
+    {
+      "name": "a proof",
+      "body": "{\"key\":\"k\",\"challenge\":\"c\",\"signature\":\"s\"}",
+      "want": "proof",
+      "have": 0
+    },
+    {
+      "name": "a proof with the largest serial",
+      "body": "{\"key\":\"k\",\"challenge\":\"c\",\"signature\":\"s\",\"have\":9007199254740991}",
+      "want": "proof",
+      "have": 9007199254740991
+    },
+    {
+      "name": "no byte",
+      "body": "",
+      "want": "bad_request",
+      "have": 0
+    },
+    {
+      "name": "no JSON",
+      "body": "{",
+      "want": "bad_request",
+      "have": 0
+    },
+    {
+      "name": "a list",
+      "body": "[]",
+      "want": "bad_request",
+      "have": 0
+    },
+    {
+      "name": "a serial as a text",
+      "body": "{\"have\":\"7\"}",
+      "want": "bad_request",
+      "have": 0
+    },
+    {
+      "name": "a serial under 0",
+      "body": "{\"have\":-1}",
+      "want": "bad_request",
+      "have": 0
+    },
+    {
+      "name": "a serial with a fraction",
+      "body": "{\"have\":1.5}",
+      "want": "bad_request",
+      "have": 0
+    },
+    {
+      "name": "a serial past 2^53 - 1",
+      "body": "{\"have\":9007199254740992}",
+      "want": "bad_request",
+      "have": 0
+    },
+    {
+      "name": "a serial of null",
+      "body": "{\"have\":null}",
+      "want": "bad_request",
+      "have": 0
+    },
+    {
+      "name": "a part of a proof",
+      "body": "{\"key\":\"k\"}",
+      "want": "bad_request",
+      "have": 0
+    },
+    {
+      "name": "a signature that is no text",
+      "body": "{\"key\":\"k\",\"challenge\":\"c\",\"signature\":7}",
+      "want": "bad_request",
+      "have": 0
     }
   ],
   "puts": [
@@ -72,13 +257,13 @@
       "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo="
     },
     {
-      "name": "a list with the largest numbers",
+      "name": "a serial as high as its issue",
       "want": "taken",
       "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
       "now_s": 1793577600,
       "held": null,
-      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 9007199254740991\nissued 1793577600\nexpires 1801353600\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
-      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEBlAdcEX8DyheQqdt4F1Dn2EIBnQRuzYEHF/9xjigw8fn5/ELRBB0Llmu9EQZCsU+LrQ4pEAtvzqLggW8vU4ngK",
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 1793577600\nissued 1793577600\nexpires 1801353600\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECA7MBKlFAI8QWn35BQEpj0qSrGYzfph0NeL4OWVc9YKpZ7dBu3nXNhB6ty0ugdjcdbR3G+Cy1AYP1b9bEBu+QE",
       "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo="
     },
     {
@@ -198,6 +383,32 @@
       "body": null
     },
     {
+      "name": "the same deletion again after 400 days",
+      "want": "same",
+      "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
+      "now_s": 1828137600,
+      "held": {
+        "serial": 8,
+        "issued": 1793577600,
+        "digest": "88391c343cd78397b2f586ef13db074d613545205571af050a4086693c59b997",
+        "deleted": true,
+        "list": false
+      },
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 8\nissued 1793577600\ndeleted\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECMR2sJkhBlT9Dfv2NGPHPwBJHRJiqBAuuOAIPZ7bnQD8E7qdba4eo0G6b/MJclwp9L/Va10QyHKv4rDGvwRjYK",
+      "body": null
+    },
+    {
+      "name": "a deletion 1 s before its end",
+      "want": "taken",
+      "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
+      "now_s": 1828137599,
+      "held": null,
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 8\nissued 1793577600\ndeleted\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECMR2sJkhBlT9Dfv2NGPHPwBJHRJiqBAuuOAIPZ7bnQD8E7qdba4eo0G6b/MJclwp9L/Va10QyHKv4rDGvwRjYK",
+      "body": null
+    },
+    {
       "name": "a list after a deletion",
       "want": "taken",
       "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
@@ -304,6 +515,16 @@
       "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo="
     },
     {
+      "name": "a deletion 400 days old",
+      "want": "ended",
+      "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
+      "now_s": 1828137600,
+      "held": null,
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 8\nissued 1793577600\ndeleted\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECMR2sJkhBlT9Dfv2NGPHPwBJHRJiqBAuuOAIPZ7bnQD8E7qdba4eo0G6b/MJclwp9L/Va10QyHKv4rDGvwRjYK",
+      "body": null
+    },
+    {
       "name": "an issue 601 s ahead of the relay",
       "want": "clock",
       "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
@@ -388,6 +609,56 @@
       "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 7\nissued 1793577600\nexpires 1801353600\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
       "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAqXl4eEA6MQcThndNFWWi6vU/MMfzU44uK2gW7eIq6Ok308DeeS6nFy3c4gW8ddHtYvQuPkmX0Swm/F4C8SnwX",
       "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo="
+    },
+    {
+      "name": "a signature with a line end in its base64",
+      "want": "bad_signature",
+      "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
+      "now_s": 1793577600,
+      "held": null,
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 7\nissued 1793577600\nexpires 1801353600\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPl\noVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAqXl4eEA6MQcThndNFWWi6vU/MMfzU44uK2gW7eIq6OmAg+9qD6JZt9dpA3pAjlWZYvQuPkmX0Swm/F4C8SnwH",
+      "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo="
+    },
+    {
+      "name": "a signature of more than 1024 characters",
+      "want": "bad_signature",
+      "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
+      "now_s": 1793577600,
+      "held": null,
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 7\nissued 1793577600\nexpires 1801353600\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAqXl4eEA6MQcThndNFWWi6vU/MMfzU44uK2gW7eIq6OmAg+9qD6JZt9dpA3pAjlWZYvQuPkmX0Swm/F4C8SnwHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo="
+    },
+    {
+      "name": "a body with a loose bit in its base64",
+      "want": "bad_request",
+      "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
+      "now_s": 1793577600,
+      "held": null,
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 7\nissued 1793577600\nexpires 1801353600\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAqXl4eEA6MQcThndNFWWi6vU/MMfzU44uK2gW7eIq6OmAg+9qD6JZt9dpA3pAjlWZYvQuPkmX0Swm/F4C8SnwH",
+      "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgp="
+    },
+    {
+      "name": "a body with no padding in its base64",
+      "want": "bad_request",
+      "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
+      "now_s": 1793577600,
+      "held": null,
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 7\nissued 1793577600\nexpires 1801353600\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAqXl4eEA6MQcThndNFWWi6vU/MMfzU44uK2gW7eIq6OmAg+9qD6JZt9dpA3pAjlWZYvQuPkmX0Swm/F4C8SnwH",
+      "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo"
+    },
+    {
+      "name": "a body with a space in its base64",
+      "want": "bad_request",
+      "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
+      "now_s": 1793577600,
+      "held": null,
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 7\nissued 1793577600\nexpires 1801353600\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEAqXl4eEA6MQcThndNFWWi6vU/MMfzU44uK2gW7eIq6OmAg+9qD6JZt9dpA3pAjlWZYvQuPkmX0Swm/F4C8SnwH",
+      "body": "cG9kc3No IHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo="
     },
     {
       "name": "a body with one byte changed",
@@ -560,13 +831,23 @@
       "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo="
     },
     {
-      "name": "a serial past 2^53 - 1",
+      "name": "a serial higher than its issue",
       "want": "bad_index",
       "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
       "now_s": 1793577600,
       "held": null,
-      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 9007199254740992\nissued 1793577600\nexpires 1801353600\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
-      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEBxT6Z6vjKvuYQyQMpHAXLazuQ0xl/vfPNOSyoZqiB0nYl75eq7OWA/govHNxkFu6i8dEzvJtMsnRnHZQcaNBEK",
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 1793577601\nissued 1793577600\nexpires 1801353600\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECSarOWUN90ypgzoGfW6VHkkcR2jxkplLU0F8qZYoVOLze0SxxEVT3pGbOnmvk8hytTneURqiPulhqwlGB/5Y4O",
+      "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo="
+    },
+    {
+      "name": "an issue past 2^53 - 1",
+      "want": "bad_index",
+      "owner": "f190ae55192f7a34eeb31b72227d1c99d927a57db8c7765306f69c97070ef2d8",
+      "now_s": 1793577600,
+      "held": null,
+      "index": "podssh-net-index 1\nowner ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA11UHVOCACl0jfu9YJgNXZrmz5aFYaKlAqyiZWHiOOw\nserial 7\nissued 9007199254740992\nexpires 9007199254740993\nbody c53e4fc9fc8dd2a8006bb93ed798ba09c0e883faeb61a49679adc8cb57c84863 50\nmember 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\nmember 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\n",
+      "signature": "U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgDXVQdU4IAKXSN+71gmA1dmubPloVhoqUCrKJlYeI47AAAAAQcG9kc3NoLW5ldC1pbmRleAAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQyNTUxOQAAAEDFnpwBqoXbLqGeDvRTSTBsdngqotVw91O8FDQ35U0E4nq0a6aBcBOB0y6TY+uyj4LdpxC45Jwvxu8zgNzbmnMH",
       "body": "cG9kc3NoIHJlYWRzIHRoZXNlIGJ5dGVzLCBhbmQgdGhlIHJlbGF5IGRvZXMgbm90Lgo="
     },
     {

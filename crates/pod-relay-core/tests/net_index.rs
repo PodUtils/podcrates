@@ -6,9 +6,11 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use ed25519_dalek::{Signer, SigningKey};
 use pod_relay_core::ssh::nets::record::{Checked, Decided, Put, Record, decide};
-use pod_relay_core::ssh::nets::{Key, OwnerId, lower_hex};
-use pod_relay_core::ssh::proof;
+use pod_relay_core::ssh::nets::{Key, OwnerId, have, lower_hex};
+use pod_relay_core::ssh::once::Once;
+use pod_relay_core::ssh::proof::{self, Asked, Names, Read};
 use serde_json::Value;
 
 fn document() -> Value {
@@ -56,12 +58,16 @@ fn held(row: &Value, put: &Put, owner: &OwnerId) -> Option<Record> {
 }
 
 fn verdict(row: &Value) -> &'static str {
-    let body = match (&row["body_zeros"], &row["body"]) {
-        (Value::Number(count), _) => Some(vec![0; count.as_u64().expect("a count") as usize]),
-        (_, Value::String(body)) => Some(STANDARD.decode(body).expect("base64")),
-        _ => None,
+    let body = match row["body_zeros"].as_u64() {
+        Some(count) => STANDARD.encode(vec![0; count as usize]).into(),
+        None => row["body"].clone(),
     };
-    let put = Put { index: text(row, "index").into(), signature: text(row, "signature").into(), body };
+    // As the request carries it, with its base64.
+    let sent = serde_json::json!({ "index": row["index"], "signature": row["signature"], "body": body }).to_string();
+    let put = match Put::read(sent.as_bytes()) {
+        Ok(put) => put,
+        Err(refused) => return refused.code.row().1,
+    };
     let owner = OwnerId(key(row, "owner"));
     let now_ms = row["now_s"].as_u64().expect("now_s") * 1000;
     let held = held(row, &put, &owner);
@@ -92,6 +98,43 @@ fn each_proof_signs_its_message() {
         assert_eq!(hex, text(row, "message"), "{}", row["name"]);
         let signature: [u8; 64] = STANDARD.decode(text(row, "signature")).unwrap().try_into().unwrap();
         assert!(proof::verifies(&key(row, "key"), &message, &signature), "{}", row["name"]);
+    }
+}
+
+/// The proof of each row at the relay of its names, whose challenge it signs:
+/// one that a relay in the middle asked for is refused.
+#[test]
+fn a_proof_is_taken_at_the_relay_that_it_names_alone() {
+    let doc = document();
+    let once = Once::new([7; 32]);
+    for row in rows(&doc, "proofs") {
+        let names: Vec<String> = serde_json::from_value(row["names"].clone()).expect("names");
+        let (challenge, _) = once.challenge(1_000, 60_000, [1; 16]);
+        let member = SigningKey::from_bytes(&key(row, "seed"));
+        let path = text(row, "path");
+        let signature = member.sign(&proof::message(text(row, "host"), path, &challenge)).to_bytes();
+        let body = serde_json::json!({
+            "key": row["key"], "challenge": challenge, "signature": STANDARD.encode(signature),
+        });
+        let body = body.to_string().into_bytes();
+        let (host, sni) = (text(row, "request_host"), row["sni"].as_str());
+        let asked = Asked { host, sni, names: Names::Own(&names), path, body: &body };
+        let taken = matches!(proof::read(&once, &asked, 2_000, lower_hex), Read::Signed(_));
+        assert_eq!(if taken { "ok" } else { "bad_proof" }, text(row, "want"), "{}", row["name"]);
+    }
+}
+
+#[test]
+fn each_ask_has_its_form() {
+    let doc = document();
+    for row in rows(&doc, "asks") {
+        let body = text(row, "body");
+        let proof = serde_json::from_str::<Value>(body).is_ok_and(|body| body.get("key").is_some());
+        let got = match have(body.as_bytes()) {
+            Ok(have) => (if proof { "proof" } else { "bare" }, have),
+            Err(refused) => (refused.code.row().1, 0),
+        };
+        assert_eq!(got, (text(row, "want"), row["have"].as_u64().expect("a serial")), "{}", row["name"]);
     }
 }
 
