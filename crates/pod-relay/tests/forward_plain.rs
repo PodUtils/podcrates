@@ -280,8 +280,16 @@ async fn the_open_names_no_egress_that_it_did_not_prove() {
 
 /// A stand-in relay at `ip`, as [`stand_in`] serves, that notes the name of
 /// each connection that it takes in `log`. Its port.
-async fn logged_stand_in(ip: &str, port: u16, target: SocketAddr, log: Log) -> u16 {
-    let relay = TcpListener::bind(format!("{ip}:{port}")).await.unwrap();
+/// `None` where the host cannot bind `ip`: macOS has 127.0.0.1 alone on its
+/// loopback.
+async fn logged_stand_in(ip: &str, port: u16, target: SocketAddr, log: Log) -> Option<u16> {
+    let relay = match TcpListener::bind(format!("{ip}:{port}")).await {
+        Err(e) if e.kind() == std::io::ErrorKind::AddrNotAvailable => {
+            eprintln!("skip: {ip} cannot be bound here: {e}");
+            return None;
+        }
+        relay => relay.unwrap(),
+    };
     let port = relay.local_addr().unwrap().port();
     let expected = format!("/connect/{}/{}", target.ip(), target.port());
     let name = format!("{ip}:{port}");
@@ -291,7 +299,7 @@ async fn logged_stand_in(ip: &str, port: u16, target: SocketAddr, log: Log) -> u
             tokio::spawn(serve(socket, expected.clone(), target));
         }
     });
-    port
+    Some(port)
 }
 
 type Log = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
@@ -349,10 +357,12 @@ async fn the_first_dial_follows_the_data_path() {
     let log: Log = Default::default();
     // One port on three addresses of the loopback: the word of the caller
     // is for the port of each relay of the list.
-    let port = logged_stand_in("127.0.0.1", 0, echo, log.clone()).await;
+    let port = logged_stand_in("127.0.0.1", 0, echo, log.clone()).await.unwrap();
     let mut hosts = vec![Relay { host: "127.0.0.1".into(), port }];
     for ip in ["127.0.0.2", "127.0.0.3"] {
-        logged_stand_in(ip, port, echo, log.clone()).await;
+        if logged_stand_in(ip, port, echo, log.clone()).await.is_none() {
+            return;
+        }
         hosts.push(Relay { host: ip.into(), port });
     }
     let name: Vec<String> = hosts.iter().map(pod_relay::token::relay_name).collect();

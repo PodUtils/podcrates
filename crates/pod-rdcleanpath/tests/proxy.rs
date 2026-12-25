@@ -109,20 +109,28 @@ async fn stand_in(stand: Stand) -> (std::net::SocketAddr, tokio::task::JoinHandl
     (addr, task)
 }
 
-fn upstream(pin: Pin, addr: std::net::SocketAddr) -> Upstream {
-    Upstream {
-        pin,
-        provider: provider(),
-        limits: Limits { deadline: Duration::from_millis(500), ..Limits::default() },
-        server_addr: addr,
+impl Stand {
+    /// The deadline of an open: a silent stand-in must reach it. For each
+    /// other one it guards a hang, and a handshake in an emulator takes more
+    /// than half a second.
+    fn deadline(&self) -> Duration {
+        match self {
+            Stand::Silent => Duration::from_millis(500),
+            _ => Duration::from_secs(30),
+        }
     }
 }
 
+fn upstream(pin: Pin, addr: std::net::SocketAddr, deadline: Duration) -> Upstream {
+    Upstream { pin, provider: provider(), limits: Limits { deadline, ..Limits::default() }, server_addr: addr }
+}
+
 async fn run(stand: Stand, pin: Pin) -> Result<pod_rdcleanpath::proxy::Opened<TcpStream>, ProxyError> {
+    let deadline = stand.deadline();
     let (addr, _task) = stand_in(stand).await;
     let s = TcpStream::connect(addr).await.expect("connect");
     s.set_nodelay(true).unwrap();
-    open(s, &X224_REQUEST, &upstream(pin, addr)).await
+    open(s, &X224_REQUEST, &upstream(pin, addr, deadline)).await
 }
 
 async fn the_pinned_server_opens_and_carries_bytes(tls12_only: bool) {
@@ -218,6 +226,7 @@ mod flow {
         destination: &str,
         token_ok: bool,
     ) -> (Ws, tokio::task::JoinHandle<Result<Ended, FlowError>>) {
+        let deadline = stand.deadline();
         let (addr, _task) = stand_in(stand).await;
         let (client_tx, client_rx) = mpsc::unbounded_channel::<std::io::Result<Vec<u8>>>();
         let (to_client, from_gateway) = mpsc::unbounded_channel::<Vec<u8>>();
@@ -233,7 +242,7 @@ mod flow {
         client_tx.send(Ok(request)).unwrap();
         let task = tokio::spawn(async move {
             let policy = Policy::local_only(addr);
-            let up = upstream(Pin::of_certificate(CERT), addr);
+            let up = upstream(Pin::of_certificate(CERT), addr, deadline);
             let check = |r: &pod_rdcleanpath::Request| if token_ok && r.token == "ticket" { Ok(()) } else { Err(403) };
             let dial = |a| async move {
                 let s = TcpStream::connect(a).await?;
