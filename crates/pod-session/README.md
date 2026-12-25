@@ -23,14 +23,15 @@ handshake and what the layer defends against.
 | Module | What |
 | --- | --- |
 | (root) | `Settings` (what one end offers and keeps), `FEATURES`, `KEEP`, `SHELL_FEATURES`; re-exports of the main types of the modules below |
-| `Settings` | `features`, `replay_capacity`, `window`, `pair_window`, `resume_deadline`, `client_deadline`, `wall_clock`, `chunk`, `move_bytes`, `move_age`, `spare_links`, `resumes`, `half_close`, `ping_every`, `dead_after` (the heartbeat of each link: 10 s and 30 s by default), `heartbeat`, `require_layer` (a client that needs the layer: a far end with no layer is `ClientError::NoLayer(Found)`, of the class `Protocol`); `quiet()`, `names()`, `beat()`, `for_profile(&Profile)` (module `profile`: the chunk, the heartbeat and the resume deadline under a `pod_core::Profile`; `SMALLEST_CHUNK`, `DATA_HEAD`), `on_the_pair()`, `with_pair_window(window)` (a client's window and a buffer as large), `has_own_window()`, `off_the_pair()`, `link(&Established)`, `under_cap(cap)` (a failure of the class `Usage` when `move_bytes` is above `resume::move_under` of the relay's cap) |
+| `Settings` | `features`, `replay_capacity`, `window`, `pair_window`, `paced`, `resume_deadline`, `client_deadline`, `wall_clock`, `chunk`, `move_bytes`, `move_age`, `spare_links`, `resumes`, `half_close`, `ping_every`, `dead_after` (the heartbeat of each link: 10 s and 30 s by default), `heartbeat`, `require_layer` (a client that needs the layer: a far end with no layer is `ClientError::NoLayer(Found)`, of the class `Protocol`); `quiet()`, `names()`, `beat()`, `for_profile(&Profile)` (module `profile`: the chunk, the heartbeat and the resume deadline under a `pod_core::Profile`; `SMALLEST_CHUNK`, `DATA_HEAD`), `on_the_pair()`, `with_pair_window(window)` (a client's window and a buffer as large), `has_own_window()`, `follows_path()`, `off_the_pair()`, `link(&Established)`, `under_cap(cap)` (a failure of the class `Usage` when `move_bytes` is above `resume::move_under` of the relay's cap) |
 | `record`, `decode` | the records (`Record`, `Hello`, `Opening`, `Acceptance`, `Role`, `RefuseCode`), `Record::encode`, `Decoder` (whole records out of the bytes of a link), `decode_body`, the limits (`HEADER`, `MAX_BODY`, `MAX_DATA`, `MAX_REASON`, `MAGIC`, `VERSION`) |
 | `offset`, `replay` | `Inbound`, `Outbound`; `Replay`, `capacity(value)`, `DEFAULT_CAPACITY`, `MAX_CAPACITY`, `PAIR_WINDOW`, `PAIR_WINDOW_MAX`, `pair_window(queue)` (the window at a relay that publishes how much it holds for a slow receiver), `NotKept` |
+| `pace` | `Pace` (the bytes in flight of one link as its path takes them, sans-IO: `new(most)`, `window`, `base`, `sending`, `acknowledged`, `restart`), `START`, `FLOOR`, `ROOM_LEAST`, `ROOM_MOST`, `CHECK_EVERY`, `SLOW_ROUNDS`, `FORGET` |
 | `secret` | `SessionId`, `Nonce`, `Proof`, `Secret`, `derive`, `prove`, `verify`; `Entropy`, `OsEntropy`, `NoRandom` of `pod-core` |
 | `handshake` | `ClientHandshake`, `FarHandshake`, `Established`, `Ask`, `Step`, `HandshakeError` (sans-IO) |
 | `link` | `Link` (a session past its handshake, record by record), `Event`, `LinkError`, `LinkParts` |
 | `client`, `far` | the two ends over tokio streams: `client::start`, `Client`, `Found`, `ClientError` (`NoLayer(Found)` with `Settings::require_layer`), `Outcome`, `Rewound` (`Rewound::new(first, link)`: the link with bytes that a router read given back first); `client::greeted` and `Greeted::unheard()` (`client::Unheard::Closed`, a read of 0 bytes before the first byte, of the class `Unavailable`; `Unheard::Silent`, no byte within `FIRST_BYTE_WAIT`, of the class `Timeout`); `far::accept`, `accept_with_room`, `serve`, `serve_admitted`, `serve_admitted_by` (the link named for the line of a resume), `Accepted` (`by(name)`, `link_name`), `FarError` |
-| `pump` | one link of a session: `run`, `Carry`, `Watch` (`settled(&Settings)`, `beating(Beat)`), `Beat` (`ping_every`, `dead_after`, `spare_quiet`), `End`, `Ended`, `PING_EVERY`, `DEAD_AFTER`, `PING_ANSWER` (the defaults of `Beat`) (a link whose far end answers no `PING` for 30 s while the session does not move is lost, also while the far end's own records come: PodUtils/podssh#283, ask 4) |
+| `pump` | one link of a session: `run`, `Carry`, `Watch` (`settled(&Settings)`, `beating(Beat)`, `paced(bool)`, `window_now()`), `Beat` (`ping_every`, `dead_after`, `spare_quiet`), `End`, `Ended`, `PING_EVERY`, `DEAD_AFTER`, `PING_ANSWER` (the defaults of `Beat`) (a link whose far end answers no `PING` for 30 s while the session does not move is lost, also while the far end's own records come: PodUtils/podssh#283, ask 4) |
 | `resume`, `beside`, `race` | the client's session across links (`resume::run`, `Next`, `Note`, `RESUME_DEADLINE`, `MOVE_BYTES`, `MOVE_AGE`; `after_mark(window)` and `move_under(cap, window)`: the bytes of the old leg of a move, below); the spare link (`spare_after`, `SpareWait`, `Position`, `SPARE_AFTER`, `SPARE_SOONEST`, `SPARE_QUIET`, `SPARE_EVERY`); the race of roads to one far end (`race`, `in_turn`, `each_timed`): a far end that closes the link before its first byte is "the far end closed the link before it said anything", and one that keeps silent for `client::FIRST_BYTE_WAIT` is "the far end said nothing within 30 s" |
 | `keep`, `budget`, `sessions` | `Keeper` (the far end's sessions across links: `new`, `with_tell`, `census`, `admit`, `lent`, `run_new`, `run_resumed`, `hand_over`, `hand_over_with`, `take_over`), `keep::RESUME` (the kind of the line of each resume); `Census`, `Told`, `Tell`, `refusal`, `filling`, `holders` |
 | `deadline`, `hearing`, `round_trip`, `once`, `half_close` | the deadline of each end, what the client heard, the round trip of a link, `once.v1`, `end.v1` |
@@ -117,7 +118,7 @@ state, except the task-local id of `handover::scope`.
 
 | Value | Where |
 | --- | --- |
-| The features, the replay buffer, the window, the deadlines, the move, the spare link, `--no-resume`, the end of one direction | `Settings` |
+| The features, the replay buffer, the window and whether it follows the path, the deadlines, the move, the spare link, `--no-resume`, the end of one direction | `Settings` |
 | The limits of the relay: the window of the pair's road (1 MiB held for a slow receiver), the bytes (a cap of 64 MiB where the relay is not known) and the age (12 h) of a session | `Settings::pair_window`, `move_bytes`, `move_age`; `Settings::under_cap(cap)` checks `move_bytes` |
 | The value of the replay buffer of the consumer (podssh's `PODSSH_REPLAY_BUFFER`) | `replay::capacity(Option<&str>)` |
 | Where the budget's lines go, and the words of what changes the budget | `Keeper::with_tell(Tell::new(events, change))`: the events `session.budget.refused` and `session.budget.filling` |
@@ -151,6 +152,65 @@ new session needs the bytes. With the budget of 64 MiB of a node:
 | 10 | 10 | 0 | 60 MiB |
 | 12 | 8 | 4 | 64 MiB |
 | 16 | 0 | 16 | 64 MiB |
+
+## The window follows the path
+
+The window of the road is the most. Where it is larger than 768 KiB, the bytes
+in flight follow the path under it (`pace`), as the rest would only wait before
+the slowest part of the path. The rule is of the sender alone, so the far end
+can be one of before.
+
+* The window is `rate * (base + room) + lump`: the larger rate of the last two
+  rounds, the smallest round trip, a queue of half of that round trip from
+  40 ms to 75 ms, and what a far end can hold back (64 KiB, or 200 ms of the
+  rate). It is 64 KiB at least.
+* A link starts at 768 KiB. The window doubles in each round while it is full
+  and no queue shows.
+* One `PING` for each round trip measures, while 64 KiB or more are in flight. A
+  stream of small messages asks nothing and never grows. An answer that is late,
+  or that never comes, stops no stream.
+* When no round trip near the smallest one came for 5 s, or a queue stays for 4
+  rounds, the queue runs empty for one round, and the smallest one is measured
+  again. Two such measures in a row make it larger.
+* A new link, a host that slept, and 10 s with no byte measure from the start.
+
+`Settings::paced` turns the rule off, and the whole window is then in flight. A
+window of the caller's own, the 768 KiB of a relay that publishes nothing, and
+the other roads follow nothing.
+
+`tests/session_pace.rs` prints this table and asserts it with margins. Each cell
+has the rate, and the delay of a small message in the same stream, one way: the
+one that 95 of 100 messages stay under. The numbers are of a simulation.
+
+| Path | 768 KiB | 6 MiB | The rule |
+| --- | --- | --- | --- |
+| 10 Mbit/s, 40 ms | 1.25 MB/s, 632 ms | 1.25 MB/s, 5036 ms | 1.24 MB/s, 136 ms |
+| 100 Mbit/s, 150 ms | 4.9 MB/s, 145 ms | 12.5 MB/s, 430 ms | 12.3 MB/s, 157 ms |
+| 1 Gbit/s, 150 ms | 5.0 MB/s, 205 ms | 41.7 MB/s, 148 ms | 41.7 MB/s, 126 ms |
+| 10 Mbit/s, 290 ms | 1.25 MB/s, 507 ms | 1.25 MB/s, 4911 ms | 1.19 MB/s, 300 ms |
+| 100 Mbit/s, 290 ms | 2.6 MB/s, 341 ms | 12.5 MB/s, 360 ms | 12.1 MB/s, 227 ms |
+| 100, now 10 Mbit/s, 150 ms | 1.25 MB/s, 577 ms | 1.25 MB/s, 4981 ms | 1.20 MB/s, 227 ms |
+| 10, now 100 Mbit/s, 150 ms | 4.9 MB/s, 120 ms | 12.5 MB/s, 430 ms | 12.3 MB/s, 157 ms |
+| 100 Mbit/s, 40 ms, now 190 ms | 3.9 MB/s, 155 ms | 12.5 MB/s, 410 ms | 12.2 MB/s, 177 ms |
+| 100 Mbit/s, 150 ms, 2 % lost | 4.1 MB/s, 223 ms | 12.5 MB/s, 559 ms | 10.7 MB/s, 420 ms |
+
+What remains:
+
+* The bytes of a stream are in order, so nothing overtakes. A key press behind a
+  copy takes one way of the path, the queue of 40 ms to 75 ms, and up to 64 KiB
+  at the speed of the path: 52 ms at 10 Mbit/s, and 524 ms at 1 Mbit/s. With a
+  loss it waits for the lost bytes too.
+* When a path becomes slower, the bytes that are in flight then go first: 2 s
+  from 100 to 10 Mbit/s at 150 ms. When its round trip becomes longer by more
+  than the queue, the stream is slow for some seconds, until two measures show
+  it.
+* Streams that share a path can share it unevenly. Each one gets a fifth of its
+  fair part at least in the tests, and a third in the model. Each one adds its
+  own queue: with four on 100 Mbit/s, a small message waits 281 ms to 429 ms,
+  and 279 ms with 768 KiB for each.
+* A program that can use a stream of its own for its keys does so. That stream
+  does not wait behind the lost bytes of the copy, nor behind those that a slow
+  target did not take.
 
 ## The line of each resume
 
@@ -302,7 +362,8 @@ once; bytes both ways, whole, and the far end's line of each resume),
 which answers none of this side's), and `tests/session_spare_backoff.rs` (a
 spare on a road that answers the handshake at once and holds each other
 byte for 5 s or 13 s: the wait of the next spare doubles until a link
-carries the bytes). The plants of podssh's layer are
+carries the bytes). `tests/session_pace.rs` and `tests/session_paced.rs` hold the window that
+follows the path, over simulated paths and in the pump. The plants of podssh's layer are
 `scripts/plants/session-*` (group `session`). The fuzz targets `session_record`, `session_handover` and
 `udp_frame` read the records, the state of a handover and the UDP framing.
 

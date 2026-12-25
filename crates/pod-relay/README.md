@@ -380,6 +380,9 @@ sends:
 | The operator | `Place::queue_bytes`, else `relay::reverse_queue`. A session over relays that hold different amounts takes the smallest one, and a relay that published nothing counts as 1 MiB |
 | The node | `reverse::run` gives `Handler::window` at each socket, or `Layered::within`. Each relay has its own handler, so each one has its own window |
 
+* The window is the most. Over 768 KiB, the bytes in flight follow the path
+  under it (`pod-session`, "The window follows the path"). `Settings::paced`
+  turns that off.
 * The two ends do not have to agree. An operator of before sends 768 KiB to a
   node that sends 6 MiB, and the other way round. A node holds 8 MiB for a
   target that reads slowly, so it takes the largest window of an operator.

@@ -18248,6 +18248,11 @@ Written:
 6. `Several::sharing(N)`: N sessions of one program share the window, for a relay with one queue for the node.
 7. A ring for the bytes that a slow application did not take. The vector of before moved the rest of a window at each write.
 8. The measure `crates/pod-relay-serve/tests/reverse_rate.rs`, the tests, and the plant `relay-reverse-window-ignores-the-queue`.
+9. The bytes in flight follow the path under that window, where it is over 768 KiB (`crates/pod-session/src/pace.rs`, `crates/pod-session/src/pump/paced.rs`). `crates/pod-session/README.md`, "The window follows the path", has the rule, the table of the simulation and what remains. The plant is `session-window-ignores-the-path`.
+
+Measured on a leased machine on 2026-12-25 with 75 ms of delay each way, with the whole window in flight, before the rule of 9: one stream 4.5 MB/s with 768 KiB and 32.5 MB/s with 6 MiB; four streams 18.8 MB/s and 135.9 MB/s; no loss. The rule is simulated and not measured.
+
+Not taken for the other roads and for the 768 KiB of a relay that publishes nothing. In the simulation 768 KiB on 10 Mbit/s also hold a small message for 0.6 s, so the rule can help there. But the rule only makes a window of 768 KiB smaller, and no measure on the default relay shows that it loses no speed.
 
 Not written, as the layer has no word for it: a bound for all uploads to one node of operators that do not know of each other. The node alone knows how many send. An acknowledgement that the node holds back does not do it: the node does not know the window of an operator, so it can stop one with a small window for good, and the first window of a new session goes before any acknowledgement. The layer needs:
 
@@ -18262,7 +18267,9 @@ To do:
 3. Run the measure on one machine, and one stream between two machines over a `podrelay`. Write the numbers here.
 4. The default relay: its owner publishes `reverse_queue_bytes` after the repair of its queue, and measures again.
 5. A consumer reads `/relays.json` one time a day (`offer::ask`, `kept::keep_now`) before its first stream. Else its window stays at 768 KiB.
-6. The close of a session with `relay backpressure` waits at the relay behind the bytes that the operator sent to the node, 1 MiB at most (`text_after`). The `open` of the next link goes before them. A node that reads slowly can thus open that link with the large window, and meet the bound one more time. Read, not seen in a run. A close before those bytes repairs it, and cuts the last bytes of a session with no layer.
+6. Run `the_delay_of_a_small_message_during_a_copy`, and write its numbers here beside the table of the simulation. The least that has to hold: 29 MB/s for one stream with no limit, 90 percent of the measure above.
+
+A known limit, which stays (call C2432): the relay sends the close `relay backpressure` of a session to the node after the bytes that the session's operator sent, 1 MiB at most (`text_after`), and the `open` of the next link before them. It shows when the operator uploads while it reads too slowly, and the node takes longer for those bytes than the operator for a new link. The node then opens that link with the large window, and the session can meet the bound one more time. The next link has the 768 KiB. With the rule of 9 a slow operator seldom meets the bound at all.
 
 The bytes of a bulk copy with the seal, for each MiB, as the code gives them. Read, not measured:
 
@@ -18275,7 +18282,10 @@ The bytes of a bulk copy with the seal, for each MiB, as the code gives them. Re
 | A read of the socket under TLS | 4 KiB at most: `prepare_read` of rustls 0.23.48 asks for no more | 256 and more, at each end and at the relay |
 | An `ACK` | 13 bytes in a frame of its own | 16 |
 
-At 5.2 MB/s the reads of the socket are about 1300 a second, and the frames about 250. These counts alone do not explain 1.1 cores, so the profile has to name the cause. Two candidates to look at in it: the reads of 4 KiB, which a buffer of 64 KiB under TLS makes 16 times fewer, and the record of 1 byte, which a seal of 65517 bytes avoids. Nothing is changed for them.
+At 5.2 MB/s the reads of the socket are about 1300 a second, and the frames about 250. These counts alone do not explain 1.1 cores, so the profile has to name the cause. Two candidates to look at in it:
+
+- The reads of 4 KiB. The size is a constant of rustls (`READ_SIZE` in `DeframerVecBuffer::prepare_read`), with no setting: each read of the socket asks for 4096 bytes past what waits, up to one record. The `read_chunk` of a WebSocket session is above TLS and changes nothing of it. A buffer of 64 KiB between TLS and the socket makes the reads 16 times fewer. That change is small and not certain, so it is not made: it adds a copy of each byte and 64 KiB for each connection, 128 MiB at the 2048 connections of a `podrelay` under a ceiling of 640 MiB, and 1300 reads a second are few for one core (an estimate).
+- The record of 1 byte, which a seal of 65517 bytes avoids. Not made: whether the pipe is empty between two seals is not measured.
 
 Other bounds of one stream in the client, none of them written:
 
@@ -18297,13 +18307,13 @@ Call C2432 (`docs/decisions.md`).
 ```sh
 cargo test -p pod-relay-core --all-features
 cargo test -p pod-services --all-features --test relay_facts
-cargo test -p pod-session --all-features --lib --test session_window --test session_lend --test session_budget --test session_handover
+cargo test -p pod-session --all-features --lib --test session_pace --test session_paced --test session_window --test session_lend --test session_budget --test session_handover
 cargo test -p pod-relay --all-features --lib
 cargo test -p pod-relay --all-features --test reverse_window --test reverse_layered --test e2e_layered
 cargo test -p pod-relay-serve --all-features --lib --bin podrelay
 cargo test -p pod-relay-serve --all-features --test relay_limits --test ssh_reverse_queue --test ssh_reverse --test ssh_reverse_relays
-sh scripts/plant-each.sh relay-reverse-window-ignores-the-queue
-cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- --ignored --nocapture the_rate_of_one_stream_and_of_four
+sh scripts/plant-each.sh relay-reverse-window-ignores-the-queue session-window-ignores-the-path session-t152-no-capacity session-t668-replay-dropped
+cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- --ignored --nocapture --test-threads=1 the_
 ```
 
 # T-4522: `pod-portal`: a server of WebSockets that copies each one to a fixed local target, and `podportal`

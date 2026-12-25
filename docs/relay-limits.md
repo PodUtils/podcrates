@@ -151,15 +151,15 @@ published. The move for the age is at each relay the same.
 | `layer-move-bytes` | bytes of one link, both ways, before a move, where the cap is not known | 48 MiB | the session moves | nothing |
 | `layer-move-age` | age of one link before a move | 11 h | the session moves | nothing |
 | `layer-window` | bytes in flight on the pair's road, with `Settings::on_the_pair`, at a relay that does not publish its queue | 768 KiB | the sender waits | read `/relays.json` one time a day, and keep it |
-| `layer-window-published` | the same at a `podrelay`: three quarters of `reverse-queue` | 6 MiB | the sender waits | nothing |
+| `layer-window-published` | the same at a `podrelay`: three quarters of `reverse-queue`. A slow path has less in flight | 6 MiB | the sender waits | nothing |
 | `layer-window-most` | the same at each relay, whatever it publishes | 6 MiB | the sender waits | nothing |
 | `layer-dead` | silence of a link after which it is lost | 30 s | the session resumes on a new link | set `Settings::spare_links` for a new link after 1 s to 3 s |
 | `layer-wait` | wait of both ends for a new link | 600 s | the stream ends, exit code 69 | start again; raise `Settings::resume_deadline` at the node |
 
 ### The speed of one stream
 
-One stream carries its window in each round trip from end to end. The path and
-the machines bound it too.
+One stream carries its window in each round trip from end to end at most. The
+path and the machines bound it too.
 
 | Round trip | 768 KiB | 6 MiB |
 | --- | --- | --- |
@@ -172,10 +172,19 @@ and that operator sends 768 KiB to the node. A stream over two relays takes the
 smaller window of the two at the operator, and that of the relay of its leg at
 the node.
 
-A larger window holds more bytes before a slow path. A program that sends an
-interactive stream and a bulk copy in one session waits longer for its echo:
-6 MiB take 5 s on a path of 10 Mbit/s. Give such a session a
-`Settings::window` of its own, which no published queue changes.
+The larger window is the most, not what a stream always has in flight. The
+sender measures its path with one `PING` for each round trip, and keeps what the
+path delivers in that time and a queue of 40 ms to 75 ms. A link starts at
+768 KiB and doubles in each round trip while its path takes it. A path of
+10 Mbit/s and 40 ms then holds about 160 KiB and not 6 MiB: in the simulation,
+an echo behind a bulk copy in the same session takes 0.14 s and not 5 s.
+`crates/pod-session/README.md`, "The window follows the path", has the rule, its
+table and what remains. `Settings::paced` turns the rule off. At a relay that
+publishes no queue, or 1 MiB, the window is 768 KiB at each moment.
+
+The echo and the copy are in order in one session, so the echo waits for that
+queue in each case. A program that can open a second session for its keys does
+so.
 
 All uploads at once to one node share the queue of the node. At a relay that
 closes the node past it, the windows of all of them together have to stay under
