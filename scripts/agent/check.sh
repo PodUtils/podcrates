@@ -18,7 +18,8 @@
 # (scripts/plant-each.sh --apply), shellcheck of the installer and of the
 # start scripts when it is there, and the static probes and the binary
 # pod-release of x86_64 musl when zig is there (scripts/check-static.sh,
-# scripts/check-strings.py), and the Worker class when the targets
+# scripts/check-strings.py) with the tests of pod-alloc and of the three
+# programs on the allocator that ships, and the Worker class when the targets
 # wasm32-unknown-unknown and wasm32-wasip1 are there (scripts/check-wasm.sh). Print each exit code and the first faults; exit 1 on a fault. It also prints what the
 # change against origin/main looks like (scripts/codegraph.py new), as a
 # hint. With the argument notest, the tests are skipped.
@@ -183,7 +184,7 @@ if command -v shellcheck > /dev/null 2>&1; then
     shellcheck -x --shell=sh scripts/install/core.sh scripts/install/core-net.sh scripts/install/podlab.sh \
         scripts/install/podrelay.sh scripts/install/podportal.sh scripts/install/test.sh scripts/install/test-cases.sh \
         scripts/install/test-daemon.sh scripts/install/test-podrelay.sh scripts/install/test-podportal.sh scripts/session-start.sh scripts/cloud-setup.sh \
-        scripts/cloud-env.sh scripts/cloud-ready.sh scripts/agent/check.sh .claude/session-start.sh scripts/test-machine.sh scripts/test-machine-test.sh scripts/check-wasm.sh > "$log/shellcheck.log" 2>&1; sc=$?
+        scripts/cloud-env.sh scripts/cloud-ready.sh scripts/agent/check.sh .claude/session-start.sh scripts/test-machine.sh scripts/test-machine-test.sh scripts/check-wasm.sh scripts/check-alloc.sh > "$log/shellcheck.log" 2>&1; sc=$?
     echo "shellcheck $sc"; [ "$sc" -eq 0 ] || { rc=1; head -20 "$log/shellcheck.log"; }
 fi
 if [ -f examples/static-probe/Cargo.toml ] && command -v zig > /dev/null 2>&1; then
@@ -195,7 +196,10 @@ if [ -f examples/static-probe/Cargo.toml ] && command -v zig > /dev/null 2>&1; t
         cargo zigbuild --locked -q --release --target "$t" -p pod-release --features cli --bin pod-release &&
         python3 -I scripts/check-probe.py &&
         sh scripts/check-static.sh "$out/static-probe" "$out/static-probe-lean" "$out/pod-release" &&
-        python3 -I scripts/check-strings.py "$out/pod-release"; } > "$log/static.log" 2>&1; st=$?
+        python3 -I scripts/check-strings.py "$out/pod-release" &&
+        sh scripts/check-alloc.sh "$out/static-probe" &&
+        cargo-zigbuild test --locked -q --target "$t" -p pod-alloc --all-features &&
+        cargo-zigbuild test --locked -q --target "$t" -p pod-lab -p pod-portal -p pod-relay-serve --all-features --bins; } > "$log/static.log" 2>&1; st=$?
     echo "static $st"; [ "$st" -eq 0 ] || { rc=1; tail -20 "$log/static.log"; }
 else
     echo "static skipped (no examples/static-probe, or no zig: sh scripts/cloud-setup.sh)"

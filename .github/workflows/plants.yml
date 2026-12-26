@@ -10,6 +10,7 @@ on:
     paths:
       - "scripts/**"
       - "crates/pod-todo/**"
+      - "crates/pod-alloc/**"
       - "crates/pod-services/build.rs"
       - "crates/pod-services/src/schema.rs"
       - "crates/pod-services-watch/**"
@@ -57,6 +58,19 @@ jobs:
           sh scripts/retry.sh sudo apt-get update
           sh scripts/retry.sh sudo apt-get install -y --no-install-recommends qemu-utils busybox-static groff-base mandoc
           qemu-img --version
+      # The plants of the group alloc build pod-alloc for musl.
+      - name: zig and cargo-zigbuild
+        run: |
+          set -eu
+          # The versions and the SHA-256 sums of ci.yml: one place for them.
+          sed -n 's/^  \(ZIG_VERSION\|ZIG_SHA256\|ZIGBUILD_VERSION\|ZIGBUILD_SHA256\): \(.*\)$/\1=\2/p' \
+            .github/workflows/ci.yml > "$RUNNER_TEMP/zig.env"
+          [ "$(wc -l < "$RUNNER_TEMP/zig.env")" = 4 ] || { echo "ci.yml does not give the four values of zig"; exit 1; }
+          set -a
+          . "$RUNNER_TEMP/zig.env"
+          set +a
+          sh scripts/ci/zig-tools.sh "$RUNNER_TEMP/tools"
+          sh scripts/retry.sh rustup target add x86_64-unknown-linux-musl
       # The plants of the group turn run scripts/ci/turn-tests.sh, which
       # builds xturn with the Erlang/OTP and the Elixir of ci.yml.
       - name: Erlang/OTP 29.0.5 and Elixir 1.20.3

@@ -242,3 +242,9 @@ fn the_status_for_a_person_has_one_line_for_each_part() {
                 2027-01-15T08:00:03Z\n";
     assert_eq!(super::board::shown(&status), want);
 }
+
+/// The binary has the allocator that ships: the allocator says it, not a feature.
+#[test]
+fn the_binary_runs_on_the_allocator_that_ships() {
+    assert_eq!(pod_alloc::secure_level(), pod_alloc::SHIPS);
+}

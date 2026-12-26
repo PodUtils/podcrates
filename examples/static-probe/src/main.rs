@@ -28,6 +28,9 @@ mod udf;
 mod warp;
 mod wormhole;
 
+#[global_allocator]
+static ALLOC: pod_alloc::Alloc = pod_alloc::Alloc;
+
 fn main() {
     let target: pod_core::Target = "probe.example:443".parse().expect("a target");
     let mut discipline = pod_term::echo::Discipline::new();
@@ -157,6 +160,7 @@ fn main() {
         extra::gotmpl(),
         extra::trial(),
         extra::portal(),
+        extra::alloc(),
     ]);
     let direct = pod_proxy::Dialer::new(
         pod_proxy::Settings::new("static-probe", pod_proxy::ProxyChoice::Direct),

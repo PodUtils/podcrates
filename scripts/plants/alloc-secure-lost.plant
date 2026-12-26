@@ -1,0 +1,6 @@
+# pod-alloc: the default build has no secure mode, so a double free goes on (T-4558).
+ENTRY=T-4558
+GROUP=alloc
+EXPECT='24: the process went on'
+RUN='cargo-zigbuild test --target x86_64-unknown-linux-musl -p pod-alloc --test faults'
+LIMIT=900

@@ -1,0 +1,19 @@
+diff --git a/crates/pod-alloc/src/lib.rs b/crates/pod-alloc/src/lib.rs
+--- a/crates/pod-alloc/src/lib.rs
++++ b/crates/pod-alloc/src/lib.rs
+@@ -28,6 +28,7 @@
+     not(target_arch = "powerpc64"),
+     not(pod_alloc = "system"),
+     not(miri),
++    not(feature = "tokio"),
+     feature = "mimalloc"
+ ))]
+ #[path = "mimalloc.rs"]
+@@ -38,6 +39,7 @@
+     not(target_arch = "powerpc64"),
+     not(pod_alloc = "system"),
+     not(miri),
++    not(feature = "tokio"),
+     feature = "mimalloc"
+ )))]
+ #[path = "system.rs"]

@@ -5127,7 +5127,6 @@ and the commit of this record.
   `cargo test -p pod-netlab --all-features` passes (a sign added to the
   test of the lines). Plant `warp-t1896-burst-takes-a-sign`: caught.
 
-
 # T-1940: the test machines follow https://eph.ajam.dev/llms.txt
 
 **Source:** the owner, 2026-12-03 (the documents, the scripts and the COORD issue of podcrates on the test machines are likely out of date; https://eph.ajam.dev/llms.txt is the latest source of the fleet's side).
@@ -5547,7 +5546,6 @@ of `check_named` in `pod-relay` `pair.rs`, and the test
 `cargo test -p pod-core -p pod-dns -p pod-relay --all-features`: 844 passed, 0 failed.
 `cargo check --workspace --all-targets --all-features`: passed.
 
-
 # T-3010: `pod-core`: a size with a fraction that must be whole in its unit, and a span of time (`30m`, `8h`, `2d`), in `number` (GitHub #309)
 
 **Source:** GitHub #309, requirement 2 (author COLLABORATOR; #303, COORD-169, moved to PodUtils/podvm#783 and PodUtils/podinit#6).
@@ -5665,7 +5663,6 @@ no URL, a path prefix, a trailing slash, both queries, fragments, the end of
 a URL, a bad base. `cargo test -p pod-core --all-features url` and clippy
 pass.
 
-
 # T-3012: `pod-core`: a provision that a signal stops removes what it made, before the state is written (GitHub #309)
 
 **Source:** GitHub #309, requirement 2 (author COLLABORATOR).
@@ -5731,6 +5728,7 @@ each live provision, then the process ends with the status of the signal
 Also: `crates/pod-core/tests/traits.rs` builds only with the feature
 `async`, so `cargo test -p pod-core --no-default-features` builds. podvm
 `box` and podinit `box` take the guard at the next tag (call C1663).
+
 # T-3072: `scripts/test-machine.sh`: the header cites `docs/session-protocol.md`, item 7, a file that a consumer of the client does not have (PodUtils/podos#6)
 
 **Source:** PodUtils/podos#6 (COORD-005 of podos, the note of 2026-12-05; author COLLABORATOR).
@@ -6061,3 +6059,81 @@ cargo test -p pod-core --all-features on_windows
 ## Done
 
 2026-12-26, `b4463aad`. On Windows Server 2022, `x86_64-pc-windows-gnu`: `on_windows_a_replace_takes_a_long_path_and_an_open_reader` fails before and passes now.
+
+# T-4558: `pod-alloc`: one memory allocator for the static Linux binaries, with one pin and one setting
+
+**Source:** the owner gave the choice of the allocator to the sessions (2026-12-25); podnet and podssh take the same crate.
+**Category:** feature
+**Milestone:** M0
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+The static binaries take the allocator of the C library that Zig links. Its CPU time for each byte of a relay is two
+times the one of glibc, and the memory of `podportal` grows with the number of logins (T-4535). Each consumer would
+choose and set an allocator of its own.
+
+## Premise
+
+- Measured before the crate, `podrelay`, 300 MB in 4 streams: 1.2 s of CPU with the allocator of Zig, 0.6 s with
+  mimalloc 3.7.3 and its defaults, 0.65 s with glibc. The memory after the load: 20, 42 and 17 MiB.
+- Read in mimalloc 3.7.3: its switch for no huge page is `PR_SET_THP_DISABLE`, which each child process inherits. Its
+  default gives back memory in units of 2 MiB only.
+- Measured by podnet: dlmalloc needs 2,170 MiB with 1,000 connections. It is not a candidate.
+
+## Approach
+
+1. The crate gives `pod_alloc::Alloc`: mimalloc in its secure mode on Linux with musl, the allocator of the system on
+   each other target. The settings are in the crate. No feature turns it off: `--all-features` tests what ships.
+2. The first arena of mimalloc gets `MADV_NOHUGEPAGE`. No attribute of the process changes.
+3. `pod_alloc::runtime` builds a runtime of tokio whose workers give free memory back when the work pauses. The timed
+   purge of mimalloc runs at an allocation only, so a program that sleeps would keep each peak. No thread starts.
+4. `podrelay`, `podportal` and `podlab` take it.
+5. The choice comes from CPU time, the memory at rest after three peaks, and what each candidate does with a memory fault.
+
+## Prove
+
+```sh
+cargo-zigbuild test --target x86_64-unknown-linux-musl -p pod-alloc -p pod-portal -p pod-relay-serve --all-features
+cargo-zigbuild test --target x86_64-unknown-linux-musl -p pod-alloc --no-default-features --features mimalloc,tokio --test child --test runtime
+sh scripts/plant-each.sh --group alloc
+```
+
+A test run on glibc has the allocator of glibc, so the first line is the one that proves. `child` starts a child and
+reads `THP_enabled` of its `/proc/self/status`, also with hostile variables. `faults` makes four faults of memory.
+`runtime` waits until the memory of a peak is back, with one runtime, with two, and on the current thread. A test of each
+binary asks the allocator for its level (`pod_alloc::secure_level`).
+
+## Done
+
+2026-12-26, `5a55b713`. "Today" is the allocator that Zig links. CPU is the time of the process, not of the clock.
+
+| Row | Today | secure | Other |
+| --- | --- | --- | --- |
+| `podrelay`, reverse road, 300 MB each way, CPU | 1 | 0.41 | plain mimalloc 0.40; secure to plain 1.03, the middle half of 12 rounds 0.98 to 1.15 |
+| `podrelay`, 60 s after peak 1, 2 and 3, private MiB | 21.9, 24.4, 24.7 | 16.4, 18.0, 18.0 | jemalloc 13.8, 13.7, 13.7 in an earlier run |
+| 1,000 idle sessions, then 15 s after their end, MiB | 100, 100 | 64, 16 | |
+| `podportal`, 40,000 logins and a pause, MiB | 32.6 | 8.3 | plain mimalloc 8.0, jemalloc 3.8 |
+| `podportal`, a login to a fixed target, CPU | 0.63 to 0.72 ms | 0.30 to 0.40 ms | plain mimalloc 0.26 to 0.33 ms |
+| `serve` until the port answers, `podrelay` and `podportal` | 8.2 and 2.4 ms | 9.1 and 3.0 ms | |
+| Size, `podrelay` and `podportal` | 17.36 and 2.49 MB | 18.62 and 2.93 MB | |
+| `vm.overcommit_memory=2`, `podrelay` after three peaks, MiB | 11.8, 26.2, 27.8 | 3.8, 7.6, 5.9 | anonymous memory |
+| A container of 64 MiB, the same | 8.6, 8.6, 14.8 | 4.8, 4.6, 4.7 | no end by the kernel |
+| `ulimit -v` 512 MiB, blocks of 1 MiB, 100 KiB and 16 KiB, MiB held | 499, 482, 250 | 429, 361, 374 | |
+| `ulimit -d` 64 MiB, the same | 54, 52, 27 | 45, 39, 39 | |
+
+- Worse than today: under a limit of the address space, blocks of 100 KiB hold 69 to 78 % of what they held, and 56 %
+  under 128 MiB. A block takes whole parts of 64 KiB, and secure adds a guard page. A program with a `ulimit -v` under
+  1 GiB and many buffers of about 100 KiB meets it: it serves fewer connections before the allocator refuses. A
+  container with a memory limit does not meet it, as address space costs nothing there.
+- 19 faults of memory: `crates/pod-alloc/README.md` has what the secure mode finds. The allocator of today gives a block
+  of 24 bytes that is freed two times to two owners.
+- A child after a `fork` of a busy program: 0 of 20,000 hang on x86_64, 0 of 6,000 on i686 and 0 of 1,500 on armv7
+  (both under qemu-user). podnet saw 4 of 4,500 on i686 under qemu-user, which did not come again. mimalloc holds its
+  locks across the `fork`.
+- i686, armv7, arm, riscv64, loongarch64 and aarch64 build, and find the faults under qemu-user. With 32 bits, a second
+  free of a block of 64 KiB is not found. powerpc64le keeps the allocator of the C library.
+- Not measured: a real machine of aarch64 or of 32 bits, macOS and Windows (they keep the allocator of the system),
+  gVisor, and huge pages `always`.

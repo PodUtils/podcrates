@@ -1,5 +1,8 @@
 //! `podlab`: the profiles of `pod-lab` on the command line.
 
+#[global_allocator]
+static ALLOC: pod_alloc::Alloc = pod_alloc::Alloc;
+
 #[cfg(target_os = "linux")]
 mod cli {
     use std::ffi::OsString;

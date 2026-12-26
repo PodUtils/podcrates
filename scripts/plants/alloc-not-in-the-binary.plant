@@ -1,0 +1,7 @@
+# podportal: the binary has no global allocator of pod-alloc, so it runs on the
+# one of the C library (T-4558).
+ENTRY=T-4558
+GROUP=alloc
+EXPECT='test tests::the_binary_runs_on_the_allocator_that_ships \.\.\. FAILED'
+RUN='cargo-zigbuild test --target x86_64-unknown-linux-musl -p pod-portal --all-features --bin podportal'
+LIMIT=1200

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-alloc/src/mimalloc.rs b/crates/pod-alloc/src/mimalloc.rs
+--- a/crates/pod-alloc/src/mimalloc.rs
++++ b/crates/pod-alloc/src/mimalloc.rs
+@@ -56,7 +56,7 @@
+     unsafe {
+         // 0 at the start of mimalloc would set PR_SET_THP_DISABLE, which each
+         // child process inherits.
+-        sys::mi_option_set(sys::mi_option_allow_thp, 1);
++        sys::mi_option_set(sys::mi_option_allow_thp, 0);
+         // The secure mode takes these and the one above from the environment:
+         // a value that is set here stays.
+         sys::mi_option_set(sys::mi_option_verbose, 0);
