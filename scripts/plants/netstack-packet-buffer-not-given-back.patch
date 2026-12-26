@@ -1,11 +1,12 @@
 diff --git a/crates/pod-netstack/src/device.rs b/crates/pod-netstack/src/device.rs
+index ac64a3063..dd1bd0331 100644
 --- a/crates/pod-netstack/src/device.rs
 +++ b/crates/pod-netstack/src/device.rs
-@@ -308,7 +308,6 @@
+@@ -308,7 +308,6 @@ impl RxToken for LinkRx {
          let result = f(&self.packet);
          #[cfg(test)]
          crate::stack::planted::inbound(&self.packet);
--        self.buffers.give(self.packet);
+-        self.buffers.keep(self.packet);
          result
      }
  }

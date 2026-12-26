@@ -75,6 +75,9 @@ async fn a_client_that_answers_the_pings_lives() {
     target.read_exact(&mut got).await.unwrap();
     assert_eq!(&got, b"still here");
     client.send_close(1000, "").await.unwrap();
+    // The target sees the end of the client before it goes: with both ends at
+    // once, each of the two is a right answer.
+    assert_eq!(target.read(&mut got).await.unwrap(), 0);
     drop(target);
     assert_eq!(task.await.unwrap().why, "client_closed");
 }

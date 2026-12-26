@@ -1,13 +1,13 @@
 diff --git a/crates/pod-relay-serve/src/ssh/mailbox.rs b/crates/pod-relay-serve/src/ssh/mailbox.rs
-index 59158b31..3ee3a139 100644
+index ed00bbfdb..ad37020d7 100644
 --- a/crates/pod-relay-serve/src/ssh/mailbox.rs
 +++ b/crates/pod-relay-serve/src/ssh/mailbox.rs
 @@ -15,7 +15,7 @@ use std::time::Duration;
  use pod_proxy::http::request::Request;
  use pod_relay_core::ssh::mailbox::{self as table, stamped};
  use pod_relay_core::ssh::stop;
--use pod_ws::{Limits, frame, server};
-+use pod_ws::{frame, server};
+-use pod_ws::{Limits, SessionError, frame, server};
++use pod_ws::{SessionError, frame, server};
  use serde_json::{Value, json};
  use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
  use tokio::sync::mpsc;

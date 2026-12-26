@@ -169,7 +169,7 @@ impl TcpStream {
             return false;
         }
         self.held.release(self.read_buf.len());
-        self.buffers.give(std::mem::take(&mut self.read_buf));
+        self.buffers.keep(std::mem::take(&mut self.read_buf));
         self.read_pos = 0;
         true
     }
@@ -262,7 +262,7 @@ impl AsyncWrite for TcpStream {
                 Poll::Ready(Ok(buf.len()))
             }
             Err(mpsc::error::TrySendError::Full(data)) => {
-                self.buffers.give(data);
+                self.buffers.keep(data);
                 Poll::Pending
             }
             Err(mpsc::error::TrySendError::Closed(_)) => Poll::Ready(Err(ended(

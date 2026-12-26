@@ -8,6 +8,10 @@
 //! A buffer comes from the class of its size (a power of two). The pool holds
 //! at most [`MOST`] free bytes, and [`Buffers::trim`] drops the buffers that
 //! nobody took since the trim before it: a stack with no traffic holds none.
+//!
+//! The stack gives its own buffers back. The pump of a link need not: a packet
+//! that goes to the allocator has the size that it needs, and no more, until the
+//! pump gives the first one back ([`Buffers::give`]).
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -32,6 +36,8 @@ struct Pool {
     classes: [Class; CLASSES],
     bytes: usize,
     made: u64,
+    /// The pump of the link gives its packets back.
+    returned: bool,
 }
 
 /// The pool of the buffers of one stack. A clone is the same pool.
@@ -72,6 +78,18 @@ impl Buffers {
         Vec::with_capacity(LEAST << class)
     }
 
+    /// The zeroed buffer of a packet of `size` bytes that goes to the pump.
+    pub(crate) fn packet(&self, size: usize) -> Vec<u8> {
+        let returned = self.lock().returned;
+        if !returned {
+            // A buffer of the class would cost the size of the class each time.
+            return vec![0; size];
+        }
+        let mut buffer = self.take(size);
+        buffer.resize(size, 0);
+        buffer
+    }
+
     /// A buffer with a copy of `bytes`.
     pub fn copy(&self, bytes: &[u8]) -> Vec<u8> {
         let mut buffer = self.take(bytes.len());
@@ -79,9 +97,16 @@ impl Buffers {
         buffer
     }
 
-    /// Give a buffer back. A buffer of another size than the classes, and one
-    /// past [`MOST`], goes to the allocator.
-    pub fn give(&self, mut buffer: Vec<u8>) {
+    /// Give a packet of the link back: from the first one on, the packets come
+    /// from the pool. A pump that sends many packets saves most of its cost so.
+    pub fn give(&self, buffer: Vec<u8>) {
+        self.lock().returned = true;
+        self.keep(buffer);
+    }
+
+    /// Give a buffer of the stack back. A buffer of another size than the
+    /// classes, and one past [`MOST`], goes to the allocator.
+    pub(crate) fn keep(&self, mut buffer: Vec<u8>) {
         let size = buffer.capacity();
         if !(LEAST..=LARGEST).contains(&size) || !size.is_power_of_two() {
             return;
@@ -151,6 +176,20 @@ mod tests {
             assert_eq!(pool.made() - before, u64::from(pooled), "{size}");
             assert_eq!(pool.free_bytes(), 0, "{size}");
         }
+    }
+
+    /// A pump that keeps its packets gets each one in its own size. One that
+    /// gives a packet back gets the next ones from the pool.
+    #[test]
+    fn a_packet_has_its_own_size_until_the_pump_gives_one_back() {
+        let pool = Buffers::default();
+        pool.keep(pool.take(1280));
+        let first = pool.packet(1280);
+        assert_eq!((first.capacity(), first.len()), (1280, 1280));
+        pool.give(first);
+        let next = pool.packet(1280);
+        assert_eq!((next.capacity(), next.len(), pool.free_bytes()), (2048, 1280, 0));
+        assert!(next.iter().all(|byte| *byte == 0));
     }
 
     /// The pool has a bound, and a pool with no use gets empty; a buffer in

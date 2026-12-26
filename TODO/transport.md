@@ -11436,3 +11436,43 @@ not hold the reactor.
 cargo test -p pod-netstack --all-features --lib passes::
 sh scripts/plant-each.sh netstack-pass-takes-less-than-the-queue netstack-pass-has-no-bound
 ```
+
+# T-4584: `pod-netstack`: a pump that gives no packet back costs more CPU than before the pool
+
+**Source:** the measure of v0.99.0 against v0.98.1 before its release, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A program that takes `v0.99.0` and changes nothing pays more for each packet: 40 to 62 % more CPU for a stream with an MTU of 1280 on
+musl. No release has the fault: the pool of T-4560 brought it in.
+
+## Premise
+
+- Measured with the allocator of musl, one stream, MTU 1280, 64 KiB: 2.43 s of CPU for each GB at `v0.98.1`, 3.93 with the pool, 2.66 when
+  a packet asks for its own size, and 0.95 when the pump gives each packet back.
+- Counted for 200 MB: 50,502 calls of `mmap` at `v0.98.1`, 82,890 with the pool, 50,426 with packets of their own size, and 109 with a
+  pump that gives them back.
+- Read: an empty pool asked for the size of the class, 2048 bytes for a packet of 1280.
+
+## Approach
+
+`Buffers::packet` gives a packet its own size until the pump gave the first one back with `Buffers::give`. The stack gives its own buffers
+back with `Buffers::keep`, which says nothing of the pump.
+
+### Release notes
+
+- `pod-netstack`: a pump that gives each packet of `link_out` back with `NetStack::buffers().give(packet)`, and takes the buffer of an
+  inbound packet from the same pool, needs less than half of the CPU.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib buffers::
+cargo test -p pod-netstack --all-features --lib a_transfer_uses_its_buffers_again_and_gives_them_back
+sh scripts/plant-each.sh netstack-packet-larger-than-asked netstack-packet-buffer-not-given-back
+```

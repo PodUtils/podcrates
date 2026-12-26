@@ -1,0 +1,7 @@
+# A packet has the size of its class for a pump that gives none back: the
+# allocator of musl then maps and unmaps memory for nearly each packet.
+ENTRY=T-4584
+GROUP=netstack
+EXPECT='test buffers::tests::a_packet_has_its_own_size_until_the_pump_gives_one_back \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact buffers::tests::a_packet_has_its_own_size_until_the_pump_gives_one_back'
+LIMIT=1800

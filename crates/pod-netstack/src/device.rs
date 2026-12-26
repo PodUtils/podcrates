@@ -308,7 +308,7 @@ impl RxToken for LinkRx {
         let result = f(&self.packet);
         #[cfg(test)]
         crate::stack::planted::inbound(&self.packet);
-        self.buffers.give(self.packet);
+        self.buffers.keep(self.packet);
         result
     }
 }
@@ -344,8 +344,7 @@ impl TxToken for LinkTx {
     where
         F: FnOnce(&mut [u8]) -> R,
     {
-        let mut buffer = self.buffers.take(len);
-        buffer.resize(len, 0);
+        let mut buffer = self.buffers.packet(len);
         let result = f(&mut buffer);
         #[cfg(test)]
         crate::stack::planted::outbound(&buffer);

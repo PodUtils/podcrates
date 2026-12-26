@@ -138,7 +138,7 @@ fn move_to_socket(conn: &mut Conn, sockets: &mut SocketSet<'static>, buffers: &B
             Ok(n) => {
                 conn.pending.drain(..n);
                 if conn.pending.is_empty() {
-                    buffers.give(std::mem::take(&mut conn.pending));
+                    buffers.keep(std::mem::take(&mut conn.pending));
                 }
                 wrote = true;
             }

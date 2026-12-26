@@ -1,0 +1,13 @@
+diff --git a/crates/pod-netstack/src/buffers.rs b/crates/pod-netstack/src/buffers.rs
+index 068a59505..86fb5e233 100644
+--- a/crates/pod-netstack/src/buffers.rs
++++ b/crates/pod-netstack/src/buffers.rs
+@@ -81,7 +81,7 @@ impl Buffers {
+     /// The zeroed buffer of a packet of `size` bytes that goes to the pump.
+     pub(crate) fn packet(&self, size: usize) -> Vec<u8> {
+         let returned = self.lock().returned;
+-        if !returned {
++        if !returned && size > LARGEST {
+             // A buffer of the class would cost the size of the class each time.
+             return vec![0; size];
+         }
