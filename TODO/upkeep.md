@@ -10231,7 +10231,7 @@ T-2999 is done and gives the race a head start of the first operator. Under qemu
 
 ## Premise
 
-- Read: the five jobs; `crates/pod-dns/src` (the head start of the race); `crates/pod-dns/tests/doh_json.rs:332`; T-2999.
+- Read: the five jobs; `crates/pod-dns/src` (the head start of the race); `crates/pod-dns/tests/doh_json.rs:333`; T-2999.
 - The same test passes on native targets and in the CoreDNS test (`doh_coredns.rs`).
 
 ## Approach
