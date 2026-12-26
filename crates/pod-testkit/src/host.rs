@@ -124,7 +124,7 @@ pub fn route(addr: SocketAddr) -> Result<(), String> {
 /// `Err(reason)` when a TCP connection to `addr` gets through: a guest or a
 /// container whose network answers each address itself has no silent one. An
 /// error at once (no route) is `Ok`: the address gives no connection. The
-/// probe runs each time and takes [`SILENCE`] at most.
+/// probe runs each time and takes 0.5 s at most.
 pub fn silent(addr: SocketAddr) -> Result<(), String> {
     match TcpStream::connect_timeout(&addr, SILENCE) {
         Ok(_) => Err(format!("the network of this host answers a connection to {addr}, which no host has")),
