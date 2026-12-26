@@ -10,13 +10,14 @@ use pod_core::http1::Request;
 use pod_core::stop::Stop;
 use pod_core::{Class, Failure, Stage};
 use pod_ws::server::{self, OriginPolicy};
+use sha2::{Digest as _, Sha256};
 use tokio::net::TcpListener;
 
 use crate::code::{Code, Refusal};
 use crate::note::{Note, Notes};
 use crate::quiet::{self, Room};
 use crate::state::{State, Status, TELL_EVERY};
-use crate::target::Target;
+use crate::target::{Target, To};
 use crate::token::{Token, check_header, sole};
 use crate::waiting::Waiting;
 use crate::{carry, conn};
@@ -148,6 +149,45 @@ impl Settings {
             return Err(usage(format!("a message has 1 to {MESSAGE_MOST} bytes")));
         }
         Ok(())
+    }
+
+    /// A SHA-256 over each setting that decides who gets in and where: the path,
+    /// the header, the form and the digest of the token, the origins, the header
+    /// of the target, and the targets in their order. Two servers with one value
+    /// let the same requests in.
+    ///
+    /// It holds no token. It is a hash over the SHA-256 of the token, so a guess
+    /// is no easier to test with it than with the file of that digest.
+    pub fn entry_digest(&self) -> [u8; 32] {
+        let mut hash = Sha256::new();
+        // Each part has its length before it: no two settings give one text.
+        let mut add = |part: &[u8]| {
+            hash.update((part.len() as u64).to_be_bytes());
+            hash.update(part);
+        };
+        add(b"podportal entry 1");
+        add(self.path.as_bytes());
+        self.token.parts().into_iter().for_each(&mut add);
+        let mut origins: Vec<&str> = self.origins.iter().map(String::as_str).collect();
+        origins.sort_unstable();
+        origins.dedup();
+        add(&(origins.len() as u64).to_be_bytes());
+        origins.into_iter().for_each(|origin| add(origin.as_bytes()));
+        // An empty name is no header.
+        add(self.target_header.as_deref().unwrap_or_default().to_ascii_lowercase().as_bytes());
+        for target in &self.targets {
+            add(target.name.as_bytes());
+            add(target.kind().as_bytes());
+            match &target.to {
+                To::Address(at) => add(at.to_string().as_bytes()),
+                // One relative path can be two files in two directories.
+                To::OwnerFile(file) => {
+                    let file = std::path::absolute(file).unwrap_or_else(|_| file.clone());
+                    add(file.as_os_str().as_encoded_bytes());
+                }
+            }
+        }
+        hash.finalize().into()
     }
 
     /// The target of `head`, and the key of its upgrade. The token and the

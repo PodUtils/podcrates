@@ -50,8 +50,14 @@ impl Owner {
 
     /// The address where the process listens on its port, once each listener
     /// of the port is its own and on the loopback.
-    #[cfg(target_os = "linux")]
     pub fn check(&self) -> Result<SocketAddr, Code> {
+        self.listener().map(|(at, _)| at)
+    }
+
+    /// [`Owner::check`] with the inode of the socket that listens there: another
+    /// inode is another socket, also of the same process.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn listener(&self) -> Result<(SocketAddr, u64), Code> {
         use crate::listeners::{Order, Six};
         static SIX: std::sync::LazyLock<Six> = std::sync::LazyLock::new(Six::default);
         linux::check_at(Path::new("/"), self, Order::of_host(), &SIX)
@@ -59,7 +65,7 @@ impl Owner {
 
     /// This system has no `/proc` of Linux.
     #[cfg(not(target_os = "linux"))]
-    pub fn check(&self) -> Result<SocketAddr, Code> {
+    pub(crate) fn listener(&self) -> Result<(SocketAddr, u64), Code> {
         Err(Code::OwnerUnreadable)
     }
 }
@@ -84,18 +90,18 @@ mod linux {
     /// [`Owner::check`] with the `/proc` under `root`, whose tables have
     /// `order`. No refusal comes from the memory `six`: the tables are then read
     /// again.
-    pub(super) fn check_at(root: &Path, owner: &Owner, order: Order, six: &Six) -> Result<SocketAddr, Code> {
+    pub(super) fn check_at(root: &Path, owner: &Owner, order: Order, six: &Six) -> Result<(SocketAddr, u64), Code> {
         match check_with(root, owner, order, six) {
             Err(_) if six.forget(owner.port) => check_with(root, owner, order, six),
             checked => checked,
         }
     }
 
-    fn check_with(root: &Path, owner: &Owner, order: Order, six: &Six) -> Result<SocketAddr, Code> {
+    fn check_with(root: &Path, owner: &Owner, order: Order, six: &Six) -> Result<(SocketAddr, u64), Code> {
         let process = root.join(format!("proc/{}", owner.pid));
         same_process(&process, &owner.start)?;
         let rows = on_port(root, owner.port, order, six)?;
-        let Some((first, _)) = rows.first() else { return Err(Code::NoListener) };
+        let Some((first, inode)) = rows.first() else { return Err(Code::NoListener) };
         let held = held(&process.join("fd"))?;
         if rows.iter().any(|(_, inode)| !held.contains(inode)) {
             return Err(Code::ForeignListener);
@@ -104,7 +110,7 @@ mod linux {
         if rows.iter().any(|(addr, _)| !addr.to_canonical().is_loopback()) {
             return Err(Code::BeyondLoopback);
         }
-        Ok(SocketAddr::new(first.to_canonical(), owner.port))
+        Ok((SocketAddr::new(first.to_canonical(), owner.port), *inode))
     }
 
     /// The process lives and started at `start`. A process that ended and

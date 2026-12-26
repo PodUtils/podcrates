@@ -169,6 +169,7 @@ async fn the_old_server_serves_again_when_the_new_one_dies() {
         }
         count
     });
+    let mut files = Vec::new();
     for _ in 0..3 {
         let new = Server::after(at, &args);
         answers(&socket, new.child.id()).await;
@@ -177,7 +178,9 @@ async fn the_old_server_serves_again_when_the_new_one_dies() {
         answers(&socket, old.child.id()).await;
         let client = ask(at, "/ws", &good()).await.expect("a login at the old server");
         assert_eq!(soon("the banner", client.read_frame()).await.unwrap().payload, b"hello");
+        files.push(unix_listeners(old.child.id()));
     }
+    assert_eq!(files, [1; 3], "a return leaves no socket of the status open");
     session.send_binary(b"still here").await.unwrap();
     assert_eq!(soon("the echo", session.read_frame()).await.unwrap().payload, b"still here");
     over.store(true, Ordering::SeqCst);
@@ -195,6 +198,57 @@ async fn the_old_server_serves_again_when_the_new_one_dies() {
     })
     .await;
     assert_eq!(std::fs::read_to_string(&log).unwrap().matches("portal.serves_again").count(), 3);
+}
+
+/// The Unix sockets that listen and that the process `pid` holds.
+fn unix_listeners(pid: u32) -> usize {
+    let table = std::fs::read_to_string("/proc/net/unix").unwrap();
+    // The column of the flags, for a socket that listens, and its inode.
+    let listening: Vec<String> = table
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>())
+        .filter(|fields| fields.get(3) == Some(&"00010000"))
+        .filter_map(|fields| Some(format!("socket:[{}]", fields.get(6)?)))
+        .collect();
+    let links = std::fs::read_dir(format!("/proc/{pid}/fd")).unwrap().flatten();
+    let links: std::collections::HashSet<_> = links.filter_map(|fd| std::fs::read_link(fd.path()).ok()).collect();
+    listening.iter().filter(|socket| links.contains(std::path::Path::new(socket))).count()
+}
+
+/// A new server that ended a token, an Origin or a target is killed: the old
+/// one does not serve again, so nothing that was ended comes back.
+#[tokio::test]
+async fn the_death_of_a_new_server_brings_no_ended_setting_back() {
+    pod_testkit::need_loopback!();
+    const OTHER: &str = "another-made-up-token-of-a-test";
+    let dir = Dir::new("portal-replace-ended");
+    let (vm, other) = (format!("vm={}", echo("").await), format!("vm={}", echo("").await));
+    for (n, (token, target, origin)) in
+        [(OTHER, &vm, None), (TOKEN, &other, None), (TOKEN, &vm, Some("https://a.example"))].into_iter().enumerate()
+    {
+        let (socket, log) = (dir.path(&format!("{n}.sock")), dir.path(&format!("{n}.log")));
+        let args = ["--target", &vm, "--status-socket", &socket, "--replace", "--drain", "7d", "--log-file", &log];
+        let mut old = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+        made(&socket).await;
+        let listen = old.at.to_string();
+        let mut words = vec!["serve", "--listen", &listen, "--target", target];
+        words.extend_from_slice(&args[2..]);
+        words.extend(origin.iter().flat_map(|origin| ["--origin", *origin]));
+        let child = podportal(&words).env("PODPORTAL_TOKEN", token).spawn().unwrap();
+        let new = Server { child, at: old.at };
+        answers(&socket, new.child.id()).await;
+        soon("the hand-over", async {
+            while !std::fs::read_to_string(&log).unwrap().contains("portal.handed_over") {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await;
+        drop(new);
+        // With no session it ends at once.
+        assert_eq!(old.end().0, Some(0), "{n}");
+        assert!(TcpStream::connect(old.at).await.is_err(), "{n}: somebody serves");
+        assert!(!std::fs::read_to_string(&log).unwrap().contains("portal.serves_again"), "{n}");
+    }
 }
 
 /// A connection that waits ahead ends at a hand-over, once the new server

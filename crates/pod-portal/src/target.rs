@@ -59,10 +59,10 @@ impl Target {
             To::Address(at) => connect(*at, deadline).await?,
             To::OwnerFile(file) => {
                 let file = file.clone();
-                let check = move || -> Result<(Owner, SocketAddr), Code> {
+                let check = move || -> Result<Found, Code> {
                     let owner = Owner::read(&file)?;
-                    let at = owner.check()?;
-                    Ok((owner, at))
+                    let (at, inode) = owner.listener()?;
+                    Ok((owner, at, inode))
                 };
                 checked(check, deadline).await?
             }
@@ -80,13 +80,17 @@ async fn connect(at: SocketAddr, deadline: Instant) -> Result<TcpStream, Code> {
     }
 }
 
-/// A connection to the address that `check` gives, which must give the same
-/// owner and address again after the connect: between a check and a connect
-/// the process can end, and another one can take its port. No byte goes
-/// before the second check.
+/// What a check finds: the owner, its address, and the inode of its listener.
+type Found = (Owner, SocketAddr, u64);
+
+/// A connection to the address that `check` gives, which must find the same
+/// again after the connect: between a check and a connect the process can end or
+/// close its listener, and another one can take its port. The same inode is the
+/// socket that the process held at both checks. No byte goes before the second
+/// check.
 async fn checked<C>(check: C, deadline: Instant) -> Result<TcpStream, Code>
 where
-    C: Fn() -> Result<(Owner, SocketAddr), Code> + Send + Sync + 'static,
+    C: Fn() -> Result<Found, Code> + Send + Sync + 'static,
 {
     let check = Arc::new(check);
     let run = || {
@@ -140,14 +144,16 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let at = listener.local_addr().unwrap();
         for (second, want) in [
-            (Ok((owner(1), at)), None),
+            (Ok((owner(1), at, 11)), None),
             (Err(Code::ForeignListener), Some(Code::ForeignListener)),
-            (Ok((owner(2), at)), Some(Code::OwnerChanged)),
+            (Ok((owner(2), at, 11)), Some(Code::OwnerChanged)),
+            // The owner closed its listener and opened another one.
+            (Ok((owner(1), at, 12)), Some(Code::OwnerChanged)),
         ] {
             let asked = Arc::new(AtomicUsize::new(0));
             let count = asked.clone();
             let check = move || match count.fetch_add(1, Ordering::SeqCst) {
-                0 => Ok((owner(1), at)),
+                0 => Ok((owner(1), at, 11)),
                 _ => second.clone(),
             };
             let got = checked(check, Instant::now() + LIMIT).await;
