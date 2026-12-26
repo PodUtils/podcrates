@@ -506,7 +506,8 @@ diff --git a/Cargo.toml b/Cargo.toml
 -optional = true
 -
  [dependencies.heapless]
- version = "0.9"
+-version = "0.9"
++version = "0.9.4"
  
 -[dependencies.libc]
 -version = "0.2.18"
