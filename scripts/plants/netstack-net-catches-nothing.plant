@@ -1,0 +1,7 @@
+# No net: a panic in smoltcp at one packet, at one send or at one look at the
+# timers stops the reactor, with each connection of the stack.
+ENTRY=T-4566
+GROUP=netstack
+EXPECT='the reactor of the stack stopped: a panic'
+RUN='cargo test -p pod-netstack --lib -- stack::tests::net::a_panic_at'
+LIMIT=900

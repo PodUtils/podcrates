@@ -37,6 +37,12 @@ impl Halt {
     pub(super) fn reason(&self) -> Option<String> {
         self.reason.get().cloned()
     }
+
+    /// The error of a call that the reactor did not answer: the cause of its
+    /// stop, or `otherwise`.
+    pub(super) fn error(&self, otherwise: &str) -> io::Error {
+        io::Error::new(io::ErrorKind::BrokenPipe, self.reason().unwrap_or_else(|| otherwise.into()))
+    }
 }
 
 /// A handle that resets each TCP connection and each UDP socket of a stack
@@ -114,8 +120,7 @@ impl NetStack {
 
     /// The error of a command that the reactor did not take: it stopped.
     pub(super) fn shut_down(&self) -> io::Error {
-        let why = self.halt.reason().unwrap_or_else(|| "the stack is shut down".into());
-        io::Error::new(io::ErrorKind::BrokenPipe, why)
+        self.halt.error("the stack is shut down")
     }
 }
 

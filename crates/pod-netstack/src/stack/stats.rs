@@ -32,6 +32,10 @@ pub struct NetStats {
     /// the stack in IP fragments that the stack cannot put together (IPv6,
     /// IPv4 with no feature `ipv4-fragmentation`) or over `udp_payload`.
     pub udp_oversize: AtomicU64,
+    /// The panics in smoltcp that the stack caught: each cost one packet or
+    /// one socket. It is a fault of the stack; the log has the first ones of
+    /// each minute.
+    pub panics: AtomicU64,
 }
 
 /// The values of [`NetStats`] at one time.
@@ -46,6 +50,7 @@ pub struct NetStatsSnapshot {
     pub udp_rx_dropped: u64,
     pub udp_tx_dropped: u64,
     pub udp_oversize: u64,
+    pub panics: u64,
 }
 
 impl NetStats {
@@ -61,6 +66,7 @@ impl NetStats {
             udp_rx_dropped: read(&self.udp_rx_dropped),
             udp_tx_dropped: read(&self.udp_tx_dropped),
             udp_oversize: read(&self.udp_oversize),
+            panics: read(&self.panics),
         }
     }
 

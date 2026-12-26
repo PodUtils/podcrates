@@ -17,6 +17,7 @@ mod hooks;
 mod hostile;
 mod link;
 mod listener;
+mod net;
 mod peer;
 mod presyn;
 mod reset;

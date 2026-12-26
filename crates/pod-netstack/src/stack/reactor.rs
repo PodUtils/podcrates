@@ -134,6 +134,8 @@ pub(super) struct Core {
     pub(super) reset_slot: Arc<Mutex<Option<String>>>,
     pub(super) iface: Interface,
     pub(super) device: LinkDevice,
+    /// The panics of smoltcp that the reactor caught (`Core::caught`).
+    pub(super) net: Net,
     pub(super) sockets: SocketSet<'static>,
     /// The live and the highest socket counts, shared with the handle.
     ///
@@ -197,26 +199,22 @@ impl Core {
         kick: Arc<Notify>,
         socket_count: Arc<SocketCount>,
     ) -> Self {
-        let mut iface_config = IfaceConfig::new(HardwareAddress::Ip);
-        iface_config.random_seed = config.random_seed;
-        let mut iface = Interface::new(iface_config, &mut device, SmolInstant::ZERO);
-        iface.set_any_ip(config.any_ip);
         let gateway_v4 = config.subnet.gateway_v4();
         let gateway_v6 = config.subnet.gateway_v6();
-        iface.update_ip_addrs(|addrs| {
-            let prefix = config.subnet.v4_prefix;
-            let _ = addrs.push(IpCidr::new(IpAddress::Ipv4(config.local_v4), prefix));
-            let v6_prefix = config.subnet.v6_prefix;
-            let _ = addrs.push(IpCidr::new(IpAddress::Ipv6(config.local_v6), v6_prefix));
-            // The stack answers for the gateway too, where the service of the
-            // consumer lives, so that a client reaches `10.66.0.1:53`.
-            if gateway_v4 != config.local_v4 {
-                let _ = addrs.push(IpCidr::new(IpAddress::Ipv4(gateway_v4), prefix));
-            }
-            if gateway_v6 != config.local_v6 {
-                let _ = addrs.push(IpCidr::new(IpAddress::Ipv6(gateway_v6), v6_prefix));
-            }
-        });
+        let (prefix, v6_prefix) = (config.subnet.v4_prefix, config.subnet.v6_prefix);
+        let mut addrs = vec![
+            IpCidr::new(IpAddress::Ipv4(config.local_v4), prefix),
+            IpCidr::new(IpAddress::Ipv6(config.local_v6), v6_prefix),
+        ];
+        // The stack answers for the gateway too, where the service of the
+        // consumer lives, so that a client reaches `10.66.0.1:53`.
+        if gateway_v4 != config.local_v4 {
+            addrs.push(IpCidr::new(IpAddress::Ipv4(gateway_v4), prefix));
+        }
+        if gateway_v6 != config.local_v6 {
+            addrs.push(IpCidr::new(IpAddress::Ipv6(gateway_v6), v6_prefix));
+        }
+        let iface = interface(&config, &mut device, config.random_seed, &addrs);
         let mut sockets: SocketSet<'static> = SocketSet::new(Vec::new());
         // The first socket of the set, for the life of the stack: smoltcp
         // gives a datagram to the first socket that takes it, so the service
@@ -234,6 +232,7 @@ impl Core {
             reset_slot: Arc::default(),
             iface,
             device,
+            net: Net::default(),
             sockets,
             socket_count: socket_count.clone(),
             clock: Clock::starting_at(0),
@@ -258,33 +257,49 @@ impl Core {
     /// listener, so a burst to one port gets no RST (`Core::admit_syn`); a
     /// datagram goes from smoltcp to its socket's backlog at once
     /// (`Core::after_ingress`).
+    ///
+    /// A panic in smoltcp takes one packet or one socket with it, and the pass
+    /// goes on (`Core::caught`).
     pub(super) fn poll_iface(&mut self) {
         let now = self.clock.now();
-        self.iface.poll_maintenance(now);
-        loop {
-            let head = self.inbound.peek(Head::parse);
-            if let Some(head) = head
-                && !self.admit_head(head)
-            {
+        let _ = self.caught(Work::Timer, |iface, _, _| iface.poll_maintenance(now));
+        while self.net.broken.is_none() {
+            let Some((head, work)) = self.inbound.peek(|packet| (Head::parse(packet), Work::packet(packet))) else {
+                break;
+            };
+            if !self.admit_head(head) {
                 continue;
             }
-            let ingress = self.iface.poll_ingress_single(now, &mut self.device, &mut self.sockets);
-            if ingress == PollIngressSingleResult::None {
-                break;
-            }
-            if let Some(head) = head {
-                self.after_ingress(head);
+            let ingress = self.caught(work, |iface, device, sockets| iface.poll_ingress_single(now, device, sockets));
+            match ingress {
+                Some(PollIngressSingleResult::None) => break,
+                Some(_) => self.after_ingress(head),
+                None => {}
             }
         }
-        while self.iface.poll_egress(now, &mut self.device, &mut self.sockets) == PollResult::SocketStateChanged {}
+        while self.net.broken.is_none() {
+            let egress = self.caught(Work::Send, |iface, device, sockets| iface.poll_egress(now, device, sockets));
+            if egress == Some(PollResult::None) {
+                break;
+            }
+        }
     }
 
     pub(super) fn next_delay(&mut self) -> Option<Duration> {
         let now = self.clock.now();
-        self.iface
-            .poll_delay(now, &self.sockets)
-            .map(|delay| Duration::from_millis(delay.total_millis()))
-            .map(|delay| delay.min(self.config.max_poll_interval))
+        while self.net.broken.is_none() {
+            let delay = self.caught(Work::Timer, |iface, _, sockets| {
+                let delay = iface.poll_delay(now, sockets);
+                #[cfg(test)]
+                planted::timer();
+                delay
+            });
+            if let Some(delay) = delay {
+                return delay
+                    .map(|delay| Duration::from_millis(delay.total_millis()).min(self.config.max_poll_interval));
+            }
+        }
+        None
     }
 
     pub(super) fn tcp_socket(&self) -> tcp::Socket<'static> {

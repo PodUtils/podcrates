@@ -45,6 +45,7 @@ async fn a_syn_of_the_peer_before_the_own_syn_stops_no_stack() {
     peer.send(TcpControl::Syn, &[]);
     let stopped = tokio::time::timeout(Duration::from_secs(1), net.stopped()).await;
     assert!(stopped.is_err(), "{stopped:?}");
+    assert_eq!(net.stats().panics, 0);
     net.shutdown().await;
 }
 
@@ -76,6 +77,7 @@ async fn two_syns_that_cross_give_a_connection() {
         let mut got = [0u8; 4];
         tokio::time::timeout(LIMIT, stream.read_exact(&mut got)).await.expect("no data").unwrap();
         assert_eq!(&got, b"ping");
+        assert_eq!(net.stats().panics, 0);
         net.shutdown().await;
     }
 }
@@ -120,6 +122,7 @@ async fn a_listen_socket_keeps_nothing_of_a_handshake_that_a_reset_ended() {
             tokio::time::timeout(LIMIT, stream.read_exact(&mut got)).await.expect("no data").unwrap();
             assert!(got == bytes(at, got.len()), "the app reads other bytes after byte {at}");
         }
+        assert_eq!(net.stats().panics, 0);
         net.shutdown().await;
     }
     assert!(scale > Some(0), "the window of the next peer has no scale");
