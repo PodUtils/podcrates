@@ -105,7 +105,7 @@ diff --git a/Cargo.toml b/Cargo.toml
 -fragmentation-buffer-size-32768 = []
 -fragmentation-buffer-size-4096 = []
 -fragmentation-buffer-size-512 = []
-+default = []
++default = ["std", "medium-ip", "proto-ipv4", "proto-ipv6", "socket-tcp", "socket-udp"]
  fragmentation-buffer-size-65536 = []
 -fragmentation-buffer-size-8192 = []
 -iface-max-addr-count-1 = []
@@ -506,7 +506,8 @@ diff --git a/Cargo.toml b/Cargo.toml
 -optional = true
 -
  [dependencies.heapless]
- version = "0.9"
+-version = "0.9"
++version = "0.9.4"
  
 -[dependencies.libc]
 -version = "0.2.18"

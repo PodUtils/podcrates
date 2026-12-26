@@ -218,12 +218,14 @@ async fn fetch(ctx: &Context, host: Relay, trust: &Trust, step: Duration) -> Res
 
 /// Ask each member of the settings that is due, before a run's race: how
 /// many lists were newly kept. None is asked offline, with a token that the
-/// user gave (the default's, which takes no other deployment), or with no
-/// cache, which could keep no day between two asks.
+/// user gave (the default's, which takes no other deployment), with no cache,
+/// which could keep no day between two asks, or under `Reads::Never`.
 pub async fn ask_due(ctx: &Context, trust: &Trust) -> usize {
     let mut members = ctx.settings.members.clone();
     members.truncate(MOST);
-    if members.is_empty() || ctx.settings.offline || ctx.settings.token_given() || ctx.cache.dirs().is_empty() {
+    let never = ctx.settings.reads == crate::settings::Reads::Never;
+    if never || members.is_empty() || ctx.settings.offline || ctx.settings.token_given() || ctx.cache.dirs().is_empty()
+    {
         return 0;
     }
     let keys = Keys::of_settings(&ctx.settings);

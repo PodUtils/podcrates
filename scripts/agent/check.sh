@@ -135,6 +135,10 @@ echo "clippy $c"; [ "$c" -eq 0 ] || { rc=1; grep -E "^(error|warning)" -A6 "$log
     cargo fmt --manifest-path fuzz/Cargo.toml --check &&
     cargo clippy --manifest-path fuzz/Cargo.toml --all-targets -- -D warnings; } > "$log/lint.log" 2>&1; l=$?
 echo "lint $l"; [ "$l" -eq 0 ] || { rc=1; grep -E "^(error|warning|Diff)" -A6 "$log/lint.log" | head -30; }
+# Each member alone with its default features, as a consumer takes it: the
+# steps with --all-features pass where a crate does not build so.
+sh scripts/ci/each-crate.sh > "$log/each.log" 2>&1; ec=$?
+echo "each $ec"; [ "$ec" -eq 0 ] || { rc=1; grep -E "^(error|each-crate)" -A4 "$log/each.log" | head -30; }
 RUSTDOCFLAGS="-D warnings" cargo doc --locked -q --no-deps --workspace --all-features > "$log/doc.log" 2>&1; d=$?
 echo "doc $d"; [ "$d" -eq 0 ] || { rc=1; grep -E "^(error|warning)" -A4 "$log/doc.log" | head -20; }
 # The second one finds the citations that the last commit left behind, as the
