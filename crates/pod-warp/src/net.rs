@@ -424,6 +424,7 @@ fn pumps(
             }
         }));
     }
+    let (receive_done, received) = tokio::sync::oneshot::channel::<()>();
     let outbound = stack.link_out();
     let send_closed = closed.clone();
     tasks.push(tokio::spawn(async move {
@@ -443,6 +444,7 @@ fn pumps(
                 break format!("a send failed: {}", err.chain());
             }
         };
+        tracked::cause_of_receive(received).await;
         send_closed.mark(why);
     }));
     let inbound = stack.link_in();
@@ -464,6 +466,7 @@ fn pumps(
             }
         };
         recv_closed.mark(why);
+        drop(receive_done);
     }));
     tasks
 }

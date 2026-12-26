@@ -15,6 +15,7 @@ use pod_relay::failover::Mode;
 use pod_relay::open::{Failure, OpenError, Opened};
 use pod_relay::relay::{RelayList, forward_path, parse_relay_list, select_relays};
 use pod_relay::{Context, Relay, Request, Settings, open_on_loopback, stream};
+use pod_testkit::refused::refused;
 use pod_ws::frame::OPCODE_BINARY;
 use pod_ws::{ConnectError, Trust};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -40,8 +41,10 @@ async fn open_noted(ctx: &Context, relays: &RelayList, target: SocketAddr) -> (R
     let path = forward_path(&target.ip().to_string(), target.port()).unwrap();
     let shown = target.to_string();
     let trust = Trust::Default;
+    // One host at a time: Windows refuses a connect after 2 s, which is the
+    // time after which a staggered open starts the next host beside it.
     let request =
-        Request { ctx, relays, path: &path, trust: &trust, target: &shown, rounds: 1, failover: Mode::default() };
+        Request { ctx, relays, path: &path, trust: &trust, target: &shown, rounds: 1, failover: Mode::Serial };
     let mut notes = Vec::new();
     let mut note = |line: &str| notes.push(line.to_string());
     let opened = open_on_loopback(&request, &mut note);
@@ -133,12 +136,6 @@ async fn serve(mut socket: TcpStream, expected: String, target: SocketAddr) {
     }
 }
 
-/// A port on the loopback where nothing listens.
-async fn dead_port() -> u16 {
-    let dead = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    dead.local_addr().unwrap().port()
-}
-
 /// podnet's test: a relay on the loopback takes the WebSocket at
 /// /connect/IP/PORT with the right token, opens TCP to an echo server, and
 /// copies the bytes. 1 MiB goes there and back. A wrong token is refused
@@ -173,7 +170,8 @@ async fn bytes_go_through_a_local_relay() {
 
     // A list: the first host does not answer, the next one carries the
     // session.
-    let list = select_relays(Some(&format!("http://127.0.0.1:{},{url}", dead_port().await)), None, &[]).unwrap();
+    let (_held, dead) = refused();
+    let list = select_relays(Some(&format!("http://{dead},{url}")), None, &[]).unwrap();
     assert_eq!(list.hosts.len(), 2);
     let opened = open(&with_token(Some(GOOD)), &list, echo).await.expect("the second host carries the session");
     assert_eq!(opened.relay, list.hosts[1]);
@@ -226,13 +224,10 @@ async fn an_attempt_that_a_note_said_is_noted() {
         let urls: Vec<String> = ports.iter().map(|p| format!("http://127.0.0.1:{p}")).collect();
         select_relays(Some(&urls.join(",")), None, &[]).unwrap()
     };
-    // The stand-in is up before the dead ports are chosen, and both dead
-    // ports are held together: Windows gives a freed port again at once, and
-    // a host named twice is one host.
     let stand_in = stand_in(echo).await;
-    let held = [TcpListener::bind("127.0.0.1:0").await.unwrap(), TcpListener::bind("127.0.0.1:0").await.unwrap()];
-    let dead = held.each_ref().map(|l| l.local_addr().unwrap().port());
-    drop(held);
+    // Both dead ports stay held: another test cannot take one of them.
+    let held = [refused(), refused()];
+    let dead = held.each_ref().map(|(_, at)| at.port());
     let (opened, notes) = open_noted(&with_token(Some(GOOD)), &list(&dead), echo).await;
     let failure = opened.expect_err("no host answers");
     assert_eq!(failure.attempts.len(), 2, "{failure:?}");
@@ -287,8 +282,16 @@ async fn the_open_names_no_egress_that_it_did_not_prove() {
 
 /// A stand-in relay at `ip`, as [`stand_in`] serves, that notes the name of
 /// each connection that it takes in `log`. Its port.
-async fn logged_stand_in(ip: &str, port: u16, target: SocketAddr, log: Log) -> u16 {
-    let relay = TcpListener::bind(format!("{ip}:{port}")).await.unwrap();
+/// `None` where the host cannot bind `ip`: macOS has 127.0.0.1 alone on its
+/// loopback.
+async fn logged_stand_in(ip: &str, port: u16, target: SocketAddr, log: Log) -> Option<u16> {
+    let relay = match TcpListener::bind(format!("{ip}:{port}")).await {
+        Err(e) if e.kind() == std::io::ErrorKind::AddrNotAvailable => {
+            eprintln!("skip: {ip} cannot be bound here: {e}");
+            return None;
+        }
+        relay => relay.unwrap(),
+    };
     let port = relay.local_addr().unwrap().port();
     let expected = format!("/connect/{}/{}", target.ip(), target.port());
     let name = format!("{ip}:{port}");
@@ -298,7 +301,7 @@ async fn logged_stand_in(ip: &str, port: u16, target: SocketAddr, log: Log) -> u
             tokio::spawn(serve(socket, expected.clone(), target));
         }
     });
-    port
+    Some(port)
 }
 
 type Log = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
@@ -356,10 +359,12 @@ async fn the_first_dial_follows_the_data_path() {
     let log: Log = Default::default();
     // One port on three addresses of the loopback: the word of the caller
     // is for the port of each relay of the list.
-    let port = logged_stand_in("127.0.0.1", 0, echo, log.clone()).await;
+    let port = logged_stand_in("127.0.0.1", 0, echo, log.clone()).await.unwrap();
     let mut hosts = vec![Relay { host: "127.0.0.1".into(), port }];
     for ip in ["127.0.0.2", "127.0.0.3"] {
-        logged_stand_in(ip, port, echo, log.clone()).await;
+        if logged_stand_in(ip, port, echo, log.clone()).await.is_none() {
+            return;
+        }
         hosts.push(Relay { host: ip.into(), port });
     }
     let name: Vec<String> = hosts.iter().map(pod_relay::token::relay_name).collect();

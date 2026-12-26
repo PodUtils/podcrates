@@ -5,9 +5,11 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
+use std::time::Duration;
 
 use pod_netstack::StackReset;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::sync::oneshot;
 
 /// The cause of the close of a session: the first cause stays.
 #[derive(Clone)]
@@ -51,6 +53,17 @@ impl Closed {
     }
 }
 
+/// The longest wait of a send that failed for the end of the receive.
+pub(super) const CAUSE_WAIT: Duration = Duration::from_millis(500);
+
+/// Wait until the receive loop ended (`received` is dropped after its mark),
+/// at most [`CAUSE_WAIT`]. One death of the connection ends both loops, and
+/// only the receive gets its cause (a `1009` of the relay): a send that
+/// fails says "no send capacity". So the send marks the session after it.
+pub(super) async fn cause_of_receive(received: oneshot::Receiver<()>) {
+    let _ = tokio::time::timeout(CAUSE_WAIT, received).await;
+}
+
 /// The text of an operation on a closed session.
 pub(super) fn closed_text(why: &str) -> String {
     format!("the WARP session is closed: {why}")
@@ -92,5 +105,34 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for TrackedStream<S> {
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A send that fails first leaves the cause to the receive, and marks
+    /// the session itself when the receive goes on.
+    #[tokio::test(start_paused = true)]
+    async fn a_failed_send_leaves_the_cause_to_the_receive() {
+        for (receive_ends, want) in [(true, "1009 session byte cap"), (false, "a send failed")] {
+            let config = pod_netstack::StackConfig::default();
+            let stack = pod_netstack::NetStack::over_link(config);
+            let closed = Closed::new(stack.resetter());
+            let (done, received) = oneshot::channel::<()>();
+            let receive = closed.clone();
+            tokio::spawn(async move {
+                let _done = done;
+                match receive_ends {
+                    true => tokio::time::sleep(CAUSE_WAIT / 2).await,
+                    false => std::future::pending().await,
+                }
+                receive.mark("1009 session byte cap".into());
+            });
+            cause_of_receive(received).await;
+            closed.mark("a send failed".into());
+            assert_eq!(closed.reason.lock().unwrap().as_deref(), Some(want));
+        }
     }
 }

@@ -98,7 +98,7 @@ async fn node_with(pair: Pair, handler: Local, settings: Settings, stop: oneshot
 /// `pod-relay`'s operator on `name`. With no `pace`, `sent` goes up and the
 /// same count comes back, then the input ends; with a `pace`, nothing goes
 /// up, the input stays open, and 16 KiB is read at a time with a pause after
-/// each read, until the session ends. Its outcome, and what came back.
+/// each read, until the relay says the backpressure. Its outcome, and what came back.
 async fn operate(role: &Role, name: &str, token: &str, sent: Vec<u8>, pace: Option<Duration>) -> (Outcome, Vec<u8>) {
     let ctx = context();
     let config = OperatorConfig {
@@ -123,7 +123,11 @@ async fn operate(role: &Role, name: &str, token: &str, sent: Vec<u8>, pace: Opti
                     Ok(0) | Err(_) => break,
                     Ok(n) => got.resize(got.len() + n, 0),
                 }
-                tokio::time::sleep(pause).await;
+                // Once the relay ended the session, its Close waits behind
+                // the bytes: the relay lets the connection go after 5 s.
+                if !role.said("reverse backpressure") {
+                    tokio::time::sleep(pause).await;
+                }
             },
             // An echoed session keeps WINDOW at most in flight.
             None => {
@@ -194,8 +198,11 @@ async fn a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on() {
         role.until_said("reverse node").await;
         // The first session floods 48 MiB to an operator that reads 16 KiB
         // each 5 ms, about 3 MiB/s: more than 8 MiB wait at the role.
-        let slow = operate(&role, &name, &token, Vec::new(), Some(Duration::from_millis(5)));
-        let slow = tokio::time::timeout(2 * LIMIT, slow);
+        // In an emulator the flood is slower than that: the operator reads
+        // ten times slower there, so that the bytes still wait.
+        let pause = Duration::from_millis(if pod_testkit::host::emulated() { 50 } else { 5 });
+        let slow = operate(&role, &name, &token, Vec::new(), Some(pause));
+        let slow = tokio::time::timeout(pod_testkit::host::scaled(2 * LIMIT), slow);
         let (slow, ()) = tokio::join!(slow, role.until_said("reverse backpressure"));
         // The node's socket carried it all: a second session goes through.
         let other = operate(&role, &name, &token, pattern(MIB, 3), None).await;
@@ -203,10 +210,11 @@ async fn a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on() {
         (slow, other)
     };
     let local = Local { opened: 0.into(), flood: Some(48 * MIB) };
-    let ((slow, (other, got)), (exit, _)) =
-        tokio::time::timeout(4 * LIMIT, async { tokio::join!(test, node(pair, local, stopped)) })
-            .await
-            .expect("in time");
+    let ((slow, (other, got)), (exit, _)) = tokio::time::timeout(pod_testkit::host::scaled(4 * LIMIT), async {
+        tokio::join!(test, node(pair, local, stopped))
+    })
+    .await
+    .expect("in time");
     let (slow, _) = slow.expect("the slow session ends, as the contract's bound ends it");
     assert!(
         matches!(&slow, Outcome::Ended { code: 1011, reason } if reason == "relay backpressure"),

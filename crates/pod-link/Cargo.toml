@@ -41,7 +41,7 @@ s3 = ["poll", "dep:sha2", "dep:hmac"]
 s3-standin = ["s3"]
 # The NTPv4 carrier: the bytes of a link in the extension fields of NTP
 # packets over UDP 123 (`ntp`). No dependency beyond tokio.
-ntp = []
+ntp = ["pod-core/async"]
 # The SMTP submission carrier: one message for each batch over 587 with
 # STARTTLS or 465 with TLS (`smtp`), with the TLS of `pod-tls`.
 smtp = ["dep:pod-tls", "dep:rustls", "dep:base64", "pod-core/async"]

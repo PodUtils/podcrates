@@ -14,6 +14,9 @@ use common::{TOKEN, UPGRADE, ask, echo, good, limit, soon};
 use server::{Dir, EXE, Server, made, podportal, run};
 use sha2::{Digest as _, Sha256};
 
+/// podportal clears its own copy of the environment, which qemu-user made.
+const QEMU_ENVIRON: &str = "/proc/PID/environ is the one of qemu-user, not of the program";
+
 #[tokio::test]
 async fn a_server_takes_its_token_from_a_variable_and_removes_it() {
     pod_testkit::need_loopback!();
@@ -24,6 +27,10 @@ async fn a_server_takes_its_token_from_a_variable_and_removes_it() {
     made(&socket).await;
     let pid = server.child.id();
     for file in ["environ", "cmdline"] {
+        if pod_testkit::host::emulated() {
+            pod_testkit::host::skip_line(QEMU_ENVIRON);
+            break;
+        }
         let bytes = std::fs::read(format!("/proc/{pid}/{file}")).unwrap();
         assert!(!bytes.windows(TOKEN.len()).any(|w| w == TOKEN.as_bytes()), "the token is in {file}");
     }
@@ -220,7 +227,11 @@ async fn a_variable_that_is_there_twice_leaves_no_token() {
     let bytes = std::fs::read(format!("/proc/{}/environ", server.child.id())).unwrap();
     let text = String::from_utf8_lossy(&bytes);
     assert!(text.contains("LANG=C") && text.contains("TZ=UTC"), "{text:?}");
-    assert!(!text.contains(TOKEN) && !text.contains(OTHER), "a token is in the environment");
+    if pod_testkit::host::emulated() {
+        pod_testkit::host::skip_line(QEMU_ENVIRON);
+    } else {
+        assert!(!text.contains(TOKEN) && !text.contains(OTHER), "a token is in the environment");
+    }
     assert!(ask(server.at, "/ws", &good()).await.is_ok(), "the first value counts");
 }
 

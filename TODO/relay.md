@@ -16660,7 +16660,7 @@ Windows is the next `nightly.yml` run (`windows-2025`,
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -16694,6 +16694,12 @@ cargo test -p pod-link --all-features --test udp
 ```
 
 The next `nightly.yml` run passes on both Windows jobs.
+
+## Done
+
+2026-12-26, `e38bc158`, with T-4538: `SystemDatagrams` reads again at once, so no listener pauses and no dial ends. The test
+is `a_closed_port_or_a_large_datagram_does_not_end_the_receives` (`pod-core`). `--test udp` of `pod-link` passes 10 runs of
+10 on Windows Server 2022, `x86_64-pc-windows-gnu`.
 
 # T-3404: `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows
 
@@ -19293,3 +19299,74 @@ cargo test -p pod-relay-serve --all-features --test ssh_reverse_said --test ssh_
 cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- --ignored --nocapture --test-threads=1 the_rate_of_one_copy
 sh scripts/plant-each.sh relay-said-queue-of-the-node-ignored relay-said-queue-of-the-operator-ignored relay-said-limit-of-the-caller-raised
 ```
+
+# T-4542: `pod-relay`: on Windows a live list misses a pool file that two writes made in one tick of the clock
+
+**Source:** `a_live_list_reads_the_pool_that_changed_during_the_run` on a Windows machine.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The stamp of the pool file is its time, its size and its inode, and there was no inode on Windows. The clock of Windows
+can stand for 16 ms. Two writes with one time and one size gave one stamp, and the open used the old relays.
+
+## Premise
+
+- Measured: the test failed on Windows Server 2022 at its row with two lists of one size. It passed in the nightly.
+
+## Approach
+
+`pod_core::files::file_index` gives the number of the file on its volume. The stamp has it on Windows.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test live_list
+```
+
+## Done
+
+2026-12-26, `41856af1`. On Windows Server 2022, `x86_64-pc-windows-gnu`: `a_live_list_reads_the_pool_that_changed_during_the_run` fails before, and passes now, 10
+runs of 10.
+
+# T-4544: `pod-relay-serve`: a client that sends a message over the bound can lose the `1009` of the relay
+
+**Source:** `a_message_past_the_mailbox_s_size_ends_its_connection` on Windows Server 2022.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The mailbox and the forward road with `?dial=lazy` answer a message over their bound with the Close `1009`, and drop the
+socket with the rest of the message unread. The system then resets the connection. A client on Windows drops the Close that
+it had received, and reads a reset with no reason.
+
+## Premise
+
+- Measured: the test gave no code in its first run on Windows Server 2022, with a message of 64 KiB.
+- Read: `closing` of `pump.rs` reads on after a Close, but it ended at the first error of a read, and a frame over the bound
+  gives its error again.
+
+## Approach
+
+`RelaySession::discard` of `pod-ws` reads and drops what the peer sends. `closing` calls it, within its 2 s. The mailbox and the
+forward road call `closing` after a `1009`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test ssh_mailbox --test ssh_forward
+cargo test -p pod-ws --all-features
+```
+
+## Done
+
+2026-12-26, the commit of T-4544. `a_message_past_the_mailbox_s_size_ends_its_connection` with a message of 8 MiB passes 0 runs
+of 10 before and 10 of 10 now on Windows Server 2022.

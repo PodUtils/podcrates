@@ -66,9 +66,12 @@ pub(super) async fn run(socket: Arc<UdpSocket>, accept: mpsc::Sender<tokio::io::
     sweep.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         let (bytes, from) = tokio::select! {
-            read = socket.recv_from(&mut buffer) => match read {
+            read = pod_core::datagrams::recv_from_socket(&socket, &mut buffer) => match read {
                 Ok(pair) => pair,
-                Err(_) => return,
+                Err(e) => {
+                    tracing::warn!(error = %pod_core::text::io_words(&e), "the ntp listener ended: its socket failed");
+                    return;
+                }
             },
             _ = sweep.tick() => {
                 peers.sweep(Instant::now());

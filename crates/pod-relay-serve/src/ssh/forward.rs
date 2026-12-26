@@ -21,9 +21,9 @@ use pod_relay_core::ssh::asked::{self, Asked, asked, oversize, taken::HEADER};
 use pod_relay_core::ssh::policy::shown;
 use pod_relay_core::ssh::stop;
 use pod_relay_core::ssh::target::{TOKEN_HEADER, token_of};
-use pod_ws::frame;
 use pod_ws::server::{self, OriginPolicy};
 use pod_ws::session::RelaySession;
+use pod_ws::{SessionError, frame};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -197,13 +197,23 @@ async fn first_then_dial<S>(
     ssh: &Ssh,
 ) -> Result<(TcpStream, Vec<u8>), Option<String>>
 where
-    S: AsyncRead + AsyncWrite,
+    S: AsyncRead + AsyncWrite + Send + 'static,
 {
     loop {
-        let f = session.read_frame().await.map_err(|_| None)?;
+        let f = match session.read_frame().await {
+            Ok(f) => f,
+            Err(e) => {
+                if matches!(e, SessionError::TooLarge(_)) {
+                    closing(session).await;
+                }
+                return Err(None);
+            }
+        };
         match f.opcode {
             frame::OPCODE_BINARY | frame::OPCODE_CONTINUATION if f.payload.len() > frame::FORWARD_MAX_FRAME => {
-                let _ = session.send_close(1009, &oversize()).await;
+                if session.send_close(1009, &oversize()).await.is_ok() {
+                    closing(session).await;
+                }
                 return Err(None);
             }
             frame::OPCODE_BINARY | frame::OPCODE_CONTINUATION if !f.payload.is_empty() => {

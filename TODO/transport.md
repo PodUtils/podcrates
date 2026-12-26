@@ -11058,3 +11058,90 @@ sh scripts/plant-each.sh netstack-fast-retransmit-lost
 ## Done
 
 2026-12-26, the commit of this entry. Test: `stack::tests::no_room::a_fast_retransmit_that_finds_no_room_goes_later`. The tests of `pod-netstack` pass, and the plant is caught.
+
+# T-4538: `pod-core`: a UDP server on Windows ends at a client that closes its port before the answer
+
+**Source:** the first run of the tests on a Windows machine, and a reading of each receive loop.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+Windows fails the next receive of a UDP socket with `WSAECONNRESET` (10054) when a datagram that it sent came to a closed
+port, also on a socket that is not connected. A datagram larger than the buffer gives `WSAEMSGSIZE` (10040). The socket is
+good. These loops ended at it, with no line in the log: the DNS forwarder (`Proxy::serve_dns`) and the UDP ASSOCIATE of
+`pod-warp`, the listener of the ntp carrier, the reader of the dns carrier, the sockets of `pod-natprobe`, the WireGuard
+tunnel and the UDP client of `pod-turn`. The listeners of the udp and the dns carrier waited 50 ms (T-3427).
+
+## Premise
+
+- Measured on Windows Server 2022 with the standard library alone: a reply to a closed port, then the receive gives
+  10054, and the receive after it gives the datagram of the next client. 17 bytes into a buffer of 8 give 10040.
+- Read: Linux gives an ICMP error to a connected UDP socket alone. The connected sockets of this repository are the
+  probes, the dials (`reach.rs`), the ntp client and the flows of `pod-session`: each has one peer, and its refusal is
+  the answer that the caller needs.
+
+## Approach
+
+1. `pod_core::datagrams::of_one_datagram` names the errors of one datagram: 10040, 10052, and 10054 on a socket that is
+   not connected. `SystemDatagrams` and `recv_from_socket` go on after them. Each loop uses one of the two.
+2. Not `SIO_UDP_CONNRESET`: it does not stop 10040, the caller binds many of the sockets, and `reach.rs` needs the error.
+3. A socket that fails ends its loop with a line that names the cause.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features datagrams
+cargo test -p pod-warp --all-features --test proxy
+cargo test -p pod-link --all-features --test ntp --test udp
+```
+
+## Done
+
+2026-12-26, `e38bc158`. On Windows Server 2022, `x86_64-pc-windows-gnu`, these fail with the receive of before and pass now:
+`a_closed_port_or_a_large_datagram_does_not_end_the_receives` (`pod-core`), `the_dns_forwarder_gives_the_answer` and
+`a_udp_association_survives_a_closed_port_of_its_client` (`pod-warp`), and `a_listener_takes_a_peer_and_the_bytes_up`
+(`pod-link`). The tests of `pod-warp` and `pod-link` pass 10 runs of 10.
+
+# T-4541: `pod-link`: the dns carrier over HTTPS opens connection after connection when an open takes more than 2 s
+
+**Source:** the nightly run 51759701831 at `4cc78b26`, two tests of `dns_doh.rs` in the job `cross (riscv64gc, 3 of 4)`: 5 and 8 connections in place of 1.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The time limit of one query (2 s) also held the open of the shared connection. A query that ended at its limit dropped
+the open, and the next query began a new one. Behind a proxy or a resolver that needs more than 2 s, no link came.
+
+## Premise
+
+- Read: `client.rs` (`query`), `doh.rs` (`Https::ask`), and `Pipe::send` of `pod-dns`.
+- Measured on Windows Server 2022, with a resolver that waits 1.5 s before its TLS handshake and queries of 500 ms: no link
+  after 20 s, and 52 connections.
+- The slow open is the likely cause of the two failures in the emulator. The logs do not show when each connection
+  began. After the change `dns_doh` passes 3 runs of 3 under qemu for riscv64.
+
+## Approach
+
+1. `Pipe::connect` opens the connection, its handshake too, within the time of a connection of the settings (3 s). The
+   query has its limit after it.
+2. The stand-in of the tests gives an open the limit of the test: the tests count connections, not time.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --test dns_doh
+cargo test -p pod-dns --all-features
+```
+
+## Done
+
+2026-12-26, `c9a949ee` and `d6641e22`. On Windows Server 2022, `x86_64-pc-windows-gnu`:
+`a_connection_slower_than_a_query_opens_once` fails before (no link, 52 connections) and passes now, 10 runs of 10. `a_silent_handshake_ends_at_the_time_of_a_connection` holds the new bound.

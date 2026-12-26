@@ -27,6 +27,12 @@ impl Drop for Scratch {
     }
 }
 
+/// The absolute path `path` of a Unix system; on Windows, the same path on a
+/// drive: `/srv` is relative to the drive of the process there.
+fn abs(path: &str) -> PathBuf {
+    PathBuf::from(if cfg!(windows) { format!("C:{path}") } else { path.to_owned() })
+}
+
 fn full(name: &str, cwd: &Path) -> Record {
     let mut r = Record::new(name, cwd, 24, 80).unwrap();
     r.allow_env(
@@ -36,13 +42,13 @@ fn full(name: &str, cwd: &Path) -> Record {
     .unwrap();
     r.push_replay(b"\x1b[2Jhello\r\n$ ");
     r.exit = Some(Exit::Code(3));
-    r.agent_socket = Some(PathBuf::from("/run/user/1000/podssh/agent-a.sock"));
+    r.agent_socket = Some(abs("/run/user/1000/podssh/agent-a.sock"));
     r
 }
 
 #[test]
 fn a_record_round_trips_with_each_field() {
-    let mut r = full("work", Path::new("/srv/work"));
+    let mut r = full("work", &abs("/srv/work"));
     assert_eq!(r.env, [("TERM".into(), "xterm".into()), ("LANG".into(), "C.UTF-8".into())]);
     assert_eq!(Record::decode(&r.encode().unwrap()).unwrap(), r);
     r.exit = Some(Exit::Signal(9));
@@ -53,7 +59,7 @@ fn a_record_round_trips_with_each_field() {
 
 #[test]
 fn the_replay_keeps_its_last_bytes_at_the_bound() {
-    let mut r = Record::new("a", "/", 1, 1).unwrap();
+    let mut r = Record::new("a", abs("/"), 1, 1).unwrap();
     r.push_replay(&vec![b'x'; MAX_REPLAY - 2]);
     r.push_replay(b"abcd");
     assert_eq!(r.replay.len(), MAX_REPLAY);
@@ -67,14 +73,14 @@ fn the_replay_keeps_its_last_bytes_at_the_bound() {
 
 #[test]
 fn each_field_has_a_bound() {
-    let bad_name = |n: &str| Record::new(n, "/", 1, 1).unwrap_err();
+    let bad_name = |n: &str| Record::new(n, abs("/"), 1, 1).unwrap_err();
     for n in ["", ".hidden", "a/b", "a b", &"n".repeat(MAX_NAME + 1)] {
         assert_eq!(bad_name(n), Refused::Bound("name"), "{n:?}");
     }
     assert_eq!(Record::new("a", "relative", 1, 1), Err(Refused::Bound("cwd")));
-    assert_eq!(Record::new("a", "/", 0, 1), Err(Refused::Bound("size")));
-    let mut r = Record::new("a", "/", 1, 1).unwrap();
-    r.agent_socket = Some(PathBuf::from(format!("/{}", "s".repeat(120))));
+    assert_eq!(Record::new("a", abs("/"), 0, 1), Err(Refused::Bound("size")));
+    let mut r = Record::new("a", abs("/"), 1, 1).unwrap();
+    r.agent_socket = Some(abs(&format!("/{}", "s".repeat(120))));
     assert_eq!(r.check(), Err(Refused::Bound("agent_socket")));
     r.agent_socket = None;
     let vars = |n: usize| (0..n).map(|i| (format!("V{i}"), String::new()));
@@ -90,7 +96,7 @@ fn each_field_has_a_bound() {
 
 #[test]
 fn a_file_of_another_version_or_cut_short_or_damaged_is_refused() {
-    let good = full("a", Path::new("/")).encode().unwrap();
+    let good = full("a", &abs("/")).encode().unwrap();
     let text = String::from_utf8(good.clone()).unwrap();
     let newer = text.replace(&format!("\"version\":{VERSION}"), "\"version\":2");
     assert_eq!(Record::decode(newer.as_bytes()), Err(Refused::Version(2)));
@@ -112,7 +118,7 @@ fn a_file_open_to_others_or_of_another_name_is_refused() {
     use std::os::unix::fs::PermissionsExt;
     let s = Scratch::new("open");
     let store = Store::open(&s.store()).unwrap();
-    store.save(&full("a", Path::new("/"))).unwrap();
+    store.save(&full("a", &abs("/"))).unwrap();
     let file = s.store().join("a.session");
     assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
     assert!(store.load("a").is_ok());

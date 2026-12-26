@@ -121,7 +121,13 @@ async fn read(socket: Arc<dyn AddressedDatagrams>, pending: Pending, mut stop: o
         tokio::select! {
             _ = &mut stop => return,
             got = pod_core::datagrams::recv_from(&*socket, &mut buf) => {
-                let Ok((n, _)) = got else { return };
+                let n = match got {
+                    Ok((n, _)) => n,
+                    Err(e) => {
+                        tracing::warn!(error = %pod_core::text::io_words(&e), "a dns link gets no more answers: its socket failed");
+                        return;
+                    }
+                };
                 if n < 2 {
                     continue;
                 }
@@ -213,7 +219,7 @@ async fn query(driver: &Driver, counter: u32, payload: &[u8]) -> io::Result<Vec<
     let wait = driver.settings.query_timeout;
     let answer = match &driver.route {
         Route::Udp { socket, server, pending } => ask_udp(socket, *server, pending, id, &message, wait).await,
-        Route::Https(https) => timeout(wait, https.ask(&message)).await.ok().flatten(),
+        Route::Https(https) => https.ask(&message, wait).await,
     };
     let Some(message) = answer else { return Ok(Vec::new()) };
     Ok(datagrams(&message, id, &name))

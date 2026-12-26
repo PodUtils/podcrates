@@ -6,7 +6,7 @@
 //! the order of its record of failures (`crate::failures::order`) at each
 //! open: this list gives only the members.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
@@ -109,19 +109,27 @@ fn stamp(cache: &Cache) -> Stamp {
         .read_dirs()
         .iter()
         .map(|dir: &PathBuf| {
-            let meta = std::fs::metadata(dir.join(&name)).ok()?;
-            Some((meta.modified().ok()?, meta.len(), inode(&meta)))
+            let path = dir.join(&name);
+            let meta = std::fs::metadata(&path).ok()?;
+            Some((meta.modified().ok()?, meta.len(), inode(&path, &meta)))
         })
         .collect()
 }
 
 #[cfg(unix)]
-fn inode(meta: &std::fs::Metadata) -> u64 {
+fn inode(_: &Path, meta: &std::fs::Metadata) -> u64 {
     std::os::unix::fs::MetadataExt::ino(meta)
 }
 
-/// No inode off Unix: the time of change and the size alone.
-#[cfg(not(unix))]
-fn inode(_: &std::fs::Metadata) -> u64 {
+/// The number of the file: two writes in one tick of the clock of Windows
+/// have the same time, and can have the same size.
+#[cfg(windows)]
+fn inode(path: &Path, _: &std::fs::Metadata) -> u64 {
+    std::fs::File::open(path).and_then(|file| pod_core::files::file_index(&file)).unwrap_or(0)
+}
+
+/// No number of a file: the time of change and the size alone.
+#[cfg(not(any(unix, windows)))]
+fn inode(_: &Path, _: &std::fs::Metadata) -> u64 {
     0
 }

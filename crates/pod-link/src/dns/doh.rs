@@ -93,10 +93,16 @@ impl Https {
         }
     }
 
-    /// One query `message`, and the DNS message of its answer. A failure, a
-    /// `429` and each other status give none: the datagram is lost.
-    pub(super) async fn ask(&self, message: &[u8]) -> Option<Vec<u8>> {
-        let response = match self.pipe.ask(message).await {
+    /// One query `message`, and the DNS message of its answer within `wait`. A
+    /// failure, a `429` and each other status give none: the datagram is
+    /// lost. The open of the connection has its own time: the end of `wait`
+    /// must not cut it, or a proxy slower than `wait` gives no connection.
+    pub(super) async fn ask(&self, message: &[u8], wait: Duration) -> Option<Vec<u8>> {
+        let asked = match self.pipe.connect().await {
+            Ok(()) => tokio::time::timeout(wait, self.pipe.ask(message)).await.ok()?,
+            Err(missed) => Err(missed),
+        };
+        let response = match asked {
             Ok(response) => response,
             Err(missed) => {
                 tracing::debug!(host = %self.pipe.host(), why = %missed, "a query of a dns dialer over HTTPS failed");

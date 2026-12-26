@@ -197,13 +197,15 @@ async fn a_client_of_another_appid_is_refused_at_its_bind() {
 }
 
 /// A message larger than a body needs ends its connection, before the road
-/// holds it.
+/// holds it. The road reads the rest of the message, so that no reset takes
+/// the Close away: with less than the buffers of the sockets, only Windows
+/// shows the reset.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_message_past_the_mailbox_s_size_ends_its_connection() {
     let (role, _url) = mailbox().await;
     let client = role.socket("/v1/mailbox", "").await.expect("the mailbox's socket");
     assert_eq!(next_text(&client).await["type"], "welcome");
-    let ping = json!({ "type": "ping", "ping": "x".repeat(64 * 1024) });
+    let ping = json!({ "type": "ping", "ping": "x".repeat(8 << 20) });
     client.send_text(&ping.to_string()).await.unwrap();
     assert_eq!(closed(&client).await.0, Some(1009));
 }

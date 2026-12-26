@@ -15,7 +15,7 @@ use std::time::Duration;
 use pod_proxy::http::request::Request;
 use pod_relay_core::ssh::mailbox::{self as table, stamped};
 use pod_relay_core::ssh::stop;
-use pod_ws::{Limits, frame, server};
+use pod_ws::{Limits, SessionError, frame, server};
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc;
@@ -95,6 +95,8 @@ where
     let deadline = Instant::now() + LIFE;
     let welcome = json!({ "type": "welcome", "welcome": {} });
     let mut said = outbox.send(stamped(welcome, now_ms())).await.is_ok();
+    // A message over the bound ended the session with `1009`.
+    let mut cut = false;
     while said {
         let left = deadline.saturating_duration_since(Instant::now()).min(IDLE);
         let read = tokio::select! {
@@ -103,6 +105,10 @@ where
         };
         let message = match read {
             Ok(Ok(f)) if matches!(f.opcode, frame::OPCODE_TEXT | frame::OPCODE_BINARY) => f.payload,
+            Ok(Err(SessionError::TooLarge(_))) => {
+                cut = true;
+                break;
+            }
             // A Close, which the session answered; an error; the end of its
             // life or of its patience.
             _ => break,
@@ -123,8 +129,9 @@ where
     drop(conn);
     drop(outbox);
     // At a planned stop, the client's answer to the `1012` ends the
-    // connection, so that no reset loses the Close on its way.
-    if writer.await.unwrap_or(false) && socket.stopping() {
+    // connection, so that no reset loses the Close on its way; after a
+    // `1009` the rest of the message is read for the same reason.
+    if writer.await.unwrap_or(false) && (cut || socket.stopping()) {
         closing(&session).await;
     }
 }

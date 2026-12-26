@@ -186,7 +186,9 @@ pub async fn each_way(session: RelaySession, size: usize, seed: u64) {
             back.update(payload);
         }
     };
-    tokio::time::timeout(LIMIT, read).await.expect("the echo within the limit");
+    // The limit guards a hang; eight sessions at once are slow in an emulator.
+    let limit = pod_testkit::host::scaled(LIMIT);
+    tokio::time::timeout(limit, read).await.expect("the echo within the limit");
     writer.await.unwrap();
     assert_eq!(greeting, GREETING, "the target's greeting first");
     assert_eq!(got, size, "each byte came back once");

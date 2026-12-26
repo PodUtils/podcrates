@@ -105,7 +105,10 @@ where
         let mut buf = vec![0u8; 65_536];
         let mut cache = Cache::default();
         loop {
-            let Ok((n, from)) = local.recv_from(&mut buf).await else { return };
+            let (n, from) = match pod_core::datagrams::recv_from_socket(&local, &mut buf).await {
+                Ok(got) => got,
+                Err(e) => return ended("its socket", &e),
+            };
             if !client.lock().unwrap_or_else(|e| e.into_inner()).accept(from) {
                 tracing::debug!(%from, "a UDP datagram of another sender is dropped");
                 continue;
@@ -120,7 +123,10 @@ where
     let from_tunnel = async {
         let mut buf = vec![0u8; 65_536];
         loop {
-            let Ok((n, from)) = recv_from(tunnel.as_ref(), &mut buf).await else { return };
+            let (n, from) = match recv_from(tunnel.as_ref(), &mut buf).await {
+                Ok(got) => got,
+                Err(e) => return ended("the socket of the tunnel", &e),
+            };
             let target = client.lock().unwrap_or_else(|e| e.into_inner()).fixed;
             if let Some(target) = target {
                 let _ = local.send_to(&wrap(&buf[..n], from.ip(), from.port()), target).await;
@@ -141,6 +147,11 @@ where
         _ = control_closed => {}
     }
     Ok(())
+}
+
+/// The line of an association that a failed socket ended.
+fn ended(socket: &str, e: &std::io::Error) {
+    tracing::warn!(error = %pod_core::text::io_words(e), "a UDP ASSOCIATE ended: {socket} failed");
 }
 
 /// Serve one UDP association in the stream (PodUtils/podnet issue 84,
@@ -174,7 +185,10 @@ where
     let from_tunnel = async {
         let mut buf = vec![0u8; 65_536];
         loop {
-            let Ok((n, from)) = recv_from(tunnel.as_ref(), &mut buf).await else { return };
+            let (n, from) = match recv_from(tunnel.as_ref(), &mut buf).await {
+                Ok(got) => got,
+                Err(e) => return ended("the socket of the tunnel", &e),
+            };
             if write_frame(&mut write, &wrap(&buf[..n], from.ip(), from.port())).await.is_err() {
                 return;
             }

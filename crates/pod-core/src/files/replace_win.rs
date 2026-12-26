@@ -6,7 +6,6 @@
 //! a retry within a bound.
 
 use std::io;
-use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::path::Path;
@@ -20,6 +19,8 @@ use windows_sys::Win32::Storage::FileSystem::{
     DELETE, FILE_FLAG_OPEN_REPARSE_POINT, FILE_RENAME_INFO, FileRenameInfoEx, MOVEFILE_REPLACE_EXISTING,
     MOVEFILE_WRITE_THROUGH, MoveFileExW, SetFileInformationByHandle,
 };
+
+use crate::files::closed_win::wide;
 
 // The values of winbase.h: windows-sys has them only in a feature that this
 // crate does not use.
@@ -93,7 +94,8 @@ fn rename_once(from: &Path, to: &Path) -> io::Result<()> {
 /// The rename of the open `file` to `to`, with the replace of an existing
 /// name and POSIX semantics (`FileRenameInfoEx`).
 fn posix_rename(file: &std::fs::File, to: &Path) -> io::Result<()> {
-    let name: Vec<u16> = to.as_os_str().encode_wide().collect();
+    let mut name = wide(to)?;
+    name.pop();
     let bytes = name.len() * 2;
     let length =
         u32::try_from(bytes).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "the path is too long"))?;
@@ -120,8 +122,7 @@ fn posix_rename(file: &std::fs::File, to: &Path) -> io::Result<()> {
 /// One move that replaces and writes through (`MOVEFILE_WRITE_THROUGH`):
 /// it returns when the move is on disk.
 fn move_file(from: &Path, to: &Path) -> io::Result<()> {
-    let wide = |p: &Path| p.as_os_str().encode_wide().chain(Some(0)).collect::<Vec<u16>>();
-    let (from, to) = (wide(from), wide(to));
+    let (from, to) = (wide(from)?, wide(to)?);
     // SAFETY: both are NUL-terminated wide strings that live for the call.
     let done = unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) };
     if done == 0 { Err(io::Error::last_os_error()) } else { Ok(()) }

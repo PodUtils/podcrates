@@ -169,10 +169,11 @@ async fn a_session_that_the_role_closes_at_its_byte_cap_is_named_in_the_nodes_jo
         let _ = stop.send(());
         (before, capped)
     };
-    let ((before, (outcome, got)), exit) =
-        tokio::time::timeout(4 * LIMIT, async { tokio::join!(test, node(pair, sink, stopped)) })
-            .await
-            .expect("in time");
+    let ((before, (outcome, got)), exit) = tokio::time::timeout(pod_testkit::host::scaled(4 * LIMIT), async {
+        tokio::join!(test, node(pair, sink, stopped))
+    })
+    .await
+    .expect("in time");
     assert!(before.is_empty(), "a normal close says nothing: {before:?}");
     assert!(
         matches!(&outcome, Outcome::Ended { code: 1009, reason } if reason == "session byte cap"),

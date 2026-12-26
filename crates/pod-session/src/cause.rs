@@ -36,8 +36,8 @@ mod tests {
 
     #[test]
     fn the_reason_has_the_words_of_the_contract_and_no_code_of_the_system() {
-        let reset = Error::from_raw_os_error(104);
-        assert_eq!(read_failed(&reset), "target read failed: Connection reset by peer");
+        let (code, words) = pod_testkit::os::RESET;
+        assert_eq!(read_failed(&Error::from_raw_os_error(code)), format!("target read failed: {words}"));
         assert_eq!(write_failed(&Error::other("pipe closed")), "write failed: pipe closed");
     }
 

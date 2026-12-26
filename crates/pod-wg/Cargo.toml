@@ -10,7 +10,7 @@ repository.workspace = true
 [features]
 # The responder of the tests (src/standin.rs): in memory, and on the
 # loopback on tokio. For the tests of a consumer; no binary needs it.
-standin = ["dep:tokio"]
+standin = ["dep:tokio", "pod-core/async"]
 # The readers of the bytes of a peer on fixed keys, public for the fuzz
 # targets of fuzz/. No consumer turns it on.
 fuzzing = ["standin"]
@@ -28,6 +28,7 @@ zeroize = { workspace = true }
 tokio = { workspace = true, optional = true, features = ["net", "rt", "time"] }
 
 [dev-dependencies]
+pod-core = { workspace = true, features = ["async"] }
 pod-testkit = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt", "time", "macros"] }
 # The XChaCha20-Poly1305 of RustCrypto: the check of the one over ring.

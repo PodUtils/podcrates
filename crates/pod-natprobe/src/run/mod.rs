@@ -191,7 +191,14 @@ async fn perform_output(
                 let reader_tx = dg_tx.clone();
                 let handle = tokio::spawn(async move {
                     let mut buf = vec![0u8; 2048];
-                    while let Ok((n, from)) = recv_from(reader_dg.as_ref(), &mut buf).await {
+                    loop {
+                        let (n, from) = match recv_from(reader_dg.as_ref(), &mut buf).await {
+                            Ok(got) => got,
+                            Err(e) => {
+                                tracing::warn!(error = %pod_core::text::io_words(&e), "a socket of the NAT probe failed");
+                                break;
+                            }
+                        };
                         if reader_tx.send(Input::Datagram { sock, from, bytes: buf[..n].to_vec() }).await.is_err() {
                             break;
                         }

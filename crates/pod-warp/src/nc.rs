@@ -181,7 +181,14 @@ pub async fn udp_via_net(net: Arc<dyn Dial>, names: &Names, host: &str, port: u1
     });
     tokio::spawn(async move {
         let mut buf = vec![0u8; 65_536];
-        while let Ok((n, from)) = recv_from(socket.as_ref(), &mut buf).await {
+        loop {
+            let (n, from) = match recv_from(socket.as_ref(), &mut buf).await {
+                Ok(got) => got,
+                Err(e) => {
+                    tracing::warn!(error = %pod_core::text::io_words(&e), "a UDP pipe ended: its socket failed");
+                    return;
+                }
+            };
             if same_peer(from, to) && back_tx.send(buf[..n].to_vec()).await.is_err() {
                 return;
             }

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1677 entries: 218 open, 74 partial, 11 blocked, 1374 done.**
+**1686 entries: 218 open, 76 partial, 11 blocked, 1381 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 13 | 37 | 0 | 361 | 411 |
-| P2 | 104 | 19 | 7 | 738 | 868 |
-| P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 218 | 74 | 11 | 1374 | 1677 |
+| P1 | 13 | 39 | 0 | 362 | 414 |
+| P2 | 104 | 19 | 7 | 741 | 871 |
+| P3 | 101 | 16 | 4 | 272 | 393 |
+| **All** | 218 | 76 | 11 | 1381 | 1686 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1526,7 +1526,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-3408](relay.md) | P2 | S | M2 | defect | done | `pod-session`: `an_idle_websocket_link_holds_through_a_connect_proxy` times out on Windows |
 | [T-3409](roads.md) | P2 | S | M4 | defect | done | `pod-iroh`: `an_attempt_past_the_burst_of_its_source_gets_no_answer` fails on powerpc64le under emulation |
 | [T-3410](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: `ns_pid::the_parent_check_of_pid_1_reads_a_pidfd` fails on loongarch64: the pidfd is still open after the check |
-| [T-3427](relay.md) | P3 | S | M2 | defect | open | `pod-link`: a UDP listener on Windows pauses 50 ms at each reset of a gone peer, and a dial over an unconnected socket ends at it |
+| [T-3427](relay.md) | P3 | S | M2 | defect | done | `pod-link`: a UDP listener on Windows pauses 50 ms at each reset of a gone peer, and a dial over an unconnected socket ends at it |
 | [T-3452](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: give the outcome of the `/proc` step to the parent: fresh, bound from the host, or none with the errno (PodUtils/podvm#806, ask 1) |
 | [T-3453](podvm.md) | P2 | S | M6 | defect | done | `pod-enter`: take `EACCES` like `EPERM` for the bind of the host's `/proc`, and name the errno in the line (PodUtils/podcrates#317, ask 1) |
 | [T-3454](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: a plan option `proc` with `Fresh`, `Bind` or `Auto` that trades the PID namespace for a bound `/proc` where a fresh procfs is denied (PodUtils/podcrates#317, ask 2) |
@@ -1703,6 +1703,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4534](relay.md) | P1 | M | M4 | defect | done | `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client |
 | [T-4535](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: each login refused on a host with many sockets, memory that grows with the logins, and four small faults of the second trial |
 | [T-4536](relay.md) | P1 | S | M4 | defect | partial | `pod-services`, `pod-relay-core`, `pod-relay-serve`: the contracts of 2026-12-25 of the three relays, and a newer contract is no failure of `podrelay conform` |
+| [T-4537](upkeep.md) | P1 | S | M5 | defect | partial | Tests that take a Unix system for granted fail on Windows, and a Windows machine with no tools of Microsoft runs the tests |
+| [T-4538](transport.md) | P1 | S | M1 | defect | done | `pod-core`: a UDP server on Windows ends at a client that closes its port before the answer |
+| [T-4539](upkeep.md) | P1 | S | M5 | defect | partial | The nightly is red for tests that measure the speed of an emulator or need 127.0.0.2 |
+| [T-4540](adapters.md) | P2 | S | M3 | defect | done | `pod-warp`: a session that a relay cuts can lose the cause of its end |
+| [T-4541](transport.md) | P2 | S | M1 | defect | done | `pod-link`: the dns carrier over HTTPS opens connection after connection when an open takes more than 2 s |
+| [T-4542](relay.md) | P3 | S | M2 | defect | done | `pod-relay`: on Windows a live list misses a pool file that two writes made in one tick of the clock |
+| [T-4543](foundation.md) | P2 | S | M0 | defect | done | `pod-core`: on Windows a private file and a replace refuse a path of more than 260 characters |
+| [T-4544](relay.md) | P3 | S | M4 | defect | done | `pod-relay-serve`: a client that sends a message over the bound can lose the `1009` of the relay |
+| [T-4545](upkeep.md) | P3 | S | M5 | defect | open | Ten tests of `pod-relay-serve` need a umask of 0022 |
 | [T-4550](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: the first bytes of a session at a node can go before its `ready`, and are lost |
 | [T-4551](transport.md) | P0 | S | M1 | defect | partial | `pod-netstack`: the events of a stack stay in memory when nobody reads them |
 | [T-4552](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: a client of the mailbox can fill the memory of the relay with no token |
