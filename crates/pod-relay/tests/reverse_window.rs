@@ -199,7 +199,10 @@ async fn carried(link: DuplexStream, settings: Settings, len: usize) -> Vec<u8> 
         })
     };
     let mut got = Vec::new();
-    tokio::time::timeout(LIMIT, r.read_to_end(&mut got)).await.expect("the session ends in time").unwrap();
+    tokio::time::timeout(pod_testkit::host::scaled(LIMIT), r.read_to_end(&mut got))
+        .await
+        .expect("the session ends in time")
+        .unwrap();
     let _w = writer.await.unwrap();
     let outcome = tokio::time::timeout(LIMIT, session).await.unwrap().unwrap();
     assert_eq!(got.len(), len, "each byte of the node's: {outcome:?}");
@@ -248,7 +251,9 @@ async fn a_slow_operator_and_a_slow_node_never_wait_past_the_relays_bound() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_published_queue_is_used_past_the_buffer_and_never_passed() {
     let window = reverse_window(Some(PUBLISHED as u64), None);
-    let most = one_session(Some(window), Some(window), 3 * PUBLISHED, FAST).await;
+    // The stand-in must be the slow part, also beside an end in an emulator.
+    let rate = if pod_testkit::host::emulated() { FAST / 12 } else { FAST };
+    let most = one_session(Some(window), Some(window), 3 * PUBLISHED, rate).await;
     for (way, most) in ["for the operator", "for the node"].into_iter().zip(most) {
         assert!(most <= PUBLISHED, "{most} bytes waited {way}, past what the relay holds");
         assert!(most > 4 * MIB, "only {most} bytes waited {way}: the window did not follow the queue");

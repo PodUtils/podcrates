@@ -140,9 +140,10 @@ pub async fn relays(role: &Role) -> serde_json::Value {
     serde_json::from_str(&body).expect("JSON")
 }
 
-/// Until a line of `events` holds `text`, `LIMIT` at most.
+/// Until a line of `events` holds `text`, `LIMIT` at most: the bound guards a
+/// hang, and an emulator gets more.
 pub async fn until_said(events: &Mutex<Vec<String>>, text: &str) {
-    let deadline = Instant::now() + LIMIT;
+    let deadline = Instant::now() + pod_testkit::host::scaled(LIMIT);
     while !events.lock().unwrap().iter().any(|line| line.contains(text)) {
         assert!(Instant::now() < deadline, "the road never said {text:?}: {:?}", events.lock().unwrap());
         tokio::time::sleep(Duration::from_millis(20)).await;

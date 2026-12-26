@@ -11668,6 +11668,10 @@ cargo test -p pod-relay --all-features --test cleartext_tried --test forward_pla
   time, the pool opened a second connection: a CONNECT waited behind the bytes of the other sessions for more than 2 s.
 - `the_pinned_server_opens_with_tls12`: a TLS handshake within the 500 ms that the test of a silent server needs.
 - `the_first_dial_follows_the_data_path`: macOS has no 127.0.0.2.
+- In the run 51873283893 at `06dd66fc`, on arm, armv7 and powerpc64le: two tests of `pod-portal` read `/proc/PID/environ`, which
+  is the one of qemu-user; `a_session_that_the_role_closes_at_its_byte_cap_is_named_in_the_nodes_journal` and
+  `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` end at a guard of 80 s and of 20 s; and
+  `a_published_queue_is_used_past_the_buffer_and_never_passed` needs a stand-in that is slower than the two ends.
 
 ## Premise
 
@@ -11679,6 +11683,7 @@ cargo test -p pod-relay --all-features --test cleartext_tried --test forward_pla
 1. The bound of the echo guards a hang: `pod_testkit::host::scaled`. The bytes start once each of the eight sessions is open.
 2. Only the silent server has 500 ms. Each other open has 30 s.
 3. A host that cannot bind 127.0.0.2 skips the test, as `pod-proxy` `tests/screen.rs` does.
+4. In an emulator the two guards scale, the stand-in gives 2 MiB a second, and the tests do not read the `environ` of qemu.
 
 ## Prove
 
