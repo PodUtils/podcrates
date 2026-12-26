@@ -10759,7 +10759,7 @@ podnet repeats its 40,000 connections with the tag.
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -10807,7 +10807,7 @@ cargo test -p pod-link --all-features --test ntp --test udp
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 

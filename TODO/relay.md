@@ -16660,7 +16660,7 @@ Windows is the next `nightly.yml` run (`windows-2025`,
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -19006,7 +19006,7 @@ python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19039,7 +19039,7 @@ runs of 10.
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 

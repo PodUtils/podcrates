@@ -3840,7 +3840,7 @@ sh scripts/plant-each.sh cloudflare-edge-offers-tls12
 **Milestone:** M3
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 

@@ -6034,7 +6034,7 @@ cargo test -p pod-core -p pod-proxy -p pod-quic --all-features
 **Milestone:** M0
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
