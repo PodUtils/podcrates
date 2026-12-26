@@ -264,6 +264,10 @@ fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: O
         conn.state,
         tcp::State::Established | tcp::State::CloseWait | tcp::State::FinWait1 | tcp::State::FinWait2
     );
+    // The peer ended its side before its RST, and the stack has each byte: the
+    // app reads them and then the end, with no error, as Linux gives it. A write
+    // fails.
+    let ended = conn.peer_reset && socket.fin_received();
     if state == tcp::State::Closed && conn.reset.is_none() {
         let opening = conn.state == tcp::State::SynSent;
         match timeout {
@@ -271,7 +275,7 @@ fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: O
                 let text = format!("no answer of the peer in the TCP timeout of {} ms", limit.as_millis());
                 conn.reset = Some(Ended { kind: io::ErrorKind::TimedOut, text });
             }
-            _ if was_open => conn.reset = Some(Ended::reset("connection reset by the peer")),
+            _ if was_open && !ended => conn.reset = Some(Ended::reset("connection reset by the peer")),
             _ => {}
         }
     }

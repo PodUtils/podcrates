@@ -11,6 +11,7 @@ mod checksum;
 mod close;
 mod ephemeral;
 mod events;
+mod fin_reset;
 mod held;
 mod hold;
 mod hooks;

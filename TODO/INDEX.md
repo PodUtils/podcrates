@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1674 entries: 220 open, 73 partial, 11 blocked, 1370 done.**
+**1675 entries: 220 open, 74 partial, 11 blocked, 1370 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 12 | 37 | 0 | 360 | 409 |
+| P1 | 12 | 38 | 0 | 360 | 410 |
 | P2 | 107 | 18 | 7 | 735 | 867 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 220 | 73 | 11 | 1370 | 1674 |
+| **All** | 220 | 74 | 11 | 1370 | 1675 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1721,3 +1721,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4571](transport.md) | P2 | S | M4 | defect | open | `pod-proxy`: a refused CONNECT with no length waits for its body |
 | [T-4575](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: a switch for the reads of `/relays.json` that no caller asked for |
 | [T-4582](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reader that is slower than 10 s after the end of the peer loses the last bytes and reads a clean end |
+| [T-4585](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reset after the end of the peer is an error for the reader, and a copy then drops its last bytes |

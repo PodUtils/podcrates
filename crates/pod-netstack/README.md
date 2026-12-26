@@ -379,6 +379,9 @@ router, PodUtils/podnet#454; T-222):
   smoltcp resets a socket in TIME-WAIT, and the reset drops the receive buffer.
   An app that did not read for so long lost these bytes and read a clean end. The
   socket now waits until its receive buffer is empty.
+- **0012-fin-received.patch** (T-4585): `Socket::fin_received` says that the peer
+  ended its side, also after a RST. The stack then gives the reader an end and no
+  error.
 - **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs`, `tests/tail.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.

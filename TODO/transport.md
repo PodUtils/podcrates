@@ -11017,3 +11017,37 @@ cargo test -p pod-netstack --all-features --test tail
 sh scripts/plant-each.sh netstack-time-wait-drops-unread-bytes
 python3 -I scripts/check-vendor.py
 ```
+
+# T-4585: `pod-netstack`: a reset after the end of the peer is an error for the reader, and a copy then drops its last bytes
+
+**Source:** podnet and ToolKit, 2026-12-26: uploads out of a guest whose last KB were missing.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A peer sends all, ends its side and forgets the connection. A later segment of the stack then gets a RST, which is right. The app reads each
+byte, and then `ConnectionReset` in place of the end. A copy that stops at an error, as the one of tokio does, drops what it did not write yet.
+
+## Premise
+
+- Measured by podnet with a Linux guest and a slow reader: 89 of 90 uploads lost 1.7 to 18 KB at `e3675855`, with a RST at 0.1 to 1 s after the
+  ACK of the FIN, and 0 of 60 with none.
+- Read: `close_and_check` makes a reset of each socket that a RST closed, also in CLOSE-WAIT.
+- Read: Linux gives such a reader the bytes and then 0 (`tcp_fin` sets `SOCK_DONE`), and a write `EPIPE`.
+
+## Approach
+
+`vendor/patches/smoltcp/0012-fin-received.patch`: `Socket::fin_received` stays true after a RST. A RST of the peer after its FIN is the end for
+the reader. A TCP timeout stays an error: the bytes of the app did not arrive.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib fin_reset::
+sh scripts/plant-each.sh netstack-reset-after-the-end-is-an-error
+python3 -I scripts/check-vendor.py
+```

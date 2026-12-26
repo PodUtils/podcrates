@@ -1,0 +1,13 @@
+diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
+index a1cfbcc75..5429c42b1 100644
+--- a/crates/pod-netstack/src/stack/service.rs
++++ b/crates/pod-netstack/src/stack/service.rs
+@@ -275,7 +275,7 @@ fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: O
+                 let text = format!("no answer of the peer in the TCP timeout of {} ms", limit.as_millis());
+                 conn.reset = Some(Ended { kind: io::ErrorKind::TimedOut, text });
+             }
+-            _ if was_open && !ended => conn.reset = Some(Ended::reset("connection reset by the peer")),
++            _ if was_open || ended => conn.reset = Some(Ended::reset("connection reset by the peer")),
+             _ => {}
+         }
+     }
