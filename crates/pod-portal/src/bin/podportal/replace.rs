@@ -16,6 +16,12 @@
 //! replaced: the old one ends then. One that hangs ends the wait too, as it
 //! can go on.
 //!
+//! The old server stands by only for a new one that lets the same requests in,
+//! by the digest that the new one says ([`pod_portal::Settings::entry_digest`]):
+//! the death of a new server brings no token, Origin or target back that it
+//! ended. The digest goes over a stream between two programs of one user, to a
+//! server that has the digest of its own token, and into no log.
+//!
 //! `SO_REUSEPORT` is not used. It makes two sockets with two backlogs, and
 //! the kernel resets the backlog of the one that closes. It also lets each
 //! program of the same user bind beside the server and take a part of its
@@ -31,6 +37,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use pod_control::{Code, Extra, Fault, Outcome, Tier};
+use pod_core::entropy::same_secret;
 use pod_core::{Class, Failure, Stage, files};
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt as _;
@@ -49,9 +56,12 @@ const READY: Duration = Duration::from_secs(30);
 /// How long the old server can serve again.
 pub const STANDBY: Duration = Duration::from_secs(5);
 
-/// The byte of a new server that serves and holds the stream open. A server of
-/// a version that does not hold it writes another byte.
-const HOLDS: u8 = 2;
+/// The byte of a new server that serves and holds the stream open. Its
+/// [`Entry`] comes after it. A server of an older version writes another byte.
+const HOLDS: u8 = 4;
+
+/// The digest over the settings that decide who gets in.
+pub type Entry = [u8; 32];
 
 /// The byte of a new server that needs the old one no more.
 const LIVES: u8 = 3;
@@ -81,6 +91,7 @@ pub fn method() -> Extra {
 
 /// The listener of this server, for the server that replaces it.
 pub struct Handing {
+    entry: Entry,
     kept: Mutex<Kept>,
     gone: Notify,
 }
@@ -89,7 +100,8 @@ pub struct Handing {
 /// serve again.
 pub struct Trial {
     listener: TcpListener,
-    /// None for a new server that does not hold the stream.
+    /// None for a new server that does not hold the stream, or that lets other
+    /// requests in.
     new: Option<UnixStream>,
 }
 
@@ -117,9 +129,9 @@ struct Kept {
 
 impl Handing {
     /// Keep `listener`, a second descriptor of the socket of this server.
-    pub fn new(listener: TcpListener) -> Arc<Handing> {
+    pub fn new(listener: TcpListener, entry: Entry) -> Arc<Handing> {
         let kept = Mutex::new(Kept { listener: Some(listener), trial: None, closed: false });
-        Arc::new(Handing { kept, gone: Notify::new() })
+        Arc::new(Handing { entry, kept, gone: Notify::new() })
     }
 
     fn kept(&self) -> MutexGuard<'_, Kept> {
@@ -169,7 +181,7 @@ impl Handing {
         };
         let handing = self.clone();
         // The status goes on while the new server starts.
-        std::thread::spawn(move || match serves(to) {
+        std::thread::spawn(move || match serves(to, &handing.entry) {
             Some(new) => {
                 handing.kept().trial = Some(Trial { listener, new });
                 handing.gone.notify_one();
@@ -193,12 +205,14 @@ fn answer(handed: bool) -> Outcome {
 }
 
 /// The word of the new server at the end of `to` that it serves, with the
-/// stream when it holds it.
-fn serves(mut to: UnixStream) -> Option<Option<UnixStream>> {
+/// stream when it holds it and lets in what `entry` lets in.
+fn serves(mut to: UnixStream, entry: &Entry) -> Option<Option<UnixStream>> {
     let mut word = [0];
     to.set_read_timeout(Some(READY)).ok()?;
     to.read_exact(&mut word).ok()?;
-    Some((word == [HOLDS]).then_some(to))
+    let mut theirs = Entry::default();
+    let same = word == [HOLDS] && to.read_exact(&mut theirs).is_ok() && same_secret(&theirs, entry);
+    Some(same.then_some(to))
 }
 
 /// `stream`, whose peer must be a program of this user.
@@ -216,9 +230,12 @@ fn own_user(stream: std::io::Result<UnixStream>) -> std::io::Result<UnixStream> 
 pub struct Old(UnixStream);
 
 impl Old {
-    /// This server serves: the old one stops its accepts and stands by.
-    pub fn serves(&mut self) -> std::io::Result<()> {
-        self.0.write_all(&[HOLDS])
+    /// This server serves and lets in what `entry` tells: the old one stops its
+    /// accepts, and stands by when it lets in the same.
+    pub fn serves(&mut self, entry: &Entry) -> std::io::Result<()> {
+        let mut words = vec![HOLDS];
+        words.extend_from_slice(entry);
+        self.0.write_all(&words)
     }
 
     /// The old server can end.
