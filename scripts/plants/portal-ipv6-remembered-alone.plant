@@ -1,0 +1,6 @@
+# The owner check takes the target itself from its memory of IPv6: the test of a
+# foreign listener there must fail.
+ENTRY=T-4562
+GROUP=relay
+EXPECT='test owner::tests::the_memory_of_ipv6_refuses_nothing_and_hides_no_ipv4_listener \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- owner::tests::the_memory_of_ipv6_refuses_nothing_and_hides_no_ipv4_listener'

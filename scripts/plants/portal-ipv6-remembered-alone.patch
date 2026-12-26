@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/listeners.rs b/crates/pod-portal/src/listeners.rs
+index cc2a49d2..17081a2a 100644
+--- a/crates/pod-portal/src/listeners.rs
++++ b/crates/pod-portal/src/listeners.rs
+@@ -173,7 +173,7 @@ impl Six {
+ /// then has no answer.
+ pub(crate) fn on_port(root: &Path, port: u16, order: Order, six: &Six) -> Result<Vec<Row>, Code> {
+     let mut out = rows(root, Family::V4, port, order)?;
+-    let more = match six.recall(port).filter(|_| !out.is_empty()) {
++    let more = match six.recall(port) {
+         Some(rows) => rows,
+         None => {
+             let rows = rows(root, Family::V6, port, order)?;

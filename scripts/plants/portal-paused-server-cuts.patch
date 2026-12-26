@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/quiet.rs b/crates/pod-portal/src/quiet.rs
+index 287e249a..ab4f97c5 100644
+--- a/crates/pod-portal/src/quiet.rs
++++ b/crates/pod-portal/src/quiet.rs
+@@ -127,7 +127,7 @@ where
+         let due = Instant::now() + pause;
+         sleep_until(due).await;
+         let now = Instant::now();
+-        if now.duration_since(due) > every.max(STILL) {
++        if now.duration_since(due) > every.max(STILL) && dead.is_zero() {
+             awake = now;
+             empty = empty.map(|_| now);
+         }

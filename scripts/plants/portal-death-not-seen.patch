@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/bin/podportal/replace.rs b/crates/pod-portal/src/bin/podportal/replace.rs
+index 0e9063e1..9019b879 100644
+--- a/crates/pod-portal/src/bin/podportal/replace.rs
++++ b/crates/pod-portal/src/bin/podportal/replace.rs
+@@ -103,7 +103,7 @@ impl Trial {
+         match tokio::time::timeout(STANDBY * 2, new.read_u8()).await {
+             Ok(Ok(_)) | Err(_) => None,
+             // The end of the stream with no byte: its last holder is gone.
+-            Ok(Err(_)) => Some(self.listener),
++            Ok(Err(_)) => Some(self.listener).filter(|_| STANDBY.is_zero()),
+         }
+     }
+ }

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/state.rs b/crates/pod-portal/src/state.rs
+index db2652de..b91b0d11 100644
+--- a/crates/pod-portal/src/state.rs
++++ b/crates/pod-portal/src/state.rs
+@@ -163,7 +163,7 @@ impl Told {
+     /// The count that the log did not tell, when a line for it is due, or now
+     /// with `all`.
+     fn rest(&mut self, all: bool) -> Option<u64> {
+-        if self.untold == 0 || !all && self.told.is_some_and(|told| told.elapsed() < TELL_EVERY) {
++        if self.count > 0 || !all && self.told.is_some_and(|told| told.elapsed() < TELL_EVERY) {
+             return None;
+         }
+         self.told = Some(Instant::now());
