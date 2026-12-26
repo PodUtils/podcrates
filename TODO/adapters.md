@@ -3832,3 +3832,37 @@ sh scripts/plant-each.sh cloudflare-edge-offers-tls12
 ## Done
 
 2026-12-25, `edb06205`, on Linux x86_64: the tests of `pod-cloudflare`, `pod-tls` and `pod-services` pass, and the test `the_edge_gets_an_offer_of_tls_1_3_alone` catches the plant `cloudflare-edge-offers-tls12`. The edge completes a handshake of TLS 1.3 at port 7844 of its two regions, with a valid certificate for `h2.cftunnel.com`.
+
+# T-4540: `pod-warp`: a session that a relay cuts can lose the cause of its end
+
+**Source:** the nightly run 51759701831 at `4cc78b26`, `capped_relay_close_propagates_reason_and_counts_cut_flows` in the job `cross (aarch64)`.
+**Category:** defect
+**Milestone:** M3
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The end of the connection ends the send loop and the receive loop of a session. Only the receive has the cause (`1009
+session byte cap`). When the send is first, the session says "the MASQUE stream has no send capacity any more", and the
+warning `warp.live.overflow` does not name the cap. The test is right.
+
+## Premise
+
+- Read: `pumps` in `net.rs`, `Closed::mark` (the first cause stays), and the panic of the job.
+- Measured under qemu for aarch64 after the change: `overflow` passes 10 runs of 10.
+
+## Approach
+
+The send loop waits for the end of the receive loop, at most 500 ms, before it marks the session.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.

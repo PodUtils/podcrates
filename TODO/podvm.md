@@ -24203,3 +24203,43 @@ sh scripts/plant-each.sh guest-squashfs-room-of-the-stated-size guest-squashfs-c
 ## Done
 
 2026-12-25, `c12b98df`, on Linux x86_64: `cargo test -p pod-guest --all-features --lib -- squashfs:: modloop::` and the tests of `fuzz` pass. `scripts/fuzz.sh 120 squashfs_image` ends with no fault, with the input of the run as a seed. The plants `guest-squashfs-room-of-the-stated-size`, `guest-squashfs-cache-counts-bytes-alone` and `guest-squashfs-read-past-the-end` are caught.
+
+# T-4579: `pod-enter`: `$PLATFORM` of the walk is not that of the loader in a user-mode Linux guest on an Intel CPU
+
+**Source:** the complete check of v0.98.1 on a guest of the fleet, 2026-12-26: `userland::runpath::tests::the_tokens_agree_with_the_loader_of_the_host` failed.
+**Category:** defect
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The loader of glibc 2.39 expands `$PLATFORM` to `haswell` on an Intel CPU of that class, and `glibc_platform` gives `x86_64` there
+when the kernel is user-mode Linux. A `RUNPATH` directory with `$PLATFORM` is then not on the library path of the loader.
+
+## Premise
+
+- Measured: `vendor_id` of `/proc/cpuinfo` is `User Mode Linux` in the guest. The model name is that of the Intel CPU.
+- Read: `glibc_platform` takes the vendor and the features from `/proc/cpuinfo`. glibc takes them from `cpuid`.
+
+## Approach
+
+`intel_haswell` asks the CPU: the vendor of `cpuid` leaf 0, and `is_x86_feature_detected` for the seven features. It reads no file.
+`glibc_platform` takes the class and not a text.
+
+### Release notes
+
+- `pod-enter`: `userland::runpath::glibc_platform` takes `haswell: bool` in place of the text of `/proc/cpuinfo`. `intel_haswell()` gives it.
+
+## Prove
+
+```sh
+cargo test -p pod-enter --all-features --lib userland::runpath
+```
+
+The test against the loader proves the repair on a user-mode Linux guest with an Intel CPU only.
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.

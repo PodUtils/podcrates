@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1675 entries: 220 open, 74 partial, 11 blocked, 1370 done.**
+**1694 entries: 239 open, 74 partial, 11 blocked, 1370 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 12 | 38 | 0 | 360 | 410 |
-| P2 | 107 | 18 | 7 | 735 | 867 |
-| P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 220 | 74 | 11 | 1370 | 1675 |
+| P1 | 22 | 38 | 0 | 360 | 420 |
+| P2 | 113 | 18 | 7 | 735 | 873 |
+| P3 | 104 | 16 | 4 | 269 | 393 |
+| **All** | 239 | 74 | 11 | 1370 | 1694 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1703,6 +1703,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4534](relay.md) | P1 | M | M4 | defect | done | `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client |
 | [T-4535](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: each login refused on a host with many sockets, memory that grows with the logins, and four small faults of the second trial |
 | [T-4536](relay.md) | P1 | S | M4 | defect | partial | `pod-services`, `pod-relay-core`, `pod-relay-serve`: the contracts of 2026-12-25 of the three relays, and a newer contract is no failure of `podrelay conform` |
+| [T-4537](upkeep.md) | P1 | S | M5 | defect | open | Tests that take a Unix system for granted fail on Windows, and a Windows machine with no tools of Microsoft runs the tests |
+| [T-4538](transport.md) | P1 | S | M1 | defect | open | `pod-core`: a UDP server on Windows ends at a client that closes its port before the answer |
+| [T-4539](upkeep.md) | P1 | S | M5 | defect | open | The nightly is red for tests that measure the speed of an emulator or need 127.0.0.2 |
+| [T-4540](adapters.md) | P2 | S | M3 | defect | open | `pod-warp`: a session that a relay cuts can lose the cause of its end |
+| [T-4541](transport.md) | P2 | S | M1 | defect | open | `pod-link`: the dns carrier over HTTPS opens connection after connection when an open takes more than 2 s |
+| [T-4542](relay.md) | P3 | S | M2 | defect | open | `pod-relay`: on Windows a live list misses a pool file that two writes made in one tick of the clock |
+| [T-4543](foundation.md) | P2 | S | M0 | defect | open | `pod-core`: on Windows a private file and a replace refuse a path of more than 260 characters |
+| [T-4544](relay.md) | P3 | S | M4 | defect | open | `pod-relay-serve`: a client that sends a message over the bound can lose the `1009` of the relay |
+| [T-4545](upkeep.md) | P3 | S | M5 | defect | open | Ten tests of `pod-relay-serve` need a umask of 0022 |
 | [T-4550](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: the first bytes of a session at a node can go before its `ready`, and are lost |
 | [T-4551](transport.md) | P0 | S | M1 | defect | partial | `pod-netstack`: the events of a stack stay in memory when nobody reads them |
 | [T-4552](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: a client of the mailbox can fill the memory of the relay with no token |
@@ -1710,15 +1719,25 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4554](relay.md) | P2 | M | M4 | defect | done | `pod-link`, `pod-portal`, `pod-relay-core`, `pod-relay-serve`: the smaller places where memory or a file only grows |
 | [T-4555](relay.md) | P2 | S | M4 | defect | done | `pod-broker`: the test of Node.js fails in one of four runs with Node.js 24.24.0 |
 | [T-4556](relay.md) | P1 | M | M4 | feature | partial | `pod-portal`: a connection that a client opens ahead of its login, whose target is dialed at the first data |
+| [T-4557](relay.md) | P1 | M | M2 | defect | open | `pod-ws`, `pod-session`, `pod-e2e`, `pod-relay`, `podrelay`: a bulk stream asks for large blocks of memory for each message |
+| [T-4559](transport.md) | P1 | S | M1 | defect | open | `pod-netstack`: a reset and a timeout after the end of the read side are invisible |
 | [T-4562](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: an owner check of 1 ms, a hand-over that survives the death of the new server, and the small faults of the third trial |
 | [T-4563](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a segment behind the receive buffer stops the reactor |
 | [T-4564](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a SYN of the peer before the own SYN left stops the reactor |
 | [T-4565](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a RST in a window that does not exist stops the reactor |
 | [T-4566](transport.md) | P0 | S | M1 | feature | partial | `pod-netstack`: a panic in smoltcp ends one socket, and not the stack |
 | [T-4567](transport.md) | P2 | M | M1 | defect | open | `pod-netstack`: the first sequence numbers of smoltcp follow from some of them |
+| [T-4568](transport.md) | P1 | S | M1 | defect | open | `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one |
 | [T-4569](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: the Split-HTTP transport gets 404 from the daemon |
 | [T-4570](transport.md) | P2 | M | M4 | defect | open | `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host |
 | [T-4571](transport.md) | P2 | S | M4 | defect | open | `pod-proxy`: a refused CONNECT with no length waits for its body |
+| [T-4572](transport.md) | P1 | S | M1 | defect | open | `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs |
+| [T-4574](transport.md) | P1 | S | M1 | defect | open | `pod-netstack`: an abort, a close and the wake of a write can get lost |
 | [T-4575](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: a switch for the reads of `/relays.json` that no caller asked for |
+| [T-4577](transport.md) | P1 | M | M1 | defect | open | `pod-netstack`: a packet, a datagram, a write or a FIN waits for the tick or for ever |
+| [T-4578](transport.md) | P2 | S | M1 | defect | open | `pod-netstack`: the RST of a timed-out connection is lost with the address of its listener |
+| [T-4579](podvm.md) | P2 | S | M6 | defect | open | `pod-enter`: `$PLATFORM` of the walk is not that of the loader in a user-mode Linux guest on an Intel CPU |
+| [T-4580](upkeep.md) | P2 | S | M5 | defect | open | Five tests fail in a guest whose network answers each name and each address |
+| [T-4581](relay.md) | P1 | S | M4 | defect | open | `pod-relay`: an upload that starts at once is refused before the node is ready |
 | [T-4582](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reader that is slower than 10 s after the end of the peer loses the last bytes and reads a clean end |
 | [T-4585](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reset after the end of the peer is an error for the reader, and a copy then drops its last bytes |

@@ -11051,3 +11051,319 @@ cargo test -p pod-netstack --all-features --lib fin_reset::
 sh scripts/plant-each.sh netstack-reset-after-the-end-is-an-error
 python3 -I scripts/check-vendor.py
 ```
+
+# T-4538: `pod-core`: a UDP server on Windows ends at a client that closes its port before the answer
+
+**Source:** the first run of the tests on a Windows machine, and a reading of each receive loop.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Windows fails the next receive of a UDP socket with `WSAECONNRESET` (10054) when a datagram that it sent came to a closed
+port, also on a socket that is not connected. A datagram larger than the buffer gives `WSAEMSGSIZE` (10040). The socket is
+good. These loops ended at it, with no line in the log: the DNS forwarder (`Proxy::serve_dns`) and the UDP ASSOCIATE of
+`pod-warp`, the listener of the ntp carrier, the reader of the dns carrier, the sockets of `pod-natprobe`, the WireGuard
+tunnel and the UDP client of `pod-turn`. The listeners of the udp and the dns carrier waited 50 ms (T-3427).
+
+## Premise
+
+- Measured on Windows Server 2022 with the standard library alone: a reply to a closed port, then the receive gives
+  10054, and the receive after it gives the datagram of the next client. 17 bytes into a buffer of 8 give 10040.
+- Read: Linux gives an ICMP error to a connected UDP socket alone. The connected sockets of this repository are the
+  probes, the dials (`reach.rs`), the ntp client and the flows of `pod-session`: each has one peer, and its refusal is
+  the answer that the caller needs.
+
+## Approach
+
+1. `pod_core::datagrams::of_one_datagram` names the errors of one datagram: 10040, 10052, and 10054 on a socket that is
+   not connected. `SystemDatagrams` and `recv_from_socket` go on after them. Each loop uses one of the two.
+2. Not `SIO_UDP_CONNRESET`: it does not stop 10040, the caller binds many of the sockets, and `reach.rs` needs the error.
+3. A socket that fails ends its loop with a line that names the cause.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features datagrams
+cargo test -p pod-warp --all-features --test proxy
+cargo test -p pod-link --all-features --test ntp --test udp
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
+
+# T-4541: `pod-link`: the dns carrier over HTTPS opens connection after connection when an open takes more than 2 s
+
+**Source:** the nightly run 51759701831 at `4cc78b26`, two tests of `dns_doh.rs` in the job `cross (riscv64gc, 3 of 4)`: 5 and 8 connections in place of 1.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The time limit of one query (2 s) also held the open of the shared connection. A query that ended at its limit dropped
+the open, and the next query began a new one. Behind a proxy or a resolver that needs more than 2 s, no link came.
+
+## Premise
+
+- Read: `client.rs` (`query`), `doh.rs` (`Https::ask`), and `Pipe::send` of `pod-dns`.
+- Measured on Windows Server 2022, with a resolver that waits 1.5 s before its TLS handshake and queries of 500 ms: no link
+  after 20 s, and 52 connections.
+- The slow open is the likely cause of the two failures in the emulator. The logs do not show when each connection
+  began. After the change `dns_doh` passes 3 runs of 3 under qemu for riscv64.
+
+## Approach
+
+1. `Pipe::connect` opens the connection, its handshake too, within the time of a connection of the settings (3 s). The
+   query has its limit after it.
+2. The stand-in of the tests gives an open the limit of the test: the tests count connections, not time.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --test dns_doh
+cargo test -p pod-dns --all-features
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
+
+# T-4559: `pod-netstack`: a reset and a timeout after the end of the read side are invisible
+
+**Source:** podnet, 2026-12-25: a flow of its router stays after the RST of the guest.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The peer sends its FIN, and the app reads the end. Then the peer sends a RST, or it goes away and `tcp_timeout` passes. The stack ends the connection, and the stream tells it to a read and to a write only. A relay has neither: its copy read the end, and its other side is silent. It waits for ever, with its sockets and buffers.
+
+## Premise
+
+- Read: `poll_read` in `crates/pod-netstack/src/stack/socket.rs` gives the end with no look at the channel after it read one time the end.
+- Read: `tokio::io::copy_bidirectional` holds the stream as `&mut` and does not read again after the end. Thus a wait for the end of the connection must borrow nothing.
+- The test of a relay with this copy waits for ever with the plant of this entry.
+
+## Approach
+
+1. `TcpStream::closed()` gives a future of `Closed::Reset`, `Closed::TimedOut` or `Closed::Done`. It holds a latch that the reactor and the stream share, and no part of the stream.
+2. The reactor sets the latch at the pass that sees the end, before the RST of a timeout found room on the link. The first value stays.
+3. Our own drop, close and abort set `Done` at once.
+4. The drop of the state of a connection sets the latch too. Thus each future ends, also at a reset of the stack, at its stop and at a panic.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib closed::
+sh scripts/plant-each.sh netstack-end-is-not-told
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
+
+# T-4568: `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one
+
+**Source:** podnet: flows live past their time limit; and a reading of smoltcp 0.14, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The egress of smoltcp stops at the first socket that finds no room, always from the first slot. The time limits, the keepalives and the ends of the sockets behind it do not run while the outbound queue is full.
+
+## Premise
+
+- Read: `socket_egress` leaves its loop at a full device.
+- Measured with a patch that goes on with the loop: no app sees its time limit while the link has no room. The stack tells an app the end of a socket only after smoltcp sent the RST (`close_and_check`), and the RST finds no room.
+- Read: the first slot also takes each free place first, so a busy first socket can hold the others for as long as it has data.
+
+## Approach
+
+1. Go on with the loop, with no second ask of the device in one pass.
+2. Tell the app the end of a socket at its time limit, and keep the socket until its RST left.
+3. Start each pass at another socket: the first one that found no room in the pass before.
+4. Do not ask smoltcp for the next poll while the link has no room: each socket with data answers "now", and the reactor runs about 1000 times in a second. Look at the time limits each 100 ms, and wake when a quarter of the queue is free.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib no_room
+sh scripts/plant-each.sh netstack-full-link-stops-the-timers netstack-first-socket-takes-the-link
+sh scripts/plant-each.sh netstack-full-link-makes-a-loop netstack-end-waits-for-a-full-link
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
+
+# T-4572: `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs
+
+**Source:** a reading of smoltcp 0.14, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Three ACKs of one number ask for a segment again. When the outbound queue is full at that time, smoltcp forgets the request. Its timer is off then, so nothing sends the segment, and the connection hangs.
+
+## Premise
+
+- Read: `dispatch` clears `pending_fast_retransmit` before the send.
+- Proven by the test, which fails with no patch.
+
+## Approach
+
+`0007-fast-retransmit-with-no-room.patch` sets the request again when the send fails.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib no_room
+sh scripts/plant-each.sh netstack-fast-retransmit-lost
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
+
+# T-4574: `pod-netstack`: an abort, a close and the wake of a write can get lost
+
+**Source:** a reading of the crate for T-4559, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+1. An abort and a close of a stream go to the reactor through a queue of 16 places. A full queue loses them with no error: the connection stays open.
+2. A write that finds the channel to the reactor full leaves its waker after that look. A reactor on another thread can empty the channel between the two. It wakes nobody then, and nothing wakes the write later: it waits for ever.
+3. The reads, the accepts and the UDP receives have the same gap. The next look of the reactor heals it, after at most `max_poll_interval`.
+
+## Premise
+
+- Read: `TcpStream::abort`, `shutdown` and the drop ignored the result of `try_send`.
+- Read: the reactor wakes a write only after it took bytes of the app. From an empty channel it takes none.
+- Proven on the code of v0.98.1 (`31f38137`), with the two tests of this entry and no other change of the stack: "the write waits for a channel that is empty", and "the Rst is lost". Thus v0.98.1 has both faults, and so has each version before it with this code.
+- The gap of the write needs a reactor on another thread and a short moment. The test puts the work of the reactor at that place. No program was seen in this wait.
+
+## Approach
+
+1. The asks of the app are bits that it shares with the reactor (`crates/pod-netstack/src/stack/held.rs`). An ask needs no place. The last one of two asks about Nagle stays.
+2. A write looks at the channel again after it left its waker.
+3. The reactor looks again after each mark that it found a channel full.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib asks::
+sh scripts/plant-each.sh netstack-ask-behind-another-is-lost netstack-write-waits-for-an-empty-channel
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
+
+# T-4577: `pod-netstack`: a packet, a datagram, a write or a FIN waits for the tick or for ever
+
+**Source:** a review of the crate with tests, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+1. The reactor receives, serves its sockets, then receives and sends again. What the second receive brings waits for the next tick.
+2. A connection that the peer reset stays while the app has unread bytes. Its writes go to a channel that nobody reads: the first 64 get lost with no error, and the next one waits for ever.
+3. A write after the own shutdown ends the same way.
+4. The FIN of a shutdown waits until the app read each byte. A peer that waits for this FIN before it ends waits too.
+5. A full channel to an app, a full accept queue and a full UDP channel leave a mark, and the reactor looks again after it (T-4574). The order of the two was a release and an acquire. A processor can do the look first, and then both sides miss each other.
+6. The end of a burst of large datagrams goes in small parts, one for each tick.
+7. A pass receives for as long as packets come.
+
+## Premise
+
+- Measured on x86-64, on the code before this entry, with a tick of 3 s: a RST and a FIN in the second receive reach the app after 3 s. Data comes after 12 ms, with the timer of its ACK.
+- Measured: write 65 waits for ever after a reset, and after the own shutdown. No FIN goes in 3 s with 70 unread events.
+- Measured: 157 and 751 marks of 3,000,000 get lost with the old order, in two runs. 0 get lost with the fences.
+- Measured: 6 of 64 datagrams of 20,000 bytes leave in 300 ms, then 3 at each tick.
+- Measured: a link with a thread of its own held one pass for 156 ms, about 360,000 packets.
+- v0.98.1 (`31f38137`) has 3 and 6, measured: write 65 waits for ever, and 6 of 64 datagrams leave in 300 ms. By reading, it has the others too.
+- Read: `AtomicWaker` has no such gap. Its two sides change one variable, so each sees the change of the other. Its test is `a_waker_and_the_room_do_not_miss_each_other`.
+
+## Approach
+
+1. The send after the service receives nothing (`Core::poll_egress` in `pass.rs`).
+2. The end of a connection closes the channel from the app and wakes its write.
+3. The stream itself refuses a write after its own shutdown. A closed channel is not enough: the reactor closes it some time later.
+4. Unread bytes do not hold the FIN.
+5. `Mark` in `mark.rs` has a fence on each side. Each of the three places uses it.
+6. The next pass comes at once while a datagram waits and the link has room.
+7. A pass receives at most 512 packets, as many as the outbound queue of a link holds, so that the answers of one pass find room. The other tasks have a turn between two such passes.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib -- passes:: ends:: marks::
+sh scripts/plant-each.sh netstack-packet-behind-the-service-waits netstack-datagrams-wait-for-the-tick
+sh scripts/plant-each.sh netstack-pass-has-no-bound netstack-mark-has-no-fence netstack-fin-waits-for-the-reader
+sh scripts/plant-each.sh netstack-write-after-a-reset-waits netstack-write-after-the-shutdown-is-taken
+MIRIFLAGS='-Zmiri-disable-isolation -Zmiri-many-seeds=0..16' cargo +nightly miri test -p pod-netstack --lib -- marks::
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
+
+# T-4578: `pod-netstack`: the RST of a timed-out connection is lost with the address of its listener
+
+**Source:** a review of the crate with tests, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A listener can make the stack own one more address. The listener closes, and a connection to that address reaches its time limit while the link has no room. The app gets the end, and the socket stays for its RST (T-4568). The stack gives the address back at once, and smoltcp drops a socket whose address the interface does not have. The peer never gets the RST.
+
+## Premise
+
+- Measured: the RST from the first address of the stack goes, and the RST from the address of a listener does not go in 2 s.
+- No release has this fault: it came with the sockets that wait for their RST.
+
+## Approach
+
+`release_addresses` in `crates/pod-netstack/src/stack/listen.rs` keeps the address of each socket that waits for its RST. The stack gives it back after the RST left.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib the_address_of_a_listener_stays_for_a_reset
+sh scripts/plant-each.sh netstack-address-of-a-reset-goes-first
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.

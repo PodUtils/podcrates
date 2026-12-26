@@ -11611,3 +11611,169 @@ python3 scripts/check-github-numbers.py
 
 2026-12-23, `f157b069`. `a_deleted_issue_is_listed_and_its_row_must_say_so`
 (`crates/pod-todo/src/github.rs`) has a deleted pull request. `scripts/check-github-numbers.py` takes `256 pull deleted`.
+
+# T-4537: Tests that take a Unix system for granted fail on Windows, and a Windows machine with no tools of Microsoft runs the tests
+
+**Source:** the nightly run 51759701831 at `4cc78b26`, the jobs `test (windows-2025)` and `test (windows-11-arm)`; the first run on a Windows Server 2022.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+- `pod-session` `tests/shell_record.rs`: `/srv/work` is not an absolute path on Windows. Five tests fail.
+- `pod-session` `cause.rs`: the code 104 is the reset of Linux alone. The test fails on Windows and macOS.
+- `pod-relay` `tests/cleartext_tried.rs`: the stand-in closes with the body of the mint unread. Windows resets the
+  connection and drops the reply.
+- `pod-relay` `tests/forward_plain.rs`: Windows refuses a connect to a dead port after 2 s, and the staggered open starts
+  the next host after 2 s (`STAGGER`). The test needs the refusal first. A dead port is also let go before its use.
+- `pod-relay-serve` `tests/ssh_reverse_queue.rs`: `a_slow_reader_ends_only_its_own_session` fails 4 of 21 runs on Windows.
+  It allows one loss of the link, and the call C2432 allows two. The small buffers of the loopback of Windows show it.
+
+## Premise
+
+- Read: the logs of the two jobs. Each failure of `pod-session` is the same with `x86_64-pc-windows-gnu`.
+- Measured: with an import library of zig's dlltool and the linker of GCC, 3 of 7 test programs stop with 0xc0000005.
+  With `w64devkit` alone, a probe of C, `raw-dylib`, sockets, an unwind and a process passes.
+
+## Approach
+
+1. The tests give a path on a drive, and the code and the words of `pod_testkit::os::RESET`.
+2. The stand-in reads the body. The dead ports stay held (`pod_testkit::refused`), and the hosts go one at a time.
+   The test of the slow reader takes one or two losses, each with its resume and its line of the relay.
+3. `docs/development.md` says how to run the tests with `w64devkit`.
+4. New tests of `pod-core` on Windows: `Mode::Keep` with an access list, a path past 260 characters, an open reader.
+
+## Prove
+
+```sh
+cargo test -p pod-session -p pod-core --all-features
+cargo test -p pod-relay --all-features --test cleartext_tried --test forward_plain
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
+
+# T-4539: The nightly is red for tests that measure the speed of an emulator or need 127.0.0.2
+
+**Source:** the nightly run 51759701831 at `4cc78b26`, the jobs `cross` of loongarch64, powerpc64le and riscv64gc, and `test (macos-15)`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+- `eight_sessions_of_one_process_share_one_connection_to_the_daemon`: 64 MiB in all within 60 s, in an emulator. With more
+  time, the pool opened a second connection: a CONNECT waited behind the bytes of the other sessions for more than 2 s.
+- `the_pinned_server_opens_with_tls12`: a TLS handshake within the 500 ms that the test of a silent server needs.
+- `the_first_dial_follows_the_data_path`: macOS has no 127.0.0.2.
+- In the run 51873283893 at `06dd66fc`, on arm, armv7 and powerpc64le: two tests of `pod-portal` read `/proc/PID/environ`, which
+  is the one of qemu-user; `a_session_that_the_role_closes_at_its_byte_cap_is_named_in_the_nodes_journal` and
+  `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` end at a guard of 80 s and of 20 s; and
+  `a_published_queue_is_used_past_the_buffer_and_never_passed` needs a stand-in that is slower than the two ends. On aarch64 and
+  riscv64 `sixteen_uploads_at_once_to_one_node_lose_no_link` keeps a link silent for 30 s.
+
+## Premise
+
+- Read: the logs. Eleven of the twelve tests of `ssh_h2` pass there, and the binary ends in 63 to 73 s.
+- Measured under qemu after the change: `proxy` of `pod-rdcleanpath` on riscv64 passes 3 runs of 3.
+
+## Approach
+
+1. The bound of the echo guards a hang: `pod_testkit::host::scaled`. The bytes start once each of the eight sessions is open.
+2. Only the silent server has 500 ms. Each other open has 30 s.
+3. A host that cannot bind 127.0.0.2 skips the test, as `pod-proxy` `tests/screen.rs` does.
+4. In an emulator the two guards scale, the stand-in gives 2 MiB a second, and the tests do not read the `environ` of qemu.
+   The slow operator reads ten times slower, and each of the sixteen uploads has 1 MiB.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test ssh_h2
+cargo test -p pod-rdcleanpath --all-features --test proxy
+cargo test -p pod-relay --all-features --test forward_plain
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
+
+# T-4545: Ten tests of `pod-relay-serve` need a umask of 0022
+
+**Source:** the tests on a Linux guest whose umask is 0002.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The tests write a list of keys with `std::fs::write`. With a umask of 0002 the group can change the file, and the relay refuses
+it, as it must. The tests of `src/ssh/keys/net.rs`, `src/ssh/meet.rs`, `src/bin/podrelay/state.rs`, `meet_iroh`, `nets`,
+`ssh_keys`, `ssh_net` and `ssh_usage` fail then.
+
+## Premise
+
+- Measured: ten tests in seven targets fail with 0002. Two tests of `pod-core` had the same fault, and set the mode 0644 now.
+
+## Approach
+
+One helper of `pod-testkit` that writes a file with the mode 0644, and its use in each of these tests and in `pod-core`.
+
+## Prove
+
+```sh
+(umask 0002 && cargo test -p pod-relay-serve -p pod-core --all-features)
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
+
+# T-4580: Five tests fail in a guest whose network answers each name and each address
+
+**Source:** the complete check of v0.98.1 on a guest of the fleet, 2026-12-26.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The complete check is red on such a host with no fault of the code, so its result depends on the machine:
+
+- `each_source_of_a_name_that_does_not_resolve_has_a_kind` (`pod-dns`) needs a name that does not resolve.
+- `a_silent_first_address_does_not_hold_the_dial`, `dial_addrs_races_the_addresses_of_a_direct_dial` and
+  `a_silent_address_does_not_hold_the_dial` (`pod-proxy`) need an address that gives no connection.
+- `ipv6_only` (`pod-lab`) needs a dummy device in the kernel.
+
+## Premise
+
+- Measured: the guest gives `198.18.0.x` for each name under `.test`, and no address for a name under `.invalid`. A connection to
+  `192.0.2.1` gets through there.
+- Measured: a plain container of the fleet answers `RTM_NEWLINK` of a dummy device with `EOPNOTSUPP`, with each allocator.
+
+## Approach
+
+- The names of the `pod-dns` test are under `.invalid`.
+- `pod_testkit::need_silent!(ADDR)` skips a test, with its reason, when a connection to ADDR gets through.
+- `ipv6_only` skips when the refusal of the lab names the dummy device and `EOPNOTSUPP`.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features --test doh_json
+cargo test -p pod-proxy --all-features --test dial_race --test dialer --test egress
+cargo test -p pod-lab --test lab
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.

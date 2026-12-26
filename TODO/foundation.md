@@ -6026,3 +6026,38 @@ cargo test -p pod-core -p pod-proxy -p pod-quic --all-features
 - A name that the system resolver looks up takes no mark (`crates/pod-core/README.md`).
 - Tests: `sockmark_refuses_a_bad_mark_or_device_and_keeps_none` and
   `sockmark_reaches_the_dial_and_the_datagrams_in_a_namespace` (`crates/pod-core/src/sockmark_tests.rs`).
+
+# T-4543: `pod-core`: on Windows a private file and a replace refuse a path of more than 260 characters
+
+**Source:** a new test of `files::replace` on a Windows machine (T-4537).
+**Category:** defect
+**Milestone:** M0
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`replace`, `create_private`, `new_temp_dir` and `private_dir` call Windows with the path as it is. Windows refuses a path
+of more than 260 characters (248 for a directory) with "The system cannot find the path specified". The standard library
+opens the same path: a program reads its file and cannot write it.
+
+## Premise
+
+- Measured on Windows Server 2022: a path of 300 characters, made and written by `std::fs`, fails at the create of the
+  temporary file.
+
+## Approach
+
+`wide` of `files/closed_win.rs` gives a long path the form `\\?\`, also for a server and its share. Each call of the file
+code uses it.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features on_windows
+```
+
+## Start condition
+
+After `v0.98.1`, which has the fault. The repair is written for the release after it.
