@@ -9,7 +9,7 @@ use pod_ws::frame::{OPCODE_BINARY, Role, encode_slice};
 use pod_ws::{NoTally, server};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream};
 use tokio::task::JoinHandle;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use super::*;
 use crate::carry::{Ended, Times, carry};
@@ -31,7 +31,7 @@ fn shares(room: &Arc<Room>, stall: Duration) -> (DuplexStream, DuplexStream, Joi
     let secs = Duration::from_secs;
     let times = Times { ping: PING, dead: DEAD, stall, linger: secs(5), drain: secs(0), close: secs(2) };
     let task = tokio::spawn(async move {
-        let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
+        let session = server::session(near, Vec::new(), None).holding_close_answer();
         carry(&session, up, &NoTally, times, &room, pending()).await
     });
     (far, target, task)

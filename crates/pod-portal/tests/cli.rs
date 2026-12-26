@@ -265,7 +265,17 @@ async fn a_server_with_no_descriptor_left_says_so_and_goes_on() {
     })
     .await;
     drop(silent);
-    let client = ask(server.at, "/ws", &good()).await.expect("a connection after the flood");
+    // The descriptors of the flood come back one after the other: until then
+    // the server has none for the target.
+    let client = soon("a login after the flood", async {
+        loop {
+            match ask(server.at, "/ws", &good()).await {
+                Ok(client) => break client,
+                Err(refused) => assert_eq!(refused.code(), "refused", "{}", refused.text),
+            }
+        }
+    })
+    .await;
     assert_eq!(soon("the banner", client.read_frame()).await.unwrap().payload, b"hello");
     let (code, json, err) = run(&["status", "--socket", &socket, "--json"]);
     assert_eq!(code, Some(0), "{err}");

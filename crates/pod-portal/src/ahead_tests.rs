@@ -20,7 +20,7 @@ fn times() -> Times {
 
 fn pair() -> (RelaySession<DuplexStream>, RelaySession<DuplexStream>) {
     let (near, far) = tokio::io::duplex(1 << 16);
-    let server = server::session(near, Vec::new(), Some(DEAD)).with_read_chunk(READ).holding_close_answer();
+    let server = server::session(near, Vec::new(), None).with_read_chunk(READ).holding_close_answer();
     (server, RelaySession::new(far, Vec::new(), None, DEAD))
 }
 
@@ -37,7 +37,8 @@ async fn close(client: &RelaySession<DuplexStream>) -> (Option<u16>, String) {
 async fn a_connection_ahead_has_a_longest_time() {
     let (server, client) = pair();
     let start = Instant::now();
-    let (waited, told) = tokio::join!(wait(&server, times(), LIFE, pending()), close(&client));
+    let room = Room::new(1 << 20);
+    let (waited, told) = tokio::join!(wait(&server, times(), LIFE, &room, pending()), close(&client));
     assert_eq!((waited.unwrap_err().why, told), ("ahead_over", (Some(1001), "ahead_over".into())));
     assert!(start.elapsed() >= LIFE && start.elapsed() < LIFE + Duration::from_secs(1));
     assert!(client.frames_received() > 25, "the pings go on: {}", client.frames_received());
@@ -49,17 +50,19 @@ async fn a_stop_ends_a_connection_ahead_at_once() {
     let (server, client) = pair();
     let start = Instant::now();
     let stopped = sleep(Duration::from_secs(30));
-    let (waited, told) = tokio::join!(wait(&server, times(), LIFE, stopped), close(&client));
+    let room = Room::new(1 << 20);
+    let (waited, told) = tokio::join!(wait(&server, times(), LIFE, &room, stopped), close(&client));
     assert_eq!((waited.unwrap_err().why, told.0), ("stopped", Some(1001)));
     assert!(start.elapsed() <= Duration::from_secs(31), "{:?}", start.elapsed());
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_silent_client_ahead_is_dead_after_its_time() {
-    let (server, _client) = pair();
+    let (server, client) = pair();
     let start = Instant::now();
-    assert_eq!(wait(&server, times(), LIFE, pending()).await.unwrap_err().why, "client_dead");
+    assert_eq!(wait(&server, times(), LIFE, &Room::new(1 << 20), pending()).await.unwrap_err().why, "client_dead");
     assert!(start.elapsed() <= DEAD + Duration::from_secs(1), "{:?}", start.elapsed());
+    assert_eq!(close(&client).await, (Some(1001), "client_dead".into()));
 }
 
 /// Data that is here at a stop is the start of a session, and a Close is the
@@ -68,11 +71,11 @@ async fn a_silent_client_ahead_is_dead_after_its_time() {
 async fn data_that_is_here_wins_over_a_stop() {
     let (server, client) = pair();
     client.send_binary(b"SSH-2.0-x").await.unwrap();
-    assert!(wait(&server, times(), LIFE, ready(())).await.is_ok());
+    assert!(wait(&server, times(), LIFE, &Room::new(1 << 20), ready(())).await.is_ok());
     assert_eq!(server.read_frame().await.unwrap().payload, b"SSH-2.0-x");
     let (server, client) = pair();
     client.send_close(1000, "").await.unwrap();
-    assert_eq!(wait(&server, times(), LIFE, ready(())).await.unwrap_err().why, "client_closed");
+    assert_eq!(wait(&server, times(), LIFE, &Room::new(1 << 20), ready(())).await.unwrap_err().why, "client_closed");
     assert_eq!(close(&client).await.0, Some(1000));
 }
 
