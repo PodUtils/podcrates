@@ -282,9 +282,12 @@ impl Core {
             // the listener, and the next `accept` kicks the reactor.
             let permit = match listener.accept_tx.clone().try_reserve_owned() {
                 Ok(permit) => permit,
-                Err(mpsc::error::TrySendError::Full(_)) => {
+                Err(mpsc::error::TrySendError::Full(full)) => {
                     listener.stalled.store(true, Ordering::Release);
-                    return;
+                    // An accept between the first look and the mark kicks
+                    // nothing.
+                    let Ok(permit) = full.try_reserve_owned() else { return };
+                    permit
                 }
                 Err(mpsc::error::TrySendError::Closed(_)) => return,
             };

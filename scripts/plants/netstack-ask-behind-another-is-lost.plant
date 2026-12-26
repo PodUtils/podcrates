@@ -1,0 +1,7 @@
+# An ask of the app finds no place behind another ask that the reactor did not
+# see: an abort and a close get lost.
+ENTRY=T-4574
+GROUP=netstack
+EXPECT='the (Rst|Fin) is lost'
+RUN='cargo test -p pod-netstack --lib an_abort_and_a_close_behind_many_asks_are_not_lost'
+LIMIT=900

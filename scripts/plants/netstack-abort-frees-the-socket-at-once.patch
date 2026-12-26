@@ -1,12 +1,24 @@
 diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
 --- a/crates/pod-netstack/src/stack/service.rs
 +++ b/crates/pod-netstack/src/stack/service.rs
-@@ -221,7 +221,7 @@
+@@ -287,7 +287,7 @@
+         // An aborted socket stays until smoltcp sent its RST: it forgets the
+         // peer then. The app does not wait for a link with no room.
+         if rst_waits(socket) {
+-            return no_room;
++            let _ = no_room;
+         }
      }
-     // An aborted socket stays until smoltcp sent its RST: it forgets the
-     // peer then.
--    if state == tcp::State::Closed && socket.remote_endpoint().is_some() {
-+    if state == tcp::State::Closed && socket.remote_endpoint().is_some() && false {
-         return false;
-     }
-     // A RST of the peer closes a synchronized socket at once; a close passes
+     conn.state = socket.state();
+diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
+--- a/crates/pod-netstack/src/stack/service.rs
++++ b/crates/pod-netstack/src/stack/service.rs
+@@ -62,7 +62,7 @@
+                 // Free the smoltcp socket: with no `remove`, each closed
+                 // connection keeps its two buffers for the life of the
+                 // process.
+-                if rst_waits(self.sockets.get::<tcp::Socket>(conn.handle)) {
++                if rst_waits(self.sockets.get::<tcp::Socket>(conn.handle)) && false {
+                     self.parting.push(conn.handle);
+                 } else {
+                     self.drop_socket(conn.handle);

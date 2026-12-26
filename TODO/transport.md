@@ -10785,6 +10785,89 @@ cargo test -p pod-netstack --all-features --lib closed::
 sh scripts/plant-each.sh netstack-end-is-not-told
 ```
 
+# T-4560: `pod-netstack`: each packet and each closed connection costs new memory
+
+**Source:** podnet, 2026-12-25, with a patch.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+A new buffer for each packet costs more than the work on the packet. The allocator of musl maps, faults in and unmaps each large block. A connection with a large `tcp_buffer` costs the zeros of its whole buffers, also when it carries some bytes.
+
+## Premise
+
+- Measured by podnet on a user-mode kernel, with the allocator of musl and the pool in its pump, p50 of 7 to 12 rounds in rotated order, before and after the patch:
+
+| line | before | after |
+|---|---|---|
+| 1 stream out of a guest, MTU 65520 | 115 MB/s | 270 MB/s |
+| its CPU for 1 GB | 11.6 s | 2.5 s |
+| 1 stream out of a guest, MTU 1500 | 38 MB/s | 46 MB/s |
+| its CPU for 1 GB | 18.1 s | 10.8 s |
+| 1 stream into a guest, MTU 65520 | 257 MB/s | 266 MB/s |
+| its CPU for 1 GB | 3.4 s | 2.8 s |
+| 8 streams each way, CPU for 1 GB | 7.6 s | 4.6 s |
+| new connections in one second | 703 | 1066 |
+
+- Read: in the first form of the patch, a socket held its range by a slice with a static lifetime. The socket set, a map from the socket to its memory and the order of the fields kept it right. Each path that removes a socket dropped it before its range. A move of a socket to another set needs the same care by hand, and the net under the reactor (T-4566) makes such a move.
+- Tried on that form: the tests of the crate with no access to each free range (`mprotect`) found no use after the end. Miri found no fault in the use of the ranges, and reported a planted second slice of one range.
+- Not measured: the gain with mimalloc (T-4558), and the memory of 1,000 open connections in podnet.
+
+## Approach
+
+1. `Buffers`: one pool for the packets, the events to the app and the bytes of its writes, at most 2 MiB, empty after two seconds with no use.
+2. On Linux, each buffer of a TCP socket from 128 KiB up is a range of its own. A page costs memory at its first use. A closed connection leaves its ranges for the next one: at most 16 MiB, for at most 3 s.
+3. The buffer of a socket owns its range (`vendor/patches/smoltcp/0009-owned-ring-storage.patch`), and each slice borrows it. The unsafe code is the private module `map` of `crates/pod-netstack/src/stack/ring.rs`. No caller keeps a rule for it.
+4. A socket that a panic left gives its range to the kernel, and never to another socket.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib ring::
+cargo test -p pod-netstack --all-features --lib the_memory_of_a_socket_that_a_panic_left_is_not_used_again
+MIRIFLAGS=-Zmiri-disable-isolation cargo +nightly miri test -p pod-netstack --lib -- ring::a_buffer_owns ring::the_free
+sh scripts/plant-each.sh netstack-ranges-have-no-bound netstack-pool-has-no-bound
+sh scripts/plant-each.sh netstack-packet-buffer-not-given-back netstack-broken-socket-gives-its-memory-back
+```
+
+# T-4574: `pod-netstack`: an abort, a close and the wake of a write can get lost
+
+**Source:** a reading of the crate for T-4559, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+1. An abort and a close of a stream go to the reactor through a queue of 16 places. A full queue loses them with no error: the connection stays open.
+2. A write that finds the channel to the reactor full leaves its waker after that look. A reactor on another thread can empty the channel between the two. It wakes nobody then, and nothing wakes the write later: it waits for ever.
+3. The reads, the accepts and the UDP receives have the same gap. The next look of the reactor heals it, after at most `max_poll_interval`.
+
+## Premise
+
+- Read: `TcpStream::abort`, `shutdown` and the drop ignored the result of `try_send`.
+- Read: the reactor wakes a write only after it took bytes of the app. From an empty channel it takes none.
+- The two tests fail with the plants of this entry. The gap of the write needs two threads and a short moment. The test puts the work of the reactor at that place.
+
+## Approach
+
+1. The asks of the app are bits that it shares with the reactor (`crates/pod-netstack/src/stack/held.rs`). An ask needs no place. The last one of two asks about Nagle stays.
+2. A write looks at the channel again after it left its waker.
+3. The reactor looks again after each mark that it found a channel full.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib asks::
+sh scripts/plant-each.sh netstack-ask-behind-another-is-lost netstack-write-waits-for-an-empty-channel
+```
+
 # T-4570: `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host
 
 **Source:** podnet (PodUtils/podnet@T-974), 2026-12-26: `podnet warp up --tun` inside a network namespace.

@@ -42,19 +42,17 @@ impl<T: Clone + Send + Sync + 'static> Latch<T> {
     }
 
     /// The value, now or later. The future holds the latch only.
-    pub(super) fn wait(self: Arc<Self>) -> impl Future<Output = T> + Send + 'static {
-        async move {
-            loop {
-                let notified = self.notify.notified();
-                tokio::pin!(notified);
-                // Register first: a value between the check and the wait is
-                // not lost.
-                notified.as_mut().enable();
-                if let Some(value) = self.get() {
-                    return value;
-                }
-                notified.await;
+    pub(super) async fn wait(self: Arc<Self>) -> T {
+        loop {
+            let notified = self.notify.notified();
+            tokio::pin!(notified);
+            // Register first: a value between the check and the wait is not
+            // lost.
+            notified.as_mut().enable();
+            if let Some(value) = self.get() {
+                return value;
             }
+            notified.await;
         }
     }
 }

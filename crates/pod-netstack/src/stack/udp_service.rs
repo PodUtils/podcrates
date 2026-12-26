@@ -440,7 +440,10 @@ fn flush(conn: &mut UdpConn) {
             }
             Err(mpsc::error::TrySendError::Full(())) => {
                 conn.read_stalled.store(true, Ordering::Release);
-                return;
+                // A receive between the first look and the mark kicks nothing.
+                if conn.to_app.capacity() == 0 {
+                    return;
+                }
             }
             Err(mpsc::error::TrySendError::Closed(())) => {
                 conn.backlog.clear();

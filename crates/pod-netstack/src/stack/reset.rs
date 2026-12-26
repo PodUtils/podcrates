@@ -151,9 +151,9 @@ impl Drop for Core {
 }
 
 impl Drop for Conn {
-    /// Tell the end, and wake a write that waits for room in the channel from the app: it
-    /// then sees the closed channel. The close comes first, so that a write
-    /// between the wake and the drop does not wait again.
+    /// Wake a write that waits for room in the channel from the app: it then
+    /// sees the closed channel. The close comes first, so that a write between
+    /// the wake and the drop does not wait again. Then tell the end.
     fn drop(&mut self) {
         self.from_app.close();
         self.write_waker.wake();
