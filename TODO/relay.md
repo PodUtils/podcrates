@@ -19055,14 +19055,11 @@ python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/
 6. `Exit::Forbidden(words)` with how the socket before the refusal ended. `Drawn::refused` says whether the token is too old,
    and else names the causes and the way to learn which one it is: a new draw.
 
-What is written: each step. The tests of `pod-relay`, `pod-relay-core` and the ones below of `pod-relay-serve` pass on Linux x86_64.
-`podrelay conform` against the control host and `tcp-ap-south-1.ssh.relay.ajam.dev`: 23 pass, 0 fail, 3 not seen.
+What is written: each step. On Linux x86_64 the tests of `pod-relay-core` and `pod-relay-serve` pass, with those of `pod-relay`
+before the merge of v0.98.1 and its `wire_vectors` after it. The three plants are caught, and so are the six older ones whose
+patches moved with the code. `podrelay conform` passes against the control host and `tcp-ap-south-1.ssh.relay.ajam.dev`.
 
-What is open:
-
-- A run of `wire_vectors` and of the tokens of `pod-relay-core` with the wire version 7. `scripts/check-wire-vectors.py` passes.
-- A run of the three plants, and of the six older ones whose patches moved with the code. Each patch applies.
-- The flags of podssh and podnet for the wish.
+What is open: the flags of podssh and podnet for the wish.
 
 ### Release notes
 
@@ -19183,8 +19180,9 @@ sh scripts/plant-each.sh portal-paused-server-cuts portal-ipv6-remembered-alone 
 `podrelay conform` has the row `split http` (`crates/pod-relay-serve/src/conform/split.rs`), required where `/relays.json` offers
 the transport:
 
-- A malformed id gets the `400` of the road. A middleware marks it with `X-Relay-Answer`. The Worker of the version
-  2026-12-25-r4 does not, so its row passes with a remark: a client cannot tell that refusal from a proxy's by the header.
+- A malformed id gets the `400` of the road. `podrelay` marks it with `X-Relay-Answer: relay`, the one value that the clients
+  read. The Worker of the version 2026-12-25-r4 sends no mark, and the relay role of podssh sends `1`. Their rows pass with a
+  remark: a client cannot tell that refusal from a proxy's by the header. A middleware with no mark fails.
 - The road takes the token of the run. With `--target`, a session brings the first bytes of the target.
 
 ## Prove

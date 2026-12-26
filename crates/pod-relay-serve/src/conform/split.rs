@@ -66,12 +66,18 @@ fn refusal(kind: Kind, answer: &Response) -> Verdict {
         let said = answered("POST", SHOWN, answer);
         return Verdict::Fail(format!("/relays.json offers the transport, and a malformed id got no 400: {said}"));
     }
-    match (answer.header(ANSWER_HEADER) == Some(ANSWER), kind) {
-        (true, _) => Verdict::Pass,
-        (false, Kind::Worker) if ours => Verdict::Noted(format!("the refusal has no {ANSWER_HEADER}")),
-        (false, _) => {
+    match (answer.header(ANSWER_HEADER), kind) {
+        (Some(ANSWER), _) => Verdict::Pass,
+        // The road answered, with a mark that the clients do not read as one.
+        (Some(mark), _) if ours => {
+            let mark = pod_core::text::one_line(mark);
+            Verdict::Noted(format!("the refusal has {ANSWER_HEADER}: {mark}, and a client reads {ANSWER} alone"))
+        }
+        (None, Kind::Worker) if ours => Verdict::Noted(format!("the refusal has no {ANSWER_HEADER}")),
+        (None, _) => {
             Verdict::Fail(format!("{}, with no {ANSWER_HEADER}: a proxy's refusal", answered("POST", SHOWN, answer)))
         }
+        (Some(_), _) => Verdict::Fail(format!("{}, not in the words of the road", answered("POST", SHOWN, answer))),
     }
 }
 
@@ -129,24 +135,26 @@ async fn first_bytes(web: &Web, host: &Host, token: &str, session: &str) -> Resu
 mod tests {
     use super::*;
 
-    fn answer(status: u16, marked: bool, body: &str) -> Response {
-        let mark = (ANSWER_HEADER.to_ascii_lowercase(), ANSWER.to_string());
-        let headers = if marked { vec![mark] } else { Vec::new() };
+    fn answer(status: u16, mark: Option<&str>, body: &str) -> Response {
+        let headers = mark.map(|mark| (ANSWER_HEADER.to_ascii_lowercase(), mark.to_string())).into_iter().collect();
         Response { status, reason: String::new(), headers, body: body.as_bytes().to_vec(), url: String::new() }
     }
 
     #[test]
     fn a_host_that_offers_the_transport_answers_a_malformed_id_itself() {
         let ours = "split: bad session id\n";
-        assert_eq!(refusal(Kind::Middleware, &answer(400, true, ours)), Verdict::Pass);
-        assert!(matches!(refusal(Kind::Worker, &answer(400, false, ours)), Verdict::Noted(_)));
-        for (kind, status, marked, body) in [
-            (Kind::Middleware, 404, true, "no road of this middleware has this path"),
-            (Kind::Middleware, 400, false, ours),
-            (Kind::Worker, 400, false, "<html><title>400 Bad Request</title></html>"),
-            (Kind::Worker, 503, false, "relay: split-http transport is not enabled on this host"),
+        assert_eq!(refusal(Kind::Middleware, &answer(400, Some(ANSWER), ours)), Verdict::Pass);
+        assert!(matches!(refusal(Kind::Worker, &answer(400, None, ours)), Verdict::Noted(_)));
+        // The relay role of podssh marks its refusals with 1.
+        let older = refusal(Kind::Middleware, &answer(400, Some("1"), ours));
+        assert!(matches!(&older, Verdict::Noted(why) if why.contains("X-Relay-Answer: 1")), "{older:?}");
+        for (kind, status, mark, body) in [
+            (Kind::Middleware, 404, Some(ANSWER), "no road of this middleware has this path"),
+            (Kind::Middleware, 400, None, ours),
+            (Kind::Worker, 400, None, "<html><title>400 Bad Request</title></html>"),
+            (Kind::Worker, 503, None, "relay: split-http transport is not enabled on this host"),
         ] {
-            let verdict = refusal(kind, &answer(status, marked, body));
+            let verdict = refusal(kind, &answer(status, mark, body));
             assert!(matches!(&verdict, Verdict::Fail(why) if why.contains(&status.to_string())), "{verdict:?}");
         }
     }
