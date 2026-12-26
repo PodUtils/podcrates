@@ -69,8 +69,6 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
         started = start => started?,
         () = signals.next() => return Ok(()),
     };
-    let second = socket2::SockRef::from(&listener).try_clone().map_err(no_listener)?;
-    let handing = Handing::new(second.into());
     let at = listener.local_addr().unwrap_or(flags.listen);
     let targets: Vec<String> = portal.status().targets.into_iter().map(|target| target.name).collect();
     log.note(
@@ -82,27 +80,48 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
             .with("pid", std::process::id())
             .with("version", env!("CARGO_PKG_VERSION")),
     );
-    let accepts = tokio::spawn(portal.clone().serve(listener));
-    // The port decides alone whether this server starts: with no status
-    // socket it is still the way into the machine. The accepts run before
-    // the socket is made, as a file system can hang.
-    let _board = flags.status_socket.as_deref().and_then(|path| {
-        let served = super::board::serve(path, portal.clone(), handing.clone());
-        served.inspect_err(|e| log.note(&Note::warn("portal.no_status").failed(e))).ok()
-    });
-    // This server accepts and has the path of the status socket.
-    if let Some(Err(e)) = old.map(Old::end) {
-        log.note(&Note::warn("portal.not_replaced").with("text", e.to_string()));
-    }
-    let replaced = tokio::select! {
-        () = signals.next() => false,
-        () = handing.gone() => true,
+    let (mut listener, mut old) = (listener, old);
+    let mut _board = None;
+    // Whether a new server has the listener, and whether a signal came after.
+    let (replaced, signalled) = loop {
+        let second = socket2::SockRef::from(&listener).try_clone().map_err(no_listener)?;
+        let handing = Handing::new(second.into());
+        let accepts = tokio::spawn(portal.clone().serve(listener));
+        // The port decides alone whether this server starts: with no status
+        // socket it is still the way into the machine. The accepts run before
+        // the socket is made, as a file system can hang.
+        _board = flags.status_socket.as_deref().and_then(|path| {
+            let served = super::board::serve(path, portal.clone(), handing.clone());
+            served.inspect_err(|e| log.note(&Note::warn("portal.no_status").failed(e))).ok()
+        });
+        // This server accepts and has the path of the status socket.
+        if let Some(Err(e)) = old.as_mut().map(Old::serves) {
+            log.note(&Note::warn("portal.not_replaced").with("text", e.to_string()));
+        }
+        let trial = loop {
+            tokio::select! {
+                () = signals.next() => break None,
+                trial = handing.gone() => break Some(trial),
+                () = tokio::time::sleep(replace::STANDBY), if old.is_some() => old.take().into_iter().for_each(Old::release),
+            }
+        };
+        // The end of this server is not its death: the one before it ends too.
+        old.take().into_iter().for_each(Old::release);
+        // The end of the task and of the second descriptor closes the listener:
+        // the port is free from here, or a new server has it.
+        handing.close();
+        accepts.abort();
+        let _ = accepts.await;
+        let Some(trial) = trial else { break (false, false) };
+        log.note(&Note::info("portal.handed_over").with("open", portal.status().open));
+        let again = tokio::select! {
+            died = trial.died() => died,
+            () = signals.next() => break (true, true),
+        };
+        let Some(again) = again else { break (true, false) };
+        log.note(&Note::warn("portal.serves_again").with("text", "the new server died"));
+        listener = TcpListener::from_std(again).map_err(no_listener)?;
     };
-    // The end of the task and of the second descriptor closes the listener:
-    // the port is free from here, or a new server has it.
-    handing.close();
-    accepts.abort();
-    let _ = accepts.await;
     let open = portal.status().open;
     log.note(
         &Note::info("portal.stopping")
@@ -115,7 +134,9 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
     // open connections keep their time.
     let hurried = async {
         if replaced {
-            signals.next().await;
+            if !signalled {
+                signals.next().await;
+            }
             let open = portal.status().open;
             log.note(&Note::info("portal.drains").with("open", open));
         }

@@ -4,8 +4,12 @@
 use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use pod_core::{Class, Failure, Stage};
+
+/// How long an old server can serve again.
+pub const STANDBY: Duration = Duration::from_secs(5);
 
 /// No server can take the listener.
 pub struct Handing;
@@ -15,7 +19,7 @@ impl Handing {
         Arc::new(Handing)
     }
 
-    pub async fn gone(&self) {
+    pub async fn gone(&self) -> Trial {
         std::future::pending().await
     }
 
@@ -37,8 +41,19 @@ pub fn method() -> pod_control::Extra {
 pub struct Old;
 
 impl Old {
-    pub fn end(self) -> std::io::Result<()> {
+    pub fn serves(&mut self) -> std::io::Result<()> {
         Ok(())
+    }
+
+    pub fn release(self) {}
+}
+
+/// A new server, which is never there.
+pub struct Trial;
+
+impl Trial {
+    pub async fn died(self) -> Option<TcpListener> {
+        None
     }
 }
 
