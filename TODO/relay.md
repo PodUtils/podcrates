@@ -19064,3 +19064,8 @@ forward road call `closing` after a `1009`.
 cargo test -p pod-relay-serve --all-features --test ssh_mailbox --test ssh_forward
 cargo test -p pod-ws --all-features
 ```
+
+## Done
+
+2026-12-26, the commit of T-4544. `a_message_past_the_mailbox_s_size_ends_its_connection` with a message of 8 MiB passes 0 runs
+of 10 before and 10 of 10 now on Windows Server 2022.

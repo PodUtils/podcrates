@@ -3862,3 +3862,8 @@ The send loop waits for the end of the receive loop, at most 500 ms, before it m
 ```sh
 cargo test -p pod-warp --all-features
 ```
+
+## Done
+
+2026-12-26, `a87e895a`. `a_failed_send_leaves_the_cause_to_the_receive` (`crates/pod-warp/src/net/tracked.rs`) fails with the
+send of before. `overflow` passes 10 runs of 10 under qemu for aarch64.
