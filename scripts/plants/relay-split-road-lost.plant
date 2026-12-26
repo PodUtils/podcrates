@@ -1,0 +1,6 @@
+# The table of the daemon does not know the prefix of the Split-HTTP
+# transport. The test that goes through each route must fail.
+ENTRY=T-4569
+GROUP=relay
+EXPECT='test route::tests::each_route_of_the_ssh_roads_has_a_road \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --lib -- route::tests::each_route_of_the_ssh_roads_has_a_road --exact'

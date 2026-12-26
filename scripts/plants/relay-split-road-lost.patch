@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/route.rs b/crates/pod-relay-serve/src/route.rs
+index b48ad070..f0c754e2 100644
+--- a/crates/pod-relay-serve/src/route.rs
++++ b/crates/pod-relay-serve/src/route.rs
+@@ -44,7 +44,7 @@ pub fn road(target: &str) -> Road {
+         _ if path.starts_with(CONNECT) || path.starts_with(TOKEN_FORM) => Road::Ssh,
+         _ if routes::layer_serves(path) || routes::reverse_serves(path) || routes::mailbox_serves(path) => Road::Ssh,
+         _ if routes::leg_serves(path) || routes::net_serves(path) => Road::Ssh,
+-        _ if routes::http_road_serves(path) || path.starts_with(routes::path::SPLIT_HTTP) => Road::Ssh,
++        _ if routes::http_road_serves(path) => Road::Ssh,
+         ssh::path::TRACE => Road::Ssh,
+         _ if routes::probe_serves(path) => Road::Ssh,
+         ssh::path::LLMS | ssh::path::LLMS_FULL => Road::Docs,

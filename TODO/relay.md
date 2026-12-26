@@ -19078,3 +19078,33 @@ cargo test -p pod-ws --all-features
 cargo test -p pod-portal --all-features
 sh scripts/plant-each.sh portal-paused-server-cuts portal-ipv6-remembered-alone portal-death-not-seen portal-refusals-untold
 ```
+
+# T-4569: `podrelay`: the Split-HTTP transport gets 404 from the daemon
+
+**Source:** the agent of the relays, 2026-12-26: `podrelay` v0.98.0 beside `podssh relay serve` on a middleware, before the change of the program.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+`/relays.json` of `podrelay` offers the transport `split`, and `pod-relay-serve` serves `/s/ID`. The table of the daemon (`route::road`) did not have the prefix, so each request got `404` with `no road of this middleware has this path`. A client that prefers this transport could not use it at a `podrelay`.
+
+## Premise
+
+- Measured by the agent of the relays on the loopback of the middleware: `podssh relay serve` answers `400` with `X-Relay-Answer` to a malformed id, `podrelay` v0.98.0 answers `404` without it.
+- Read: the tests of the transport call the ssh road and not the daemon, so they passed.
+
+## Approach
+
+`road` sends `/s/` to the ssh road. A test goes through each route of `routes::ROUTES` and finds the ones that the table does not know.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --lib route
+cargo test -p pod-relay-serve --all-features --test daemon a_session_of_split_http_passes_through_the_daemon
+sh scripts/plant-each.sh relay-split-road-lost
+```

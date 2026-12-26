@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1664 entries: 217 open, 69 partial, 11 blocked, 1367 done.**
+**1665 entries: 217 open, 70 partial, 11 blocked, 1367 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 1 | 0 | 3 | 4 |
-| P1 | 12 | 34 | 0 | 360 | 406 |
+| P1 | 12 | 35 | 0 | 360 | 407 |
 | P2 | 104 | 18 | 7 | 735 | 864 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 217 | 69 | 11 | 1367 | 1664 |
+| **All** | 217 | 70 | 11 | 1367 | 1665 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1711,3 +1711,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4555](relay.md) | P2 | S | M4 | defect | done | `pod-broker`: the test of Node.js fails in one of four runs with Node.js 24.24.0 |
 | [T-4556](relay.md) | P1 | M | M4 | feature | partial | `pod-portal`: a connection that a client opens ahead of its login, whose target is dialed at the first data |
 | [T-4562](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: an owner check of 1 ms, a hand-over that survives the death of the new server, and the small faults of the third trial |
+| [T-4569](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: the Split-HTTP transport gets 404 from the daemon |

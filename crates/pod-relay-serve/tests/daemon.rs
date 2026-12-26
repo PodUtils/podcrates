@@ -307,6 +307,46 @@ async fn a_request_of_another_road_on_a_kept_connection_of_the_http_road_takes_i
     assert!(head.starts_with("HTTP/1.1 204 "), "{head}");
 }
 
+/// The Split-HTTP transport (`/s/ID`) goes through the daemon's own router, at
+/// each name of its certificate: a session carries bytes and ends, and a
+/// malformed id gets the road's `400` with its header, not the `404` of a path
+/// that no road has (T-4569).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_session_of_split_http_passes_through_the_daemon() {
+    let running = daemon(Admission::Open, 64).await;
+    let target = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = target.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((mut tcp, _)) = target.accept().await {
+            tokio::spawn(async move {
+                let (mut read, mut write) = tcp.split();
+                let _ = tokio::io::copy(&mut read, &mut write).await;
+            });
+        }
+    });
+    let now = pod_iroh::serve::now_ms();
+    let token = pod_relay_core::token::mint(&common::secret(), pod_relay_core::token::Scope::Forward, now, 3_600_000);
+    let token = token.unwrap();
+    for (n, name) in NAMES.into_iter().enumerate() {
+        let id = format!("{n:032x}");
+        let mut tls = running.connect(name).await;
+        for (request, body, want) in [
+            (format!("POST /s/{id}?host=127.0.0.1&port={port}&piggyback=1&wait=5000"), "ping", "HTTP/1.1 200 "),
+            (format!("DELETE /s/{id}"), "", "HTTP/1.1 2"),
+            ("POST /s/0000000000000000".to_string(), "", "HTTP/1.1 400 "),
+        ] {
+            let head = format!("Host: {name}\r\nX-Relay-Token: {token}\r\nContent-Length: {}\r\n", body.len());
+            tls.write_all(format!("{request} HTTP/1.1\r\n{head}\r\n{body}").as_bytes()).await.unwrap();
+            let (head, answer) = one_answer(&mut tls).await;
+            assert!(head.starts_with(want), "{name}: {request}: {head}");
+            assert!(head.contains(pod_ws::client::ANSWER_HEADER), "{name}: {request}: {head}");
+            if !body.is_empty() {
+                assert_eq!(answer, body.as_bytes(), "{name}: the echo");
+            }
+        }
+    }
+}
+
 /// A planned stop of the daemon (`Daemon::stop`, at SIGTERM) closes a
 /// session of the forward road through the TLS listener with `1012 relay
 /// restarting`.
