@@ -241,16 +241,13 @@ async fn an_old_end_and_a_new_one_carry_a_stream_with_no_loss() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sixteen_uploads_at_once_to_one_node_lose_no_link() {
     const STREAMS: usize = 16;
-    // In an emulator 4 MiB each keep a link silent for the 30 s after which a
-    // session takes it for dead. 16 MiB in all still pass the queue.
-    let size = if pod_testkit::host::emulated() { MIB } else { 4 * MIB };
     let role = Role::start().await;
     let handler = sessions(echo(Arc::default())).within(PAIR_WINDOW_MAX);
     let carried = with_node(&role, handler, async |[part, _]| {
         let several = at(part, Some(QUEUE as u64));
         let mut streams = Vec::new();
         for _ in 0..STREAMS {
-            streams.push(stream(start(&several, layer()).await, size, async || {}));
+            streams.push(stream(start(&several, layer()).await, 4 * MIB, async || {}));
         }
         all(streams).await
     })

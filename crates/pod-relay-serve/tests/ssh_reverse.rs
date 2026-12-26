@@ -98,7 +98,7 @@ async fn node_with(pair: Pair, handler: Local, settings: Settings, stop: oneshot
 /// `pod-relay`'s operator on `name`. With no `pace`, `sent` goes up and the
 /// same count comes back, then the input ends; with a `pace`, nothing goes
 /// up, the input stays open, and 16 KiB is read at a time with a pause after
-/// each read, until the session ends. Its outcome, and what came back.
+/// each read, until the relay says the backpressure. Its outcome, and what came back.
 async fn operate(role: &Role, name: &str, token: &str, sent: Vec<u8>, pace: Option<Duration>) -> (Outcome, Vec<u8>) {
     let ctx = context();
     let config = OperatorConfig {
@@ -123,7 +123,11 @@ async fn operate(role: &Role, name: &str, token: &str, sent: Vec<u8>, pace: Opti
                     Ok(0) | Err(_) => break,
                     Ok(n) => got.resize(got.len() + n, 0),
                 }
-                tokio::time::sleep(pause).await;
+                // Once the relay ended the session, its Close waits behind
+                // the bytes: the relay lets the connection go after 5 s.
+                if !role.said("reverse backpressure") {
+                    tokio::time::sleep(pause).await;
+                }
             },
             // An echoed session keeps WINDOW at most in flight.
             None => {
