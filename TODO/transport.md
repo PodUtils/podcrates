@@ -10751,3 +10751,61 @@ cargo test -p pod-netstack --all-features --lib events
 ```
 
 podnet repeats its 40,000 connections with the tag.
+
+# T-4570: `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host
+
+**Source:** podnet (PodUtils/podnet@T-974), 2026-12-26: `podnet warp up --tun` inside a network namespace.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`set_dns` writes the resolver file, or asks `systemd-resolved`, of the mount namespace that it sees. A process in a network namespace of its own often shares both with the host. The host then gets the resolver of the tunnel, and the namespace gets none.
+
+## Premise
+
+Measured by podnet on a test machine: the resolver of the host changed for one to two minutes. podnet has a repair of its own and calls this function no more.
+
+## Approach
+
+Change a resolver only when it belongs to the same network namespace, and say what to do when that is not proven. podnet's rules: the listening socket of `systemd-resolved` is in this namespace; process 1 has the same network namespace, or the same network devices; a file that `systemd-resolved` of the host writes stays as it is.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features --lib route
+```
+
+A test in a network namespace (it needs root) finds the file of the host as it was.
+
+# T-4571: `pod-proxy`: a refused CONNECT with no length waits for its body
+
+**Source:** podnet (PodUtils/podnet@T-975), 2026-12-26.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A proxy can refuse a CONNECT with `403` or `503`, give no `Content-Length`, and keep its connection open. The client then waits for a body that does not come: podnet measured 2.0 to 2.9 s for each dial. A program that has another way loses this time each time.
+
+## Premise
+
+Read: `connect.rs` reads the body of a refusal for its reason, with a bound of its own.
+
+## Approach
+
+The status decides the refusal at once. Read a body only when a length or chunks announce one, or when bytes are there already.
+
+## Prove
+
+```sh
+cargo test -p pod-proxy --all-features connect
+```
+
+A proxy that refuses with no length and stays open: the dial ends in less than 100 ms, with the status in its words.
