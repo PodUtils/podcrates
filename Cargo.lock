@@ -4576,7 +4576,7 @@ dependencies = [
 
 [[package]]
 name = "pod-alloc"
-version = "0.98.0"
+version = "0.98.1"
 dependencies = [
  "libc",
  "mimalloc",
