@@ -1,0 +1,6 @@
+# The old podportal does not serve again when the new one dies: the test of its
+# listener must fail.
+ENTRY=T-4562
+GROUP=relay
+EXPECT='test replace::tests::only_the_death_of_a_new_server_gives_the_listener_back \.\.\. FAILED'
+RUN='cargo test -p pod-portal --features cli --bin podportal -- replace::tests::only_the_death_of_a_new_server_gives_the_listener_back'

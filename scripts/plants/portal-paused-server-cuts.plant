@@ -1,0 +1,6 @@
+# podportal counts the time in which it stood still itself: the test of a client
+# that lives must fail.
+ENTRY=T-4562
+GROUP=relay
+EXPECT='test carry::tests::a_client_has_its_time_again_after_the_server_stood_still \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- carry::tests::a_client_has_its_time_again_after_the_server_stood_still'

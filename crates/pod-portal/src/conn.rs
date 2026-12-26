@@ -37,11 +37,12 @@ const REFUSE_REST: usize = 64 * 1024;
 /// Serve the connection `tcp` of the peer `from` until its end.
 /// `socket` is held to the end: a stop waits for it.
 pub(crate) async fn serve(portal: Arc<Portal>, mut socket: Socket, mut tcp: TcpStream, from: SocketAddr) {
+    let start = Instant::now();
     let (ticket, mut cut) = portal.waiting.enter();
     tune(&tcp, portal.settings.dead_after);
     let head = tokio::select! {
         biased;
-        _ = &mut cut => return,
+        _ = &mut cut => return crowded(&portal, &tcp, from),
         () = hurried(&portal, &mut socket) => return,
         head = tokio::time::timeout(portal.settings.bounds.head, admitted(&portal, &mut tcp)) => head,
     };
@@ -60,7 +61,7 @@ pub(crate) async fn serve(portal: Arc<Portal>, mut socket: Socket, mut tcp: TcpS
         Ok(Err(None)) | Err(_) => return,
     };
     drop(ticket);
-    let request = Admitted { target, key, pending, from };
+    let request = Admitted { target, key, pending, from, took: start.elapsed(), whole: Instant::now() };
     let ready = match lazy {
         true => opened_ahead(&portal, tcp, request, &mut socket).await,
         false => opened(&portal, tcp, request).await,
@@ -78,6 +79,23 @@ struct Admitted {
     /// The bytes that came after the head.
     pending: Vec<u8>,
     from: SocketAddr,
+    /// The time from the accept to the whole request, and its end.
+    took: Duration,
+    whole: Instant,
+}
+
+/// The times of a login for the log, in ms.
+struct Steps {
+    /// From the accept to the whole request.
+    request: u64,
+    /// From the whole request to the 101.
+    answer: u64,
+    /// The owner check and the dial.
+    dial: u64,
+}
+
+fn millis(time: Duration) -> u64 {
+    u64::try_from(time.as_millis()).unwrap_or(u64::MAX)
 }
 
 /// An open connection with its slot and its target.
@@ -87,11 +105,13 @@ struct Ready {
     up: TcpStream,
     /// The number of the place where it waited, and the time.
     ahead: Option<(u64, Duration)>,
+    steps: Steps,
 }
 
+/// No idle bound: [`crate::quiet`] finds a dead client.
 fn session(portal: &Portal, tcp: TcpStream, pending: Vec<u8>, read: usize) -> RelaySession<TcpStream> {
     let most = portal.settings.max_message;
-    server::session(tcp, pending, Some(portal.settings.dead_after))
+    server::session(tcp, pending, None)
         .with_limits(Limits { message: most, frame: most })
         .with_read_chunk(read)
         .holding_close_answer()
@@ -117,7 +137,7 @@ async fn reached(portal: &Portal, target: usize, from: SocketAddr) -> Result<(Sl
 
 /// Dial the target, then answer the upgrade.
 async fn opened(portal: &Portal, mut tcp: TcpStream, request: Admitted) -> Option<Ready> {
-    let Admitted { target, key, pending, from } = request;
+    let Admitted { target, key, pending, from, took, whole } = request;
     let (slot, up) = match reached(portal, target, from).await {
         Ok(reached) => reached,
         Err(refusal) => {
@@ -125,14 +145,16 @@ async fn opened(portal: &Portal, mut tcp: TcpStream, request: Admitted) -> Optio
             return None;
         }
     };
+    let dial = millis(whole.elapsed());
     tcp.write_all(&server::switching(&key)).await.ok()?;
-    Some(Ready { session: session(portal, tcp, pending, READ), slot, up, ahead: None })
+    let steps = Steps { request: millis(took), answer: millis(whole.elapsed()), dial };
+    Some(Ready { session: session(portal, tcp, pending, READ), slot, up, ahead: None, steps })
 }
 
 /// Answer the upgrade, wait for the first data, then dial the target. A target
 /// that is not reached is a Close with the word of its refusal.
 async fn opened_ahead(portal: &Portal, mut tcp: TcpStream, request: Admitted, socket: &mut Socket) -> Option<Ready> {
-    let Admitted { target, key, pending, from } = request;
+    let Admitted { target, key, pending, from, took, whole } = request;
     let place = match portal.state.ahead() {
         Ok(place) => place,
         Err(open) => {
@@ -145,10 +167,11 @@ async fn opened_ahead(portal: &Portal, mut tcp: TcpStream, request: Admitted, so
     tcp.write_all(&server::switching_with(&key, &[ahead::HEADER])).await.ok()?;
     let session = session(portal, tcp, pending, ahead::READ);
     let (start, times) = (Instant::now(), portal.times());
+    let mut steps = Steps { request: millis(took), answer: millis(whole.elapsed()), dial: 0 };
     let name = portal.settings.targets[target].name.as_str();
     let line = |event| Note::info(event).with("id", place.id).with("target", name);
     portal.note(line("portal.ahead").with("from", from.to_string()));
-    let waited = ahead::wait(&session, times, portal.settings.ahead_life, socket.stopped()).await;
+    let waited = ahead::wait(&session, times, portal.settings.ahead_life, &portal.room, socket.stopped()).await;
     let took = start.elapsed();
     if let Err(ended) = waited {
         let mut note = line("portal.ahead_close").with("why", ended.why).with("seconds", took.as_secs());
@@ -161,8 +184,12 @@ async fn opened_ahead(portal: &Portal, mut tcp: TcpStream, request: Admitted, so
     }
     let id = place.id;
     drop(place);
+    let asked = Instant::now();
     match reached(portal, target, from).await {
-        Ok((slot, up)) => Some(Ready { session: session.with_read_chunk(READ), slot, up, ahead: Some((id, took)) }),
+        Ok((slot, up)) => {
+            steps.dial = millis(asked.elapsed());
+            Some(Ready { session: session.with_read_chunk(READ), slot, up, ahead: Some((id, took)), steps })
+        }
         Err(refusal) => {
             ahead::refuse(&session, times.close, refusal.code).await;
             None
@@ -172,13 +199,17 @@ async fn opened_ahead(portal: &Portal, mut tcp: TcpStream, request: Admitted, so
 
 /// Copy the bytes of an open connection until its end.
 async fn run(portal: &Portal, ready: Ready, target: usize, from: SocketAddr, mut socket: Socket) {
-    let Ready { session, slot, up, ahead } = ready;
+    let Ready { session, slot, up, ahead, steps } = ready;
     let session = Arc::new(session);
     let heard = session.clone();
     slot.opened(Arc::new(move || heard.last_heard().elapsed()));
     let name = portal.settings.targets[target].name.as_str();
     let line = |note: Note| note.with("id", slot.id).with("target", name);
-    let mut open = line(Note::info("portal.open")).with("from", from.to_string());
+    let mut open = line(Note::info("portal.open"))
+        .with("from", from.to_string())
+        .with("request_ms", steps.request)
+        .with("answer_ms", steps.answer)
+        .with("dial_ms", steps.dial);
     if let Some((id, waited)) = ahead {
         open = open.with("ahead", id).with("ahead_seconds", waited.as_secs());
     }
@@ -242,6 +273,18 @@ async fn admitted(portal: &Portal, tcp: &mut TcpStream) -> Result<(usize, String
     };
     let (target, key) = portal.settings.admit(&head).map_err(Some)?;
     Ok((target, key, pending, portal.settings.max_ahead > 0 && ahead::asked(&head)))
+}
+
+/// Answer the oldest connection with no whole request, which a newer one cuts.
+/// The answer goes to the buffer of the kernel with no wait, so a flood of
+/// connections holds nothing here.
+fn crowded(portal: &Portal, tcp: &TcpStream, from: SocketAddr) {
+    let refusal = Refusal::from(Code::Crowded);
+    portal.refused(&refusal, None, from);
+    // A socket that closes with unread bytes is reset.
+    let mut rest = [0u8; 4096];
+    while tcp.try_read(&mut rest).is_ok_and(|bytes| bytes == rest.len()) {}
+    let _ = socket2::SockRef::from(tcp).send(&refusal.answer());
 }
 
 /// Write the refusal and end the connection. The bytes that the client still

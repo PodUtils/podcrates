@@ -52,7 +52,9 @@ impl Owner {
     /// of the port is its own and on the loopback.
     #[cfg(target_os = "linux")]
     pub fn check(&self) -> Result<SocketAddr, Code> {
-        linux::check_at(Path::new("/"), self, crate::listeners::Order::of_host())
+        use crate::listeners::{Order, Six};
+        static SIX: std::sync::LazyLock<Six> = std::sync::LazyLock::new(Six::default);
+        linux::check_at(Path::new("/"), self, Order::of_host(), &SIX)
     }
 
     /// This system has no `/proc` of Linux.
@@ -73,18 +75,26 @@ mod linux {
 
     use super::Owner;
     use crate::code::Code;
-    use crate::listeners::{Order, on_port};
+    use crate::listeners::{Order, Six, on_port};
 
     /// The index of field 22 in the fields after the name, which starts at
     /// field 3.
     const START: usize = 22 - 3;
 
     /// [`Owner::check`] with the `/proc` under `root`, whose tables have
-    /// `order`.
-    pub(super) fn check_at(root: &Path, owner: &Owner, order: Order) -> Result<SocketAddr, Code> {
+    /// `order`. No refusal comes from the memory `six`: the tables are then read
+    /// again.
+    pub(super) fn check_at(root: &Path, owner: &Owner, order: Order, six: &Six) -> Result<SocketAddr, Code> {
+        match check_with(root, owner, order, six) {
+            Err(_) if six.forget(owner.port) => check_with(root, owner, order, six),
+            checked => checked,
+        }
+    }
+
+    fn check_with(root: &Path, owner: &Owner, order: Order, six: &Six) -> Result<SocketAddr, Code> {
         let process = root.join(format!("proc/{}", owner.pid));
         same_process(&process, &owner.start)?;
-        let rows = on_port(root, owner.port, order)?;
+        let rows = on_port(root, owner.port, order, six)?;
         let Some((first, _)) = rows.first() else { return Err(Code::NoListener) };
         let held = held(&process.join("fd"))?;
         if rows.iter().any(|(_, inode)| !held.contains(inode)) {

@@ -21,10 +21,10 @@ podportal check-owner /run/portal/vm.json
 
 1. The head of the request has 5 s, 16 KiB and 100 lines. At most 64
    connections with no token wait, apart from `--max-connections`; one more
-   cuts the oldest one.
-2. The token and the `Origin` are checked together. One answer alone comes
-   before them: `not_websocket` for a head that is too large or malformed,
-   which has no token to check. It tells nothing of the state of the server.
+   cuts the oldest one, which gets `crowded`.
+2. The token and the `Origin` are checked together. Two answers come
+   before them, as there is no token to check: `not_websocket` for a head that is
+   too large or malformed, and `crowded`. They tell nothing of the sessions.
    A line that ends with a bare LF is malformed. After the token, an upgrade
    with `Transfer-Encoding`, a `Content-Length` or two `Sec-WebSocket-Key`
    fields is refused too: a proxy in front could read it another way. One
@@ -39,7 +39,10 @@ podportal check-owner /run/portal/vm.json
    message of the client is one write. Both sockets have `TCP_NODELAY`.
 6. The server pings each `--ping`, also while the target takes no bytes. A
    client that sends nothing for `--dead-after`, no pong either, is dead, and
-   so is one that takes no bytes for 60 s.
+   so is one that takes no bytes for 60 s. It gets the Close 1001 with the reason
+   `client_dead`: a client that slept reads it when it goes on. When the server
+   itself stood still, as on a machine that was paused, each client has its whole
+   time again.
 7. A target that acknowledges no byte for `--stall-after`, while bytes for it
    wait, ends the connection with the Close 1011. The default is two times
    `--dead-after`: 120 s. A guest whose disk is busy can stand still for
@@ -127,11 +130,22 @@ podportal serve ... --listen 0.0.0.0:8080 --status-socket /run/portal/status.soc
    backlog: no connect is refused, and no connection of the backlog is reset.
 2. The new server accepts, takes the path of the status socket, and tells the
    old one. The old one stops its accepts, and answers each request that it
-   accepted. It goes on for its own `--drain` and ends with the exit code 0.
-3. Do not stop the old server first, and do not let a supervisor start it
+   accepted.
+3. The old server stands by for 5 s. When the new one dies in that time, the old
+   one serves again, with its sessions and its status socket. Connects wait in
+   the backlog until then, and none is refused.
+4. After that, or as soon as the new server ends normally or is replaced, the old
+   one ends its connections that wait ahead. It goes on for its own `--drain` and
+   ends with the exit code 0.
+5. Do not stop the old server first, and do not let a supervisor start it
    again.
 
 * When the new server ends before it serves, the old one goes on.
+* The two never serve at the same time past the moment of the change: the kernel
+  tells the old server of the death of the new one, by the end of the stream
+  between them. A new server that hangs is not dead. The old one ends 10 s after
+  the change then.
+* The events of the log are `portal.handed_over` and `portal.serves_again`.
 * The first SIGTERM or SIGINT to the old server after the replacement changes
   nothing: it ends already, and its connections keep their `--drain`. The log has
   `portal.drains`. The second signal ends it at once.
@@ -161,6 +175,7 @@ secret, an address or a path of the host.
 | `unknown_target` | 404 | no target has the path or the name |
 | `busy` | 429 | each slot is taken; the body has `open` and `limit`, and a header `Retry-After` |
 | `ahead_full` | 429 | each place of `--max-ahead` is taken; the body and the header as for `busy` |
+| `crowded` | 503 | 64 connections wait with no whole request, and this one was the oldest; a header `Retry-After` |
 | `no_listener` | 502 | nothing listens on the port of the owner file |
 | `foreign_listener` | 502 | another process holds a socket that listens on the port |
 | `beyond_loopback` | 502 | a socket of the process listens on an address that is not the loopback |
@@ -191,10 +206,19 @@ its own on the loopback, for the time of one read. On a kernel with another
 order, such as gVisor, each check reads the whole table. A table with a line
 that does not parse is `owner_unreadable`.
 
-The check runs two times for each login, and costs about 13 ms of processor
-time in all on a host with 5000 sockets, and 23 ms with 50000. Nearly all of it
-is the end of `/proc/net/tcp6`: with few IPv6 connections, the kernel looks
-through its whole table of connections for the next line.
+The check runs two times for each login: before the dial, and after it. In a row
+of logins it costs 1.5 to 2 ms of processor time for both, with 5000 and with
+80000 sockets on the host. `/proc/net/tcp` is read each time. What
+`/proc/net/tcp6` said of a port holds for 10 s, as the kernel looks through all
+its connections to end that table: 5 to 12 ms, which the first login after a
+pause pays one time.
+
+So a second listener, of IPv6, beside the target's own one on an IPv4 loopback
+address can be told as `foreign_listener` or `beyond_loopback` 10 s late. It gets
+no login in that time, whoever its user is: the server dials the IPv4 address,
+and the kernel gives that connection to the IPv4 listener. A listener of IPv4,
+one that ended, another process and another start are seen at once, and no
+refusal comes from what is remembered.
 
 The check is a second line of defence: a program of the same user can still
 write the file. A target with a fixed address has no check.
@@ -265,12 +289,18 @@ goes on: the port alone decides whether it starts.
 
 Each line is one JSON object of `schemas/log.v1.schema.json`, on the error
 output or in `--log-file`. The events: `portal.up`, `portal.refused`,
-`portal.ahead`, `portal.ahead_close` (with `why`), `portal.open` (with `ahead`,
-the `id` of its `portal.ahead`, where it waited), `portal.close` (with `why`), `portal.accept_failed`,
-`portal.memory`, `portal.no_status`, `portal.not_replaced`, `portal.waits`, `portal.log_kept`,
-`portal.stopping` (with `replaced`), `portal.drains`, `portal.down` and `portal.failed`. No line
-has a token or a header. The refusals of one code give at most one line in 10 s, with their count, and so do the failed accepts. A
-thread of its own writes the lines, and drops lines when 1024 wait.
+`portal.ahead`, `portal.ahead_close` (with `why`), `portal.open` (with
+`ahead`, the `id` of its `portal.ahead`, where it waited), `portal.close`
+(with `why`), `portal.accept_failed`, `portal.memory`, `portal.no_status`,
+`portal.not_replaced`, `portal.waits`, `portal.log_kept`, `portal.handed_over`,
+`portal.serves_again`, `portal.stopping` (with `replaced`), `portal.drains`,
+`portal.down` and `portal.failed`. No line has a token or a header.
+`portal.open` has `request_ms` (from the accept to the whole request),
+`answer_ms` (from there to the `101`) and `dial_ms` (the owner check and the
+dial). The time of a line has milliseconds. The refusals of one code give at
+most one line in 10 s, with their count, and so do the failed accepts. The
+last count comes within 20 s, or at the stop. A thread of its own writes the
+lines, and drops lines when 1024 wait.
 
 `podportal` opens the file of `--log-file` again at SIGHUP. For logrotate:
 

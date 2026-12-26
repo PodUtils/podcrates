@@ -91,20 +91,20 @@ def serving(exe: str, work: Path, targets: dict[str, str], more: list[str]) -> t
     return compare.start("podportal", exe, args, port, env, work / "podportal.log"), port, token
 
 
-def banner(listener: socket.socket) -> None:
-    """A target that greets each connection and holds it until its end."""
+def banner(listener: socket.socket, most: int) -> None:
+    """A target that greets each connection and holds the last `most` ones."""
     held = []
     while True:
         sock, _ = listener.accept()
         sock.sendall(b"SSH-2.0-greeting\r\n")
         held.append(sock)
-        if len(held) > 2 * COUNT:
+        if len(held) > most:
             held.pop(0).close()
 
 
-def greeter() -> int:
+def greeter(most: int = 2 * COUNT) -> int:
     listener = socket.create_server(("127.0.0.1", 0), backlog=1024)
-    threading.Thread(target=banner, args=(listener,), daemon=True).start()
+    threading.Thread(target=banner, args=(listener, most), daemon=True).start()
     return listener.getsockname()[1]
 
 
@@ -153,7 +153,8 @@ def sleepers(count: int) -> None:
 
 def owner(options, work: Path) -> dict[str, float]:
     row = {}
-    at, pid = greeter(), os.getpid()
+    # As few descriptors as an sshd has: the check looks at each one.
+    at, pid = greeter(8), os.getpid()
     birth = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
     (work / "owner.json").write_text(json.dumps({"port": at, "pid": pid, "start": birth}))
     for count in options.sockets:

@@ -1,10 +1,10 @@
 diff --git a/crates/pod-portal/src/stall.rs b/crates/pod-portal/src/stall.rs
-index 56220f99..8c5ac2f0 100644
+index c4c29d08..fd29c775 100644
 --- a/crates/pod-portal/src/stall.rs
 +++ b/crates/pod-portal/src/stall.rs
-@@ -150,7 +150,7 @@ impl<I: Up> AsyncWrite for Watched<'_, I> {
-             ready!(wait.look.as_mut().poll(cx));
-             let now = Instant::now();
+@@ -164,7 +164,7 @@ impl<I: Up> AsyncWrite for Watched<'_, I> {
+                 wait.since = now;
+             }
              wait.look.as_mut().reset(now + every);
 -            let queued = this.up.queued();
 +            let queued: Option<u64> = None;

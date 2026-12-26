@@ -34,8 +34,7 @@ pub(crate) const STALLED: &str = "target_stalled";
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Times {
     pub(crate) ping: Duration,
-    /// The bound of a silent client while its target takes no bytes; else
-    /// the idle bound of the session holds.
+    /// The bound of a silent client. The session has no idle bound of its own.
     pub(crate) dead: Duration,
     pub(crate) stall: Duration,
     pub(crate) linger: Duration,
@@ -51,8 +50,7 @@ pub(crate) struct Ended {
 }
 
 /// Copy between the session of a client and the stream `up` of its target
-/// until one of them ends, the client is silent for the idle bound of the
-/// session, the target takes no byte for `stall`, or `drain` passed after
+/// until one of them ends, the client is silent for `dead`, the target takes no byte for `stall`, or `drain` passed after
 /// `stopped`. `room` holds the bytes of a client that is read while its target
 /// takes nothing.
 pub(crate) async fn carry<S, I>(
@@ -81,8 +79,7 @@ where
     let pinged = async {
         // The pings alone, with no count of the missed answers: while the
         // target takes no bytes, the client is not read, and the count says
-        // nothing. A read that waits past the idle bound finds a dead client,
-        // and `quiet` finds one that nobody reads. The pings go on in that
+        // nothing. `quiet` finds a dead client. The pings go on in that
         // time: a client that counts each byte as life can wait for a target
         // that stands still, and find a dead network.
         let lost = session.watch_liveness(times.ping, u32::MAX).await;
@@ -124,10 +121,7 @@ where
             let failure = Failure::from(lost);
             Ended { why: word(&failure), failure: Some(failure) }
         }
-        () = quiet::dead(session, &held, times.dead, room) => {
-            let failure = Failure::new(Stage::WebSocket, Class::Timeout, quiet::words(times.dead));
-            Ended { why: word(&failure), failure: Some(failure) }
-        }
+        stalled = quiet::dead(session, &held, times.dead, room) => cut(session, times, stalled).await,
         () = stuck => {
             let failure = Failure::new(Stage::Connect, Class::Timeout, stall::words(times.stall));
             Ended { why: STALLED, failure: Some(failure) }
@@ -136,10 +130,25 @@ where
     }
 }
 
+/// The word of a client that is dead, and the reason of its Close: a client that
+/// stood still and goes on sees that its session was cut.
+const DEAD: &str = "client_dead";
+
+/// End the session of a dead client, with a Close that it can still read.
+/// `stalled` is what [`quiet::dead`] gave.
+pub(crate) async fn cut<S>(session: &RelaySession<S>, times: Times, stalled: bool) -> Ended
+where
+    S: AsyncRead + AsyncWrite,
+{
+    let _ = timeout(times.close, session.send_close(code::GOING_AWAY, DEAD)).await;
+    let failure = Failure::new(Stage::WebSocket, Class::Timeout, quiet::words(times.dead, stalled));
+    Ended { why: DEAD, failure: Some(failure) }
+}
+
 /// The word of a failure of the copy, by its stage and its class.
 pub(crate) fn word(failure: &Failure) -> &'static str {
     match (failure.stage, failure.class) {
-        (Stage::WebSocket, Class::Timeout) => "client_dead",
+        (Stage::WebSocket, Class::Timeout) => DEAD,
         (Stage::WebSocket, Class::Protocol) => "client_broke_the_protocol",
         (Stage::WebSocket, Class::Policy) => "message_too_large",
         (Stage::WebSocket, _) => "client_lost",

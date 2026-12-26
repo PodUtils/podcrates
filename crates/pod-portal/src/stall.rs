@@ -11,7 +11,7 @@
 
 use std::io;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
@@ -61,12 +61,19 @@ pub(crate) struct Held {
     /// Told at the failure.
     pub(crate) stalled: Notify,
     waits: AtomicBool,
+    /// The waits that began.
+    waited: AtomicU64,
 }
 
 impl Held {
     /// Whether a write waits for the target now: the client is not read then.
     pub(crate) fn waits(&self) -> bool {
         self.waits.load(Ordering::Relaxed)
+    }
+
+    /// The count of the waits that began: it tells one that ended already.
+    pub(crate) fn waited(&self) -> u64 {
+        self.waited.load(Ordering::Relaxed)
     }
 }
 
@@ -142,13 +149,20 @@ impl<I: Up> AsyncWrite for Watched<'_, I> {
         if let Poll::Ready(done) = Pin::new(&mut this.up).poll_write(cx, bytes) {
             return this.ended(done);
         }
-        this.held.waits.store(true, Ordering::Relaxed);
+        if !this.held.waits.swap(true, Ordering::Relaxed) {
+            this.held.waited.fetch_add(1, Ordering::Relaxed);
+        }
         let every = (this.limit / 8).min(LOOK);
         loop {
             let start = || Wait { since: Instant::now(), acked: None, look: Box::pin(sleep(every)) };
             let wait = this.wait.get_or_insert_with(start);
             ready!(wait.look.as_mut().poll(cx));
             let now = Instant::now();
+            // This program itself stood still, as on a machine that was paused:
+            // the target could not be seen.
+            if now.duration_since(wait.look.deadline()) >= (this.limit / 4).max(LOOK * 2) {
+                wait.since = now;
+            }
             wait.look.as_mut().reset(now + every);
             let queued = this.up.queued();
             let acked = queued.map(|queued| this.sent.saturating_sub(queued));

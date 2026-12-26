@@ -187,9 +187,22 @@ async fn connections_with_no_token_take_no_slot() {
     // Nine connections came to a line of four: the client was the last one.
     for n in 0..5 {
         let got = soon("the cut of a silent connection", silent.join_next()).await.unwrap().unwrap();
-        assert!(got.is_empty(), "connection {n}: {got:?}");
+        let got = String::from_utf8(got).unwrap();
+        assert!(got.starts_with("HTTP/1.1 503 ") && got.contains("\"crowded\""), "connection {n}: {got:?}");
     }
     assert!(silent.try_join_next().is_none(), "a line with room cuts nobody");
+    assert_eq!(served.portal.status().refused["crowded"], 5);
+    // The rest of the count comes at the stop.
+    served.portal.stop().await;
+    let told: u64 = served
+        .notes
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|note| note.fields.get("code") == Some(&"crowded".into()))
+        .map(|note| note.fields["count"].as_u64().unwrap())
+        .sum();
+    assert_eq!(told, 5);
 }
 
 /// A connection that shows no token ends after the time of a head.

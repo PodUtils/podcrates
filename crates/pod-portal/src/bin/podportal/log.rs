@@ -66,7 +66,8 @@ struct Line<'a> {
 
 /// `note` as one line with its end, at the time `at`.
 pub fn line(shape: Shape, note: &Note, at: SystemTime) -> String {
-    let time = pod_core::clock::rfc3339(at);
+    let ms = at.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |time| time.subsec_millis());
+    let time = pod_core::clock::rfc3339(at).replace('Z', &format!(".{ms:03}Z"));
     if shape == Shape::Text {
         return format!("{time} {} {note}\n", note.level);
     }

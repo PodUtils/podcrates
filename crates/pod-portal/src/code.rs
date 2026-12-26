@@ -20,6 +20,9 @@ pub enum Code {
     Busy,
     /// Each place of the connections that are opened ahead is taken.
     AheadFull,
+    /// Too many connections wait with no whole request. The oldest one got
+    /// this answer.
+    Crowded,
     /// Nothing listens on the port of the target.
     NoListener,
     /// Another process holds a listening socket on the port of the target.
@@ -40,12 +43,13 @@ pub enum Code {
 }
 
 impl Code {
-    pub const ALL: [Code; 13] = [
+    pub const ALL: [Code; 14] = [
         Code::Forbidden,
         Code::NotWebsocket,
         Code::UnknownTarget,
         Code::Busy,
         Code::AheadFull,
+        Code::Crowded,
         Code::NoListener,
         Code::ForeignListener,
         Code::BeyondLoopback,
@@ -64,6 +68,7 @@ impl Code {
             Code::UnknownTarget => "unknown_target",
             Code::Busy => "busy",
             Code::AheadFull => "ahead_full",
+            Code::Crowded => "crowded",
             Code::NoListener => "no_listener",
             Code::ForeignListener => "foreign_listener",
             Code::BeyondLoopback => "beyond_loopback",
@@ -82,6 +87,7 @@ impl Code {
             Code::NotWebsocket => 400,
             Code::UnknownTarget => 404,
             Code::Busy | Code::AheadFull => 429,
+            Code::Crowded => 503,
             _ => 502,
         }
     }
@@ -94,6 +100,7 @@ impl Code {
             Code::UnknownTarget => "No target has this path or this name.",
             Code::Busy => "Each connection of the limit is in use.",
             Code::AheadFull => "Each place of the connections that are opened ahead is in use.",
+            Code::Crowded => "Too many connections wait with no request.",
             Code::NoListener => "Nothing listens on the port of the target.",
             Code::ForeignListener => "Another process listens on the port of the target.",
             Code::BeyondLoopback => "The target listens on an address that is not the loopback.",
@@ -111,7 +118,7 @@ impl Code {
         match self {
             Code::Forbidden => Class::Refused,
             Code::NotWebsocket | Code::UnknownTarget => Class::Usage,
-            Code::Busy | Code::AheadFull | Code::OwnerChanged => Class::TempFail,
+            Code::Busy | Code::AheadFull | Code::Crowded | Code::OwnerChanged => Class::TempFail,
             Code::NoListener | Code::Refused => Class::Unavailable,
             Code::ForeignListener | Code::BeyondLoopback => Class::Policy,
             Code::OwnerFileMissing => Class::NotFound,
@@ -184,7 +191,7 @@ impl Refusal {
             ("Cache-Control", "no-store"),
             ("Connection", "close"),
         ];
-        if self.full.is_some() {
+        if self.full.is_some() || self.code == Code::Crowded {
             headers.push(("Retry-After", RETRY_AFTER));
         }
         // No header holds a line break: the head is always made.
@@ -205,7 +212,7 @@ mod tests {
         assert_eq!(names.len(), Code::ALL.len());
         for code in Code::ALL {
             assert!(code.sentence().ends_with('.') && code.sentence().matches(". ").count() == 0, "{code}");
-            assert!((400..=502).contains(&code.status()), "{code}");
+            assert!((400..=503).contains(&code.status()), "{code}");
         }
     }
 

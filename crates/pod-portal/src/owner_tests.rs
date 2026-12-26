@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::linux::check_at;
 use super::*;
-use crate::listeners::Order;
+use crate::listeners::{Order, Six};
 
 const PID: u32 = 4242;
 const HEAD: &str = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n";
@@ -62,8 +62,8 @@ fn loopback(inode: u64) -> String {
 }
 
 fn check(root: &Root) -> Result<String, Code> {
-    let whole = check_at(&root.0, &owner(), Order::Any).map(|at| at.to_string());
-    let early = check_at(&root.0, &owner(), Order::ListenersFirst).map(|at| at.to_string());
+    let whole = check_at(&root.0, &owner(), Order::Any, &Six::default()).map(|at| at.to_string());
+    let early = check_at(&root.0, &owner(), Order::ListenersFirst, &Six::default()).map(|at| at.to_string());
     assert_eq!(whole, early, "a table with its listeners first gives one answer");
     whole
 }
@@ -114,13 +114,90 @@ fn a_host_with_many_sockets_has_its_answer() {
     assert_eq!(check(&root(&[9], &format!("{}{many}", loopback(11)), "")), Err(Code::ForeignListener));
 }
 
+/// What is remembered of IPv6 is a second listener alone. Each fact of IPv4 is
+/// read for each check, and no refusal comes from the memory.
+#[test]
+fn the_memory_of_ipv6_refuses_nothing_and_hides_no_ipv4_listener() {
+    let (six, at) = (Six::default(), Ok("127.0.0.1:2022".to_string()));
+    let v6 = |inode| {
+        let addr = format!("{}{}{}{}:07E6", word([0; 4]), word([0; 4]), word([0; 4]), word([0, 0, 0, 1]));
+        format!("{HEAD}{}", row(&addr, V6_ANY, "0A", inode))
+    };
+    let root = root(&[11, 12], &loopback(11), "");
+    let (tcp, tcp6) = (root.0.join("proc/net/tcp"), root.0.join("proc/net/tcp6"));
+    let check = || check_at(&root.0, &owner(), Order::ListenersFirst, &six).map(|at| at.to_string());
+    fs::write(&tcp6, v6(12)).unwrap();
+    assert_eq!(check(), at);
+    // The process closed its second listener: the memory names an inode that
+    // nobody holds, and the tables decide.
+    fs::remove_file(root.0.join(format!("proc/{PID}/fd/4"))).unwrap();
+    fs::write(&tcp6, HEAD).unwrap();
+    assert_eq!(check(), at);
+    // Seen some seconds late, as no connection to 127.0.0.1 goes there.
+    fs::write(&tcp6, v6(99)).unwrap();
+    assert_eq!(check(), at);
+    assert!(six.forget(2022));
+    assert_eq!(check(), Err(Code::ForeignListener));
+    fs::write(&tcp6, HEAD).unwrap();
+    assert_eq!(check(), at);
+    // The listener of IPv4 is another one, or none: at once.
+    fs::write(&tcp, format!("{HEAD}{}", loopback(99))).unwrap();
+    assert_eq!(check(), Err(Code::ForeignListener));
+    fs::write(&tcp, format!("{HEAD}{}", loopback(11))).unwrap();
+    assert_eq!(check(), at);
+    fs::write(&tcp, HEAD).unwrap();
+    assert_eq!(check(), Err(Code::NoListener));
+    // With no listener of IPv4, the target is one of IPv6: no memory of it.
+    fs::write(&tcp6, v6(11)).unwrap();
+    assert_eq!(check(), Ok("[::1]:2022".into()));
+    fs::write(&tcp6, v6(99)).unwrap();
+    assert_eq!(check(), Err(Code::ForeignListener));
+}
+
+/// The kernel gives a connection to 127.0.0.1 to the listener there, and never
+/// to one of IPv6 on the same port, with each option that lets both listen.
+#[test]
+fn no_listener_of_ipv6_gets_a_connection_to_an_ipv4_one() {
+    use socket2::{Domain, Socket, Type};
+    pod_testkit::need_loopback!();
+    let listens = |domain, at: std::net::SocketAddr, only: Option<bool>, reuse: bool| -> std::io::Result<TcpListener> {
+        let socket = Socket::new(domain, Type::STREAM, None)?;
+        only.map_or(Ok(()), |only| socket.set_only_v6(only))?;
+        socket.set_reuse_address(true)?;
+        socket.set_reuse_port(reuse)?;
+        socket.bind(&at.into())?;
+        socket.listen(64)?;
+        Ok(socket.into())
+    };
+    let mut beside = 0;
+    for reuse in [false, true] {
+        let target = listens(Domain::IPV4, "127.0.0.1:0".parse().unwrap(), None, reuse).unwrap();
+        let at = target.local_addr().unwrap();
+        for (addr, only) in [("::1", true), ("::", true), ("::", false), ("::ffff:127.0.0.1", false)] {
+            let addr = std::net::SocketAddr::new(addr.parse().unwrap(), at.port());
+            // Not beside the IPv4 one, or a host with no IPv6.
+            let Ok(other) = listens(Domain::IPV6, addr, Some(only), reuse) else { continue };
+            beside += 1;
+            other.set_nonblocking(true).unwrap();
+            for _ in 0..20 {
+                let _client = std::net::TcpStream::connect(at).unwrap();
+                target.accept().unwrap();
+                assert!(other.accept().is_err(), "{addr} (only v6: {only}, SO_REUSEPORT: {reuse}) got it");
+            }
+        }
+    }
+    if beside == 0 {
+        pod_testkit::host::skip_line("this host has no IPv6");
+    }
+}
+
 /// Where the kernel does not list the listeners first, one of another process
 /// after a connection is found. A line that does not parse gives no answer.
 #[test]
 fn a_foreign_listener_behind_a_connection_is_found() {
     let waits = row(&format!("{}:0050", word([127, 0, 0, 1])), V4_ANY, "06", 0);
     let behind = root(&[9], &format!("{}{waits}{}", loopback(9), loopback(11)), "");
-    assert_eq!(check_at(&behind.0, &owner(), Order::Any), Err(Code::ForeignListener));
+    assert_eq!(check_at(&behind.0, &owner(), Order::Any, &Six::default()), Err(Code::ForeignListener));
     let cut = root(&[11], &format!("{}   1: 0100", loopback(11)), "");
     assert_eq!(check(&cut), Err(Code::OwnerUnreadable));
 }
