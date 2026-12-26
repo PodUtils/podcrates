@@ -17,6 +17,8 @@ use std::sync::{Arc, RwLock};
 use smoltcp::phy::{ChecksumCapabilities, Device, DeviceCapabilities, Medium, RxToken, TxToken};
 use smoltcp::time::Instant;
 
+use crate::buffers::Buffers;
+
 mod queue;
 mod tap;
 pub use queue::PacketQueue;
@@ -89,6 +91,8 @@ pub struct LinkDevice {
     hold_when_full: bool,
     /// The checksums that smoltcp computes and verifies.
     checksum: ChecksumCapabilities,
+    /// Where the packets take their memory, and give it back.
+    buffers: Buffers,
 }
 
 impl std::fmt::Debug for LinkDevice {
@@ -168,7 +172,15 @@ impl LinkDevice {
             max_burst: None,
             hold_when_full: false,
             checksum: ChecksumCapabilities::default(),
+            buffers: Buffers::default(),
         }
+    }
+
+    /// The pool of the packets of this device. The pump takes the buffer of an
+    /// inbound packet from it, and gives an outbound packet back after it
+    /// sent it.
+    pub fn buffers(&self) -> Buffers {
+        self.buffers.clone()
     }
 
     /// Set the burst limit (and so the TCP window) in segments.
@@ -229,6 +241,7 @@ impl LinkDevice {
             inbound: self.rx.clone(),
             local: self.local.clone(),
             stats: self.stats.clone(),
+            buffers: self.buffers.clone(),
         }
     }
 }
@@ -241,7 +254,7 @@ impl Device for LinkDevice {
         let packet = self.rx.pop()?;
         self.stats.rx_packets.fetch_add(1, Ordering::Relaxed);
         self.stats.rx_bytes.fetch_add(packet.len() as u64, Ordering::Relaxed);
-        Some((LinkRx { packet }, self.tx_token()))
+        Some((LinkRx { packet, buffers: self.buffers.clone() }, self.tx_token()))
     }
 
     fn transmit(&mut self, _timestamp: Instant) -> Option<Self::TxToken<'_>> {
@@ -269,6 +282,7 @@ impl Device for LinkDevice {
 /// The receive token: a packet from the inbound queue.
 pub struct LinkRx {
     packet: Vec<u8>,
+    buffers: Buffers,
 }
 
 impl RxToken for LinkRx {
@@ -276,7 +290,9 @@ impl RxToken for LinkRx {
     where
         F: FnOnce(&[u8]) -> R,
     {
-        f(&self.packet)
+        let result = f(&self.packet);
+        self.buffers.give(self.packet);
+        result
     }
 }
 
@@ -288,6 +304,7 @@ pub struct LinkTx {
     inbound: PacketQueue,
     local: Arc<RwLock<Vec<IpAddr>>>,
     stats: Arc<DeviceStats>,
+    buffers: Buffers,
 }
 
 /// The destination address of an IPv4 or IPv6 packet.
@@ -310,7 +327,8 @@ impl TxToken for LinkTx {
     where
         F: FnOnce(&mut [u8]) -> R,
     {
-        let mut buffer = vec![0u8; len];
+        let mut buffer = self.buffers.take(len);
+        buffer.resize(len, 0);
         let result = f(&mut buffer);
         self.stats.tx_packets.fetch_add(1, Ordering::Relaxed);
         self.stats.tx_bytes.fetch_add(buffer.len() as u64, Ordering::Relaxed);

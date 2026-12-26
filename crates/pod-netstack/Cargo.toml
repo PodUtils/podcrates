@@ -19,6 +19,10 @@ tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
 atomic-waker = "1"
 tracing = { workspace = true }
 
+# The memory of the large socket buffers: a page costs when it is touched.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1", default-features = false, features = ["mm", "std"] }
+
 [features]
 # The IPv4 fragmentation of smoltcp: a UDP datagram to IPv4 holds up to 65507
 # bytes in both directions over each MTU (call C85). Each interface of

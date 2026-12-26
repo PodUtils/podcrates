@@ -1,0 +1,7 @@
+# The stack keeps the ranges of each closed connection: a burst of 1000
+# connections then holds up to 2 GiB. The bound in bytes must fail.
+ENTRY=T-4560
+GROUP=netstack
+EXPECT='the free ranges have another bound'
+RUN='cargo test -p pod-netstack --lib the_free_ranges_have_a_bound_and_go_with_no_use'
+LIMIT=900

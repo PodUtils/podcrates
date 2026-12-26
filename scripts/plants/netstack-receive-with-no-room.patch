@@ -1,7 +1,7 @@
 diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
 --- a/crates/pod-netstack/src/stack/service.rs
 +++ b/crates/pod-netstack/src/stack/service.rs
-@@ -166,23 +166,18 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
+@@ -169,23 +169,18 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
              // The reader went: the next pass discards the bytes.
              Err(mpsc::error::TrySendError::Closed(())) => break,
          };
@@ -18,7 +18,7 @@ diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/
          match socket.recv(|data| {
 -            let take = data.len().min(APP_CHUNK).min(room);
 +            let take = data.len().min(APP_CHUNK);
-             let chunk = if take > 0 { data[..take].to_vec() } else { Vec::new() };
+             let chunk = if take > 0 { buffers.copy(&data[..take]) } else { Vec::new() };
              (take, chunk)
          }) {
              Ok(chunk) if chunk.is_empty() => break,

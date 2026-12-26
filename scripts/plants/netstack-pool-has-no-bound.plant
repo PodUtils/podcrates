@@ -1,0 +1,7 @@
+# The pool keeps each buffer that comes back: after a burst it holds the
+# buffers of the whole burst. The bound in bytes must fail.
+ENTRY=T-4560
+GROUP=netstack
+EXPECT='a_pool_has_a_bound_and_an_idle_pool_gets_empty \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --lib a_pool_has_a_bound_and_an_idle_pool_gets_empty'
+LIMIT=900

@@ -32,6 +32,8 @@ pub struct NetStats {
     /// the stack in IP fragments that the stack cannot put together (IPv6,
     /// IPv4 with no feature `ipv4-fragmentation`) or over `udp_payload`.
     pub udp_oversize: AtomicU64,
+    /// The TCP sockets that took the buffers of a closed connection.
+    pub buffers_reused: AtomicU64,
 }
 
 /// The values of [`NetStats`] at one time.
@@ -46,6 +48,7 @@ pub struct NetStatsSnapshot {
     pub udp_rx_dropped: u64,
     pub udp_tx_dropped: u64,
     pub udp_oversize: u64,
+    pub buffers_reused: u64,
 }
 
 impl NetStats {
@@ -61,6 +64,7 @@ impl NetStats {
             udp_rx_dropped: read(&self.udp_rx_dropped),
             udp_tx_dropped: read(&self.udp_tx_dropped),
             udp_oversize: read(&self.udp_oversize),
+            buffers_reused: read(&self.buffers_reused),
         }
     }
 

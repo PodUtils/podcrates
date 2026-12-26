@@ -1,0 +1,7 @@
+# The device frees the buffer of each inbound packet: each packet of 64 KiB
+# is then a new mapping. The transfer must see that the pool makes new ones.
+ENTRY=T-4560
+GROUP=netstack
+EXPECT='buffers in the first 16 MiB, then'
+RUN='cargo test -p pod-netstack --lib a_transfer_uses_its_buffers_again_and_gives_them_back'
+LIMIT=900

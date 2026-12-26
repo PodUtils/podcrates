@@ -163,8 +163,7 @@ impl Core {
     }
 
     pub(super) fn spawn_listener_socket(&mut self, local: Local) -> io::Result<SocketHandle> {
-        let handle = self.sockets.add(self.tcp_socket());
-        self.socket_count.add();
+        let handle = self.add_tcp_socket();
         let socket = self.sockets.get_mut::<tcp::Socket>(handle);
         if let Err(err) = socket.listen(local.endpoint()) {
             self.drop_socket(handle);

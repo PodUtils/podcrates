@@ -41,7 +41,7 @@ fn each_tcp_socket_takes_the_congestion_controller_of_the_config() {
     assert_eq!(StackConfig::default().congestion_control, CongestionControl::None);
     for cc in [CongestionControl::None, CongestionControl::Reno, CongestionControl::Cubic] {
         let config = StackConfig { congestion_control: cc, ..StackConfig::default() };
-        assert_eq!(new_tcp_socket(&config).congestion_control(), cc);
+        assert_eq!(tcp_socket(&config).congestion_control(), cc);
     }
 }
 

@@ -4,21 +4,21 @@
 use super::*;
 
 /// The largest MTU, and a socket buffer of 1 MiB.
-fn large() -> StackConfig {
+pub(super) fn large() -> StackConfig {
     StackConfig { mtu: 65520, tcp_buffer: 1024 * 1024, ..StackConfig::default() }
 }
 
 /// A connected pair of streams over a link of two stacks: the one that
 /// connects, and the one that the listener accepted.
-struct Two {
-    server_net: NetStack,
-    client_net: NetStack,
-    pumps: Vec<tokio::task::JoinHandle<()>>,
-    client: TcpStream,
-    server: TcpStream,
+pub(super) struct Two {
+    pub(super) server_net: NetStack,
+    pub(super) client_net: NetStack,
+    pub(super) pumps: Vec<tokio::task::JoinHandle<()>>,
+    pub(super) client: TcpStream,
+    pub(super) server: TcpStream,
 }
 
-async fn two(config: StackConfig) -> Two {
+pub(super) async fn two(config: StackConfig) -> Two {
     let other = StackConfig { local_v4: Ipv4Addr::new(10, 66, 0, 3), ..config.clone() };
     let (server_net, client_net, pumps) = pair(config, other, |_| {});
     let addr = at(LOCAL_IP, 8450);
@@ -30,7 +30,7 @@ async fn two(config: StackConfig) -> Two {
 }
 
 impl Two {
-    async fn stop(self) {
+    pub(super) async fn stop(self) {
         super::burst::stop(self.server_net, self.client_net, self.pumps).await;
     }
 }
@@ -126,4 +126,44 @@ async fn the_end_comes_in_the_read_after_the_bytes() {
         assert_eq!(end, if reset { Err(io::ErrorKind::ConnectionReset) } else { Ok(0) });
         two.stop().await;
     }
+}
+
+/// A transfer of 16 MiB each way uses its buffers again: the packets, the
+/// events and the bytes of the app. After it, an idle stack gives them back.
+#[tokio::test]
+async fn a_transfer_uses_its_buffers_again_and_gives_them_back() {
+    let mut two = two(large()).await;
+    // The pump of a consumer: it takes each packet in from the pool of its
+    // stack, and gives it back after it left.
+    two.pumps.drain(..).for_each(|pump| pump.abort());
+    for (from, to) in [(&two.server_net, &two.client_net), (&two.client_net, &two.server_net)] {
+        let (out, old, into, new) = (from.link_out(), from.buffers(), to.link_in(), to.buffers());
+        two.pumps.push(tokio::spawn(async move {
+            loop {
+                let packet = out.recv().await;
+                into.push(new.copy(&packet));
+                old.give(packet);
+            }
+        }));
+    }
+    let made = |two: &Two| two.server_net.buffers().made() + two.client_net.buffers().made();
+    let data = vec![7u8; 64 * 1024];
+    let mut buffer = vec![0u8; 64 * 1024];
+    let mut first = 0;
+    for round in 0..2 {
+        for _ in 0..256 {
+            let (sent, got) = tokio::join!(two.server.write_all(&data), two.client.read_exact(&mut buffer));
+            sent.unwrap();
+            got.unwrap();
+        }
+        if round == 0 {
+            first = made(&two);
+        }
+    }
+    // 512 events, 512 writes and about as many packets go through the pool.
+    let last = made(&two);
+    assert!(last <= 100 && last - first <= 20, "{first} buffers in the first 16 MiB, then {last}");
+    let free = |two: &Two| two.server_net.buffers().free_bytes() + two.client_net.buffers().free_bytes();
+    until("the idle stacks give the memory back", || free(&two) == 0).await;
+    two.stop().await;
 }

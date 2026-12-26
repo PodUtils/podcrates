@@ -1,0 +1,149 @@
+//! The memory of the large socket buffers: it grows with use, a closed
+//! connection leaves it for the next one up to a bound, and no app sees the
+//! bytes of another connection. Each test of the streams runs on both forms:
+//! the ranges of Linux, and the heap of the other systems.
+
+use super::held::{large, two};
+use super::*;
+
+/// Run `test` with the ranges of this system, then with the heap.
+async fn both_forms<F: Future<Output = ()>>(test: impl Fn(bool) -> F) {
+    for plain in [false, true] {
+        PLAIN.set(plain);
+        test(cfg!(target_os = "linux") && !plain).await;
+    }
+    PLAIN.set(false);
+}
+
+/// A new connection of `client` to the listener.
+async fn connected(client: &NetStack, listener: &mut TcpListener) -> (TcpStream, TcpStream) {
+    let mut stream = client.connect(listener.local_addr()).await.unwrap();
+    stream.established().await.unwrap();
+    (stream, listener.accept().await.unwrap())
+}
+
+async fn carry(from: &mut TcpStream, to: &mut TcpStream, sent: &[u8]) {
+    let mut got = vec![0u8; sent.len()];
+    let work = async { tokio::join!(from.write_all(sent), to.read_exact(&mut got)) };
+    let (wrote, read) = tokio::time::timeout(Duration::from_secs(20), work).await.expect("the stream stands");
+    wrote.unwrap();
+    read.unwrap();
+    assert!(got == sent, "the stream has other bytes");
+}
+
+/// The next connection takes the memory of a closed one. That memory is full
+/// of the bytes of the closed connection, and a lost segment leaves a gap in
+/// the receive buffer: the app reads the bytes of its own connection only.
+#[tokio::test]
+async fn a_connection_never_sees_the_bytes_of_the_one_before_it() {
+    both_forms(|ranges| async move {
+        // The packets with data to the client until one gets lost: the ones
+        // behind it wait at a gap of the receive buffer.
+        let left = Arc::new(AtomicUsize::new(0));
+        let counter = left.clone();
+        let lose = move |packet: &[u8]| {
+            packet.len() > 600
+                && counter.try_update(Ordering::Relaxed, Ordering::Relaxed, |left| left.checked_sub(1)) == Ok(1)
+        };
+        let config = StackConfig { tcp_buffer: 1024 * 1024, ..StackConfig::default() };
+        let (server_net, client_net, gate, pumps) = super::burst::gated(config, lose);
+        gate.notify_one();
+        let mut listener = server_net.listen(at(LOCAL_IP, 8452)).await.unwrap();
+        for round in 0..3u8 {
+            let (mut client, mut server) = connected(&client_net, &mut listener).await;
+            // The first connection fills the buffers with one byte.
+            let sizes: &[usize] = if round == 0 { &[1_500_000] } else { &[40_000] };
+            for &size in sizes {
+                left.store(3, Ordering::Relaxed);
+                carry(&mut client, &mut server, &vec![0xa0 + round; size]).await;
+                carry(&mut server, &mut client, &vec![0xb0 + round; size]).await;
+            }
+            drop((client, server));
+            // The listen socket stays.
+            assert_eq!(settle(&server_net, 1).await, 1);
+        }
+        let reused = server_net.stats().buffers_reused;
+        assert_eq!(reused > 0, ranges, "{reused} buffers used again");
+        super::burst::stop(server_net, client_net, pumps).await;
+    })
+    .await;
+}
+
+/// The free memory has a bound, an unused range goes after some passes, and
+/// a small buffer never gets one.
+#[test]
+fn the_free_ranges_have_a_bound_and_go_with_no_use() {
+    let mut rings = Rings::default();
+    let size = 1024 * 1024;
+    let take = |rings: &mut Rings, size| {
+        // SAFETY: the buffers drop here, before the memory.
+        let (buffers, memory) = unsafe { rings.take(size) };
+        drop(buffers);
+        memory
+    };
+    assert!(take(&mut rings, 64 * 1024).is_none(), "a small buffer has a range");
+    let taken: Vec<_> = (0..40).filter_map(|_| take(&mut rings, size)).collect();
+    assert_eq!(taken.len(), if cfg!(target_os = "linux") { 40 } else { 0 });
+    taken.into_iter().for_each(|memory| rings.give(memory));
+    let most = if cfg!(target_os = "linux") { MOST_FREE } else { 0 };
+    assert_eq!(rings.free_bytes(), most, "the free ranges have another bound");
+    // Another size takes none of them.
+    assert_eq!((take(&mut rings, 2 * size).is_some(), rings.reused), (most > 0, 0));
+    rings.trim();
+    if let Some(memory) = take(&mut rings, size) {
+        assert_eq!(rings.reused, 1);
+        rings.give(memory);
+    }
+    rings.trim();
+    rings.trim();
+    assert!(rings.free_bytes() <= 2 * size, "{} free bytes with no use", rings.free_bytes());
+    rings.trim();
+    assert_eq!(rings.free_bytes(), 0, "an idle stack keeps ranges");
+}
+
+/// 1 MiB buffers in both forms: a stream carries more than its buffer each
+/// way, and the connections leave no socket.
+#[tokio::test]
+async fn a_large_buffer_carries_a_stream_in_both_forms() {
+    both_forms(|_| async {
+        let mut two = two(large()).await;
+        let sent: Vec<u8> = (0..3 * 1024 * 1024u32).map(|i| (i % 251) as u8).collect();
+        carry(&mut two.client, &mut two.server, &sent).await;
+        carry(&mut two.server, &mut two.client, &sent).await;
+        two.stop().await;
+    })
+    .await;
+}
+
+/// 300 open connections with buffers of 1 MiB cost little before their use:
+/// all of their buffers are 1.2 GiB. The test runs alone in a process: it
+/// reads the memory of the process.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn an_open_connection_costs_the_pages_that_it_used() {
+    if std::env::var_os("ALONE").is_none() {
+        let name = "stack::tests::ring::an_open_connection_costs_the_pages_that_it_used";
+        let mut alone = std::process::Command::new(std::env::current_exe().unwrap());
+        let out = alone.args([name, "--exact", "--nocapture"]).env("ALONE", "1").output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success() && text.contains("1 passed"), "{text}{}", String::from_utf8_lossy(&out.stderr));
+        return;
+    }
+    let resident = || {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap();
+        let line = status.lines().find_map(|line| line.strip_prefix("RssAnon:")).unwrap();
+        line.trim().trim_end_matches(" kB").parse::<usize>().unwrap() * 1024
+    };
+    let mut net = NetStack::loopback_with(large());
+    let mut listener = net.listen(at(LOCAL_IP, 8451)).await.unwrap();
+    let before = resident();
+    let mut open = Vec::new();
+    for _ in 0..300 {
+        open.push(connected(&net, &mut listener).await);
+    }
+    let cost = resident().saturating_sub(before);
+    assert!(cost < 40 * 1024 * 1024, "300 open connections cost {cost} bytes");
+    drop(open);
+    assert_eq!(settle(&net, 1).await, 1);
+    net.shutdown().await;
+}

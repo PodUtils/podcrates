@@ -53,6 +53,7 @@ pub struct TcpStream {
     pub(super) read_pos: usize,
     /// The end that a read found behind its bytes: the next read gives it.
     pub(super) next: Option<AppEvent>,
+    pub(super) buffers: Buffers,
     pub(super) eof: bool,
     pub(super) nodelay: bool,
     /// Why the stack ended the connection: a closed channel with a cause is
@@ -170,7 +171,7 @@ impl TcpStream {
             return false;
         }
         self.held.release(self.read_buf.len());
-        self.read_buf = Vec::new();
+        self.buffers.give(std::mem::take(&mut self.read_buf));
         self.read_pos = 0;
         true
     }
@@ -238,7 +239,7 @@ impl AsyncWrite for TcpStream {
         if buf.is_empty() {
             return Poll::Ready(Ok(0));
         }
-        match self.write_tx.try_send(buf.to_vec()) {
+        match self.write_tx.try_send(self.buffers.copy(buf)) {
             Ok(()) => {
                 // The reactor can wait for the link; tell it that the app has
                 // data to move now, not at the next tick.

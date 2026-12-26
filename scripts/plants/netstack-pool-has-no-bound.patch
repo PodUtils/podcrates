@@ -1,0 +1,16 @@
+diff --git a/crates/pod-netstack/src/buffers.rs b/crates/pod-netstack/src/buffers.rs
+--- a/crates/pod-netstack/src/buffers.rs
++++ b/crates/pod-netstack/src/buffers.rs
+@@ -89,10 +89,8 @@ impl Buffers {
+         let Some(class) = class(size) else { return };
+         buffer.clear();
+         let mut pool = self.lock();
+-        if pool.bytes + size <= MOST {
+-            pool.bytes += size;
+-            pool.classes[class].free.push(buffer);
+-        }
++        pool.bytes += size;
++        pool.classes[class].free.push(buffer);
+     }
+ 
+     /// Drop the buffers that nobody took since the last trim.

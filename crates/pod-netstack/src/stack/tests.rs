@@ -16,6 +16,7 @@ mod hooks;
 mod link;
 mod listener;
 mod reset;
+mod ring;
 mod timeout;
 mod tune;
 mod udp;
@@ -49,6 +50,11 @@ fn pair(a: StackConfig, b: StackConfig, edit: fn(&mut [u8])) -> (NetStack, NetSt
 fn is_reset(packet: &[u8]) -> bool {
     let header = usize::from(packet.first().map_or(0, |b| b & 0x0f)) * 4;
     packet.len() > header + 13 && packet[0] >> 4 == 4 && packet[9] == 6 && packet[header + 13] & 0x04 != 0
+}
+
+/// A TCP socket with the settings of `config`.
+fn tcp_socket(config: &StackConfig) -> tcp::Socket<'static> {
+    new_tcp_socket(config, [(); 2].map(|()| tcp::SocketBuffer::new(vec![0u8; config.tcp_buffer])))
 }
 
 /// Wait at most 5 s until the stack holds `live` sockets; the count then.

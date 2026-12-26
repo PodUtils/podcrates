@@ -1,0 +1,14 @@
+diff --git a/crates/pod-netstack/src/stack/ring.rs b/crates/pod-netstack/src/stack/ring.rs
+--- a/crates/pod-netstack/src/stack/ring.rs
++++ b/crates/pod-netstack/src/stack/ring.rs
+@@ -75,9 +75,7 @@ impl Rings {
+     /// [`MOST_FREE`]. The bytes of the closed connection stay in it: smoltcp
+     /// gives an app only the bytes that a segment wrote.
+     pub(super) fn give(&mut self, pair: Pair) {
+-        if self.free_bytes() + 2 * pair.0[0].len() <= MOST_FREE {
+-            self.free.push((pair, 0));
+-        }
++        self.free.push((pair, 0));
+     }
+ 
+     /// Give back each range that had no use for some passes. The reactor calls

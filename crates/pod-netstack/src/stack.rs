@@ -34,6 +34,7 @@ use smoltcp::wire::{HardwareAddress, IpAddress, IpCidr, IpEndpoint, IpListenEndp
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::{Notify, mpsc, oneshot};
 
+use crate::buffers::Buffers;
 use crate::device::{DeviceStats, DeviceStatsSnapshot, LinkDevice, PacketQueue};
 use crate::hooks::{Admit, GATEWAY_DATAGRAM, GatewayService};
 use crate::subnet::Subnet;
@@ -96,6 +97,7 @@ mod held;
 mod listen;
 mod reactor;
 mod reset;
+mod ring;
 mod service;
 mod socket;
 mod stats;
@@ -108,6 +110,7 @@ use listen::*;
 use reactor::*;
 pub use reset::StackReset;
 use reset::*;
+use ring::*;
 use socket::*;
 pub use socket::{SocketCount, TcpListener, TcpStream, UdpSocket};
 pub use stats::{NetStats, NetStatsSnapshot};
@@ -118,6 +121,7 @@ pub struct NetStack {
     cmd: mpsc::Sender<Command>,
     link_in: PacketQueue,
     link_out: PacketQueue,
+    buffers: Buffers,
     stats: Arc<NetStats>,
     device_stats: Arc<DeviceStats>,
     socket_count: Arc<SocketCount>,
@@ -157,6 +161,7 @@ impl NetStack {
         device.add_local(IpAddr::V6(config.subnet.gateway_v6()));
         let link_in = device.inbound();
         let link_out = device.outbound();
+        let buffers = device.buffers();
         let device_stats = device.stats();
         let events = Events::default();
         let door = events.door();
@@ -179,6 +184,7 @@ impl NetStack {
             cmd: cmd_tx,
             link_in,
             link_out,
+            buffers,
             stats,
             device_stats,
             socket_count,
@@ -265,6 +271,14 @@ impl NetStack {
         self.link_out.clone()
     }
 
+    /// The pool of the packets and of the stream data of this stack. The pump
+    /// takes the buffer of each packet for [`NetStack::link_in`] from it, and
+    /// gives a packet of [`NetStack::link_out`] back after it sent it. A pump
+    /// that does not use it works too: its packets come from the allocator.
+    pub fn buffers(&self) -> Buffers {
+        self.buffers.clone()
+    }
+
     pub fn stats(&self) -> NetStatsSnapshot {
         self.stats.snapshot()
     }
@@ -322,6 +336,10 @@ fn link_device(config: &StackConfig, loopback: bool) -> LinkDevice {
     }
 }
 
+/// The time between two passes that drop the buffers with no use. An idle
+/// reactor wakes each `StackConfig::max_poll_interval`.
+const TRIM: Duration = Duration::from_secs(1);
+
 async fn run(
     mut core: Core,
     mut cmd_rx: mpsc::Receiver<Command>,
@@ -330,7 +348,13 @@ async fn run(
     kick: Arc<Notify>,
     max_poll_interval: Duration,
 ) {
+    let mut trimmed = tokio::time::Instant::now();
     loop {
+        if trimmed.elapsed() >= TRIM {
+            core.buffers.trim();
+            core.rings.trim();
+            trimmed = tokio::time::Instant::now();
+        }
         core.take_reset();
         core.poll_iface();
         core.service();

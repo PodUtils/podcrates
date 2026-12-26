@@ -134,7 +134,13 @@ pub(super) struct Core {
     pub(super) reset_slot: Arc<Mutex<Option<String>>>,
     pub(super) iface: Interface,
     pub(super) device: LinkDevice,
+    pub(super) buffers: Buffers,
     pub(super) sockets: SocketSet<'static>,
+    /// The memory of the TCP sockets with large buffers. After `sockets`: the
+    /// fields drop in their order.
+    pub(super) memory: HashMap<SocketHandle, Pair>,
+    /// The memory that closed connections left.
+    pub(super) rings: Rings,
     /// The live and the highest socket counts, shared with the handle.
     ///
     /// The set lives in the task of the reactor, and it only grows unless the
@@ -162,9 +168,11 @@ pub(super) struct Core {
     pub(super) reap_ids: Vec<u32>,
 }
 
-pub(super) fn new_tcp_socket(config: &StackConfig) -> tcp::Socket<'static> {
-    let size = config.tcp_buffer;
-    let mut socket = tcp::Socket::new(tcp::SocketBuffer::new(vec![0u8; size]), tcp::SocketBuffer::new(vec![0u8; size]));
+pub(super) fn new_tcp_socket(
+    config: &StackConfig,
+    [receive, send]: [tcp::SocketBuffer<'static>; 2],
+) -> tcp::Socket<'static> {
+    let mut socket = tcp::Socket::new(receive, send);
     // smoltcp 0.12 and later take CUBIC when its feature is on: the stack
     // sets the controller of its settings, none by default
     // (PodUtils/podnet#134).
@@ -229,12 +237,16 @@ impl Core {
             Some(GatewayUdp { handle, service })
         });
         let inbound = device.inbound();
+        let buffers = device.buffers();
         Self {
             halt: Arc::default(),
             reset_slot: Arc::default(),
             iface,
             device,
+            buffers,
             sockets,
+            memory: HashMap::new(),
+            rings: Rings::default(),
             socket_count: socket_count.clone(),
             clock: Clock::starting_at(0),
             config,
@@ -287,8 +299,18 @@ impl Core {
             .map(|delay| delay.min(self.config.max_poll_interval))
     }
 
-    pub(super) fn tcp_socket(&self) -> tcp::Socket<'static> {
-        new_tcp_socket(&self.config)
+    /// Add a TCP socket with the settings of the stack to the set.
+    pub(super) fn add_tcp_socket(&mut self) -> SocketHandle {
+        // SAFETY: `drop_socket` and the drop of the core drop the socket
+        // before its memory.
+        let (buffers, memory) = unsafe { self.rings.take(self.config.tcp_buffer) };
+        self.stats.buffers_reused.store(self.rings.reused, Ordering::Relaxed);
+        let handle = self.sockets.add(new_tcp_socket(&self.config, buffers));
+        self.socket_count.add();
+        if let Some(memory) = memory {
+            self.memory.insert(handle, memory);
+        }
+        handle
     }
 
     pub(super) fn udp_socket(&self) -> udp::Socket<'static> {
@@ -333,7 +355,10 @@ impl Core {
 
     /// Remove a socket from the set: a set frees no slot itself.
     pub(super) fn drop_socket(&mut self, handle: SocketHandle) {
-        self.sockets.remove(handle);
+        drop(self.sockets.remove(handle));
+        if let Some(memory) = self.memory.remove(&handle) {
+            self.rings.give(memory);
+        }
         self.socket_count.remove();
     }
 
@@ -364,8 +389,7 @@ impl Core {
         let local_ip =
             if remote.is_ipv4() { IpAddr::V4(self.config.local_v4) } else { IpAddr::V6(self.config.local_v6) };
         let local = SocketAddr::new(local_ip, local_port);
-        let handle = self.sockets.add(self.tcp_socket());
-        self.socket_count.add();
+        let handle = self.add_tcp_socket();
         let socket = self.sockets.get_mut::<tcp::Socket>(handle);
         if let Err(err) = socket.connect(
             self.iface.context(),
@@ -428,6 +452,7 @@ impl Core {
             read_buf: Vec::new(),
             read_pos: 0,
             next: None,
+            buffers: self.buffers.clone(),
             eof: false,
             nodelay: self.config.nodelay,
             cause,

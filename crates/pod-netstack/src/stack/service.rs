@@ -24,8 +24,8 @@ impl Core {
                 continue;
             };
             service_ctl(conn, &mut self.sockets);
-            let wrote = move_to_socket(conn, &mut self.sockets);
-            move_to_app(conn, &mut self.sockets, now);
+            let wrote = move_to_socket(conn, &mut self.sockets, &self.buffers);
+            move_to_app(conn, &mut self.sockets, now, &self.buffers);
             if close_and_check(conn, &mut self.sockets, timeout) {
                 reap.push(id);
             } else {
@@ -99,7 +99,7 @@ fn service_ctl(conn: &mut Conn, sockets: &mut SocketSet<'static>) {
 
 /// Move the bytes of the app into the socket. True when the socket took
 /// some.
-fn move_to_socket(conn: &mut Conn, sockets: &mut SocketSet<'static>) -> bool {
+fn move_to_socket(conn: &mut Conn, sockets: &mut SocketSet<'static>, buffers: &Buffers) -> bool {
     let mut wrote = false;
     let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
     while socket.may_send() {
@@ -113,6 +113,9 @@ fn move_to_socket(conn: &mut Conn, sockets: &mut SocketSet<'static>) -> bool {
             Ok(0) | Err(_) => break,
             Ok(n) => {
                 conn.pending.drain(..n);
+                if conn.pending.is_empty() {
+                    buffers.give(std::mem::take(&mut conn.pending));
+                }
                 wrote = true;
             }
         }
@@ -135,7 +138,7 @@ fn tell_app(conn: &Conn, event: AppEvent) -> bool {
 
 /// Move the bytes of the socket to the app, while it holds less than
 /// [`APP_BYTES`].
-fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInstant) {
+fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInstant, buffers: &Buffers) {
     let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
     // The app dropped its stream. The socket does not close at once: its
     // close would stop `move_to_socket`, and the bytes that wait in the
@@ -178,7 +181,7 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
         // One copy, from the socket to the event, of at most APP_CHUNK bytes.
         match socket.recv(|data| {
             let take = data.len().min(APP_CHUNK).min(room);
-            let chunk = if take > 0 { data[..take].to_vec() } else { Vec::new() };
+            let chunk = if take > 0 { buffers.copy(&data[..take]) } else { Vec::new() };
             (take, chunk)
         }) {
             Ok(chunk) if chunk.is_empty() => break,

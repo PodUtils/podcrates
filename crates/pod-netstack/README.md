@@ -162,6 +162,41 @@ the guest has no network.
   `a_reset_after_a_full_channel_reads_as_a_reset`; the plant
   `netstack-end-before-the-bytes-of-the-socket`).
 
+## The memory of a stack
+
+* The packets of the link, the events to the app and the bytes of its writes
+  take their buffers from one pool (`Buffers`, `NetStack::buffers`), in
+  classes of a power of two from 512 bytes to 64 KiB. A new buffer of 64 KiB
+  for each packet costs more than the work on the packet: the allocator of
+  musl maps it, the kernel fills 16 pages, and the free unmaps it. A pump
+  takes the buffer of each inbound packet from the pool and gives each
+  outbound packet back; a pump that does not works too
+  (`a_transfer_uses_its_buffers_again_and_gives_them_back`).
+* The pool holds at most 2 MiB of free buffers. Each second the reactor drops
+  the ones that nobody took since the second before, so an idle stack holds
+  none (`a_pool_has_a_bound_and_an_idle_pool_gets_empty`; the plant
+  `netstack-pool-has-no-bound`).
+* On Linux, each buffer of a TCP socket from 128 KiB up is a range of its own
+  (`mmap`, no huge pages): a page costs memory when the connection uses it
+  first. `tcp_buffer` is the upper bound, and the advertised window is whole
+  from the start (`an_open_connection_costs_the_pages_that_it_used`: 300
+  connections of 2 MiB in less than 40 MiB). It does not depend on the
+  allocator, which can write the zeros of each buffer. The receive ring of
+  smoltcp passes over its whole buffer: a connection that received
+  `tcp_buffer` bytes holds them until it closes.
+* The heap holds the buffer on another system, below 128 KiB, past 16,384
+  ranges of the process (a kernel counts the maps), and when the kernel gives
+  no range. The tests run the streams in both forms
+  (`a_large_buffer_carries_a_stream_in_both_forms`).
+* A closed connection leaves its ranges, with their pages, for the next one:
+  at most 16 MiB, and at most 3 s with no use
+  (`the_free_ranges_have_a_bound_and_go_with_no_use`; the plant
+  `netstack-ranges-have-no-bound`). They hold the bytes of the closed
+  connection. smoltcp gives an app only the bytes that a segment of its own
+  connection wrote, also behind a gap
+  (`a_connection_never_sees_the_bytes_of_the_one_before_it`).
+  `NetStats::buffers_reused` counts the sockets that took such ranges.
+
 ## UDP
 
 T-257 to T-259 (PodUtils/podnet#464):
