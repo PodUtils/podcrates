@@ -26,7 +26,7 @@ tempfile = "3"
 # The plist reads back as a property list.
 plist = "1.10"
 # The XML of a task reads back.
-quick-xml = "0.42"
+quick-xml = "0.43"
 
 # A Windows service of the test program (T-1026): no libtest, as the service
 # control manager runs the binary again as the service, and the dispatcher
