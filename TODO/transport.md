@@ -10853,7 +10853,8 @@ sh scripts/plant-each.sh netstack-packet-buffer-not-given-back netstack-broken-s
 
 - Read: `TcpStream::abort`, `shutdown` and the drop ignored the result of `try_send`.
 - Read: the reactor wakes a write only after it took bytes of the app. From an empty channel it takes none.
-- The two tests fail with the plants of this entry. The gap of the write needs two threads and a short moment. The test puts the work of the reactor at that place.
+- Proven on the code of v0.98.1 (`31f38137`), with the two tests of this entry and no other change of the stack: "the write waits for a channel that is empty", and "the Rst is lost". Thus v0.98.1 has both faults, and so has each version before it with this code.
+- The gap of the write needs a reactor on another thread and a short moment. The test puts the work of the reactor at that place. No program was seen in this wait.
 
 ## Approach
 

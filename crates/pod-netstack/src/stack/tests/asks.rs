@@ -18,10 +18,7 @@ use super::*;
 /// aborts or closes: the peer gets the RST, or the FIN.
 #[tokio::test]
 async fn an_abort_and_a_close_behind_many_asks_are_not_lost() {
-    for (want, end) in [
-        (TcpControl::Rst, TcpStream::abort as fn(&TcpStream)),
-        (TcpControl::Fin, TcpStream::shutdown),
-    ] {
+    for (want, end) in [(TcpControl::Rst, TcpStream::abort as fn(&TcpStream)), (TcpControl::Fin, TcpStream::shutdown)] {
         let (mut net, peer, mut stream) = accepted(StackConfig::default()).await;
         // No await: the reactor has no turn.
         (0..100).for_each(|n| stream.set_nodelay(n % 2 == 0));
