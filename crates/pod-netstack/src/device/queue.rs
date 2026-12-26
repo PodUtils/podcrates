@@ -10,10 +10,23 @@ use super::DeviceStats;
 struct QueueInner {
     packets: VecDeque<Vec<u8>>,
     waker: Option<Waker>,
+    /// The writer that waits for room (`PacketQueue::poll_room`).
+    writer: Option<Waker>,
     capacity: usize,
     dropped: u64,
     /// Where to count a drop too (`rx_dropped` of a device).
     sink: Option<Arc<DeviceStats>>,
+}
+
+impl QueueInner {
+    fn has_room(&self) -> bool {
+        self.packets.len() <= self.capacity / 4 * 3
+    }
+
+    /// The writer, when it has room now. The caller wakes it with no lock held.
+    fn ready_writer(&mut self) -> Option<Waker> {
+        if self.writer.is_some() && self.has_room() { self.writer.take() } else { None }
+    }
 }
 
 /// A bounded packet queue with a waker, shared by the device and its pump.
@@ -42,6 +55,7 @@ impl PacketQueue {
             inner: Arc::new(Mutex::new(QueueInner {
                 packets: VecDeque::new(),
                 waker: None,
+                writer: None,
                 capacity: capacity.max(1),
                 dropped: 0,
                 sink: None,
@@ -98,7 +112,33 @@ impl PacketQueue {
     }
 
     pub fn pop(&self) -> Option<Vec<u8>> {
-        self.lock().packets.pop_front()
+        self.take(None)
+    }
+
+    /// Take the next packet; with none, keep `reader` for the next push.
+    fn take(&self, reader: Option<&Waker>) -> Option<Vec<u8>> {
+        let mut inner = self.lock();
+        let packet = inner.packets.pop_front();
+        if packet.is_none()
+            && let Some(reader) = reader
+        {
+            inner.waker = Some(reader.clone());
+        }
+        let writer = inner.ready_writer();
+        drop(inner);
+        writer.into_iter().for_each(Waker::wake);
+        packet
+    }
+
+    /// Ready when a quarter of a queue that was full is free: a writer then
+    /// sends many packets for one wake, and the reader has the others.
+    pub(crate) fn poll_room(&self, cx: &mut Context<'_>) -> Poll<()> {
+        let mut inner = self.lock();
+        if inner.has_room() {
+            return Poll::Ready(());
+        }
+        inner.writer = Some(cx.waker().clone());
+        Poll::Pending
     }
 
     /// Read the next packet with `f`; the packet stays in the queue. The
@@ -127,17 +167,16 @@ impl PacketQueue {
     }
 
     pub fn clear(&self) {
-        self.lock().packets.clear();
+        let mut inner = self.lock();
+        inner.packets.clear();
+        let writer = inner.ready_writer();
+        drop(inner);
+        writer.into_iter().for_each(Waker::wake);
     }
 
     /// Take the next packet, or keep the waker of `cx` for the next push.
     pub fn poll_recv(&self, cx: &mut Context<'_>) -> Poll<Vec<u8>> {
-        let mut inner = self.lock();
-        if let Some(packet) = inner.packets.pop_front() {
-            return Poll::Ready(packet);
-        }
-        inner.waker = Some(cx.waker().clone());
-        Poll::Pending
+        self.take(Some(cx.waker())).map_or(Poll::Pending, Poll::Ready)
     }
 
     /// Wait for the next packet and take it.

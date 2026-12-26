@@ -1,6 +1,8 @@
 #![allow(unsafe_code)]
 #![allow(unused)]
 
+use siphasher::sip::SipHasher24;
+
 /// The first sequence numbers of the connections (RFC 6528): a clock, plus a keyed hash of the
 /// two ends. The numbers of one connection tell nothing of those of another without the key.
 #[derive(Debug)]
@@ -22,49 +24,9 @@ impl SequenceNumbers {
         // rise also when the clock stands still between them.
         let tick = (micros / 4).max(self.last.wrapping_add(1));
         self.last = tick;
-        (siphash(self.key, ends) as u32).wrapping_add(tick as u32)
+        let hash = SipHasher24::new_with_keys(self.key[0], self.key[1]).hash(ends);
+        (hash as u32).wrapping_add(tick as u32)
     }
-}
-
-/// SipHash-2-4 of `data` (<https://www.aumasson.jp/siphash/siphash.pdf>).
-fn siphash(key: [u64; 2], data: &[u8]) -> u64 {
-    fn round(v: &mut [u64; 4]) {
-        v[0] = v[0].wrapping_add(v[1]);
-        v[1] = v[1].rotate_left(13) ^ v[0];
-        v[0] = v[0].rotate_left(32);
-        v[2] = v[2].wrapping_add(v[3]);
-        v[3] = v[3].rotate_left(16) ^ v[2];
-        v[0] = v[0].wrapping_add(v[3]);
-        v[3] = v[3].rotate_left(21) ^ v[0];
-        v[2] = v[2].wrapping_add(v[1]);
-        v[1] = v[1].rotate_left(17) ^ v[2];
-        v[2] = v[2].rotate_left(32);
-    }
-    let mut v = [
-        key[0] ^ 0x736f6d6570736575,
-        key[1] ^ 0x646f72616e646f6d,
-        key[0] ^ 0x6c7967656e657261,
-        key[1] ^ 0x7465646279746573,
-    ];
-    let mut take = |word: u64| {
-        v[3] ^= word;
-        round(&mut v);
-        round(&mut v);
-        v[0] ^= word;
-    };
-    let (words, rest) = data.as_chunks::<8>();
-    for word in words {
-        take(u64::from_le_bytes(*word));
-    }
-    let mut last = [0; 8];
-    last[..rest.len()].copy_from_slice(rest);
-    last[7] = data.len() as u8;
-    take(u64::from_le_bytes(last));
-    v[2] ^= 0xff;
-    for _ in 0..4 {
-        round(&mut v);
-    }
-    v[0] ^ v[1] ^ v[2] ^ v[3]
 }
 
 #[derive(Debug)]

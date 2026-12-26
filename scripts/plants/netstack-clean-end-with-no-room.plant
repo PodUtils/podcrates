@@ -1,0 +1,7 @@
+# The reactor tells the end of the peer one time, also when the channel to the app
+# has no place for it: the app waits for an end that came.
+ENTRY=T-231
+GROUP=netstack
+EXPECT='the Fin is lost'
+RUN='cargo test -p pod-netstack --lib an_end_behind_a_channel_of_small_events_is_not_lost'
+LIMIT=900

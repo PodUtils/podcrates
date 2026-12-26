@@ -1,0 +1,12 @@
+diff --git a/crates/pod-netstack/src/stack/socket.rs b/crates/pod-netstack/src/stack/socket.rs
+--- a/crates/pod-netstack/src/stack/socket.rs
++++ b/crates/pod-netstack/src/stack/socket.rs
+@@ -243,7 +243,7 @@
+             #[cfg(test)]
+             at_a_full_channel();
+             self.write_waker.register(cx.waker());
+-            sent = self.write_tx.try_send(data);
++            sent = Err(mpsc::error::TrySendError::Full(data));
+         }
+         match sent {
+             Ok(()) => {

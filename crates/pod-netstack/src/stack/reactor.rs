@@ -1,3 +1,5 @@
+use pod_core::pick::siphash24;
+
 use super::*;
 
 // The core of the reactor: the interface, the socket set and the state of
@@ -10,9 +12,8 @@ pub(super) struct Conn {
     pub(super) to_app: mpsc::Sender<AppEvent>,
     pub(super) from_app: mpsc::Receiver<Vec<u8>>,
     pub(super) write_waker: Arc<AtomicWaker>,
-    /// What the app holds; shared with the stream.
+    /// What the app holds and asks for; shared with the stream.
     pub(super) held: Arc<Held>,
-    pub(super) ctl: mpsc::Receiver<ConnCmd>,
     pub(super) closing: bool,
     /// Set when the app dropped its stream: the stack ends it alone.
     pub(super) orphan: Option<Orphan>,
@@ -34,6 +35,8 @@ pub(super) struct Conn {
     /// Why the stack ended the connection (a reset of each socket, the stop
     /// of the reactor); shared with the stream.
     pub(super) cause: Cause,
+    /// How the connection ended; shared with the stream.
+    pub(super) ending: Arc<Latch<Closed>>,
 }
 
 /// The watch of a stream that the app dropped: the last progress, and when.
@@ -106,7 +109,7 @@ pub(super) struct UdpConn {
     pub(super) backlog_bytes: usize,
     /// Set when the channel to the app was full: the next receive of the app
     /// kicks the reactor, so that the backlog moves at once.
-    pub(super) read_stalled: Arc<AtomicBool>,
+    pub(super) read_stalled: Arc<Mark>,
     /// When the reactor saw that the app dropped its socket.
     pub(super) gone: Option<SmolInstant>,
     /// Why the stack ended the socket; shared with the handle.
@@ -134,9 +137,12 @@ pub(super) struct Core {
     pub(super) reset_slot: Arc<Mutex<Option<String>>>,
     pub(super) iface: Interface,
     pub(super) device: LinkDevice,
+    pub(super) buffers: Buffers,
     /// The panics of smoltcp that the reactor caught (`Core::caught`).
     pub(super) net: Net,
     pub(super) sockets: SocketSet<'static>,
+    /// The memory of large buffers that closed connections left.
+    pub(super) rings: Rings,
     /// The live and the highest socket counts, shared with the handle.
     ///
     /// The set lives in the task of the reactor, and it only grows unless the
@@ -148,8 +154,14 @@ pub(super) struct Core {
     pub(super) config: StackConfig,
     pub(super) listeners: Vec<Listener>,
     pub(super) conns: HashMap<u32, Conn>,
+    /// The sockets whose app has the end, and whose RST waits for room.
+    pub(super) parting: Vec<SocketHandle>,
     pub(super) udp: HashMap<u32, UdpConn>,
     pub(super) next_id: u32,
+    /// The last receive ended at `MOST_PACKETS`.
+    pub(super) more: bool,
+    /// The key of the ephemeral ports (`ephemeral_port`).
+    pub(super) port_key: [u64; 2],
     pub(super) events: Events,
     pub(super) stats: Arc<NetStats>,
     pub(super) kick: Arc<Notify>,
@@ -164,9 +176,11 @@ pub(super) struct Core {
     pub(super) reap_ids: Vec<u32>,
 }
 
-pub(super) fn new_tcp_socket(config: &StackConfig) -> tcp::Socket<'static> {
-    let size = config.tcp_buffer;
-    let mut socket = tcp::Socket::new(tcp::SocketBuffer::new(vec![0u8; size]), tcp::SocketBuffer::new(vec![0u8; size]));
+pub(super) fn new_tcp_socket(
+    config: &StackConfig,
+    [receive, send]: [tcp::SocketBuffer<'static>; 2],
+) -> tcp::Socket<'static> {
+    let mut socket = tcp::Socket::new(receive, send);
     // smoltcp 0.12 and later take CUBIC when its feature is on: the stack
     // sets the controller of its settings, none by default
     // (PodUtils/podnet#134).
@@ -227,20 +241,27 @@ impl Core {
             Some(GatewayUdp { handle, service })
         });
         let inbound = device.inbound();
+        let buffers = device.buffers();
+        let port_key = own_key(config.random_seed);
         Self {
             halt: Arc::default(),
             reset_slot: Arc::default(),
             iface,
             device,
+            buffers,
             net: Net::default(),
             sockets,
+            rings: Rings::default(),
             socket_count: socket_count.clone(),
             clock: Clock::starting_at(0),
             config,
             listeners: Vec::new(),
             conns: HashMap::new(),
+            parting: Vec::new(),
             udp: HashMap::new(),
             next_id: 1,
+            more: false,
+            port_key,
             events,
             stats: Arc::new(NetStats::default()),
             kick,
@@ -252,58 +273,13 @@ impl Core {
         }
     }
 
-    /// `Interface::poll`, one inbound packet at a time. The reactor reads the
-    /// head of each packet first: a SYN finds a free listen socket of its
-    /// listener, so a burst to one port gets no RST (`Core::admit_syn`); a
-    /// datagram goes from smoltcp to its socket's backlog at once
-    /// (`Core::after_ingress`).
-    ///
-    /// A panic in smoltcp takes one packet or one socket with it, and the pass
-    /// goes on (`Core::caught`).
-    pub(super) fn poll_iface(&mut self) {
-        let now = self.clock.now();
-        let _ = self.caught(Work::Timer, |iface, _, _| iface.poll_maintenance(now));
-        while self.net.broken.is_none() {
-            let Some((head, work)) = self.inbound.peek(|packet| (Head::parse(packet), Work::packet(packet))) else {
-                break;
-            };
-            if !self.admit_head(head) {
-                continue;
-            }
-            let ingress = self.caught(work, |iface, device, sockets| iface.poll_ingress_single(now, device, sockets));
-            match ingress {
-                Some(PollIngressSingleResult::None) => break,
-                Some(_) => self.after_ingress(head),
-                None => {}
-            }
-        }
-        while self.net.broken.is_none() {
-            let egress = self.caught(Work::Send, |iface, device, sockets| iface.poll_egress(now, device, sockets));
-            if egress == Some(PollResult::None) {
-                break;
-            }
-        }
-    }
-
-    pub(super) fn next_delay(&mut self) -> Option<Duration> {
-        let now = self.clock.now();
-        while self.net.broken.is_none() {
-            let delay = self.caught(Work::Timer, |iface, _, sockets| {
-                let delay = iface.poll_delay(now, sockets);
-                #[cfg(test)]
-                planted::timer();
-                delay
-            });
-            if let Some(delay) = delay {
-                return delay
-                    .map(|delay| Duration::from_millis(delay.total_millis()).min(self.config.max_poll_interval));
-            }
-        }
-        None
-    }
-
-    pub(super) fn tcp_socket(&self) -> tcp::Socket<'static> {
-        new_tcp_socket(&self.config)
+    /// Add a TCP socket with the settings of the stack to the set.
+    pub(super) fn add_tcp_socket(&mut self) -> SocketHandle {
+        let buffers = self.rings.take(self.config.tcp_buffer);
+        self.stats.buffers_reused.store(self.rings.reused(), Ordering::Relaxed);
+        let handle = self.sockets.add(new_tcp_socket(&self.config, buffers));
+        self.socket_count.add();
+        handle
     }
 
     pub(super) fn udp_socket(&self) -> udp::Socket<'static> {
@@ -348,7 +324,7 @@ impl Core {
 
     /// Remove a socket from the set: a set frees no slot itself.
     pub(super) fn drop_socket(&mut self, handle: SocketHandle) {
-        self.sockets.remove(handle);
+        drop(self.sockets.remove(handle));
         self.socket_count.remove();
     }
 
@@ -373,14 +349,13 @@ impl Core {
             return Err(io::Error::new(io::ErrorKind::WouldBlock, "the stack is at its connection limit"));
         }
         let local_port =
-            if local_port == 0 { ephemeral_port(self.next_id, self.config.random_seed) } else { local_port };
+            if local_port == 0 { ephemeral_port(self.port_key, self.next_id, Some(remote)) } else { local_port };
         // The local address has the family of the remote: smoltcp connects
         // no IPv4 socket to an IPv6 peer, and no IPv6 socket to an IPv4 peer.
         let local_ip =
             if remote.is_ipv4() { IpAddr::V4(self.config.local_v4) } else { IpAddr::V6(self.config.local_v6) };
         let local = SocketAddr::new(local_ip, local_port);
-        let handle = self.sockets.add(self.tcp_socket());
-        self.socket_count.add();
+        let handle = self.add_tcp_socket();
         let socket = self.sockets.get_mut::<tcp::Socket>(handle);
         if let Err(err) = socket.connect(
             self.iface.context(),
@@ -404,10 +379,10 @@ impl Core {
         let state = self.sockets.get::<tcp::Socket>(handle).state();
         let (to_app_tx, to_app_rx) = mpsc::channel(64);
         let (from_app_tx, from_app_rx) = mpsc::channel(64);
-        let (ctl_tx, ctl_rx) = mpsc::channel(16);
         let write_waker = Arc::new(AtomicWaker::new());
         let held = Arc::new(Held::default());
         let cause = Cause::default();
+        let ending = Arc::<Latch<Closed>>::default();
         self.conns.insert(
             id,
             Conn {
@@ -418,7 +393,6 @@ impl Core {
                 from_app: from_app_rx,
                 write_waker: write_waker.clone(),
                 held: held.clone(),
-                ctl: ctl_rx,
                 closing: false,
                 orphan: None,
                 reset: None,
@@ -428,6 +402,7 @@ impl Core {
                 announced: false,
                 pending: Vec::new(),
                 cause: cause.clone(),
+                ending: ending.clone(),
             },
         );
         TcpStream {
@@ -438,14 +413,16 @@ impl Core {
             write_tx: from_app_tx,
             write_waker,
             held,
-            ctl_tx,
             kick: self.kick.clone(),
             read_buf: Vec::new(),
             read_pos: 0,
             next: None,
+            buffers: self.buffers.clone(),
             eof: false,
             nodelay: self.config.nodelay,
+            shut: AtomicBool::new(false),
             cause,
+            ending,
         }
     }
 }
@@ -453,9 +430,15 @@ impl Core {
 /// The first port of the dynamic range; the range ends at 65535.
 pub(super) const EPHEMERAL_FIRST: u16 = 49152;
 
-pub(super) fn ephemeral_port(id: u32, seed: u64) -> u16 {
-    // The id and the seed mix, so that a restart does not reuse the same
-    // ports.
-    let mixed = (id as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ seed;
-    EPHEMERAL_FIRST + (mixed % (u64::from(u16::MAX - EPHEMERAL_FIRST) + 1)) as u16
+/// The port of the socket `id`. A peer that sees the ports of its own
+/// connections does not learn the port to another peer, or of a UDP socket.
+pub(super) fn ephemeral_port([k0, k1]: [u64; 2], id: u32, remote: Option<SocketAddr>) -> u16 {
+    let at = match remote {
+        // RFC 6056, algorithm 3: the connections to one peer take each port of
+        // the range before one comes again.
+        Some(remote) => siphash24((k0, k1), remote.to_string().as_bytes()).wrapping_add(u64::from(id)),
+        // `free_udp_port` looks for a free port from here.
+        None => siphash24((k0, k1), &id.to_le_bytes()),
+    };
+    EPHEMERAL_FIRST + (at % (u64::from(u16::MAX - EPHEMERAL_FIRST) + 1)) as u16
 }

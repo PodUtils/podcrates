@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1688 entries: 218 open, 77 partial, 11 blocked, 1382 done.**
+**1695 entries: 217 open, 82 partial, 11 blocked, 1385 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 13 | 40 | 0 | 363 | 416 |
-| P2 | 104 | 19 | 7 | 741 | 871 |
+| P1 | 12 | 43 | 0 | 365 | 420 |
+| P2 | 104 | 21 | 7 | 742 | 874 |
 | P3 | 101 | 16 | 4 | 272 | 393 |
-| **All** | 218 | 77 | 11 | 1382 | 1688 |
+| **All** | 217 | 82 | 11 | 1385 | 1695 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1721,6 +1721,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4556](relay.md) | P1 | M | M4 | feature | partial | `pod-portal`: a connection that a client opens ahead of its login, whose target is dialed at the first data |
 | [T-4557](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`, `pod-session`, `pod-e2e`, `pod-relay`, `podrelay`: a bulk stream asks for large blocks of memory for each message |
 | [T-4558](foundation.md) | P1 | M | M0 | feature | done | `pod-alloc`: one memory allocator for the static Linux binaries, with one pin and one setting |
+| [T-4559](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reset and a timeout after the end of the read side are invisible |
+| [T-4560](transport.md) | P1 | M | M1 | feature | partial | `pod-netstack`: each packet and each closed connection costs new memory |
 | [T-4561](relay.md) | P1 | M | M4 | feature | partial | `pod-relay`, `podrelay`: a wish for the place of a pair, the contract 2026-12-25-r4, and the cause in two refusals |
 | [T-4562](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: an owner check of 1 ms, a hand-over that survives the death of the new server, and the small faults of the third trial |
 | [T-4563](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a segment behind the receive buffer stops the reactor |
@@ -1728,12 +1730,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4565](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a RST in a window that does not exist stops the reactor |
 | [T-4566](transport.md) | P0 | S | M1 | feature | partial | `pod-netstack`: a panic in smoltcp ends one socket, and not the stack |
 | [T-4567](transport.md) | P2 | M | M1 | defect | done | `pod-netstack`: the first sequence numbers of smoltcp follow from some of them |
-| [T-4568](transport.md) | P1 | S | M1 | defect | open | `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one |
+| [T-4568](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one |
 | [T-4569](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: the Split-HTTP transport gets 404 from the daemon |
 | [T-4570](transport.md) | P2 | M | M4 | defect | done | `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host |
 | [T-4571](transport.md) | P2 | S | M4 | defect | done | `pod-proxy`: a refused CONNECT with no length waits for its body |
 | [T-4572](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs |
+| [T-4574](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: an abort, a close and the wake of a write can get lost |
 | [T-4575](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: a switch for the reads of `/relays.json` that no caller asked for |
 | [T-4576](relay.md) | P2 | M | M4 | feature | partial | `pod-relay`, `podrelay`: a relay says its queue and its byte cap in the frames that a client reads |
+| [T-4577](transport.md) | P1 | M | M1 | defect | done | `pod-netstack`: a packet, a datagram, a write or a FIN waits for the tick or for ever |
+| [T-4578](transport.md) | P2 | S | M1 | defect | done | `pod-netstack`: the RST of a timed-out connection is lost with the address of its listener |
 | [T-4579](podvm.md) | P2 | S | M6 | defect | partial | `pod-enter`: `$PLATFORM` of the walk is not that of the loader in a user-mode Linux guest on an Intel CPU |
 | [T-4580](upkeep.md) | P2 | S | M5 | defect | partial | Five tests fail in a guest whose network answers each name and each address |

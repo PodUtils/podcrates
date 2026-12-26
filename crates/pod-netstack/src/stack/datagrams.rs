@@ -3,7 +3,6 @@
 
 use std::io::{self, IoSliceMut};
 use std::net::{IpAddr, SocketAddr};
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
@@ -27,7 +26,7 @@ pub struct UdpDatagrams {
     local: SocketAddr,
     recv_rx: Mutex<mpsc::Receiver<Inbound>>,
     send_tx: mpsc::Sender<Outbound>,
-    read_stalled: Arc<AtomicBool>,
+    read_stalled: Arc<super::Mark>,
     stats: Arc<NetStats>,
     limits: Limits,
     cause: Cause,

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
+--- a/crates/pod-netstack/src/stack/service.rs
++++ b/crates/pod-netstack/src/stack/service.rs
+@@ -288,7 +288,8 @@
+         // An aborted socket stays until smoltcp sent its RST: it forgets the
+         // peer then. The app does not wait for a link with no room.
+         if rst_waits(socket) {
+-            return no_room;
++            let _ = no_room;
++            return false;
+         }
+     }
+     conn.state = socket.state();

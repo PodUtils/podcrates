@@ -122,13 +122,13 @@ impl Net {
     }
 }
 
-/// The key of the first sequence numbers of one interface (RFC 6528), from the
-/// random source of the system. A system that gives none leaves the seed: a
-/// stack with weaker numbers, as before, and the log says so.
+/// A key of the first sequence numbers of one interface (RFC 6528) or of the
+/// ports of one stack (RFC 6056), from the random source of the system. A
+/// system that gives none leaves the seed, and the log says so.
 pub(super) fn drawn_key(entropy: &mut impl Entropy, seed: u64) -> [u64; 2] {
     let mut bytes = [0; 16];
     if let Err(e) = entropy.fill(&mut bytes) {
-        tracing::warn!(error = %e, "a peer can compute the first sequence numbers of this stack");
+        tracing::warn!(error = %e, "a peer can compute the ports and the first sequence numbers of this stack");
         return [seed, !seed];
     }
     let (words, _) = bytes.as_chunks::<8>();
@@ -136,14 +136,14 @@ pub(super) fn drawn_key(entropy: &mut impl Entropy, seed: u64) -> [u64; 2] {
 }
 
 #[cfg(not(test))]
-fn sequence_key(seed: u64) -> [u64; 2] {
+pub(super) fn own_key(seed: u64) -> [u64; 2] {
     drawn_key(&mut OsEntropy, seed)
 }
 
 /// The unit tests repeat a run by its seed; `tests/sequence.rs` looks at the
 /// drawn key.
 #[cfg(test)]
-fn sequence_key(seed: u64) -> [u64; 2] {
+pub(super) fn own_key(seed: u64) -> [u64; 2] {
     [seed, !seed]
 }
 
@@ -151,7 +151,7 @@ fn sequence_key(seed: u64) -> [u64; 2] {
 pub(super) fn interface(config: &StackConfig, device: &mut LinkDevice, seed: u64, addrs: &[IpCidr]) -> Interface {
     let mut iface_config = IfaceConfig::new(HardwareAddress::Ip);
     iface_config.random_seed = seed;
-    iface_config.sequence_key = sequence_key(seed);
+    iface_config.sequence_key = own_key(seed);
     let mut iface = Interface::new(iface_config, device, SmolInstant::ZERO);
     iface.set_any_ip(config.any_ip);
     iface.update_ip_addrs(|own| {
@@ -222,20 +222,24 @@ impl Core {
         for listener in &mut self.listeners {
             listener.handles.retain(|own| *own != handle);
         }
+        self.parting.retain(|own| *own != handle);
         let id = self.conns.iter().find(|(_, conn)| conn.handle == handle).map(|(id, _)| *id);
         if let Some(conn) = id.and_then(|id| self.conns.remove(&id)) {
             // The channels of the app close after this: it reads the bytes
             // that it has, then the cause.
             let _ = conn.cause.set("a fault in the stack ended the connection".into());
         }
+        // Its memory goes back to the kernel, and never to another socket.
+        self.rings.discard(true);
         self.reset_alone(handle);
         self.drop_socket(handle);
+        self.rings.discard(false);
         if let Some(id) = id {
             self.emit(StackEvent::Closed { id });
             self.stats.closed.fetch_add(1, Ordering::Relaxed);
-            if !self.owned.is_empty() {
-                self.release_addresses();
-            }
+        }
+        if !self.owned.is_empty() {
+            self.release_addresses();
         }
         "TCP"
     }
@@ -254,7 +258,8 @@ impl Core {
     fn reset_alone(&mut self, handle: SocketHandle) {
         let now = self.clock.now();
         let mut alone = SocketSet::new(Vec::new());
-        let own = alone.add(new_tcp_socket(&StackConfig { tcp_buffer: 0, ..self.config.clone() }));
+        let empty = || tcp::SocketBuffer::new(Vec::new());
+        let own = alone.add(new_tcp_socket(&self.config, [empty(), empty()]));
         std::mem::swap(alone.get_mut::<tcp::Socket>(own), self.sockets.get_mut::<tcp::Socket>(handle));
         alone.get_mut::<tcp::Socket>(own).abort();
         let (iface, device) = (&mut self.iface, &mut self.device);

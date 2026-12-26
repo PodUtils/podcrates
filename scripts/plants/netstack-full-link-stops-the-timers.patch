@@ -1,0 +1,13 @@
+diff --git a/vendor/smoltcp/src/iface/interface/mod.rs b/vendor/smoltcp/src/iface/interface/mod.rs
+--- a/vendor/smoltcp/src/iface/interface/mod.rs
++++ b/vendor/smoltcp/src/iface/interface/mod.rs
+@@ -839,7 +839,8 @@
+                     if !full {
+                         self.inner.egress_first = item.meta.handle;
+                     }
+-                    full = true;
++                    let _ = &mut full;
++                    break;
+                 }
+                 Err(EgressError::Dispatch) => {
+                     // `NeighborCache` already takes care of rate limiting the neighbor discovery

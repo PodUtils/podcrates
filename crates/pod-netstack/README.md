@@ -33,8 +33,9 @@ SMOLTCP_IFACE_MAX_ADDR_COUNT = "8"
 | `NetStack` | `loopback()`, `loopback_with(config)`, `over_link(config)` (each spawns its reactor: call it in a runtime of tokio); `listen`, `connect`, `connect_from`, `bind_udp` (each takes `impl Into<SocketAddr>`); `listen_any(port)`, `bind_udp_any(port)` (on each address: the section "Any IP"); a UDP bind of port 0 takes a free port (the section "UDP"); `link_in`, `link_out` (the queues of a pump); `stats`, `device_stats`, `socket_count` (live and peak); `take_events`; `shutdown`; `Drop` stops the reactor; `reset_all(reason)` and `resetter() -> StackReset` (the section "Close"); `stop_reason`, `stopped()` (a future of the cause of the stop of the reactor, also a panic). |
 | `StackConfig` | The settings (below). |
 | `StackEvent` | `ListenerBound`, `Accepted`, `Connected`, `Refused`, `Closed`, `Datagram`. |
-| `NetStats`, `NetStatsSnapshot` | `accepted`, `connected`, `refused`, `closed`, `datagrams`, `dropped` (an inbound SYN that the stack dropped at `max_connections`; the peer sends it again), `udp_rx_dropped`, `udp_tx_dropped`, `udp_oversize` (the section "UDP"). |
-| `TcpStream` | `AsyncRead`, `AsyncWrite`; `established()` (the handshake, or `ConnectionRefused`, `ConnectionReset`, `TimedOut`), `local_addr`, `peer_addr`, `set_nodelay`, `shutdown` (a FIN after the queued data; the read side stays open), `close` (the section "Close"), `abort` (a RST). A RST of the peer reads as `ConnectionReset` after the bytes that came before it; so does the end of the stream by the stack (`reset_all`, the stop of the reactor), with its cause. |
+| `NetStats`, `NetStatsSnapshot` | `accepted`, `connected`, `refused`, `closed`, `datagrams`, `dropped` (an inbound SYN that the stack dropped at `max_connections`; the peer sends it again), `udp_rx_dropped`, `udp_tx_dropped`, `udp_oversize` (the section "UDP"), `buffers_reused` (the sockets that took the memory of a closed one), `panics` (the section "The net under the reactor"). |
+| `panic_is_caught()` | True while this thread runs in the net: a panic hook asks it before it ends the process. |
+| `TcpStream` | `AsyncRead`, `AsyncWrite`; `established()` (the handshake, or `ConnectionRefused`, `ConnectionReset`, `TimedOut`), `local_addr`, `peer_addr`, `set_nodelay`, `shutdown` (a FIN after the queued data; the read side stays open), `close` (the section "Close"), `abort` (a RST), `closed()` (a future of the end: `Closed::Reset`, `TimedOut` or `Done`). A RST of the peer reads as `ConnectionReset` after the bytes that came before it; so does the end of the stream by the stack (`reset_all`, the stop of the reactor), with its cause. |
 | `TcpListener` | `accept`, `local_addr` (`[::]:port` on each address), `close` (the section "Close"). |
 | `UdpSocket` | `send_to(buf, remote)`; `send_to_from(buf, remote, source: IpAddr)` (from an address that the stack need not own; the port of the socket); `recv_from(buf) -> (n, from)`; `recv_from_to(buf) -> (n, from, to)` (`to`: the destination of the datagram); `local_addr` (`[::]:port` on each address); `max_datagram(to)`; `into_datagrams`. A remote of the other family than the source, and a datagram over `max_datagram`, are `InvalidInput`. A drop sends the queued datagrams, then frees the port. |
 | `UdpDatagrams` | A UDP socket as `pod_core::Datagrams` (QUIC, a DNS client over the stack). `Transmit::src_ip` is the source of the datagram; `RecvMeta::dst_ip` is its destination. `try_send` does not wait: a full queue to the stack drops the datagram (`udp_tx_dropped`). `max_datagram(to)`; `may_fragment` is `IPV4_FRAGMENTATION`. |
@@ -125,7 +126,7 @@ the guest has no network.
 | `max_connections` | 4096 | The TCP connections at one time, open and half-open. A connect past it is `WouldBlock`; a SYN past it waits (the section "Listeners"). |
 | `admit` | none | `Option<Arc<dyn Admit>>`. |
 | `gateway_service` | none | `Option<Arc<dyn GatewayService>>`. |
-| `random_seed` | the time | The seed of the ephemeral ports and of the numbers of IPv4 fragments. The first sequence numbers of TCP have a key of their own, from the random source of the system (RFC 6528). |
+| `random_seed` | the time | The seed of the numbers of IPv4 fragments. The first sequence numbers of TCP (RFC 6528) and the ephemeral ports (RFC 6056) have keys of their own, from the random source of the system. A system that gives none leaves this seed for them. |
 | `max_poll_interval` | 100 ms | The longest sleep of the reactor. |
 | `any_ip` | false | Take each packet, also to an address that the stack does not own (`Interface::set_any_ip`). |
 | `checksum` | `Checksum::Both` for each protocol | The checksums that the stack computes and verifies (`LinkDevice::with_checksum`). |
@@ -160,7 +161,51 @@ the guest has no network.
 * The end (a FIN or a reset) comes after each byte, also after the bytes
   that wait in the socket (`the_end_comes_in_the_read_after_the_bytes`,
   `a_reset_after_a_full_channel_reads_as_a_reset`; the plant
-  `netstack-end-before-the-bytes-of-the-socket`).
+  `netstack-end-before-the-bytes-of-the-socket`). It waits for a place in the
+  channel (`an_end_behind_a_channel_of_small_events_is_not_lost`; the plants
+  `netstack-reset-with-no-room` and `netstack-clean-end-with-no-room`).
+
+## The memory of a stack
+
+* The packets of the link, the events to the app and the bytes of its writes
+  take their buffers from one pool (`Buffers`, `NetStack::buffers`), in
+  classes of a power of two from 512 bytes to 64 KiB. A new buffer of 64 KiB
+  for each packet costs more than the work on the packet: the allocator of
+  musl maps it, the kernel fills 16 pages, and the free unmaps it. A pump
+  takes the buffer of each inbound packet from the pool and gives each
+  outbound packet back; a pump that does not works too
+  (`a_transfer_uses_its_buffers_again_and_gives_them_back`).
+* The pool holds at most 2 MiB of free buffers. Each second the reactor drops
+  the ones that nobody took since the second before, so an idle stack holds
+  none (`a_pool_has_a_bound_and_an_idle_pool_gets_empty`; the plant
+  `netstack-pool-has-no-bound`).
+* On Linux, each buffer of a TCP socket from 128 KiB up is a range of its own
+  (`mmap`, no huge pages): a page costs memory when the connection uses it
+  first. `tcp_buffer` is the upper bound, and the advertised window is whole
+  from the start (`an_open_connection_costs_the_pages_that_it_used`: 300
+  connections of 2 MiB in less than 40 MiB). It does not depend on the
+  allocator, which can write the zeros of each buffer. The receive ring of
+  smoltcp passes over its whole buffer: a connection that received
+  `tcp_buffer` bytes holds them until it closes.
+* The heap holds the buffer on another system, below 128 KiB, past 16,384
+  ranges of the process (a kernel counts the maps), and when the kernel gives
+  no range. The tests run the streams in both forms
+  (`a_large_buffer_carries_a_stream_in_both_forms`).
+* A closed connection leaves its ranges, with their pages, for the next one:
+  at most 16 MiB, and at most 3 s with no use
+  (`the_free_ranges_have_a_bound_and_go_with_no_use`; the plant
+  `netstack-ranges-have-no-bound`). They hold the bytes of the closed
+  connection. smoltcp gives an app only the bytes that a segment of its own
+  connection wrote, also behind a gap
+  (`a_connection_never_sees_the_bytes_of_the_one_before_it`).
+  `NetStats::buffers_reused` counts the sockets that took such ranges.
+* The buffer of a socket owns its range (`RingBuffer::with_owner` of the fork),
+  and each slice borrows it: no code of the reactor can use a range after its
+  end, or give one range to two sockets. The unsafe code is the private module
+  `map` in `stack/ring.rs`: the map, the two slices and the unmap. A socket that
+  a panic left gives its range to the kernel, and never to another socket
+  (`a_buffer_owns_its_memory`,
+  `the_memory_of_a_socket_that_a_panic_left_is_not_used_again`).
 
 ## UDP
 
@@ -199,8 +244,8 @@ T-257 to T-259 (PodUtils/podnet#464):
   link that takes nothing for `StackConfig::linger` frees it too.
 * **Port 0** (T-589, PodUtils/podnet#552). `bind_udp` and `bind_udp_any`
   with port 0 take a free port of the dynamic range, 49152 to 65535. The
-  first port to try is the port that `connect` takes (the id of the socket
-  and `random_seed`); a port that a socket holds, also one that drains its
+  first port to try follows from the id of the socket and the key of the
+  stack; a port that a socket holds, also one that drains its
   queue, moves the choice to the next port. `UdpSocket::local_addr` gives
   the port. A range with no free port is `AddrInUse`.
 
@@ -236,13 +281,22 @@ T-257 to T-259 (PodUtils/podnet#464):
   nothing for that time (`a_dropped_stream_to_a_dead_peer_is_freed_after_the_linger`,
   `a_dropped_stream_whose_peer_never_closes_is_freed_after_the_linger`).
 * `TcpListener::close` and a drop free the listen sockets, the port and the
-  address that the listener made the stack own (when no listener and no
-  connection uses it). The streams that it accepted stay. The streams in
+  address that the listener made the stack own (when no listener, no
+  connection and no RST that waits for room uses it; T-4578). The streams that it accepted stay. The streams in
   its queue and its established connections close as dropped streams do;
   its half-open sockets go (`dropped_listeners_free_their_sockets_and_their_ports`:
   1,000 ports one after the other).
 * `abort` sends a RST: the socket leaves the set after smoltcp sent it
   (`an_abort_sends_a_reset`).
+* An abort, a close and a change of Nagle need no place in a queue, so none gets
+  lost (`an_abort_and_a_close_behind_many_asks_are_not_lost`; the plant
+  `netstack-ask-behind-another-is-lost`; T-4574).
+* Bytes that the app did not read hold no end (T-4577). The FIN of a shutdown
+  goes, and the app reads each byte after it, then the end
+  (`unread_bytes_do_not_hold_the_fin_and_are_not_lost`). A write after a reset
+  or a timeout fails at once (`a_write_after_a_reset_fails_with_unread_bytes`),
+  and so does a write after the own shutdown, with `BrokenPipe`
+  (`a_write_after_the_own_shutdown_fails`).
 * The TCP timeout (`StackConfig::tcp_timeout`): a connect with no answer,
   and a stream whose peer gives no answer to its data or its keepalive,
   end with `TimedOut` after the timeout; smoltcp sends a RST, and the stack
@@ -254,6 +308,16 @@ T-257 to T-259 (PodUtils/podnet#464):
   `a_stream_whose_peer_is_gone_ends_at_the_timeout`,
   `an_idle_stream_to_a_live_peer_outlives_the_timeout`,
   `a_reset_of_the_peer_is_no_timeout`).
+* `TcpStream::closed()` tells how a connection ended: `Closed::Reset`,
+  `Closed::TimedOut` or `Closed::Done`. A relay needs it after the FIN of the
+  peer: its copy reads no more, has nothing to write, and sees no reset and no
+  timeout. The future borrows nothing, so it stands in a `select!` beside
+  `copy_bidirectional`. Each call gives a new one, also after the end, and each
+  one ends. It tells the end of the connection, not of its bytes: after `Done`,
+  let the copy go on to its end. Our own drop, close and abort are `Done` at
+  once (`an_end_after_the_end_of_the_read_side_ends_a_relay`,
+  `a_clean_end_is_done_also_for_a_later_call`, `an_end_of_our_own_is_done`,
+  `each_other_end_is_told`; the plant `netstack-end-is-not-told`; T-4559).
 * `NetStack::reset_all(reason)` (and `StackReset::reset`, a handle that a
   task keeps) ends each open stream and each UDP socket at once: the link
   is dead, or the consumer closes it. Each RST goes out when the link takes
@@ -315,7 +379,48 @@ std::panic::set_hook(Box::new(|panic| {
 
 The tests plant a panic by a packet that ends with a mark
 (`crates/pod-netstack/src/stack/tests/net.rs`). The plants are
-`netstack-net-catches-nothing` and `netstack-net-keeps-the-socket`.
+`netstack-net-catches-nothing`, `netstack-net-keeps-the-socket` and
+`netstack-broken-socket-gives-its-memory-back`.
+
+## The passes of the reactor
+
+One pass takes the packets that came in, serves the sockets, and sends. Nothing
+that can go now waits for the tick (`StackConfig::max_poll_interval`; T-4577):
+
+* The send after the service takes no packet in: the next pass has it at once
+  (`a_packet_during_the_service_does_not_wait_for_the_tick`).
+* A pass takes at most 512 packets, as many as the outbound queue of a link
+  holds. Then it serves the sockets, and the other tasks have a turn, so a link
+  that is faster than the stack does not hold them
+  (`a_pass_takes_a_bound_of_packets`).
+* A datagram that found the send buffer full goes in the next pass, which comes
+  at once when the link has room
+  (`a_burst_of_large_datagrams_does_not_wait_for_the_tick`).
+* A full channel to an app leaves a mark, and the next read of the app kicks the
+  reactor for it. `stack/mark.rs` is the one place with the order of the two
+  (`a_mark_and_the_room_do_not_miss_each_other`, also with Miri, whose threads
+  have weak memory as ARM has it).
+
+## A full link
+
+The outbound queue of a link holds 512 packets. While it is full, each packet
+stays in its socket, and none is lost (T-4568, T-4572):
+
+* Each time limit runs. At the limit, the app gets the end at once, and the
+  connection is gone for it. The socket stays until its RST found room, and it
+  counts in `max_connections` until then (`a_full_link_stops_no_time_limit`; the
+  plants `netstack-full-link-stops-the-timers` and
+  `netstack-end-waits-for-a-full-link`).
+* The stack waits. It looks at its time limits each 100 ms, and it goes on at
+  once when a quarter of the queue is free
+  (`a_full_link_makes_no_loop_and_room_wakes_the_stack`; the plant
+  `netstack-full-link-makes-a-loop`).
+* The sockets take the room in turn: a pass starts at the first socket that found
+  none in the pass before (`the_sockets_take_the_room_in_turn`; the plant
+  `netstack-first-socket-takes-the-link`).
+* The answer to an inbound packet (an ACK of a segment out of order, a RST for a
+  closed port) waits in no socket: the full queue drops it, and
+  `DeviceStats::tx_dropped` counts it.
 
 ## Any IP
 
@@ -377,10 +482,19 @@ router, PodUtils/podnet#454; T-222):
   away. Read it only after a panic: a pass clears it at its start alone.
 - **0007-fast-retransmit-with-no-room.patch** (T-4572): a device with no room
   lost the segment that three ACKs asked for.
+- **0008-egress-goes-on.patch** (T-4568): the egress stopped at the first
+  socket that found no room, always from the first slot. It goes on now with no
+  second ask of the device, and the next pass starts at that socket.
+- **0009-owned-ring-storage.patch** (T-4560): `RingBuffer::with_owner` takes
+  memory that the buffer owns. Without it, a buffer in memory of another kind
+  needs a slice with a static lifetime, and each move of a socket to another
+  set, as the net under the reactor makes it, must keep the memory by hand.
 - **0010-first-sequence-numbers.patch** (T-4567): the first sequence number of
   a connection is a clock plus a keyed hash of its two ends (RFC 6528,
   SipHash-2-4), with the key `Config::sequence_key` of each interface. smoltcp
   took it from a small generator whose next numbers follow from the last ones.
+  The hash is the crate `siphasher`, whose own tests have the 64 vectors of
+  the paper.
 - **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.
@@ -587,7 +701,7 @@ once, a full accept queue, `max_connections`, a SYN sent again; no RST on
 the link), UDP over a link (`udp.rs`: a burst with no reader, the counters,
 the size of a datagram for each build, the fragments, the drop of a
 socket), a UDP bind of port 0 (`ephemeral.rs`: two free ports, on one
-address and on each address, a held port skipped), any IP between a router and a
+address and on each address, a held port skipped; one port tells no other), any IP between a router and a
 program over a link (`any.rs`:
 TCP and UDP to each destination, any IP off, a listener off the router's
 address, the ports that a socket on each address shares), the checksums
@@ -611,13 +725,20 @@ of the RST on the link. The plants `netstack-udp-backlog-lost-at-a-full-channel`
 `netstack-udp-backlog-waits-for-the-tick`, `netstack-udp-loss-not-counted`,
 `netstack-udp-send-loss-not-counted`, `netstack-udp-over-the-limit-goes` and
 `netstack-dropped-udp-socket-stays` prove the tests of UDP;
-`netstack-udp-port-zero-refused` and
-`netstack-udp-port-zero-takes-a-held-port` prove the tests of
-`ephemeral.rs`. The plants
+`netstack-udp-port-zero-refused`,
+`netstack-udp-port-zero-takes-a-held-port` and
+`netstack-port-tells-another-one` prove the tests of `ephemeral.rs`. The plants
 `netstack-reset-wakes-no-write` and `netstack-stop-reads-a-clean-end`
 prove the tests of `reset.rs`. The plants `netstack-tcp-timeout-not-set`
 and `netstack-peer-reset-read-as-timeout` prove the tests of
-`timeout.rs`.
+`timeout.rs`. The plants `netstack-packet-behind-the-service-waits`,
+`netstack-datagrams-wait-for-the-tick` and `netstack-pass-has-no-bound` prove
+the tests of `passes.rs`; `netstack-mark-has-no-fence` proves the test of
+`marks.rs`; `netstack-write-after-a-reset-waits`,
+`netstack-write-after-the-shutdown-is-taken` and
+`netstack-fin-waits-for-the-reader` prove the tests of `ends.rs`;
+`netstack-address-of-a-reset-goes-first` proves the test of the address in
+`no_room.rs`.
 
 ## Sources
 

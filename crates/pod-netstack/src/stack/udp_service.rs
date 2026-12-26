@@ -346,7 +346,7 @@ impl Core {
         self.next_id += 1;
         let (to_app_tx, to_app_rx) = mpsc::channel(64);
         let (send_tx, send_rx) = mpsc::channel(64);
-        let read_stalled = Arc::new(AtomicBool::new(false));
+        let read_stalled = Arc::new(Mark::default());
         let cause = Cause::default();
         self.udp.insert(
             id,
@@ -377,10 +377,10 @@ impl Core {
     }
 
     /// `local` on a free port of the dynamic range. The first port to try
-    /// comes from the rule of `connect`; a port that a socket holds (also
+    /// comes from `ephemeral_port`; a port that a socket holds (also
     /// one that drains its queue) moves the choice to the next port.
     fn free_udp_port(&self, local: Local) -> io::Result<Local> {
-        let first = ephemeral_port(self.next_id, self.config.random_seed);
+        let first = ephemeral_port(self.port_key, self.next_id, None);
         let range = EPHEMERAL_FIRST..=u16::MAX;
         let size = range.len() as u32;
         (0..size)
@@ -439,8 +439,9 @@ fn flush(conn: &mut UdpConn) {
                 }
             }
             Err(mpsc::error::TrySendError::Full(())) => {
-                conn.read_stalled.store(true, Ordering::Release);
-                return;
+                if conn.read_stalled.set_and(|| conn.to_app.capacity() == 0) {
+                    return;
+                }
             }
             Err(mpsc::error::TrySendError::Closed(())) => {
                 conn.backlog.clear();

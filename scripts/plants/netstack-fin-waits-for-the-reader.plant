@@ -1,0 +1,6 @@
+# The FIN waits until the app read each byte.
+ENTRY=T-4577
+GROUP=netstack
+EXPECT='test stack::tests::ends::unread_bytes_do_not_hold_the_fin_and_are_not_lost \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact stack::tests::ends::unread_bytes_do_not_hold_the_fin_and_are_not_lost'
+LIMIT=1800

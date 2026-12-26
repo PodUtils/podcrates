@@ -1,0 +1,7 @@
+# The egress of smoltcp stops at the first socket that finds no room: the time
+# limits of the sockets behind it do not run while the link is full.
+ENTRY=T-4568
+GROUP=netstack
+EXPECT='lives past its time limit'
+RUN='cargo test -p pod-netstack --lib a_full_link_stops_no_time_limit'
+LIMIT=900

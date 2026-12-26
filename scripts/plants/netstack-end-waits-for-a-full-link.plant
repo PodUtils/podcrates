@@ -1,0 +1,7 @@
+# The app gets the end of a connection only after its RST left: with a full link,
+# its read waits for ever.
+ENTRY=T-4568
+GROUP=netstack
+EXPECT='a read waits for ever'
+RUN='cargo test -p pod-netstack --lib a_full_link_stops_no_time_limit'
+LIMIT=900

@@ -23,10 +23,10 @@ fn timed(last: u8, timeout: Duration, keepalive: Duration) -> StackConfig {
 #[test]
 fn a_tcp_socket_has_a_timeout_and_a_keepalive() {
     let config = timed(2, Duration::from_secs(60), Duration::from_secs(20));
-    let socket = new_tcp_socket(&config);
+    let socket = tcp_socket(&config);
     assert_eq!(socket.timeout(), Some(SmolDuration::from_secs(60)));
     assert_eq!(socket.keep_alive(), Some(SmolDuration::from_secs(20)));
-    let socket = new_tcp_socket(&StackConfig::default());
+    let socket = tcp_socket(&StackConfig::default());
     assert_eq!((socket.timeout(), socket.keep_alive()), (None, None));
 }
 
@@ -35,8 +35,8 @@ fn a_tcp_socket_has_a_timeout_and_a_keepalive() {
 #[tokio::test]
 async fn the_tcp_sockets_have_no_nagle() {
     let config = StackConfig { nodelay: true, ..StackConfig::default() };
-    assert!(!new_tcp_socket(&config).nagle_enabled());
-    assert!(new_tcp_socket(&StackConfig::default()).nagle_enabled());
+    assert!(!tcp_socket(&config).nagle_enabled());
+    assert!(tcp_socket(&StackConfig::default()).nagle_enabled());
     let mut net = NetStack::loopback_with(config);
     let addr = at(LOCAL_IP, 8470);
     let mut listener = net.listen(addr).await.unwrap();

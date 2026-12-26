@@ -20,8 +20,8 @@ use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -34,6 +34,7 @@ use smoltcp::wire::{HardwareAddress, IpAddress, IpCidr, IpEndpoint, IpListenEndp
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::{Notify, mpsc, oneshot};
 
+use crate::buffers::Buffers;
 use crate::device::{DeviceStats, DeviceStatsSnapshot, LinkDevice, PacketQueue};
 use crate::hooks::{Admit, GATEWAY_DATAGRAM, GatewayService};
 use crate::subnet::Subnet;
@@ -89,33 +90,43 @@ fn endpoint_to_socket(endpoint: IpEndpoint) -> SocketAddr {
     SocketAddr::from(endpoint)
 }
 
+mod closed;
 mod config;
 mod datagrams;
 mod events;
 mod held;
 mod listen;
+mod mark;
 mod net;
+mod pass;
 mod reactor;
 mod reset;
+mod ring;
 mod service;
 mod socket;
 mod stats;
 mod udp_service;
+pub use closed::Closed;
+use closed::Latch;
 pub use config::StackConfig;
 pub use datagrams::UdpDatagrams;
 use events::*;
 use held::*;
 use listen::*;
+use mark::*;
 pub use net::panic_is_caught;
 #[cfg(test)]
 pub(crate) use net::planted;
 use net::*;
+#[cfg(test)]
+use pass::MOST_PACKETS;
 use reactor::*;
 pub use reset::StackReset;
 use reset::*;
+use ring::*;
 use socket::*;
-pub use socket::{SocketCount, TcpListener, TcpStream, UdpSocket};
-pub use stats::{NetStats, NetStatsSnapshot};
+pub use socket::{TcpListener, TcpStream, UdpSocket};
+pub use stats::{NetStats, NetStatsSnapshot, SocketCount};
 use udp_service::*;
 
 /// The handle of the reactor task of a stack.
@@ -123,6 +134,7 @@ pub struct NetStack {
     cmd: mpsc::Sender<Command>,
     link_in: PacketQueue,
     link_out: PacketQueue,
+    buffers: Buffers,
     stats: Arc<NetStats>,
     device_stats: Arc<DeviceStats>,
     socket_count: Arc<SocketCount>,
@@ -162,6 +174,7 @@ impl NetStack {
         device.add_local(IpAddr::V6(config.subnet.gateway_v6()));
         let link_in = device.inbound();
         let link_out = device.outbound();
+        let buffers = device.buffers();
         let device_stats = device.stats();
         let events = Events::default();
         let door = events.door();
@@ -184,6 +197,7 @@ impl NetStack {
             cmd: cmd_tx,
             link_in,
             link_out,
+            buffers,
             stats,
             device_stats,
             socket_count,
@@ -270,6 +284,14 @@ impl NetStack {
         self.link_out.clone()
     }
 
+    /// The pool of the packets and of the stream data of this stack. The pump
+    /// takes the buffer of each packet for [`NetStack::link_in`] from it, and
+    /// gives a packet of [`NetStack::link_out`] back after it sent it. A pump
+    /// that does not use it works too: its packets come from the allocator.
+    pub fn buffers(&self) -> Buffers {
+        self.buffers.clone()
+    }
+
     pub fn stats(&self) -> NetStatsSnapshot {
         self.stats.snapshot()
     }
@@ -327,6 +349,10 @@ fn link_device(config: &StackConfig, loopback: bool) -> LinkDevice {
     }
 }
 
+/// The time between two passes that drop the buffers with no use. An idle
+/// reactor wakes each `StackConfig::max_poll_interval`.
+const TRIM: Duration = Duration::from_secs(1);
+
 async fn run(
     core: Core,
     mut cmd_rx: mpsc::Receiver<Command>,
@@ -335,14 +361,21 @@ async fn run(
     kick: Arc<Notify>,
     max_poll_interval: Duration,
 ) {
+    let mut trimmed = tokio::time::Instant::now();
     // A local drops before each parameter: at a panic, the core gives its
     // cause before a command that waits sees its channel close.
     let mut core = core;
+    let link = core.device.outbound();
     loop {
+        if trimmed.elapsed() >= TRIM {
+            core.buffers.trim();
+            core.rings.trim();
+            trimmed = tokio::time::Instant::now();
+        }
         core.take_reset();
         core.poll_iface();
         core.service();
-        core.poll_iface();
+        core.poll_egress();
 
         // `next_delay` clamps to the configured maximum already; a second
         // fixed clamp would make each larger `max_poll_interval` do nothing.
@@ -350,8 +383,13 @@ async fn run(
         let floor = Duration::from_micros(200).min(max_poll_interval);
         let delay = core.next_delay().unwrap_or(max_poll_interval).max(floor);
         if let Some(why) = core.net.broken {
-            core.halt.mark(why);
+            core.halt.set(why.into());
             break;
+        }
+        let goes_on = core.goes_on() && !core.device.no_room();
+        if goes_on {
+            // The apps and the pump of the link have their turn first.
+            tokio::task::yield_now().await;
         }
 
         tokio::select! {
@@ -370,13 +408,15 @@ async fn run(
             }
             _ = kick.notified() => {}
             _ = inbound_wait.wait() => {}
-            _ = tokio::time::sleep(delay) => {}
+            _ = std::future::poll_fn(|cx| link.poll_room(cx)), if core.device.no_room() => {}
             _ = shutdown.notified() => break,
+            _ = std::future::ready(()), if goes_on => {}
+            _ = tokio::time::sleep(delay) => {}
         }
     }
     // The drop of the core gives the cause to each socket, then wakes each
     // task that still waits on a channel.
-    core.halt.mark("the stack is shut down");
+    core.halt.set("the stack is shut down".into());
 }
 
 #[cfg(test)]

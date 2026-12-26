@@ -6,9 +6,12 @@ use super::*;
 
 mod across;
 mod any;
+mod asks;
 mod burst;
 mod checksum;
 mod close;
+mod closed;
+mod ends;
 mod ephemeral;
 mod events;
 mod held;
@@ -17,11 +20,14 @@ mod hooks;
 mod hostile;
 mod link;
 mod listener;
+mod marks;
 mod net;
 mod no_room;
+mod passes;
 mod peer;
 mod presyn;
 mod reset;
+mod ring;
 mod storm;
 mod timeout;
 mod tune;
@@ -58,9 +64,14 @@ fn is_reset(packet: &[u8]) -> bool {
     packet.len() > header + 13 && packet[0] >> 4 == 4 && packet[9] == 6 && packet[header + 13] & 0x04 != 0
 }
 
+/// A TCP socket with the settings of `config`.
+fn tcp_socket(config: &StackConfig) -> tcp::Socket<'static> {
+    new_tcp_socket(config, [(); 2].map(|()| tcp::SocketBuffer::new(vec![0u8; config.tcp_buffer])))
+}
+
 /// Wait at most 5 s until the stack holds `live` sockets; the count then.
 async fn settle(net: &NetStack, live: u64) -> u64 {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(if cfg!(miri) { 600 } else { 5 });
     while net.socket_count().0 != live && tokio::time::Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }

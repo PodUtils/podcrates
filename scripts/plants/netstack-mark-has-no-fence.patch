@@ -1,0 +1,14 @@
+diff --git a/crates/pod-netstack/src/stack/mark.rs b/crates/pod-netstack/src/stack/mark.rs
+--- a/crates/pod-netstack/src/stack/mark.rs
++++ b/crates/pod-netstack/src/stack/mark.rs
+@@ -17,8 +17,8 @@ pub(super) struct Mark(AtomicBool);
+ impl Mark {
+     /// Set the mark, then `look` for room again.
+     pub(super) fn set_and<R>(&self, look: impl FnOnce() -> R) -> R {
+-        self.0.store(true, Ordering::Relaxed);
+-        fence(Ordering::SeqCst);
++        self.0.store(true, Ordering::Release);
++        let _ = fence;
+         look()
+     }
+ 

@@ -36,6 +36,7 @@
 //! smoltcp: a UDP datagram to IPv4 then holds up to 65507 bytes over each
 //! MTU ([`IPV4_FRAGMENTATION`], [`StackConfig::max_datagram`]).
 
+pub mod buffers;
 pub mod class;
 pub mod device;
 pub mod guard;
@@ -47,11 +48,12 @@ pub mod pmtu;
 pub mod stack;
 mod subnet;
 
+pub use buffers::Buffers;
 pub use device::{DeviceStats, DeviceStatsSnapshot, Direction, LinkDevice, PacketQueue, PacketTap, RecordingDevice};
 pub use hooks::{Admit, GatewayService};
 pub use smoltcp;
 pub use stack::{
-    Clock, NetStack, NetStats, NetStatsSnapshot, SocketCount, StackConfig, StackEvent, StackReset, TcpListener,
+    Clock, Closed, NetStack, NetStats, NetStatsSnapshot, SocketCount, StackConfig, StackEvent, StackReset, TcpListener,
     TcpStream, UdpDatagrams, UdpSocket, panic_is_caught,
 };
 pub use subnet::Subnet;

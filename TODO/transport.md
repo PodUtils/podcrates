@@ -10877,6 +10877,8 @@ The own SYN of a connect waits while the outbound queue is full. A SYN of the pe
 
 `vendor/patches/smoltcp/0003-no-window-told.patch` compares first. Two SYNs that cross still open a connection.
 
+The way to this panic has a second lock since T-4568: while the link is full, the reactor does not ask smoltcp for the next poll. The patch stays necessary, as another user of the interface asks, and the fuzzer does. The plant opens both locks: with one open, the test passes.
+
 ## Prove
 
 ```sh
@@ -10958,6 +10960,7 @@ A panic in smoltcp ends the reactor, and with it each connection of the stack. T
 ```sh
 cargo test -p pod-netstack --all-features --lib net::
 sh scripts/plant-each.sh netstack-net-catches-nothing netstack-net-keeps-the-socket
+sh scripts/plant-each.sh netstack-broken-socket-gives-its-memory-back
 ```
 
 The cost on the fast path is under 1 % of the CPU: two builds, one with the net and one without it, in alternation.
@@ -10989,11 +10992,16 @@ RFC 6528: a keyed hash of the four-tuple and a clock, with a key from the random
 ```sh
 cargo test -p pod-netstack --all-features --test sequence
 sh scripts/plant-each.sh netstack-sequence-key-is-the-seed netstack-sequence-is-a-clock
+sh scripts/plant-each.sh netstack-port-tells-another-one
 ```
 
 ## Done
 
-2026-12-26, the commit of this entry. `vendor/patches/smoltcp/0010-first-sequence-numbers.patch` and `drawn_key` in `crates/pod-netstack/src/stack/net.rs`. The ephemeral port still follows from `random_seed`. Tests: `the_numbers_of_the_same_two_ends_rise` and `the_numbers_of_other_ends_follow_from_nothing` (`crates/pod-netstack/tests/sequence.rs`). Each plant is caught.
+2026-12-26, the commit of this entry. `vendor/patches/smoltcp/0010-first-sequence-numbers.patch` and `drawn_key` in `crates/pod-netstack/src/stack/net.rs`. Tests: `the_numbers_of_the_same_two_ends_rise` and `the_numbers_of_other_ends_follow_from_nothing` (`crates/pod-netstack/tests/sequence.rs`). Each plant is caught.
+
+The hash is `siphasher` 1.0, which `Cargo.lock` had already and which needs no `std`. Its own tests have the 64 vectors of the paper, so the fork has no code of its own that keeps the key.
+
+The ephemeral ports have a key of the system too (`ephemeral_port` in `crates/pod-netstack/src/stack/reactor.rs`, RFC 6056, algorithm 3). A port gave the low 14 bits of the seed, and with them each other port. Test: `a_port_does_not_tell_another_one`. `random_seed` gives the numbers of the IPv4 fragments only.
 
 # T-4568: `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one
 
@@ -11002,7 +11010,7 @@ sh scripts/plant-each.sh netstack-sequence-key-is-the-seed netstack-sequence-is-
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11018,13 +11026,20 @@ The egress of smoltcp stops at the first socket that finds no room, always from 
 
 1. Go on with the loop, with no second ask of the device in one pass.
 2. Tell the app the end of a socket at its time limit, and keep the socket until its RST left.
-3. Start each pass at another socket.
+3. Start each pass at another socket: the first one that found no room in the pass before.
+4. Do not ask smoltcp for the next poll while the link has no room: each socket with data answers "now", and the reactor runs about 1000 times in a second. Look at the time limits each 100 ms, and wake when a quarter of the queue is free.
 
 ## Prove
 
 ```sh
 cargo test -p pod-netstack --all-features --lib no_room
+sh scripts/plant-each.sh netstack-full-link-stops-the-timers netstack-first-socket-takes-the-link
+sh scripts/plant-each.sh netstack-full-link-makes-a-loop netstack-end-waits-for-a-full-link
 ```
+
+## Done
+
+2026-12-26, the commit of this entry. Tests in `crates/pod-netstack/src/stack/tests/no_room.rs`: `a_full_link_stops_no_time_limit`, `a_full_link_makes_no_loop_and_room_wakes_the_stack`, `the_sockets_take_the_room_in_turn`. Each of the four plants undoes one step and is caught. The patch of the fork is `vendor/patches/smoltcp/0008-egress-goes-on.patch`.
 
 # T-4572: `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs
 
@@ -11145,3 +11160,206 @@ cargo test -p pod-dns --all-features
 
 2026-12-26, `c9a949ee` and `d6641e22`. On Windows Server 2022, `x86_64-pc-windows-gnu`:
 `a_connection_slower_than_a_query_opens_once` fails before (no link, 52 connections) and passes now, 10 runs of 10. `a_silent_handshake_ends_at_the_time_of_a_connection` holds the new bound.
+
+# T-4559: `pod-netstack`: a reset and a timeout after the end of the read side are invisible
+
+**Source:** podnet, 2026-12-25: a flow of its router stays after the RST of the guest.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The peer sends its FIN, and the app reads the end. Then the peer sends a RST, or it goes away and `tcp_timeout` passes. The stack ends the connection, and the stream tells it to a read and to a write only. A relay has neither: its copy read the end, and its other side is silent. It waits for ever, with its sockets and buffers.
+
+## Premise
+
+- Read: `poll_read` in `crates/pod-netstack/src/stack/socket.rs` gives the end with no look at the channel after it read one time the end.
+- Read: `tokio::io::copy_bidirectional` holds the stream as `&mut` and does not read again after the end. Thus a wait for the end of the connection must borrow nothing.
+- The test of a relay with this copy waits for ever with the plant of this entry.
+
+## Approach
+
+1. `TcpStream::closed()` gives a future of `Closed::Reset`, `Closed::TimedOut` or `Closed::Done`. It holds a latch that the reactor and the stream share, and no part of the stream.
+2. The reactor sets the latch at the pass that sees the end, before the RST of a timeout found room on the link. The first value stays.
+3. Our own drop, close and abort set `Done` at once.
+4. The drop of the state of a connection sets the latch too. Thus each future ends, also at a reset of the stack, at its stop and at a panic.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib closed::
+sh scripts/plant-each.sh netstack-end-is-not-told
+```
+
+# T-4560: `pod-netstack`: each packet and each closed connection costs new memory
+
+**Source:** podnet, 2026-12-25, with a patch.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+A new buffer for each packet costs more than the work on the packet. The allocator of musl maps, faults in and unmaps each large block. A connection with a large `tcp_buffer` costs the zeros of its whole buffers, also when it carries some bytes.
+
+## Premise
+
+- Measured by podnet on a user-mode kernel, with the allocator of musl and the pool in its pump, p50 of 7 to 12 rounds in rotated order, before and after the patch:
+
+| line | before | after |
+|---|---|---|
+| 1 stream out of a guest, MTU 65520 | 115 MB/s | 270 MB/s |
+| its CPU for 1 GB | 11.6 s | 2.5 s |
+| 1 stream out of a guest, MTU 1500 | 38 MB/s | 46 MB/s |
+| its CPU for 1 GB | 18.1 s | 10.8 s |
+| 1 stream into a guest, MTU 65520 | 257 MB/s | 266 MB/s |
+| its CPU for 1 GB | 3.4 s | 2.8 s |
+| 8 streams each way, CPU for 1 GB | 7.6 s | 4.6 s |
+| new connections in one second | 703 | 1066 |
+
+- Read: in the first form of the patch, a socket held its range by a slice with a static lifetime. The socket set, a map from the socket to its memory and the order of the fields kept it right. Each path that removes a socket dropped it before its range. A move of a socket to another set needs the same care by hand, and the net under the reactor (T-4566) makes such a move.
+- Tried on that form: the tests of the crate with no access to each free range (`mprotect`) found no use after the end. Miri found no fault in the use of the ranges, and reported a planted second slice of one range.
+- Not measured: the gain with mimalloc, and the memory of 1,000 open connections in podnet.
+
+## Approach
+
+1. `Buffers`: one pool for the packets, the events to the app and the bytes of its writes, at most 2 MiB, empty after two seconds with no use.
+2. On Linux, each buffer of a TCP socket from 128 KiB up is a range of its own. A page costs memory at its first use. A closed connection leaves its ranges for the next one: at most 16 MiB, for at most 3 s.
+3. The buffer of a socket owns its range (`vendor/patches/smoltcp/0009-owned-ring-storage.patch`), and each slice borrows it. The unsafe code is the private module `map` of `crates/pod-netstack/src/stack/ring.rs`. No caller keeps a rule for it.
+4. A socket that a panic left gives its range to the kernel, and never to another socket.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib ring::
+cargo test -p pod-netstack --all-features --lib the_memory_of_a_socket_that_a_panic_left_is_not_used_again
+MIRIFLAGS=-Zmiri-disable-isolation cargo +nightly miri test -p pod-netstack --lib -- ring::a_buffer_owns ring::the_free
+sh scripts/plant-each.sh netstack-ranges-have-no-bound netstack-pool-has-no-bound
+sh scripts/plant-each.sh netstack-packet-buffer-not-given-back netstack-broken-socket-gives-its-memory-back
+```
+
+# T-4574: `pod-netstack`: an abort, a close and the wake of a write can get lost
+
+**Source:** a reading of the crate for T-4559, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+1. An abort and a close of a stream go to the reactor through a queue of 16 places. A full queue loses them with no error: the connection stays open.
+2. A write that finds the channel to the reactor full leaves its waker after that look. A reactor on another thread can empty the channel between the two. It wakes nobody then, and nothing wakes the write later: it waits for ever.
+3. The reads, the accepts and the UDP receives have the same gap. The next look of the reactor heals it, after at most `max_poll_interval`.
+
+## Premise
+
+- Read: `TcpStream::abort`, `shutdown` and the drop ignored the result of `try_send`.
+- Read: the reactor wakes a write only after it took bytes of the app. From an empty channel it takes none.
+- Proven on the code of v0.98.1 (`31f38137`), with the two tests of this entry and no other change of the stack: "the write waits for a channel that is empty", and "the Rst is lost". Thus v0.98.1 has both faults, and so has each version before it with this code.
+- The gap of the write needs a reactor on another thread and a short moment. The test puts the work of the reactor at that place. No program was seen in this wait.
+
+## Approach
+
+1. The asks of the app are bits that it shares with the reactor (`crates/pod-netstack/src/stack/held.rs`). An ask needs no place. The last one of two asks about Nagle stays.
+2. A write looks at the channel again after it left its waker.
+3. The reactor looks again after each mark that it found a channel full.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib asks::
+sh scripts/plant-each.sh netstack-ask-behind-another-is-lost netstack-write-waits-for-an-empty-channel
+```
+
+# T-4577: `pod-netstack`: a packet, a datagram, a write or a FIN waits for the tick or for ever
+
+**Source:** a review of the crate with tests, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+1. The reactor receives, serves its sockets, then receives and sends again. What the second receive brings waits for the next tick.
+2. A connection that the peer reset stays while the app has unread bytes. Its writes go to a channel that nobody reads: the first 64 get lost with no error, and the next one waits for ever.
+3. A write after the own shutdown ends the same way.
+4. The FIN of a shutdown waits until the app read each byte. A peer that waits for this FIN before it ends waits too.
+5. A full channel to an app, a full accept queue and a full UDP channel leave a mark, and the reactor looks again after it (T-4574). The order of the two was a release and an acquire. A processor can do the look first, and then both sides miss each other.
+6. The end of a burst of large datagrams goes in small parts, one for each tick.
+7. A pass receives for as long as packets come.
+
+## Premise
+
+- Measured on x86-64, on the code before this entry, with a tick of 3 s: a RST and a FIN in the second receive reach the app after 3 s. Data comes after 12 ms, with the timer of its ACK.
+- Measured: write 65 waits for ever after a reset, and after the own shutdown. No FIN goes in 3 s with 70 unread events.
+- Measured: 157 and 751 marks of 3,000,000 get lost with the old order, in two runs. 0 get lost with the fences.
+- Measured: 6 of 64 datagrams of 20,000 bytes leave in 300 ms, then 3 at each tick.
+- Measured: a link with a thread of its own held one pass for 156 ms, about 360,000 packets.
+- v0.98.1 (`31f38137`) has 3 and 6, measured: write 65 waits for ever, and 6 of 64 datagrams leave in 300 ms. By reading, it has the others too.
+- Read: `AtomicWaker` has no such gap. Its two sides change one variable, so each sees the change of the other. Its test is `a_waker_and_the_room_do_not_miss_each_other`.
+
+## Approach
+
+1. The send after the service receives nothing (`Core::poll_egress` in `crates/pod-netstack/src/stack/pass.rs`).
+2. The end of a connection closes the channel from the app and wakes its write.
+3. The stream itself refuses a write after its own shutdown. A closed channel is not enough: the reactor closes it some time later.
+4. Unread bytes do not hold the FIN.
+5. `Mark` in `crates/pod-netstack/src/stack/mark.rs` has a fence on each side. Each of the three places uses it.
+6. The next pass comes at once while a datagram waits and the link has room.
+7. A pass receives at most 512 packets, as many as the outbound queue of a link holds, so that the answers of one pass find room. The other tasks have a turn between two such passes.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib -- passes:: ends:: marks::
+sh scripts/plant-each.sh netstack-packet-behind-the-service-waits netstack-datagrams-wait-for-the-tick
+sh scripts/plant-each.sh netstack-pass-has-no-bound netstack-mark-has-no-fence netstack-fin-waits-for-the-reader
+sh scripts/plant-each.sh netstack-write-after-a-reset-waits netstack-write-after-the-shutdown-is-taken
+MIRIFLAGS='-Zmiri-disable-isolation -Zmiri-many-seeds=0..16' cargo +nightly miri test -p pod-netstack --lib -- marks::
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Tests in `crates/pod-netstack/src/stack/tests/`: `a_packet_during_the_service_does_not_wait_for_the_tick`, `a_burst_of_large_datagrams_does_not_wait_for_the_tick` and `a_pass_takes_a_bound_of_packets` in `passes.rs`; `a_write_after_a_reset_fails_with_unread_bytes`, `a_write_after_the_own_shutdown_fails` and `unread_bytes_do_not_hold_the_fin_and_are_not_lost` in `ends.rs`; `a_mark_and_the_room_do_not_miss_each_other` in `marks.rs`. Each plant is caught.
+
+# T-4578: `pod-netstack`: the RST of a timed-out connection is lost with the address of its listener
+
+**Source:** a review of the crate with tests, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A listener can make the stack own one more address. The listener closes, and a connection to that address reaches its time limit while the link has no room. The app gets the end, and the socket stays for its RST (T-4568). The stack gives the address back at once, and smoltcp drops a socket whose address the interface does not have. The peer never gets the RST.
+
+## Premise
+
+- Measured: the RST from the first address of the stack goes, and the RST from the address of a listener does not go in 2 s.
+- No release has this fault: it came with the sockets that wait for their RST.
+
+## Approach
+
+`release_addresses` in `crates/pod-netstack/src/stack/listen.rs` keeps the address of each socket that waits for its RST. The stack gives it back after the RST left.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib the_address_of_a_listener_stays_for_a_reset
+sh scripts/plant-each.sh netstack-address-of-a-reset-goes-first
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Test: `the_address_of_a_listener_stays_for_a_reset` in `crates/pod-netstack/src/stack/tests/no_room.rs`. The plant is caught.

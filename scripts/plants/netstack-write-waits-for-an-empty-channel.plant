@@ -1,0 +1,8 @@
+# A write that finds the channel full leaves its waker and does not look again:
+# the reactor on another thread emptied the channel before, and nothing wakes the
+# write.
+ENTRY=T-4574
+GROUP=netstack
+EXPECT='the write waits for a channel that is empty'
+RUN='cargo test -p pod-netstack --lib a_write_does_not_wait_for_a_channel_that_is_empty'
+LIMIT=900

@@ -11,7 +11,9 @@ impl Core {
     }
 
     pub(super) fn service_conns(&mut self) {
+        self.part();
         let now = self.clock.now();
+        let no_room = self.device.no_room();
         let linger = smol_duration(self.config.linger);
         let timeout = self.config.tcp_timeout;
         let mut ids = std::mem::take(&mut self.conn_ids);
@@ -23,10 +25,10 @@ impl Core {
             let Some(conn) = self.conns.get_mut(&id) else {
                 continue;
             };
-            service_ctl(conn, &mut self.sockets);
-            let wrote = move_to_socket(conn, &mut self.sockets);
-            move_to_app(conn, &mut self.sockets, now);
-            if close_and_check(conn, &mut self.sockets, timeout) {
+            service_asks(conn, &mut self.sockets);
+            let wrote = move_to_socket(conn, &mut self.sockets, &self.buffers);
+            move_to_app(conn, &mut self.sockets, now, &self.buffers);
+            if close_and_check(conn, &mut self.sockets, timeout, no_room) {
                 reap.push(id);
             } else {
                 linger_orphan(conn, &mut self.sockets, now, linger);
@@ -60,7 +62,11 @@ impl Core {
                 // Free the smoltcp socket: with no `remove`, each closed
                 // connection keeps its two buffers for the life of the
                 // process.
-                self.drop_socket(conn.handle);
+                if rst_waits(self.sockets.get::<tcp::Socket>(conn.handle)) {
+                    self.parting.push(conn.handle);
+                } else {
+                    self.drop_socket(conn.handle);
+                }
                 self.emit(StackEvent::Closed { id });
                 self.stats.closed.fetch_add(1, Ordering::Relaxed);
                 reaped = true;
@@ -72,34 +78,52 @@ impl Core {
             self.release_addresses();
         }
     }
+
+    /// Free each socket whose RST found room after its app had the end.
+    fn part(&mut self) {
+        let sockets = &self.sockets;
+        let gone = self.parting.extract_if(.., |own| !rst_waits(sockets.get::<tcp::Socket>(*own)));
+        let gone = gone.collect::<Vec<_>>();
+        let any = !gone.is_empty();
+        gone.into_iter().for_each(|handle| self.drop_socket(handle));
+        if any && !self.owned.is_empty() {
+            self.release_addresses();
+        }
+    }
 }
 
-/// Run the control commands of `conn`.
-fn service_ctl(conn: &mut Conn, sockets: &mut SocketSet<'static>) {
-    loop {
-        match conn.ctl.try_recv() {
-            // A close marks the connection for its end. The socket closes
-            // after the queues are empty (see `close_and_check`): a handle
-            // dropped while a reply is on its way must not cut the exchange.
-            // A shutdown sends it; a drop sends it too, and the reactor also
-            // sees the closed channel to the app (`move_to_app`).
-            Ok(ConnCmd::Close) => conn.closing = true,
-            Ok(ConnCmd::Abort) => {
-                // The socket stays until smoltcp sent its RST (`close_and_check`).
-                sockets.get_mut::<tcp::Socket>(conn.handle).abort();
-                conn.reset = Some(Ended::reset("connection aborted"));
-            }
-            Ok(ConnCmd::SetNodelay(enabled)) => {
-                sockets.get_mut::<tcp::Socket>(conn.handle).set_nagle_enabled(!enabled);
-            }
-            Err(_) => return,
-        }
+/// True for an aborted socket whose RST did not leave: smoltcp forgets the
+/// peer with it.
+fn rst_waits(socket: &tcp::Socket) -> bool {
+    socket.state() == tcp::State::Closed && socket.remote_endpoint().is_some()
+}
+
+/// Do what the app of `conn` asked for.
+fn service_asks(conn: &mut Conn, sockets: &mut SocketSet<'static>) {
+    let asks = conn.held.asks();
+    if asks == 0 {
+        return;
+    }
+    // A close marks the connection for its end. The socket closes after the
+    // queues are empty (see `close_and_check`): a handle dropped while a reply
+    // is on its way must not cut the exchange. A shutdown asks for it; a drop
+    // asks for it too, and the reactor also sees the closed channel to the app
+    // (`move_to_app`).
+    conn.closing |= asks & ASK_CLOSE != 0;
+    let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
+    if let Some(enabled) = asked_nodelay(asks) {
+        socket.set_nagle_enabled(!enabled);
+    }
+    if asks & ASK_ABORT != 0 {
+        // The socket stays until smoltcp sent its RST (`close_and_check`).
+        socket.abort();
+        conn.reset = Some(Ended::reset("connection aborted"));
     }
 }
 
 /// Move the bytes of the app into the socket. True when the socket took
 /// some.
-fn move_to_socket(conn: &mut Conn, sockets: &mut SocketSet<'static>) -> bool {
+fn move_to_socket(conn: &mut Conn, sockets: &mut SocketSet<'static>, buffers: &Buffers) -> bool {
     let mut wrote = false;
     let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
     while socket.may_send() {
@@ -113,6 +137,9 @@ fn move_to_socket(conn: &mut Conn, sockets: &mut SocketSet<'static>) -> bool {
             Ok(0) | Err(_) => break,
             Ok(n) => {
                 conn.pending.drain(..n);
+                if conn.pending.is_empty() {
+                    buffers.give(std::mem::take(&mut conn.pending));
+                }
                 wrote = true;
             }
         }
@@ -125,9 +152,8 @@ fn move_to_socket(conn: &mut Conn, sockets: &mut SocketSet<'static>) -> bool {
 fn tell_app(conn: &Conn, event: AppEvent) -> bool {
     match conn.to_app.try_send(event) {
         Ok(()) => true,
-        Err(mpsc::error::TrySendError::Full(_)) => {
-            conn.held.stall();
-            false
+        Err(mpsc::error::TrySendError::Full(event)) => {
+            conn.held.stalled.set_and(|| conn.to_app.try_send(event).is_ok())
         }
         Err(mpsc::error::TrySendError::Closed(_)) => false,
     }
@@ -135,7 +161,7 @@ fn tell_app(conn: &Conn, event: AppEvent) -> bool {
 
 /// Move the bytes of the socket to the app, while it holds less than
 /// [`APP_BYTES`].
-fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInstant) {
+fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInstant, buffers: &Buffers) {
     let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
     // The app dropped its stream. The socket does not close at once: its
     // close would stop `move_to_socket`, and the bytes that wait in the
@@ -157,8 +183,7 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
         let permit = match conn.to_app.try_reserve() {
             Ok(permit) => permit,
             Err(mpsc::error::TrySendError::Full(())) => {
-                conn.held.stall();
-                if conn.to_app.capacity() > 0 {
+                if conn.held.stalled.set_and(|| conn.to_app.capacity() > 0) {
                     continue;
                 }
                 break;
@@ -169,8 +194,7 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
         // Then room for the bytes: the bound of a slow reader.
         let mut room = conn.held.room();
         if room == 0 {
-            conn.held.stall();
-            room = conn.held.room();
+            room = conn.held.stalled.set_and(|| conn.held.room());
             if room == 0 {
                 break;
             }
@@ -178,7 +202,7 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
         // One copy, from the socket to the event, of at most APP_CHUNK bytes.
         match socket.recv(|data| {
             let take = data.len().min(APP_CHUNK).min(room);
-            let chunk = if take > 0 { data[..take].to_vec() } else { Vec::new() };
+            let chunk = if take > 0 { buffers.copy(&data[..take]) } else { Vec::new() };
             (take, chunk)
         }) {
             Ok(chunk) if chunk.is_empty() => break,
@@ -209,8 +233,14 @@ fn linger_orphan(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolIns
 
 /// Tell the app about the handshake and the end of the receive side, close
 /// the socket when the close of the app can go, and return true when the
-/// connection is finished. `timeout`: the TCP timeout of the stack.
-fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: Option<Duration>) -> bool {
+/// connection is finished. `timeout`: the TCP timeout of the stack. `no_room`:
+/// the link takes no packet now.
+fn close_and_check(
+    conn: &mut Conn,
+    sockets: &mut SocketSet<'static>,
+    timeout: Option<Duration>,
+    no_room: bool,
+) -> bool {
     let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
     let (state, send_queue, recv_queue, open) =
         (socket.state(), socket.send_queue(), socket.recv_queue(), socket.is_open());
@@ -228,10 +258,12 @@ fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: O
         conn.recv_eof_sent = tell_app(conn, AppEvent::Eof);
     }
     // A close request (a shutdown, a close or a drop) closes the socket only
-    // when no byte waits in either direction: after `close`, smoltcp takes
-    // no byte to send, so a byte in the channel from the app or in `pending`
-    // would be lost. `TcpStream::drop` cannot make this decision: it does
-    // not know what the reactor still holds.
+    // when no byte waits to go: after `close`, smoltcp takes no byte to send,
+    // so a byte in the channel from the app or in `pending` would be lost.
+    // `TcpStream::drop` cannot make this decision: it does not know what the
+    // reactor still holds. The stream takes no write after its own shutdown.
+    // The bytes that wait for the app do not hold the FIN: a peer can wait for
+    // it before it ends, and the app reads them also after the end.
     //
     // The flag stays from poll to poll: a close that comes while the send
     // queue holds the reply waits, and the check runs again at the next
@@ -242,37 +274,19 @@ fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: O
     // in SYN-SENT at once, which resets the connection and loses the data
     // that the app wrote first.
     let handshake_done = !matches!(state, tcp::State::SynSent | tcp::State::SynReceived | tcp::State::Listen);
-    if conn.closing
-        && handshake_done
-        && send_queue == 0
-        && recv_queue == 0
-        && conn.pending.is_empty()
-        && conn.from_app.is_empty()
-    {
+    if conn.closing && handshake_done && send_queue == 0 && conn.pending.is_empty() && conn.from_app.is_empty() {
         socket.close();
     }
-    // An aborted socket stays until smoltcp sent its RST: it forgets the
-    // peer then.
-    if state == tcp::State::Closed && socket.remote_endpoint().is_some() {
-        return false;
-    }
-    // A RST of the peer closes a synchronized socket at once; a close passes
-    // LAST-ACK, CLOSING or TIME-WAIT. The app reads a reset, not an end.
-    // With no RST and no abort of the stack, the TCP timeout of smoltcp
-    // closed it, also in SYN-SENT: the app reads `TimedOut`, not a refusal.
-    let was_open = matches!(
-        conn.state,
-        tcp::State::Established | tcp::State::CloseWait | tcp::State::FinWait1 | tcp::State::FinWait2
-    );
-    if state == tcp::State::Closed && conn.reset.is_none() {
-        let opening = conn.state == tcp::State::SynSent;
-        match timeout {
-            Some(limit) if !conn.peer_reset && (was_open || opening) => {
-                let text = format!("no answer of the peer in the TCP timeout of {} ms", limit.as_millis());
-                conn.reset = Some(Ended { kind: io::ErrorKind::TimedOut, text });
-            }
-            _ if was_open => conn.reset = Some(Ended::reset("connection reset by the peer")),
-            _ => {}
+    if state == tcp::State::Closed {
+        conn.note_end(timeout);
+        // The bytes of a write go nowhere now. The connection can stay for the
+        // bytes that the app did not read, so a write that waits must not.
+        conn.from_app.close();
+        conn.write_waker.wake();
+        // An aborted socket stays until smoltcp sent its RST: it forgets the
+        // peer then. The app does not wait for a link with no room.
+        if rst_waits(socket) {
+            return no_room;
         }
     }
     conn.state = socket.state();
@@ -281,5 +295,9 @@ fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: O
     // sends the segment that ends a TIME-WAIT. A socket kept there leaves a
     // corpse for each short connection, and a load of many grows with no
     // limit. So `TimeWait` and `Closing` count as closed here.
-    !open || matches!(state, tcp::State::Closed | tcp::State::TimeWait | tcp::State::Closing)
+    let finished = !open || state == tcp::State::Closing;
+    if finished {
+        conn.ending.set(Closed::Done);
+    }
+    finished
 }

@@ -1,13 +1,12 @@
 diff --git a/vendor/smoltcp/src/rand.rs b/vendor/smoltcp/src/rand.rs
-index 468a6c18..b180dce7 100644
 --- a/vendor/smoltcp/src/rand.rs
 +++ b/vendor/smoltcp/src/rand.rs
-@@ -22,7 +22,7 @@ impl SequenceNumbers {
-         // rise also when the clock stands still between them.
+@@ -25,7 +25,7 @@ impl SequenceNumbers {
          let tick = (micros / 4).max(self.last.wrapping_add(1));
          self.last = tick;
--        (siphash(self.key, ends) as u32).wrapping_add(tick as u32)
-+        ((siphash(self.key, ends) >> 63) as u32).wrapping_add(tick as u32)
+         let hash = SipHasher24::new_with_keys(self.key[0], self.key[1]).hash(ends);
+-        (hash as u32).wrapping_add(tick as u32)
++        ((hash >> 63) as u32).wrapping_add(tick as u32)
      }
  }
  

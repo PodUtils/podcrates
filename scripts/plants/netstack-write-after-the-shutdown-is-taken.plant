@@ -1,0 +1,7 @@
+# The stream takes writes after its own shutdown: their bytes go nowhere, and
+# then a write waits for ever.
+ENTRY=T-4577
+GROUP=netstack
+EXPECT='test stack::tests::ends::a_write_after_the_own_shutdown_fails \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact stack::tests::ends::a_write_after_the_own_shutdown_fails'
+LIMIT=1800

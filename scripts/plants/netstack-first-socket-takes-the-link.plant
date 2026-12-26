@@ -1,0 +1,7 @@
+# Each egress pass starts at the first slot: the first sockets take each free
+# place of the link for as long as they have data.
+ENTRY=T-4568
+GROUP=netstack
+EXPECT='the_sockets_take_the_room_in_turn \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --lib the_sockets_take_the_room_in_turn'
+LIMIT=900

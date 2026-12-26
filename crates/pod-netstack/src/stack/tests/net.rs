@@ -121,6 +121,35 @@ async fn a_panic_at_a_timer_ends_one_socket() {
     lab.goes_on([1, 1]).await;
 }
 
+/// The memory of a closed connection waits for the next one. The memory of a
+/// connection that a panic ended is gone in the same pass.
+#[test]
+fn the_memory_of_a_socket_that_a_panic_left_is_not_used_again() {
+    use smoltcp::wire::TcpControl;
+
+    use super::peer::{Peer, Segment};
+    let both = if cfg!(target_os = "linux") { 2 * LEAST } else { 0 };
+    for (text, control, panics, free) in
+        [(&b"no panic"[..], TcpControl::Rst, 0, both), (planted::PACKET, TcpControl::None, 1, 0)]
+    {
+        let config = StackConfig { tcp_buffer: LEAST, ..StackConfig::default() };
+        let device = link_device(&config, false);
+        let mut lab = super::storm::Lab::over(config, device);
+        let (reply, mut listener) = oneshot::channel();
+        lab.core.handle(Command::Listen { local: Local::of(at(LOCAL_IP, 80)), reply });
+        let _listener = listener.try_recv().unwrap().unwrap();
+        let mut peer = Peer::new(lab.into.clone(), lab.out.clone(), at(LOCAL_IP, 80));
+        peer.send(TcpControl::Syn, &[]);
+        lab.pass(0);
+        peer.ack = Some(Segment::parse(&lab.out.pop().expect("no SYN-ACK")).seq + 1);
+        assert_eq!(lab.core.rings.free_bytes(), 0);
+        peer.send(control, text);
+        lab.pass_with_the_net(0);
+        let seen = (lab.core.stats.panics.load(Ordering::Relaxed), lab.core.rings.free_bytes());
+        assert_eq!(seen, (panics, free), "{}", String::from_utf8_lossy(text));
+    }
+}
+
 /// A panic at a datagram: the UDP socket loses it, and keeps its port.
 #[tokio::test]
 async fn a_panic_at_a_datagram_keeps_the_socket() {

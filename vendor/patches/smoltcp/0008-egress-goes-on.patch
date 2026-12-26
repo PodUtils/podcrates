@@ -1,0 +1,77 @@
+diff --git a/src/iface/interface/mod.rs b/src/iface/interface/mod.rs
+--- a/src/iface/interface/mod.rs
++++ b/src/iface/interface/mod.rs
+@@ -148,6 +148,8 @@ pub struct InterfaceInner {
+     any_ip: bool,
+     /// See [`Interface::socket_at_work`].
+     socket_at_work: Option<SocketHandle>,
++    /// The first socket that found no room in the device: the next egress pass starts with it.
++    egress_first: SocketHandle,
+     #[cfg(feature = "proto-ipv6-slaac")]
+     slaac_enabled: bool,
+     #[cfg(feature = "proto-ipv6-slaac")]
+@@ -278,6 +280,7 @@ impl Interface {
+                 ip_addrs: Vec::new(),
+                 any_ip: false,
+                 socket_at_work: None,
++                egress_first: SocketHandle::default(),
+                 routes: Routes::new(),
+                 #[cfg(any(feature = "medium-ethernet", feature = "medium-ieee802154"))]
+                 neighbor_cache: NeighborCache::new(),
+@@ -738,7 +741,10 @@ impl Interface {
+         }
+ 
+         let mut result = PollResult::None;
+-        for item in sockets.items_mut() {
++        // A full device ends no pass: the timers of each socket run, and a socket keeps what
++        // it cannot send. The device is not asked again.
++        let mut full = false;
++        for item in sockets.items_mut_from(self.inner.egress_first) {
+             self.inner.socket_at_work = Some(item.meta.handle);
+             if !item
+                 .meta
+@@ -750,6 +756,9 @@ impl Interface {
+             let mut neighbor_addr = None;
+             let mut respond = |inner: &mut InterfaceInner, meta: PacketMeta, response: Packet| {
+                 neighbor_addr = Some(response.ip_repr().dst_addr());
++                if full {
++                    return Err(EgressError::Exhausted);
++                }
+                 let t = device.transmit(inner.now).ok_or_else(|| {
+                     net_debug!("failed to transmit IP: device exhausted");
+                     EgressError::Exhausted
+@@ -825,7 +834,13 @@ impl Interface {
+             };
+ 
+             match result {
+-                Err(EgressError::Exhausted) => break, // Device buffer full.
++                Err(EgressError::Exhausted) => {
++                    // Device buffer full.
++                    if !full {
++                        self.inner.egress_first = item.meta.handle;
++                    }
++                    full = true;
++                }
+                 Err(EgressError::Dispatch) => {
+                     // `NeighborCache` already takes care of rate limiting the neighbor discovery
+                     // requests from the socket. However, without an additional rate limiting
+diff --git a/src/iface/socket_set.rs b/src/iface/socket_set.rs
+--- a/src/iface/socket_set.rs
++++ b/src/iface/socket_set.rs
+@@ -148,4 +148,16 @@ impl<'a> SocketSet<'a> {
+     pub(crate) fn items_mut(&mut self) -> impl Iterator<Item = &mut Item<'a>> + '_ {
+         self.sockets.iter_mut().filter_map(|x| x.inner.as_mut())
+     }
++
++    /// Iterate every socket in this set, from the slot of `first` on and around.
++    pub(crate) fn items_mut_from(
++        &mut self,
++        first: SocketHandle,
++    ) -> impl Iterator<Item = &mut Item<'a>> + '_ {
++        let first = first.0.min(self.sockets.len());
++        let (before, from) = self.sockets.split_at_mut(first);
++        from.iter_mut()
++            .chain(before)
++            .filter_map(|x| x.inner.as_mut())
++    }
+ }

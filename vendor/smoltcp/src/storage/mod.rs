@@ -12,6 +12,8 @@ mod ring_buffer;
 pub use self::assembler::Assembler;
 pub use self::packet_buffer::{PacketBuffer, PacketMetadata};
 pub use self::ring_buffer::RingBuffer;
+#[cfg(feature = "alloc")]
+pub use self::ring_buffer::RingOwner;
 
 /// A trait for setting a value to a known state.
 ///

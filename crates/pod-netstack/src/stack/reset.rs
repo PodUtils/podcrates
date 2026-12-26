@@ -19,29 +19,14 @@ pub(super) fn ended(cause: &Cause, otherwise: io::Error) -> io::Error {
     }
 }
 
-/// The stop of a reactor, shared with its handle: the first cause, and a
-/// wake of each task that waits for the stop.
-#[derive(Default)]
-pub(super) struct Halt {
-    reason: OnceLock<String>,
-    notify: Notify,
-}
+/// The stop of a reactor, shared with its handle: its first cause.
+pub(super) type Halt = Latch<String>;
 
 impl Halt {
-    /// Set the cause (the first cause stays), and wake each waiter.
-    pub(super) fn mark(&self, why: &str) {
-        let _ = self.reason.set(why.to_string());
-        self.notify.notify_waiters();
-    }
-
-    pub(super) fn reason(&self) -> Option<String> {
-        self.reason.get().cloned()
-    }
-
     /// The error of a call that the reactor did not answer: the cause of its
     /// stop, or `otherwise`.
     pub(super) fn error(&self, otherwise: &str) -> io::Error {
-        io::Error::new(io::ErrorKind::BrokenPipe, self.reason().unwrap_or_else(|| otherwise.into()))
+        io::Error::new(io::ErrorKind::BrokenPipe, self.get().unwrap_or_else(|| otherwise.into()))
     }
 }
 
@@ -96,26 +81,13 @@ impl NetStack {
     /// the stack, or a panic. Each socket that was open then fails with this
     /// cause.
     pub fn stop_reason(&self) -> Option<String> {
-        self.halt.reason()
+        self.halt.get()
     }
 
     /// Wait for the stop of the reactor, also by a panic; the cause. The
     /// future does not hold the stack.
     pub fn stopped(&self) -> impl Future<Output = String> + Send + 'static {
-        let halt = self.halt.clone();
-        async move {
-            loop {
-                let notified = halt.notify.notified();
-                tokio::pin!(notified);
-                // Register first: a stop between the check and the wait is
-                // not lost.
-                notified.as_mut().enable();
-                if let Some(why) = halt.reason() {
-                    return why;
-                }
-                notified.await;
-            }
-        }
+        self.halt.clone().wait()
     }
 
     /// The error of a command that the reactor did not take: it stopped.
@@ -148,6 +120,9 @@ impl Core {
             self.emit(StackEvent::Closed { id });
             self.stats.closed.fetch_add(1, Ordering::Relaxed);
         }
+        for handle in std::mem::take(&mut self.parting) {
+            self.drop_socket(handle);
+        }
         let udp: Vec<UdpConn> = self.udp.drain().map(|(_, conn)| conn).collect();
         for conn in udp {
             let _ = conn.cause.set(reason.to_string());
@@ -164,8 +139,8 @@ impl Drop for Core {
     /// none, a panic or the end of the runtime dropped it. Each socket that
     /// is open fails with the cause: the channels close after this.
     fn drop(&mut self) {
-        self.halt.mark("the reactor of the stack stopped: a panic, or the end of its runtime");
-        let why = self.halt.reason().unwrap_or_default();
+        self.halt.set("the reactor of the stack stopped: a panic, or the end of its runtime".into());
+        let why = self.halt.get().unwrap_or_default();
         for conn in self.conns.values() {
             let _ = conn.cause.set(why.clone());
         }
@@ -176,11 +151,13 @@ impl Drop for Core {
 }
 
 impl Drop for Conn {
-    /// Wake a write that waits for room in the channel from the app: it
-    /// then sees the closed channel. The close comes first, so that a write
-    /// between the wake and the drop does not wait again.
+    /// Wake a write that waits for room in the channel from the app: it then
+    /// sees the closed channel. The close comes first, so that a write between
+    /// the wake and the drop does not wait again. Then tell the end.
     fn drop(&mut self) {
         self.from_app.close();
         self.write_waker.wake();
+        // An end that no pass saw: the stack ended the connection.
+        self.ending.set(if self.cause.get().is_some() { Closed::Reset } else { Closed::Done });
     }
 }

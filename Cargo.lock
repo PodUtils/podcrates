@@ -5126,6 +5126,7 @@ dependencies = [
  "pod-hostprobe",
  "pod-smoltcp",
  "pod-testkit",
+ "rustix",
  "tokio",
  "tracing",
 ]
@@ -5525,6 +5526,7 @@ dependencies = [
  "cfg-if",
  "heapless 0.9.4",
  "managed",
+ "siphasher",
 ]
 
 [[package]]

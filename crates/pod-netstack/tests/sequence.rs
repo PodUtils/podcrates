@@ -69,7 +69,8 @@ async fn the_numbers_of_the_same_two_ends_rise() {
 
 /// The distance from one number to the next is the ticks between them for the
 /// same two ends, and any number for others: a peer that sees its own numbers
-/// learns nothing of the next connection. Two stacks with one seed differ.
+/// learns nothing of the next connection. Two stacks with one seed differ, also
+/// in their ephemeral ports.
 #[tokio::test]
 async fn the_numbers_of_other_ends_follow_from_nothing() {
     let (net, other) = (stack(), stack());
@@ -86,4 +87,10 @@ async fn the_numbers_of_other_ends_follow_from_nothing() {
     }
     assert!(near <= 1, "{near} of 32 numbers follow the one before");
     assert!(same <= 1, "{same} of 32 numbers are the ones of another stack with the same seed");
+    let mut ports = 0;
+    for n in 0..8 {
+        let (one, two) = (net.connect(peer(n + 1)).await.unwrap(), other.connect(peer(n + 1)).await.unwrap());
+        ports += u32::from(one.local_addr() == two.local_addr());
+    }
+    assert!(ports <= 1, "{ports} of 8 ports are the ones of another stack with the same seed");
 }
