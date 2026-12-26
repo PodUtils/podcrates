@@ -12,6 +12,17 @@ use pod_core::files::{
 
 const APP: App = App { name: "podssh", dir_env: "PODSSH_CACHE_DIR" };
 
+/// Write `body` to `path`, a file that nobody else may change, also where
+/// the umask of the host (0002) gives the group the right to write.
+fn write_own(path: &std::path::Path, body: impl AsRef<[u8]>) {
+    std::fs::write(path, body).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    }
+}
+
 /// A fresh, empty scratch directory unique to one test.
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("pod-core-files-{name}-{}", std::process::id()));
@@ -243,7 +254,7 @@ fn a_file_of_bytes_is_read_whole_up_to_its_bound() {
     let dir = scratch("own-bytes");
     let krl = dir.join("revoked.krl");
     let body: Vec<u8> = b"SSHKRL\n\0\xff\xfe".iter().copied().chain(std::iter::repeat_n(0u8, 2038)).collect();
-    std::fs::write(&krl, &body).unwrap();
+    write_own(&krl, &body);
     assert!(read_own(&krl, Others::Read).is_err(), "the bytes are not text");
     assert_eq!(read_own_bytes(&krl, Others::Read, 2048).unwrap(), Some(body.clone()), "a file at its bound");
     let why = read_own_bytes(&krl, Others::Read, 1024).unwrap_err();
@@ -315,7 +326,7 @@ fn the_hint_at_a_process_substitution_can_be_left_out() {
     use pod_core::files::{Hint, Others, read_own, read_own_bytes, read_own_bytes_with, read_own_with};
     let dir = scratch("own-hint");
     let file = dir.join("file");
-    std::fs::write(&file, b"x").unwrap();
+    write_own(&file, b"x");
     let link = dir.join("link");
     std::os::unix::fs::symlink(&file, &link).unwrap();
     let pipe = dir.join("pipe");
