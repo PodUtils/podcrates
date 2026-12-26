@@ -1,0 +1,14 @@
+diff --git a/crates/pod-portal/src/target.rs b/crates/pod-portal/src/target.rs
+index 2d696ab8..b9dafbdc 100644
+--- a/crates/pod-portal/src/target.rs
++++ b/crates/pod-portal/src/target.rs
+@@ -106,7 +106,8 @@ where
+     };
+     let before = run().await?;
+     let tcp = connect(before.1, deadline).await?;
+-    if run().await? == before { Ok(tcp) } else { Err(Code::OwnerChanged) }
++    let after = run().await?;
++    if (after.0, after.1) == (before.0, before.1) { Ok(tcp) } else { Err(Code::OwnerChanged) }
+ }
+ 
+ fn address(name: &str, text: &str, remote: bool) -> Result<SocketAddr, String> {

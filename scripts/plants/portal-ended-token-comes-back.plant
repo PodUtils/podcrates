@@ -1,0 +1,6 @@
+# The old podportal serves again after the death of a new one with another
+# token: the test of the ended settings must fail.
+ENTRY=T-4562
+GROUP=relay
+EXPECT='test the_death_of_a_new_server_brings_no_ended_setting_back \.\.\. FAILED'
+RUN='cargo test -p pod-portal --features cli --test replace -- the_death_of_a_new_server_brings_no_ended_setting_back'

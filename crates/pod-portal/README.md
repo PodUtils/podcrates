@@ -332,7 +332,7 @@ lines, and drops lines when 1024 wait.
 
 | Item | What |
 | --- | --- |
-| `Settings`, `Settings::new(token, targets)`, `check`, `Bounds`, `MESSAGE_MOST`, `memory_most()`, `memory_over(limit)`, `Fits` | the settings of a server and the bounds that the command line does not set |
+| `Settings`, `Settings::new(token, targets)`, `check`, `Bounds`, `MESSAGE_MOST`, `memory_most()`, `memory_over(limit)`, `Fits`, `entry_digest()` (a SHA-256 over what decides who gets in) | the settings of a server and the bounds that the command line does not set |
 | `Portal::new(settings, notes)`, `serve(listener)`, `stop()`, `hand_over()`, `status()` | the server: the accept loop runs until its future is dropped, and `stop` ends the connections; `hand_over` is `stop` for a server whose listener another one has, and lets each accepted request have its answer |
 | `Token::new(header, form, token)`, `Token::of_digest(header, form, digest)`, `opens(&request)`, `Form` | the token: the server keeps its SHA-256 alone and compares in constant time |
 | `Target::parse(text, remote)`, `To` | a target of `NAME=ADDR:PORT` or `NAME=@FILE` |
