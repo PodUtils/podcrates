@@ -8,7 +8,9 @@ license.workspace = true
 repository.workspace = true
 
 [features]
-default = ["mimalloc"]
+# `secure` for a program that reads the bytes of strangers. A program that
+# needs each part of the CPU takes `mimalloc` with no default feature.
+default = ["secure"]
 # The allocator on Linux with musl. `system` wins over `jemalloc`, and
 # `jemalloc` wins over `mimalloc`: the features of a build add up.
 mimalloc = ["dep:mimalloc", "dep:libc"]
@@ -22,6 +24,11 @@ system = []
 secure-basic = ["mimalloc", "mimalloc?/secure_basic"]
 secure-checked = ["mimalloc", "mimalloc?/secure_checked"]
 secure = ["mimalloc", "mimalloc?/secure"]
+# `runtime`: a runtime of tokio whose threads give free memory back.
+tokio = ["dep:tokio"]
+
+[dependencies]
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time"], optional = true }
 
 # Linux with musl alone: glibc and the other systems keep their allocator.
 [target.'cfg(all(target_os = "linux", target_env = "musl"))'.dependencies]
@@ -33,3 +40,10 @@ tikv-jemallocator = { version = "=0.8.0", default-features = false, features = [
 tikv-jemalloc-sys = { version = "0.8", default-features = false, optional = true }
 # madvise(2) and getrlimit(2).
 libc = { version = "0.2", optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+
+[[test]]
+name = "runtime"
+required-features = ["tokio"]

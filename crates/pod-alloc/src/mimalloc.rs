@@ -1,6 +1,7 @@
 //! mimalloc: a first arena with no huge page, and a purge of each free page.
 
 use core::alloc::{GlobalAlloc, Layout};
+use core::ffi::{CStr, c_int, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicU8, Ordering};
 
@@ -9,9 +10,10 @@ use mimalloc::{MiMalloc, sys};
 /// The allocator that this build has.
 pub const NAME: &str = "mimalloc";
 
-/// The address space of the first arena: 1 GiB as mimalloc itself takes, and
-/// less on a target of 32 bits. It costs no memory until a page is used.
-const ARENA: usize = if usize::BITS >= 64 { 1 << 30 } else { 128 << 20 };
+/// The least address space of the first arena that is worth a try.
+const LEAST: usize = 64 << 20;
+/// The most: 64 GiB, and less on a target of 32 bits.
+const MOST: usize = if usize::BITS >= 64 { 64 << 30 } else { 256 << 20 };
 
 const NEW: u8 = 0;
 const STARTED: u8 = 1;
@@ -28,6 +30,16 @@ fn ready() {
     }
 }
 
+/// mimalloc reads the environment in a constructor of the priority 101, before
+/// the first allocation. This one comes before it.
+#[used]
+#[unsafe(link_section = ".init_array.00100")]
+static EARLY: extern "C" fn() = early;
+
+extern "C" fn early() {
+    ready();
+}
+
 /// Set mimalloc before its first allocation. A second thread that comes here
 /// at the same time continues with an allocator that works, and that has its
 /// first arena a moment later.
@@ -37,19 +49,32 @@ fn start() {
     if STATE.compare_exchange(NEW, STARTED, Ordering::Relaxed, Ordering::Relaxed).is_err() {
         return;
     }
-    let space = address_space();
     // SAFETY: each option takes any number, and mimalloc starts itself.
     unsafe {
-        // 0 would set PR_SET_THP_DISABLE, which each child process inherits.
-        // 2 would give back only whole huge pages, so memory would stay.
+        // 0 at the start of mimalloc would set PR_SET_THP_DISABLE, which each
+        // child process inherits.
         sys::mi_option_set(sys::mi_option_allow_thp, 1);
-        sys::mi_option_set(sys::mi_option_arena_reserve, (space / 1024) as _);
+        // The secure mode takes these and the one above from the environment:
+        // a value that is set here stays.
+        sys::mi_option_set(sys::mi_option_verbose, 0);
+        sys::mi_option_set(sys::mi_option_show_stats, 0);
+        sys::mi_option_set(sys::mi_option_show_errors, 0);
+        // A block that grows past 32 MiB would leave the arena.
+        sys::mi_option_set(sys::mi_option_remap_threshold, 0);
+        sys::mi_process_init();
+        // From here 0 only stops the madvise that asks for huge pages.
+        sys::mi_option_set(sys::mi_option_allow_thp, 0);
+        sys::mi_register_error(Some(fault), ptr::null_mut());
     }
+    let commit = overcommits();
+    let mut space = address_space();
     let mut arena = ptr::null_mut();
     // SAFETY: `arena` lives across the call, which writes one id to it.
-    let failed = unsafe { sys::mi_reserve_os_memory_ex(space, overcommits(), false, false, &mut arena) } != 0;
-    if failed || arena.is_null() {
-        return; // mimalloc asks for a smaller arena itself
+    while unsafe { sys::mi_reserve_os_memory_ex(space, commit, false, false, &mut arena) } != 0 || arena.is_null() {
+        space /= 2;
+        if space < LEAST {
+            return; // mimalloc asks for a small arena itself
+        }
     }
     let mut size = 0;
     // SAFETY: the id is of the arena above, and `size` lives across the call.
@@ -61,33 +86,64 @@ fn start() {
     }
 }
 
-/// The size of the first arena. With a limit of the address space
-/// (`ulimit -v`), a quarter of it: the stacks of the threads need the rest.
-fn address_space() -> usize {
-    let mut limit = libc::rlimit { rlim_cur: libc::RLIM_INFINITY, rlim_max: libc::RLIM_INFINITY };
-    // SAFETY: `limit` lives across the call, which writes it.
-    if unsafe { libc::getrlimit(libc::RLIMIT_AS, &mut limit) } != 0 || limit.rlim_cur == libc::RLIM_INFINITY {
-        return ARENA;
+/// End the process at a fault that mimalloc finds: a double free, a pointer
+/// that is not its own, a broken list. Without this it goes on.
+unsafe extern "C" fn fault(code: c_int, _: *mut c_void) {
+    if matches!(code, libc::EAGAIN | libc::EFAULT) {
+        let words = b"the memory of the program is damaged: a block was freed two times or written after its end\n";
+        // SAFETY: the write reads `words` alone, and abort does not return.
+        unsafe {
+            libc::write(libc::STDERR_FILENO, words.as_ptr().cast(), words.len());
+            libc::abort()
+        }
     }
-    // SAFETY: a constant of mimalloc.
-    let least = unsafe { sys::mi_arena_min_size() };
-    usize::try_from(limit.rlim_cur / 4).unwrap_or(ARENA).clamp(least, ARENA)
+}
+
+/// The size of the first arena: the memory of the host, or two times the
+/// limit of the container when that is less, so that a program needs no
+/// second one. It is address space, and costs no memory until a page is used. With a limit of the address space (`ulimit -v`), a quarter of
+/// the limit: the stacks of the threads need the rest.
+fn address_space() -> usize {
+    // SAFETY: both structs are plain numbers, and the calls write them.
+    let (host, limit) = unsafe {
+        let mut info: libc::sysinfo = core::mem::zeroed();
+        let mut limit: libc::rlimit = core::mem::zeroed();
+        let host = match libc::sysinfo(&mut info) {
+            0 => (info.totalram as u64).saturating_mul(info.mem_unit.into()),
+            _ => 1 << 30,
+        };
+        let known = libc::getrlimit(libc::RLIMIT_AS, &mut limit) == 0 && limit.rlim_cur != libc::RLIM_INFINITY;
+        (host, if known { limit.rlim_cur / 4 } else { u64::MAX })
+    };
+    let container = [c"/sys/fs/cgroup/memory.max", c"/sys/fs/cgroup/memory/memory.limit_in_bytes"]
+        .into_iter()
+        .find_map(number)
+        .map_or(u64::MAX, |bytes| bytes.saturating_mul(2).max(256 << 20));
+    let space = usize::try_from(host.max(1 << 30).min(container).min(limit)).unwrap_or(MOST);
+    space.clamp(LEAST, MOST)
 }
 
 /// Whether the kernel gives address space with no memory behind it. With
 /// `vm.overcommit_memory=2` a writable gigabyte would count at once.
 fn overcommits() -> bool {
-    let mut mode = 0u8;
-    // SAFETY: the path ends with a NUL, and the read writes one byte at most.
-    unsafe {
-        let file = libc::open(c"/proc/sys/vm/overcommit_memory".as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC);
+    matches!(number(c"/proc/sys/vm/overcommit_memory"), Some(0 | 1))
+}
+
+/// The number at the start of a file of the kernel, with no allocation.
+fn number(path: &CStr) -> Option<u64> {
+    let mut text = [0u8; 24];
+    // SAFETY: the path ends with a NUL, and the read writes into `text` alone.
+    let read = unsafe {
+        let file = libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC);
         if file < 0 {
-            return false;
+            return None;
         }
-        let read = libc::read(file, (&raw mut mode).cast(), 1);
+        let read = libc::read(file, text.as_mut_ptr().cast(), text.len());
         libc::close(file);
-        read == 1 && mode != b'2'
-    }
+        read
+    };
+    let digits = text.get(..usize::try_from(read).ok()?)?.split(|byte| !byte.is_ascii_digit()).next()?;
+    core::str::from_utf8(digits).ok()?.parse().ok()
 }
 
 // SAFETY: each call goes to mimalloc with the caller's own contract.
@@ -106,6 +162,7 @@ unsafe impl GlobalAlloc for Alloc {
     }
     #[inline]
     unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
+        crate::freed(layout.size());
         // SAFETY: the contract of the caller.
         unsafe { MiMalloc.dealloc(block, layout) }
     }

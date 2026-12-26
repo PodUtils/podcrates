@@ -24,6 +24,24 @@ fn a_child_keeps_its_huge_pages() {
     assert_eq!(child.split_whitespace().last(), Some("1"), "the switch of the child");
 }
 
+/// The variables of mimalloc that its secure mode reads too: with them, the
+/// program writes no line and its child keeps its huge pages.
+#[test]
+#[cfg(target_env = "musl")]
+fn a_variable_of_the_user_changes_nothing() {
+    let mut again = Command::new(std::env::current_exe().unwrap());
+    again.args(["a_child_keeps_its_huge_pages", "--exact"]);
+    for name in ["ALLOW_THP", "VERBOSE", "SHOW_STATS", "SHOW_ERRORS"] {
+        again.env(format!("MIMALLOC_{name}"), if name == "ALLOW_THP" { "0" } else { "1" });
+    }
+    let profile = std::env::temp_dir().join(format!("pod-alloc-profile-{}", std::process::id()));
+    again.env("MIMALLOC_PROFILE", &profile);
+    let done = again.output().unwrap();
+    assert!(!profile.exists(), "a profile of the memory of the program");
+    assert!(done.status.success(), "{done:?}");
+    assert_eq!(String::from_utf8_lossy(&done.stderr), "", "a line of the allocator");
+}
+
 /// The mapping that holds a block has the flag `nh`: no huge page.
 #[test]
 #[cfg(target_env = "musl")]

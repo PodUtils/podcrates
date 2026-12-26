@@ -42,6 +42,7 @@ unsafe impl GlobalAlloc for Alloc {
     }
     #[inline]
     unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
+        crate::freed(layout.size());
         // SAFETY: the contract of the caller.
         unsafe { Jemalloc.dealloc(block, layout) }
     }

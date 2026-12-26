@@ -29,6 +29,9 @@ use pod_core::{Class, Failure, Stage};
 
 use manual::{EXIT_OK, EXIT_USAGE};
 
+#[global_allocator]
+static ALLOC: pod_alloc::Alloc = pod_alloc::Alloc;
+
 /// Copy each WebSocket to a fixed local TCP target.
 // The help and the manual come from the model of pod-manual: the parser of
 // clap gives no help of its own.

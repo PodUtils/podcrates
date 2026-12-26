@@ -28,10 +28,7 @@ pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
     let log = Arc::new(Log::open(flags.log, flags.log_file.as_deref())?);
     let sink = log.clone();
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(THREADS);
-    let served = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(threads)
-        .enable_all()
-        .build()
+    let served = pod_alloc::runtime(tokio::runtime::Builder::new_multi_thread().worker_threads(threads).enable_all())
         .map_err(|e| Failure::caused(Stage::Host, Class::Internal, "starting the threads of the server", e))
         .and_then(|runtime| {
             if let Some(note) = &memory {

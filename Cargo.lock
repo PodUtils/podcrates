@@ -4613,6 +4613,7 @@ dependencies = [
  "mimalloc",
  "tikv-jemalloc-sys",
  "tikv-jemallocator",
+ "tokio",
 ]
 
 [[package]]
@@ -5246,6 +5247,7 @@ version = "0.98.0"
 dependencies = [
  "clap",
  "libc",
+ "pod-alloc",
  "pod-control",
  "pod-core",
  "pod-hold",
@@ -5398,6 +5400,7 @@ dependencies = [
  "n0-future",
  "noq",
  "pod-acme",
+ "pod-alloc",
  "pod-core",
  "pod-cover",
  "pod-derp",

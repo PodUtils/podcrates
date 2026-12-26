@@ -39,6 +39,9 @@ use pod_core::Class;
 
 use manual::{EXIT_OK, EXIT_USAGE};
 
+#[global_allocator]
+static ALLOC: pod_alloc::Alloc = pod_alloc::Alloc;
+
 /// Serve the DERP relay and the iroh relay of a middleware.
 // The help and the manual come from the model of pod-manual: the parser of
 // clap gives no help of its own.
@@ -208,7 +211,7 @@ fn start() -> i32 {
             Err(e) => failed(e),
         },
         Cmd::Serve { flags } => {
-            let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+            let runtime = match pod_alloc::runtime(tokio::runtime::Builder::new_multi_thread().enable_all()) {
                 Ok(runtime) => runtime,
                 Err(e) => return failed(pod_core::Failure::new(pod_core::Stage::Host, Class::Internal, e.to_string())),
             };
