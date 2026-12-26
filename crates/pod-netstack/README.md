@@ -322,6 +322,9 @@ router, PodUtils/podnet#454; T-222):
 - **0005-window-end-before-its-start.patch** (T-4565): a FIN at the last byte
   of the window puts the next number one past it. Half the sequence space away,
   each number is before the other, so the check took such a segment.
+- **0006-socket-at-work.patch**: `Interface::socket_at_work` names the socket
+  that a pass works on, so that a panic in the pass tells which socket to throw
+  away. Read it only after a panic: a pass clears it at its start alone.
 - **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.
