@@ -2,6 +2,7 @@
 //! `pod-ws`'s framing writes and reads them (RFC 6455).
 
 use pod_ws::frame::{self, Frame, Role};
+use pod_ws::taken::Offer;
 use serde_json::Value;
 
 use crate::common::{array, bytes, hex, name, of_kind, small, text};
@@ -38,4 +39,13 @@ fn each_refused_frame_is_refused() {
         let read = frame::decode(&bytes(&v, "hex"), writer(&v));
         assert!(read.is_err(), "{}: read as {read:?}", name(&v));
     }
+}
+
+#[test]
+fn each_session_header_reads_as_the_page_says() {
+    for v in of_kind("forward", "session-header") {
+        let read = Offer::default().capped(Some(text(&v, "value"))).session_bytes();
+        assert_eq!(read, v["session_bytes"].as_u64(), "{}", name(&v));
+    }
+    assert_eq!(Offer::default().capped(None).session_bytes(), None, "a relay that sends no header");
 }

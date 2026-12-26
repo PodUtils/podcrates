@@ -14,10 +14,11 @@ use tokio::time::Instant;
 
 use super::framing::SessionId as RelayId;
 use super::node::{Admit, Handler, Opening};
+use super::said::Said;
 use pod_session::budget::Tell;
 use pod_session::keep::Keeper;
 use pod_session::record::Role;
-use pod_session::replay::PAIR_WINDOW;
+use pod_session::replay::{PAIR_WINDOW, pair_window};
 use pod_session::{Settings, far};
 
 /// Each direction of the pipe between the node's session and the layer.
@@ -45,6 +46,11 @@ pub struct Layered<H: Handler> {
     /// The window of a link at this handler's relay, once it is known; 0
     /// before that.
     window: AtomicUsize,
+    /// What this relay said on its node socket. Its queue goes before `window`.
+    said: Mutex<Said>,
+    /// The window that the caller gave ([`Layered::within`]), a limit for
+    /// `said`; 0 for none.
+    given: usize,
     /// The number of this handler's relay in the keeper: a new one for each
     /// node socket ([`Settings::road`]).
     road: AtomicU64,
@@ -87,6 +93,8 @@ impl<H: Handler> Layered<H> {
             sweeping: AtomicBool::new(false),
             quiet: AtomicBool::new(false),
             window: AtomicUsize::new(0),
+            said: Mutex::default(),
+            given: 0,
             crowded: Mutex::new(None),
         }
     }
@@ -95,7 +103,8 @@ impl<H: Handler> Layered<H> {
     /// ([`crate::relay::reverse_window`]), in place of the 768 KiB of
     /// [`Settings::on_the_pair`]. Each handler has the window of its own
     /// relay.
-    pub fn within(self, window: usize) -> Layered<H> {
+    pub fn within(mut self, window: usize) -> Layered<H> {
+        self.given = window;
         self.window(Some(window));
         self
     }
@@ -116,10 +125,20 @@ impl<H: Handler> Layered<H> {
     fn now(&self) -> Settings {
         let settings = if self.quiet.load(Ordering::Relaxed) { self.settings.quiet() } else { self.settings };
         let settings = Settings { road: self.road.load(Ordering::Relaxed), ..settings };
-        let road = self.window.load(Ordering::Relaxed);
-        if settings.window.is_none() || settings.has_own_window() || road == 0 {
-            return settings;
+        let Some(own) = settings.window else { return settings };
+        let said = *lock(&self.said);
+        let held = said.queue_bytes.map(|queue| pair_window(Some(queue)));
+        if settings.has_own_window() {
+            let window = Some(own.min(held.unwrap_or(own)).min(said.under_cap()));
+            return Settings { window, ..settings };
         }
+        let given = if self.given == 0 { usize::MAX } else { self.given };
+        let known = match (held, self.window.load(Ordering::Relaxed)) {
+            (Some(held), _) => held.min(given),
+            (None, 0) => settings.pair_window,
+            (None, known) => known,
+        };
+        let road = known.min(said.under_cap());
         let crowded = lock(&self.crowded).is_some_and(|at| at.elapsed() < CROWDED);
         let pair_window = if crowded { road.min(PAIR_WINDOW) } else { road };
         Settings { pair_window, ..settings }.on_the_pair()
@@ -209,9 +228,14 @@ impl<H: Handler> Handler for Layered<H> {
     /// can be another one: its links share no pace with those of before.
     fn window(&self, published: Option<usize>) {
         self.road.store(self.keeper.next_road(), Ordering::Relaxed);
+        *lock(&self.said) = Said::default();
         if let Some(window) = published {
             self.window.store(window, Ordering::Relaxed);
         }
+    }
+
+    fn limits_said(&self, said: Said) {
+        *lock(&self.said) = said;
     }
 
     fn backpressure(&self) {

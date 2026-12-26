@@ -353,12 +353,15 @@
           "open_timeout_s": 15,
           "operator_payload_max_bytes": 65536,
           "pair_life_ms": 259200000,
+          "queue_member": "queueBytes",
           "replace_every_ms": 5000,
           "replace_query": "replace=1",
           "session_bytes_max": 9007199254740991,
           "session_id_len": 32,
+          "session_member": "sessionBytes",
           "worker_queue_bytes": 8388608
         },
+        "session_header": "X-Relay-Session-Bytes",
         "token": {
           "forms": [
             "header X-Relay-Token",

@@ -14,12 +14,13 @@ use pod_ws::{SessionError, Trust};
 use crate::context::Context;
 use pod_core::abort::AbortOnDrop;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use super::control::{self, NodeOutbound};
 use super::framing::legs::chunk_for_bare;
+use super::said::Said;
 use super::wire::{self, Socket, Wire};
 use crate::relay::Relay;
 
@@ -144,13 +145,27 @@ pub async fn start<IO>(config: &OperatorConfig<'_>, io: IO) -> Result<JoinHandle
 where
     IO: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
-    let limits = config.limits;
-    Ok(match wire::open(config.wire, &socket_config(config)?, config.connect_token).await? {
-        Socket::Tls(session) => tokio::spawn(exchange(session, io, limits)),
+    start_hearing(config, io).await.map(|(leg, _)| leg)
+}
+
+/// [`start`], with what the relay says of its limits in `ready`: it comes
+/// before the first byte of the node goes to `io`, so a caller that read one
+/// has it. A session that never gets ready drops the sender.
+pub async fn start_hearing<IO>(
+    config: &OperatorConfig<'_>,
+    io: IO,
+) -> Result<(JoinHandle<Outcome>, oneshot::Receiver<Said>), ConnectError>
+where
+    IO: AsyncRead + AsyncWrite + Send + Unpin + 'static,
+{
+    let (limits, (tell, heard)) = (config.limits, oneshot::channel());
+    let leg = match wire::open(config.wire, &socket_config(config)?, config.connect_token).await? {
+        Socket::Tls(session) => tokio::spawn(exchange_telling(session, io, limits, tell)),
         #[cfg(feature = "plain-ws")]
-        Socket::Plain(session) => tokio::spawn(exchange(session, io, limits)),
-        Socket::Carrier(session) => tokio::spawn(exchange(session, io, limits)),
-    })
+        Socket::Plain(session) => tokio::spawn(exchange_telling(session, io, limits, tell)),
+        Socket::Carrier(session) => tokio::spawn(exchange_telling(session, io, limits, tell)),
+    };
+    Ok((leg, heard))
 }
 
 /// The socket to `/v1/connect/<name>`.
@@ -178,6 +193,20 @@ where
     S: AsyncRead + AsyncWrite + Send + 'static,
     IO: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
+    exchange_telling(session, io, limits, oneshot::channel().0).await
+}
+
+/// [`exchange`], which sends what the relay said in `ready` to `tell`.
+async fn exchange_telling<S, IO>(
+    session: RelaySession<S>,
+    io: IO,
+    limits: OperatorLimits,
+    tell: oneshot::Sender<Said>,
+) -> Outcome
+where
+    S: AsyncRead + AsyncWrite + Send + 'static,
+    IO: AsyncRead + AsyncWrite + Send + Unpin + 'static,
+{
     let session = Arc::new(session);
     let (local_read, mut local_write) = tokio::io::split(io);
     let (frames, frames_task) = frames_of(session.clone());
@@ -186,7 +215,7 @@ where
     // frames' task keeps the socket and answers the role's pings, and the
     // input's task keeps the local stream, so the leg is dead but open.
     let tasks = (AbortOnDrop::new(input_task), AbortOnDrop::new(frames_task));
-    let outcome = carry(&session, frames, input, &mut local_write, limits).await;
+    let outcome = carry(&session, frames, input, &mut local_write, limits, tell).await;
     drop(tasks);
     let _ = local_write.shutdown().await;
     outcome
@@ -199,6 +228,7 @@ async fn carry<S, IO>(
     mut input: mpsc::Receiver<Vec<u8>>,
     local_write: &mut WriteHalf<IO>,
     limits: OperatorLimits,
+    tell: oneshot::Sender<Said>,
 ) -> Outcome
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
@@ -212,7 +242,7 @@ where
     let mut input_open = true;
     let mut rejected: Option<String> = None;
     let deadline = Instant::now() + limits.ready_limit;
-    loop {
+    let said = loop {
         tokio::select! {
             frame = frames.recv() => match frame {
                 Some(Ok(f)) if f.opcode == frame::OPCODE_TEXT => match control::parse_operator_control(&f.payload) {
@@ -222,7 +252,7 @@ where
                         if let Some(every) = super::liveness::pace_in(&f.payload) {
                             liveness.set(session.watch_liveness(every, limits.pings_allowed));
                         }
-                        break;
+                        break Said::in_frame(&f.payload);
                     }
                     Ok(NodeOutbound::Reject { reason, .. }) => rejected = Some(reason),
                     Ok(NodeOutbound::Close { reason, .. }) => rejected = rejected.or(reason),
@@ -258,7 +288,9 @@ where
             }
             dead = &mut liveness => return Outcome::NeverReady { code: None, reason: dead.to_string() },
         }
-    }
+    };
+    // Before any byte of the node.
+    let _ = tell.send(said);
     if let Some(ready) = limits.on_ready {
         ready();
     }

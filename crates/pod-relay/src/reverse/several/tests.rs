@@ -182,7 +182,7 @@ fn the_kept_document_of_a_relay_gives_its_cap_and_its_queue() {
     };
     let (kept, said) = (several(None), several(Some(8 * MIB)));
     let _ = std::fs::remove_dir_all(&dir);
-    let of = |several: &Several| settled(following(Settings::default(), several.window), several.under);
+    let of = |several: &Several| several.now(Settings::default());
     assert_eq!((of(&kept).move_bytes, of(&kept).window), (0, Some(6 << 20)));
     assert_eq!(of(&said).move_bytes, 6 * MIB, "the caller's word goes first");
 }
@@ -213,6 +213,39 @@ fn the_window_of_a_session_follows_the_smallest_published_queue() {
     assert!(capped.under_cap(8 * MIB).is_ok());
 }
 
+/// What a relay said on a leg counts for the next session with no kept page,
+/// under what the caller gave; a relay that nobody knows still counts as 1 MiB.
+#[test]
+fn a_session_follows_what_the_relay_said_in_the_ready_of_its_leg() {
+    use crate::reverse::said::Said;
+    let place = |queue_bytes, byte_cap| Place { queue_bytes, byte_cap, ..Place::from(part("a.example", false)) };
+    let several = |places: Vec<Place>, said: &[(usize, Said)]| {
+        let several = Several::new(Config { places, ..config(Vec::new()) }).unwrap_or_else(|why| panic!("{why}"));
+        said.iter().for_each(|(at, said)| several.relays.hear(*at, *said));
+        several
+    };
+    let no_cap = Some(crate::relay::JS_MAX_SAFE_INTEGER);
+    let said = Said { queue_bytes: Some(8 * MIB), session_bytes: no_cap };
+    let of = |several: Several, given: Settings| {
+        let now = several.now(given);
+        (now.window, now.move_bytes)
+    };
+    let (default, before) = (Settings::default(), pod_session::resume::MOVE_BYTES);
+    assert_eq!(of(several(vec![place(None, None)], &[]), default), (Some(PAIR_WINDOW), before), "an older relay");
+    assert_eq!(of(several(vec![place(None, None)], &[(0, said)]), default), (Some(6 << 20), 0));
+    let small = Said { queue_bytes: Some(MIB / 2), ..said };
+    assert_eq!(of(several(vec![place(None, None)], &[(0, small)]), default).0, Some(384 << 10));
+    let limited = place(Some(2 * MIB), Some(64 * MIB));
+    assert_eq!(of(several(vec![limited], &[(0, said)]), default), (Some(1536 << 10), 48 * MIB), "the caller's limits");
+    let two = || vec![place(None, None), place(None, None)];
+    assert_eq!(of(several(two(), &[(0, said)]), default).0, Some(PAIR_WINDOW), "the second one said nothing yet");
+    assert_eq!(of(several(two(), &[(0, said), (1, said)]), default).0, Some(6 << 20));
+    let own = Settings { window: Some(64 << 10), ..default };
+    assert_eq!(of(several(vec![place(None, None)], &[(0, said)]), own).0, Some(64 << 10));
+    let tiny = Said { queue_bytes: Some(64 << 10), ..said };
+    assert_eq!(of(several(vec![place(None, None)], &[(0, tiny)]), own).0, Some(48 << 10));
+}
+
 /// The operator's part says what each relay published, and the sessions of a
 /// caller that sends on many at once share the window.
 #[test]
@@ -222,10 +255,11 @@ fn the_sessions_that_share_a_queue_stay_under_it_together() {
         let config = Config { places: vec![place(queue_bytes)], ..config(Vec::new()) };
         Several::new(config).unwrap_or_else(|why| panic!("{why}"))
     };
-    assert_eq!((several(None).window, several(Some(8 * MIB)).window), (None, Some(6 << 20)));
+    let window = |several: Several| several.now(Settings::default()).window;
+    assert_eq!((window(several(None)), window(several(Some(8 * MIB)))), (Some(PAIR_WINDOW), Some(6 << 20)));
     for streams in [4, 16] {
         let sharing = several(None).sharing(streams);
-        let settings = shared(settled(Settings::default(), None), sharing.streams);
+        let settings = sharing.now(Settings::default());
         let each = settings.window.expect("a window");
         assert!(streams * each <= PAIR_WINDOW, "{streams} sessions of {each} bytes");
         assert!(streams * each > PAIR_WINDOW / 2, "the queue is of use: {streams} sessions of {each} bytes");

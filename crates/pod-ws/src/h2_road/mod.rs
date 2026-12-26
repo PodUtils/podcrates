@@ -378,7 +378,8 @@ async fn open_on(
         let refused = ConnectError::Refused { status: status.as_u16(), body, relay };
         return Err(Carry::Answer(extra.masked(refused)));
     }
-    let offer = offer.answered(response.headers().get(taken::HEADER).and_then(|v| v.to_str().ok()));
+    let header = |name: &str| response.headers().get(name).and_then(|v| v.to_str().ok());
+    let offer = offer.answered(header(taken::HEADER)).capped(header(taken::SESSION_HEADER));
     let stream = Stream { inner: duplex::Stream::from_parts(send, response.into_body()), _place: Some(place) };
     let session = RelaySession::over_h2(stream, conn.peer(), config.idle_timeout, WRITE_TIMEOUT);
     Ok(session.with_limits(config.limits).with_taken(offer))

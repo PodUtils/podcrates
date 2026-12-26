@@ -200,7 +200,9 @@ where
             return answer(&mut stream, said).await;
         }
     };
-    if stream.write_all(&server::switching(&key)).await.is_err() {
+    let cap = super::forward::session_cap(&ssh);
+    let said = [(pod_relay_core::contract::ssh::SESSION_HEADER, cap.as_str())];
+    if stream.write_all(&server::switching_with(&key, &said)).await.is_err() {
         return;
     }
     ssh.event_of(&of, "upgrade layer");

@@ -1,6 +1,6 @@
 # The wire of the relay of PodUtils
 
-Wire version: 7
+Wire version: 8
 
 This page gives the bytes of the relay's roads of PodUtils in one place, with
 a version. It is for another implementation: podnet, a Worker, a relay of
@@ -55,6 +55,9 @@ gives the form of the vectors, and section 8 the versions.
 - The session goes on: the target's bytes come until its own end, which closes `1000 target closed`.
 - Payload after the end frame closes `1003 data after the end frame`; a second end frame is skipped.
 - A reader of each of the two frames ignores the members that it does not know.
+- The header `X-Relay-Session-Bytes` of the `101` (of the `200` over HTTP/2) gives the byte cap of the session, both ways together, in decimal digits. It is optional.
+- 9007199254740991 or more is no cap. A value that is no whole number over 0 is as no header.
+- A client takes that number before the kept `/relays.json`. A relay that the user did not name can lower the budget of the client with it, and never raise it.
 - `/relays.json` has `forward.end` with the value `frame` where the relay takes the option.
 - A WebSocket cannot tell a sender to wait, so a client asks for `?taken=frame`, alone or with other options.
 - A client that sends a lease does not ask, as the lease signs its whole path.
@@ -183,6 +186,7 @@ gives the form of the vectors, and section 8 the versions.
 - Its member `type` names it; a reader keeps the members it does not know.
 - The relay sends the node `hello`, `open {id}` and `close {id}`; the relay role also sends `spent {digest}`.
 - `hello` may carry `version` (the dialect), `maxFrameBytes` and `maxSessions`; each is optional.
+- `hello` to the node and `ready` to the operator may carry two limits of the relay, `queueBytes` and `sessionBytes`; each is optional ("Limits in the frames").
 - A node with no `hello` takes 16 sessions and 65536 bytes.
 - A `type` that a node does not know is read as unknown, never as a fault.
 - The node sends `ready {id}`, `reject {id, reason}` or `close {id}`, with an optional `reason` in `close`.
@@ -191,6 +195,23 @@ gives the form of the vectors, and section 8 the versions.
 - A `reject` or `close` whose frame would pass 4096 bytes has its reason halved, at a character boundary, until it fits.
 - The node sends `ready` only once its local side has accepted.
 - The operator receives `ready`, `reject` and `close` as text frames.
+
+### Limits in the frames
+
+- `queueBytes` is the bytes that can wait at the relay for one receiver: `limits.reverse_queue_bytes` of `/relays.json`.
+- `sessionBytes` is the byte cap of one session, both ways together: `limits.max_reverse_session_bytes`. 9007199254740991 or more is no cap.
+- The relay writes the values that are in force for this pair when it sends the frame.
+- The relay adds them to the `ready` of the node; the node never writes them.
+- A value that is no whole number over 0 (0, a negative, a fraction, text, `true`) is as if it were not there. The frame stays good.
+- For each of the two numbers, an end goes by the first that it has: what the relay said on this connection; the setting of its caller; the kept `/relays.json`; the default.
+- A setting of the caller is a limit: the smaller one of it and of what the relay said counts.
+- The defaults are a queue of 1 MiB and a cap of 64 MiB.
+- An end keeps three quarters of the queue in flight, 6291456 bytes at most whatever the relay says, and an eighth of the cap at most.
+- A queue under 1 MiB counts at once. A `sessionBytes` with no `queueBytes` never raises the window.
+- An end makes no request for a number that the frame does not have.
+- A reader of before ignores both members, as each member that it does not know.
+- A relay in front that ends the WebSocket and holds less, or ends a session earlier, writes its own smaller number in both frames, in the header of section 2 and in `/relays.json`; it writes no larger one.
+- One that ends the WebSocket and does not know the limits of the relay behind it removes the members. One that passes the bytes on changes nothing.
 
 ### Close codes
 
@@ -346,6 +367,7 @@ Each vector has a `name` and a `kind`. Integers in the vectors are under 2^53.
 
 - `frame`: `writer` (`server` or `client`), `fin`, `opcode`, `payload`, `mask` (a client's), and `hex`, the frame.
 - `frame-refused`: `writer` and `hex`; a reader of that writer's frames refuses it.
+- `session-header`: `value`, the text of `X-Relay-Session-Bytes`, and `session_bytes`, the cap read; null for none.
 
 ### `tokens.json`
 
@@ -371,6 +393,7 @@ Each vector has a `name` and a `kind`. Integers in the vectors are under 2^53.
 - `chunks`: `id`, `bytes_len` (of zero bytes), and the length of each node frame, `frame_lens`.
 - `control-out`: `message`, the members; `text`, the exact JSON the node sends.
 - `control-in`: `text` as received, and `message`, the members read; `{"type": "unknown"}` for a type not known.
+- `limits`: `text`, a `hello` or a `ready` as received; `queue_bytes` and `session_bytes`, the limits read, null for none; and `window`, the most bytes in flight of an end with no other number.
 - `control-cut`: `id`, a reason of `reason_len` bytes of `x` in a `reject`, and the `cut_len` that is sent.
 
 ### `closes.json`
@@ -408,3 +431,4 @@ The digest is SHA-256, in hex, of the vector files in the order of their names: 
 | 5 | 2026-12-08 | 854a8a140e3f9231786639e663f803f205af69b8448065cf49b9a378e89331f0 |
 | 6 | 2026-12-25 | ce60a509d2d022cf44337b7dcfe9eb91cc584e17225e2c3b2bab1945d7832f00 |
 | 7 | 2026-12-26 | da67fcb13e49a6a60b45f1820338a14d378a65368ad1c5aaa0a04a86a04728a9 |
+| 8 | 2026-12-26 | 0682f31c3c6bd0000cbc9f61bca140db358832089d13a3a090b3b9deecad2228 |

@@ -94,6 +94,11 @@ bytes that can wait for one slow receiver, 1 MiB where a relay does not give it.
 relay closes the slow operator `1011 relay backpressure`, and not the node. The node is one
 receiver: its sessions share its queue.
 
+The `hello` to a node and the `ready` to an operator can have the same two limits as `queueBytes` and
+`sessionBytes`, and the `101` of `/connect/` can have the cap of its session in `X-Relay-Session-Bytes`. A client
+takes them before `/relays.json`, and reads a value that is no whole number over 0 as none. A relay
+that does not give them serves each client as before.
+
 ## Hosts in order (`/relays.json`)
 
 | rank | URL | kind | state | probe ms |

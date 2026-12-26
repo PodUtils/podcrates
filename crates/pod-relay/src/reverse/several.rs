@@ -41,6 +41,7 @@ use pod_ws::{ConnectError, DialError, Trust};
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use super::operator::OperatorLimits;
+use super::said::Said;
 use super::wire::Wire;
 use crate::context::Context;
 use crate::pair::OperatorPart;
@@ -98,9 +99,9 @@ pub struct Config {
 /// ([`Several::start`], one for each stream).
 pub struct Several {
     relays: Arc<Relays>,
-    under: Option<Under>,
-    /// The window that the relays published, when one of them did.
-    window: Option<usize>,
+    /// What the caller gave of the limits of each relay ([`Place`]), and what the
+    /// kept page of the relay has.
+    known: Vec<(Said, Said)>,
     /// How many sessions share the window ([`Several::sharing`]).
     streams: usize,
 }
@@ -248,12 +249,27 @@ impl Several {
             return Err(why);
         }
         config.limits.node_ends.get_or_insert(NODE_ENDS);
-        let cap = |place: &Place| place.byte_cap.or_else(|| crate::relay::reverse_cap(&config.ctx, &place.part.relay));
-        let caps: Vec<Option<u64>> = config.places.iter().map(cap).collect();
-        let queue =
-            |place: &Place| place.queue_bytes.or_else(|| crate::relay::reverse_queue(&config.ctx, &place.part.relay));
-        let window = window_of(&config.places.iter().map(queue).collect::<Vec<_>>());
-        Ok(Several { relays: Arc::new(Relays::new(config)), under: under(&caps), window, streams: 1 })
+        let known = |place: &Place| {
+            let given = Said { queue_bytes: place.queue_bytes, session_bytes: place.byte_cap };
+            (given, Said::kept(&config.ctx, &place.part.relay))
+        };
+        let known = config.places.iter().map(known).collect();
+        Ok(Several { relays: Arc::new(Relays::new(config)), known, streams: 1 })
+    }
+
+    /// `given` for a session that starts now, with what each relay said on its
+    /// last leg ([`Said::over`]). A window of the caller's own stays, under what a
+    /// relay said.
+    fn now(&self, given: Settings) -> Settings {
+        let said = self.relays.limits();
+        let each = said.iter().zip(&self.known).map(|(said, (given, kept))| said.over(*given, *kept));
+        let (queues, caps): (Vec<_>, Vec<_>) = each.map(|now| (now.queue_bytes, now.session_bytes)).unzip();
+        let mut settings = following(given, window_of(&queues));
+        if settings.has_own_window() {
+            let held = said.iter().filter(|said| said.queue_bytes.is_some()).map(|said| said.window()).min();
+            settings.window = settings.window.map(|own| own.min(held.unwrap_or(own)));
+        }
+        shared(settled(settings, under(&caps)), self.streams)
     }
 
     /// These relays for a caller that sends on `streams` sessions at once to
@@ -280,8 +296,13 @@ impl Several {
     /// one, with a replay buffer as large. A known cap ([`Place::byte_cap`]) sets
     /// [`Settings::move_bytes`]: the smallest of the relays, 0 where none has
     /// a cap.
+    ///
+    /// What the relay of the leg says of its limits in `ready` counts for the
+    /// session that starts on it, and what each other relay said on an earlier
+    /// leg: a caller needs no kept page of a relay. A session keeps its window
+    /// when it goes on at another relay, so a relay that said nothing yet counts
+    /// as before.
     pub async fn start(&self, settings: Settings) -> Result<Session, NotStarted> {
-        let settings = shared(settled(following(settings, self.window), self.under), self.streams);
         let legs = Arc::new(Legs::new(self.relays.clone()));
         let mut last = None;
         for _ in 0..self.relays.count() {
@@ -290,7 +311,7 @@ impl Several {
                 Ok(None) => break,
                 Err(missed) => return Err(last.unwrap_or(NotStarted::Missed(missed))),
             };
-            match client::start(link, Ask::New, settings, &mut OsEntropy).await {
+            match client::start(link, Ask::New, self.now(settings), &mut OsEntropy).await {
                 Ok(client) => {
                     legs.took(false);
                     return Ok(Session { client, legs });
@@ -302,6 +323,12 @@ impl Several {
             legs.learn().await;
         }
         Err(last.unwrap_or_else(|| NotStarted::Over(self.relays.over())))
+    }
+
+    /// What each relay of [`Config::places`] said of its limits in the `ready` of
+    /// its last leg; nothing for a relay with no leg yet, and for one of before.
+    pub fn said(&self) -> Vec<Said> {
+        self.relays.limits()
     }
 
     /// Give the relay at `at` of [`Config::places`] a new pair of the node:

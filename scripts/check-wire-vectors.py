@@ -105,7 +105,15 @@ def ws_decode(raw: bytes, writer: str) -> tuple[bool, int, bytes, bytes | None]:
     return fin, opcode, body, mask
 
 
+def whole(value: object) -> int | None:
+    """A limit that a relay said: a whole number over 0, else nothing."""
+    return value if type(value) is int and value > 0 else None
+
+
 def check_forward(v: dict) -> list[str]:
+    if v["kind"] == "session-header":
+        read = whole(int(v["value"])) if re.fullmatch(r"[0-9]+", v["value"]) else None
+        return [] if read == v["session_bytes"] else [f"the page reads {read}"]
     raw = bytes.fromhex(v["hex"])
     if v["kind"] == "frame-refused":
         try:
@@ -280,6 +288,14 @@ def check_reverse(v: dict) -> list[str]:
         return problems
     if kind == "control-in":
         return [] if control_read(v["text"]) == v["message"] else ["its text reads otherwise"]
+    if kind == "limits":
+        message = json.loads(v["text"])
+        queue, cap = whole(message.get("queueBytes")), whole(message.get("sessionBytes"))
+        window = min(queue // 4 * 3, 6 << 20) if queue else 768 << 10
+        if cap and cap < 2**53 - 1:
+            window = min(window, cap // 8)
+        read = (queue, cap, window)
+        return [] if read == (v["queue_bytes"], v["session_bytes"], v["window"]) else [f"the page reads {read}"]
     if kind == "control-cut":
         reason = "x" * v["reason_len"]
         while len(control_text({"type": "reject", "id": v["id"], "reason": reason}).encode()) > 4096:

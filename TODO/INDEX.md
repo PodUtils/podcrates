@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1676 entries: 218 open, 73 partial, 11 blocked, 1374 done.**
+**1677 entries: 218 open, 74 partial, 11 blocked, 1374 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 13 | 37 | 0 | 361 | 411 |
-| P2 | 104 | 18 | 7 | 738 | 867 |
+| P2 | 104 | 19 | 7 | 738 | 868 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 218 | 73 | 11 | 1374 | 1676 |
+| **All** | 218 | 74 | 11 | 1374 | 1677 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1723,3 +1723,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4571](transport.md) | P2 | S | M4 | defect | done | `pod-proxy`: a refused CONNECT with no length waits for its body |
 | [T-4572](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs |
 | [T-4575](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: a switch for the reads of `/relays.json` that no caller asked for |
+| [T-4576](relay.md) | P2 | M | M4 | feature | partial | `pod-relay`, `podrelay`: a relay says its queue and its byte cap in the frames that a client reads |

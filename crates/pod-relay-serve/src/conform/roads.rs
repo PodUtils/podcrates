@@ -16,6 +16,7 @@ use pod_relay_core::contract::{iroh as iroh_contract, ssh, ts};
 use pod_relay_core::docs::Kind;
 use pod_relay_core::middleware::Relay;
 use pod_turn::stun;
+use tokio::io::{AsyncRead, AsyncWrite};
 
 use super::derp::Admitted;
 use super::web::Web;
@@ -95,9 +96,13 @@ pub async fn opens(web: &Web, a: &Host, b: &Host, token: &str) -> Row {
     Row { host, relay: b.relay, case: "token opens a session", required: true, verdict }
 }
 
-/// A WebSocket of the forward road to `target` with `token`, and the first
-/// bytes of the target.
-async fn session(web: &Web, host: &Host, token: &str, target: &str) -> Result<(), String> {
+/// A WebSocket to `path` of `host` with `token`.
+pub(super) async fn socket(
+    web: &Web,
+    host: &Host,
+    token: &str,
+    path: &str,
+) -> Result<pod_ws::RelaySession<impl AsyncRead + AsyncWrite + Send + Unpin + use<>>, String> {
     let limit = web.options.limit;
     let (tls, _) = web
         .way
@@ -108,7 +113,7 @@ async fn session(web: &Web, host: &Host, token: &str, target: &str) -> Result<()
     let ask = format!(
         "GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: {}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
          Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n{}: {token}\r\n\r\n",
-        connect_path(target),
+        path,
         host.authority(),
         crate::SERVER,
         ssh::TOKEN_HEADER,
@@ -118,7 +123,14 @@ async fn session(web: &Web, host: &Host, token: &str, target: &str) -> Result<()
         .await
         .map_err(|_| "the upgrade did not answer in time".to_string())?
         .map_err(|e| format!("the upgrade failed: {e}"))?;
-    let session = pod_ws::RelaySession::new(io, pending, Some(limit), limit);
+    Ok(pod_ws::RelaySession::new(io, pending, Some(limit), limit))
+}
+
+/// A WebSocket of the forward road to `target` with `token`, and the first
+/// bytes of the target.
+async fn session(web: &Web, host: &Host, token: &str, target: &str) -> Result<(), String> {
+    let limit = web.options.limit;
+    let session = socket(web, host, token, &connect_path(target)).await?;
     let frame = tokio::time::timeout(limit, session.read_frame())
         .await
         .map_err(|_| "the target sent nothing in time".to_string())?

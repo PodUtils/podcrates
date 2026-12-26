@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use super::text::{self, row};
 use super::{Kind, Live, Site};
 use crate::contract::Close;
+use crate::contract::ssh::SESSION_HEADER;
 use crate::contract::ssh::{FORWARD_CLOSES, NO_BYTE_CAP, PROTOCOL, REVERSE_BYTES, REVERSE_CLOSES, REVERSE_QUEUE};
 use crate::contract::ssh::{TOKEN, TOKEN_HEADER, UNPUBLISHED_SESSION_BYTES, VERSION, flow, options, path, reverse};
 use crate::ssh::asked;
@@ -249,7 +250,11 @@ fn reverse_road(out: &mut String, h: &str) {
          give it, a session can end at {} MiB (`1009 session byte cap`). `limits.{REVERSE_QUEUE}` is the\n\
          bytes that can wait for one slow receiver, {} MiB where a relay does not give it. Over it, the\n\
          relay closes the slow operator `1011 relay backpressure`, and not the node. The node is one\n\
-         receiver: its sessions share its queue.\n",
+         receiver: its sessions share its queue.\n\n\
+         The `hello` to a node and the `ready` to an operator can have the same two limits as `{}` and\n\
+         `{}`, and the `101` of `/connect/` can have the cap of its session in `{SESSION_HEADER}`. A client\n\
+         takes them before `/relays.json`, and reads a value that is no whole number over 0 as none. A relay\n\
+         that does not give them serves each client as before.\n",
         reverse::OPEN_TIMEOUT_S,
         reverse::SESSION_ID_LEN,
         reverse::NODE_PAYLOAD_MAX,
@@ -258,6 +263,8 @@ fn reverse_road(out: &mut String, h: &str) {
         reverse::OPERATOR_PAYLOAD_MAX,
         UNPUBLISHED_SESSION_BYTES >> 20,
         reverse::BACKPRESSURE_BYTES >> 20,
+        reverse::QUEUE_MEMBER,
+        reverse::SESSION_MEMBER,
     );
 }
 

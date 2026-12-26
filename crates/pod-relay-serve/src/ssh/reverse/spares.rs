@@ -26,7 +26,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use pod_relay::reverse::control;
+use pod_relay::reverse::Said;
 use pod_relay::reverse::framing::SessionId;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -150,7 +150,7 @@ pub(super) fn asked(pair: &Pair, message: &Value) -> Result<usize, Fault> {
 /// Admit a leg of `pair` whose writer is `operator`: the youngest readied
 /// spare first, its session in the table, and its `ready` and the node's
 /// bytes queued for the operator; else a new session `id`, whose `open` the
-/// caller sends, `told` when the node answers it. The session's id, the
+/// caller sends, `told` when the node answers it. `limits` go with a `ready`. The session's id, the
 /// node's writer, and whether a spare was taken; `Err`, the words of the
 /// operator's `1011`.
 pub(super) fn admit(
@@ -158,6 +158,7 @@ pub(super) fn admit(
     operator: &Outbox,
     id: SessionId,
     told: oneshot::Sender<Answer>,
+    limits: Said,
 ) -> Result<(SessionId, Outbox, bool), &'static str> {
     let mut guard = pair.lock();
     let state = &mut *guard;
@@ -171,9 +172,7 @@ pub(super) fn admit(
     };
     if let Some((taken, spare)) = state.sockets.spares.take() {
         // `ready` first, which the operator reads before any byte.
-        if let Ok(ready) = control::ready(&taken) {
-            operator.text(String::from_utf8_lossy(&ready).into_owned());
-        }
+        operator.text(super::ready(&taken, limits));
         // Within the operator's bound, as they are `HELD` at most.
         for piece in spare.held {
             let _ = operator.binary_or_full(piece);

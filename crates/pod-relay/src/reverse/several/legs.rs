@@ -89,6 +89,8 @@ struct Held {
     part: Arc<OperatorPart>,
     /// Why the relay is not asked again: its pair is over.
     over: Option<String>,
+    /// What the relay said of its limits on its last leg that got ready.
+    limits: super::Said,
 }
 
 /// The relays, shared by each session over them.
@@ -113,7 +115,12 @@ struct Leg {
 impl Relays {
     pub(super) fn new(config: Config) -> Relays {
         let Config { places, trust, ctx, timeout, limits, wire } = config;
-        let held = places.into_iter().map(|place| Held { part: Arc::new(place.part), over: None }).collect();
+        let held = places.into_iter().map(|place| Held {
+            part: Arc::new(place.part),
+            over: None,
+            limits: super::Said::default(),
+        });
+        let held = held.collect();
         Relays { held: Mutex::new(held), trust, ctx, timeout, limits, wire }
     }
 
@@ -148,8 +155,21 @@ impl Relays {
         if old != new {
             return Err(format!("the pair at place {at} is of {}, and the new one is of {}", old.name(), new.name()));
         }
-        *place = Held { part: Arc::new(part), over: None };
+        // The relay is the same one, and so are its limits.
+        *place = Held { part: Arc::new(part), over: None, limits: place.limits };
         Ok(())
+    }
+
+    /// What each relay said of its limits, in the order of the places.
+    pub(super) fn limits(&self) -> Vec<super::Said> {
+        lock(&self.held).iter().map(|held| held.limits).collect()
+    }
+
+    /// The relay `at` said `limits` in the `ready` of a leg.
+    pub(super) fn hear(&self, at: usize, limits: super::Said) {
+        if let Some(held) = lock(&self.held).get_mut(at) {
+            held.limits = limits;
+        }
     }
 
     /// The pair `part` of the relay `at` is over. A pair that took its place
@@ -187,11 +207,18 @@ impl Relays {
             wire: self.wire,
         };
         let (link, end) = tokio::io::duplex(PIPE);
-        let task = operator::start(&config, end).await.map_err(Miss::Connect)?;
+        let (task, mut heard) = operator::start_hearing(&config, end).await.map_err(Miss::Connect)?;
         let mut leg = Leg { at, part: part.clone(), task };
         let why = match client::greeted(link).await {
             Ok(greeted) => match greeted.unheard() {
-                None => return Ok((greeted.rewound(), leg)),
+                None => {
+                    // Said before the greeting came through the pipe. A relay that
+                    // says nothing now has no word of before either.
+                    if let Ok(said) = heard.try_recv() {
+                        self.hear(at, said);
+                    }
+                    return Ok((greeted.rewound(), leg));
+                }
                 Some(why) => why.to_string(),
             },
             Err(e) => e.to_string(),

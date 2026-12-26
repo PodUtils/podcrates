@@ -13,10 +13,10 @@ use super::{Host, Row, Verdict, row};
 
 /// The parts of a new pair that the case needs. It has no `Debug`: each token
 /// is a credential.
-struct Made {
-    name: String,
-    node: String,
-    connect: String,
+pub(super) struct Made {
+    pub(super) name: String,
+    pub(super) node: String,
+    pub(super) connect: String,
     stop: String,
     expires: u64,
 }
@@ -36,18 +36,30 @@ fn path(template: &str, name: &str) -> String {
     template.replace("{name}", name)
 }
 
+/// A new pair of `host`, or the verdict of a case that needs one.
+pub(super) async fn make(web: &Web, host: &Host) -> Result<Made, Verdict> {
+    match web.ask(host, "POST", ssh::path::PAIR, &[]).await {
+        // The body can hold a token: no word of it is said.
+        Ok(answer) if answer.status == 200 => {
+            made(&answer.body).ok_or_else(|| Verdict::Fail("the answer of /v1/pair is no pair".into()))
+        }
+        Ok(answer) => Err(Verdict::NotSeen(format!("the host makes no pair for this run ({})", answer.status))),
+        Err(why) => Err(Verdict::Fail(why)),
+    }
+}
+
+/// The end of `pair`, which is of this run alone; one that stays ends by
+/// itself.
+pub(super) async fn stop(web: &Web, host: &Host, pair: &Made) {
+    let _ = web.ask(host, "POST", &path(ssh::path::STOP, &pair.name), &[(ssh::TOKEN_HEADER, pair.stop.as_str())]).await;
+}
+
 /// The row of the renewal of a pair on `host`.
 pub async fn renews(web: &Web, host: &Host) -> Row {
     let case = "node token renews a pair";
-    let not_seen = |why: String| row(host, case, false, Verdict::NotSeen(why));
-    let pair = match web.ask(host, "POST", ssh::path::PAIR, &[]).await {
-        Ok(answer) if answer.status == 200 => match made(&answer.body) {
-            Some(pair) => pair,
-            // The body can hold a token: no word of it is said.
-            None => return row(host, case, false, Verdict::Fail("the answer of /v1/pair is no pair".into())),
-        },
-        Ok(answer) => return not_seen(format!("the host makes no pair for this run ({})", answer.status)),
-        Err(why) => return row(host, case, false, Verdict::Fail(why)),
+    let pair = match make(web, host).await {
+        Ok(pair) => pair,
+        Err(verdict) => return row(host, case, false, verdict),
     };
     let ask = async |token: &str| {
         web.ask(host, "POST", &path(ssh::path::RENEW, &pair.name), &[(ssh::TOKEN_HEADER, token)]).await
@@ -64,8 +76,7 @@ pub async fn renews(web: &Web, host: &Host) -> Row {
         },
         Err(why) => Verdict::Fail(why),
     };
-    // The pair is of this run alone; one that stays ends by itself.
-    let _ = web.ask(host, "POST", &path(ssh::path::STOP, &pair.name), &[(ssh::TOKEN_HEADER, pair.stop.as_str())]).await;
+    stop(web, host, &pair).await;
     row(host, case, false, verdict)
 }
 

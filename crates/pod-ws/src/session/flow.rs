@@ -15,10 +15,18 @@ use crate::frame::{self, Frame};
 use crate::taken::{Heard, Offer, READ_AHEAD, Room, Window};
 
 impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
-    /// Keep the window of an upload whose upgrade asked with `offer`.
+    /// Keep the window of an upload whose upgrade asked with `offer`, and the
+    /// byte cap that its answer gave.
     pub fn with_taken(mut self, offer: Offer) -> Self {
+        self.session_bytes = offer.session_bytes();
         self.window = Window::of(offer);
         self
+    }
+
+    /// The most bytes of this session, both ways together, as the relay said it
+    /// in its answer to the upgrade ([`crate::taken::SESSION_HEADER`]).
+    pub fn session_bytes(&self) -> Option<u64> {
+        self.session_bytes
     }
 
     /// The bytes of payload that the relay's connection to the target took,

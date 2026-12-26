@@ -1,6 +1,7 @@
 //! `reverse.json`: the frames of the reverse road's two legs and the node's
 //! control messages (`pod-relay`'s `reverse::framing` and `reverse::control`).
 
+use pod_relay::reverse::Said;
 use pod_relay::reverse::control::{self, NodeInbound, NodeOutbound};
 use pod_relay::reverse::framing::{CodecError, SessionId, legs};
 use serde_json::Value;
@@ -138,5 +139,24 @@ fn each_control_message_to_the_node_reads_as_the_page_says() {
             }
             NodeInbound::Unknown => assert_eq!(text(m, "type"), "unknown", "{}", name(&v)),
         }
+    }
+}
+
+/// The limits in a `hello` and in a `ready`, and the window that an end keeps
+/// by them alone.
+#[test]
+fn each_limit_in_a_frame_reads_as_the_page_says() {
+    for v in of_kind("reverse", "limits") {
+        let frame = text(&v, "text").as_bytes();
+        let said = match control::parse_inbound(frame) {
+            Ok(NodeInbound::Hello(hello)) => Said::in_hello(&hello),
+            _ => {
+                control::parse_operator_control(frame).unwrap_or_else(|e| panic!("{}: {e}", name(&v)));
+                Said::in_frame(frame)
+            }
+        };
+        assert_eq!(said.queue_bytes, v["queue_bytes"].as_u64(), "{}", name(&v));
+        assert_eq!(said.session_bytes, v["session_bytes"].as_u64(), "{}", name(&v));
+        assert_eq!(said.window() as u64, number(&v, "window"), "{}", name(&v));
     }
 }

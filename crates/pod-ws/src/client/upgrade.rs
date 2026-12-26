@@ -56,7 +56,8 @@ where
     let key = handshake::generate_key().map_err(|e| ConnectError::Upgrade(e.to_string()))?;
     let request = handshake::build_request_with(host_header, &path, token, &key, extra);
     let opened = opened(tls, &request, &key).await.map_err(|e| extra.masked(e))?;
-    Ok((opened.stream, opened.pending, offer.answered(opened.taken.as_deref())))
+    let offer = offer.answered(opened.taken.as_deref()).capped(opened.session.as_deref());
+    Ok((opened.stream, opened.pending, offer))
 }
 
 /// [`upgrade`] with a request that the caller built with `key`, as another
@@ -92,6 +93,8 @@ struct Opened<S> {
     protocol: Option<String>,
     /// The window of the relay ([`taken::HEADER`]).
     taken: Option<String>,
+    /// The byte cap of the session ([`taken::SESSION_HEADER`]).
+    session: Option<String>,
 }
 
 async fn opened<S>(mut tls: S, request: &[u8], key: &str) -> Result<Opened<S>, ConnectError>
@@ -125,8 +128,9 @@ where
             let found = headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(wanted));
             found.map(|(_, value)| value.trim().to_string())
         };
-        let (protocol, taken) = (header("sec-websocket-protocol"), header(taken::HEADER));
-        return Ok(Opened { stream: tls, pending: buf.split_off(head_end), protocol, taken });
+        let (protocol, session) = (header("sec-websocket-protocol"), header(taken::SESSION_HEADER));
+        let (taken, pending) = (header(taken::HEADER), buf.split_off(head_end));
+        return Ok(Opened { stream: tls, pending, protocol, taken, session });
     }
     // The relay role's mark: its own answer, no proxy's page.
     let marked = super::ANSWER_HEADER.to_ascii_lowercase();
