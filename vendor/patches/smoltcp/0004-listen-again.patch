@@ -1,0 +1,29 @@
+diff --git a/src/socket/tcp.rs b/src/socket/tcp.rs
+--- a/src/socket/tcp.rs
++++ b/src/socket/tcp.rs
+@@ -932,6 +932,12 @@ impl<'a> Socket<'a> {
+         self.remote_win_shift = rx_cap_log2.saturating_sub(16) as u8;
+         self.remote_mss = DEFAULT_MSS;
+         self.remote_last_ts = None;
++        self.remote_has_sack = false;
++        self.local_rx_last_ack = None;
++        self.local_rx_last_seq = None;
++        self.local_rx_dup_acks = 0;
++        self.pending_fast_retransmit = false;
++        self.last_remote_tsval = 0;
+         self.ack_delay_timer = AckDelayTimer::Idle;
+         self.challenge_ack_timer = Instant::from_secs(0);
+ 
+@@ -1897,7 +1903,11 @@ impl<'a> Socket<'a> {
+             // reason is TCP simultaneous open).
+             (State::SynReceived, TcpControl::Rst) if self.listen_endpoint.port != 0 => {
+                 tcp_trace!("received RST");
+-                self.tuple = None;
++                // The next connection starts with nothing of this one: not its window, not
++                // its scale, not its sequence numbers.
++                let listen_endpoint = self.listen_endpoint;
++                self.reset();
++                self.listen_endpoint = listen_endpoint;
+                 self.set_state(State::Listen);
+                 return None;
+             }

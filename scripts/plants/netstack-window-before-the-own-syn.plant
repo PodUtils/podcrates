@@ -1,0 +1,7 @@
+# smoltcp subtracts the next number from a window that it did not tell yet:
+# a SYN of the peer before the own SYN left stops the reactor.
+ENTRY=T-4564
+GROUP=netstack
+EXPECT='test stack::tests::presyn::a_syn_of_the_peer_before_the_own_syn_stops_no_stack \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- stack::tests::presyn::a_syn_of_the_peer_before_the_own_syn_stops_no_stack --exact'
+LIMIT=1800

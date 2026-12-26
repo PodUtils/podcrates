@@ -1,0 +1,12 @@
+diff --git a/vendor/smoltcp/src/socket/tcp.rs b/vendor/smoltcp/src/socket/tcp.rs
+index 2c150efd..484f4f9e 100644
+--- a/vendor/smoltcp/src/socket/tcp.rs
++++ b/vendor/smoltcp/src/socket/tcp.rs
+@@ -2856,7 +2856,6 @@ impl<'a> Socket<'a> {
+         self.remote_last_ack = repr.ack_number;
+         self.remote_last_win = repr.window_len;
+         self.remote_last_win_shift = match repr.control {
+-            TcpControl::Syn => 0,
+             _ => self.remote_win_shift,
+         };
+ 

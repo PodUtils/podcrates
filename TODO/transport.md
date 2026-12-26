@@ -10751,3 +10751,135 @@ cargo test -p pod-netstack --all-features --lib events
 ```
 
 podnet repeats its 40,000 connections with the tag.
+
+# T-4563: `pod-netstack`: a segment behind the receive buffer stops the reactor
+
+**Source:** a report on `pod-netstack`, 2026-12-25.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A hostile TCP peer could stop a stack: one segment behind the receive buffer, before the first ACK of the stack, makes smoltcp panic later. Each connection of the stack then ends.
+
+## Premise
+
+- Read: smoltcp 0.14.0 counts the window of its SYN and of its SYN-ACK with the scale of the receive buffer. On the wire that window has no scale. For most sizes over 65535 bytes the counted window ends behind the buffer.
+- Proven by the test, when the stack listens and when it connects.
+
+## Approach
+
+The fork `pod-smoltcp` (`vendor/patches/smoltcp/0002-window-of-a-syn.patch`) keeps the scale with which the peer reads the last window. `tcp_buffer` stays what the caller asked.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib hostile
+python3 -I scripts/check-vendor.py
+sh scripts/plant-each.sh netstack-syn-window-is-scaled
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Tests: `stack::tests::hostile::a_segment_behind_the_receive_buffer_stops_no_stack` and `stack::tests::storm::random_segments_stop_no_stack`. `cargo test --all-features` of `pod-netstack`, `pod-warp`, `pod-wg` and `pod-hold` passes, and each plant is caught. A fuzzer of the patched TCP core sent 42 million packets with no panic.
+
+# T-4564: `pod-netstack`: a SYN of the peer before the own SYN left stops the reactor
+
+**Source:** a review of the TCP core of smoltcp 0.14, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The own SYN of a connect waits while the outbound queue is full. A SYN of the peer with no ACK that comes first makes smoltcp panic. The peer must know or guess the local port.
+
+## Premise
+
+- Read: `last_scaled_window` subtracts the next number from a window that the stack did not tell yet.
+- Proven by the test.
+
+## Approach
+
+`vendor/patches/smoltcp/0003-no-window-told.patch` compares first. Two SYNs that cross still open a connection.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib presyn
+cargo test -p pod-netstack --all-features --test hostile_fuzz
+sh scripts/plant-each.sh netstack-window-before-the-own-syn
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Tests: `stack::tests::presyn::a_syn_of_the_peer_before_the_own_syn_stops_no_stack`, `stack::tests::presyn::two_syns_that_cross_give_a_connection` and `no_packet_of_a_hostile_peer_panics`. `cargo test --all-features` of `pod-netstack`, `pod-warp`, `pod-wg` and `pod-hold` passes, and each plant is caught. A fuzzer of the patched TCP core sent 42 million packets with no panic.
+
+# T-4565: `pod-netstack`: a RST in a window that does not exist stops the reactor
+
+**Source:** a review of the TCP core of smoltcp 0.14, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** done
+
+## Problem
+
+Each peer that reaches a listener could stop a stack, with the default settings and no guess. A socket that a RST sends back to LISTEN keeps the window of the last peer, and a FIN at the last byte of a window leaves a window that ends before its start. A RST half the sequence space away passes the check of such a window, and smoltcp panics.
+
+## Premise
+
+- Read: the comparison of two sequence numbers half the space apart says "before" for each order.
+- The kept scale also took the window scaling from the next peer.
+- Both ways are proven by tests.
+
+## Approach
+
+`vendor/patches/smoltcp/0004-listen-again.patch` resets the socket. `vendor/patches/smoltcp/0005-window-end-before-its-start.patch` puts the end of a window at its start or behind it.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib across
+cargo test -p pod-netstack --all-features --lib presyn
+cargo test -p pod-netstack --all-features --test hostile_fuzz
+sh scripts/plant-each.sh netstack-listens-again-with-the-old-window netstack-window-ends-before-its-start
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Tests: `stack::tests::across::a_reset_before_the_syn_ack_meets_no_window_of_the_last_peer`, `stack::tests::across::a_reset_after_a_fin_at_the_end_of_the_window_stops_no_stack` and `stack::tests::presyn::a_listen_socket_keeps_nothing_of_a_handshake_that_a_reset_ended`. `cargo test --all-features` of `pod-netstack`, `pod-warp`, `pod-wg` and `pod-hold` passes, and each plant is caught. A fuzzer of the patched TCP core sent 42 million packets with no panic.
+
+# T-4567: `pod-netstack`: the first sequence numbers of smoltcp follow from some of them
+
+**Source:** a review of the TCP core of smoltcp 0.14, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+smoltcp takes each first sequence number from a small generator. A peer that sees some of them can compute the next ones, and can then forge segments of another connection.
+
+## Premise
+
+- Read: the seed is `StackConfig::random_seed`, the time by default. The ephemeral port gives bits of the same seed.
+- Not measured: how many numbers a peer needs.
+
+## Approach
+
+RFC 6528: a keyed hash of the four-tuple and a clock, with a key from the random source of the host.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features
+```

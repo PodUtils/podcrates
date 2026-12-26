@@ -1,0 +1,7 @@
+# The window after a FIN at its last byte ends before its start: a number half
+# the sequence space away is in it.
+ENTRY=T-4565
+GROUP=netstack
+EXPECT='test stack::tests::across::a_reset_after_a_fin_at_the_end_of_the_window_stops_no_stack \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- stack::tests::across::a_reset_after_a_fin_at_the_end_of_the_window_stops_no_stack --exact'
+LIMIT=1800
