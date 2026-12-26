@@ -40,23 +40,27 @@ fn byte(id: usize, at: usize) -> u8 {
 }
 
 /// The core of a stack with no task: the test moves it.
-struct Lab {
-    core: Core,
-    into: PacketQueue,
-    out: PacketQueue,
+pub(super) struct Lab {
+    pub(super) core: Core,
+    pub(super) into: PacketQueue,
+    pub(super) out: PacketQueue,
     now: i64,
 }
 
 impl Lab {
     fn new(config: StackConfig) -> Self {
         let device = link_device(&config, false);
+        Self::over(config, device)
+    }
+
+    pub(super) fn over(config: StackConfig, device: LinkDevice) -> Self {
         let (into, out) = (device.inbound(), device.outbound());
         let core = Core::new(config, device, Events::default(), Arc::default(), Arc::default());
         Self { core, into, out, now: 0 }
     }
 
     /// One pass of the reactor, `after` milliseconds later.
-    fn pass(&mut self, after: usize) {
+    pub(super) fn pass(&mut self, after: usize) {
         self.now = self.core.clock.now_ms().max(self.now) + after as i64;
         self.core.clock = Clock::starting_at(self.now);
         self.core.poll_iface();

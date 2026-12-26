@@ -89,6 +89,8 @@ pub struct LinkDevice {
     /// Send no new packet while the outbound queue is full
     /// (PodUtils/podnet#134).
     hold_when_full: bool,
+    /// The last pass of the stack found no room in the outbound queue.
+    no_room: bool,
     /// The checksums that smoltcp computes and verifies.
     checksum: ChecksumCapabilities,
     /// Where the packets take their memory, and give it back.
@@ -171,6 +173,7 @@ impl LinkDevice {
             local: Arc::new(RwLock::new(Vec::new())),
             max_burst: None,
             hold_when_full: false,
+            no_room: false,
             checksum: ChecksumCapabilities::default(),
             buffers: Buffers::default(),
         }
@@ -234,6 +237,17 @@ impl LinkDevice {
         self.loopback
     }
 
+    /// Before a pass over the outbound packets.
+    pub(crate) fn start_pass(&mut self) {
+        self.no_room = false;
+    }
+
+    /// True when a packet of the last pass found no room: it stays in its
+    /// socket.
+    pub(crate) fn no_room(&self) -> bool {
+        self.no_room
+    }
+
     fn tx_token(&mut self) -> LinkTx {
         LinkTx {
             tx: self.tx.clone(),
@@ -260,6 +274,7 @@ impl Device for LinkDevice {
     fn transmit(&mut self, _timestamp: Instant) -> Option<Self::TxToken<'_>> {
         if self.hold_when_full && self.tx.is_full() {
             self.stats.tx_held.fetch_add(1, Ordering::Relaxed);
+            self.no_room = true;
             return None;
         }
         Some(self.tx_token())

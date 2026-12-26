@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1675 entries: 221 open, 72 partial, 11 blocked, 1371 done.**
+**1675 entries: 220 open, 72 partial, 11 blocked, 1372 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 13 | 36 | 0 | 361 | 410 |
+| P1 | 12 | 36 | 0 | 362 | 410 |
 | P2 | 107 | 18 | 7 | 735 | 867 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 221 | 72 | 11 | 1371 | 1675 |
+| **All** | 220 | 72 | 11 | 1372 | 1675 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1717,7 +1717,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4565](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a RST in a window that does not exist stops the reactor |
 | [T-4566](transport.md) | P0 | S | M1 | feature | partial | `pod-netstack`: a panic in smoltcp ends one socket, and not the stack |
 | [T-4567](transport.md) | P2 | M | M1 | defect | open | `pod-netstack`: the first sequence numbers of smoltcp follow from some of them |
-| [T-4568](transport.md) | P1 | S | M1 | defect | open | `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one |
+| [T-4568](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one |
 | [T-4569](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: the Split-HTTP transport gets 404 from the daemon |
 | [T-4570](transport.md) | P2 | M | M4 | defect | open | `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host |
 | [T-4571](transport.md) | P2 | S | M4 | defect | open | `pod-proxy`: a refused CONNECT with no length waits for its body |

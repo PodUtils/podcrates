@@ -192,6 +192,7 @@ impl Core {
         for listener in &mut self.listeners {
             listener.handles.retain(|own| *own != handle);
         }
+        self.parting.retain(|own| *own != handle);
         let id = self.conns.iter().find(|(_, conn)| conn.handle == handle).map(|(id, _)| *id);
         if let Some(conn) = id.and_then(|id| self.conns.remove(&id)) {
             // The channels of the app close after this: it reads the bytes

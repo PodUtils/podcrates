@@ -11019,7 +11019,7 @@ cargo test -p pod-netstack --all-features
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11035,13 +11035,20 @@ The egress of smoltcp stops at the first socket that finds no room, always from 
 
 1. Go on with the loop, with no second ask of the device in one pass.
 2. Tell the app the end of a socket at its time limit, and keep the socket until its RST left.
-3. Start each pass at another socket.
+3. Start each pass at another socket: the first one that found no room in the pass before.
+4. Do not ask smoltcp for the next poll while the link has no room: each socket with data answers "now", and the reactor runs about 1000 times in a second. Look at the time limits each 100 ms, and wake when a quarter of the queue is free.
 
 ## Prove
 
 ```sh
 cargo test -p pod-netstack --all-features --lib no_room
+sh scripts/plant-each.sh netstack-full-link-stops-the-timers netstack-first-socket-takes-the-link
+sh scripts/plant-each.sh netstack-full-link-makes-a-loop netstack-end-waits-for-a-full-link
 ```
+
+## Done
+
+2026-12-26, the commit of this entry. Tests in `crates/pod-netstack/src/stack/tests/no_room.rs`: `a_full_link_stops_no_time_limit`, `a_full_link_makes_no_loop_and_room_wakes_the_stack`, `the_sockets_take_the_room_in_turn`. Each of the four plants undoes one step and is caught. The patch of the fork is `vendor/patches/smoltcp/0008-egress-goes-on.patch`.
 
 # T-4572: `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs
 

@@ -153,6 +153,8 @@ pub(super) struct Core {
     pub(super) config: StackConfig,
     pub(super) listeners: Vec<Listener>,
     pub(super) conns: HashMap<u32, Conn>,
+    /// The sockets whose app has the end, and whose RST waits for room.
+    pub(super) parting: Vec<SocketHandle>,
     pub(super) udp: HashMap<u32, UdpConn>,
     pub(super) next_id: u32,
     pub(super) events: Events,
@@ -168,6 +170,9 @@ pub(super) struct Core {
     pub(super) conn_ids: Vec<u32>,
     pub(super) reap_ids: Vec<u32>,
 }
+
+/// The time between two looks at the time limits while the link has no room.
+const FULL_TICK: Duration = Duration::from_millis(100);
 
 pub(super) fn new_tcp_socket(
     config: &StackConfig,
@@ -249,6 +254,7 @@ impl Core {
             config,
             listeners: Vec::new(),
             conns: HashMap::new(),
+            parting: Vec::new(),
             udp: HashMap::new(),
             next_id: 1,
             events,
@@ -288,7 +294,10 @@ impl Core {
             }
         }
         while self.net.broken.is_none() {
-            let egress = self.caught(Work::Send, |iface, device, sockets| iface.poll_egress(now, device, sockets));
+            let egress = self.caught(Work::Send, |iface, device, sockets| {
+                device.start_pass();
+                iface.poll_egress(now, device, sockets)
+            });
             if egress == Some(PollResult::None) {
                 break;
             }
@@ -296,6 +305,11 @@ impl Core {
     }
 
     pub(super) fn next_delay(&mut self) -> Option<Duration> {
+        // Each socket that has something to send asks for a pass at once. With no
+        // room, that is a loop: wait for room, and look at the time limits.
+        if self.device.no_room() {
+            return Some(FULL_TICK.min(self.config.max_poll_interval));
+        }
         let now = self.clock.now();
         while self.net.broken.is_none() {
             let delay = self.caught(Work::Timer, |iface, _, sockets| {

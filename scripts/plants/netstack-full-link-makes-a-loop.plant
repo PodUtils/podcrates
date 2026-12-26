@@ -1,0 +1,7 @@
+# The reactor asks smoltcp for the next poll while the link has no room: each
+# socket with data answers "now", and the reactor runs in a loop.
+ENTRY=T-4568
+GROUP=netstack
+EXPECT='passes in a second with no room'
+RUN='cargo test -p pod-netstack --lib a_full_link_makes_no_loop_and_room_wakes_the_stack'
+LIMIT=900

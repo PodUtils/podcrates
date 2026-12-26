@@ -204,7 +204,9 @@ impl Core {
     /// The connections of the stack, open and half-open.
     pub(super) fn connections(&self) -> usize {
         let half_open = self.listeners.iter().flat_map(|listener| &listener.handles);
-        self.conns.len() + half_open.filter(|handle| !self.sockets.get::<tcp::Socket>(**handle).is_listening()).count()
+        self.conns.len()
+            + self.parting.len()
+            + half_open.filter(|handle| !self.sockets.get::<tcp::Socket>(**handle).is_listening()).count()
     }
 
     /// Before smoltcp takes the next inbound packet, `syn`: a SYN to the

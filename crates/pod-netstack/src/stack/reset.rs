@@ -120,6 +120,9 @@ impl Core {
             self.emit(StackEvent::Closed { id });
             self.stats.closed.fetch_add(1, Ordering::Relaxed);
         }
+        for handle in std::mem::take(&mut self.parting) {
+            self.drop_socket(handle);
+        }
         let udp: Vec<UdpConn> = self.udp.drain().map(|(_, conn)| conn).collect();
         for conn in udp {
             let _ = conn.cause.set(reason.to_string());

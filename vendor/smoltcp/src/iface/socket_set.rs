@@ -148,4 +148,16 @@ impl<'a> SocketSet<'a> {
     pub(crate) fn items_mut(&mut self) -> impl Iterator<Item = &mut Item<'a>> + '_ {
         self.sockets.iter_mut().filter_map(|x| x.inner.as_mut())
     }
+
+    /// Iterate every socket in this set, from the slot of `first` on and around.
+    pub(crate) fn items_mut_from(
+        &mut self,
+        first: SocketHandle,
+    ) -> impl Iterator<Item = &mut Item<'a>> + '_ {
+        let first = first.0.min(self.sockets.len());
+        let (before, from) = self.sockets.split_at_mut(first);
+        from.iter_mut()
+            .chain(before)
+            .filter_map(|x| x.inner.as_mut())
+    }
 }

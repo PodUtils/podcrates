@@ -369,6 +369,27 @@ The tests plant a panic by a packet that ends with a mark
 (`crates/pod-netstack/src/stack/tests/net.rs`). The plants are
 `netstack-net-catches-nothing` and `netstack-net-keeps-the-socket`.
 
+## A full link
+
+The outbound queue of a link holds 512 packets. While it is full, each packet
+stays in its socket, and none is lost (T-4568, T-4572):
+
+* Each time limit runs. At the limit, the app gets the end at once, and the
+  connection is gone for it. The socket stays until its RST found room, and it
+  counts in `max_connections` until then (`a_full_link_stops_no_time_limit`; the
+  plants `netstack-full-link-stops-the-timers` and
+  `netstack-end-waits-for-a-full-link`).
+* The stack waits. It looks at its time limits each 100 ms, and it goes on at
+  once when a quarter of the queue is free
+  (`a_full_link_makes_no_loop_and_room_wakes_the_stack`; the plant
+  `netstack-full-link-makes-a-loop`).
+* The sockets take the room in turn: a pass starts at the first socket that found
+  none in the pass before (`the_sockets_take_the_room_in_turn`; the plant
+  `netstack-first-socket-takes-the-link`).
+* The answer to an inbound packet (an ACK of a segment out of order, a RST for a
+  closed port) waits in no socket: the full queue drops it, and
+  `DeviceStats::tx_dropped` counts it.
+
 ## Any IP
 
 A router answers for each destination of a program (podnet's netns
@@ -427,9 +448,13 @@ router, PodUtils/podnet#454; T-222):
   away. Read it only after a panic: a pass clears it at its start alone.
 - **0007-fast-retransmit-with-no-room.patch** (T-4572): a device with no room
   lost the segment that three ACKs asked for.
+- **0008-egress-goes-on.patch** (T-4568): the egress stopped at the first
+  socket that found no room, always from the first slot. It goes on now with no
+  second ask of the device, and the next pass starts at that socket.
 - **0009-owned-ring-storage.patch** (T-4560): `RingBuffer::with_owner` takes
   memory that the buffer owns. Without it, a buffer in memory of another kind
-  needs a slice with a lifetime that nobody checks.
+  needs a slice with a static lifetime, and each move of a socket to another
+  set, as the net under the reactor makes it, must keep the memory by hand.
 - **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.

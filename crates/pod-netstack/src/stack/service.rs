@@ -11,7 +11,9 @@ impl Core {
     }
 
     pub(super) fn service_conns(&mut self) {
+        self.part();
         let now = self.clock.now();
+        let no_room = self.device.no_room();
         let linger = smol_duration(self.config.linger);
         let timeout = self.config.tcp_timeout;
         let mut ids = std::mem::take(&mut self.conn_ids);
@@ -26,7 +28,7 @@ impl Core {
             service_ctl(conn, &mut self.sockets);
             let wrote = move_to_socket(conn, &mut self.sockets, &self.buffers);
             move_to_app(conn, &mut self.sockets, now, &self.buffers);
-            if close_and_check(conn, &mut self.sockets, timeout) {
+            if close_and_check(conn, &mut self.sockets, timeout, no_room) {
                 reap.push(id);
             } else {
                 linger_orphan(conn, &mut self.sockets, now, linger);
@@ -60,7 +62,11 @@ impl Core {
                 // Free the smoltcp socket: with no `remove`, each closed
                 // connection keeps its two buffers for the life of the
                 // process.
-                self.drop_socket(conn.handle);
+                if rst_waits(self.sockets.get::<tcp::Socket>(conn.handle)) {
+                    self.parting.push(conn.handle);
+                } else {
+                    self.drop_socket(conn.handle);
+                }
                 self.emit(StackEvent::Closed { id });
                 self.stats.closed.fetch_add(1, Ordering::Relaxed);
                 reaped = true;
@@ -72,6 +78,23 @@ impl Core {
             self.release_addresses();
         }
     }
+}
+
+impl Core {
+    /// Free each socket whose RST found room after its app had the end.
+    fn part(&mut self) {
+        let sockets = &self.sockets;
+        let gone = self.parting.extract_if(.., |own| !rst_waits(sockets.get::<tcp::Socket>(*own)));
+        for handle in gone.collect::<Vec<_>>() {
+            self.drop_socket(handle);
+        }
+    }
+}
+
+/// True for an aborted socket whose RST did not leave: smoltcp forgets the
+/// peer with it.
+fn rst_waits(socket: &tcp::Socket) -> bool {
+    socket.state() == tcp::State::Closed && socket.remote_endpoint().is_some()
 }
 
 /// Run the control commands of `conn`.
@@ -212,8 +235,14 @@ fn linger_orphan(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolIns
 
 /// Tell the app about the handshake and the end of the receive side, close
 /// the socket when the close of the app can go, and return true when the
-/// connection is finished. `timeout`: the TCP timeout of the stack.
-fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: Option<Duration>) -> bool {
+/// connection is finished. `timeout`: the TCP timeout of the stack. `no_room`:
+/// the link takes no packet now.
+fn close_and_check(
+    conn: &mut Conn,
+    sockets: &mut SocketSet<'static>,
+    timeout: Option<Duration>,
+    no_room: bool,
+) -> bool {
     let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
     let (state, send_queue, recv_queue, open) =
         (socket.state(), socket.send_queue(), socket.recv_queue(), socket.is_open());
@@ -257,9 +286,9 @@ fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: O
     if state == tcp::State::Closed {
         conn.note_end(timeout);
         // An aborted socket stays until smoltcp sent its RST: it forgets the
-        // peer then.
-        if socket.remote_endpoint().is_some() {
-            return false;
+        // peer then. The app does not wait for a link with no room.
+        if rst_waits(socket) {
+            return no_room;
         }
     }
     conn.state = socket.state();

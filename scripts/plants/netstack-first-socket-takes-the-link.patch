@@ -1,0 +1,12 @@
+diff --git a/vendor/smoltcp/src/iface/interface/mod.rs b/vendor/smoltcp/src/iface/interface/mod.rs
+--- a/vendor/smoltcp/src/iface/interface/mod.rs
++++ b/vendor/smoltcp/src/iface/interface/mod.rs
+@@ -744,7 +744,7 @@
+         // A full device ends no pass: the timers of each socket run, and a socket keeps what
+         // it cannot send. The device is not asked again.
+         let mut full = false;
+-        for item in sockets.items_mut_from(self.inner.egress_first) {
++        for item in sockets.items_mut_from(SocketHandle::default()) {
+             self.inner.socket_at_work = Some(item.meta.handle);
+             if !item
+                 .meta

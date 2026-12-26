@@ -360,6 +360,7 @@ async fn run(
     // A local drops before each parameter: at a panic, the core gives its
     // cause before a command that waits sees its channel close.
     let mut core = core;
+    let link = core.device.outbound();
     loop {
         if trimmed.elapsed() >= TRIM {
             core.buffers.trim();
@@ -397,6 +398,7 @@ async fn run(
             }
             _ = kick.notified() => {}
             _ = inbound_wait.wait() => {}
+            _ = std::future::poll_fn(|cx| link.poll_room(cx)), if core.device.no_room() => {}
             _ = tokio::time::sleep(delay) => {}
             _ = shutdown.notified() => break,
         }
