@@ -107,7 +107,7 @@ pub(crate) type Heard = Arc<dyn Fn() -> Duration + Send + Sync>;
 
 /// The shortest time between two lines of the log for refusals of one code,
 /// or for failed accepts: a flood of requests does not fill the log.
-const TELL_EVERY: Duration = Duration::from_secs(10);
+pub(crate) const TELL_EVERY: Duration = Duration::from_secs(10);
 
 pub(crate) struct State {
     since: SystemTime,
@@ -154,6 +154,16 @@ impl Told {
         self.count += 1;
         self.untold += 1;
         if self.told.is_some_and(|told| told.elapsed() < TELL_EVERY) {
+            return None;
+        }
+        self.told = Some(Instant::now());
+        Some(std::mem::take(&mut self.untold))
+    }
+
+    /// The count that the log did not tell, when a line for it is due, or now
+    /// with `all`.
+    fn rest(&mut self, all: bool) -> Option<u64> {
+        if self.untold == 0 || !all && self.told.is_some_and(|told| told.elapsed() < TELL_EVERY) {
             return None;
         }
         self.told = Some(Instant::now());
@@ -239,6 +249,14 @@ impl State {
     /// a line is due.
     pub(crate) fn accept_failed(&self) -> Option<u64> {
         self.inner().accepts.one_more()
+    }
+
+    /// The refusals and the failed accepts that the log did not tell, each
+    /// that is due, or each one with `all`.
+    pub(crate) fn untold(&self, all: bool) -> (Vec<(Code, u64)>, Option<u64>) {
+        let mut inner = self.inner();
+        let refused = inner.refused.iter_mut().filter_map(|(code, told)| Some((*code, told.rest(all)?))).collect();
+        (refused, inner.accepts.rest(all))
     }
 
     /// Keep `word` as the last fault of the target at `target`.
@@ -401,5 +419,13 @@ mod tests {
         state.inner().refused.get_mut(&Code::Forbidden).unwrap().told = None;
         assert_eq!(state.refused(Code::Forbidden, None), Some(2));
         assert_eq!((state.accept_failed(), state.accept_failed()), (Some(1), None));
+        // The rest comes with no more refusal, once a line is due, or at once.
+        assert_eq!(state.untold(false), (vec![], None));
+        for _ in 0..499 {
+            state.refused(Code::Forbidden, None);
+        }
+        state.inner().refused.get_mut(&Code::Forbidden).unwrap().told = None;
+        assert_eq!(state.untold(false), (vec![(Code::Forbidden, 499)], None));
+        assert_eq!(state.untold(true), (vec![], Some(1)));
     }
 }

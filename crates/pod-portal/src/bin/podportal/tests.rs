@@ -205,12 +205,12 @@ fn a_line_of_the_log_is_valid_under_the_schema_of_each_tool() {
         Note::error("portal.failed", &failure),
     ] {
         let json = line(Shape::Json, &note, time);
-        assert!(json.starts_with(r#"{"schema":1,"time":"2027-01-15T08:00:00Z","level":""#), "{json}");
+        assert!(json.starts_with(r#"{"schema":1,"time":"2027-01-15T08:00:00.000Z","level":""#), "{json}");
         assert!(json.ends_with("}\n") && json.matches('\n').count() == 1, "{json}");
         let value: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert!(schemas.validate(&value, at).is_ok(), "{json}");
         let text = line(Shape::Text, &note, time);
-        assert!(text.starts_with("2027-01-15T08:00:00Z ") && text.contains(note.event), "{text}");
+        assert!(text.starts_with("2027-01-15T08:00:00.000Z ") && text.contains(note.event), "{text}");
     }
     let failed = line(Shape::Json, &Note::error("portal.failed", &failure), time);
     assert!(failed.ends_with("\"stage\":\"host\",\"class\":\"tempfail\"}\n"), "{failed}");

@@ -18728,14 +18728,20 @@ sh scripts/plant-each.sh relay-serve-conform-newer-fails relay-serve-conform-clo
    `tests/memory.rs` compares the memory after 10000 and after 40000 logins.
 3. One `Content-Length: 0` passes. Another value, two of them and `Transfer-Encoding` stay refused.
 4. The start refuses the path with 64 and the reason.
-5. Not changed. A fair share is cheap and does not help: the bytes that were read cannot go back to the kernel, and a client
-   is judged only when it is read to its end. A third of 12 MiB is less than what one such client sent (9 to 23 MB). To judge
-   one client after the other needs an owner of the room and a queue. Then 20 small clients, which end together in about
-   a minute now, would wait for each other. The manual says it.
+5. Each client is judged by itself. One client at a time takes the room and is read to its end, so that some of them end and
+   give their share to the next, and not each one holds a part. A look of 64 bytes needs no share: it finds a client with
+   nothing more to read while the room is full. A client with more to read than the free room is not judged.
 6. After a hand-over the first signal is a line of the log (`portal.drains`), and the second one ends the server.
 
 What is written: each step. What is open: the compile and the run of the Prove, the generated manual, and the numbers of the
 memory.
+
+Measured for part 5 on 2026-12-26, with the static binary, `--dead-after 6s`, `--stall-after 15m`, a target that is stopped
+while the clients flood it, and the clients stopped 3 s later. The seconds until each slot is free:
+
+- 2 clients: 10.2 and 11.2. 3 clients: 9.6, 9.6 and 14.9. 5 clients: 9.7 to 16.8. 8 clients: 9.7 to 29.0. The memory was 23 MiB
+  at the most.
+- The build before (`38f3b2f6`), with 3 and with 5 clients: no slot in 75 s.
 
 ## Prove
 
@@ -18745,6 +18751,7 @@ cargo test -p pod-portal --all-features -- --ignored write_the_generated_files
 cargo test -p pod-portal --all-features
 cargo test --release -p pod-portal --all-features --test memory -- --ignored --nocapture
 sh scripts/plant-each.sh portal-large-table-refused portal-order-not-proven portal-foreign-listener-passes
+sh scripts/plant-each.sh portal-full-room-judges-nobody portal-full-room-in-parts portal-silent-client-kept
 sh scripts/plant-each.sh hostprobe-listen-table-keeps-each-state
 ```
 
@@ -18845,7 +18852,7 @@ sh scripts/plant-each.sh relay-text-of-a-node-unbounded
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18871,9 +18878,30 @@ cargo test -p pod-link --all-features --lib s3
 cargo test -p pod-portal --all-features
 cargo test -p pod-relay-core --all-features --lib ssh::slots
 cargo test -p pod-relay-serve --all-features --lib ssh::reverse
+sh scripts/plant-each.sh link-ntp-forged-address-stays relay-reverse-fragments-unbounded link-s3-old-session-taken
 ```
 
 A test for each place repeats the sequence and finds the size at its bound.
+
+## Correction
+
+2026-12-26, read in the code and shown by the tests:
+
+- `ntp/server.rs`: the listener waited in its accept queue of 64 places, so datagrams of 65 addresses also stopped each other client.
+- `slots.rs`: an address gets an entry when it is over its own cap, and each address gets one while the cap of all connections is reached.
+- `outbox.rs`: one frame had a limit of 256 KiB before. A message in fragments joined to 16 MiB.
+
+## Done
+
+2026-12-26, the commit of this entry.
+
+- `ntp/peers.rs`: a request of the carrier makes a peer; a plain NTP request gets its answer alone. 1024 peers at most. A peer whose requests never named a reply goes after 192 s, and gives its place first. A client goes one hour after its last request. The stream of a closed peer goes at once, and its address stays for 192 s, so that a client that goes on to poll is no new peer.
+- `s3/listen.rs`: `Seen` forgets an id when no listing had it for the longer one of `idle` and twice the handshake timeout. An id must outlive its object: a client whose PUT lost its answer puts the object again.
+- `podportal`: SIGHUP opens the file of `--log-file` again. The line `portal.log_kept` says that it could not. With no `--log-file`, SIGHUP ends the program as before.
+- `slots.rs`: `said` loses its old entries once a minute, so it holds those of two minutes at most.
+- `outbox.rs`: each reverse socket reads a message of at most `READS` (256 KiB), so 16 that wait hold 4 MiB. A constant check holds `READS` over each lawful message.
+
+Tests: `ntp::peers::tests::forged_addresses_keep_no_place`, `only_a_request_of_the_carrier_makes_a_peer`, `the_ids_of_objects_that_went_are_forgotten`, `the_log_file_is_opened_again_at_sighup`, `the_addresses_that_were_said_are_forgotten`, `each_lawful_message_passes_the_limits_of_a_reverse_socket`, `each_socket_of_the_road_ends_a_message_without_end`. Each test of a bound fails with its fix undone. `cargo test` and clippy with `-D warnings` of the four crates pass with all features, and the three plants are caught.
 
 # T-4555: `pod-broker`: the test of Node.js fails in one of four runs with Node.js 24.24.0
 
@@ -18962,6 +18990,15 @@ Measured on 2026-12-25 with the static binary on a host of 5 processors (Linux 6
 - The tests of `pod-ws` and `pod-portal` pass, those of `ahead`, `replace` and the library ten times more, and the four plants
   are caught.
 
+Measured on 2026-12-26, after the read past the end of a table went (`38f3b2f6` before it), 300 logins each, the p50 and the
+processor time of a login with an owner file: with 5000 lines 17.8 ms and 22.5 ms before, 11.2 ms and 13.0 ms now; with 49400
+lines 37.9 ms and 39.7 ms before, 21.4 ms and 23.4 ms now.
+
+Not taken: a bind of `[::1]:PORT` (`IPV6_V6ONLY`, `SO_REUSEADDR`) in place of the read of `/proc/net/tcp6`. Measured on Linux
+6.18: while the probe is bound, another program that binds `[::1]:PORT` or `[::]:PORT` with no `SO_REUSEADDR` gets
+`EADDRINUSE`, and without the probe its bind works. So the probe can stop the start of a program. It also sees no listener on
+another IPv6 address of the host, which is `foreign_listener` today.
+
 What is open: the trial of the consumer behind the entry of its platform. The owner check costs what the kernel needs to end
 the read of `/proc/net/tcp6`: after the last listener it looks through each bucket of its table of connections (524288 on
 the measured host) for the next socket of IPv6. 16 open pairs of IPv6 sockets on the loopback made one read 0.3 ms in place
@@ -18973,7 +19010,7 @@ of 9 ms there. A server could hold some pairs for that; it does not.
 cargo test -p pod-ws --all-features --lib session::first
 cargo test -p pod-portal --all-features
 sh scripts/plant-each.sh portal-ahead-dials-at-upgrade portal-ahead-waits-for-ever
-sh scripts/plant-each.sh portal-ahead-kept-by-a-drain portal-ahead-takes-a-slot
+sh scripts/plant-each.sh portal-ahead-kept-by-a-drain portal-ahead-takes-a-slot portal-table-read-past-its-end
 python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/release/podportal --part memory
 ```
 
@@ -19054,4 +19091,99 @@ sh scripts/plant-each.sh relay-pair-wish-costs-the-pair relay-removed-machine-tr
 sh scripts/plant-each.sh relay-node-line-keeps-os-error relay-t026-401-again relay-t1407-new-pair-refused-as-stopped
 sh scripts/plant-each.sh relay-t1407-once-not-stored relay-t153-resume-expired relay-t643-426-reconnects
 target/debug/podrelay conform tcp.ssh.relay.ajam.dev tcp-ap-south-1.ssh.relay.ajam.dev
+```
+
+# T-4562: `pod-portal`: an owner check of 1 ms, a hand-over that survives the death of the new server, and the small faults of the third trial
+
+**Source:** dot-bridge (Azathothas/ToolKit), its report of 2026-12-25 on `946703d1`, and its messages of that day.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+1. The log tells one of 500 refusals, and never the rest. A client that is cut as dead gets the Close 1000. After the machine
+   of the server was paused for 90 s, each client is cut at once. More than 64 connections with no request: the oldest ones get
+   no answer. `portal.open` has no time in ms.
+2. The owner check costs 7 to 25 ms of processor time for each login, and nearly all of it is the end of `/proc/net/tcp6`.
+   The consumer wants 3 ms for a whole ssh command, also with 100000 sockets.
+3. When a new server dies right after it took the listener, nobody listens until the next start.
+
+## Premise
+
+- Refuted: the inode and the descriptor of the owner as the whole check. A process can end its listening with `shutdown` and
+  keep the descriptor. Measured: the link then still names the inode, and another socket binds the port, listens and gets the
+  connection. The kernel asks for no user there, so a program of another user can get a login that the full check refuses.
+- Refuted before (T-4556): a bind of the port as a probe. Not taken: a connect to `[::1]:PORT`. A real listener sees it, and
+  it misses a listener on another address of IPv6.
+- Measured on Linux 6.18, with a listener of IPv4 on 127.0.0.1 and one of IPv6 on the same port, for `::`, `::1` and
+  `::ffff:127.0.0.1`, with and without `IPV6_V6ONLY`, `SO_REUSEADDR` and `SO_REUSEPORT`: the second bind fails, or the second
+  listener gets 0 of 40 connections to 127.0.0.1. Read: `SO_REUSEPORT` beside another socket needs the same user.
+- Measured: `/proc/net/tcp` costs 0.2 ms, as the read ends at the first connection.
+
+## Approach
+
+1. A look each 10 s tells the rest of each count, and the stop tells all. `quiet` judges each client, so the session has no
+   idle bound: a dead client gets 1001 `client_dead`. A look that comes more than an eighth of `--dead-after` late found a
+   program that stood still, and each client has its time again; the clock of a stalled target too. The oldest connection with
+   no request gets 503 `crowded`, by one write with no wait. `request_ms`, `answer_ms` and `dial_ms` in `portal.open`.
+2. `/proc/net/tcp`, the start of the process and its descriptors are read for each check. The listeners of `/proc/net/tcp6` are
+   remembered for 10 s, and only while a listener of IPv4 is there. No refusal comes from the memory: the tables are read again.
+   What it can hide for 10 s is a second listener of IPv6, which gets no login: neither one of another user nor one of the
+   same user. A program of the same user can write the owner file at any time, with this check and without it.
+3. The old server stands by for 5 s with its descriptor of the listener, and the stream between the two servers stays open.
+   The kernel ends it at the death of the new one, and the old one serves again. A word of the new one ends the wait: after 5 s,
+   at its stop, and when it is replaced. A server of an older version sends another first byte, and the old one then ends as
+   before.
+
+Measured on 2026-12-26 with the static binary (the build before is `c4fd39ed`):
+
+- A login in a row of 300, the p50 and the processor time. A fixed address: 0.7 and 0.7 ms. An owner file with 84000 lines in
+  `/proc/net/tcp`: 27.6 and 24.6 ms before, 2.5 and 2.2 ms now. With 9300 lines 10.2 and 7.1 ms before; with 14600 lines 3.8
+  and 2.6 ms now.
+- A new server killed 0 to 120 ms after its start, 150 times: the old one served each time, 143 times after a hand-over, and 0
+  of 27602 connects were refused. A change to the build before and back: no server served again, 0 refused.
+- A server that was stopped for 10 s with `--dead-after 6s`: 0 of 20 clients cut, and 20 of 20 before.
+
+What is open: the trial of the consumer. Its wishes for later: a client program, many logins on one connection, and a quiet
+session under 331 KiB.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+cargo test -p pod-portal --all-features
+sh scripts/plant-each.sh portal-paused-server-cuts portal-ipv6-remembered-alone portal-death-not-seen portal-refusals-untold
+```
+
+# T-4569: `podrelay`: the Split-HTTP transport gets 404 from the daemon
+
+**Source:** the agent of the relays, 2026-12-26: `podrelay` v0.98.0 beside `podssh relay serve` on a middleware, before the change of the program.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+`/relays.json` of `podrelay` offers the transport `split`, and `pod-relay-serve` serves `/s/ID`. The table of the daemon (`route::road`) did not have the prefix, so each request got `404` with `no road of this middleware has this path`. A client that prefers this transport could not use it at a `podrelay`.
+
+## Premise
+
+- Measured by the agent of the relays on the loopback of the middleware: `podssh relay serve` answers `400` with `X-Relay-Answer` to a malformed id, `podrelay` v0.98.0 answers `404` without it.
+- Read: the tests of the transport call the ssh road and not the daemon, so they passed.
+
+## Approach
+
+`road` sends `/s/` to the ssh road. A test goes through each route of `routes::ROUTES` and finds the ones that the table does not know.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --lib route
+cargo test -p pod-relay-serve --all-features --test daemon a_session_of_split_http_passes_through_the_daemon
+sh scripts/plant-each.sh relay-split-road-lost
 ```

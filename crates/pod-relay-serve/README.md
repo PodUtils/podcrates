@@ -288,6 +288,11 @@ each session. What the operators send to a node waits in 1 MiB for each node,
 and the road stops to read an operator whose turn has not come.
 `Pairs::with_queues` sets the queues of an embedder.
 
+A node and an operator send messages of at most 64 KiB, with 32 bytes more for
+the session of a node. The road reads a message of at most 256 KiB, also in
+fragments, and 16 wait for the task of each socket. A larger one ends the
+socket with `1009`.
+
 `tests/reverse_rate.rs` measures one stream and four, each way, with 75 ms from
 end to end, at the window of 768 KiB and at the published one. It takes about a
 minute, needs no root and connects to the loopback alone:

@@ -1,9 +1,9 @@
 diff --git a/crates/pod-portal/src/owner.rs b/crates/pod-portal/src/owner.rs
-index 79d4fe7a..095c2d65 100644
+index 9670d9ac..f0b586ee 100644
 --- a/crates/pod-portal/src/owner.rs
 +++ b/crates/pod-portal/src/owner.rs
-@@ -87,7 +87,7 @@ mod linux {
-         let rows = on_port(root, owner.port, order)?;
+@@ -97,7 +97,7 @@ mod linux {
+         let rows = on_port(root, owner.port, order, six)?;
          let Some((first, _)) = rows.first() else { return Err(Code::NoListener) };
          let held = held(&process.join("fd"))?;
 -        if rows.iter().any(|(_, inode)| !held.contains(inode)) {

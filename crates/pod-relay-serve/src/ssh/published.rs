@@ -22,7 +22,6 @@ use pod_ws::SessionError;
 use pod_ws::client::WRITE_TIMEOUT;
 use pod_ws::close::close_code_and_reason;
 use pod_ws::frame::{self, Frame};
-use pod_ws::server;
 use pod_ws::session::RelaySession;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
@@ -99,7 +98,7 @@ pub async fn carry(mut visitor: TcpStream, routed: Routed, ssh: Arc<Ssh>) {
     let _ = visitor.set_nodelay(true);
     let (near, far) = tokio::io::duplex(LEG_PIPE);
     let of = Of::client(visitor.peer_addr().ok().map(|at| at.ip().to_canonical())).with_pair(&pair.name);
-    let session = Arc::new(server::session(far, Vec::new(), None));
+    let session = Arc::new(super::reverse::outbox::session(far, Vec::new()));
     tokio::spawn(operator::leg_of(session, pair, ssh.clone(), of));
     let leg = Arc::new(RelaySession::new(near, Vec::new(), None, WRITE_TIMEOUT).naming("a published name's leg"));
     let (mut frames, reader) = frames_of(leg.clone());
