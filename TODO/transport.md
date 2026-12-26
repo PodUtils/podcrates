@@ -10999,7 +10999,7 @@ them all within 10 s. It then gets only the part that was in its channel, and a 
 - Read: the removal of a connection waits while `can_recv()` is true (T-4533). After the reset it is false.
 - Measured by podnet with a real guest, `v0.97.0` and `719cabc0` side by side: with stalls of 5 s and 8 s no loss in 48 downloads each, with
   13 s and 20 s in 9 and in 20 of 48, with 150 s in 51 and in 36 of 72. A slow reader with no stall lost bytes in 2 of 27. The largest loss of
-  one download is 319,580 and 64,329 bytes.
+  one download at `719cabc0` is 64,329 bytes. Some of the losses at `v0.97.0` are larger, and come from a fault of podnet itself.
 - Measured with a test of the crate and a stall of 12 s: 64 of 20,100 bytes arrive at `v0.97.0`, `v0.98.0` and `719cabc0`.
 
 ## Approach
