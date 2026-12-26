@@ -161,7 +161,9 @@ the guest has no network.
 * The end (a FIN or a reset) comes after each byte, also after the bytes
   that wait in the socket (`the_end_comes_in_the_read_after_the_bytes`,
   `a_reset_after_a_full_channel_reads_as_a_reset`; the plant
-  `netstack-end-before-the-bytes-of-the-socket`).
+  `netstack-end-before-the-bytes-of-the-socket`). It waits for a place in the
+  channel (`an_end_behind_a_channel_of_small_events_is_not_lost`; the plants
+  `netstack-reset-with-no-room` and `netstack-clean-end-with-no-room`).
 
 ## The memory of a stack
 
@@ -371,7 +373,8 @@ std::panic::set_hook(Box::new(|panic| {
 
 The tests plant a panic by a packet that ends with a mark
 (`crates/pod-netstack/src/stack/tests/net.rs`). The plants are
-`netstack-net-catches-nothing` and `netstack-net-keeps-the-socket`.
+`netstack-net-catches-nothing`, `netstack-net-keeps-the-socket` and
+`netstack-broken-socket-gives-its-memory-back`.
 
 ## A full link
 

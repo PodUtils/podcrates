@@ -10983,6 +10983,8 @@ The own SYN of a connect waits while the outbound queue is full. A SYN of the pe
 
 `vendor/patches/smoltcp/0003-no-window-told.patch` compares first. Two SYNs that cross still open a connection.
 
+The way to this panic has a second lock since T-4568: while the link is full, the reactor does not ask smoltcp for the next poll. The patch stays necessary, as another user of the interface asks, and the fuzzer does. The plant opens both locks: with one open, the test passes.
+
 ## Prove
 
 ```sh
@@ -11064,6 +11066,7 @@ A panic in smoltcp ends the reactor, and with it each connection of the stack. T
 ```sh
 cargo test -p pod-netstack --all-features --lib net::
 sh scripts/plant-each.sh netstack-net-catches-nothing netstack-net-keeps-the-socket
+sh scripts/plant-each.sh netstack-broken-socket-gives-its-memory-back
 ```
 
 The cost on the fast path is under 1 % of the CPU: two builds, one with the net and one without it, in alternation.

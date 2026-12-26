@@ -1,0 +1,13 @@
+diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
+--- a/crates/pod-netstack/src/stack/service.rs
++++ b/crates/pod-netstack/src/stack/service.rs
+@@ -256,7 +256,8 @@
+     // The remote half-closed: tell the app once, and keep the write side
+     // open until the app closes it. A full channel tells it at a later pass.
+     if state == tcp::State::CloseWait && recv_queue == 0 && !conn.recv_eof_sent {
+-        conn.recv_eof_sent = tell_app(conn, AppEvent::Eof);
++        let _ = tell_app(conn, AppEvent::Eof);
++        conn.recv_eof_sent = true;
+     }
+     // A close request (a shutdown, a close or a drop) closes the socket only
+     // when no byte waits in either direction: after `close`, smoltcp takes

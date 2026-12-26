@@ -1,8 +1,7 @@
 diff --git a/vendor/smoltcp/src/socket/tcp.rs b/vendor/smoltcp/src/socket/tcp.rs
-index 375b2c70..d72e61d3 100644
 --- a/vendor/smoltcp/src/socket/tcp.rs
 +++ b/vendor/smoltcp/src/socket/tcp.rs
-@@ -786,7 +786,7 @@ impl<'a> Socket<'a> {
+@@ -786,7 +786,7 @@
          // A SYN of the remote can come before this end told it a window (a simultaneous
          // open whose own SYN did not leave yet): the edge is then before `next_ack`.
          let edge = last_ack + last_win;
@@ -11,3 +10,15 @@ index 375b2c70..d72e61d3 100644
  
          Some(u16::try_from(last_win_adjusted >> self.remote_win_shift).unwrap_or(u16::MAX))
      }
+diff --git a/crates/pod-netstack/src/stack/reactor.rs b/crates/pod-netstack/src/stack/reactor.rs
+--- a/crates/pod-netstack/src/stack/reactor.rs
++++ b/crates/pod-netstack/src/stack/reactor.rs
+@@ -306,7 +306,7 @@
+     pub(super) fn next_delay(&mut self) -> Option<Duration> {
+         // Each socket that has something to send asks for a pass at once. With no
+         // room, that is a loop: wait for room, and look at the time limits.
+-        if self.device.no_room() {
++        if false {
+             return Some(FULL_TICK.min(self.config.max_poll_interval));
+         }
+         let now = self.clock.now();
