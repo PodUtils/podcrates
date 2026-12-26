@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1696 entries: 217 open, 83 partial, 11 blocked, 1385 done.**
+**1697 entries: 217 open, 84 partial, 11 blocked, 1385 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 12 | 44 | 0 | 365 | 421 |
+| P1 | 12 | 45 | 0 | 365 | 422 |
 | P2 | 104 | 21 | 7 | 742 | 874 |
 | P3 | 101 | 16 | 4 | 272 | 393 |
-| **All** | 217 | 83 | 11 | 1385 | 1696 |
+| **All** | 217 | 84 | 11 | 1385 | 1697 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1743,3 +1743,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4579](podvm.md) | P2 | S | M6 | defect | partial | `pod-enter`: `$PLATFORM` of the walk is not that of the loader in a user-mode Linux guest on an Intel CPU |
 | [T-4580](upkeep.md) | P2 | S | M5 | defect | partial | Five tests fail in a guest whose network answers each name and each address |
 | [T-4581](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: an upload that starts at once is refused before the node is ready |
+| [T-4582](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reader that stands still for 10 s after the end of the peer loses the last bytes and reads a clean end |

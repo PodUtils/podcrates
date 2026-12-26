@@ -495,7 +495,11 @@ router, PodUtils/podnet#454; T-222):
   took it from a small generator whose next numbers follow from the last ones.
   The hash is the crate `siphasher`, whose own tests have the 64 vectors of
   the paper.
-- **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
+- **0011-time-wait-keeps-unread-bytes.patch** (T-4582): 10 s after the last FIN
+  smoltcp resets a socket in TIME-WAIT, and the reset drops the receive buffer.
+  An app that did not read for so long lost these bytes and read a clean end. The
+  socket now waits until its receive buffer is empty.
+- **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs`, `tests/tail.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.
 - **To carry it to another version**: do the steps of "The fork of h2"
