@@ -1,0 +1,7 @@
+# The reactor tells the end of a connection to the reads and the writes only. A
+# relay that read the end of the peer has neither: it waits for ever after a RST.
+ENTRY=T-4559
+GROUP=netstack
+EXPECT='the relay waits for ever'
+RUN='cargo test -p pod-netstack --lib an_end_after_the_end_of_the_read_side_ends_a_relay'
+LIMIT=900

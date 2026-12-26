@@ -59,6 +59,8 @@ pub struct TcpStream {
     /// Why the stack ended the connection: a closed channel with a cause is
     /// a reset, not a clean end.
     pub(super) cause: Cause,
+    /// How the connection ended ([`TcpStream::closed`]).
+    pub(super) ending: Arc<Latch<Closed>>,
 }
 
 impl std::fmt::Debug for TcpStream {
@@ -145,6 +147,7 @@ impl TcpStream {
 
     /// Abort the connection (a RST).
     pub fn abort(&self) {
+        self.ending.set(Closed::Done);
         let _ = self.ctl_tx.try_send(ConnCmd::Abort);
         self.kick.notify_one();
     }
@@ -281,6 +284,7 @@ impl Drop for TcpStream {
         //
         // No abort: an abort discards the queued bytes, and a program that
         // wrote and dropped with no read loses its last bytes.
+        self.ending.set(Closed::Done);
         let _ = self.ctl_tx.try_send(ConnCmd::Close);
         self.kick.notify_one();
     }
@@ -462,38 +466,5 @@ impl Drop for TcpListener {
         // The reactor sees the closed queue at its next pass, and before each
         // listen; the kick makes the pass now.
         self.kick.notify_one();
-    }
-}
-
-/// The live and the highest socket counts of one stack.
-///
-/// `live` is the count of the sockets that the reactor holds now, `peak` the
-/// most at one time. A `peak` that rises with each connection while `live`
-/// goes back to its start shows a set that the reactor does not prune.
-#[derive(Debug, Default)]
-pub struct SocketCount {
-    pub(super) live: AtomicU64,
-    pub(super) peak: AtomicU64,
-}
-
-impl SocketCount {
-    pub(super) fn add(&self) {
-        let now = self.live.fetch_add(1, Ordering::Relaxed) + 1;
-        self.peak.fetch_max(now, Ordering::Relaxed);
-    }
-
-    pub(super) fn remove(&self) {
-        // Saturating: a second remove must not wrap the count to u64::MAX.
-        let _ = self.live.try_update(Ordering::Relaxed, Ordering::Relaxed, |live| live.checked_sub(1));
-    }
-
-    /// The sockets that the reactor holds now.
-    pub fn live(&self) -> u64 {
-        self.live.load(Ordering::Relaxed)
-    }
-
-    /// The most sockets at one time.
-    pub fn peak(&self) -> u64 {
-        self.peak.load(Ordering::Relaxed)
     }
 }

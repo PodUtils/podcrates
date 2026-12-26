@@ -9,6 +9,7 @@ mod any;
 mod burst;
 mod checksum;
 mod close;
+mod closed;
 mod ephemeral;
 mod events;
 mod held;

@@ -79,3 +79,36 @@ impl NetStats {
         counter.fetch_add(1, Ordering::Relaxed);
     }
 }
+
+/// The live and the highest socket counts of one stack.
+///
+/// `live` is the count of the sockets that the reactor holds now, `peak` the
+/// most at one time. A `peak` that rises with each connection while `live`
+/// goes back to its start shows a set that the reactor does not prune.
+#[derive(Debug, Default)]
+pub struct SocketCount {
+    pub(super) live: AtomicU64,
+    pub(super) peak: AtomicU64,
+}
+
+impl SocketCount {
+    pub(super) fn add(&self) {
+        let now = self.live.fetch_add(1, Ordering::Relaxed) + 1;
+        self.peak.fetch_max(now, Ordering::Relaxed);
+    }
+
+    pub(super) fn remove(&self) {
+        // Saturating: a second remove must not wrap the count to u64::MAX.
+        let _ = self.live.try_update(Ordering::Relaxed, Ordering::Relaxed, |live| live.checked_sub(1));
+    }
+
+    /// The sockets that the reactor holds now.
+    pub fn live(&self) -> u64 {
+        self.live.load(Ordering::Relaxed)
+    }
+
+    /// The most sockets at one time.
+    pub fn peak(&self) -> u64 {
+        self.peak.load(Ordering::Relaxed)
+    }
+}

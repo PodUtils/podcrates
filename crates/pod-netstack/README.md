@@ -296,6 +296,16 @@ T-257 to T-259 (PodUtils/podnet#464):
   `a_stream_whose_peer_is_gone_ends_at_the_timeout`,
   `an_idle_stream_to_a_live_peer_outlives_the_timeout`,
   `a_reset_of_the_peer_is_no_timeout`).
+* `TcpStream::closed()` tells how a connection ended: `Closed::Reset`,
+  `Closed::TimedOut` or `Closed::Done`. A relay needs it after the FIN of the
+  peer: its copy reads no more, has nothing to write, and sees no reset and no
+  timeout. The future borrows nothing, so it stands in a `select!` beside
+  `copy_bidirectional`. Each call gives a new one, also after the end, and each
+  one ends. It tells the end of the connection, not of its bytes: after `Done`,
+  let the copy go on to its end. Our own drop, close and abort are `Done` at
+  once (`an_end_after_the_end_of_the_read_side_ends_a_relay`,
+  `a_clean_end_is_done_also_for_a_later_call`, `an_end_of_our_own_is_done`,
+  `each_other_end_is_told`; the plant `netstack-end-is-not-told`; T-4559).
 * `NetStack::reset_all(reason)` (and `StackReset::reset`, a handle that a
   task keeps) ends each open stream and each UDP socket at once: the link
   is dead, or the consumer closes it. Each RST goes out when the link takes

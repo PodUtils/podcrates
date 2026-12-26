@@ -90,6 +90,7 @@ fn endpoint_to_socket(endpoint: IpEndpoint) -> SocketAddr {
     SocketAddr::from(endpoint)
 }
 
+mod closed;
 mod config;
 mod datagrams;
 mod events;
@@ -103,6 +104,8 @@ mod service;
 mod socket;
 mod stats;
 mod udp_service;
+pub use closed::Closed;
+use closed::Latch;
 pub use config::StackConfig;
 pub use datagrams::UdpDatagrams;
 use events::*;
@@ -117,8 +120,8 @@ pub use reset::StackReset;
 use reset::*;
 use ring::*;
 use socket::*;
-pub use socket::{SocketCount, TcpListener, TcpStream, UdpSocket};
-pub use stats::{NetStats, NetStatsSnapshot};
+pub use socket::{TcpListener, TcpStream, UdpSocket};
+pub use stats::{NetStats, NetStatsSnapshot, SocketCount};
 use udp_service::*;
 
 /// The handle of the reactor task of a stack.
@@ -374,7 +377,7 @@ async fn run(
         let floor = Duration::from_micros(200).min(max_poll_interval);
         let delay = core.next_delay().unwrap_or(max_poll_interval).max(floor);
         if let Some(why) = core.net.broken {
-            core.halt.mark(why);
+            core.halt.set(why.into());
             break;
         }
 
@@ -400,7 +403,7 @@ async fn run(
     }
     // The drop of the core gives the cause to each socket, then wakes each
     // task that still waits on a channel.
-    core.halt.mark("the stack is shut down");
+    core.halt.set("the stack is shut down".into());
 }
 
 #[cfg(test)]

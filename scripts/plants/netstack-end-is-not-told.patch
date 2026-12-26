@@ -1,0 +1,22 @@
+diff --git a/crates/pod-netstack/src/stack/closed.rs b/crates/pod-netstack/src/stack/closed.rs
+--- a/crates/pod-netstack/src/stack/closed.rs
++++ b/crates/pod-netstack/src/stack/closed.rs
+@@ -119,7 +119,7 @@
+                 _ => {}
+             }
+         }
+-        self.ending.set(match &self.reset {
++        let _ = (match &self.reset {
+             Some(ended) if ended.kind == io::ErrorKind::TimedOut => Closed::TimedOut,
+             Some(_) => Closed::Reset,
+             None if self.peer_reset => Closed::Reset,
+diff --git a/crates/pod-netstack/src/stack/reset.rs b/crates/pod-netstack/src/stack/reset.rs
+--- a/crates/pod-netstack/src/stack/reset.rs
++++ b/crates/pod-netstack/src/stack/reset.rs
+@@ -155,6 +155,5 @@
+         self.from_app.close();
+         self.write_waker.wake();
+         // An end that no pass saw: the stack ended the connection.
+-        self.ending.set(if self.cause.get().is_some() { Closed::Reset } else { Closed::Done });
+     }
+ }

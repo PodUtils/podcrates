@@ -34,6 +34,8 @@ pub(super) struct Conn {
     /// Why the stack ended the connection (a reset of each socket, the stop
     /// of the reactor); shared with the stream.
     pub(super) cause: Cause,
+    /// How the connection ended; shared with the stream.
+    pub(super) ending: Arc<Latch<Closed>>,
 }
 
 /// The watch of a stream that the app dropped: the last progress, and when.
@@ -420,6 +422,7 @@ impl Core {
         let write_waker = Arc::new(AtomicWaker::new());
         let held = Arc::new(Held::default());
         let cause = Cause::default();
+        let ending = Arc::<Latch<Closed>>::default();
         self.conns.insert(
             id,
             Conn {
@@ -440,6 +443,7 @@ impl Core {
                 announced: false,
                 pending: Vec::new(),
                 cause: cause.clone(),
+                ending: ending.clone(),
             },
         );
         TcpStream {
@@ -459,6 +463,7 @@ impl Core {
             eof: false,
             nodelay: self.config.nodelay,
             cause,
+            ending,
         }
     }
 }

@@ -10752,6 +10752,39 @@ cargo test -p pod-netstack --all-features --lib events
 
 podnet repeats its 40,000 connections with the tag.
 
+# T-4559: `pod-netstack`: a reset and a timeout after the end of the read side are invisible
+
+**Source:** podnet, 2026-12-25: a flow of its router stays after the RST of the guest.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The peer sends its FIN, and the app reads the end. Then the peer sends a RST, or it goes away and `tcp_timeout` passes. The stack ends the connection, and the stream tells it to a read and to a write only. A relay has neither: its copy read the end, and its other side is silent. It waits for ever, with its sockets and buffers.
+
+## Premise
+
+- Read: `poll_read` in `crates/pod-netstack/src/stack/socket.rs` gives the end with no look at the channel after it read one time the end.
+- Read: `tokio::io::copy_bidirectional` holds the stream as `&mut` and does not read again after the end. Thus a wait for the end of the connection must borrow nothing.
+- The test of a relay with this copy waits for ever with the plant of this entry.
+
+## Approach
+
+1. `TcpStream::closed()` gives a future of `Closed::Reset`, `Closed::TimedOut` or `Closed::Done`. It holds a latch that the reactor and the stream share, and no part of the stream.
+2. The reactor sets the latch at the pass that sees the end, before the RST of a timeout found room on the link. The first value stays.
+3. Our own drop, close and abort set `Done` at once.
+4. The drop of the state of a connection sets the latch too. Thus each future ends, also at a reset of the stack, at its stop and at a panic.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib closed::
+sh scripts/plant-each.sh netstack-end-is-not-told
+```
+
 # T-4570: `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host
 
 **Source:** podnet (PodUtils/podnet@T-974), 2026-12-26: `podnet warp up --tun` inside a network namespace.

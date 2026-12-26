@@ -254,28 +254,12 @@ fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: O
     {
         socket.close();
     }
-    // An aborted socket stays until smoltcp sent its RST: it forgets the
-    // peer then.
-    if state == tcp::State::Closed && socket.remote_endpoint().is_some() {
-        return false;
-    }
-    // A RST of the peer closes a synchronized socket at once; a close passes
-    // LAST-ACK, CLOSING or TIME-WAIT. The app reads a reset, not an end.
-    // With no RST and no abort of the stack, the TCP timeout of smoltcp
-    // closed it, also in SYN-SENT: the app reads `TimedOut`, not a refusal.
-    let was_open = matches!(
-        conn.state,
-        tcp::State::Established | tcp::State::CloseWait | tcp::State::FinWait1 | tcp::State::FinWait2
-    );
-    if state == tcp::State::Closed && conn.reset.is_none() {
-        let opening = conn.state == tcp::State::SynSent;
-        match timeout {
-            Some(limit) if !conn.peer_reset && (was_open || opening) => {
-                let text = format!("no answer of the peer in the TCP timeout of {} ms", limit.as_millis());
-                conn.reset = Some(Ended { kind: io::ErrorKind::TimedOut, text });
-            }
-            _ if was_open => conn.reset = Some(Ended::reset("connection reset by the peer")),
-            _ => {}
+    if state == tcp::State::Closed {
+        conn.note_end(timeout);
+        // An aborted socket stays until smoltcp sent its RST: it forgets the
+        // peer then.
+        if socket.remote_endpoint().is_some() {
+            return false;
         }
     }
     conn.state = socket.state();
@@ -284,5 +268,9 @@ fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: O
     // sends the segment that ends a TIME-WAIT. A socket kept there leaves a
     // corpse for each short connection, and a load of many grows with no
     // limit. So `TimeWait` and `Closing` count as closed here.
-    !open || matches!(state, tcp::State::Closed | tcp::State::TimeWait | tcp::State::Closing)
+    let finished = !open || state == tcp::State::Closing;
+    if finished {
+        conn.ending.set(Closed::Done);
+    }
+    finished
 }
