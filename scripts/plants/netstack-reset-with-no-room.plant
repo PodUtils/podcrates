@@ -3,6 +3,6 @@
 # looks whole.
 ENTRY=T-231
 GROUP=netstack
-EXPECT='right: Err\(ConnectionReset\)'
-RUN='cargo test -p pod-netstack --lib a_reset_after_a_full_channel_reads_as_a_reset'
+EXPECT='left: \(63, Ok\(\(\)\)\)'
+RUN='cargo test -p pod-netstack --lib an_end_behind_a_channel_of_small_events_is_not_lost'
 LIMIT=900

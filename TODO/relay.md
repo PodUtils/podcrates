@@ -2978,6 +2978,20 @@ dead peer keeps its socket for ever: no time limit ends it.
 cargo test -p pod-netstack --lib stack::tests::close
 ```
 
+## Correction
+
+2026-12-26: since T-4533, the plant `netstack-reset-with-no-room` is missed, also
+on v0.98.1 (`31f38137`). The app holds few large events since then, so the test
+`a_reset_after_a_full_channel_reads_as_a_reset` does not fill the 64 places of the
+channel. It still proves that the bytes of the socket come before the reset.
+
+The clean end had the same gap: with an end that the reactor tells one time only,
+each of the 138 tests of v0.98.1 passes.
+
+`an_end_behind_a_channel_of_small_events_is_not_lost` fills the channel with 64
+small events, for a RST and for a FIN. The plants `netstack-reset-with-no-room` and
+`netstack-clean-end-with-no-room` prove it. The code had no fault.
+
 ## Done
 
 2026-11-12. `dc0e807`.

@@ -10815,7 +10815,7 @@ A new buffer for each packet costs more than the work on the packet. The allocat
 
 - Read: in the first form of the patch, a socket held its range by a slice with a static lifetime. The socket set, a map from the socket to its memory and the order of the fields kept it right. Each path that removes a socket dropped it before its range. A move of a socket to another set needs the same care by hand, and the net under the reactor (T-4566) makes such a move.
 - Tried on that form: the tests of the crate with no access to each free range (`mprotect`) found no use after the end. Miri found no fault in the use of the ranges, and reported a planted second slice of one range.
-- Not measured: the gain with mimalloc (T-4558), and the memory of 1,000 open connections in podnet.
+- Not measured: the gain with mimalloc, and the memory of 1,000 open connections in podnet.
 
 ## Approach
 
@@ -10994,6 +10994,8 @@ The own SYN of a connect waits while the outbound queue is full. A SYN of the pe
 
 `vendor/patches/smoltcp/0003-no-window-told.patch` compares first. Two SYNs that cross still open a connection.
 
+The way to this panic has a second lock since T-4568: while the link is full, the reactor does not ask smoltcp for the next poll. The patch stays necessary, as another user of the interface asks, and the fuzzer does. The plant opens both locks: with one open, the test passes.
+
 ## Prove
 
 ```sh
@@ -11075,6 +11077,7 @@ A panic in smoltcp ends the reactor, and with it each connection of the stack. T
 ```sh
 cargo test -p pod-netstack --all-features --lib net::
 sh scripts/plant-each.sh netstack-net-catches-nothing netstack-net-keeps-the-socket
+sh scripts/plant-each.sh netstack-broken-socket-gives-its-memory-back
 ```
 
 The cost on the fast path is under 1 % of the CPU: two builds, one with the net and one without it, in alternation.

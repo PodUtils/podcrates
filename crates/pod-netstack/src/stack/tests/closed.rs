@@ -117,6 +117,38 @@ async fn an_end_of_our_own_is_done() {
     }
 }
 
+/// The end of the peer while the channel to the app has no place, and no byte
+/// waits in the socket: the app reads each byte, then the reset or the clean
+/// end.
+#[tokio::test]
+async fn an_end_behind_a_channel_of_small_events_is_not_lost() {
+    for (control, want) in [(TcpControl::Rst, Err(io::ErrorKind::ConnectionReset)), (TcpControl::Fin, Ok(()))] {
+        let (mut net, mut peer, mut stream) = accepted(StackConfig::default()).await;
+        // One event for each byte, until the 64 places are full.
+        let mut sent = 0;
+        while stream.read_rx.len() < 64 {
+            assert!(sent < 64, "{} events of {sent} bytes", stream.read_rx.len());
+            peer.send(TcpControl::Psh, b"x");
+            sent += 1;
+            let came = async {
+                while stream.held.bytes() < sent {
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
+            };
+            tokio::time::timeout(LIMIT, came).await.expect("a byte is lost");
+        }
+        peer.send(control, &[]);
+        // Some passes of the reactor with no place for the end.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(stream.read_rx.len(), 64);
+        let mut got = Vec::new();
+        let read = tokio::time::timeout(LIMIT, stream.read_to_end(&mut got)).await;
+        let read = read.unwrap_or_else(|_| panic!("the {control:?} is lost"));
+        assert_eq!((got.len(), read.map(|_| ()).map_err(|err| err.kind())), (sent, want), "{control:?}");
+        net.shutdown().await;
+    }
+}
+
 /// Each other end: of a connect, of the stack, and with bytes that the peer
 /// never acknowledged.
 #[tokio::test]

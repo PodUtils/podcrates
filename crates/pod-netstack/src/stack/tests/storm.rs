@@ -59,16 +59,21 @@ impl Lab {
         Self { core, into, out, now: 0 }
     }
 
-    /// One pass of the reactor, `after` milliseconds later.
+    /// One pass of the reactor, `after` milliseconds later, with no panic: the
+    /// net under the reactor hides one (T-4566).
     pub(super) fn pass(&mut self, after: usize) {
+        self.pass_with_the_net(after);
+        assert_eq!(self.core.stats.panics.load(Ordering::Relaxed), 0, "a panic of smoltcp");
+    }
+
+    /// One pass of the reactor, in which the net can catch a panic.
+    pub(super) fn pass_with_the_net(&mut self, after: usize) {
         self.now = self.core.clock.now_ms().max(self.now) + after as i64;
         self.core.clock = Clock::starting_at(self.now);
         self.core.poll_iface();
         self.core.service();
         self.core.poll_egress();
         self.core.next_delay();
-        // The net under the reactor hides a panic (T-4566).
-        assert_eq!(self.core.stats.panics.load(Ordering::Relaxed), 0, "a panic of smoltcp");
     }
 }
 

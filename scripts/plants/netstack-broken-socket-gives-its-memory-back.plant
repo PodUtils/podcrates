@@ -2,6 +2,6 @@
 # It must go back to the kernel.
 ENTRY=T-4566
 GROUP=netstack
-EXPECT='the_memory_of_a_socket_that_a_panic_left_is_not_used_again \.\.\. FAILED'
+EXPECT='left: \(1, 262144\)'
 RUN='cargo test -p pod-netstack --lib the_memory_of_a_socket_that_a_panic_left_is_not_used_again'
 LIMIT=900

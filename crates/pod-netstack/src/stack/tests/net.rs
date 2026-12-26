@@ -121,27 +121,32 @@ async fn a_panic_at_a_timer_ends_one_socket() {
     lab.goes_on([1, 1]).await;
 }
 
-/// The memory of a closed connection goes to the next one, and the memory of a
-/// connection that a panic ended does not.
-#[tokio::test]
-async fn the_memory_of_a_socket_that_a_panic_left_is_not_used_again() {
-    for (text, again) in [(&b"no panic"[..], u64::from(cfg!(target_os = "linux"))), (planted::PACKET, 0)] {
-        let mut net = NetStack::over_link(StackConfig { tcp_buffer: LEAST, ..StackConfig::default() });
-        let mut listener = net.listen(at(LOCAL_IP, 80)).await.unwrap();
-        for port in [4000, 4001] {
-            let mut peer = super::peer::Peer::new(net.link_in(), net.link_out(), at(LOCAL_IP, 80));
-            peer.port = port;
-            peer.open(false).await;
-            peer.send(smoltcp::wire::TcpControl::None, text);
-            // The next socket of the listener is there before this one ends.
-            let accepted = tokio::time::timeout(LIMIT, listener.accept()).await;
-            peer.send(smoltcp::wire::TcpControl::Rst, &[]);
-            assert_eq!(settle(&net, 1).await, 1, "a socket stays");
-            drop(accepted);
-            net.link_out().clear();
-        }
-        assert_eq!(net.stats().buffers_reused, again, "{}", String::from_utf8_lossy(text));
-        net.shutdown().await;
+/// The memory of a closed connection waits for the next one. The memory of a
+/// connection that a panic ended is gone in the same pass.
+#[test]
+fn the_memory_of_a_socket_that_a_panic_left_is_not_used_again() {
+    use smoltcp::wire::TcpControl;
+
+    use super::peer::{Peer, Segment};
+    let both = if cfg!(target_os = "linux") { 2 * LEAST } else { 0 };
+    for (text, control, panics, free) in
+        [(&b"no panic"[..], TcpControl::Rst, 0, both), (planted::PACKET, TcpControl::None, 1, 0)]
+    {
+        let config = StackConfig { tcp_buffer: LEAST, ..StackConfig::default() };
+        let device = link_device(&config, false);
+        let mut lab = super::storm::Lab::over(config, device);
+        let (reply, mut listener) = oneshot::channel();
+        lab.core.handle(Command::Listen { local: Local::of(at(LOCAL_IP, 80)), reply });
+        let _listener = listener.try_recv().unwrap().unwrap();
+        let mut peer = Peer::new(lab.into.clone(), lab.out.clone(), at(LOCAL_IP, 80));
+        peer.send(TcpControl::Syn, &[]);
+        lab.pass(0);
+        peer.ack = Some(Segment::parse(&lab.out.pop().expect("no SYN-ACK")).seq + 1);
+        assert_eq!(lab.core.rings.free_bytes(), 0);
+        peer.send(control, text);
+        lab.pass_with_the_net(0);
+        let seen = (lab.core.stats.panics.load(Ordering::Relaxed), lab.core.rings.free_bytes());
+        assert_eq!(seen, (panics, free), "{}", String::from_utf8_lossy(text));
     }
 }
 
