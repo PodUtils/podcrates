@@ -10830,7 +10830,7 @@ A hostile TCP peer could stop a stack: one segment behind the receive buffer, be
 
 ## Approach
 
-The fork `pod-smoltcp` (`vendor/patches/smoltcp/0002-window-of-a-syn.patch`) keeps the scale with which the peer reads the last window. `tcp_buffer` stays what the caller asked.
+The fork `pod-smoltcp` (`vendor/patches/smoltcp/0002-window-of-a-syn.patch`) keeps the scale with which the peer reads the last window. `tcp_buffer` stays what the caller asked. The fork asks for `heapless` 0.9.4: the versions before it have RUSTSEC-2026-0574 to RUSTSEC-2026-0578, and smoltcp reaches none of them. It builds alone with its default features, as `scripts/ci/each-crate.sh` asks of each member.
 
 ## Prove
 

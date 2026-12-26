@@ -51,7 +51,7 @@ repository = "https://github.com/smoltcp-rs/smoltcp.git"
 _proto-fragmentation = []
 alloc = ["managed/alloc"]
 assembler-max-segment-count-32 = []
-default = []
+default = ["std", "medium-ip", "proto-ipv4", "proto-ipv6", "socket-tcp", "socket-udp"]
 fragmentation-buffer-size-65536 = []
 medium-ip = ["socket"]
 proto-ipv4 = []
@@ -88,7 +88,7 @@ default-features = false
 version = "1.0.0"
 
 [dependencies.heapless]
-version = "0.9"
+version = "0.9.4"
 
 [dependencies.managed]
 version = "0.8"

@@ -357,7 +357,9 @@ router, PodUtils/podnet#454; T-222):
   `pod-netstack` gets it through the git tag with no `[patch]`. Its library
   keeps the name `smoltcp`, and `pod_netstack::smoltcp` re-exports it. It has
   the features that the workspace uses, and no other. A test build of it is
-  empty: its unit tests need dev-dependencies that the fork does not have.
+  empty: its unit tests need dev-dependencies that the fork does not have. It
+  asks for `heapless` 0.9.4: the versions before it have RUSTSEC-2026-0574 to
+  RUSTSEC-2026-0578, and smoltcp reaches none of them.
 - **0002-window-of-a-syn.patch** (T-4563): the window of a SYN and of a SYN-ACK
   has no scale. smoltcp checked a segment against that window with the scale of
   the receive buffer, took data behind the buffer, and panicked when the stream
