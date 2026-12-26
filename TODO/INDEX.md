@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1674 entries: 221 open, 71 partial, 11 blocked, 1371 done.**
+**1674 entries: 220 open, 71 partial, 11 blocked, 1372 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 13 | 35 | 0 | 361 | 409 |
-| P2 | 107 | 18 | 7 | 735 | 867 |
+| P2 | 106 | 18 | 7 | 736 | 867 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 221 | 71 | 11 | 1371 | 1674 |
+| **All** | 220 | 71 | 11 | 1372 | 1674 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1719,5 +1719,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4568](transport.md) | P1 | S | M1 | defect | open | `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one |
 | [T-4569](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: the Split-HTTP transport gets 404 from the daemon |
 | [T-4570](transport.md) | P2 | M | M4 | defect | open | `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host |
-| [T-4571](transport.md) | P2 | S | M4 | defect | open | `pod-proxy`: a refused CONNECT with no length waits for its body |
+| [T-4571](transport.md) | P2 | S | M4 | defect | done | `pod-proxy`: a refused CONNECT with no length waits for its body |
 | [T-4572](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs |

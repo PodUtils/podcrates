@@ -1,0 +1,13 @@
+diff --git a/crates/pod-proxy/src/connect.rs b/crates/pod-proxy/src/connect.rs
+index 0a1a2edc..d3f02440 100644
+--- a/crates/pod-proxy/src/connect.rs
++++ b/crates/pod-proxy/src/connect.rs
+@@ -189,7 +189,7 @@ const ANNOUNCED_BODY: Duration = Duration::from_secs(2);
+ /// The time for a body with no length: only bytes that came with the head, or
+ /// close behind it. The status decides the refusal, and a proxy that keeps
+ /// its connection open may send no body at all (PodUtils/podnet@T-975).
+-const LOOK_FOR_BODY: Duration = Duration::from_millis(20);
++const LOOK_FOR_BODY: Duration = Duration::from_secs(2);
+ 
+ /// The first line of the body of a refusal, made safe to print: at most
+ /// [`MAX_REASON_BODY`] bytes, by its `Content-Length` or its first chunk when

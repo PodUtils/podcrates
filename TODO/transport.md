@@ -10788,7 +10788,7 @@ A test in a network namespace (it needs root) finds the file of the host as it w
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10806,9 +10806,14 @@ The status decides the refusal at once. Read a body only when a length or chunks
 
 ```sh
 cargo test -p pod-proxy --all-features connect
+sh scripts/plant-each.sh proxy-refusal-waits-for-a-body
 ```
 
 A proxy that refuses with no length and stays open: the dial ends in less than 100 ms, with the status in its words.
+
+## Done
+
+2026-12-26, the commit of this entry. A refusal with no length looks 20 ms for bytes. An announced body has 2 s in all, where each read had 2 s before. The first line of a chunked body is its text now, and not the size of its first chunk. Tests: `connect::tests::a_refusal_with_no_length_waits_for_no_body` and `connect::tests::an_announced_body_has_its_time`. Each plant is caught.
 
 # T-4563: `pod-netstack`: a segment behind the receive buffer stops the reactor
 
