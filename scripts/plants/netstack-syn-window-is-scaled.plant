@@ -1,0 +1,7 @@
+# smoltcp counts the window of its SYN and of its SYN-ACK with the scale of
+# the receive buffer: a segment behind the buffer then counts as received.
+ENTRY=T-4563
+GROUP=netstack
+EXPECT='test stack::tests::hostile::a_segment_behind_the_receive_buffer_stops_no_stack \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- stack::tests::hostile::a_segment_behind_the_receive_buffer_stops_no_stack --exact'
+LIMIT=1800

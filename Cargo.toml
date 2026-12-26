@@ -4,7 +4,10 @@ resolver = "3"
 # fields as a setting (crates/pod-ws/README.md, "The fork of h2"). It has a
 # name of its own, so a consumer of pod-ws gets it with no [patch]; a member,
 # so that `cargo publish --workspace` packs it before pod-ws.
-members = ["crates/*", "examples/*", "vendor/h2"]
+# vendor/smoltcp is pod-smoltcp: smoltcp with the repairs that a hostile TCP
+# peer makes necessary (crates/pod-netstack/README.md, "The fork of smoltcp"),
+# a member in the same way.
+members = ["crates/*", "examples/*", "vendor/h2", "vendor/smoltcp"]
 # The fuzz targets are a workspace of their own (fuzz/Cargo.toml): the
 # library crates do not build libFuzzer's C++. vendor/iroh-relay is a
 # package of its own, which [patch.crates-io] below puts in its place:
@@ -179,8 +182,8 @@ noq = { version = "1.6", default-features = false, features = ["runtime-tokio", 
 # IPv4 and IPv6, TCP and UDP, the congestion controllers of WARP's --cc,
 # and 32 out-of-order ranges in a TCP receive buffer (a large window with
 # loss keeps the data after a hole). .cargo/config.toml sets
-# SMOLTCP_IFACE_MAX_ADDR_COUNT.
-smoltcp = { version = "0.14", default-features = false, features = [
+# SMOLTCP_IFACE_MAX_ADDR_COUNT. The fork pod-smoltcp of vendor/smoltcp.
+smoltcp = { package = "pod-smoltcp", path = "vendor/smoltcp", version = "0.14.0", default-features = false, features = [
     "std",
     "medium-ip",
     "proto-ipv4",

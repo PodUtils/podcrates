@@ -1,0 +1,13 @@
+diff --git a/vendor/smoltcp/src/socket/tcp.rs b/vendor/smoltcp/src/socket/tcp.rs
+index 375b2c70..d72e61d3 100644
+--- a/vendor/smoltcp/src/socket/tcp.rs
++++ b/vendor/smoltcp/src/socket/tcp.rs
+@@ -786,7 +786,7 @@ impl<'a> Socket<'a> {
+         // A SYN of the remote can come before this end told it a window (a simultaneous
+         // open whose own SYN did not leave yet): the edge is then before `next_ack`.
+         let edge = last_ack + last_win;
+-        let last_win_adjusted = if edge > next_ack { edge - next_ack } else { 0 };
++        let last_win_adjusted = edge - next_ack;
+ 
+         Some(u16::try_from(last_win_adjusted >> self.remote_win_shift).unwrap_or(u16::MAX))
+     }

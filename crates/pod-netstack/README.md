@@ -45,7 +45,7 @@ SMOLTCP_IFACE_MAX_ADDR_COUNT = "8"
 | `guard` | `verdict(frame, &HostAddrs, &Options) -> Verdict`, `verdict_ip(packet, ..)`; `Verdict` (`Pass`, `Dns`, `Drop(Reason)`), `Reason` (`words`), `HostAddrs`, `Network` (`slirp()`), `Options`, `Forward`, `Proto`; `guard::stream`: `read_frame`, `write_frame`, `pump`, `serve` (unix), `PumpStats`, `MAX_FRAME` (the section "The guard"). |
 | `MAX_ADDRESSES` | `smoltcp::config::IFACE_MAX_ADDR_COUNT` of the build (8 or more). |
 | `IPV4_FRAGMENTATION` | True with the feature `ipv4-fragmentation`. |
-| `smoltcp` | The re-export of smoltcp, so that a consumer names one version. |
+| `smoltcp` | The re-export of the fork `pod-smoltcp`, so that a consumer names one version. |
 
 ## The hooks
 
@@ -297,6 +297,37 @@ router, PodUtils/podnet#454; T-222):
   pair with its offload on sends partial TCP and UDP sums. podnet's veth
   wire sets `Checksum::Tx` for `ipv4`, `tcp`, `udp` and `icmpv4`: the
   stack computes each sum and verifies none.
+
+## The fork of smoltcp
+
+- **Upstream**: the crate `smoltcp` 0.14.0 as crates.io publishes it
+  (smoltcp-rs/smoltcp, 0BSD).
+- **The tree**: `vendor/smoltcp` is that crate byte for byte, with the patches
+  of `vendor/patches/smoltcp/` applied in order. `scripts/check-vendor.py` (CI)
+  compares the two.
+- **0001-package.patch**: the package is `pod-smoltcp`, so a consumer of
+  `pod-netstack` gets it through the git tag with no `[patch]`. Its library
+  keeps the name `smoltcp`, and `pod_netstack::smoltcp` re-exports it. It has
+  the features that the workspace uses, and no other. A test build of it is
+  empty: its unit tests need dev-dependencies that the fork does not have.
+- **0002-window-of-a-syn.patch** (T-4563): the window of a SYN and of a SYN-ACK
+  has no scale. smoltcp checked a segment against that window with the scale of
+  the receive buffer, took data behind the buffer, and panicked when the stream
+  came to it.
+- **0003-no-window-told.patch** (T-4564): a SYN of the peer can come before the
+  own SYN left. No window is told then, and smoltcp subtracted the next number
+  from it.
+- **0004-listen-again.patch** (T-4565): a socket that a RST sends back to
+  LISTEN kept the window, the scale and more of the last peer.
+- **0005-window-end-before-its-start.patch** (T-4565): a FIN at the last byte
+  of the window puts the next number one past it. Half the sequence space away,
+  each number is before the other, so the check took such a segment.
+- **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
+  `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
+  fork.
+- **To carry it to another version**: do the steps of "The fork of h2"
+  (`crates/pod-ws/README.md`) with `smoltcp`. Remove a patch only when a
+  release of smoltcp passes its test.
 
 ## smoltcp 0.14
 

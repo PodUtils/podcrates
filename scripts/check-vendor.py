@@ -34,6 +34,7 @@ VENDOR = ROOT / "vendor"
 FORKS = {
     "h2": ("h2", "0.4.20", "7d29020232d6aa3fb1daca64c1127cf662cf97f254ae16c18c05b8ab635fc118"),
     "iroh-relay": ("iroh-relay", "1.6.0", "4fe759bdaf2395995b4ae7411c8a6cd2e80cf52da9bb346cccc743228593d0f6"),
+    "smoltcp": ("smoltcp", "0.14.0", "b6f8b28ad56c6e35524a37dd492af5d1a47e31e1a4d175cd12f89c075f01980f"),
 }
 IGNORED = {".cargo-ok"}
 
