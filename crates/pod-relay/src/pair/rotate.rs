@@ -94,6 +94,7 @@ impl Pair {
             expires_ms: self.expires_ms,
             once: self.once,
             layered: self.layered,
+            placement: self.placement.clone(),
         }
     }
 }

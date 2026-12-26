@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use zeroize::Zeroizing;
 
 use super::leg::{self, Drawn};
-use super::{Pair, PairContext};
+use super::{LocationHint, Pair, PairContext, Placement, place};
 use crate::cache::valid_token;
 use crate::keyed;
 use crate::relay::check_node_name;
@@ -276,8 +276,15 @@ impl<'a> Member<'a> {
 
     /// A pair for this member's node, which the other members reach by
     /// [`Member::leg`] alone: its connect token is empty.
+    /// The relay puts it near the node that asks.
     pub async fn pair(&mut self) -> Result<Pair, NetError> {
-        let response = self.ask(&Ask::Pair, &json!({})).await?;
+        self.pair_near(None).await
+    }
+
+    /// [`Member::pair`], with a wish for its place: `near` goes before the
+    /// region of the node.
+    pub async fn pair_near(&mut self, near: Option<&LocationHint>) -> Result<Pair, NetError> {
+        let response = self.ask(&Ask::Pair, &place::asked(near)).await?;
         let mut pair = pair_of(&response.body)?;
         pair.relay = self.ctx.relay.clone();
         Ok(pair)
@@ -349,6 +356,7 @@ fn pair_of(body: &[u8]) -> Result<Pair, NetError> {
         expires_ms: expires,
         once: false,
         layered: None,
+        placement: Placement::read(body),
     })
 }
 

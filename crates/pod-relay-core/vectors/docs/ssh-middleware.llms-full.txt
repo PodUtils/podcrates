@@ -1,7 +1,7 @@
 # mw-lax-1.ssh.relay.ajam.dev: WebSocket to TCP relay
 
 A WebSocket to TCP relay: binary WebSocket frames carry the raw TCP stream in each direction.
-The contract has the version **2026-12-25-r2** and the protocol `rfc6455-binary-raw-tcp`.
+The contract has the version **2026-12-25-r4** and the protocol `rfc6455-binary-raw-tcp`.
 This host: the middleware `mw-lax-1` (us-west, LAX), the default route.
 The program `podrelay 0.0.0` serves this host.
 
@@ -91,7 +91,7 @@ The state follows the minimum of the last 5 healthy probe times in 10 min. A mid
 then the hosts of the deployment, then the slow middlewares. A down middleware, and one with no
 probe from this colo yet, is not in the order.
 
-## Forward close codes (version 2026-12-25-r2)
+## Forward close codes (version 2026-12-25-r4)
 
 A reason in angle brackets holds the text of the runtime or of the target.
 

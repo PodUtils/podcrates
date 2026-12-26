@@ -4,42 +4,51 @@
 //! nothing. The query holds no credential, and the proof of a key (podssh T-448)
 //! signs the path alone, as the role checks it.
 
-use super::{Pair, PairContext, PairError, not_made, now_ms, parse};
+use super::{LocationHint, Pair, PairContext, PairError, not_made, now_ms, parse, place};
 
 /// `POST /v1/pair`, asking with `once` for a connect token of one upgrade:
 /// the pair, and whether the relay said that its token is so (`"once":
 /// true`). A relay that does not offer it makes a pair of before, which the
 /// caller refuses or keeps. A `409` means "pair again", which is done once.
 pub async fn create_with(ctx: &PairContext<'_>, once: bool) -> Result<(Pair, bool), PairError> {
-    create_by(ctx, once, None).await
+    create_by(ctx, once, None, None).await
 }
 
 /// [`create_with`], proving `identity` where the relay asks for a key, so
 /// that the pair's maker is that key (podssh T-434): a node's pair at a member of
-/// its net, which another member finds by the node's key.
+/// its net, which another member finds by the node's key. `near` is a wish
+/// for the place of the pair, which never costs the pair: a relay that answers
+/// it with `400`, as `podrelay` before T-4561, is asked again with no wish.
 pub async fn create_by(
     ctx: &PairContext<'_>,
     once: bool,
     identity: Option<&pod_identity::Identity>,
+    near: Option<&LocationHint>,
 ) -> Result<(Pair, bool), PairError> {
     let query = if once { "?once=1" } else { "" };
-    for _ in 0..2 {
-        let (host, port) = (&ctx.relay.host, ctx.relay.port);
-        let response = crate::keyed::post_by(ctx.ctx, identity, host, port, "/v1/pair", query, ctx.trust, ctx.timeout)
-            .await
-            .map_err(PairError::Connect)?;
+    let (host, port) = (&ctx.relay.host, ctx.relay.port);
+    let (mut near, mut again) = (near, false);
+    loop {
+        let wish = place::asked(near);
+        let asked =
+            crate::keyed::post_by(ctx.ctx, identity, host, port, "/v1/pair", query, &wish, ctx.trust, ctx.timeout);
+        let response = asked.await.map_err(PairError::Connect)?;
         match response.status {
             200..=299 => {
                 let pair = parse(ctx.relay, &response.body, now_ms())?;
                 let once = pair.once;
                 return Ok((pair, once));
             }
-            409 => continue,
+            400 if near.is_some() => near = None,
+            409 if !again => again = true,
+            409 => {
+                let detail = ": the relay asked twice to pair again".into();
+                return Err(PairError::Failed { status: 409, detail });
+            }
             // A `403` here names no pair: none was made.
             status => return Err(not_made(status, &response)),
         }
     }
-    Err(PairError::Failed { status: 409, detail: ": the relay asked twice to pair again".into() })
 }
 
 /// Whether an answer of `/v1/pair` says that its connect token takes one

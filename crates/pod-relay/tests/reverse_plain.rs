@@ -363,7 +363,8 @@ async fn a_node_whose_token_is_refused_with_401_stops() {
     };
     let running = run(&mut config, Arc::new(handler), std::future::pending());
     let exit = tokio::time::timeout(Duration::from_secs(20), running).await.expect("the node stops");
-    assert!(matches!(exit, Exit::Forbidden), "{exit:?}");
+    let Exit::Forbidden(why) = exit else { panic!("{exit:?}") };
+    assert_eq!(why, "the relay refused the node's token (401: missing or wrong token)");
     refusals.join().unwrap();
 }
 

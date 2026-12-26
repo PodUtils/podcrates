@@ -1,0 +1,6 @@
+# A machine that its net removed is told to connect again, and the resumable
+# layer opens more legs of a pair that ended. The test of the row must fail.
+ENTRY=T-4561
+GROUP=relay
+EXPECT='test a_machine_that_left_its_net_is_told_so_and_does_not_try_again \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --test reverse_closes -- a_machine_that_left_its_net_is_told_so_and_does_not_try_again --exact'

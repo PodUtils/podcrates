@@ -1,6 +1,6 @@
 # The wire of the relay of PodUtils
 
-Wire version: 6
+Wire version: 7
 
 This page gives the bytes of the relay's roads of PodUtils in one place, with
 a version. It is for another implementation: podnet, a Worker, a relay of
@@ -131,6 +131,11 @@ gives the form of the vectors, and section 8 the versions.
 
 - `POST /v1/pair` with `{}` answers `{name, node_token, connect_token, stop_token, expires}`.
 - `expires` is milliseconds since the epoch, 72 hours ahead at most.
+- The body may have `"location_hint": TEXT`, a wish for the place of the pair: `wnam`, `enam`, `sam`, `weur`, `eeur`, `apac`, `oc`, `afr` or `me`.
+- A relay ignores a value of `location_hint` that it does not know, of any type, and each unknown field: neither is a `400`.
+- The answer may have `location_hint`, the hint that the relay applied, and `edge_colo`, the edge that answered; a relay of one place gives neither.
+- The hint is no promise, and no answer gives the real place. A pair keeps its place for its life: a renewal does not move it.
+- A client that gets `400` for a body with `location_hint` asks again with `{}`: an older `podrelay` takes no other body.
 - A client refuses a pair with under 10 minutes left.
 - The relay role adds `"once": true` to a pair whose connect token takes one upgrade.
 - `GET /v1/status/<name>` with the connect token answers `{"online": BOOL, "sessions": N}`; the relay role adds `"expires": MS`.
@@ -226,6 +231,7 @@ gives the form of the vectors, and section 8 the versions.
 | 1011 | node-supplied | never | yes |
 | 1000 | session ended | never | yes |
 | 1001 | node replaced | reconnect | yes |
+| 1008 | not a member of the net | never | no |
 
 - A close that matches no row resumes, but for codes 1001 to 1003, 1007 to 1010, and 4000 and up.
 
@@ -401,3 +407,4 @@ The digest is SHA-256, in hex, of the vector files in the order of their names: 
 | 4 | 2026-12-08 | e8fa969d99abcd4785691959836c39942967f7c7ea0d74d7defa5f79dc5cf20b |
 | 5 | 2026-12-08 | 854a8a140e3f9231786639e663f803f205af69b8448065cf49b9a378e89331f0 |
 | 6 | 2026-12-25 | ce60a509d2d022cf44337b7dcfe9eb91cc584e17225e2c3b2bab1945d7832f00 |
+| 7 | 2026-12-26 | da67fcb13e49a6a60b45f1820338a14d378a65368ad1c5aaa0a04a86a04728a9 |

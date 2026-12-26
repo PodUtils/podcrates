@@ -287,7 +287,12 @@ impl Client {
 
     /// A new pair, from `relay`'s control host (`POST /v1/pair`).
     pub fn pair(&self, relay: &Relay) -> Result<Pair, Error> {
-        self.block_on(pair::create(&self.pair_context(relay)))?.map_err(Error::Pair)
+        self.pair_near(relay, None)
+    }
+
+    /// [`Client::pair`], with a wish for the place of the pair.
+    pub fn pair_near(&self, relay: &Relay, near: Option<&pair::LocationHint>) -> Result<Pair, Error> {
+        self.block_on(pair::create_near(&self.pair_context(relay), near))?.map_err(Error::Pair)
     }
 
     /// Whether `pair`'s node is online, and its sessions.

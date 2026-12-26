@@ -1,15 +1,15 @@
 diff --git a/crates/pod-relay/src/reverse/closes.rs b/crates/pod-relay/src/reverse/closes.rs
 --- a/crates/pod-relay/src/reverse/closes.rs
 +++ b/crates/pod-relay/src/reverse/closes.rs
-@@ -289,7 +289,6 @@
- pub fn resumes(close: &RelayClose) -> bool {
+@@ -321,7 +321,6 @@
      match classify(close).session {
          SessionAction::Stop
+         | SessionAction::LeftNet
 -        | SessionAction::MintNewPair
          | SessionAction::FixCodec
          | SessionAction::AnswerReadyFirst
          | SessionAction::DoNotSendText
-@@ -301,6 +300,7 @@
+@@ -333,6 +332,7 @@
          // its sessions with it: the node connects again (podssh T-409), and a new
          // session is the resume that the row asks for (podssh T-410).
          SessionAction::ReopenSession

@@ -1,0 +1,6 @@
+# podrelay takes no body of a pair but an empty object, so a client with a wish
+# for a place gets a 400. The test of the wishes must fail.
+ENTRY=T-4561
+GROUP=relay
+EXPECT='test a_wish_for_a_place_changes_nothing_in_a_pair_of_anyone \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_pair_place -- a_wish_for_a_place_changes_nothing_in_a_pair_of_anyone --exact'

@@ -16,6 +16,7 @@ use tokio::time::Instant;
 use super::closes::RelayClose;
 use super::framing::SessionId;
 pub use super::node_words::{held_line, is_no_road, no_road_line, refused_upgrade};
+use super::node_words::{refused_token, unreached};
 use super::older::{Older, STANDS_BACK};
 use super::serve::{End, Settings, serve_on};
 use super::watch::Answers;
@@ -140,9 +141,11 @@ pub enum Exit {
     PairStopped,
     /// `1001 pair expired`, or a `403` after the expiry, with no new pair.
     PairExpired,
-    /// A `403` (or a `401`) before the expiry: a stopped pair or a wrong
-    /// token.
-    Forbidden,
+    /// A `403` (or a `401`) before the expiry: a stopped pair, a machine that
+    /// its net removed, or a wrong token. The words give the refusal and how
+    /// the socket before it ended, as the relay said the cause there
+    /// ([`refused_token`]).
+    Forbidden(String),
     /// The node cannot connect as it is set up: an unusable proxy setting or
     /// trust store, or a host that plain `ws://` refuses. A reconnection would
     /// repeat it. So would a relay of another dialect of the reverse road, by
@@ -231,15 +234,6 @@ pub fn ended_words(end: &End) -> Option<String> {
     })
 }
 
-/// The line of a connect of the node that failed and is tried again: on
-/// one line, with no "(os error N)" of the system (PodUtils/podssh#389).
-fn unreached(e: &ConnectError) -> String {
-    format!(
-        "the node could not connect to the relay ({})",
-        pod_core::text::plain(&pod_core::text::one_line(&e.to_string()))
-    )
-}
-
 /// Run the node until it ends; reconnect after a broken socket, at once the
 /// first time after a socket that served ([`again_at_once`]), else with the
 /// jittered backoff of the forward opener, with a line that says how the
@@ -282,6 +276,8 @@ where
 {
     let mut stop = Box::pin(stop);
     let mut retry: u32 = 0;
+    // How the last socket that served ended.
+    let mut last: Option<String> = None;
     // When the node last lost a socket that it held.
     let mut lost: Option<Instant> = None;
     // When the relay first answered `409` to a node that had held no socket.
@@ -307,7 +303,7 @@ where
         let mut asked: Option<Duration> = None;
         let path = match older.path(&config.pair.name) {
             Ok(path) => path,
-            Err(_) => return Exit::Forbidden,
+            Err(why) => return Exit::Forbidden(why),
         };
         let ws = WsClientConfig {
             endpoint: Endpoint { host: config.pair.relay.host.clone(), port: config.pair.relay.port, path },
@@ -352,6 +348,7 @@ where
                 }
                 lost = Some(Instant::now());
                 ended = ended_words(&end);
+                last.clone_from(&ended);
                 if older.ended(&end) {
                     // Said once; then the wait of a `409` for another node.
                     if let Some(say) = config.say {
@@ -427,7 +424,9 @@ where
             // A refused token: `403` by the contract, `401` by another relay;
             // a new socket would hear the same (podnet).
             Err(ConnectError::Refused { status: 401 | 403, .. }) if expired(&config.pair) => Next::Repair,
-            Err(ConnectError::Refused { status: 401 | 403, .. }) => return Exit::Forbidden,
+            Err(ConnectError::Refused { status: status @ (401 | 403), body, .. }) => {
+                return Exit::Forbidden(refused_token(status, &body, last.as_deref()));
+            }
             // The relay reads another dialect of the reverse road, or takes
             // no upgrade of this node's: the same request gets the same.
             Err(ConnectError::Refused { status: 426, body, .. }) => return Exit::Unusable(refused_upgrade(&body)),
@@ -479,7 +478,7 @@ where
                     () = &mut stop => return Exit::Stopped,
                 }
             }
-            Next::Exit(_) => return Exit::Forbidden,
+            Next::Exit(why) => return Exit::Forbidden(why.to_string()),
         }
     }
 }

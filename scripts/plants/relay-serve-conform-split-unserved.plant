@@ -1,0 +1,6 @@
+# The daemon has no route to the Split-HTTP transport that its /relays.json
+# offers, as v0.98.0. The run of podrelay conform against it must fail.
+ENTRY=T-4569
+GROUP=relay
+EXPECT='test each_conform_row_of_the_three_relays_passes_on_the_daemon \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test conform -- each_conform_row_of_the_three_relays_passes_on_the_daemon --exact'

@@ -429,6 +429,7 @@ failed and each required row passed, else 1.
 | `wrong token refused` | ssh, iroh | a token with a MAC of zeros gets `403` or `401` |
 | `wrong scope refused` | ssh, iroh | the token of a host of the other relay is refused |
 | `token opens a session` | ssh, iroh | the token of host A on host B, for each pair of one relay: `426` before the upgrade, a whole session with `--target`, an iroh login |
+| `split http` | ssh | a malformed id at `/s/` gets the `400` of the road, marked `X-Relay-Answer` at a middleware, and the token is taken; with `--target`, a session brings the first bytes of the target (required where `/relays.json` offers the transport, else not seen) |
 | `node token renews a pair` | ssh | a new pair: its node token renews it, its connect token gets `403`; the run stops the pair (optional: a relay with no pairs, or with no renewal, is not seen) |
 | `DERP exchange` | ts | two new keys log in and a link carries bytes (`pod-derp`) |
 | `iroh exchange` | iroh | two endpoints exchange a datagram (iroh-relay's client) |

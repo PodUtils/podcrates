@@ -140,8 +140,8 @@ source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json", read = 2026-12-25
 # The version of the relay that podssh's doctor names.
 [[fact]]
 name = "measured-version"
-value = "2026-12-25-r2"
-source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json", read = 2026-12-25, note = "the member version" }
+value = "2026-12-25-r4"
+source = { url = "https://tcp.ssh.relay.ajam.dev/relays.json", read = 2026-12-26, note = "the member version" }
 
 # The place of each middleware: the members region and colo of the
 # MIDDLEWARES list of the Worker (pod_relay_core::middleware::Middleware).
@@ -173,14 +173,14 @@ source = { measured = "the line of each middleware under Configured here in GET 
 
 [[fact]]
 name = "contract-sha256"
-value = "55324e04694e290c47368631323c40543f20ea6e27da80e4975f2cdad863b36f"
-source = { measured = "the SHA-256 of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines; one read", read = 2026-12-25 }
+value = "2443d420e909cd764ba2fd420390b5656d68c4b4fab957d50a4791ad1e2bf0d7"
+source = { measured = "the SHA-256 of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines; the same in four reads from two networks", read = 2026-12-26 }
 
 [[fact]]
 name = "contract-bytes"
-value = 28140
+value = 29174
 unit = "bytes"
-source = { measured = "the length of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines", read = 2026-12-25 }
+source = { measured = "the length of GET https://tcp.ssh.relay.ajam.dev/llms-full.txt without the lines of contract-live-lines", read = 2026-12-26 }
 
 [[watch]]
 kind = "http-json"

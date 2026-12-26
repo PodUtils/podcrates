@@ -14,6 +14,8 @@ use super::{PairContext, PairError, refused};
 use crate::cache::valid_token;
 use crate::relay::check_node_name;
 use pod_identity::{Identity, PublicKey};
+use pod_ws::ConnectError;
+use serde_json::json;
 
 /// What the role drew: the pair's name, and a token of one leg of it.
 pub struct Drawn {
@@ -27,6 +29,28 @@ impl Drawn {
     /// For one upgrade of `/v1/connect/<name>`. Never printed.
     pub fn token(&self) -> &str {
         &self.token
+    }
+
+    /// Why the upgrade with this token failed, for a person, when `error` is
+    /// the `403` of a relay; `None` for another error, whose own words say it.
+    /// The relay gives one answer for each cause. This host knows only whether
+    /// the token is too old; the answer to a new draw names each other cause.
+    pub fn refused(&self, error: &ConnectError) -> Option<String> {
+        self.refused_at(error, u64::try_from(super::now_ms()).unwrap_or(0))
+    }
+
+    fn refused_at(&self, error: &ConnectError, now_ms: u64) -> Option<String> {
+        let ConnectError::Refused { status: 403, body, .. } = error else { return None };
+        let said: String = pod_core::text::one_line(body).chars().take(200).collect();
+        let why = match now_ms.checked_sub(self.expires_ms) {
+            Some(late) => format!("it ended {} s ago by the clock of this host; draw a new one", late / 1000),
+            None => {
+                "it is used already, or the pair of the node ended, or the net removed one of the two machines; draw \
+                     a new one, and the answer names the cause"
+                    .to_string()
+            }
+        };
+        Some(format!("the relay refused the token of one leg (403: {said}): {why}"))
     }
 }
 
@@ -47,7 +71,7 @@ pub fn path(key: &PublicKey) -> String {
 pub async fn ask(ctx: &PairContext<'_>, node: &PublicKey, identity: Option<&Identity>) -> Result<Drawn, PairError> {
     let (host, port) = (&ctx.relay.host, ctx.relay.port);
     let path = path(node);
-    let response = crate::keyed::post_by(ctx.ctx, identity, host, port, &path, "", ctx.trust, ctx.timeout)
+    let response = crate::keyed::post_by(ctx.ctx, identity, host, port, &path, "", &json!({}), ctx.trust, ctx.timeout)
         .await
         .map_err(PairError::Connect)?;
     match response.status {
@@ -83,6 +107,21 @@ mod tests {
         assert!(parse(body.as_bytes()).is_err());
         assert!(parse(br#"{"name":"p-a","token":"x","expires":5}"#).is_err(), "a token too short");
         assert!(parse(b"not json").is_err());
+    }
+
+    #[test]
+    fn a_refused_token_says_what_this_host_knows_of_the_cause() {
+        let body = format!(r#"{{"name":"p-a","token":"{}","expires":300000}}"#, "ab".repeat(32));
+        let drawn = parse(body.as_bytes()).expect("a leg");
+        let refused = |status| ConnectError::Refused { status, body: "reverse: forbidden\n".into(), relay: true };
+        let late = drawn.refused_at(&refused(403), 312_500).expect("the words");
+        assert!(
+            late.starts_with("the relay refused the token of one leg (403: reverse: forbidden): it ended 12 s ago")
+        );
+        let early = drawn.refused_at(&refused(403), 299_999).expect("the words");
+        assert!(early.contains("used already") && early.contains("removed one of the two machines"), "{early}");
+        assert!(![late, early].iter().any(|words| words.contains(drawn.token())), "no token in the words");
+        assert_eq!(drawn.refused_at(&refused(426), 0), None);
     }
 
     #[test]

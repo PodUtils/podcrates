@@ -1,0 +1,6 @@
+# A relay that refuses the wish for a place with 400, as podrelay 0.98.0 does,
+# makes no pair for the client. The test of the older relay must fail.
+ENTRY=T-4561
+GROUP=relay
+EXPECT='test a_relay_that_refuses_the_wish_makes_the_pair_without_it \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --test pair_place -- a_relay_that_refuses_the_wish_makes_the_pair_without_it --exact'

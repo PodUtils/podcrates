@@ -6,93 +6,25 @@
 //! spent token.
 #![cfg(feature = "pair")]
 
-#[allow(dead_code)]
-mod cert {
-    include!("../../pod-tls/tests/common/cert_for_test.rs");
-}
+mod control_host;
 
-use std::net::IpAddr;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::Duration;
 
-use pod_relay::Context;
-use pod_relay::cache::{self, Cache};
+use control_host::{NAME, context};
+use pod_relay::cache;
 use pod_relay::pair::{self, OperatorPart, PairContext, PairError};
 use pod_relay::relay::Relay;
 use pod_ws::Trust;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
 
-const NAME: &str = "relay.pair-refusals.test";
 const LIMIT: Duration = Duration::from_secs(10);
 const PAIR: &str = "0123456789abcdef0123456789abcdef";
 const TOKEN: &str = "testonlytoken00000000000000000000000000000000000000000000000000";
 const NOW_LATER: i64 = 4_000_000_000_000;
 
-/// A stand-in control host that answers each request `403` with `body`:
-/// its port and the root of its certificate.
+/// A stand-in control host that answers each request `403` with `body`.
 async fn control_host(body: &'static str, tag: &str) -> (u16, PathBuf) {
-    let (acceptor, _) = cert::server_for(NAME).unwrap();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    tokio::spawn(async move {
-        while let Ok((tcp, _)) = listener.accept().await {
-            let acceptor = acceptor.clone();
-            tokio::spawn(async move {
-                let Ok(mut tls) = acceptor.accept(tcp).await else { return };
-                read_request(&mut tls).await;
-                let answer = format!(
-                    "HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: \
-                     close\r\n\r\n{body}",
-                    body.len()
-                );
-                let _ = tls.write_all(answer.as_bytes()).await;
-                let _ = tls.shutdown().await;
-            });
-        }
-    });
-    let dir = std::env::temp_dir().join(format!("pod-relay-pair-refusals-{}-{tag}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let root = dir.join("root.pem");
-    let der = cert::encoding::self_signed_inner(&cert::encoding::anchor_name(NAME), true).der;
-    std::fs::write(&root, cert::encoding::pem(&der)).unwrap();
-    (port, root)
-}
-
-/// The head of a request and its body, by its `Content-Length`: a close with
-/// bytes unread would reset the answer.
-async fn read_request<S: AsyncReadExt + Unpin>(stream: &mut S) {
-    let mut seen = Vec::new();
-    let mut chunk = [0u8; 4096];
-    loop {
-        if let Some(end) = seen.windows(4).position(|w| w == b"\r\n\r\n") {
-            let head = String::from_utf8_lossy(&seen[..end]).to_ascii_lowercase();
-            let length = head
-                .lines()
-                .find_map(|line| line.strip_prefix("content-length:"))
-                .and_then(|n| n.trim().parse::<usize>().ok())
-                .unwrap_or(0);
-            if seen.len() >= end + 4 + length {
-                return;
-            }
-        }
-        match stream.read(&mut chunk).await {
-            Ok(0) | Err(_) => return,
-            Ok(n) => seen.extend_from_slice(&chunk[..n]),
-        }
-    }
-}
-
-fn context() -> Context {
-    let lo: IpAddr = "127.0.0.1".parse().unwrap();
-    let resolve = Arc::new(pod_proxy::resolve::System::with_pins(vec![(NAME.to_string(), lo)]));
-    let settings = pod_proxy::Settings::new("pod-relay", pod_proxy::ProxyChoice::Direct);
-    let dialer = Arc::new(pod_proxy::Dialer::new(settings, resolve));
-    let provider = Arc::new(pod_tls::crypto::ring_classical());
-    let tls = Arc::new(pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("pod-relay"))));
-    let way = pod_ws::Way::new(tls, dialer, "pod-relay/test");
-    Context::new(way, Cache::none())
+    control_host::answering(&format!("refusals-{tag}"), move |_| (403, body.to_string())).await
 }
 
 /// A pair of the relay's answer, with `"once": true` when `once` is set.

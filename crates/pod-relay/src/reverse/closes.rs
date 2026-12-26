@@ -78,6 +78,9 @@ pub enum SessionAction {
     NormalEnd,
     /// `1001 node replaced`: a newer socket of the pair's node took the name.
     StandBack,
+    /// `1008 not a member of the net`: a new list of the net does not have the
+    /// key, or not that of the node; the pair ended.
+    LeftNet,
     /// No row matched. Not a default action: there is nothing to be right
     /// about for a close that no table gives.
     Unknown,
@@ -108,6 +111,9 @@ impl SessionAction {
             SessionAction::ParseReasonNotCode => "a node close or reject relayed this; read the reason",
             SessionAction::NormalEnd => "answer to a client-initiated close",
             SessionAction::StandBack => "a newer node of this pair took the name; wait for it, and never replace it",
+            SessionAction::LeftNet => {
+                "the newest list of the net does not have this key, or not the node's; ask its owner"
+            }
             SessionAction::Unknown => "no published row matches this close",
         }
     }
@@ -184,6 +190,7 @@ pub const CLOSE_ROWS: &[CloseRow] = &[
     row!(23, Leg::Operator, SessionAction::ParseReasonNotCode, 192),
     row!(24, Leg::Either, SessionAction::NormalEnd, 193),
     row!(25, Leg::Node, SessionAction::StandBack, 0),
+    row!(26, Leg::Either, SessionAction::LeftNet, 0),
 ];
 
 /// A close as podssh received it.
@@ -281,7 +288,9 @@ pub fn classify(close: &RelayClose) -> Classified {
         // The pair is over; no session on it opens again.
         SessionAction::MintNewPair => Retry::NewPair,
         // Revocation ran: retrying the name is what the row forbids.
-        SessionAction::Stop | SessionAction::NormalEnd | SessionAction::ParseReasonNotCode => Retry::Never,
+        SessionAction::Stop | SessionAction::LeftNet | SessionAction::NormalEnd | SessionAction::ParseReasonNotCode => {
+            Retry::Never
+        }
         SessionAction::ReopenSession | SessionAction::WaitForReady | SessionAction::ReadyDeadlineMissed => {
             Retry::NewSession
         }
@@ -311,6 +320,7 @@ pub fn classify(close: &RelayClose) -> Classified {
 pub fn resumes(close: &RelayClose) -> bool {
     match classify(close).session {
         SessionAction::Stop
+        | SessionAction::LeftNet
         | SessionAction::MintNewPair
         | SessionAction::FixCodec
         | SessionAction::AnswerReadyFirst

@@ -39,6 +39,7 @@ const EXPECTED: &[(u16, &str, bool)] = &[
     (1011, "node-supplied", true),
     (1000, "session ended", true),
     (1001, "node replaced", true),
+    (1008, "not a member of the net", false),
 ];
 
 #[test]

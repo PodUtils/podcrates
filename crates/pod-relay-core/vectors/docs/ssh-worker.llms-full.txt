@@ -1,7 +1,7 @@
 # tcp.ssh.relay.ajam.dev: WebSocket to TCP relay
 
 A WebSocket to TCP relay: binary WebSocket frames carry the raw TCP stream in each direction.
-The contract has the version **2026-12-25-r2** and the protocol `rfc6455-binary-raw-tcp`.
+The contract has the version **2026-12-25-r4** and the protocol `rfc6455-binary-raw-tcp`.
 This host: the Cloudflare deployment of the relay, the fallback route.
 
 ## Exact addresses
@@ -68,6 +68,11 @@ An agent makes a pair with `POST https://tcp.ssh.relay.ajam.dev/v1/pair` and an 
 `{name, node_token, connect_token, stop_token, expires}`; a pair lives 72 h at most. The agent
 keeps `node_token` and gives `connect_token` to its operator on a channel that it trusts.
 
+The body can also be a JSON object with `location_hint`, a wish for the place of the pair: `wnam`,
+`enam`, `sam`, `weur`, `eeur`, `apac`, `oc`, `afr` or `me`. A relay ignores a value that it does not
+know, and a relay of one place ignores each one. The answer can have `location_hint`, the hint that
+the relay applied, and `edge_colo`, the edge that answered. A pair keeps its place for its life.
+
 `POST /v1/renew/<name>` with the node token or the stop token renews a pair. The answer is
 `{name, expires}`: the pair ends 72 h from then, never earlier than before, and keeps its three
 tokens. The connect token gets `403`. A pair that ended gets `403` too: make a new one.
@@ -126,7 +131,7 @@ The state follows the minimum of the last 5 healthy probe times in 10 min. A mid
 then the hosts of the deployment, then the slow middlewares. A down middleware, and one with no
 probe from this colo yet, is not in the order.
 
-## Forward close codes (version 2026-12-25-r2)
+## Forward close codes (version 2026-12-25-r4)
 
 A reason in angle brackets holds the text of the runtime or of the target.
 
@@ -161,7 +166,7 @@ the client, or 4 MiB in the queue to the target, the relay closes `1013`. A clie
 receive stalled`. After the Close of a client, the relay reads the target until it is silent for
 15 s.
 
-## Reverse close codes (version 2026-12-25-r2)
+## Reverse close codes (version 2026-12-25-r4)
 
 | Code | Reason | Observed by |
 | --- | --- | --- |
@@ -191,6 +196,7 @@ receive stalled`. After the Close of a client, the relay reads the target until 
 | 1011 | node-supplied | operator |
 | 1000 | session ended | either |
 | 1001 | node replaced | node |
+| 1008 | not a member of the net | either |
 
 A node `close` arrives as `1000` and a node `reject` as `1011`, each with the reason of the node,
 cut to 100 characters and 123 UTF-8 bytes.

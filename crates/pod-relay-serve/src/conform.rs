@@ -17,6 +17,8 @@
 //! * each ordered pair of hosts of one relay, a host with itself too: the
 //!   token that host A minted opens a session on host B (the first job of
 //!   GitHub #312, a Worker and a middleware both ways);
+//! * each host of the ssh relay that offers the Split-HTTP transport: the
+//!   refusal of a malformed id, and a session of some bytes (`split`);
 //! * each host of the ssh relay with a reverse road: a pair that its node
 //!   token renews and its connect token does not (`renewal`); a relay with
 //!   no renewal is not seen;
@@ -33,6 +35,7 @@ mod doc;
 mod parts;
 mod renewal;
 mod roads;
+mod split;
 mod web;
 
 use std::sync::Arc;
@@ -251,9 +254,9 @@ fn row(host: &Host, case: &'static str, required: bool, verdict: Verdict) -> Row
 
 /// Run each case against `hosts`, in order: the admission of the keys of
 /// DERP, the documents and the health of each host, its mint and its
-/// refusals, each pair of hosts of one relay, the renewal of a pair of the
-/// reverse road, then the exchanges and the UDP
-/// of each host.
+/// refusals, each pair of hosts of one relay, the Split-HTTP transport and the
+/// renewal of a pair of the reverse road, then the exchanges and the UDP of
+/// each host.
 pub async fn run(hosts: &[Host], options: &Options) -> Report {
     let web = web::Web::new(options);
     let admitted = derp::admit_all(&web, hosts).await;
@@ -284,11 +287,16 @@ pub async fn run(hosts: &[Host], options: &Options) -> Report {
             report.rows.push(roads::opens(&web, &hosts[*a], b, token).await);
         }
     }
+    let token_of = |host: &Host| {
+        let of_its_relay = minted.iter().find(|(n, _)| hosts[*n].relay == host.relay);
+        of_its_relay.map(|(_, token)| token.as_str())
+    };
     for host in hosts.iter().filter(|h| h.relay == Relay::Ssh) {
+        report.rows.push(split::carries(&web, host, token_of(host)).await);
         report.rows.push(renewal::renews(&web, host).await);
     }
     for host in hosts {
-        let token = minted.iter().find(|(n, _)| hosts[*n].relay == host.relay).map(|(_, t)| t.as_str());
+        let token = token_of(host);
         report.rows.extend(roads::exchange(&web, host, token, &admitted).await);
         report.rows.extend(roads::udp(&web, host).await);
     }
