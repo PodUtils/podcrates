@@ -13,7 +13,7 @@ use tokio::time::Instant;
 use super::args::{Flags, Given};
 use super::log::Log;
 use super::manual;
-use super::replace::{self, Handing, Old};
+use super::replace::{self, Entry, Handing, Old};
 
 /// The most threads that carry connections: the copy of 32 connections needs
 /// no more, and a host shows each of its processors to a container.
@@ -25,6 +25,7 @@ const THREADS: usize = 4;
 pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
     let settings = flags.settings(given)?;
     let memory = super::memory::note(&settings);
+    let entry = settings.entry_digest();
     let log = Arc::new(Log::open(flags.log, flags.log_file.as_deref())?);
     let sink = log.clone();
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(THREADS);
@@ -38,7 +39,7 @@ pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
                 log.note(note);
             }
             let portal = Portal::new(settings, Arc::new(move |note: &Note| sink.note(note)))?;
-            let served = runtime.block_on(until_stopped(flags, portal, &log));
+            let served = runtime.block_on(until_stopped(flags, entry, portal, &log));
             // A read of an owner file that hangs does not hold the exit.
             runtime.shutdown_timeout(Duration::from_millis(100));
             served
@@ -54,7 +55,7 @@ pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
     code
 }
 
-async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<(), Failure> {
+async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &Log) -> Result<(), Failure> {
     // The signals first: one that comes during the start stops the server too.
     let mut signals = Signals::new()?;
     log.open_again_at_hangup()?;
@@ -86,7 +87,7 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
     // Whether a new server has the listener, and whether a signal came after.
     let (replaced, signalled) = loop {
         let second = socket2::SockRef::from(&listener).try_clone().map_err(no_listener)?;
-        let handing = Handing::new(second.into());
+        let handing = Handing::new(second.into(), entry);
         let accepts = tokio::spawn(portal.clone().serve(listener));
         // The port decides alone whether this server starts: with no status
         // socket it is still the way into the machine. The accepts run before
@@ -96,7 +97,7 @@ async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<
             served.inspect_err(|e| log.note(&Note::warn("portal.no_status").failed(e))).ok()
         });
         // This server accepts and has the path of the status socket.
-        if let Some(Err(e)) = old.as_mut().map(Old::serves) {
+        if let Some(Err(e)) = old.as_mut().map(|old| old.serves(&entry)) {
             log.note(&Note::warn("portal.not_replaced").with("text", e.to_string()));
         }
         let trial = loop {

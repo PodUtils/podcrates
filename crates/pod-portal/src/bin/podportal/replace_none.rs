@@ -11,11 +11,14 @@ use pod_core::{Class, Failure, Stage};
 /// How long an old server can serve again.
 pub const STANDBY: Duration = Duration::from_secs(5);
 
+/// The digest over the settings that decide who gets in.
+pub type Entry = [u8; 32];
+
 /// No server can take the listener.
 pub struct Handing;
 
 impl Handing {
-    pub fn new(_listener: TcpListener) -> Arc<Handing> {
+    pub fn new(_listener: TcpListener, _entry: Entry) -> Arc<Handing> {
         Arc::new(Handing)
     }
 
@@ -41,7 +44,7 @@ pub fn method() -> pod_control::Extra {
 pub struct Old;
 
 impl Old {
-    pub fn serves(&mut self) -> std::io::Result<()> {
+    pub fn serves(&mut self, _entry: &Entry) -> std::io::Result<()> {
         Ok(())
     }
 

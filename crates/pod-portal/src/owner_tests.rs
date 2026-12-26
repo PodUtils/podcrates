@@ -62,8 +62,8 @@ fn loopback(inode: u64) -> String {
 }
 
 fn check(root: &Root) -> Result<String, Code> {
-    let whole = check_at(&root.0, &owner(), Order::Any, &Six::default()).map(|at| at.to_string());
-    let early = check_at(&root.0, &owner(), Order::ListenersFirst, &Six::default()).map(|at| at.to_string());
+    let whole = check_at(&root.0, &owner(), Order::Any, &Six::default()).map(|(at, _)| at.to_string());
+    let early = check_at(&root.0, &owner(), Order::ListenersFirst, &Six::default()).map(|(at, _)| at.to_string());
     assert_eq!(whole, early, "a table with its listeners first gives one answer");
     whole
 }
@@ -125,7 +125,7 @@ fn the_memory_of_ipv6_refuses_nothing_and_hides_no_ipv4_listener() {
     };
     let root = root(&[11, 12], &loopback(11), "");
     let (tcp, tcp6) = (root.0.join("proc/net/tcp"), root.0.join("proc/net/tcp6"));
-    let check = || check_at(&root.0, &owner(), Order::ListenersFirst, &six).map(|at| at.to_string());
+    let check = || check_at(&root.0, &owner(), Order::ListenersFirst, &six).map(|(at, _)| at.to_string());
     fs::write(&tcp6, v6(12)).unwrap();
     assert_eq!(check(), at);
     // The process closed its second listener: the memory names an inode that

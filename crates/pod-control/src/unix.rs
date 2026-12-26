@@ -40,6 +40,8 @@ pub struct Server {
     shared: Arc<Shared>,
     path: PathBuf,
     ino: Option<(u64, u64)>,
+    /// A second descriptor of the listener, for its end.
+    listener: Option<UnixListener>,
 }
 
 impl Server {
@@ -63,7 +65,12 @@ impl Server {
 impl Drop for Server {
     fn drop(&mut self) {
         self.shared.closed.store(true, Ordering::SeqCst);
-        // Wake the accept thread, so that it sees the flag and ends.
+        // Wake the accept thread, so that it sees the flag and ends. The end of
+        // the listener wakes it on Linux, also when another server has the path;
+        // a connect does on each system.
+        if let Some(listener) = self.listener.take() {
+            let _ = UnixStream::from(std::os::fd::OwnedFd::from(listener)).shutdown(std::net::Shutdown::Both);
+        }
         let _ = UnixStream::connect(&self.path);
         let same = std::fs::symlink_metadata(&self.path).ok().map(|m| (m.dev(), m.ino()));
         if same.is_some() && same == self.ino {
@@ -87,6 +94,7 @@ pub fn serve_listener(
     catalogue: Catalogue,
 ) -> (Server, Incoming) {
     let ino = std::fs::symlink_metadata(path).ok().map(|m| (m.dev(), m.ino()));
+    let second = listener.try_clone().ok();
     let shared = Arc::new(Shared {
         settings,
         catalogue,
@@ -122,7 +130,7 @@ pub fn serve_listener(
             });
         }
     });
-    (Server { shared, path: path.to_path_buf(), ino }, Incoming(rx))
+    (Server { shared, path: path.to_path_buf(), ino, listener: second }, Incoming(rx))
 }
 
 /// Connect to the server at `path`.
