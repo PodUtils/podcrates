@@ -41,12 +41,17 @@ async fn eight_sessions_of_one_process_share_one_connection_to_the_daemon() {
     let tls = Tls::start(&[H2, HTTP1], "eight").await;
     let target = echo_target(GREETING).await;
     let mut tasks = Vec::new();
+    // The bytes start once each session is open. In an emulator the bytes of
+    // the first ones hold a later CONNECT for more than the 2 s after which
+    // the pool takes the connection for a silent one, and opens another.
+    let all_open = std::sync::Arc::new(tokio::sync::Barrier::new(8));
     for seed in 1..=8u64 {
-        let (config, token) = (tls.config(target), tls.token());
+        let (config, token, all_open) = (tls.config(target), tls.token(), all_open.clone());
         tasks.push(tokio::spawn(async move {
             let (session, road) = rig::connect(&config, &token).await.expect("a session on the road");
             // Before a frame was read: the window came in the head of the 200.
             assert_eq!(session.taken(), Some(0), "the head of HTTP/2 lost the window of an upload");
+            all_open.wait().await;
             each_way(session, 4 * MIB, seed).await;
             road
         }));
