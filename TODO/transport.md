@@ -11187,3 +11187,89 @@ sh scripts/plant-each.sh netstack-fast-retransmit-lost
 ## Done
 
 2026-12-26, the commit of this entry. Test: `stack::tests::no_room::a_fast_retransmit_that_finds_no_room_goes_later`. The tests of `pod-netstack` pass, and the plant is caught.
+
+# T-4577: `pod-netstack`: a packet, a datagram, a write or a FIN waits for the tick or for ever
+
+**Source:** a review of the crate with tests, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+1. The reactor receives, serves its sockets, then receives and sends again. What the second receive brings waits for the next tick.
+2. A connection that the peer reset stays while the app has unread bytes. Its writes go to a channel that nobody reads: the first 64 get lost with no error, and the next one waits for ever.
+3. A write after the own shutdown ends the same way.
+4. The FIN of a shutdown waits until the app read each byte. A peer that waits for this FIN before it ends waits too.
+5. A full channel to an app, a full accept queue and a full UDP channel leave a mark, and the reactor looks again after it (T-4574). The order of the two was a release and an acquire. A processor can do the look first, and then both sides miss each other.
+6. The end of a burst of large datagrams goes in small parts, one for each tick.
+7. A pass receives for as long as packets come.
+
+## Premise
+
+- Measured on x86-64, on the code before this entry, with a tick of 3 s: a RST and a FIN in the second receive reach the app after 3 s. Data comes after 12 ms, with the timer of its ACK.
+- Measured: write 65 waits for ever after a reset, and after the own shutdown. No FIN goes in 3 s with 70 unread events.
+- Measured: 157 and 751 marks of 3,000,000 get lost with the old order, in two runs. 0 get lost with the fences.
+- Measured: 6 of 64 datagrams of 20,000 bytes leave in 300 ms, then 3 at each tick.
+- Measured: a link with a thread of its own held one pass for 156 ms, about 360,000 packets.
+- v0.98.1 (`31f38137`) has 3 and 6, measured: write 65 waits for ever, and 6 of 64 datagrams leave in 300 ms. By reading, it has the others too.
+- Read: `AtomicWaker` has no such gap. Its two sides change one variable, so each sees the change of the other. Its test is `a_waker_and_the_room_do_not_miss_each_other`.
+
+## Approach
+
+1. The send after the service receives nothing (`Core::poll_egress` in `crates/pod-netstack/src/stack/pass.rs`).
+2. The end of a connection closes the channel from the app and wakes its write.
+3. The stream itself refuses a write after its own shutdown. A closed channel is not enough: the reactor closes it some time later.
+4. Unread bytes do not hold the FIN.
+5. `Mark` in `crates/pod-netstack/src/stack/mark.rs` has a fence on each side. Each of the three places uses it.
+6. The next pass comes at once while a datagram waits and the link has room.
+7. A pass receives at most 512 packets, as many as the outbound queue of a link holds, so that the answers of one pass find room. The other tasks have a turn between two such passes.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib -- passes:: ends:: marks::
+sh scripts/plant-each.sh netstack-packet-behind-the-service-waits netstack-datagrams-wait-for-the-tick
+sh scripts/plant-each.sh netstack-pass-has-no-bound netstack-mark-has-no-fence netstack-fin-waits-for-the-reader
+sh scripts/plant-each.sh netstack-write-after-a-reset-waits netstack-write-after-the-shutdown-is-taken
+MIRIFLAGS='-Zmiri-disable-isolation -Zmiri-many-seeds=0..16' cargo +nightly miri test -p pod-netstack --lib -- marks::
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Tests in `crates/pod-netstack/src/stack/tests/`: `a_packet_during_the_service_does_not_wait_for_the_tick`, `a_burst_of_large_datagrams_does_not_wait_for_the_tick` and `a_pass_takes_a_bound_of_packets` in `passes.rs`; `a_write_after_a_reset_fails_with_unread_bytes`, `a_write_after_the_own_shutdown_fails` and `unread_bytes_do_not_hold_the_fin_and_are_not_lost` in `ends.rs`; `a_mark_and_the_room_do_not_miss_each_other` in `marks.rs`. Each plant is caught.
+
+# T-4578: `pod-netstack`: the RST of a timed-out connection is lost with the address of its listener
+
+**Source:** a review of the crate with tests, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A listener can make the stack own one more address. The listener closes, and a connection to that address reaches its time limit while the link has no room. The app gets the end, and the socket stays for its RST (T-4568). The stack gives the address back at once, and smoltcp drops a socket whose address the interface does not have. The peer never gets the RST.
+
+## Premise
+
+- Measured: the RST from the first address of the stack goes, and the RST from the address of a listener does not go in 2 s.
+- No release has this fault: it came with the sockets that wait for their RST.
+
+## Approach
+
+`release_addresses` in `crates/pod-netstack/src/stack/listen.rs` keeps the address of each socket that waits for its RST. The stack gives it back after the RST left.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib the_address_of_a_listener_stays_for_a_reset
+sh scripts/plant-each.sh netstack-address-of-a-reset-goes-first
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Test: `the_address_of_a_listener_stays_for_a_reset` in `crates/pod-netstack/src/stack/tests/no_room.rs`. The plant is caught.

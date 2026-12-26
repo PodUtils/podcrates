@@ -48,6 +48,8 @@ pub struct TcpStream {
     pub(super) buffers: Buffers,
     pub(super) eof: bool,
     pub(super) nodelay: bool,
+    /// The app closed the write side: it writes no more.
+    pub(super) shut: AtomicBool,
     /// Why the stack ended the connection: a closed channel with a cause is
     /// a reset, not a clean end.
     pub(super) cause: Cause,
@@ -125,8 +127,9 @@ impl TcpStream {
     }
 
     /// Close the write side (a FIN after the queued data). The read side
-    /// stays open.
+    /// stays open. A write after it is `BrokenPipe`.
     pub fn shutdown(&self) {
+        self.shut.store(true, Ordering::Relaxed);
         self.held.ask(ASK_CLOSE);
         self.kick.notify_one();
     }
@@ -148,7 +151,7 @@ impl TcpStream {
     /// no room, kick it, so that the data kept in the socket moves now and
     /// not at the next tick.
     fn made_room(&self) {
-        if self.held.unstall() {
+        if self.held.stalled.take() {
             self.kick.notify_one();
         }
     }
@@ -233,6 +236,12 @@ impl AsyncWrite for TcpStream {
     fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
         if buf.is_empty() {
             return Poll::Ready(Ok(0));
+        }
+        // Not left to the reactor: it closes the channel some time later, and
+        // the bytes of a write before that would go nowhere.
+        if self.shut.load(Ordering::Relaxed) {
+            let error = io::Error::new(io::ErrorKind::BrokenPipe, "the write side of the TCP connection is closed");
+            return Poll::Ready(Err(error));
         }
         let mut sent = self.write_tx.try_send(self.buffers.copy(buf));
         if let Err(mpsc::error::TrySendError::Full(data)) = sent {
@@ -327,7 +336,7 @@ pub struct UdpSocket {
     pub(super) recv_rx: mpsc::Receiver<Inbound>,
     pub(super) send_tx: mpsc::Sender<Outbound>,
     /// Set by the reactor when the channel to the app was full.
-    pub(super) read_stalled: Arc<AtomicBool>,
+    pub(super) read_stalled: Arc<Mark>,
     pub(super) stats: Arc<NetStats>,
     pub(super) limits: Limits,
     /// Why the stack ended the socket: a closed channel with a cause is
@@ -350,8 +359,8 @@ pub(super) fn udp_closed() -> io::Error {
 /// The app took a datagram from the channel: when the reactor found the
 /// channel full, kick it, so that the backlog of the socket moves now and
 /// not at the next tick.
-pub(super) fn took_datagram(read_stalled: &AtomicBool, kick: &DropKick) {
-    if read_stalled.swap(false, Ordering::AcqRel) {
+pub(super) fn took_datagram(read_stalled: &Mark, kick: &DropKick) {
+    if read_stalled.take() {
         kick.notify();
     }
 }
@@ -441,7 +450,7 @@ pub struct TcpListener {
     pub(super) local: SocketAddr,
     pub(super) rx: mpsc::Receiver<TcpStream>,
     /// Set by the reactor when the queue was full: an accept kicks it.
-    pub(super) stalled: Arc<AtomicBool>,
+    pub(super) stalled: Arc<Mark>,
     pub(super) kick: Arc<Notify>,
     pub(super) halt: Arc<Halt>,
 }
@@ -462,7 +471,7 @@ impl TcpListener {
         let stream = self.rx.recv().await;
         // A connection that found the queue full waits in the reactor: it
         // moves now, not at the next tick.
-        if self.stalled.swap(false, Ordering::AcqRel) {
+        if self.stalled.take() {
             self.kick.notify_one();
         }
         stream.ok_or_else(|| self.halt.error("the listener is closed"))

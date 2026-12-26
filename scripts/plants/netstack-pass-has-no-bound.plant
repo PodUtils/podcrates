@@ -1,0 +1,6 @@
+# A pass takes each packet that comes: a fast link holds the reactor.
+ENTRY=T-4577
+GROUP=netstack
+EXPECT='test stack::tests::passes::a_pass_takes_a_bound_of_packets \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact stack::tests::passes::a_pass_takes_a_bound_of_packets'
+LIMIT=1800

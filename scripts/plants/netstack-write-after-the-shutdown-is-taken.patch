@@ -1,0 +1,12 @@
+diff --git a/crates/pod-netstack/src/stack/socket.rs b/crates/pod-netstack/src/stack/socket.rs
+--- a/crates/pod-netstack/src/stack/socket.rs
++++ b/crates/pod-netstack/src/stack/socket.rs
+@@ -239,7 +239,7 @@ impl AsyncWrite for TcpStream {
+         }
+         // Not left to the reactor: it closes the channel some time later, and
+         // the bytes of a write before that would go nowhere.
+-        if self.shut.load(Ordering::Relaxed) {
++        if false && self.shut.load(Ordering::Relaxed) {
+             let error = io::Error::new(io::ErrorKind::BrokenPipe, "the write side of the TCP connection is closed");
+             return Poll::Ready(Err(error));
+         }

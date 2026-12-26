@@ -1,0 +1,16 @@
+diff --git a/crates/pod-netstack/src/stack/listen.rs b/crates/pod-netstack/src/stack/listen.rs
+--- a/crates/pod-netstack/src/stack/listen.rs
++++ b/crates/pod-netstack/src/stack/listen.rs
+@@ -147,11 +147,7 @@ impl Core {
+         let mut unused = Vec::new();
+         for &ip in &self.owned {
+             let held = self.listeners.iter().any(|listener| listener.local.ip == Some(ip))
+-                || self.conns.values().any(|conn| conn.local.ip() == ip || conn.remote.ip() == ip)
+-                || self.parting.iter().any(|own| {
+-                    let end = self.sockets.get::<tcp::Socket>(*own).local_endpoint();
+-                    end.is_some_and(|end| IpAddr::from(end.addr) == ip)
+-                });
++                || self.conns.values().any(|conn| conn.local.ip() == ip || conn.remote.ip() == ip);
+             if !held {
+                 unused.push(ip);
+             }

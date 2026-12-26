@@ -109,7 +109,7 @@ pub(super) struct UdpConn {
     pub(super) backlog_bytes: usize,
     /// Set when the channel to the app was full: the next receive of the app
     /// kicks the reactor, so that the backlog moves at once.
-    pub(super) read_stalled: Arc<AtomicBool>,
+    pub(super) read_stalled: Arc<Mark>,
     /// When the reactor saw that the app dropped its socket.
     pub(super) gone: Option<SmolInstant>,
     /// Why the stack ended the socket; shared with the handle.
@@ -158,6 +158,8 @@ pub(super) struct Core {
     pub(super) parting: Vec<SocketHandle>,
     pub(super) udp: HashMap<u32, UdpConn>,
     pub(super) next_id: u32,
+    /// The last receive ended at `MOST_PACKETS`.
+    pub(super) more: bool,
     /// The key of the ephemeral ports (`ephemeral_port`).
     pub(super) port_key: [u64; 2],
     pub(super) events: Events,
@@ -173,9 +175,6 @@ pub(super) struct Core {
     pub(super) conn_ids: Vec<u32>,
     pub(super) reap_ids: Vec<u32>,
 }
-
-/// The time between two looks at the time limits while the link has no room.
-const FULL_TICK: Duration = Duration::from_millis(100);
 
 pub(super) fn new_tcp_socket(
     config: &StackConfig,
@@ -261,6 +260,7 @@ impl Core {
             parting: Vec::new(),
             udp: HashMap::new(),
             next_id: 1,
+            more: false,
             port_key,
             events,
             stats: Arc::new(NetStats::default()),
@@ -271,64 +271,6 @@ impl Core {
             conn_ids: Vec::new(),
             reap_ids: Vec::new(),
         }
-    }
-
-    /// `Interface::poll`, one inbound packet at a time. The reactor reads the
-    /// head of each packet first: a SYN finds a free listen socket of its
-    /// listener, so a burst to one port gets no RST (`Core::admit_syn`); a
-    /// datagram goes from smoltcp to its socket's backlog at once
-    /// (`Core::after_ingress`).
-    ///
-    /// A panic in smoltcp takes one packet or one socket with it, and the pass
-    /// goes on (`Core::caught`).
-    pub(super) fn poll_iface(&mut self) {
-        let now = self.clock.now();
-        let _ = self.caught(Work::Timer, |iface, _, _| iface.poll_maintenance(now));
-        while self.net.broken.is_none() {
-            let Some((head, work)) = self.inbound.peek(|packet| (Head::parse(packet), Work::packet(packet))) else {
-                break;
-            };
-            if !self.admit_head(head) {
-                continue;
-            }
-            let ingress = self.caught(work, |iface, device, sockets| iface.poll_ingress_single(now, device, sockets));
-            match ingress {
-                Some(PollIngressSingleResult::None) => break,
-                Some(_) => self.after_ingress(head),
-                None => {}
-            }
-        }
-        while self.net.broken.is_none() {
-            let egress = self.caught(Work::Send, |iface, device, sockets| {
-                device.start_pass();
-                iface.poll_egress(now, device, sockets)
-            });
-            if egress == Some(PollResult::None) {
-                break;
-            }
-        }
-    }
-
-    pub(super) fn next_delay(&mut self) -> Option<Duration> {
-        // Each socket that has something to send asks for a pass at once. With no
-        // room, that is a loop: wait for room, and look at the time limits.
-        if self.device.no_room() {
-            return Some(FULL_TICK.min(self.config.max_poll_interval));
-        }
-        let now = self.clock.now();
-        while self.net.broken.is_none() {
-            let delay = self.caught(Work::Timer, |iface, _, sockets| {
-                let delay = iface.poll_delay(now, sockets);
-                #[cfg(test)]
-                planted::timer();
-                delay
-            });
-            if let Some(delay) = delay {
-                return delay
-                    .map(|delay| Duration::from_millis(delay.total_millis()).min(self.config.max_poll_interval));
-            }
-        }
-        None
     }
 
     /// Add a TCP socket with the settings of the stack to the set.
@@ -478,6 +420,7 @@ impl Core {
             buffers: self.buffers.clone(),
             eof: false,
             nodelay: self.config.nodelay,
+            shut: AtomicBool::new(false),
             cause,
             ending,
         }

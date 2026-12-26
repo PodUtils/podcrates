@@ -1,0 +1,7 @@
+# The second half of a pass takes packets in too: what they bring waits for the
+# tick.
+ENTRY=T-4577
+GROUP=netstack
+EXPECT='test stack::tests::passes::a_packet_during_the_service_does_not_wait_for_the_tick \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact stack::tests::passes::a_packet_during_the_service_does_not_wait_for_the_tick'
+LIMIT=1800

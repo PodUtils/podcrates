@@ -65,7 +65,7 @@ impl Lab {
         self.core.clock = Clock::starting_at(self.now);
         self.core.poll_iface();
         self.core.service();
-        self.core.poll_iface();
+        self.core.poll_egress();
         self.core.next_delay();
         // The net under the reactor hides a panic (T-4566).
         assert_eq!(self.core.stats.panics.load(Ordering::Relaxed), 0, "a panic of smoltcp");

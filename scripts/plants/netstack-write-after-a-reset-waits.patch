@@ -1,0 +1,12 @@
+diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
+--- a/crates/pod-netstack/src/stack/service.rs
++++ b/crates/pod-netstack/src/stack/service.rs
+@@ -281,8 +281,6 @@ fn close_and_check(
+         conn.note_end(timeout);
+         // The bytes of a write go nowhere now. The connection can stay for the
+         // bytes that the app did not read, so a write that waits must not.
+-        conn.from_app.close();
+-        conn.write_waker.wake();
+         // An aborted socket stays until smoltcp sent its RST: it forgets the
+         // peer then. The app does not wait for a link with no room.
+         if rst_waits(socket) {

@@ -237,9 +237,9 @@ impl Core {
         if let Some(id) = id {
             self.emit(StackEvent::Closed { id });
             self.stats.closed.fetch_add(1, Ordering::Relaxed);
-            if !self.owned.is_empty() {
-                self.release_addresses();
-            }
+        }
+        if !self.owned.is_empty() {
+            self.release_addresses();
         }
         "TCP"
     }

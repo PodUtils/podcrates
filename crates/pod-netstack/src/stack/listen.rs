@@ -16,7 +16,7 @@ pub(super) struct Listener {
     pub(super) handles: Vec<SocketHandle>,
     pub(super) accept_tx: mpsc::Sender<TcpStream>,
     /// Set when the queue was full: the next `accept` kicks the reactor.
-    pub(super) stalled: Arc<AtomicBool>,
+    pub(super) stalled: Arc<Mark>,
 }
 
 /// The head of an inbound TCP SYN (no ACK, no RST): its source and its
@@ -106,7 +106,7 @@ impl Core {
             }
         };
         let (accept_tx, rx) = mpsc::channel(ACCEPT_QUEUE);
-        let stalled = Arc::new(AtomicBool::new(false));
+        let stalled = Arc::new(Mark::default());
         self.listeners.push(Listener { local, handles: vec![handle], accept_tx, stalled: stalled.clone() });
         self.emit(StackEvent::ListenerBound { addr });
         Ok(TcpListener { local: addr, rx, stalled, kick: self.kick.clone(), halt: self.halt.clone() })
@@ -140,14 +140,18 @@ impl Core {
         Ok(())
     }
 
-    /// Drop each address that `own` added and that no listener and no
-    /// connection uses: the stack owns few addresses, and smoltcp resets a
+    /// Drop each address that `own` added and that no listener, no connection
+    /// and no RST that waits for room uses: the stack owns few addresses, and smoltcp resets a
     /// socket whose local address the interface does not have.
     pub(super) fn release_addresses(&mut self) {
         let mut unused = Vec::new();
         for &ip in &self.owned {
             let held = self.listeners.iter().any(|listener| listener.local.ip == Some(ip))
-                || self.conns.values().any(|conn| conn.local.ip() == ip || conn.remote.ip() == ip);
+                || self.conns.values().any(|conn| conn.local.ip() == ip || conn.remote.ip() == ip)
+                || self.parting.iter().any(|own| {
+                    let end = self.sockets.get::<tcp::Socket>(*own).local_endpoint();
+                    end.is_some_and(|end| IpAddr::from(end.addr) == ip)
+                });
             if !held {
                 unused.push(ip);
             }
@@ -283,10 +287,7 @@ impl Core {
             let permit = match listener.accept_tx.clone().try_reserve_owned() {
                 Ok(permit) => permit,
                 Err(mpsc::error::TrySendError::Full(full)) => {
-                    listener.stalled.store(true, Ordering::Release);
-                    // An accept between the first look and the mark kicks
-                    // nothing.
-                    let Ok(permit) = full.try_reserve_owned() else { return };
+                    let Ok(permit) = listener.stalled.set_and(|| full.try_reserve_owned()) else { return };
                     permit
                 }
                 Err(mpsc::error::TrySendError::Closed(_)) => return,

@@ -1,0 +1,6 @@
+# The reactor sleeps while datagrams of an app wait and the link has room.
+ENTRY=T-4577
+GROUP=netstack
+EXPECT='test stack::tests::passes::a_burst_of_large_datagrams_does_not_wait_for_the_tick \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact stack::tests::passes::a_burst_of_large_datagrams_does_not_wait_for_the_tick'
+LIMIT=1800

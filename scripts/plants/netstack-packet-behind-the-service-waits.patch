@@ -1,0 +1,12 @@
+diff --git a/crates/pod-netstack/src/stack.rs b/crates/pod-netstack/src/stack.rs
+--- a/crates/pod-netstack/src/stack.rs
++++ b/crates/pod-netstack/src/stack.rs
+@@ -375,7 +375,7 @@ async fn run(
+         core.take_reset();
+         core.poll_iface();
+         core.service();
+-        core.poll_egress();
++        core.poll_iface();
+ 
+         // `next_delay` clamps to the configured maximum already; a second
+         // fixed clamp would make each larger `max_poll_interval` do nothing.

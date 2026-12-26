@@ -1,0 +1,7 @@
+# The reactor sets its mark with a release and no fence: the store can pass the
+# look at the room, and the mark and the read of the app miss each other.
+ENTRY=T-4577
+GROUP=netstack
+EXPECT='test stack::tests::marks::a_mark_and_the_room_do_not_miss_each_other \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact stack::tests::marks::a_mark_and_the_room_do_not_miss_each_other'
+LIMIT=1800

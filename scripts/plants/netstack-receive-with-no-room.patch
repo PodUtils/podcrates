@@ -1,15 +1,14 @@
 diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
 --- a/crates/pod-netstack/src/stack/service.rs
 +++ b/crates/pod-netstack/src/stack/service.rs
-@@ -169,23 +169,18 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
+@@ -191,22 +191,18 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
              // The reader went: the next pass discards the bytes.
              Err(mpsc::error::TrySendError::Closed(())) => break,
          };
 -        // Then room for the bytes: the bound of a slow reader.
 -        let mut room = conn.held.room();
 -        if room == 0 {
--            conn.held.stall();
--            room = conn.held.room();
+-            room = conn.held.stalled.set_and(|| conn.held.room());
 -            if room == 0 {
 -                break;
 -            }
@@ -24,7 +23,7 @@ diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/
              Ok(chunk) if chunk.is_empty() => break,
              Ok(chunk) => {
 +                if conn.held.room() == 0 {
-+                    conn.held.stall();
++                    conn.held.stalled.set_and(|| ());
 +                    break;
 +                }
                  conn.held.add(chunk.len());

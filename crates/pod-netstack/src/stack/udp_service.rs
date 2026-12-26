@@ -346,7 +346,7 @@ impl Core {
         self.next_id += 1;
         let (to_app_tx, to_app_rx) = mpsc::channel(64);
         let (send_tx, send_rx) = mpsc::channel(64);
-        let read_stalled = Arc::new(AtomicBool::new(false));
+        let read_stalled = Arc::new(Mark::default());
         let cause = Cause::default();
         self.udp.insert(
             id,
@@ -439,9 +439,7 @@ fn flush(conn: &mut UdpConn) {
                 }
             }
             Err(mpsc::error::TrySendError::Full(())) => {
-                conn.read_stalled.store(true, Ordering::Release);
-                // A receive between the first look and the mark kicks nothing.
-                if conn.to_app.capacity() == 0 {
+                if conn.read_stalled.set_and(|| conn.to_app.capacity() == 0) {
                     return;
                 }
             }

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1677 entries: 217 open, 74 partial, 11 blocked, 1375 done.**
+**1679 entries: 217 open, 74 partial, 11 blocked, 1377 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 12 | 38 | 0 | 362 | 412 |
-| P2 | 104 | 18 | 7 | 738 | 867 |
+| P1 | 12 | 38 | 0 | 363 | 413 |
+| P2 | 104 | 18 | 7 | 739 | 868 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 217 | 74 | 11 | 1375 | 1677 |
+| **All** | 217 | 74 | 11 | 1377 | 1679 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1724,3 +1724,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4571](transport.md) | P2 | S | M4 | defect | done | `pod-proxy`: a refused CONNECT with no length waits for its body |
 | [T-4572](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs |
 | [T-4574](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: an abort, a close and the wake of a write can get lost |
+| [T-4577](transport.md) | P1 | M | M1 | defect | done | `pod-netstack`: a packet, a datagram, a write or a FIN waits for the tick or for ever |
+| [T-4578](transport.md) | P2 | S | M1 | defect | done | `pod-netstack`: the RST of a timed-out connection is lost with the address of its listener |

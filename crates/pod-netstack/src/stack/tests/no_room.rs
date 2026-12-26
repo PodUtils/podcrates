@@ -167,3 +167,33 @@ fn the_sockets_take_the_room_in_turn() {
     let sent: Vec<u32> = open.iter().map(|(_, sent)| *sent).collect();
     assert!(sent.iter().all(|sent| (25..=35).contains(sent)), "{sent:?} packets of 180");
 }
+
+/// A connection to an address that only its listener made the stack own, and
+/// that listener is gone. Its RST waits for room and still goes (T-4578). The
+/// stack then gives the address back.
+#[tokio::test]
+async fn the_address_of_a_listener_stays_for_a_reset() {
+    let own = at("10.66.0.7".parse().unwrap(), 80);
+    let config = StackConfig { tcp_timeout: Some(Duration::from_millis(600)), ..StackConfig::default() };
+    let mut net = NetStack::over_link(config);
+    let mut listener = net.listen(own).await.unwrap();
+    let mut peer = Peer::new(net.link_in(), net.link_out(), own);
+    peer.open(false).await;
+    peer.send(TcpControl::None, &[]);
+    let stream = tokio::time::timeout(LIMIT, listener.accept()).await.expect("no accept").unwrap();
+    drop(listener);
+    fill(&net).await;
+    assert_eq!(tokio::time::timeout(LIMIT, stream.closed()).await, Ok(Closed::TimedOut));
+    // The app has the end: the connection is gone, and its socket waits.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    net.link_out().clear();
+    let reset = async { while !(is_reset(&net.link_out().recv().await)) {} };
+    tokio::time::timeout(LIMIT, reset).await.expect("the RST is lost");
+    assert_eq!(settle(&net, 0).await, 0, "the socket stays");
+    // A SYN to the address finds no owner, and gets no answer.
+    let mut late = Peer::new(net.link_in(), net.link_out(), own);
+    late.send(TcpControl::Syn, &[]);
+    let answer = tokio::time::timeout(Duration::from_millis(300), net.link_out().recv()).await;
+    assert!(answer.is_err(), "the stack keeps the address");
+    net.shutdown().await;
+}

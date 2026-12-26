@@ -1,0 +1,12 @@
+diff --git a/crates/pod-netstack/src/stack/pass.rs b/crates/pod-netstack/src/stack/pass.rs
+--- a/crates/pod-netstack/src/stack/pass.rs
++++ b/crates/pod-netstack/src/stack/pass.rs
+@@ -26,7 +26,7 @@ impl Core {
+         let mut taken = 0;
+         self.more = false;
+         while self.net.broken.is_none() {
+-            if taken == MOST_PACKETS {
++            if taken == usize::MAX {
+                 self.more = true;
+                 break;
+             }

@@ -1,7 +1,7 @@
-diff --git a/crates/pod-netstack/src/stack/reactor.rs b/crates/pod-netstack/src/stack/reactor.rs
---- a/crates/pod-netstack/src/stack/reactor.rs
-+++ b/crates/pod-netstack/src/stack/reactor.rs
-@@ -307,7 +307,7 @@
+diff --git a/crates/pod-netstack/src/stack/pass.rs b/crates/pod-netstack/src/stack/pass.rs
+--- a/crates/pod-netstack/src/stack/pass.rs
++++ b/crates/pod-netstack/src/stack/pass.rs
+@@ -75,7 +75,7 @@ impl Core {
      pub(super) fn next_delay(&mut self) -> Option<Duration> {
          // Each socket that has something to send asks for a pass at once. With no
          // room, that is a loop: wait for room, and look at the time limits.

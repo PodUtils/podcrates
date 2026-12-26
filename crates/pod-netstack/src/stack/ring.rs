@@ -18,6 +18,7 @@ use super::*;
 pub(super) const LEAST: usize = 128 * 1024;
 /// The most ranges of a process: a kernel counts the maps of a process
 /// (65,530 by default on Linux), and other users need some.
+#[cfg(target_os = "linux")]
 const MOST_RANGES: usize = 16 * 1024;
 /// The most bytes of the free ranges that a stack keeps.
 pub(super) const MOST_FREE: usize = 16 * 1024 * 1024;
@@ -91,6 +92,7 @@ impl Home {
     /// A range of `size` bytes, and true for one of a closed socket. None: the
     /// heap holds the buffer (a small one, no range left, or a system with no
     /// ranges).
+    #[cfg_attr(not(target_os = "linux"), expect(unreachable_code))]
     fn take(&self, size: usize) -> Option<(map::Map, bool)> {
         let mut free = self.free();
         if let Some(at) = free.iter().rposition(|(map, _)| map.len() == size) {

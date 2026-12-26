@@ -96,7 +96,9 @@ mod datagrams;
 mod events;
 mod held;
 mod listen;
+mod mark;
 mod net;
+mod pass;
 mod reactor;
 mod reset;
 mod ring;
@@ -111,10 +113,13 @@ pub use datagrams::UdpDatagrams;
 use events::*;
 use held::*;
 use listen::*;
+use mark::*;
 pub use net::panic_is_caught;
 #[cfg(test)]
 pub(crate) use net::planted;
 use net::*;
+#[cfg(test)]
+use pass::MOST_PACKETS;
 use reactor::*;
 pub use reset::StackReset;
 use reset::*;
@@ -370,7 +375,7 @@ async fn run(
         core.take_reset();
         core.poll_iface();
         core.service();
-        core.poll_iface();
+        core.poll_egress();
 
         // `next_delay` clamps to the configured maximum already; a second
         // fixed clamp would make each larger `max_poll_interval` do nothing.
@@ -380,6 +385,11 @@ async fn run(
         if let Some(why) = core.net.broken {
             core.halt.set(why.into());
             break;
+        }
+        let goes_on = core.goes_on() && !core.device.no_room();
+        if goes_on {
+            // The apps and the pump of the link have their turn first.
+            tokio::task::yield_now().await;
         }
 
         tokio::select! {
@@ -399,8 +409,9 @@ async fn run(
             _ = kick.notified() => {}
             _ = inbound_wait.wait() => {}
             _ = std::future::poll_fn(|cx| link.poll_room(cx)), if core.device.no_room() => {}
-            _ = tokio::time::sleep(delay) => {}
             _ = shutdown.notified() => break,
+            _ = std::future::ready(()), if goes_on => {}
+            _ = tokio::time::sleep(delay) => {}
         }
     }
     // The drop of the core gives the cause to each socket, then wakes each

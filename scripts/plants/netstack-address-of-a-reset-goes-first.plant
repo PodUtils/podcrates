@@ -1,0 +1,7 @@
+# The stack gives back the address of a socket whose RST waits for room: smoltcp
+# then drops the socket with no RST.
+ENTRY=T-4578
+GROUP=netstack
+EXPECT='test stack::tests::no_room::the_address_of_a_listener_stays_for_a_reset \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact stack::tests::no_room::the_address_of_a_listener_stays_for_a_reset'
+LIMIT=1800

@@ -18,7 +18,7 @@ pub(super) struct Held {
     bytes: AtomicUsize,
     /// The reactor found no room: the next read of the app kicks it, so that
     /// the data in the socket moves at once.
-    stalled: AtomicBool,
+    pub(super) stalled: Mark,
     /// What the app asks for: [`ASK_CLOSE`] and the others. Bits, and no queue:
     /// a full queue loses an ask.
     asks: AtomicU8,
@@ -52,17 +52,6 @@ impl Held {
     /// The app copied an event of `n` bytes.
     pub(super) fn release(&self, n: usize) {
         self.bytes.fetch_sub(n, Ordering::AcqRel);
-    }
-
-    /// The reactor found no room. The caller looks for room again after it:
-    /// a read between the first look and the mark kicks nothing.
-    pub(super) fn stall(&self) {
-        self.stalled.store(true, Ordering::Release);
-    }
-
-    /// True one time after a stall: the app made room, and kicks the reactor.
-    pub(super) fn unstall(&self) -> bool {
-        self.stalled.swap(false, Ordering::AcqRel)
     }
 
     /// The app asks for `what`. The caller kicks the reactor.

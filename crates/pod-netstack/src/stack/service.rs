@@ -83,8 +83,11 @@ impl Core {
     fn part(&mut self) {
         let sockets = &self.sockets;
         let gone = self.parting.extract_if(.., |own| !rst_waits(sockets.get::<tcp::Socket>(*own)));
-        for handle in gone.collect::<Vec<_>>() {
-            self.drop_socket(handle);
+        let gone = gone.collect::<Vec<_>>();
+        let any = !gone.is_empty();
+        gone.into_iter().for_each(|handle| self.drop_socket(handle));
+        if any && !self.owned.is_empty() {
+            self.release_addresses();
         }
     }
 }
@@ -150,9 +153,7 @@ fn tell_app(conn: &Conn, event: AppEvent) -> bool {
     match conn.to_app.try_send(event) {
         Ok(()) => true,
         Err(mpsc::error::TrySendError::Full(event)) => {
-            conn.held.stall();
-            // A read between the first look and the mark kicks nothing.
-            conn.to_app.try_send(event).is_ok()
+            conn.held.stalled.set_and(|| conn.to_app.try_send(event).is_ok())
         }
         Err(mpsc::error::TrySendError::Closed(_)) => false,
     }
@@ -182,8 +183,7 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
         let permit = match conn.to_app.try_reserve() {
             Ok(permit) => permit,
             Err(mpsc::error::TrySendError::Full(())) => {
-                conn.held.stall();
-                if conn.to_app.capacity() > 0 {
+                if conn.held.stalled.set_and(|| conn.to_app.capacity() > 0) {
                     continue;
                 }
                 break;
@@ -194,8 +194,7 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
         // Then room for the bytes: the bound of a slow reader.
         let mut room = conn.held.room();
         if room == 0 {
-            conn.held.stall();
-            room = conn.held.room();
+            room = conn.held.stalled.set_and(|| conn.held.room());
             if room == 0 {
                 break;
             }
@@ -259,10 +258,12 @@ fn close_and_check(
         conn.recv_eof_sent = tell_app(conn, AppEvent::Eof);
     }
     // A close request (a shutdown, a close or a drop) closes the socket only
-    // when no byte waits in either direction: after `close`, smoltcp takes
-    // no byte to send, so a byte in the channel from the app or in `pending`
-    // would be lost. `TcpStream::drop` cannot make this decision: it does
-    // not know what the reactor still holds.
+    // when no byte waits to go: after `close`, smoltcp takes no byte to send,
+    // so a byte in the channel from the app or in `pending` would be lost.
+    // `TcpStream::drop` cannot make this decision: it does not know what the
+    // reactor still holds. The stream takes no write after its own shutdown.
+    // The bytes that wait for the app do not hold the FIN: a peer can wait for
+    // it before it ends, and the app reads them also after the end.
     //
     // The flag stays from poll to poll: a close that comes while the send
     // queue holds the reply waits, and the check runs again at the next
@@ -273,17 +274,15 @@ fn close_and_check(
     // in SYN-SENT at once, which resets the connection and loses the data
     // that the app wrote first.
     let handshake_done = !matches!(state, tcp::State::SynSent | tcp::State::SynReceived | tcp::State::Listen);
-    if conn.closing
-        && handshake_done
-        && send_queue == 0
-        && recv_queue == 0
-        && conn.pending.is_empty()
-        && conn.from_app.is_empty()
-    {
+    if conn.closing && handshake_done && send_queue == 0 && conn.pending.is_empty() && conn.from_app.is_empty() {
         socket.close();
     }
     if state == tcp::State::Closed {
         conn.note_end(timeout);
+        // The bytes of a write go nowhere now. The connection can stay for the
+        // bytes that the app did not read, so a write that waits must not.
+        conn.from_app.close();
+        conn.write_waker.wake();
         // An aborted socket stays until smoltcp sent its RST: it forgets the
         // peer then. The app does not wait for a link with no room.
         if rst_waits(socket) {

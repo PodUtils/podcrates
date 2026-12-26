@@ -1,10 +1,10 @@
 diff --git a/crates/pod-netstack/src/stack/socket.rs b/crates/pod-netstack/src/stack/socket.rs
 --- a/crates/pod-netstack/src/stack/socket.rs
 +++ b/crates/pod-netstack/src/stack/socket.rs
-@@ -276,7 +276,7 @@
+@@ -361,7 +361,7 @@ pub(super) fn udp_closed() -> io::Error {
  /// not at the next tick.
- pub(super) fn took_datagram(read_stalled: &AtomicBool, kick: &DropKick) {
-     if read_stalled.swap(false, Ordering::AcqRel) {
+ pub(super) fn took_datagram(read_stalled: &Mark, kick: &DropKick) {
+     if read_stalled.take() {
 -        kick.notify();
 +        let _ = kick;
      }

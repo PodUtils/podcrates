@@ -1,0 +1,7 @@
+# A reset with unread bytes leaves the channel from the app open: a write waits
+# for ever.
+ENTRY=T-4577
+GROUP=netstack
+EXPECT='test stack::tests::ends::a_write_after_a_reset_fails_with_unread_bytes \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact stack::tests::ends::a_write_after_a_reset_fails_with_unread_bytes'
+LIMIT=1800

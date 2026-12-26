@@ -1,0 +1,13 @@
+diff --git a/crates/pod-netstack/src/stack/pass.rs b/crates/pod-netstack/src/stack/pass.rs
+--- a/crates/pod-netstack/src/stack/pass.rs
++++ b/crates/pod-netstack/src/stack/pass.rs
+@@ -69,7 +69,8 @@ impl Core {
+     pub(super) fn goes_on(&self) -> bool {
+         let waits =
+             |conn: &UdpConn| conn.pending.is_some() && self.sockets.get::<udp::Socket>(conn.handle).send_queue() == 0;
+-        self.more || self.udp.values().any(waits)
++        let _ = waits;
++        self.more
+     }
+ 
+     pub(super) fn next_delay(&mut self) -> Option<Duration> {

@@ -279,8 +279,8 @@ T-257 to T-259 (PodUtils/podnet#464):
   nothing for that time (`a_dropped_stream_to_a_dead_peer_is_freed_after_the_linger`,
   `a_dropped_stream_whose_peer_never_closes_is_freed_after_the_linger`).
 * `TcpListener::close` and a drop free the listen sockets, the port and the
-  address that the listener made the stack own (when no listener and no
-  connection uses it). The streams that it accepted stay. The streams in
+  address that the listener made the stack own (when no listener, no
+  connection and no RST that waits for room uses it; T-4578). The streams that it accepted stay. The streams in
   its queue and its established connections close as dropped streams do;
   its half-open sockets go (`dropped_listeners_free_their_sockets_and_their_ports`:
   1,000 ports one after the other).
@@ -289,6 +289,12 @@ T-257 to T-259 (PodUtils/podnet#464):
 * An abort, a close and a change of Nagle need no place in a queue, so none gets
   lost (`an_abort_and_a_close_behind_many_asks_are_not_lost`; the plant
   `netstack-ask-behind-another-is-lost`; T-4574).
+* Bytes that the app did not read hold no end (T-4577). The FIN of a shutdown
+  goes, and the app reads each byte after it, then the end
+  (`unread_bytes_do_not_hold_the_fin_and_are_not_lost`). A write after a reset
+  or a timeout fails at once (`a_write_after_a_reset_fails_with_unread_bytes`),
+  and so does a write after the own shutdown, with `BrokenPipe`
+  (`a_write_after_the_own_shutdown_fails`).
 * The TCP timeout (`StackConfig::tcp_timeout`): a connect with no answer,
   and a stream whose peer gives no answer to its data or its keepalive,
   end with `TimedOut` after the timeout; smoltcp sends a RST, and the stack
@@ -372,6 +378,25 @@ std::panic::set_hook(Box::new(|panic| {
 The tests plant a panic by a packet that ends with a mark
 (`crates/pod-netstack/src/stack/tests/net.rs`). The plants are
 `netstack-net-catches-nothing` and `netstack-net-keeps-the-socket`.
+
+## The passes of the reactor
+
+One pass takes the packets that came in, serves the sockets, and sends. Nothing
+that can go now waits for the tick (`StackConfig::max_poll_interval`; T-4577):
+
+* The send after the service takes no packet in: the next pass has it at once
+  (`a_packet_during_the_service_does_not_wait_for_the_tick`).
+* A pass takes at most 512 packets, as many as the outbound queue of a link
+  holds. Then it serves the sockets, and the other tasks have a turn, so a link
+  that is faster than the stack does not hold them
+  (`a_pass_takes_a_bound_of_packets`).
+* A datagram that found the send buffer full goes in the next pass, which comes
+  at once when the link has room
+  (`a_burst_of_large_datagrams_does_not_wait_for_the_tick`).
+* A full channel to an app leaves a mark, and the next read of the app kicks the
+  reactor for it. `stack/mark.rs` is the one place with the order of the two
+  (`a_mark_and_the_room_do_not_miss_each_other`, also with Miri, whose threads
+  have weak memory as ARM has it).
 
 ## A full link
 
@@ -704,7 +729,14 @@ of the RST on the link. The plants `netstack-udp-backlog-lost-at-a-full-channel`
 `netstack-reset-wakes-no-write` and `netstack-stop-reads-a-clean-end`
 prove the tests of `reset.rs`. The plants `netstack-tcp-timeout-not-set`
 and `netstack-peer-reset-read-as-timeout` prove the tests of
-`timeout.rs`.
+`timeout.rs`. The plants `netstack-packet-behind-the-service-waits`,
+`netstack-datagrams-wait-for-the-tick` and `netstack-pass-has-no-bound` prove
+the tests of `passes.rs`; `netstack-mark-has-no-fence` proves the test of
+`marks.rs`; `netstack-write-after-a-reset-waits`,
+`netstack-write-after-the-shutdown-is-taken` and
+`netstack-fin-waits-for-the-reader` prove the tests of `ends.rs`;
+`netstack-address-of-a-reset-goes-first` proves the test of the address in
+`no_room.rs`.
 
 ## Sources
 

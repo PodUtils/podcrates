@@ -1,12 +1,12 @@
 diff --git a/crates/pod-netstack/src/stack/udp_service.rs b/crates/pod-netstack/src/stack/udp_service.rs
 --- a/crates/pod-netstack/src/stack/udp_service.rs
 +++ b/crates/pod-netstack/src/stack/udp_service.rs
-@@ -439,6 +439,8 @@
+@@ -439,6 +439,8 @@ fn flush(conn: &mut UdpConn) {
                  }
              }
              Err(mpsc::error::TrySendError::Full(())) => {
 +                conn.backlog.clear();
 +                conn.backlog_bytes = 0;
-                 conn.read_stalled.store(true, Ordering::Release);
-                 // A receive between the first look and the mark kicks nothing.
-                 if conn.to_app.capacity() == 0 {
+                 if conn.read_stalled.set_and(|| conn.to_app.capacity() == 0) {
+                     return;
+                 }
