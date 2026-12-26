@@ -1,6 +1,8 @@
 //! What a bulk stream over the reverse road costs, for each MB: the CPU time and
 //! the page faults of `podrelay`'s road, of the node and of the operator, and
-//! with `RELAY_COST_STRACE=1` their system calls that map memory. With
+//! with `RELAY_COST_STRACE=1` their system calls that map memory (as root where
+//! a process may not trace another one; its CPU time is not that of a run
+//! without it). A user-mode kernel counts no page fault, and gives 0. With
 //! `RELAY_COST_IDLE=N`, the memory of N idle sessions in place of that. It
 //! prints one line for each run, and it asserts nothing. For Linux.
 //!
@@ -33,7 +35,7 @@ use tokio::task::block_in_place;
 
 const MB: usize = 1_000_000;
 const WARM: usize = 16 * MB;
-const COUNTED: usize = 100 * MB;
+const COUNTED: usize = 400 * MB;
 /// What a part does, as JSON, in the environment of its process.
 const PART: &str = "RELAY_COST_PART";
 /// The sessions of one node in the measure of the idle ones.
@@ -100,10 +102,19 @@ impl Calls {
         let file = file.join(format!("relay-cost-{pid}.strace"));
         let mut strace = Command::new("strace");
         strace.args(["-c", "-f", "-p", &pid, "-o"]).arg(&file).stderr(Stdio::null());
-        Calls(Some((strace.spawn().expect("strace"), file)))
+        let strace = strace.spawn().expect("strace");
+        // A count of a process that nothing traces would be 0, not an error.
+        let status = format!("/proc/{pid}/status");
+        let until = Instant::now() + Duration::from_secs(5);
+        while std::fs::read_to_string(&status).is_ok_and(|text| text.contains("TracerPid:\t0\n")) {
+            assert!(Instant::now() < until, "strace does not trace {pid}: run the measure as root");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Calls(Some((strace, file)))
     }
 
-    /// The counts of `mmap`, `munmap`, `madvise` and `futex` for each MB.
+    /// The counts of `mmap`, `munmap`, `madvise` and `futex` for each MB of the
+    /// whole stream.
     fn end(self) -> String {
         let Some((mut strace, file)) = self.0 else { return String::new() };
         let _ = Command::new("kill").args(["-INT", &strace.id().to_string()]).status();
@@ -112,7 +123,7 @@ impl Calls {
         let _ = std::fs::remove_file(file);
         let count = |name: &str| {
             let line = text.lines().find(|line| line.split_whitespace().next_back() == Some(name));
-            line.and_then(|line| line.split_whitespace().nth(3)).map_or(0.0, number) / (COUNTED / MB) as f64
+            line.and_then(|line| line.split_whitespace().nth(3)).map_or(0.0, number) / ((WARM + COUNTED) / MB) as f64
         };
         let names = ["mmap", "munmap", "madvise", "futex"];
         names.iter().map(|name| format!(" {name} {:.1}", count(name))).collect()
@@ -202,11 +213,12 @@ fn run(sealed: bool, down: bool) {
     far.said("online");
     asked["part"] = json!("operator");
     let mut near = Part::start(&asked);
+    // From the start of the stream, as the attach takes its time.
+    let calls = [&far, &near, &relay].map(Calls::of);
     let receiver = if down { &mut near } else { &mut far };
     receiver.said("warm");
     let parts = [&far, &near, &relay];
     let (before, start) = (parts.map(Part::cost), Instant::now());
-    let calls = parts.map(Calls::of);
     let receiver = if down { &mut near } else { &mut far };
     receiver.said("done");
     let took = start.elapsed().as_secs_f64();
