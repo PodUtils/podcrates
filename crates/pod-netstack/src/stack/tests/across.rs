@@ -25,6 +25,8 @@ async fn lives(net: &NetStack, listener: &mut TcpListener) {
     peer.send(TcpControl::None, &[]);
     let accepted = tokio::time::timeout(LIMIT, listener.accept()).await.expect("no accept");
     assert!(accepted.is_ok(), "{:?}", net.stop_reason());
+    // The net under the reactor hides a panic (T-4566).
+    assert_eq!(net.stats().panics, 0, "a panic of smoltcp");
 }
 
 /// A handshake that a RST ended left its window in the listen socket. A SYN

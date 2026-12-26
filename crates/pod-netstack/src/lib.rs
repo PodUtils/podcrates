@@ -52,7 +52,7 @@ pub use hooks::{Admit, GatewayService};
 pub use smoltcp;
 pub use stack::{
     Clock, NetStack, NetStats, NetStatsSnapshot, SocketCount, StackConfig, StackEvent, StackReset, TcpListener,
-    TcpStream, UdpDatagrams, UdpSocket,
+    TcpStream, UdpDatagrams, UdpSocket, panic_is_caught,
 };
 pub use subnet::Subnet;
 

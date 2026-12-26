@@ -267,7 +267,55 @@ T-257 to T-259 (PodUtils/podnet#464):
   ends each open socket the same way, with its cause: "the stack is shut
   down", or a panic. `stop_reason` and `stopped()` give the cause, and a
   new command fails with it (`a_shutdown_fails_each_socket_with_its_cause`,
-  `a_panic_of_the_reactor_fails_each_socket`).
+  `a_panic_of_the_reactor_fails_each_socket`). An accept gives the cause too.
+  The queues of the link stay: a pump that waits on `link_out` selects on
+  `stopped()`.
+
+## The net under the reactor
+
+A panic in smoltcp ends one socket, and not the stack (T-4566). The stack
+catches a panic at each of three places: the work on one inbound packet, one
+poll of the outbound packets, and the look at the timers.
+
+**It needs unwinding.** In a program with `panic = "abort"` there is no net: a
+panic ends the process, as before. Such a program has the repairs of smoltcp
+alone.
+
+| What a panic can leave half changed | What the stack does with it |
+| --- | --- |
+| The packet | It is gone. |
+| The TCP socket that smoltcp worked on (`Interface::socket_at_work`) | It leaves the stack. Its app reads the bytes that it has, then `ConnectionReset` with "a fault in the stack ended the connection". Its peer gets a RST. The bytes that wait in the socket are lost. A listener gets a new listen socket. |
+| The UDP socket that smoltcp worked on | It loses the datagrams in smoltcp, and binds its port again. |
+| The interface: its fragments, the assembler of packets, its random numbers | A new interface with the same addresses takes its place. |
+
+The other sockets, the queues and the state of the reactor take no part in the
+call that panicked.
+
+* `NetStats::panics` counts each caught panic. The log (`tracing`, level error)
+  tells the first 16 of a minute: the place, the protocol, the size of the
+  packet and the kind of the socket, and never the bytes. A count over 0 is a
+  fault of the stack: report it.
+* The net has two bounds in a minute. After 1000 panics, the stack stops. After
+  16 panics for which neither a packet nor a TCP socket went away, it stops too:
+  nothing would end the next one. The stop is the stop of a panic with no net:
+  each wait ends, and `stop_reason` names it
+  (`a_net_that_does_not_hold_ends_the_stack_and_nobody_waits`).
+* A panic in the code of the reactor, or in a hook of the consumer (`Admit`,
+  `GatewayService`), is not in the net: it stops the stack
+  (`a_panic_outside_the_net_ends_the_stack_and_nobody_waits`).
+* A panic hook runs before the unwinding. A hook that ends the process asks
+  `panic_is_caught()` first (`a_panic_hook_can_ask_the_net`):
+
+```rust
+std::panic::set_hook(Box::new(|panic| {
+    eprintln!("{panic}");
+    if !pod_netstack::panic_is_caught() { std::process::abort() }
+}));
+```
+
+The tests plant a panic by a packet that ends with a mark
+(`crates/pod-netstack/src/stack/tests/net.rs`). The plants are
+`netstack-net-catches-nothing` and `netstack-net-keeps-the-socket`.
 
 ## Any IP
 
@@ -322,6 +370,9 @@ router, PodUtils/podnet#454; T-222):
 - **0005-window-end-before-its-start.patch** (T-4565): a FIN at the last byte
   of the window puts the next number one past it. Half the sequence space away,
   each number is before the other, so the check took such a segment.
+- **0006-socket-at-work.patch**: `Interface::socket_at_work` names the socket
+  that a pass works on, so that a panic in the pass tells which socket to throw
+  away. Read it only after a panic: a pass clears it at its start alone.
 - **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.

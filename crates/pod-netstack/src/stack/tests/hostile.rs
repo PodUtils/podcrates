@@ -54,6 +54,9 @@ async fn a_segment_behind_the_buffer(size: usize, connects: bool) -> io::Result<
             return Err(io::Error::other(format!("the app reads other bytes after byte {at}")));
         }
     }
+    if net.stats().panics > 0 {
+        return Err(io::Error::other("the net caught a panic"));
+    }
     net.shutdown().await;
     Ok(())
 }

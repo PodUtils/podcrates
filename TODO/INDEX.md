@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1671 entries: 220 open, 70 partial, 11 blocked, 1370 done.**
+**1672 entries: 220 open, 71 partial, 11 blocked, 1370 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
-| P0 | 0 | 1 | 0 | 6 | 7 |
+| P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 12 | 35 | 0 | 360 | 407 |
 | P2 | 107 | 18 | 7 | 735 | 867 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 220 | 70 | 11 | 1370 | 1671 |
+| **All** | 220 | 71 | 11 | 1370 | 1672 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1714,6 +1714,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4563](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a segment behind the receive buffer stops the reactor |
 | [T-4564](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a SYN of the peer before the own SYN left stops the reactor |
 | [T-4565](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a RST in a window that does not exist stops the reactor |
+| [T-4566](transport.md) | P0 | S | M1 | feature | partial | `pod-netstack`: a panic in smoltcp ends one socket, and not the stack |
 | [T-4567](transport.md) | P2 | M | M1 | defect | open | `pod-netstack`: the first sequence numbers of smoltcp follow from some of them |
 | [T-4569](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: the Split-HTTP transport gets 404 from the daemon |
 | [T-4570](transport.md) | P2 | M | M4 | defect | open | `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host |

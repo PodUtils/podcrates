@@ -29,11 +29,12 @@ impl InterfaceInner {
             &self.caps.checksum
         ));
 
-        for tcp_socket in sockets
+        for (handle, tcp_socket) in sockets
             .items_mut()
-            .filter_map(|i| Socket::downcast_mut(&mut i.socket))
+            .filter_map(|i| Some((i.meta.handle, Socket::downcast_mut(&mut i.socket)?)))
         {
             if tcp_socket.accepts(self, &ip_repr, &tcp_repr) {
+                self.socket_at_work = Some(handle);
                 return tcp_socket
                     .process(self, &ip_repr, &tcp_repr)
                     .map(|(ip, tcp)| Packet::new(ip, IpPayload::Tcp(tcp)));

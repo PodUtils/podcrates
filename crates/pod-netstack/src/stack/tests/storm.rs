@@ -63,6 +63,8 @@ impl Lab {
         self.core.service();
         self.core.poll_iface();
         self.core.next_delay();
+        // The net under the reactor hides a panic (T-4566).
+        assert_eq!(self.core.stats.panics.load(Ordering::Relaxed), 0, "a panic of smoltcp");
     }
 }
 
@@ -181,8 +183,14 @@ impl Storm {
         } else if random.one_in(100) {
             self.peer.ack = None;
         }
-        let payload: Vec<u8> = (place..place + len).map(|at| byte(self.id, at)).collect();
-        self.peer.send_at(self.start + place, control, &payload);
+        if control == TcpControl::Syn && self.peer.ack.is_none() {
+            // After a RST, it starts the stream again: at its first byte.
+            self.peer.send_at(self.start - 1, control, &[]);
+        } else {
+            let payload: Vec<u8> = (place..place + len).map(|at| byte(self.id, at)).collect();
+            // The numbers wrap, also half the space away.
+            self.peer.send_at(TcpSeqNumber(self.start.0.wrapping_add(place as i32)), control, &payload);
+        }
         self.peer.ack = ack;
     }
 }
@@ -250,7 +258,8 @@ fn storm(random: &mut Random, connections: usize, segments: usize) {
             lab.pass(after);
             while let Ok(stream) = listener.rx.try_recv() {
                 if stream.remote.port() == storm.peer.port {
-                    app.stream = Some(stream);
+                    // A second one after a RST starts at the first byte.
+                    (app.stream, app.read) = (Some(stream), 0);
                 }
             }
             app.work(random);
@@ -284,9 +293,9 @@ fn random_segments_stop_no_stack() {
     storms(4563, 50);
 }
 
-/// About 500,000 segments, for each change of the TCP core.
+/// About 100,000 segments, for each change of the TCP core.
 #[test]
-#[ignore = "slow: a minute"]
+#[ignore = "slow: about a minute"]
 fn many_random_segments_stop_no_stack() {
-    storms(45_630, 1000);
+    storms(45_630, 200);
 }

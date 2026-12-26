@@ -37,7 +37,7 @@ use super::fragmentation::{Fragmenter, FragmentsBuffer};
 
 #[cfg(any(feature = "medium-ethernet", feature = "medium-ieee802154"))]
 use super::neighbor::{Answer as NeighborAnswer, Cache as NeighborCache};
-use super::socket_set::SocketSet;
+use super::socket_set::{SocketHandle, SocketSet};
 use crate::config::{
     IFACE_MAX_ADDR_COUNT, IFACE_MAX_PREFIX_COUNT, IFACE_MAX_SIXLOWPAN_ADDRESS_CONTEXT_COUNT,
 };
@@ -146,6 +146,8 @@ pub struct InterfaceInner {
     tag: u16,
     ip_addrs: Vec<IpCidr, IFACE_MAX_ADDR_COUNT>,
     any_ip: bool,
+    /// See [`Interface::socket_at_work`].
+    socket_at_work: Option<SocketHandle>,
     #[cfg(feature = "proto-ipv6-slaac")]
     slaac_enabled: bool,
     #[cfg(feature = "proto-ipv6-slaac")]
@@ -275,6 +277,7 @@ impl Interface {
                 hardware_addr: config.hardware_addr,
                 ip_addrs: Vec::new(),
                 any_ip: false,
+                socket_at_work: None,
                 routes: Routes::new(),
                 #[cfg(any(feature = "medium-ethernet", feature = "medium-ieee802154"))]
                 neighbor_cache: NeighborCache::new(),
@@ -441,6 +444,14 @@ impl Interface {
         self.inner.any_ip
     }
 
+    /// The last socket that the last call of `poll_ingress_single`, `poll_egress` or `poll_at`
+    /// worked on. After a panic in that call, it is the only socket that can be half changed.
+    /// Each of these calls and `poll_maintenance` clears it at its start, not at its end: read it
+    /// only after a panic inside one of them.
+    pub fn socket_at_work(&self) -> Option<SocketHandle> {
+        self.inner.socket_at_work
+    }
+
     /// Get the packet reassembly timeout.
     #[cfg(feature = "_proto-fragmentation")]
     pub fn reassembly_timeout(&self) -> Duration {
@@ -522,6 +533,7 @@ impl Interface {
         sockets: &mut SocketSet<'_>,
     ) -> PollResult {
         self.inner.now = timestamp;
+        self.inner.socket_at_work = None;
 
         match self.inner.caps.medium {
             #[cfg(feature = "medium-ieee802154")]
@@ -561,6 +573,7 @@ impl Interface {
         sockets: &mut SocketSet<'_>,
     ) -> PollIngressSingleResult {
         self.inner.now = timestamp;
+        self.inner.socket_at_work = None;
 
         #[cfg(feature = "_proto-fragmentation")]
         self.fragments.assembler.remove_expired(timestamp);
@@ -573,6 +586,7 @@ impl Interface {
     /// This is guaranteed to always perform a bounded amount of work.
     pub fn poll_maintenance(&mut self, timestamp: Instant) {
         self.inner.now = timestamp;
+        self.inner.socket_at_work = None;
 
         #[cfg(feature = "_proto-fragmentation")]
         self.fragments.assembler.remove_expired(timestamp);
@@ -593,6 +607,7 @@ impl Interface {
     /// [Instant]: struct.Instant.html
     pub fn poll_at(&mut self, timestamp: Instant, sockets: &SocketSet<'_>) -> Option<Instant> {
         self.inner.now = timestamp;
+        self.inner.socket_at_work = None;
 
         #[cfg(feature = "_proto-fragmentation")]
         if !self.fragmenter.is_empty() {
@@ -603,6 +618,7 @@ impl Interface {
         let mut res = sockets
             .items()
             .filter_map(|item| {
+                self.inner.socket_at_work = Some(item.meta.handle);
                 let socket_poll_at = item.socket.poll_at(&mut self.inner);
                 match item.meta.poll_at(
                     socket_poll_at,
@@ -723,6 +739,7 @@ impl Interface {
 
         let mut result = PollResult::None;
         for item in sockets.items_mut() {
+            self.inner.socket_at_work = Some(item.meta.handle);
             if !item
                 .meta
                 .egress_permitted(self.inner.now, |ip_addr| self.inner.has_neighbor(&ip_addr))

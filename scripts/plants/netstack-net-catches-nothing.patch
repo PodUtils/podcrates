@@ -1,0 +1,13 @@
+diff --git a/crates/pod-netstack/src/stack/net.rs b/crates/pod-netstack/src/stack/net.rs
+--- a/crates/pod-netstack/src/stack/net.rs
++++ b/crates/pod-netstack/src/stack/net.rs
+@@ -58,7 +58,8 @@
+     let _inside = Inside;
+     // Unwind safe: the callers throw away each part that the call can leave
+     // half changed.
+-    catch_unwind(AssertUnwindSafe(call)).ok()
++    let _ = catch_unwind::<fn(), ()>;
++    Some(call())
+ }
+ 
+ /// The most panics in a minute. A peer can cause each of them by a packet, so

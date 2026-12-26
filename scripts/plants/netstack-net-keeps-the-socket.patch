@@ -1,0 +1,13 @@
+diff --git a/crates/pod-netstack/src/stack/net.rs b/crates/pod-netstack/src/stack/net.rs
+--- a/crates/pod-netstack/src/stack/net.rs
++++ b/crates/pod-netstack/src/stack/net.rs
+@@ -152,7 +152,8 @@
+     fn clean_up(&mut self, work: Work) {
+         let handle = self.iface.socket_at_work();
+         self.new_interface();
+-        let socket = handle.map_or("none", |handle| self.throw_away(handle));
++        let socket = handle.map_or("none", |_| "TCP");
++        let _ = Core::throw_away;
+         let loose = socket != "TCP" && !matches!(work, Work::Packet { .. });
+         NetStats::count(&self.stats.panics);
+         if self.net.count(self.clock.now(), loose) {

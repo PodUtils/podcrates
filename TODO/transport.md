@@ -10914,6 +10914,43 @@ sh scripts/plant-each.sh netstack-listens-again-with-the-old-window netstack-win
 
 2026-12-26, the commit of this entry. Tests: `stack::tests::across::a_reset_before_the_syn_ack_meets_no_window_of_the_last_peer`, `stack::tests::across::a_reset_after_a_fin_at_the_end_of_the_window_stops_no_stack` and `stack::tests::presyn::a_listen_socket_keeps_nothing_of_a_handshake_that_a_reset_ended`. `cargo test --all-features` of `pod-netstack`, `pod-warp`, `pod-wg` and `pod-hold` passes, and each plant is caught. A fuzzer of the patched TCP core sent 42 million packets with no panic.
 
+# T-4566: `pod-netstack`: a panic in smoltcp ends one socket, and not the stack
+
+**Source:** T-4563 to T-4565, 2026-12-26: three packets of a hostile peer could each stop a stack.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A panic in smoltcp ends the reactor, and with it each connection of the stack. The next fault of this kind would stop a router again.
+
+## Premise
+
+- Read and tested: after a panic with unwinding, nobody waits for ever. A read, a write, a handshake and a UDP receive end with `ConnectionReset` and the cause, a new command and an accept with `BrokenPipe`. `NetStack::stop_reason` and `NetStack::stopped` give the cause. Before this entry, an accept did not name it.
+- Read: with `panic = "abort"`, a panic ends the process. `PodUtils/podssh`, `PodUtils/podvm` and `PodUtils/podrunner` build so, and `PodUtils/podnet` does not.
+- Read in smoltcp: one call works on one packet, on the interface and on one socket at a time. The marker of the fork (`Interface::socket_at_work`) names that socket.
+
+## Approach
+
+1. `Core::caught` in `crates/pod-netstack/src/stack/net.rs` runs the work on one inbound packet, one poll of the outbound packets and the look at the timers, and catches a panic.
+2. After a panic, each part that can be half changed goes away: the packet, the socket at work and the interface with its fragments. The app of a TCP socket reads a reset with its cause, and the peer gets a RST. A UDP socket loses its datagrams and keeps its port.
+3. `NetStats::panics` counts each one. The log tells the place, the protocol and the sizes, never the bytes.
+4. The stack stops in the way of the Premise after 1000 panics in a minute, or after 16 for which neither a packet nor a TCP socket went away.
+5. `panic_is_caught` tells a panic hook that the net catches this panic.
+6. A test of a hostile segment asks for zero caught panics: the net hides them.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib net::
+sh scripts/plant-each.sh netstack-net-catches-nothing netstack-net-keeps-the-socket
+```
+
+The cost on the fast path is under 1 % of the CPU: two builds, one with the net and one without it, in alternation.
+
 # T-4567: `pod-netstack`: the first sequence numbers of smoltcp follow from some of them
 
 **Source:** a review of the TCP core of smoltcp 0.14, 2026-12-26.

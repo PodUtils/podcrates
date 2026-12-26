@@ -1,0 +1,7 @@
+# The net catches the panic and leaves the socket at work in the stack: a half
+# changed socket goes on, and its app waits.
+ENTRY=T-4566
+GROUP=netstack
+EXPECT='the read waits for ever'
+RUN='cargo test -p pod-netstack --lib -- stack::tests::net::a_panic_at_a_packet_ends_its_connection_only'
+LIMIT=900

@@ -109,7 +109,7 @@ impl Core {
         let stalled = Arc::new(AtomicBool::new(false));
         self.listeners.push(Listener { local, handles: vec![handle], accept_tx, stalled: stalled.clone() });
         self.emit(StackEvent::ListenerBound { addr });
-        Ok(TcpListener { local: addr, rx, stalled, kick: self.kick.clone() })
+        Ok(TcpListener { local: addr, rx, stalled, kick: self.kick.clone(), halt: self.halt.clone() })
     }
 
     /// Own `ip` for a listener on an address that the stack does not own
