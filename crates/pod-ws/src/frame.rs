@@ -124,24 +124,54 @@ pub fn encode_slice(fin: bool, opcode: u8, payload: &[u8], role: Role, masking_k
 /// The first bytes of a frame, up to its length: the masking key of a client
 /// and the payload come after them.
 pub(crate) fn push_head(out: &mut Vec<u8>, fin: bool, opcode: u8, len: usize, role: Role) {
-    out.push((if fin { 0x80 } else { 0x00 }) | (opcode & 0x0f));
+    out.extend_from_slice(&HeadBytes::of(fin, opcode, len, role, None));
+}
 
-    let mask_bit = match role {
-        // The mask bit is set unconditionally on the client path. RFC 6455
-        // §5.3 requires it and a server tolerates its absence while every
-        // proxy in between does not.
-        Role::Client => 0x80u8,
-        Role::Server => 0x00,
-    };
+/// The bytes of a frame before its payload.
+pub(crate) struct HeadBytes {
+    bytes: [u8; 14],
+    len: usize,
+}
 
-    if len < 126 {
-        out.push(mask_bit | len as u8);
-    } else if len <= u16::MAX as usize {
-        out.push(mask_bit | LENGTH_16_MARKER);
-        out.extend_from_slice(&(len as u16).to_be_bytes());
-    } else {
-        out.push(mask_bit | LENGTH_64_MARKER);
-        out.extend_from_slice(&(len as u64).to_be_bytes());
+impl HeadBytes {
+    /// The first bytes of a frame of `len` bytes, and the masking `key` of a
+    /// client's where one is given.
+    pub(crate) fn of(fin: bool, opcode: u8, len: usize, role: Role, key: Option<[u8; 4]>) -> HeadBytes {
+        let mask_bit = match role {
+            // The mask bit is set unconditionally on the client path. RFC 6455
+            // §5.3 requires it and a server tolerates its absence while every
+            // proxy in between does not.
+            Role::Client => 0x80u8,
+            Role::Server => 0x00,
+        };
+        let mut head = HeadBytes { bytes: [0; 14], len: 0 };
+        head.push(&[(if fin { 0x80 } else { 0x00 }) | (opcode & 0x0f)]);
+        if len < 126 {
+            head.push(&[mask_bit | len as u8]);
+        } else if len <= u16::MAX as usize {
+            head.push(&[mask_bit | LENGTH_16_MARKER]);
+            head.push(&(len as u16).to_be_bytes());
+        } else {
+            head.push(&[mask_bit | LENGTH_64_MARKER]);
+            head.push(&(len as u64).to_be_bytes());
+        }
+        if let Some(key) = key {
+            head.push(&key);
+        }
+        head
+    }
+
+    fn push(&mut self, part: &[u8]) {
+        self.bytes[self.len..self.len + part.len()].copy_from_slice(part);
+        self.len += part.len();
+    }
+}
+
+impl std::ops::Deref for HeadBytes {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        &self.bytes[..self.len]
     }
 }
 
@@ -157,6 +187,41 @@ pub fn decode(input: &[u8], role: Role) -> Result<Option<(Frame, usize)>, WsErro
 
 /// [`decode`], with `cap` in the place of the forward cap.
 pub fn decode_capped(input: &[u8], role: Role, cap: usize) -> Result<Option<(Frame, usize)>, WsError> {
+    let Some(head) = decode_head(input, role, cap)? else { return Ok(None) };
+    let mut payload = vec![0; head.len];
+    head.payload(input, &mut payload);
+    Ok(Some((Frame { fin: head.fin, opcode: head.opcode, payload }, head.end())))
+}
+
+/// What a whole frame at the front of some bytes says before its payload.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Head {
+    pub(crate) fin: bool,
+    pub(crate) opcode: u8,
+    /// The bytes of the payload, which starts at `at`.
+    pub(crate) len: usize,
+    at: usize,
+    key: Option<[u8; 4]>,
+}
+
+impl Head {
+    /// The bytes of the whole frame.
+    pub(crate) fn end(&self) -> usize {
+        self.at + self.len
+    }
+
+    /// The payload of the frame at the front of `input`, unmasked, into `out`
+    /// of [`Head::len`] bytes.
+    pub(crate) fn payload(&self, input: &[u8], out: &mut [u8]) {
+        out.copy_from_slice(&input[self.at..self.end()]);
+        if let Some(key) = self.key {
+            apply_mask(out, key);
+        }
+    }
+}
+
+/// The head of the frame at the front of `input`, once the whole frame is there.
+pub(crate) fn decode_head(input: &[u8], role: Role, cap: usize) -> Result<Option<Head>, WsError> {
     if input.len() < 2 {
         return Ok(None);
     }
@@ -275,11 +340,7 @@ pub fn decode_capped(input: &[u8], role: Role, cap: usize) -> Result<Option<(Fra
     if input.len() < cursor + payload_len {
         return Ok(None);
     }
-    let mut payload = input[cursor..cursor + payload_len].to_vec();
-    if let Some(key) = masking_key {
-        apply_mask(&mut payload, key);
-    }
-    Ok(Some((Frame { fin, opcode, payload }, cursor + payload_len)))
+    Ok(Some(Head { fin, opcode, len: payload_len, at: cursor, key: masking_key }))
 }
 
 /// **The mask is a bijection, so encode-then-decode is the identity.** This

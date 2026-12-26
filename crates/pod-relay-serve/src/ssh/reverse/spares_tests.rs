@@ -239,12 +239,12 @@ async fn a_spares_bytes_wait_for_its_leg_and_too_many_close_it() {
     let node = pair.lock().sockets.node_outbox().unwrap();
     assert_eq!(asked(&pair, &ask(2)), Ok(2));
     let ids: Vec<SessionId> = texts(&node_end, 2).await.iter().map(id_of).collect();
-    assert_eq!(data(&mut pair.lock(), &node, &ids[0], b"x"), Err((1003, "data before ready")));
+    assert_eq!(data(&mut pair.lock(), &node, &ids[0], b"x".to_vec().into()), Err((1003, "data before ready")));
     ready(&pair, &ids[0]);
     ready(&pair, &ids[1]);
-    assert_eq!(data(&mut pair.lock(), &node, &ids[0], b"SSH-2.0-banner\r\n"), Ok(()));
+    assert_eq!(data(&mut pair.lock(), &node, &ids[0], b"SSH-2.0-banner\r\n".to_vec().into()), Ok(()));
     let flood = vec![0u8; HELD + 1];
-    assert_eq!(data(&mut pair.lock(), &node, &ids[1], &flood), Ok(()));
+    assert_eq!(data(&mut pair.lock(), &node, &ids[1], flood.into()), Ok(()));
     assert!(!pair.lock().sockets.spares.holds(&ids[1]), "past 64 KiB it closed");
     assert_eq!(leg(&pair, &operator, numbered(1)), Ok((ids[0], true)));
     assert_eq!(id_of(&texts(&operator_end, 1).await[0]), ids[0], "ready first");

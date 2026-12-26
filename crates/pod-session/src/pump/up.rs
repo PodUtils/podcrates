@@ -3,7 +3,10 @@
 
 use std::sync::Mutex;
 
-use tokio::io::{AsyncRead, AsyncReadExt};
+use std::sync::Arc;
+
+use pod_ws::{Body, Pool, Reads};
+use tokio::io::AsyncRead;
 use tokio::sync::{Notify, mpsc};
 
 use super::super::cause;
@@ -51,7 +54,7 @@ async fn until(state: &Mutex<Link>, room: &Notify, fits: impl Fn(&Link) -> bool)
 pub(super) async fn run<R>(
     app: &mut R,
     again: Vec<u8>,
-    data: mpsc::Sender<Vec<u8>>,
+    data: mpsc::Sender<Body>,
     state: &Mutex<Link>,
     (room, waits, outbox): (&Notify, &Waits, &Outbox),
     watch: &Watch,
@@ -75,7 +78,7 @@ where
             watch.sending(state, outbox, (end - size as u64, end), size >= watch.chunk());
         }
         waits.up(UpWait::Writer);
-        if data.send(record.to_vec()).await.is_err() {
+        if data.send(record.to_vec().into()).await.is_err() {
             return std::future::pending().await;
         }
         rest = &rest[end..];
@@ -85,7 +88,9 @@ where
         waits.up(UpWait::Done);
         return None;
     }
-    let mut buf = vec![0u8; watch.chunk()];
+    // One buffer for a record, from the read to the link: its head goes into
+    // the room in front of the bytes, and the writer gives it back.
+    let mut reads = Reads::new(Arc::new(Pool::default()), watch.chunk());
     loop {
         let space = loop {
             // Asked for before the check, so that an `ACK` between the two is
@@ -103,17 +108,16 @@ where
             watch.hold.until(false).await;
             continue;
         }
-        let want = buf.len().min(space);
         waits.up(UpWait::Target);
         // A read is cancel safe: a hold that starts while it waits leaves
         // the bytes in the application's pipe.
         let read = tokio::select! {
             biased;
             () = watch.hold.until(true) => continue,
-            read = app.read(&mut buf[..want]) => read,
+            read = reads.next_within(app, space) => read,
         };
-        let n = match read {
-            Ok(0) => {
+        let mut bytes = match read {
+            Ok(bytes) if bytes.is_empty() => {
                 waits.up(UpWait::Done);
                 return None;
             }
@@ -123,16 +127,18 @@ where
                 lock(state).app_failed(cause::read_failed(&e));
                 return None;
             }
-            Ok(n) => n,
+            Ok(bytes) => bytes,
         };
-        let mut records = Vec::with_capacity(n + 16);
-        if let Err(e) = lock(state).send(&buf[..n], &mut records) {
-            return Some(End::Broken(e));
-        }
+        let n = bytes.len();
+        let head = match lock(state).head_for(&bytes) {
+            Ok(head) => head,
+            Err(e) => return Some(End::Broken(e)),
+        };
+        bytes.prepend(&head);
         let end = lock(state).sent();
-        watch.sending(state, outbox, (end - n as u64, end), n == buf.len());
+        watch.sending(state, outbox, (end - n as u64, end), n == watch.chunk());
         waits.up(UpWait::Writer);
-        if data.send(records).await.is_err() {
+        if data.send(bytes).await.is_err() {
             // The writer is gone, and its own end ends the link.
             return std::future::pending().await;
         }

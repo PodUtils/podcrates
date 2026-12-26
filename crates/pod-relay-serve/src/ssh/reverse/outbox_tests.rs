@@ -201,7 +201,7 @@ async fn each_lawful_message_passes_the_limits_of_a_reverse_socket() {
         for piece in [size, 1000] {
             client.write_all(&fragments(opcode, &vec![b'x'; size], piece)).await.unwrap();
             let got = tokio::time::timeout(LIMIT, frames.recv()).await.expect("in time").expect("open").expect("read");
-            assert_eq!((got.opcode, got.payload.len()), (opcode, size), "in pieces of {piece}");
+            assert_eq!((got.opcode, got.body.len()), (opcode, size), "in pieces of {piece}");
         }
     }
     reader.abort();
@@ -218,6 +218,6 @@ async fn fragments_past_the_limit_end_a_reverse_socket() {
     let sent = fragments(frame::OPCODE_BINARY, &vec![b'x'; READS.message + 1], 64 * 1024);
     client.write_all(&sent).await.unwrap();
     let got = tokio::time::timeout(LIMIT, frames.recv()).await.expect("in time").expect("the end");
-    assert!(matches!(got, Err(SessionError::TooLarge(_))), "{:?}", got.map(|f| f.payload.len()));
+    assert!(matches!(got, Err(SessionError::TooLarge(_))), "{:?}", got.map(|f| f.body.len()));
     const { assert!(WAITING * READS.message <= 4 << 20) };
 }

@@ -6,17 +6,23 @@
 //! knew, goes on. The bytes in come into a buffer of their own, not a read
 //! of one frame, as a read that a hold cut would lose what it had read.
 
+use std::time::Duration;
+
 use snow::StatelessTransportState;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
 
 use super::stall::{Waits, Way};
-use super::{Channel, sealed};
-use crate::frame::{DATA, END, NET};
+use super::{Channel, seal_into};
+use crate::frame::{DATA, END, LENGTH, NET};
 use crate::hold::{Hold, held};
-use crate::{Error, MAX_DATA, MAX_MESSAGE, TAG};
+use crate::{Error, MAX_DATA, TAG};
 
 /// The most bytes read from the peer at once.
 const CHUNK: usize = 64 * 1024;
+/// The bytes of a read that waits with nothing before it, and how long the
+/// larger buffers wait for the next byte: an idle session holds none.
+const FIRST_READ: usize = 4 * 1024;
+const REST: Duration = Duration::from_secs(1);
 
 /// Where a carry starts: at the session's start, or where a handover held
 /// it in the binary before this one.
@@ -54,18 +60,21 @@ pub struct Held<T, A> {
     pub net: Option<pod_identity::PublicKey>,
 }
 
-/// The first whole frame of `buf`, taken out of it; `None` while it is cut
-/// short. An empty frame is none that the channel has.
+/// The message of the first whole frame of `buf`; `None` while it is cut short.
+/// An empty frame is none that the channel has.
+fn first_message(buf: &[u8]) -> Result<Option<&[u8]>, Error> {
+    let Some((len, rest)) = buf.split_first_chunk::<LENGTH>() else { return Ok(None) };
+    match usize::from(u16::from_be_bytes(*len)) {
+        0 => Err(Error::Malformed("an empty frame".into())),
+        len => Ok(rest.get(..len)),
+    }
+}
+
+/// [`first_message`], taken out of `buf`.
+#[cfg(any(test, feature = "fuzzing"))]
 pub(crate) fn take_frame(buf: &mut Vec<u8>) -> Result<Option<Vec<u8>>, Error> {
-    let Some(len) = buf.get(..2).map(|b| usize::from(u16::from_be_bytes([b[0], b[1]]))) else { return Ok(None) };
-    if len == 0 {
-        return Err(Error::Malformed("an empty frame".into()));
-    }
-    if buf.len() < 2 + len {
-        return Ok(None);
-    }
-    let message = buf[2..2 + len].to_vec();
-    buf.drain(..2 + len);
+    let Some(message) = first_message(buf)?.map(<[u8]>::to_vec) else { return Ok(None) };
+    buf.drain(..LENGTH + message.len());
     Ok(Some(message))
 }
 
@@ -88,6 +97,14 @@ fn open(
         return Err(Error::Malformed("a message with no type".into()));
     }
     Ok((plain[0], n))
+}
+
+/// The end of `read`, or `None` after `wait`; with no `wait`, no timer.
+async fn within<F: Future>(wait: Option<Duration>, read: F) -> Option<F::Output> {
+    match wait {
+        Some(wait) => tokio::time::timeout(wait, read).await.ok(),
+        None => Some(read.await),
+    }
 }
 
 /// The error of a failed read of the application, or a failed write to it:
@@ -117,22 +134,37 @@ where
     if ended {
         return Ok(true);
     }
-    let mut buf = vec![0u8; chunk.clamp(1, MAX_DATA)];
+    // The type of a message, then the bytes that one read gives; and the frame of
+    // the sealed message. Both serve each message, and go after a rest.
+    let most = chunk.clamp(1, MAX_DATA);
+    let mut plain = vec![DATA; 1 + most.min(FIRST_READ)];
+    let mut frame = Vec::new();
     loop {
+        let wait = (plain.len() > 1 + FIRST_READ).then_some(REST);
         // A read that the hold cuts took nothing: a read is the one await
         // that a hold ends, and a message, once read, goes out whole.
-        let n = tokio::select! {
+        let read = tokio::select! {
             biased;
             () = held(hold) => return Ok(false),
-            read = from_app.read(&mut buf) => read.map_err(app_failed)?,
+            read = within(wait, from_app.read(&mut plain[1..])) => read,
         };
+        let Some(read) = read else {
+            (plain, frame) = (vec![DATA; 1 + FIRST_READ], Vec::new());
+            continue;
+        };
+        let n = read.map_err(app_failed)?;
         if n == 0 {
             // The stream stays open: the peer's bytes can still come.
-            waits.write(Way::Out, to_peer, &sealed(state, sent, END, &[])?, 0).await.map_err(Error::Io)?;
+            let n = seal_into(state, sent, &[END], &mut frame)?;
+            waits.write(Way::Out, to_peer, &frame[..n], 0).await.map_err(Error::Io)?;
             return Ok(true);
         }
         waits.read(Way::Out, n);
-        waits.write(Way::Out, to_peer, &sealed(state, sent, DATA, &buf[..n])?, 0).await.map_err(Error::Io)?;
+        let sealed = seal_into(state, sent, &plain[..1 + n], &mut frame)?;
+        waits.write(Way::Out, to_peer, &frame[..sealed], 0).await.map_err(Error::Io)?;
+        if n == FIRST_READ && n < most {
+            plain.resize(1 + most, DATA);
+        }
     }
 }
 
@@ -159,15 +191,24 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
             if in_ended {
                 return Ok((true, buf));
             }
-            let (mut chunk, mut plain) = (vec![0u8; CHUNK], vec![0u8; MAX_MESSAGE]);
+            // The messages before `at` were taken. Both buffers serve each
+            // message, and go after a rest.
+            let (mut at, mut plain) = (0, Vec::new());
             loop {
-                while let Some(message) = take_frame(&mut buf)? {
-                    match open(state, &mut received, &message, &mut plain)? {
+                while let Some(message) = first_message(&buf[at..])? {
+                    if plain.len() < message.len() {
+                        plain.resize(message.len(), 0);
+                    }
+                    let opened = open(state, &mut received, message, &mut plain)?;
+                    at += LENGTH + message.len();
+                    match opened {
                         (DATA, n) => {
-                            waits.write(Way::In, &mut to_app, &plain[1..n], buf.len()).await.map_err(app_failed)?;
+                            let left = buf.len() - at;
+                            waits.write(Way::In, &mut to_app, &plain[1..n], left).await.map_err(app_failed)?;
                         }
                         (END, _) => {
                             let _ = to_app.shutdown().await;
+                            buf.drain(..at);
                             return Ok((true, buf));
                         }
                         // The binary says what it did with the document; the
@@ -180,17 +221,23 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
                         (kind, _) => return Err(Error::Malformed(format!("a message of type {kind} in a session"))),
                     }
                 }
+                buf.drain(..std::mem::take(&mut at));
+                let awake = !plain.is_empty();
+                buf.reserve(if awake { CHUNK } else { FIRST_READ });
                 let n = tokio::select! {
                     biased;
                     () = held(hold) => return Ok((false, buf)),
-                    read = from_peer.read(&mut chunk) => read.map_err(Error::Io)?,
+                    () = tokio::time::sleep(REST), if awake && buf.is_empty() => {
+                        (buf, plain) = (Vec::new(), Vec::new());
+                        continue;
+                    }
+                    read = from_peer.read_buf(&mut buf) => read.map_err(Error::Io)?,
                 };
                 // An end where a frame would start, or inside one: a cut.
                 if n == 0 {
                     return Err(Error::Cut);
                 }
                 waits.read(Way::In, n);
-                buf.extend_from_slice(&chunk[..n]);
             }
         };
         let (out_done, (in_done, unread)) = tokio::try_join!(out, inbound)?;

@@ -163,7 +163,8 @@ mod tests {
 
     /// The node's target sends 32 KiB; the operator's application takes
     /// 1 KiB and then reads no more: one line after 20 s, with the bytes
-    /// held, and none before; a quiet application and a quiet target give
+    /// held (a message of the first read, 4 KiB, and a part of the next one),
+    /// and none before; a quiet application and a quiet target give
     /// none. A byte taken ends the wait, and the new wait gives its line
     /// only after a new 20 s.
     #[tokio::test(start_paused = true)]
@@ -179,8 +180,8 @@ mod tests {
         assert!(tokio::time::timeout(secs(19), carries.as_mut()).await.is_err());
         assert!(lines.lock().unwrap().is_empty(), "no line in 19 s");
         assert!(tokio::time::timeout(secs(90), carries.as_mut()).await.is_err());
-        let first = "the application took no byte of the channel for 20 s, while 31744 bytes wait for it; the \
-                     channel read 32787 bytes from the layer, 0 of them not yet opened, and wrote 1024 bytes to the \
+        let first = "the application took no byte of the channel for 20 s, while 3072 bytes wait for it; the \
+                     channel read 8192 bytes from the layer, 4077 of them not yet opened, and wrote 1024 bytes to the \
                      application";
         assert_eq!(*lines.lock().unwrap(), [first]);
         // The application takes 1 KiB more: that wait ends, and a new one
@@ -189,7 +190,7 @@ mod tests {
         assert!(tokio::time::timeout(secs(19), carries.as_mut()).await.is_err());
         assert_eq!(lines.lock().unwrap().len(), 1, "no new line in 19 s of the new wait");
         assert!(tokio::time::timeout(secs(2), carries.as_mut()).await.is_err());
-        let second = first.replace("31744 bytes wait", "30720 bytes wait").replace("wrote 1024", "wrote 2048");
+        let second = first.replace("3072 bytes wait", "2048 bytes wait").replace("wrote 1024", "wrote 2048");
         assert_eq!(*lines.lock().unwrap(), [first.to_string(), second]);
         drop((user, far));
     }

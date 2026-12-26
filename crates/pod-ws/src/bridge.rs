@@ -191,21 +191,21 @@ where
     let ws_to_io = async {
         let copied = async {
             loop {
-                let message = match session.read_frame().await {
+                let message = match session.read_message().await {
                     Ok(message) => message,
                     Err(e) => break Err(Failure::from(e)),
                 };
                 if message.opcode == frame::OPCODE_CLOSE {
-                    let info = closed(&message.payload);
+                    let info = closed(&message.body);
                     if let Some(cb) = on_close.take() {
                         cb(info);
                     }
                     break Ok(());
                 }
-                if let Err(e) = io_w.write_all(&message.payload).await {
+                if let Err(e) = io_w.write_all(&message.body).await {
                     break Err(Failure::io(Stage::Connect, "writing to the local stream", e));
                 }
-                tally.add_in(message.payload.len() as u64);
+                tally.add_in(message.body.len() as u64);
             }
         };
         let ended = tokio::select! {

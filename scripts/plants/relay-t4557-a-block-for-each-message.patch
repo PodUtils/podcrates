@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/reverse/route.rs b/crates/pod-relay/src/reverse/route.rs
+--- a/crates/pod-relay/src/reverse/route.rs
++++ b/crates/pod-relay/src/reverse/route.rs
+@@ -217,7 +217,7 @@
+                     Ok(bytes) if bytes.is_empty() => break true,
+                     Err(_) => break false,
+                     Ok(bytes) => {
+-                        if tx.send(Out::Data(id, bytes)).await.is_err() {
++                        if tx.send(Out::Data(id, bytes.to_vec().into())).await.is_err() {
+                             break false;
+                         }
+                     }

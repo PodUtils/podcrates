@@ -84,14 +84,19 @@ pub async fn write_frame<W: AsyncWrite + Unpin>(w: &mut W, message: &[u8]) -> Re
 
 /// The bytes of one frame: the message's length, then the message.
 pub fn framed(message: &[u8]) -> Result<Vec<u8>, Error> {
-    let len = u16::try_from(message.len())
+    Ok([&length_of(message.len())?[..], message].concat())
+}
+
+/// The bytes of a message's length before it.
+pub const LENGTH: usize = 2;
+
+/// The length of a message of `len` bytes, as it goes before the message.
+pub fn length_of(len: usize) -> Result<[u8; LENGTH], Error> {
+    u16::try_from(len)
         .ok()
         .filter(|n| usize::from(*n) <= MAX_MESSAGE && *n > 0)
-        .ok_or_else(|| Error::Malformed(format!("a message of {} bytes", message.len())))?;
-    let mut out = Vec::with_capacity(2 + message.len());
-    out.extend_from_slice(&len.to_be_bytes());
-    out.extend_from_slice(message);
-    Ok(out)
+        .map(u16::to_be_bytes)
+        .ok_or_else(|| Error::Malformed(format!("a message of {len} bytes")))
 }
 
 /// The body of a verdict with no seed, as an older node sends it.

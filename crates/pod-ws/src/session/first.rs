@@ -3,9 +3,9 @@
 
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use super::RelaySession;
+use super::{Message, RelaySession};
 use crate::error::SessionError;
-use crate::frame::{self, Frame};
+use crate::frame;
 
 /// What ended the wait of [`RelaySession::first_data`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,14 +26,14 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         let reader = &mut *guard;
         loop {
             if let Some(kept) = reader.ahead.oldest() {
-                let closed = matches!(kept, Ok(Frame { opcode: frame::OPCODE_CLOSE, .. }));
+                let closed = matches!(kept, Ok(Message { opcode: frame::OPCODE_CLOSE, .. }));
                 return Ok(if closed { First::Closed } else { First::Data });
             }
             if reader.partial.is_some() || reader.pending.first().is_some_and(|first| !control(*first)) {
                 return Ok(First::Data);
             }
             // The front is a control frame, or nothing.
-            if let Some(message) = self.buffered(reader).await? {
+            if let Some(message) = self.buffered(reader, true).await? {
                 reader.ahead.keep(Ok(message));
             } else if reader.partial.is_none() && reader.pending.first().is_none_or(|first| control(*first)) {
                 self.fill(reader).await?;

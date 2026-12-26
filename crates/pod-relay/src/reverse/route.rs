@@ -12,7 +12,8 @@ use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use tokio::io::{AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use pod_ws::body::{Body, Reads};
+use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tokio::sync::{Notify, mpsc, oneshot};
 
 use super::framing::SessionId;
@@ -24,7 +25,7 @@ use super::serve::{Out, Outbox};
 /// it and how many may, and its two copies (to it, then from it), which stop
 /// at once when it stalls.
 pub(super) struct Route {
-    data: mpsc::UnboundedSender<Vec<u8>>,
+    data: mpsc::UnboundedSender<Body>,
     waiting: Arc<AtomicUsize>,
     limit: usize,
     /// When the copy to the local side last moved: a write ended, or it
@@ -75,13 +76,14 @@ pub(super) fn known(routes: &Routes, pending: &Pending, id: &SessionId) -> bool 
     lock(routes).contains_key(id) || lock(pending).contains(id)
 }
 
-/// Give a frame's payload to its session without waiting. Waiting for a
+/// Give a frame's payload to its session without waiting, in the buffer in
+/// which it came. Waiting for a
 /// local side would stop every session of the socket, as the relay has no
 /// flow control for one session. A queue past its handler's bytes whose copy
 /// did not move for [`STALL_GRACE`], or past [`HARD_LIMIT`] times them, means
 /// that the local side reads no more, and that session ends here: true when
 /// it did. The relay sends in bursts: a local side that reads gets them.
-pub(super) fn offer(routes: &Routes, id: SessionId, payload: &[u8]) -> bool {
+pub(super) fn offer(routes: &Routes, id: SessionId, payload: Body) -> bool {
     let mut routes = lock(routes);
     let Some(route) = routes.get(&id) else { return false };
     let after = route.waiting.load(Ordering::SeqCst) + payload.len();
@@ -98,7 +100,7 @@ pub(super) fn offer(routes: &Routes, id: SessionId, payload: &[u8]) -> bool {
     route.waiting.fetch_add(payload.len(), Ordering::SeqCst);
     // Sent; or the local writer is gone, and the session's own end tells the
     // relay.
-    let _ = route.data.send(payload.to_vec());
+    let _ = route.data.send(payload);
     false
 }
 
@@ -185,7 +187,7 @@ pub(super) async fn open<H: Handler>(
         }
     };
     let (mut local_read, local_write) = tokio::io::split(stream);
-    let (in_tx, in_rx) = mpsc::unbounded_channel::<Vec<u8>>();
+    let (in_tx, in_rx) = mpsc::unbounded_channel::<Body>();
     let (waiting, limit) = (Arc::new(AtomicUsize::new(0)), handler.queue_bytes());
     let (moved, born) = (Arc::new(AtomicU64::new(0)), Instant::now());
     let ends = copies.half_close.map(|idle| (idle, Arc::new(Ends::default())));
@@ -209,13 +211,13 @@ pub(super) async fn open<H: Handler>(
             if readied.await.is_err() {
                 return;
             }
-            let mut buf = vec![0u8; copies.chunk.clamp(1, CHUNK_BYTES)];
+            let mut reads = Reads::new(tx.pool.clone(), copies.chunk.clamp(1, CHUNK_BYTES));
             let read_end = loop {
-                match local_read.read(&mut buf).await {
-                    Ok(0) => break true,
+                match reads.next(&mut local_read).await {
+                    Ok(bytes) if bytes.is_empty() => break true,
                     Err(_) => break false,
-                    Ok(n) => {
-                        if tx.send(Out::Data(id, buf[..n].to_vec())).await.is_err() {
+                    Ok(bytes) => {
+                        if tx.send(Out::Data(id, bytes)).await.is_err() {
                             break false;
                         }
                     }
@@ -255,7 +257,7 @@ pub(super) async fn open<H: Handler>(
 async fn to_local<W: AsyncWrite + Unpin>(
     id: SessionId,
     mut write: W,
-    mut data: mpsc::UnboundedReceiver<Vec<u8>>,
+    mut data: mpsc::UnboundedReceiver<Body>,
     waiting: Arc<AtomicUsize>,
     clock: Moved,
     half: Option<(Duration, Arc<Ends>)>,

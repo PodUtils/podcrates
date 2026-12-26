@@ -19370,3 +19370,92 @@ cargo test -p pod-ws --all-features
 
 2026-12-26, the commit of T-4544. `a_message_past_the_mailbox_s_size_ends_its_connection` with a message of 8 MiB passes 0 runs
 of 10 before and 10 of 10 now on Windows Server 2022.
+
+# T-4557: `pod-ws`, `pod-session`, `pod-e2e`, `pod-relay`, `podrelay`: a bulk stream asks for large blocks of memory for each message
+
+**Source:** the coordinator, 2026-12-25, for the tag after v0.98.0; the measure of podnet (`PodUtils/podnet@T-966`).
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+Each layer of the reverse road makes a new block of 32 KiB to 64 KiB for each message, and copies the message into it. musl's allocator gives a large block back to the kernel at each `free`. So the node of podnet makes 152 `mmap` calls for each MB with `--seal`, and it needs 102 ms of CPU for each MB on a user-mode kernel. With mimalloc in the same source it needs 21 ms and makes no such call.
+
+A crate cannot choose the allocator of its caller. So the crates must ask for fewer large blocks.
+
+## Premise
+
+- Read: the seal of `pod-e2e` made three blocks for each message, `pod-ws` one for the mask and one for each frame that comes, `pod-relay` and `podrelay` one at each hand-over, `pod-session` one for each record each way.
+- Measured by podnet: the numbers of the Problem. The allocator of its binaries is musl's own (`mallocng`).
+- Counted at `e6d65e67` with a debug build, over both ends and the relay in one process: 144 to 333 blocks of more than 32 KiB for each MB.
+
+## Approach
+
+Written:
+
+1. `pod_ws::Body`: a payload with 64 bytes of room in front. Each layer puts its head there. `pod_ws::Pool` keeps the buffers of a session, and `crates/pod-ws/README.md`, "The buffers of a session", has its bounds.
+2. `RelaySession::read_message` and `RelaySession::send_body` read and send in that buffer. The mask and the head go into it in place. `read_frame` and `send_binary` stay.
+3. The node and the operator of `pod-relay`, the road of `podrelay`, `pod_ws::bridge` and the link of `pod-session` over a WebSocket pass a message on in the buffer in which it came.
+4. `pod-session` puts the head of a record in front of the bytes of the read, and the decoder uses its buffer again. `pod-e2e` has one buffer for the plain bytes and one for the frame, for each direction.
+5. The first read after a second of silence is of 4 KiB or less, and the larger buffers go in that second.
+6. `crates/pod-relay-serve/tests/large_buffers.rs` counts the large blocks of a stream over all layers, and fails over 8 for each MB. One layer with a block for each message brings 15. The plant is `relay-t4557-a-block-for-each-message`.
+7. `crates/pod-relay-serve/tests/relay_cost.rs` measures the CPU time of each part, the calls that map memory, and the memory of idle sessions.
+
+Counted after the change, twelve streams: 0.2 to 2.0 large blocks for each MB.
+
+CPU in ms for each MB at `66c34528` against `e6d65e67`, median of 5 runs in alternation, in brackets the range. A leased machine with 4 processors and a user-mode kernel, release builds for `x86_64-unknown-linux-musl`, 100 MB for each run, no delay and no TLS. One tick of the clock is 0.1 ms for each MB.
+
+| Allocator | Stream | Node | Operator | `podrelay` |
+| --- | --- | --- | --- | --- |
+| `cargo zigbuild` | sealed, the node sends | 12.9 (10.4 to 13.9), now 2.6 (2.1 to 3.6) | 6.7 (4.7 to 8.8), now 2.3 (1.8 to 2.6) | 4.4 (3.7 to 8.9), now 1.0 (1.0 to 1.5) |
+| `cargo zigbuild` | sealed, the operator sends | 7.4 (5.8 to 11.8), now 2.8 (2.4 to 2.9) | 13.9 (10.1 to 15.6), now 2.1 (1.8 to 2.2) | 4.4 (3.3 to 5.0), now 1.3 (0.9 to 1.5) |
+| `cargo zigbuild` | resumable, the node sends | 6.4 (5.9 to 6.6), now 1.3 (0.9 to 1.4) | 3.2 (2.4 to 3.6), now 1.2 (0.7 to 1.7) | 3.8 (3.4 to 4.6), now 1.1 (0.9 to 1.5) |
+| `cargo zigbuild` | resumable, the operator sends | 5.3 (4.1 to 8.6), now 1.2 (1.0 to 1.7) | 7.8 (7.2 to 9.8), now 1.1 (0.9 to 1.3) | 4.4 (2.8 to 4.8), now 1.1 (0.6 to 1.2) |
+| musl's own | sealed, the node sends | 12.3 (11.2 to 15.3), now 2.5 (2.4 to 3.9) | 5.4 (4.4 to 5.8), now 2.4 (2.2 to 2.6) | 4.0 (2.9 to 5.6), now 1.3 (1.1 to 2.2) |
+| musl's own | sealed, the operator sends | 6.2 (5.8 to 7.6), now 2.4 (2.0 to 3.9) | 12.6 (11.5 to 15.8), now 2.3 (2.0 to 3.1) | 4.0 (3.1 to 5.2), now 1.1 (0.9 to 1.5) |
+| musl's own | resumable, the node sends | 7.5 (6.3 to 8.6), now 1.6 (1.1 to 1.7) | 3.2 (2.5 to 3.5), now 1.1 (0.8 to 1.2) | 4.9 (3.3 to 5.6), now 1.1 (0.8 to 1.8) |
+| musl's own | resumable, the operator sends | 4.4 (3.2 to 4.8), now 1.4 (1.0 to 2.8) | 7.6 (6.8 to 8.8), now 1.5 (0.8 to 1.5) | 4.2 (3.8 to 5.4), now 1.3 (1.0 to 1.4) |
+| mimalloc | sealed, the node sends | 2.5 (2.1 to 3.3), now 2.2 (2.1 to 2.7) | 2.3 (1.8 to 2.8), now 2.4 (1.9 to 2.9) | 1.2 (1.1 to 1.5), now 1.1 (1.0 to 1.2) |
+| mimalloc | sealed, the operator sends | 2.4 (2.1 to 3.1), now 2.6 (1.9 to 2.7) | 2.4 (1.9 to 2.6), now 2.0 (1.7 to 2.6) | 1.2 (0.9 to 1.4), now 1.2 (0.8 to 1.3) |
+| mimalloc | resumable, the node sends | 1.5 (1.1 to 1.6), now 1.5 (1.0 to 2.0) | 1.0 (0.7 to 1.3), now 1.0 (0.7 to 1.4) | 1.1 (0.9 to 1.3), now 1.2 (1.1 to 1.8) |
+| mimalloc | resumable, the operator sends | 1.4 (0.8 to 1.6), now 1.3 (0.8 to 1.6) | 1.4 (1.2 to 1.8), now 1.5 (1.1 to 1.8) | 1.1 (0.8 to 1.7), now 1.3 (0.8 to 1.5) |
+
+A build of `cargo zigbuild` is the one that `podrelay` ships. With mimalloc the change gives no gain that this measure shows.
+
+The memory of each of 1000 idle sessions, with the relay, the node and the operator in one process, a build of `cargo zigbuild`:
+
+| Session | Before it carries a byte | After 256 KiB each way and a rest |
+| --- | --- | --- |
+| Sealed | 960 KiB, now 270 KiB | 3463 and 3432 KiB, now 2484 KiB |
+| Resumable | 534 KiB, now 219 KiB | 1935 and 1995 KiB, now 1526 KiB |
+
+What stays, with its reason:
+
+- One copy in the cipher of `snow`, which has no call that works in place.
+- One copy from the bytes of the socket into the body, and one into the replay buffer.
+- The pipes between the layers (`tokio::io::duplex`, 256 KiB each way) grow with use and do not shrink. They are most of the memory of an idle session.
+- `read_frame` gives a vector of its own for each message: its type is public.
+
+Not done:
+
+- The counts of `mmap` and `munmap`: `strace` did not trace the processes of the first run. The measure fails now where that occurs.
+- The page faults: the kernel of the machine counts none.
+- The measure with 400 MB for each run, and the idle sessions with musl's own allocator and with mimalloc.
+- The tests of `pod-relay` and `pod-relay-serve` as a whole, the plants, and `pod_ws::bridge` with `read_message`, which is not compiled.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+cargo test -p pod-session --all-features
+cargo test -p pod-e2e --all-features
+cargo test -p pod-relay --all-features
+cargo test -p pod-relay-serve --all-features
+cargo test -p pod-relay-serve --all-features --test large_buffers -- --nocapture
+sh scripts/plant-each.sh relay-t4557-a-block-for-each-message
+```
+
+`crates/pod-relay-serve/tests/relay_cost.rs` has the commands of the measure.

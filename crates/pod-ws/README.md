@@ -17,7 +17,8 @@ The base is podssh's `crates/podssh-ws` (its WebSocket parts); podnet's
 | `way` | `Way`: the TLS context of the binary (`Arc<pod_tls::Context>`), its dialer (`Arc<dyn pod_core::Dial>`), the reader of HTTPS records for ECH (feature `ech`, `Way::with_records`) and its user agent. `Way::{tcp, open_tls, tls_over}`; `dial_error`, `connect_error` (a `Failure` as a `DialError` or a `ConnectError`) |
 | `frame` | `Frame`, `Role`, `encode`, `decode`, `decode_capped`, `apply_mask`, the opcodes, `FORWARD_MAX_FRAME`, `NODE_MAX_FRAME`, `MAX_RECEIVE_CAP`, `receive_cap`, `FORWARD_SEND_PAYLOAD`, `MAX_CONTROL_PAYLOAD` |
 | `handshake` | `generate_key`, `generate_key_from(&mut dyn Entropy)`, `build_request`, `accept_key`, `sha1`, `check_response`, `check_chosen_protocol(head, offered)` (the 101 names the subprotocol offered, or none), `read_response`, `handshake`, `masking_key`, `masking_key_from`, `TOKEN_HEADER`, `PROTO_HEADER`, `REVERSE_PROTO`, `reverse_socket` |
-| `session` | `RelaySession<S>`: `new`, `over_tls`, `over_cleartext`, `over_h2`, `with_limits`, `as_server`, `naming`, `with_zero_mask`, `with_max_message`, `holding_close_answer`, `without_pings`, `with_read_chunk`, `with_road`, `set_receive_cap`, `read_frame`, `first_data` (the wait for the first byte of a message, which it does not take; `First`), `send_binary`, `send_text`, `send_ping`, `send_pong`, `send_close`, `watch_liveness`, `take_pongs`, `pong_arrived`, `peer`, `road`, `last_heard`, `read_ahead` and `ahead` (`read_ahead(most)`: the bytes that are read with no wait while the caller takes no frame, for a caller whose target takes no bytes; the session keeps `most` at the most, in the one buffer that a sender that waits for its window uses too); `ReadAhead`, `RelayStream`, `BoxedIo`, `PONGS_KEPT` |
+| `session` | `RelaySession<S>`: `new`, `over_tls`, `over_cleartext`, `over_h2`, `with_limits`, `as_server`, `naming`, `with_zero_mask`, `with_max_message`, `holding_close_answer`, `without_pings`, `with_read_chunk`, `with_road`, `set_receive_cap`, `read_frame`, `read_message`, `first_data` (the wait for the first byte of a message, which it does not take; `First`), `send_binary`, `send_body`, `pool`, `send_text`, `send_ping`, `send_pong`, `send_close`, `watch_liveness`, `take_pongs`, `pong_arrived`, `peer`, `road`, `last_heard`, `read_ahead` and `ahead` (`read_ahead(most)`: the bytes that are read with no wait while the caller takes no frame, for a caller whose target takes no bytes; the session keeps `most` at the most, in the one buffer that a sender that waits for its window uses too); `Message`, `ReadAhead`, `RelayStream`, `BoxedIo`, `PONGS_KEPT` |
+| `body` | the bytes of a message in a buffer that the session uses again ("The buffers of a session"): `Body` (`prepend`, `skip`, `truncate`, `into_vec`), `Pool` (`take`, `rest`, `kept`), `Reads` (`next`, `next_within`), `ROOM`, `REST` |
 | `taken` | the window of an upload through a relay (`docs/wire.md`, section 2, `?taken=frame`): `ask(path, credential)`, `Offer` (`answered`), `HEADER`, `LEAST_WINDOW`, `READ_AHEAD`. `connect` of each road asks by itself; `RelaySession::with_taken(offer)` keeps the window, `send_binary` waits for it, and `RelaySession::taken()` gives the bytes that the relay's connection to the target took |
 | `limits` | `Limits { message, frame }`: `RELAY` (the default: 16 MiB and 262144 bytes), `TUNGSTENITE` (64 MiB and 16 MiB); `MAX_MESSAGE` |
 | `close` | `close_payload`, `close_code_and_reason`, `code::{NORMAL, GOING_AWAY, PROTOCOL, UNSUPPORTED, TOO_BIG, ERROR, TRY_LATER}`, `close_hint`, `ForwardClose`, `forward_close`, `ForwardClose::what(target, app)` |
@@ -58,6 +59,30 @@ state.
 | The HTTP/2 connections of the relay, and what was found of each host | `h2_road::Pool`, a value of the caller |
 | The shape of the HTTP/2 client: SETTINGS and their order, the connection's window, the header order, the PRIORITY frames, the padding | `h2_road::Shape` (`Shape::existing` by default; `connect_with` takes another) |
 | The name of the client in the words of a Close | `ForwardClose::what(target, app)` |
+
+## The buffers of a session
+
+`read_message` gives a payload in a `Body`, and `send_body` takes one. A
+`Body` has 64 bytes of room in front of its payload: a caller puts its own
+head there (`prepend`), and the session puts the head of the frame and the
+mask in the same buffer. The buffer goes back to the `Pool` of its session
+when the caller drops the `Body`. So a stream of large messages asks the
+allocator for almost no block. That matters in a static binary, where the
+allocator maps each large block with a system call. `Reads` reads an
+application into bodies of a pool.
+
+`read_frame` gives a vector of its own for each message, and `send_binary`
+copies the payload one time into a buffer of the pool.
+
+| Bound | Value |
+| --- | --- |
+| The bytes that a pool keeps | 2 MiB, in 64 buffers |
+| The largest buffer that it keeps | 128 KiB |
+| A payload that has a buffer of its own | 4 KiB or less |
+| A buffer that no message needed | goes after one second, at the next message or when nothing comes |
+
+A session that only sends, and that nobody reads, keeps the buffers of its
+last messages: the read is what sees the rest. `Pool::rest` gives them back.
 
 ## The accept loop
 

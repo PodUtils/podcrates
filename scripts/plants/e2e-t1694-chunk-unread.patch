@@ -1,13 +1,12 @@
 diff --git a/crates/pod-e2e/src/channel/carry.rs b/crates/pod-e2e/src/channel/carry.rs
-index b942542..9a3c2a9 100644
 --- a/crates/pod-e2e/src/channel/carry.rs
 +++ b/crates/pod-e2e/src/channel/carry.rs
-@@ -117,7 +117,7 @@ where
-     if ended {
-         return Ok(true);
+@@ -136,7 +136,7 @@
      }
--    let mut buf = vec![0u8; chunk.clamp(1, MAX_DATA)];
-+    let mut buf = vec![0u8; MAX_DATA];
+     // The type of a message, then the bytes that one read gives; and the frame of
+     // the sealed message. Both serve each message, and go after a rest.
+-    let most = chunk.clamp(1, MAX_DATA);
++    let most = chunk.clamp(MAX_DATA, MAX_DATA);
+     let mut plain = vec![DATA; 1 + most.min(FIRST_READ)];
+     let mut frame = Vec::new();
      loop {
-         // A read that the hold cuts took nothing: a read is the one await
-         // that a hold ends, and a message, once read, goes out whole.

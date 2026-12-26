@@ -12,10 +12,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pod_proxy::http::request::Request;
-use pod_relay::reverse::framing::legs::encode_node_frame;
 use pod_relay::reverse::framing::{OPERATOR_PAYLOAD_MAX, SessionId};
 use pod_relay_core::ssh::nets::{GONE, GONE_CODE};
 use pod_relay_core::ssh::said::Of;
+use pod_ws::Body;
 use pod_ws::frame;
 use pod_ws::server;
 use pod_ws::session::RelaySession;
@@ -158,19 +158,19 @@ where
                 // writes at once is in time, and its bytes are the session's.
                 Some(Ok(f)) if f.opcode == frame::OPCODE_BINARY && phase == Phase::Opening && readied(&pair, &id) => {
                     phase = Phase::Ready;
-                    if let Err(why) = carry(&pair, &id, &f.payload).await {
+                    if let Err(why) = carry(&pair, &id, f.body).await {
                         end(&pair, &id, &outbox, why);
                         phase = Phase::Closing;
                     }
                 }
                 Some(Ok(f)) if f.opcode == frame::OPCODE_BINARY && phase == Phase::Opening => {
-                    if !f.payload.is_empty() {
+                    if !f.body.is_empty() {
                         end(&pair, &id, &outbox, (1008, "wait for ready"));
                         phase = Phase::Closing;
                     }
                 }
                 Some(Ok(f)) if f.opcode == frame::OPCODE_BINARY => {
-                    if let Err(why) = carry(&pair, &id, &f.payload).await {
+                    if let Err(why) = carry(&pair, &id, f.body).await {
                         end(&pair, &id, &outbox, why);
                         phase = Phase::Closing;
                     }
@@ -247,12 +247,13 @@ fn end(pair: &Pair, id: &SessionId, operator: &Outbox, why: (u16, &str)) {
     operator.close(why.0, why.1);
 }
 
-/// One frame of the operator's payload, to the node with the session's id.
+/// One frame of the operator's payload, to the node with the session's id,
+/// which goes into the room in front of it.
 /// The node is the receiver of each session, so the role waits for room in
 /// its queue rather than lose a session's bytes: a slow node slows its
 /// operators, and no queue for it passes the bound. The wait is in the
 /// session's own line, a turn each.
-async fn carry(pair: &Pair, id: &SessionId, payload: &[u8]) -> Result<(), (u16, &'static str)> {
+async fn carry(pair: &Pair, id: &SessionId, mut payload: Body) -> Result<(), (u16, &'static str)> {
     if payload.is_empty() {
         return Ok(());
     }
@@ -273,8 +274,8 @@ async fn carry(pair: &Pair, id: &SessionId, payload: &[u8]) -> Result<(), (u16, 
         state.sockets.node_outbox()
     };
     let Some(node) = node else { return Err((1011, "node offline")) };
-    let frame = encode_node_frame(id, payload).map_err(|_| (1009, "frame byte cap"))?;
+    payload.prepend(id.as_bytes());
     // A node gone in the wait closes this session with its cause.
-    let _ = node.binary_waiting(*id, frame).await;
+    let _ = node.binary_waiting(*id, payload).await;
     Ok(())
 }

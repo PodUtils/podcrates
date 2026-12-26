@@ -4,6 +4,9 @@
 //! out of a scope, do not count. A binary that does not set the allocator
 //! counts nothing: [`count`] says so with `None`.
 //!
+//! [`large_blocks`] counts the blocks over [`LARGE`] of the whole process: the
+//! allocator of a static binary can map each of them by itself.
+//!
 //! ```ignore
 //! #[global_allocator]
 //! static ALLOC: pod_testkit::alloc::Counting = pod_testkit::alloc::Counting;
@@ -11,7 +14,7 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// The system allocator, with a count for each thread in a scope.
 pub struct Counting;
@@ -24,8 +27,15 @@ thread_local! {
 /// Set at the first allocation through [`Counting`].
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 
-fn note() {
+/// A block over this size is a large one.
+pub const LARGE: usize = 32 << 10;
+static LARGE_BLOCKS: AtomicU64 = AtomicU64::new(0);
+
+fn note(size: usize) {
     INSTALLED.store(true, Ordering::Relaxed);
+    if size > LARGE {
+        LARGE_BLOCKS.fetch_add(1, Ordering::Relaxed);
+    }
     // A thread that is ending has no local: it counts nothing.
     let _ = ON.try_with(|on| {
         if on.get() {
@@ -38,13 +48,13 @@ fn note() {
 // the counts are of this thread, in cells with a const start.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        note();
+        note(layout.size());
         // SAFETY: the caller keeps the contract of `GlobalAlloc::alloc`.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        note();
+        note(layout.size());
         // SAFETY: the caller keeps the contract of `GlobalAlloc::alloc_zeroed`.
         unsafe { System.alloc_zeroed(layout) }
     }
@@ -55,10 +65,17 @@ unsafe impl GlobalAlloc for Counting {
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        note();
+        note(new_size);
         // SAFETY: the caller keeps the contract of `GlobalAlloc::realloc`.
         unsafe { System.realloc(ptr, layout, new_size) }
     }
+}
+
+/// The large blocks that each thread of the process asked for until now, a block
+/// that grew too; `None` where [`Counting`] is not the allocator.
+pub fn large_blocks() -> Option<u64> {
+    drop(std::hint::black_box(Box::new(0u8)));
+    INSTALLED.load(Ordering::Relaxed).then(|| LARGE_BLOCKS.load(Ordering::Relaxed))
 }
 
 /// The value of `f`, and the allocations that it made on this thread;

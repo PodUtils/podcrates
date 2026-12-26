@@ -1,0 +1,7 @@
+# The node copies each read of its local side into a block of its own: with
+# the allocator of a static binary, two system calls and a page fault for each
+# page of each message; the count of the large blocks of a stream must fail.
+ENTRY=T-4557
+GROUP=relay
+EXPECT='test a_bulk_stream_asks_for_no_large_block_for_each_message \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test large_buffers'

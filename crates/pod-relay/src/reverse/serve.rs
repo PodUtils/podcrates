@@ -16,9 +16,9 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use pod_ws::SessionError;
 use pod_ws::frame;
 use pod_ws::session::{RelaySession, close_code_and_reason};
+use pod_ws::{Body, Pool, SessionError};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
 
@@ -26,8 +26,8 @@ use super::close_say::CloseSay;
 use super::closes::RelayClose;
 use super::control::{self, NodeInbound, NodeLimits};
 use super::fair::Fair;
-use super::framing::SessionId;
-use super::framing::legs::{CHUNK_BYTES, chunk_for_node, decode_node_frame};
+use super::framing::legs::{CHUNK_BYTES, decode_node_frame};
+use super::framing::{SESSION_ID_LEN, SessionId};
 use super::node::{BACKPRESSURE, Handler};
 use super::route::{self, Copies, Pending, Routes};
 use super::said::Said;
@@ -166,7 +166,9 @@ pub(super) enum Out {
     Opened(SessionId),
     Ready(SessionId),
     Reject(SessionId, String),
-    Data(SessionId, Vec<u8>),
+    /// One read of a local side, [`CHUNK_BYTES`] at most: one frame, whose id
+    /// goes into the room in front.
+    Data(SessionId, Body),
     /// The relay closed the session, with its reason when it gave one (podssh T-701).
     Closed(SessionId, Option<String>),
     /// The local side ended: the relay is told with `close {id}`.
@@ -195,6 +197,8 @@ const STALLED: &str = "the node's local side does not read";
 pub(super) struct Outbox {
     control: mpsc::Sender<Out>,
     data: Fair<SessionId, Out>,
+    /// The buffers of the socket's messages, for the reads of the local sides.
+    pub(super) pool: Arc<Pool>,
 }
 
 /// The reads of a session's local side that may wait for the socket, and of
@@ -241,7 +245,7 @@ where
 {
     let session = Arc::new(session);
     let ((control, control_rx), data) = (mpsc::channel(1024), Fair::new(SESSION_READS, SOCKET_READS));
-    let tx = Outbox { control, data: data.clone() };
+    let tx = Outbox { control, data: data.clone(), pool: session.pool().clone() };
     let mut writer = Writer(tokio::spawn(write(session.clone(), control_rx, data, settings.node.clone())));
     let (routes, pending): (Routes, Pending) = Default::default();
     let chunk = settings.chunk.clamp(1, CHUNK_BYTES);
@@ -251,7 +255,7 @@ where
     tokio::pin!(liveness);
     let end = loop {
         let frame = tokio::select! {
-            frame = session.read_frame() => frame,
+            frame = session.read_message() => frame,
             dead = &mut liveness => match super::closes::pending(&session).await {
                 Some(close) => break End::Closed(close),
                 None => break End::Failed(dead),
@@ -262,7 +266,7 @@ where
             }
         };
         match frame {
-            Ok(f) if f.opcode == frame::OPCODE_TEXT => match control::parse_inbound(&f.payload) {
+            Ok(f) if f.opcode == frame::OPCODE_TEXT => match control::parse_inbound(&f.body) {
                 Ok(NodeInbound::Hello(hello)) => {
                     // A dialect that this node does not read ends it here,
                     // not at a later frame that one side drops (podssh T-643).
@@ -325,16 +329,17 @@ where
                 // Not a message that a node answers.
                 Ok(NodeInbound::Unknown) | Err(_) => {}
             },
-            Ok(f) if f.opcode == frame::OPCODE_BINARY => {
-                let Ok((id, payload)) = decode_node_frame(&f.payload) else { continue };
+            Ok(mut f) if f.opcode == frame::OPCODE_BINARY => {
+                let Ok((id, _)) = decode_node_frame(&f.body) else { continue };
+                f.body.skip(SESSION_ID_LEN);
                 // Data for no live session (a late frame of a closed one) is
                 // dropped; the socket and the other sessions go on.
-                if route::offer(&routes, id, payload) {
+                if route::offer(&routes, id, f.body) {
                     let _ = tx.send(Out::Stalled(id)).await;
                 }
             }
             Ok(f) if f.opcode == frame::OPCODE_CLOSE => {
-                let (code, reason) = close_code_and_reason(&f.payload);
+                let (code, reason) = close_code_and_reason(&f.body);
                 break End::Closed(RelayClose { code: code.unwrap_or(1005), reason, clean: true });
             }
             Ok(_) => {}
@@ -415,14 +420,12 @@ where
                 }
                 sessions.closed(&id);
             }
-            Out::Data(id, bytes) => {
+            Out::Data(id, mut bytes) => {
                 if sessions.may_send_data(&id).is_err() {
                     continue;
                 }
-                let Ok(frames) = chunk_for_node(&id, &bytes) else { continue };
-                for frame in frames {
-                    session.send_binary(&frame).await?;
-                }
+                bytes.prepend(id.as_bytes());
+                session.send_body(bytes).await?;
             }
             Out::Closed(id, reason) => {
                 if let Some(line) = said.line(Instant::now(), id.as_str(), reason.as_deref()) {

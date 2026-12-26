@@ -21,6 +21,7 @@ use super::super::link::Link;
 use super::super::record::Record;
 use super::super::round_trip::{Timing, data_end};
 use super::{Hold, Watch, lock};
+use pod_ws::Body;
 
 /// The last record that the pump asks the writer for, at a record boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -228,7 +229,7 @@ async fn close<W: AsyncWrite + Unpin>(link: &mut W, outbox: &Outbox, watch: &Wat
 /// replay buffer, and the new link sends it again.
 pub(super) async fn write<W>(
     link: &mut W,
-    data: &mut mpsc::Receiver<Vec<u8>>,
+    data: &mut mpsc::Receiver<Body>,
     outbox: &Outbox,
     state: &Mutex<Link>,
     watch: &Watch,

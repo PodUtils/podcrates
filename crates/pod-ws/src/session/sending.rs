@@ -15,7 +15,7 @@ use tokio::io::{AsyncRead, AsyncWrite, WriteHalf};
 use super::RelaySession;
 use crate::error::SessionError;
 use crate::frame;
-use crate::wire::write_frame_as;
+use crate::wire::{write_frame_as, write_frame_placed};
 
 /// The write half of `session` for one frame.
 struct Sending<'a, S> {
@@ -86,23 +86,49 @@ impl<S> RelaySession<S> {
     }
 }
 
+/// The payload of a frame that goes out.
+enum Payload<'a> {
+    /// The caller keeps it: the mask takes a copy.
+    Kept(&'a [u8]),
+    /// From one place to another of a buffer that is the session's.
+    Placed((&'a mut [u8], usize, usize)),
+}
+
 impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// Write one frame within the bound of a write. A failure of the way out
     /// ends each sender that waits for its window, as its bytes cannot go.
     pub(super) async fn write(&self, opcode: u8, payload: &[u8]) -> Result<(), SessionError> {
+        self.put(opcode, payload.len(), Payload::Kept(payload)).await
+    }
+
+    /// [`RelaySession::write`] of the payload `bytes[at..end]` in its place.
+    pub(super) async fn write_placed(&self, opcode: u8, place: (&mut [u8], usize, usize)) -> Result<(), SessionError> {
+        self.put(opcode, place.2 - place.1, Payload::Placed(place)).await
+    }
+
+    async fn put(&self, opcode: u8, len: usize, payload: Payload<'_>) -> Result<(), SessionError> {
         let mut writer = self.writer.lock().await;
         let peer = self.peer_name;
         if self.cut.load(Ordering::SeqCst) {
             return Err(SessionError::WriteStalled(format!("a frame to {peer} was cut in its middle: no more can go")));
         }
-        let counted = if opcode == frame::OPCODE_BINARY { payload.len() } else { 0 };
+        let counted = if opcode == frame::OPCODE_BINARY { len } else { 0 };
         // Counted before the first byte goes, so that no count of the relay
         // can be ahead of it.
         if let Some(window) = &self.window {
             window.sends(counted);
         }
         let mut sending = Sending { half: &mut *writer, session: self, counted, began: false, whole: false };
-        let written = write_frame_as(&mut sending, self.role, self.zero_mask, opcode, payload);
+        let written = async {
+            match payload {
+                Payload::Kept(payload) => {
+                    write_frame_as(&mut sending, self.role, self.zero_mask, opcode, payload).await
+                }
+                Payload::Placed(place) => {
+                    write_frame_placed(&mut sending, self.role, self.zero_mask, opcode, place).await
+                }
+            }
+        };
         let ended = tokio::time::timeout(self.write_timeout, written).await;
         let done = match ended {
             Ok(done) => {
