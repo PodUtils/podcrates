@@ -62,6 +62,11 @@ pub(super) async fn run(socket: Arc<UdpSocket>, accept: mpsc::Sender<tokio::io::
                 return;
             }
         };
+        // Before the peer: a datagram that is no request opens no session.
+        let Ok(request) = wire::parse(&buffer[..bytes]) else { continue };
+        if request.mode != wire::MODE_CLIENT || request.version != wire::VERSION {
+            continue;
+        }
         if let std::collections::hash_map::Entry::Vacant(slot) = peers.entry(from) {
             let (near, far) = tokio::io::duplex(ring);
             if accept.send(near).await.is_err() {
@@ -70,10 +75,6 @@ pub(super) async fn run(socket: Arc<UdpSocket>, accept: mpsc::Sender<tokio::io::
             slot.insert(far);
         }
         let Some(end) = peers.get_mut(&from) else { continue };
-        let Ok(request) = wire::parse(&buffer[..bytes]) else { continue };
-        if request.mode != wire::MODE_CLIENT || request.version != wire::VERSION {
-            continue;
-        }
         // The bytes up go to the listener end. A full pipe takes no reply,
         // so the client gives the same bytes again at its next poll.
         let payload = request.payload();

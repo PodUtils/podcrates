@@ -137,7 +137,8 @@ async fn a_listener_takes_a_peer_and_the_bytes_up() {
     let ntp = Ntp::new().with_reply_timeout(Duration::from_secs(2));
     let mut door = ntp.listen("127.0.0.1:0").await.expect("a listener");
     let address = door.address();
-    // A datagram larger than the buffer of the listener does not end it.
+    // A datagram larger than the buffer of the listener does not end it, and
+    // one that is no request is no peer.
     let stranger = UdpSocket::bind("127.0.0.1:0").await.expect("a socket");
     stranger.send_to(&[0; 8192], &address).await.expect("a large datagram");
     let mut client = ntp.dial(&address).await.expect("a dial");

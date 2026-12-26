@@ -10783,6 +10783,7 @@ tunnel and the UDP client of `pod-turn`. The listeners of the udp and the dns ca
    not connected. `SystemDatagrams` and `recv_from_socket` go on after them. Each loop uses one of the two.
 2. Not `SIO_UDP_CONNRESET`: it does not stop 10040, the caller binds many of the sockets, and `reach.rs` needs the error.
 3. A socket that fails ends its loop with a line that names the cause.
+4. The listener of ntp made a peer, and an accept, of each datagram. It reads the request first now.
 
 ## Prove
 
