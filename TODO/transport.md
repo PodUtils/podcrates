@@ -10815,7 +10815,7 @@ A new buffer for each packet costs more than the work on the packet. The allocat
 
 - Read: in the first form of the patch, a socket held its range by a slice with a static lifetime. The socket set, a map from the socket to its memory and the order of the fields kept it right. Each path that removes a socket dropped it before its range. A move of a socket to another set needs the same care by hand, and the net under the reactor (T-4566) makes such a move.
 - Tried on that form: the tests of the crate with no access to each free range (`mprotect`) found no use after the end. Miri found no fault in the use of the ranges, and reported a planted second slice of one range.
-- Not measured: the gain with mimalloc (T-4558), and the memory of 1,000 open connections in podnet.
+- Not measured: the gain with mimalloc, and the memory of 1,000 open connections in podnet.
 
 ## Approach
 
