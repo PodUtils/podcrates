@@ -196,6 +196,13 @@ the guest has no network.
   connection wrote, also behind a gap
   (`a_connection_never_sees_the_bytes_of_the_one_before_it`).
   `NetStats::buffers_reused` counts the sockets that took such ranges.
+* The buffer of a socket owns its range (`RingBuffer::with_owner` of the fork),
+  and each slice borrows it: no code of the reactor can use a range after its
+  end, or give one range to two sockets. The unsafe code is the private module
+  `map` in `stack/ring.rs`: the map, the two slices and the unmap. A socket that
+  a panic left gives its range to the kernel, and never to another socket
+  (`a_buffer_owns_its_memory`,
+  `the_memory_of_a_socket_that_a_panic_left_is_not_used_again`).
 
 ## UDP
 
@@ -410,6 +417,9 @@ router, PodUtils/podnet#454; T-222):
   away. Read it only after a panic: a pass clears it at its start alone.
 - **0007-fast-retransmit-with-no-room.patch** (T-4572): a device with no room
   lost the segment that three ACKs asked for.
+- **0009-owned-ring-storage.patch** (T-4560): `RingBuffer::with_owner` takes
+  memory that the buffer owns. Without it, a buffer in memory of another kind
+  needs a slice with a lifetime that nobody checks.
 - **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.

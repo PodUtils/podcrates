@@ -1,0 +1,103 @@
+diff --git a/src/storage/mod.rs b/src/storage/mod.rs
+--- a/src/storage/mod.rs
++++ b/src/storage/mod.rs
+@@ -12,6 +12,8 @@ mod ring_buffer;
+ pub use self::assembler::Assembler;
+ pub use self::packet_buffer::{PacketBuffer, PacketMetadata};
+ pub use self::ring_buffer::RingBuffer;
++#[cfg(feature = "alloc")]
++pub use self::ring_buffer::RingOwner;
+ 
+ /// A trait for setting a value to a known state.
+ ///
+diff --git a/src/storage/ring_buffer.rs b/src/storage/ring_buffer.rs
+--- a/src/storage/ring_buffer.rs
++++ b/src/storage/ring_buffer.rs
+@@ -2,13 +2,58 @@
+ // these functions may have side effects, and it's implemented by [RFC 1940].
+ // [RFC 1940]: https://github.com/rust-lang/rust/issues/43302
+ 
++#[cfg(feature = "alloc")]
++use alloc::boxed::Box;
+ use core::cmp;
++use core::fmt;
++use core::ops::{Deref, DerefMut};
+ use managed::ManagedSlice;
+ 
+ use crate::storage::Resettable;
+ 
+ use super::{Empty, Full};
+ 
++/// An owner of the elements of a ring buffer.
++#[cfg(feature = "alloc")]
++pub type RingOwner<'a, T> = Box<dyn DerefMut<Target = [T]> + Send + Sync + 'a>;
++
++/// The elements of a ring buffer: a slice or a `Vec`, or memory of another owner.
++enum Storage<'a, T: 'a> {
++    Managed(ManagedSlice<'a, T>),
++    #[cfg(feature = "alloc")]
++    Owner(RingOwner<'a, T>),
++}
++
++impl<T> Deref for Storage<'_, T> {
++    type Target = [T];
++
++    #[inline]
++    fn deref(&self) -> &[T] {
++        match self {
++            Storage::Managed(slice) => slice,
++            #[cfg(feature = "alloc")]
++            Storage::Owner(owner) => owner,
++        }
++    }
++}
++
++impl<T> DerefMut for Storage<'_, T> {
++    #[inline]
++    fn deref_mut(&mut self) -> &mut [T] {
++        match self {
++            Storage::Managed(slice) => slice,
++            #[cfg(feature = "alloc")]
++            Storage::Owner(owner) => owner,
++        }
++    }
++}
++
++impl<T> fmt::Debug for Storage<'_, T> {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        write!(f, "{} elements", self.len())
++    }
++}
++
+ /// A ring buffer.
+ ///
+ /// This ring buffer implementation provides many ways to interact with it:
+@@ -25,7 +70,7 @@ use super::{Empty, Full};
+ /// of UDP packets, and advanced ones such as a TCP reassembly buffer.
+ #[derive(Debug)]
+ pub struct RingBuffer<'a, T: 'a> {
+-    storage: ManagedSlice<'a, T>,
++    storage: Storage<'a, T>,
+     read_at: usize,
+     length: usize,
+ }
+@@ -39,7 +84,18 @@ impl<'a, T: 'a> RingBuffer<'a, T> {
+         S: Into<ManagedSlice<'a, T>>,
+     {
+         RingBuffer {
+-            storage: storage.into(),
++            storage: Storage::Managed(storage.into()),
++            read_at: 0,
++            length: 0,
++        }
++    }
++
++    /// Create a ring buffer in memory that `owner` owns. The owner drops with the buffer, so
++    /// the memory lives as long as each use of it. The length of its slice does not change.
++    #[cfg(feature = "alloc")]
++    pub fn with_owner(owner: RingOwner<'a, T>) -> RingBuffer<'a, T> {
++        RingBuffer {
++            storage: Storage::Owner(owner),
+             read_at: 0,
+             length: 0,
+         }

@@ -119,6 +119,30 @@ async fn a_panic_at_a_timer_ends_one_socket() {
     lab.goes_on([1, 1]).await;
 }
 
+/// The memory of a closed connection goes to the next one, and the memory of a
+/// connection that a panic ended does not.
+#[tokio::test]
+async fn the_memory_of_a_socket_that_a_panic_left_is_not_used_again() {
+    for (text, again) in [(&b"no panic"[..], u64::from(cfg!(target_os = "linux"))), (planted::PACKET, 0)] {
+        let mut net = NetStack::over_link(StackConfig { tcp_buffer: LEAST, ..StackConfig::default() });
+        let mut listener = net.listen(at(LOCAL_IP, 80)).await.unwrap();
+        for port in [4000, 4001] {
+            let mut peer = super::peer::Peer::new(net.link_in(), net.link_out(), at(LOCAL_IP, 80));
+            peer.port = port;
+            peer.open(false).await;
+            peer.send(smoltcp::wire::TcpControl::None, text);
+            // The next socket of the listener is there before this one ends.
+            let accepted = tokio::time::timeout(LIMIT, listener.accept()).await;
+            peer.send(smoltcp::wire::TcpControl::Rst, &[]);
+            assert_eq!(settle(&net, 1).await, 1, "a socket stays");
+            drop(accepted);
+            net.link_out().clear();
+        }
+        assert_eq!(net.stats().buffers_reused, again, "{}", String::from_utf8_lossy(text));
+        net.shutdown().await;
+    }
+}
+
 /// A panic at a datagram: the UDP socket loses it, and keeps its port.
 #[tokio::test]
 async fn a_panic_at_a_datagram_keeps_the_socket() {

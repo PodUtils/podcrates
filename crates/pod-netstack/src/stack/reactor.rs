@@ -138,10 +138,7 @@ pub(super) struct Core {
     /// The panics of smoltcp that the reactor caught (`Core::caught`).
     pub(super) net: Net,
     pub(super) sockets: SocketSet<'static>,
-    /// The memory of the TCP sockets with large buffers. After `sockets`: the
-    /// fields drop in their order.
-    pub(super) memory: HashMap<SocketHandle, Pair>,
-    /// The memory that closed connections left.
+    /// The memory of large buffers that closed connections left.
     pub(super) rings: Rings,
     /// The live and the highest socket counts, shared with the handle.
     ///
@@ -244,7 +241,6 @@ impl Core {
             buffers,
             net: Net::default(),
             sockets,
-            memory: HashMap::new(),
             rings: Rings::default(),
             socket_count: socket_count.clone(),
             clock: Clock::starting_at(0),
@@ -316,15 +312,10 @@ impl Core {
 
     /// Add a TCP socket with the settings of the stack to the set.
     pub(super) fn add_tcp_socket(&mut self) -> SocketHandle {
-        // SAFETY: `drop_socket` and the drop of the core drop the socket
-        // before its memory.
-        let (buffers, memory) = unsafe { self.rings.take(self.config.tcp_buffer) };
-        self.stats.buffers_reused.store(self.rings.reused, Ordering::Relaxed);
+        let buffers = self.rings.take(self.config.tcp_buffer);
+        self.stats.buffers_reused.store(self.rings.reused(), Ordering::Relaxed);
         let handle = self.sockets.add(new_tcp_socket(&self.config, buffers));
         self.socket_count.add();
-        if let Some(memory) = memory {
-            self.memory.insert(handle, memory);
-        }
         handle
     }
 
@@ -371,9 +362,6 @@ impl Core {
     /// Remove a socket from the set: a set frees no slot itself.
     pub(super) fn drop_socket(&mut self, handle: SocketHandle) {
         drop(self.sockets.remove(handle));
-        if let Some(memory) = self.memory.remove(&handle) {
-            self.rings.give(memory);
-        }
         self.socket_count.remove();
     }
 

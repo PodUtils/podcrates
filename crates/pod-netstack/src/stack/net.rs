@@ -198,11 +198,11 @@ impl Core {
             // that it has, then the cause.
             let _ = conn.cause.set("a fault in the stack ended the connection".into());
         }
+        // Its memory goes back to the kernel, and never to another socket.
+        self.rings.discard(true);
         self.reset_alone(handle);
-        // The socket is gone. Its memory goes back to the kernel, and never to
-        // another socket.
-        drop(self.memory.remove(&handle));
         self.drop_socket(handle);
+        self.rings.discard(false);
         if let Some(id) = id {
             self.emit(StackEvent::Closed { id });
             self.stats.closed.fetch_add(1, Ordering::Relaxed);

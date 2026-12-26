@@ -73,32 +73,53 @@ async fn a_connection_never_sees_the_bytes_of_the_one_before_it() {
 /// a small buffer never gets one.
 #[test]
 fn the_free_ranges_have_a_bound_and_go_with_no_use() {
-    let mut rings = Rings::default();
+    let rings = Rings::default();
     let size = 1024 * 1024;
-    let take = |rings: &mut Rings, size| {
-        // SAFETY: the buffers drop here, before the memory.
-        let (buffers, memory) = unsafe { rings.take(size) };
-        drop(buffers);
-        memory
-    };
-    assert!(take(&mut rings, 64 * 1024).is_none(), "a small buffer has a range");
-    let taken: Vec<_> = (0..40).filter_map(|_| take(&mut rings, size)).collect();
-    assert_eq!(taken.len(), if cfg!(target_os = "linux") { 40 } else { 0 });
-    taken.into_iter().for_each(|memory| rings.give(memory));
+    drop(rings.take(64 * 1024));
+    assert_eq!(rings.free_bytes(), 0, "a small buffer has a range");
+    let taken: Vec<_> = (0..40).map(|_| rings.take(size)).collect();
+    assert_eq!(rings.free_bytes(), 0);
+    drop(taken);
     let most = if cfg!(target_os = "linux") { MOST_FREE } else { 0 };
     assert_eq!(rings.free_bytes(), most, "the free ranges have another bound");
     // Another size takes none of them.
-    assert_eq!((take(&mut rings, 2 * size).is_some(), rings.reused), (most > 0, 0));
+    let other = rings.take(2 * size);
+    assert_eq!((rings.free_bytes(), rings.reused()), (most, 0));
+    drop(other);
     rings.trim();
-    if let Some(memory) = take(&mut rings, size) {
-        assert_eq!(rings.reused, 1);
-        rings.give(memory);
-    }
+    drop(rings.take(size));
+    assert_eq!(rings.reused(), u64::from(most > 0));
     rings.trim();
     rings.trim();
     assert!(rings.free_bytes() <= 2 * size, "{} free bytes with no use", rings.free_bytes());
     rings.trim();
     assert_eq!(rings.free_bytes(), 0, "an idle stack keeps ranges");
+}
+
+/// The buffers of a socket own their memory: it stays while one lives, also
+/// after the stack is gone, and comes back in full. The memory of a socket that
+/// a panic left does not come back.
+#[test]
+fn a_buffer_owns_its_memory() {
+    let rings = Rings::default();
+    let size = LEAST;
+    let range = if cfg!(target_os = "linux") { size } else { 0 };
+    let [mut receive, send] = rings.take(size);
+    drop(send);
+    assert_eq!(rings.free_bytes(), range);
+    let [mut one, two] = rings.take(size);
+    for (buffer, byte) in [(&mut receive, 1), (&mut one, 2)] {
+        assert_eq!(buffer.enqueue_slice(&vec![byte; size]), size);
+    }
+    assert!(receive.dequeue_many(size).iter().all(|byte| *byte == 1), "two buffers share a range");
+    assert!(one.dequeue_many(size).iter().all(|byte| *byte == 2));
+    rings.discard(true);
+    drop((one, two));
+    rings.discard(false);
+    assert_eq!(rings.free_bytes(), 0, "the memory of a broken socket comes back");
+    drop(rings);
+    // The last buffer outlives the stack.
+    assert_eq!((receive.enqueue_slice(&[3; 100]), receive.dequeue_many(100)[99]), (100, 3));
 }
 
 /// 1 MiB buffers in both forms: a stream carries more than its buffer each
