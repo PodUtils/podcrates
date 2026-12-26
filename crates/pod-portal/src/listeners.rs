@@ -10,13 +10,13 @@
 //! of another process. So the order is proven one time for each process
 //! ([`Order::of_host`]). Without the proof, each table is read to its end.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
 use std::io::{BufReader, Error, ErrorKind, Read};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
-use std::sync::OnceLock;
-use std::time::Duration;
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 
 use pod_hostprobe::net::listen::{Family, Line, MAX_ROWS, TCP_V4, TCP_V6, scan};
 
@@ -126,30 +126,83 @@ fn order_of(text: impl std::io::BufRead, listening: &HashSet<u16>, connected: &H
     Ok(Order::ListenersFirst)
 }
 
-/// The address and the inode of each socket that listens on `port`, IPv4
-/// first, from the tables under `root`. A host with IPv6 off has no second
-/// table. A line that does not parse could be a listener: the check then has
-/// no answer.
-pub(crate) fn on_port(root: &Path, port: u16, order: Order) -> Result<Vec<(IpAddr, u64)>, Code> {
-    let mut out = Vec::new();
-    for (file, family) in [(TCP_V4, Family::V4), (TCP_V6, Family::V6)] {
-        let table = match table(&root.join(file.trim_start_matches('/'))) {
-            Ok(table) => table,
-            Err(e) if family == Family::V6 && e.kind() == ErrorKind::NotFound => continue,
-            Err(_) => return Err(Code::OwnerUnreadable),
-        };
-        let each = |Line { addr, port: at, state, inode }: Line| {
-            if state == LISTEN && at == port {
-                out.push((addr, inode));
-            }
-            out.len() <= MAX_ROWS && (order == Order::Any || among_listeners(state))
-        };
-        let bad = scan(table, family, each).map_err(|_| Code::OwnerUnreadable)?;
-        if bad > 0 || out.len() > MAX_ROWS {
-            return Err(Code::OwnerUnreadable);
-        }
+/// The address and the inode of a socket that listens.
+type Row = (IpAddr, u64);
+
+/// How long the listeners of IPv6 of one port are remembered.
+const REMEMBERED: Duration = Duration::from_secs(10);
+
+/// The listeners of IPv6 that a read of `/proc/net/tcp6` found, for each port.
+///
+/// That table is dear: with few connections of IPv6 the kernel looks through
+/// all its connections to find its end. `/proc/net/tcp` is read for each check.
+/// So what this memory can hide for [`REMEMBERED`] is a new listener of IPv6
+/// alone, beside a listener of IPv4 on the loopback that the check just saw. The
+/// target is dialed at that IPv4 address, and the kernel gives such a connection
+/// to no socket of IPv6: `[::1]` and a `[::]` with `IPV6_V6ONLY` do not match,
+/// and a socket for both families cannot listen beside the IPv4 one. With
+/// `SO_REUSEPORT` on both, which needs one user, it can, and the kernel still
+/// takes the IPv4 one. Thus the memory can tell of a second listener some
+/// seconds late, and no login goes to it.
+#[derive(Default)]
+pub(crate) struct Six(Mutex<BTreeMap<u16, (Instant, Vec<Row>)>>);
+
+impl Six {
+    /// What was found for `port`, when it is not too old.
+    fn recall(&self, port: u16) -> Option<Vec<Row>> {
+        let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.get(&port).filter(|(at, _)| at.elapsed() < REMEMBERED).map(|(_, rows)| rows.clone())
     }
+
+    fn keep(&self, port: u16, rows: &[Row]) {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.retain(|_, (at, _)| at.elapsed() < REMEMBERED);
+        kept.insert(port, (Instant::now(), rows.to_vec()));
+    }
+
+    /// Read the table for `port` at the next check. True when there was a
+    /// memory.
+    pub(crate) fn forget(&self, port: u16) -> bool {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).remove(&port).is_some()
+    }
+}
+
+/// The address and the inode of each socket that listens on `port`, IPv4
+/// first, from the tables under `root`; those of IPv6 can be of `six`, when one
+/// of IPv4 listens. A line that does not parse could be a listener: the check
+/// then has no answer.
+pub(crate) fn on_port(root: &Path, port: u16, order: Order, six: &Six) -> Result<Vec<Row>, Code> {
+    let mut out = rows(root, Family::V4, port, order)?;
+    let more = match six.recall(port).filter(|_| !out.is_empty()) {
+        Some(rows) => rows,
+        None => {
+            let rows = rows(root, Family::V6, port, order)?;
+            six.keep(port, &rows);
+            rows
+        }
+    };
+    out.extend(more);
     Ok(out)
+}
+
+/// The listeners on `port` of one table. A host with IPv6 off has no second
+/// table.
+fn rows(root: &Path, family: Family, port: u16, order: Order) -> Result<Vec<Row>, Code> {
+    let file = if family == Family::V4 { TCP_V4 } else { TCP_V6 };
+    let table = match table(&root.join(file.trim_start_matches('/'))) {
+        Ok(table) => table,
+        Err(e) if family == Family::V6 && e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(_) => return Err(Code::OwnerUnreadable),
+    };
+    let mut out = Vec::new();
+    let each = |Line { addr, port: at, state, inode }: Line| {
+        if state == LISTEN && at == port {
+            out.push((addr, inode));
+        }
+        out.len() <= MAX_ROWS && (order == Order::Any || among_listeners(state))
+    };
+    let bad = scan(table, family, each).map_err(|_| Code::OwnerUnreadable)?;
+    if bad > 0 || out.len() > MAX_ROWS { Err(Code::OwnerUnreadable) } else { Ok(out) }
 }
 
 #[cfg(test)]

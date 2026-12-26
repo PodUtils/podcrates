@@ -1,0 +1,14 @@
+diff --git a/src/socket/tcp.rs b/src/socket/tcp.rs
+--- a/src/socket/tcp.rs
++++ b/src/socket/tcp.rs
+@@ -1726,6 +1726,10 @@ impl<'a> Socket<'a> {
+         } else {
+             window_start
+         };
++        // A FIN behind a full window moves `window_start` past the window that the remote was
++        // told. With an end before its start, a sequence number half the space away is in the
++        // window by each comparison, and the subtraction below panics.
++        let window_end = window_end.max(window_start);
+         let segment_start = repr.seq_number;
+         let segment_end = repr.seq_number + repr.payload.len();
+ 

@@ -426,6 +426,7 @@ pub struct TcpListener {
     /// Set by the reactor when the queue was full: an accept kicks it.
     pub(super) stalled: Arc<AtomicBool>,
     pub(super) kick: Arc<Notify>,
+    pub(super) halt: Arc<Halt>,
 }
 
 impl std::fmt::Debug for TcpListener {
@@ -447,7 +448,7 @@ impl TcpListener {
         if self.stalled.swap(false, Ordering::AcqRel) {
             self.kick.notify_one();
         }
-        stream.ok_or_else(|| io::Error::new(io::ErrorKind::BrokenPipe, "the listener is closed"))
+        stream.ok_or_else(|| self.halt.error("the listener is closed"))
     }
 
     /// Close the listener, with no wait. The same as a drop. A listen on its

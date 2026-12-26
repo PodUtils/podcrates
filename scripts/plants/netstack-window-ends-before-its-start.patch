@@ -1,0 +1,13 @@
+diff --git a/vendor/smoltcp/src/socket/tcp.rs b/vendor/smoltcp/src/socket/tcp.rs
+index 2c150efd..b1305028 100644
+--- a/vendor/smoltcp/src/socket/tcp.rs
++++ b/vendor/smoltcp/src/socket/tcp.rs
+@@ -1733,7 +1733,7 @@ impl<'a> Socket<'a> {
+         // A FIN behind a full window moves `window_start` past the window that the remote was
+         // told. With an end before its start, a sequence number half the space away is in the
+         // window by each comparison, and the subtraction below panics.
+-        let window_end = window_end.max(window_start);
++        let window_end = window_end;
+         let segment_start = repr.seq_number;
+         let segment_end = repr.seq_number + repr.payload.len();
+ 
