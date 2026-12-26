@@ -71,7 +71,7 @@ fn tcp_socket(config: &StackConfig) -> tcp::Socket<'static> {
 
 /// Wait at most 5 s until the stack holds `live` sockets; the count then.
 async fn settle(net: &NetStack, live: u64) -> u64 {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(if cfg!(miri) { 600 } else { 5 });
     while net.socket_count().0 != live && tokio::time::Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }

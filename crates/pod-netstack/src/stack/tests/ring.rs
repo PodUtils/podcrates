@@ -22,10 +22,14 @@ async fn connected(client: &NetStack, listener: &mut TcpListener) -> (TcpStream,
     (stream, listener.accept().await.unwrap())
 }
 
+/// The bound of one stream guards a hang. Miri runs the code some thousand
+/// times slower.
+const LIMIT: Duration = Duration::from_secs(if cfg!(miri) { 3600 } else { 20 });
+
 async fn carry(from: &mut TcpStream, to: &mut TcpStream, sent: &[u8]) {
     let mut got = vec![0u8; sent.len()];
     let work = async { tokio::join!(from.write_all(sent), to.read_exact(&mut got)) };
-    let (wrote, read) = tokio::time::timeout(Duration::from_secs(20), work).await.expect("the stream stands");
+    let (wrote, read) = tokio::time::timeout(LIMIT, work).await.expect("the stream stands");
     wrote.unwrap();
     read.unwrap();
     assert!(got == sent, "the stream has other bytes");
@@ -45,14 +49,16 @@ async fn a_connection_never_sees_the_bytes_of_the_one_before_it() {
             packet.len() > 600
                 && counter.try_update(Ordering::Relaxed, Ordering::Relaxed, |left| left.checked_sub(1)) == Ok(1)
         };
-        let config = StackConfig { tcp_buffer: 1024 * 1024, ..StackConfig::default() };
+        // Miri takes the smallest buffer that has a range of its own.
+        let tcp_buffer = if cfg!(miri) { LEAST } else { 1024 * 1024 };
+        let config = StackConfig { tcp_buffer, ..StackConfig::default() };
         let (server_net, client_net, gate, pumps) = super::burst::gated(config, lose);
         gate.notify_one();
         let mut listener = server_net.listen(at(LOCAL_IP, 8452)).await.unwrap();
         for round in 0..3u8 {
             let (mut client, mut server) = connected(&client_net, &mut listener).await;
             // The first connection fills the buffers with one byte.
-            let sizes: &[usize] = if round == 0 { &[1_500_000] } else { &[40_000] };
+            let sizes: &[usize] = if round == 0 { &[tcp_buffer * 3 / 2] } else { &[40_000] };
             for &size in sizes {
                 left.store(3, Ordering::Relaxed);
                 carry(&mut client, &mut server, &vec![0xa0 + round; size]).await;
@@ -128,7 +134,8 @@ fn a_buffer_owns_its_memory() {
 async fn a_large_buffer_carries_a_stream_in_both_forms() {
     both_forms(|_| async {
         let mut two = two(large()).await;
-        let sent: Vec<u8> = (0..3 * 1024 * 1024u32).map(|i| (i % 251) as u8).collect();
+        let size = if cfg!(miri) { 256 * 1024 } else { 3 * 1024 * 1024u32 };
+        let sent: Vec<u8> = (0..size).map(|i| (i % 251) as u8).collect();
         carry(&mut two.client, &mut two.server, &sent).await;
         carry(&mut two.server, &mut two.client, &sent).await;
         two.stop().await;
