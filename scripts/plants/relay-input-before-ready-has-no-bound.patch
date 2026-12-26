@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/operator.rs b/crates/pod-relay/src/reverse/operator.rs
+index 0aeea5fb2..3a565dac6 100644
+--- a/crates/pod-relay/src/reverse/operator.rs
++++ b/crates/pod-relay/src/reverse/operator.rs
+@@ -267,7 +267,7 @@ where
+                 Some(Err(e)) => return Outcome::NeverReady { code: None, reason: rejected.unwrap_or_else(|| e.to_string()) },
+                 None => return Outcome::NeverReady { code: None, reason: rejected.unwrap_or_else(|| "the relay ended the session".into()) },
+             },
+-            bytes = input.recv(), if input_open && queue.len() < QUEUE_BEFORE_READY => match bytes {
++            bytes = input.recv(), if input_open => match bytes {
+                 Some(bytes) => queue.extend_from_slice(&bytes),
+                 None => input_open = false,
+             },

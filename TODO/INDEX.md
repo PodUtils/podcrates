@@ -1742,3 +1742,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4578](transport.md) | P2 | S | M1 | defect | done | `pod-netstack`: the RST of a timed-out connection is lost with the address of its listener |
 | [T-4579](podvm.md) | P2 | S | M6 | defect | partial | `pod-enter`: `$PLATFORM` of the walk is not that of the loader in a user-mode Linux guest on an Intel CPU |
 | [T-4580](upkeep.md) | P2 | S | M5 | defect | partial | Five tests fail in a guest whose network answers each name and each address |
+| [T-4581](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: an upload that starts at once is refused before the node is ready |

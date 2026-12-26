@@ -19473,3 +19473,34 @@ sh scripts/plant-each.sh relay-t4557-a-block-for-each-message
 ```
 
 `crates/pod-relay-serve/tests/relay_cost.rs` has the commands of the measure.
+
+# T-4581: `pod-relay`: an upload that starts at once is refused before the node is ready
+
+**Source:** podnet, 2026-12-26: 36 of 63 copies between two machines over the relay ended so.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+An operator of the plain mode reads its input before `ready`. At more than 1 MiB it ends the session with `more than 1048576 bytes of
+input came before the node was ready`. A copy that writes at once then fails. ssh does not meet it: it waits for the server first.
+
+## Premise
+
+- Measured by podnet: `head -c 40000000 /dev/zero | podnet relay connect NAME`, four at a time, to a node of another machine.
+- Read: the reader of the input has a channel with a bound, so an operator that does not take from it holds the local side back.
+
+## Approach
+
+With `QUEUE_BEFORE_READY` bytes in the queue the operator takes no more input. The rest waits in the pipe or the socket of the caller.
+The limit of `ready` still ends a session whose node does not answer.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test reverse_operator
+sh scripts/plant-each.sh relay-input-before-ready-has-no-bound
+```

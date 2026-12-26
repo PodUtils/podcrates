@@ -1,0 +1,6 @@
+# pod-relay: the operator reads its whole input before the node is ready (T-4581).
+ENTRY=T-4581
+GROUP=relay
+EXPECT='more_input_than_the_queue_waits_for_ready'
+RUN='cargo test -p pod-relay --all-features --test reverse_operator more_input_than_the_queue_waits_for_ready'
+LIMIT=900

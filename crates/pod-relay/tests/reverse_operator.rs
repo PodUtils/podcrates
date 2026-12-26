@@ -146,18 +146,27 @@ async fn no_ready_in_time_fails_and_is_never_a_success() {
     assert_eq!((f.opcode, close_code_and_reason(&f.payload).0), (frame::OPCODE_CLOSE, Some(1000)));
 }
 
+/// An upload that starts at once is more than the queue: the operator stops
+/// to read, and each byte goes in order once the node is ready.
 #[tokio::test]
-async fn more_input_than_the_queue_before_ready_fails() {
-    let (_relay, mut local, task) = start(limits());
+async fn more_input_than_the_queue_waits_for_ready() {
+    let (mut relay, mut local, task) = start(limits());
+    // More than the queue, the channel of the input and the pipe hold.
+    let sent: Vec<u8> = (0..QUEUE_BEFORE_READY * 10).map(|i| (i % 251) as u8).collect();
+    let bytes = sent.clone();
     let writer = tokio::spawn(async move {
-        let _ = local.write_all(&vec![b'x'; QUEUE_BEFORE_READY + 70_000]).await;
+        local.write_all(&bytes).await.unwrap();
         local
     });
-    let got = outcome(task).await;
-    assert!(
-        matches!(&got, Outcome::NeverReady { reason, .. } if reason.contains("before the node was ready")),
-        "{got:?}"
-    );
+    assert!(relay.next(Duration::from_millis(500)).await.is_none(), "no data frame before ready");
+    assert!(!task.is_finished(), "the session ended before the node was ready");
+    assert!(!writer.is_finished(), "the operator keeps all of the input");
+    relay.send(frame::OPCODE_TEXT, ready().as_bytes()).await;
+    let mut got = Vec::new();
+    while got.len() < sent.len() {
+        got.extend_from_slice(&relay.next(LIMIT).await.expect("the input").payload);
+    }
+    assert!(got == sent, "the input is not whole or not in order");
     drop(writer);
 }
 

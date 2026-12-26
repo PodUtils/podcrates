@@ -24,7 +24,8 @@ use super::said::Said;
 use super::wire::{self, Socket, Wire};
 use crate::relay::Relay;
 
-/// The most input kept before `ready`; more fails the session.
+/// The input kept before `ready`. With so much of it the operator reads no
+/// more: the rest waits in the local side until the node is ready.
 pub const QUEUE_BEFORE_READY: usize = 1024 * 1024;
 /// The largest payload of an operator frame (spec line 184).
 const FRAME_PAYLOAD: usize = 65536;
@@ -266,17 +267,8 @@ where
                 Some(Err(e)) => return Outcome::NeverReady { code: None, reason: rejected.unwrap_or_else(|| e.to_string()) },
                 None => return Outcome::NeverReady { code: None, reason: rejected.unwrap_or_else(|| "the relay ended the session".into()) },
             },
-            bytes = input.recv(), if input_open => match bytes {
-                Some(bytes) => {
-                    queue.extend_from_slice(&bytes);
-                    if queue.len() > QUEUE_BEFORE_READY {
-                        let _ = session.send_close(1000, "").await;
-                        return Outcome::NeverReady {
-                            code: None,
-                            reason: format!("more than {QUEUE_BEFORE_READY} bytes of input came before the node was ready"),
-                        };
-                    }
-                }
+            bytes = input.recv(), if input_open && queue.len() < QUEUE_BEFORE_READY => match bytes {
+                Some(bytes) => queue.extend_from_slice(&bytes),
                 None => input_open = false,
             },
             () = tokio::time::sleep_until(deadline) => {
