@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1666 entries: 219 open, 67 partial, 11 blocked, 1369 done.**
+**1668 entries: 220 open, 67 partial, 11 blocked, 1370 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 1 | 0 | 6 | 7 |
-| P1 | 12 | 32 | 0 | 360 | 404 |
+| P1 | 13 | 32 | 0 | 361 | 406 |
 | P2 | 106 | 18 | 7 | 734 | 865 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 219 | 67 | 11 | 1369 | 1666 |
+| **All** | 220 | 67 | 11 | 1370 | 1668 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1713,3 +1713,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4564](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a SYN of the peer before the own SYN left stops the reactor |
 | [T-4565](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a RST in a window that does not exist stops the reactor |
 | [T-4567](transport.md) | P2 | M | M1 | defect | open | `pod-netstack`: the first sequence numbers of smoltcp follow from some of them |
+| [T-4568](transport.md) | P1 | S | M1 | defect | open | `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one |
+| [T-4572](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs |
