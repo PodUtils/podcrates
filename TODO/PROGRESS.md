@@ -4,7 +4,8 @@
 
 ## State
 
-- `v0.98.0` is the next release (`docs/releases/v0.98.0.md`): the relay road and `podportal`.
+- `v0.98.1` is the next release (`docs/releases/v0.98.1.md`): the faults of `pod-netstack` that a hostile TCP peer reached, and `podportal`.
+- `v0.98.0` is out (tag at `06dd66fc`; `docs/releases/v0.98.0.md`): the relay road and `podportal`.
 - `v0.97.0` (`docs/releases/v0.97.0.md`): T-4521 and T-4524, at `ca4ad46b`.
 - `v0.96.0` is out (tag at `cc4a4220`; `docs/releases/v0.96.0.md`), with the hand-off COORD-187 (#354).
 - An earlier release: `v0.93.0` at `08684365` (`docs/releases/v0.93.0.md`): the
