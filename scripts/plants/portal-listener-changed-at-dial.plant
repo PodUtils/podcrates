@@ -1,0 +1,6 @@
+# podportal does not see that the owner opened another listener during the
+# dial: the test of the second check must fail.
+ENTRY=T-4562
+GROUP=relay
+EXPECT='test target::tests::the_owner_is_checked_again_after_the_connect \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- target::tests::the_owner_is_checked_again_after_the_connect'

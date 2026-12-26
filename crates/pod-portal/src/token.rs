@@ -70,6 +70,15 @@ impl Token {
         Token::with(header, form, bytes_of(digest).ok_or("the digest of the token is not 64 hex digits")?)
     }
 
+    /// Its parts, for [`crate::Settings::entry_digest`].
+    pub(crate) fn parts(&self) -> [&[u8]; 3] {
+        let form: &[u8] = match self.form {
+            Form::Text => b"text",
+            Form::Hex => b"hex",
+        };
+        [self.header.as_bytes(), form, &self.digest]
+    }
+
     fn with(header: &str, form: Form, digest: [u8; 32]) -> Result<Token, String> {
         check_header(header)?;
         Ok(Token { header: header.to_ascii_lowercase(), form, digest })
