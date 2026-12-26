@@ -24,7 +24,7 @@ fn reader(part: &str, kind: &str) -> Option<Reader> {
         (
             "reverse",
             "node-frame" | "operator-frame" | "node-frame-refused" | "too-long" | "chunks" | "control-out"
-            | "control-in" | "control-cut",
+            | "control-in" | "control-cut" | "limits",
         ) => true,
         ("tokens", "mac" | "mint" | "verify" | "issue" | "request") => true,
         _ => return None,
