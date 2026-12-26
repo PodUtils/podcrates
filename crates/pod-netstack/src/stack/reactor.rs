@@ -10,9 +10,8 @@ pub(super) struct Conn {
     pub(super) to_app: mpsc::Sender<AppEvent>,
     pub(super) from_app: mpsc::Receiver<Vec<u8>>,
     pub(super) write_waker: Arc<AtomicWaker>,
-    /// What the app holds; shared with the stream.
+    /// What the app holds and asks for; shared with the stream.
     pub(super) held: Arc<Held>,
-    pub(super) ctl: mpsc::Receiver<ConnCmd>,
     pub(super) closing: bool,
     /// Set when the app dropped its stream: the stack ends it alone.
     pub(super) orphan: Option<Orphan>,
@@ -432,7 +431,6 @@ impl Core {
         let state = self.sockets.get::<tcp::Socket>(handle).state();
         let (to_app_tx, to_app_rx) = mpsc::channel(64);
         let (from_app_tx, from_app_rx) = mpsc::channel(64);
-        let (ctl_tx, ctl_rx) = mpsc::channel(16);
         let write_waker = Arc::new(AtomicWaker::new());
         let held = Arc::new(Held::default());
         let cause = Cause::default();
@@ -447,7 +445,6 @@ impl Core {
                 from_app: from_app_rx,
                 write_waker: write_waker.clone(),
                 held: held.clone(),
-                ctl: ctl_rx,
                 closing: false,
                 orphan: None,
                 reset: None,
@@ -468,7 +465,6 @@ impl Core {
             write_tx: from_app_tx,
             write_waker,
             held,
-            ctl_tx,
             kick: self.kick.clone(),
             read_buf: Vec::new(),
             read_pos: 0,

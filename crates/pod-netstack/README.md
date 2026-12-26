@@ -33,8 +33,9 @@ SMOLTCP_IFACE_MAX_ADDR_COUNT = "8"
 | `NetStack` | `loopback()`, `loopback_with(config)`, `over_link(config)` (each spawns its reactor: call it in a runtime of tokio); `listen`, `connect`, `connect_from`, `bind_udp` (each takes `impl Into<SocketAddr>`); `listen_any(port)`, `bind_udp_any(port)` (on each address: the section "Any IP"); a UDP bind of port 0 takes a free port (the section "UDP"); `link_in`, `link_out` (the queues of a pump); `stats`, `device_stats`, `socket_count` (live and peak); `take_events`; `shutdown`; `Drop` stops the reactor; `reset_all(reason)` and `resetter() -> StackReset` (the section "Close"); `stop_reason`, `stopped()` (a future of the cause of the stop of the reactor, also a panic). |
 | `StackConfig` | The settings (below). |
 | `StackEvent` | `ListenerBound`, `Accepted`, `Connected`, `Refused`, `Closed`, `Datagram`. |
-| `NetStats`, `NetStatsSnapshot` | `accepted`, `connected`, `refused`, `closed`, `datagrams`, `dropped` (an inbound SYN that the stack dropped at `max_connections`; the peer sends it again), `udp_rx_dropped`, `udp_tx_dropped`, `udp_oversize` (the section "UDP"). |
-| `TcpStream` | `AsyncRead`, `AsyncWrite`; `established()` (the handshake, or `ConnectionRefused`, `ConnectionReset`, `TimedOut`), `local_addr`, `peer_addr`, `set_nodelay`, `shutdown` (a FIN after the queued data; the read side stays open), `close` (the section "Close"), `abort` (a RST). A RST of the peer reads as `ConnectionReset` after the bytes that came before it; so does the end of the stream by the stack (`reset_all`, the stop of the reactor), with its cause. |
+| `NetStats`, `NetStatsSnapshot` | `accepted`, `connected`, `refused`, `closed`, `datagrams`, `dropped` (an inbound SYN that the stack dropped at `max_connections`; the peer sends it again), `udp_rx_dropped`, `udp_tx_dropped`, `udp_oversize` (the section "UDP"), `buffers_reused` (the sockets that took the memory of a closed one), `panics` (the section "The net under the reactor"). |
+| `panic_is_caught()` | True while this thread runs in the net: a panic hook asks it before it ends the process. |
+| `TcpStream` | `AsyncRead`, `AsyncWrite`; `established()` (the handshake, or `ConnectionRefused`, `ConnectionReset`, `TimedOut`), `local_addr`, `peer_addr`, `set_nodelay`, `shutdown` (a FIN after the queued data; the read side stays open), `close` (the section "Close"), `abort` (a RST), `closed()` (a future of the end: `Closed::Reset`, `TimedOut` or `Done`). A RST of the peer reads as `ConnectionReset` after the bytes that came before it; so does the end of the stream by the stack (`reset_all`, the stop of the reactor), with its cause. |
 | `TcpListener` | `accept`, `local_addr` (`[::]:port` on each address), `close` (the section "Close"). |
 | `UdpSocket` | `send_to(buf, remote)`; `send_to_from(buf, remote, source: IpAddr)` (from an address that the stack need not own; the port of the socket); `recv_from(buf) -> (n, from)`; `recv_from_to(buf) -> (n, from, to)` (`to`: the destination of the datagram); `local_addr` (`[::]:port` on each address); `max_datagram(to)`; `into_datagrams`. A remote of the other family than the source, and a datagram over `max_datagram`, are `InvalidInput`. A drop sends the queued datagrams, then frees the port. |
 | `UdpDatagrams` | A UDP socket as `pod_core::Datagrams` (QUIC, a DNS client over the stack). `Transmit::src_ip` is the source of the datagram; `RecvMeta::dst_ip` is its destination. `try_send` does not wait: a full queue to the stack drops the datagram (`udp_tx_dropped`). `max_datagram(to)`; `may_fragment` is `IPV4_FRAGMENTATION`. |
@@ -285,6 +286,9 @@ T-257 to T-259 (PodUtils/podnet#464):
   1,000 ports one after the other).
 * `abort` sends a RST: the socket leaves the set after smoltcp sent it
   (`an_abort_sends_a_reset`).
+* An abort, a close and a change of Nagle need no place in a queue, so none gets
+  lost (`an_abort_and_a_close_behind_many_asks_are_not_lost`; the plant
+  `netstack-ask-behind-another-is-lost`; T-4574).
 * The TCP timeout (`StackConfig::tcp_timeout`): a connect with no answer,
   and a stream whose peer gives no answer to its data or its keepalive,
   end with `TimedOut` after the timeout; smoltcp sends a RST, and the stack

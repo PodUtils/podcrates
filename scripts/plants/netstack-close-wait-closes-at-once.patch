@@ -1,7 +1,7 @@
 diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
 --- a/crates/pod-netstack/src/stack/service.rs
 +++ b/crates/pod-netstack/src/stack/service.rs
-@@ -211,13 +211,8 @@ fn close_and_check(conn: &mut Conn, sockets: &mut SocketSet<'static>, timeout: O
+@@ -273,13 +273,8 @@
      // in SYN-SENT at once, which resets the connection and loses the data
      // that the app wrote first.
      let handshake_done = !matches!(state, tcp::State::SynSent | tcp::State::SynReceived | tcp::State::Listen);
@@ -16,4 +16,4 @@ diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/
 +    if conn.closing && handshake_done && (drained || state == tcp::State::CloseWait) {
          socket.close();
      }
-     // An aborted socket stays until smoltcp sent its RST: it forgets the
+     if state == tcp::State::Closed {

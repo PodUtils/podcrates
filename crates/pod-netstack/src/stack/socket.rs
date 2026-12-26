@@ -30,13 +30,6 @@ impl Ended {
     }
 }
 
-#[derive(Debug)]
-pub(super) enum ConnCmd {
-    Close,
-    Abort,
-    SetNodelay(bool),
-}
-
 /// A TCP connection of the stack, with [`AsyncRead`] and [`AsyncWrite`].
 pub struct TcpStream {
     pub(super) id: u32,
@@ -45,9 +38,8 @@ pub struct TcpStream {
     pub(super) read_rx: mpsc::Receiver<AppEvent>,
     pub(super) write_tx: mpsc::Sender<Vec<u8>>,
     pub(super) write_waker: Arc<AtomicWaker>,
-    /// What this stream holds; shared with the reactor.
+    /// What this stream holds and asks for; shared with the reactor.
     pub(super) held: Arc<Held>,
-    pub(super) ctl_tx: mpsc::Sender<ConnCmd>,
     pub(super) kick: Arc<Notify>,
     pub(super) read_buf: Vec<u8>,
     pub(super) read_pos: usize,
@@ -124,7 +116,7 @@ impl TcpStream {
     /// smoltcp socket off (true) or on (false).
     pub fn set_nodelay(&mut self, enabled: bool) {
         self.nodelay = enabled;
-        let _ = self.ctl_tx.try_send(ConnCmd::SetNodelay(enabled));
+        self.held.ask_nodelay(enabled);
         self.kick.notify_one();
     }
 
@@ -135,7 +127,7 @@ impl TcpStream {
     /// Close the write side (a FIN after the queued data). The read side
     /// stays open.
     pub fn shutdown(&self) {
-        let _ = self.ctl_tx.try_send(ConnCmd::Close);
+        self.held.ask(ASK_CLOSE);
         self.kick.notify_one();
     }
 
@@ -148,7 +140,7 @@ impl TcpStream {
     /// Abort the connection (a RST).
     pub fn abort(&self) {
         self.ending.set(Closed::Done);
-        let _ = self.ctl_tx.try_send(ConnCmd::Abort);
+        self.held.ask(ASK_ABORT);
         self.kick.notify_one();
     }
 
@@ -242,18 +234,26 @@ impl AsyncWrite for TcpStream {
         if buf.is_empty() {
             return Poll::Ready(Ok(0));
         }
-        match self.write_tx.try_send(self.buffers.copy(buf)) {
+        let mut sent = self.write_tx.try_send(self.buffers.copy(buf));
+        if let Err(mpsc::error::TrySendError::Full(data)) = sent {
+            // The reactor empties the channel each time it serves the
+            // connection, and wakes this waker: the back pressure of a write.
+            // Look again after it: the reactor can empty the channel before
+            // the waker is there, and it wakes no write for an empty one.
+            #[cfg(test)]
+            at_a_full_channel();
+            self.write_waker.register(cx.waker());
+            sent = self.write_tx.try_send(data);
+        }
+        match sent {
             Ok(()) => {
                 // The reactor can wait for the link; tell it that the app has
                 // data to move now, not at the next tick.
                 self.kick.notify_one();
                 Poll::Ready(Ok(buf.len()))
             }
-            Err(mpsc::error::TrySendError::Full(_)) => {
-                // The reactor empties the channel each time it serves the
-                // connection, and wakes this waker: the back pressure of a
-                // write.
-                self.write_waker.register(cx.waker());
+            Err(mpsc::error::TrySendError::Full(data)) => {
+                self.buffers.give(data);
                 Poll::Pending
             }
             Err(mpsc::error::TrySendError::Closed(_)) => Poll::Ready(Err(ended(
@@ -268,10 +268,23 @@ impl AsyncWrite for TcpStream {
     }
 
     fn poll_shutdown(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        let _ = self.ctl_tx.try_send(ConnCmd::Close);
-        self.kick.notify_one();
+        self.shutdown();
         Poll::Ready(Ok(()))
     }
+}
+
+/// A test puts the work of a reactor on another thread here: after a write
+/// found the channel full, and before it waits.
+#[cfg(test)]
+fn at_a_full_channel() {
+    if let Some(work) = AT_A_FULL_CHANNEL.take() {
+        work();
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static AT_A_FULL_CHANNEL: std::cell::Cell<Option<Box<dyn FnOnce()>>> = const { std::cell::Cell::new(None) };
 }
 
 impl Drop for TcpStream {
@@ -280,13 +293,12 @@ impl Drop for TcpStream {
         // close the socket itself: the reactor holds the bytes that wait in
         // the channel from the app and in the socket. The drop of `read_rx`
         // tells the reactor that the app has gone (`move_to_app`); the
-        // command and the kick make it act now, not at its next tick.
+        // ask and the kick make it act now, not at its next tick.
         //
         // No abort: an abort discards the queued bytes, and a program that
         // wrote and dropped with no read loses its last bytes.
         self.ending.set(Closed::Done);
-        let _ = self.ctl_tx.try_send(ConnCmd::Close);
-        self.kick.notify_one();
+        self.shutdown();
     }
 }
 

@@ -14,15 +14,14 @@ async fn end(closed: impl Future<Output = Closed>) -> Closed {
     tokio::time::timeout(LIMIT, closed).await.expect("closed waits for ever")
 }
 
-/// A stack and a connection of a hand-made peer to it.
-async fn accepted(config: StackConfig) -> (NetStack, Peer, TcpStream) {
+/// A stack and a connection of a hand-made peer to it. The listener is gone.
+pub(super) async fn accepted(config: StackConfig) -> (NetStack, Peer, TcpStream) {
     let net = NetStack::over_link(config);
     let mut listener = net.listen(at(LOCAL_IP, 80)).await.unwrap();
     let mut peer = Peer::new(net.link_in(), net.link_out(), at(LOCAL_IP, 80));
     peer.open(false).await;
     peer.send(TcpControl::None, &[]);
     let stream = tokio::time::timeout(LIMIT, listener.accept()).await.expect("no accept").unwrap();
-    // The listener goes and the connection stays.
     (net, peer, stream)
 }
 

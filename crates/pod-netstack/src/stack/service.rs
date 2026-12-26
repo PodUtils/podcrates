@@ -25,7 +25,7 @@ impl Core {
             let Some(conn) = self.conns.get_mut(&id) else {
                 continue;
             };
-            service_ctl(conn, &mut self.sockets);
+            service_asks(conn, &mut self.sockets);
             let wrote = move_to_socket(conn, &mut self.sockets, &self.buffers);
             move_to_app(conn, &mut self.sockets, now, &self.buffers);
             if close_and_check(conn, &mut self.sockets, timeout, no_room) {
@@ -78,9 +78,7 @@ impl Core {
             self.release_addresses();
         }
     }
-}
 
-impl Core {
     /// Free each socket whose RST found room after its app had the end.
     fn part(&mut self) {
         let sockets = &self.sockets;
@@ -97,26 +95,26 @@ fn rst_waits(socket: &tcp::Socket) -> bool {
     socket.state() == tcp::State::Closed && socket.remote_endpoint().is_some()
 }
 
-/// Run the control commands of `conn`.
-fn service_ctl(conn: &mut Conn, sockets: &mut SocketSet<'static>) {
-    loop {
-        match conn.ctl.try_recv() {
-            // A close marks the connection for its end. The socket closes
-            // after the queues are empty (see `close_and_check`): a handle
-            // dropped while a reply is on its way must not cut the exchange.
-            // A shutdown sends it; a drop sends it too, and the reactor also
-            // sees the closed channel to the app (`move_to_app`).
-            Ok(ConnCmd::Close) => conn.closing = true,
-            Ok(ConnCmd::Abort) => {
-                // The socket stays until smoltcp sent its RST (`close_and_check`).
-                sockets.get_mut::<tcp::Socket>(conn.handle).abort();
-                conn.reset = Some(Ended::reset("connection aborted"));
-            }
-            Ok(ConnCmd::SetNodelay(enabled)) => {
-                sockets.get_mut::<tcp::Socket>(conn.handle).set_nagle_enabled(!enabled);
-            }
-            Err(_) => return,
-        }
+/// Do what the app of `conn` asked for.
+fn service_asks(conn: &mut Conn, sockets: &mut SocketSet<'static>) {
+    let asks = conn.held.asks();
+    if asks == 0 {
+        return;
+    }
+    // A close marks the connection for its end. The socket closes after the
+    // queues are empty (see `close_and_check`): a handle dropped while a reply
+    // is on its way must not cut the exchange. A shutdown asks for it; a drop
+    // asks for it too, and the reactor also sees the closed channel to the app
+    // (`move_to_app`).
+    conn.closing |= asks & ASK_CLOSE != 0;
+    let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
+    if let Some(enabled) = asked_nodelay(asks) {
+        socket.set_nagle_enabled(!enabled);
+    }
+    if asks & ASK_ABORT != 0 {
+        // The socket stays until smoltcp sent its RST (`close_and_check`).
+        socket.abort();
+        conn.reset = Some(Ended::reset("connection aborted"));
     }
 }
 
@@ -151,9 +149,10 @@ fn move_to_socket(conn: &mut Conn, sockets: &mut SocketSet<'static>, buffers: &B
 fn tell_app(conn: &Conn, event: AppEvent) -> bool {
     match conn.to_app.try_send(event) {
         Ok(()) => true,
-        Err(mpsc::error::TrySendError::Full(_)) => {
+        Err(mpsc::error::TrySendError::Full(event)) => {
             conn.held.stall();
-            false
+            // A read between the first look and the mark kicks nothing.
+            conn.to_app.try_send(event).is_ok()
         }
         Err(mpsc::error::TrySendError::Closed(_)) => false,
     }

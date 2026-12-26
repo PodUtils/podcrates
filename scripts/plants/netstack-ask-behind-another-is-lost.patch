@@ -1,0 +1,12 @@
+diff --git a/crates/pod-netstack/src/stack/held.rs b/crates/pod-netstack/src/stack/held.rs
+--- a/crates/pod-netstack/src/stack/held.rs
++++ b/crates/pod-netstack/src/stack/held.rs
+@@ -67,7 +67,7 @@
+ 
+     /// The app asks for `what`. The caller kicks the reactor.
+     pub(super) fn ask(&self, what: u8) {
+-        self.asks.fetch_or(what, Ordering::AcqRel);
++        let _ = self.asks.compare_exchange(0, what, Ordering::AcqRel, Ordering::Acquire);
+     }
+ 
+     pub(super) fn ask_nodelay(&self, enabled: bool) {
