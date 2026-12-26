@@ -18992,3 +18992,68 @@ sh scripts/plant-each.sh portal-ahead-dials-at-upgrade portal-ahead-waits-for-ev
 sh scripts/plant-each.sh portal-ahead-kept-by-a-drain portal-ahead-takes-a-slot portal-table-read-past-its-end
 python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/release/podportal --part memory
 ```
+
+# T-4562: `pod-portal`: an owner check of 1 ms, a hand-over that survives the death of the new server, and the small faults of the third trial
+
+**Source:** dot-bridge (Azathothas/ToolKit), its report of 2026-12-25 on `946703d1`, and its messages of that day.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+1. The log tells one of 500 refusals, and never the rest. A client that is cut as dead gets the Close 1000. After the machine
+   of the server was paused for 90 s, each client is cut at once. More than 64 connections with no request: the oldest ones get
+   no answer. `portal.open` has no time in ms.
+2. The owner check costs 7 to 25 ms of processor time for each login, and nearly all of it is the end of `/proc/net/tcp6`.
+   The consumer wants 3 ms for a whole ssh command, also with 100000 sockets.
+3. When a new server dies right after it took the listener, nobody listens until the next start.
+
+## Premise
+
+- Refuted: the inode and the descriptor of the owner as the whole check. A process can end its listening with `shutdown` and
+  keep the descriptor. Measured: the link then still names the inode, and another socket binds the port, listens and gets the
+  connection. The kernel asks for no user there, so a program of another user can get a login that the full check refuses.
+- Refuted before (T-4556): a bind of the port as a probe. Not taken: a connect to `[::1]:PORT`. A real listener sees it, and
+  it misses a listener on another address of IPv6.
+- Measured on Linux 6.18, with a listener of IPv4 on 127.0.0.1 and one of IPv6 on the same port, for `::`, `::1` and
+  `::ffff:127.0.0.1`, with and without `IPV6_V6ONLY`, `SO_REUSEADDR` and `SO_REUSEPORT`: the second bind fails, or the second
+  listener gets 0 of 40 connections to 127.0.0.1. Read: `SO_REUSEPORT` beside another socket needs the same user.
+- Measured: `/proc/net/tcp` costs 0.2 ms, as the read ends at the first connection.
+
+## Approach
+
+1. A look each 10 s tells the rest of each count, and the stop tells all. `quiet` judges each client, so the session has no
+   idle bound: a dead client gets 1001 `client_dead`. A look that comes more than an eighth of `--dead-after` late found a
+   program that stood still, and each client has its time again; the clock of a stalled target too. The oldest connection with
+   no request gets 503 `crowded`, by one write with no wait. `request_ms`, `answer_ms` and `dial_ms` in `portal.open`.
+2. `/proc/net/tcp`, the start of the process and its descriptors are read for each check. The listeners of `/proc/net/tcp6` are
+   remembered for 10 s, and only while a listener of IPv4 is there. No refusal comes from the memory: the tables are read again.
+   What it can hide for 10 s is a second listener of IPv6, which gets no login: neither one of another user nor one of the
+   same user. A program of the same user can write the owner file at any time, with this check and without it.
+3. The old server stands by for 5 s with its descriptor of the listener, and the stream between the two servers stays open.
+   The kernel ends it at the death of the new one, and the old one serves again. A word of the new one ends the wait: after 5 s,
+   at its stop, and when it is replaced. A server of an older version sends another first byte, and the old one then ends as
+   before.
+
+Measured on 2026-12-26 with the static binary (the build before is `c4fd39ed`):
+
+- A login in a row of 300, the p50 and the processor time. A fixed address: 0.7 and 0.7 ms. An owner file with 84000 lines in
+  `/proc/net/tcp`: 27.6 and 24.6 ms before, 2.5 and 2.2 ms now. With 9300 lines 10.2 and 7.1 ms before; with 14600 lines 3.8
+  and 2.6 ms now.
+- A new server killed 0 to 120 ms after its start, 150 times: the old one served each time, 143 times after a hand-over, and 0
+  of 27602 connects were refused. A change to the build before and back: no server served again, 0 refused.
+- A server that was stopped for 10 s with `--dead-after 6s`: 0 of 20 clients cut, and 20 of 20 before.
+
+What is open: the trial of the consumer. Its wishes for later: a client program, many logins on one connection, and a quiet
+session under 331 KiB.
+
+## Prove
+
+```sh
+cargo test -p pod-ws --all-features
+cargo test -p pod-portal --all-features
+sh scripts/plant-each.sh portal-paused-server-cuts portal-ipv6-remembered-alone portal-death-not-seen portal-refusals-untold
+```

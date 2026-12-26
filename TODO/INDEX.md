@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1663 entries: 218 open, 68 partial, 11 blocked, 1366 done.**
+**1664 entries: 218 open, 69 partial, 11 blocked, 1366 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 1 | 0 | 3 | 4 |
-| P1 | 12 | 33 | 0 | 360 | 405 |
+| P1 | 12 | 34 | 0 | 360 | 406 |
 | P2 | 105 | 18 | 7 | 734 | 864 |
 | P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 218 | 68 | 11 | 1366 | 1663 |
+| **All** | 218 | 69 | 11 | 1366 | 1664 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1710,3 +1710,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4554](relay.md) | P2 | M | M4 | defect | open | `pod-link`, `pod-portal`, `pod-relay-core`, `pod-relay-serve`: the smaller places where memory or a file only grows |
 | [T-4555](relay.md) | P2 | S | M4 | defect | done | `pod-broker`: the test of Node.js fails in one of four runs with Node.js 24.24.0 |
 | [T-4556](relay.md) | P1 | M | M4 | feature | partial | `pod-portal`: a connection that a client opens ahead of its login, whose target is dialed at the first data |
+| [T-4562](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: an owner check of 1 ms, a hand-over that survives the death of the new server, and the small faults of the third trial |

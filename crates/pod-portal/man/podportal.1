@@ -78,7 +78,7 @@ owner_changed, owner_unreadable and refused.
 Past \-\-max\-connections, a request gets 429 with the open connections, the
 limit and Retry\-After. A connection that did not show a token takes no place
 of this limit. 64 of them wait at most, 5 seconds each. A new one then takes
-the place of the oldest one.
+the place of the oldest one, which gets 503 with crowded.
 .PP
 A client can open a connection ahead of its login. It asks with ?dial=lazy in
 the request, after the path. podportal checks the token, the Origin and the
@@ -101,7 +101,9 @@ went to the target then, so the client can open the next connection.
 .PP
 Each binary message has the bytes of one read of the target, at most 256 KiB.
 There is no compression. podportal sends a ping each \-\-ping. A client that
-sends nothing for \-\-dead\-after, no pong either, loses its place.
+sends nothing for \-\-dead\-after, no pong either, loses its place. It gets
+the close code 1001 with the word client_dead. When podportal itself stood
+still, as on a paused machine, each client has its whole time again.
 .PP
 When a target takes no bytes, the buffers of the sockets fill first, with some
 MB. Until then, podportal reads its client, and the client gets its pongs.
@@ -139,10 +141,12 @@ at once.
 To replace a server, start the new one with the same \-\-listen and
 \-\-status\-socket, and with \-\-replace. Do not stop the old one first. The
 new server gets the listener of the old one, so no connection is refused or
-lost. The old server then goes on for its own \-\-drain and ends with the exit
-code 0. Its supervisor must not start it again. The first signal after the
-replacement changes nothing: the old server ends already, and its connections
-keep their time. The second signal ends it at once.
+lost. The old server stands by for 5 seconds. When the new one dies in that
+time, the old one serves again. After that, it goes on for its own \-\-drain
+and ends with the exit code 0. Its supervisor must not start it again. The
+first signal after the replacement changes nothing: the old server ends
+already, and its connections keep their time. The second signal ends it at
+once.
 .PP
 Only a program that can open the status socket can replace the server. The
 socket has the mode 0600. No other program can bind the port beside the
