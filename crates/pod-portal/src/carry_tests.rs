@@ -31,7 +31,7 @@ where
     let (near, far) = tokio::io::duplex(room);
     let (up, target) = tokio::io::duplex(room);
     let task = tokio::spawn(async move {
-        let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
+        let session = server::session(near, Vec::new(), None).holding_close_answer();
         carry(&session, up, &NoTally, times, &Room::new(ROOM), stopped).await
     });
     (far, target, task)
@@ -46,7 +46,7 @@ fn client(far: DuplexStream) -> RelaySession<DuplexStream> {
 #[tokio::test(start_paused = true)]
 async fn a_silent_client_is_dead_after_its_time() {
     let start = Instant::now();
-    let (_far, mut target, task) = open(ROOM, times(), pending());
+    let (mut far, mut target, task) = open(ROOM, times(), pending());
     let mut rest = Vec::new();
     target.read_to_end(&mut rest).await.unwrap();
     let took = start.elapsed();
@@ -55,6 +55,11 @@ async fn a_silent_client_is_dead_after_its_time() {
     let ended = task.await.unwrap();
     assert_eq!(ended.why, "client_dead");
     assert_eq!(ended.failure.unwrap().class, Class::Timeout);
+    // A client that stood still and goes on reads why its session ended.
+    let mut left = Vec::new();
+    far.read_to_end(&mut left).await.unwrap();
+    let close = pod_ws::close::close_payload(Some(1001), "client_dead");
+    assert!(left.ends_with(&close) && left[left.len() - close.len() - 2] == 0x80 | OPCODE_CLOSE, "{left:?}");
 }
 
 /// A client that answers the pings lives, with no byte of data.
@@ -74,6 +79,39 @@ async fn a_client_that_answers_the_pings_lives() {
     assert_eq!(task.await.unwrap().why, "client_closed");
 }
 
+/// A large message that comes in small parts for longer than the time of a dead
+/// client is a sign of life.
+#[tokio::test(start_paused = true)]
+async fn a_client_with_a_slow_message_is_not_dead() {
+    let (mut far, mut target, task) = open(ROOM, times(), pending());
+    let message = pod_ws::frame::encode_slice(true, 2, &[7; 1000], pod_ws::frame::Role::Client, [1, 2, 3, 4]);
+    for part in message.chunks(100) {
+        sleep(DEAD / 2).await;
+        far.write_all(part).await.unwrap();
+    }
+    let mut got = [0; 1000];
+    target.read_exact(&mut got).await.unwrap();
+    assert!(got == [7; 1000] && !task.is_finished());
+}
+
+/// This program stood still for longer than the time of a dead client, and the
+/// client lives: it has its whole time again.
+#[tokio::test(start_paused = true)]
+async fn a_client_has_its_time_again_after_the_server_stood_still() {
+    let (far, _target, task) = open(ROOM, times(), pending());
+    let client = client(far);
+    assert!(timeout(DEAD, client.read_frame()).await.is_err());
+    // No task runs while the clock moves.
+    tokio::time::advance(DEAD * 3 / 2).await;
+    assert!(timeout(DEAD * 3, client.read_frame()).await.is_err());
+    assert!(!task.is_finished());
+    // A client that stays silent afterwards is dead after its time.
+    let start = Instant::now();
+    tokio::time::advance(DEAD * 3 / 2).await;
+    assert_eq!(task.await.unwrap().why, "client_dead");
+    assert!(start.elapsed() < DEAD * 3, "{:?}", start.elapsed());
+}
+
 /// A target that takes no bytes for a time under its bound stops the reads
 /// of the client: the client is not taken for a dead one, and no byte is lost.
 #[tokio::test(start_paused = true)]
@@ -81,7 +119,7 @@ async fn a_target_that_waits_does_not_make_its_client_dead() {
     let (near, far) = tokio::io::duplex(ROOM);
     let (up, mut target) = tokio::io::duplex(16);
     let task = tokio::spawn(async move {
-        let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
+        let session = server::session(near, Vec::new(), None).holding_close_answer();
         let times = Times { stall: DEAD * 20, ..times() };
         carry(&session, up, &NoTally, times, &Room::new(ROOM), pending()).await
     });
@@ -104,7 +142,7 @@ async fn narrow(sent: &[u8]) -> (DuplexStream, RelaySession<DuplexStream>, JoinH
     let (near, far) = tokio::io::duplex(ROOM);
     let (up, target) = tokio::io::duplex(16);
     let task = tokio::spawn(async move {
-        let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
+        let session = server::session(near, Vec::new(), None).holding_close_answer();
         carry(&session, up, &NoTally, times(), &Room::new(ROOM), pending()).await
     });
     let client = client(far);
@@ -158,7 +196,7 @@ async fn a_client_that_takes_no_bytes_is_dead() {
     let (up, mut target) = tokio::io::duplex(ROOM);
     target.write_all(&vec![7; 100 << 10]).await.unwrap();
     let task = tokio::spawn(async move {
-        let session = server::session(near, Vec::new(), Some(DEAD)).holding_close_answer();
+        let session = server::session(near, Vec::new(), None).holding_close_answer();
         carry(&session, up, &NoTally, times(), &Room::new(ROOM), pending()).await
     });
     assert_eq!(task.await.unwrap().why, "client_dead");
@@ -188,7 +226,7 @@ async fn a_message_over_the_limit_has_its_own_word() {
     let (up, _target) = tokio::io::duplex(ROOM);
     let task = tokio::spawn(async move {
         let limits = pod_ws::Limits { message: 1000, frame: 1000 };
-        let session = server::session(near, Vec::new(), Some(DEAD)).with_limits(limits);
+        let session = server::session(near, Vec::new(), None).with_limits(limits);
         carry(&session, up, &NoTally, times(), &Room::new(ROOM), pending()).await
     });
     let client = client(far);

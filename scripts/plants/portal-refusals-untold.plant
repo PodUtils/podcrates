@@ -1,0 +1,5 @@
+# The log never tells the rest of a flood of refusals: its test must fail.
+ENTRY=T-4562
+GROUP=relay
+EXPECT='test state::tests::the_log_tells_a_flood_of_refusals_one_time \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- state::tests::the_log_tells_a_flood_of_refusals_one_time'

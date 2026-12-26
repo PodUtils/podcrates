@@ -54,19 +54,23 @@ async fn no_connect_is_refused_or_reset_while_servers_are_replaced() {
             }
         }));
     }
+    let mut before = Vec::new();
     for _ in 0..10 {
         let new = Server::after(at, &args);
         answers(&socket, new.child.id()).await;
-        // Its clients left: the old server ends long before its drain.
-        let (code, err) = old.end();
-        assert_eq!((code, err.as_str()), (Some(0), ""));
-        old = new;
+        before.push(std::mem::replace(&mut old, new));
     }
     over.store(true, Ordering::SeqCst);
     for client in clients {
         client.await.expect("no connect is refused and none is reset");
     }
+    // Their clients left: each old server ends long before its drain.
+    for mut server in before {
+        let (code, err) = server.end();
+        assert_eq!((code, err.as_str()), (Some(0), ""));
+    }
     let log = std::fs::read_to_string(&log).unwrap();
+    assert!(!log.contains("portal.serves_again"), "{log}");
     assert_eq!(log.matches("\"replaced\":true").count(), 10);
     assert!(!log.contains("portal.not_replaced"), "{log}");
     let beside = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None).unwrap();
@@ -124,7 +128,7 @@ async fn the_first_signal_after_a_hand_over_keeps_the_drain() {
         .await;
     };
     // The old server heard of the hand-over.
-    line("\"portal.stopping\"").await;
+    line("\"portal.handed_over\"").await;
     old.signal(libc::SIGTERM);
     tokio::select! {
         () = line("\"portal.drains\"") => {}
@@ -135,6 +139,140 @@ async fn the_first_signal_after_a_hand_over_keeps_the_drain() {
     old.signal(libc::SIGTERM);
     assert_eq!(old.end().0, Some(0));
     assert_eq!(soon("a server at the port", ask(new.at, "/ws", &good())).await.map(drop).map_err(|e| e.status), Ok(()));
+}
+
+/// A new server that is killed after it took the listener: the old one serves
+/// again, with its session and its status, and no connect is refused. Then the
+/// next new server takes over.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_old_server_serves_again_when_the_new_one_dies() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-replace-death");
+    let (socket, log) = (dir.path("status.sock"), dir.path("log"));
+    let target = format!("vm={}", echo("hello").await);
+    let args = ["--target", &target, "--status-socket", &socket, "--replace", "--drain", "7d", "--log-file", &log];
+    let mut old = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+    made(&socket).await;
+    let at = old.at;
+    let session = ask(at, "/ws", &good()).await.unwrap();
+    assert_eq!(soon("the banner", session.read_frame()).await.unwrap().payload, b"hello");
+    let over = Arc::new(AtomicBool::new(false));
+    let stop = over.clone();
+    // A connect with no request: one that the dead server accepted is reset
+    // later, and none is refused.
+    let connects = tokio::spawn(async move {
+        let mut count = 0;
+        while !stop.load(Ordering::SeqCst) {
+            drop(TcpStream::connect(at).await.expect("no connect is refused"));
+            count += 1;
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        count
+    });
+    let mut files = Vec::new();
+    for _ in 0..3 {
+        let new = Server::after(at, &args);
+        answers(&socket, new.child.id()).await;
+        // The drop kills it.
+        drop(new);
+        answers(&socket, old.child.id()).await;
+        let client = ask(at, "/ws", &good()).await.expect("a login at the old server");
+        assert_eq!(soon("the banner", client.read_frame()).await.unwrap().payload, b"hello");
+        files.push(unix_listeners(old.child.id()));
+    }
+    assert_eq!(files, [1; 3], "a return leaves no socket of the status open");
+    session.send_binary(b"still here").await.unwrap();
+    assert_eq!(soon("the echo", session.read_frame()).await.unwrap().payload, b"still here");
+    over.store(true, Ordering::SeqCst);
+    assert!(connects.await.expect("no connect is refused") > 0);
+    let new = Server::after(at, &args);
+    answers(&socket, new.child.id()).await;
+    // It ends as a new server, and not by its death: nobody serves again.
+    new.signal(libc::SIGTERM);
+    drop(session);
+    assert_eq!(old.end().0, Some(0));
+    soon("a free port", async {
+        while TcpStream::connect(at).await.is_ok() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    assert_eq!(std::fs::read_to_string(&log).unwrap().matches("portal.serves_again").count(), 3);
+}
+
+/// The Unix sockets that listen and that the process `pid` holds.
+fn unix_listeners(pid: u32) -> usize {
+    let table = std::fs::read_to_string("/proc/net/unix").unwrap();
+    // The column of the flags, for a socket that listens, and its inode.
+    let listening: Vec<String> = table
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>())
+        .filter(|fields| fields.get(3) == Some(&"00010000"))
+        .filter_map(|fields| Some(format!("socket:[{}]", fields.get(6)?)))
+        .collect();
+    let links = std::fs::read_dir(format!("/proc/{pid}/fd")).unwrap().flatten();
+    let links: std::collections::HashSet<_> = links.filter_map(|fd| std::fs::read_link(fd.path()).ok()).collect();
+    listening.iter().filter(|socket| links.contains(std::path::Path::new(socket))).count()
+}
+
+/// A new server that ended a token, an Origin or a target is killed: the old
+/// one does not serve again, so nothing that was ended comes back.
+#[tokio::test]
+async fn the_death_of_a_new_server_brings_no_ended_setting_back() {
+    pod_testkit::need_loopback!();
+    const OTHER: &str = "another-made-up-token-of-a-test";
+    let dir = Dir::new("portal-replace-ended");
+    let (vm, other) = (format!("vm={}", echo("").await), format!("vm={}", echo("").await));
+    for (n, (token, target, origin)) in
+        [(OTHER, &vm, None), (TOKEN, &other, None), (TOKEN, &vm, Some("https://a.example"))].into_iter().enumerate()
+    {
+        let (socket, log) = (dir.path(&format!("{n}.sock")), dir.path(&format!("{n}.log")));
+        let args = ["--target", &vm, "--status-socket", &socket, "--replace", "--drain", "7d", "--log-file", &log];
+        let mut old = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+        made(&socket).await;
+        let listen = old.at.to_string();
+        let mut words = vec!["serve", "--listen", &listen, "--target", target];
+        words.extend_from_slice(&args[2..]);
+        words.extend(origin.iter().flat_map(|origin| ["--origin", *origin]));
+        let child = podportal(&words).env("PODPORTAL_TOKEN", token).spawn().unwrap();
+        let new = Server { child, at: old.at };
+        answers(&socket, new.child.id()).await;
+        soon("the hand-over", async {
+            while !std::fs::read_to_string(&log).unwrap().contains("portal.handed_over") {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await;
+        drop(new);
+        // With no session it ends at once.
+        assert_eq!(old.end().0, Some(0), "{n}");
+        assert!(TcpStream::connect(old.at).await.is_err(), "{n}: somebody serves");
+        assert!(!std::fs::read_to_string(&log).unwrap().contains("portal.serves_again"), "{n}");
+    }
+}
+
+/// A connection that waits ahead ends at a hand-over, once the new server
+/// lives and with no wait for the drain, and the client opens the next one at the new server.
+#[tokio::test]
+async fn a_hand_over_ends_a_connection_ahead_at_once() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-replace-ahead");
+    let socket = dir.path("status.sock");
+    let target = format!("vm={}", echo("").await);
+    let args = ["--target", &target, "--status-socket", &socket, "--replace", "--drain", "7d"];
+    let mut old = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+    made(&socket).await;
+    let waits = ask(old.at, "/ws?dial=lazy", &good()).await.unwrap();
+    let (code, text, _) = run(&["status", "--socket", &socket]);
+    assert!(code == Some(0) && text.contains("ahead: 1 of 32 wait, 1 opened"), "{text}");
+    let new = Server::after(old.at, &args);
+    let close = soon("the Close", waits.read_frame()).await.unwrap();
+    assert_eq!(close.payload[..2], 1001u16.to_be_bytes());
+    waits.send_close(1000, "").await.unwrap();
+    assert_eq!(old.end().0, Some(0));
+    let next = ask(new.at, "/ws?dial=lazy", &good()).await.unwrap();
+    next.send_binary(b"k").await.unwrap();
+    assert_eq!(soon("the echo", next.read_frame()).await.unwrap().payload, b"k");
 }
 
 /// A server with `--wait-port` starts once another program leaves the port,

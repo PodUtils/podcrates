@@ -24,7 +24,6 @@ use pod_proxy::DialError;
 use pod_relay_core::ssh::said::Of;
 use pod_ws::SessionError;
 use pod_ws::client::{ConnectError, WRITE_TIMEOUT};
-use pod_ws::server;
 use pod_ws::session::RelaySession;
 use tokio::io::{AsyncRead, AsyncWrite, DuplexStream};
 use tokio::task::JoinHandle;
@@ -88,7 +87,7 @@ impl Role {
     }
 
     fn attach_held(&self, held: &mut Held, link: Link) -> Result<(), String> {
-        let session = Arc::new(server::session(link, Vec::new(), None).naming("the carrier's node"));
+        let session = Arc::new(super::outbox::session(link, Vec::new()).naming("the carrier's node"));
         let task = node::carried(session.clone(), self.pair.clone(), self.ssh.clone())?;
         *held = Some((session, task));
         Ok(())
@@ -105,7 +104,7 @@ impl Role {
         self.ready(limit).await?;
         let (near, far) = tokio::io::duplex(LEG_PIPE);
         let of = Of::client(None).with_pair(NAME);
-        let far = Arc::new(server::session(far, Vec::new(), None));
+        let far = Arc::new(super::outbox::session(far, Vec::new()));
         tokio::spawn(operator::leg_of(far, self.pair.clone(), self.ssh.clone(), of));
         Ok(RelaySession::new(near, Vec::new(), None, WRITE_TIMEOUT).naming("the carrier"))
     }
