@@ -10989,11 +10989,16 @@ RFC 6528: a keyed hash of the four-tuple and a clock, with a key from the random
 ```sh
 cargo test -p pod-netstack --all-features --test sequence
 sh scripts/plant-each.sh netstack-sequence-key-is-the-seed netstack-sequence-is-a-clock
+sh scripts/plant-each.sh netstack-port-tells-another-one
 ```
 
 ## Done
 
-2026-12-26, the commit of this entry. `vendor/patches/smoltcp/0010-first-sequence-numbers.patch` and `drawn_key` in `crates/pod-netstack/src/stack/net.rs`. The ephemeral port still follows from `random_seed`. Tests: `the_numbers_of_the_same_two_ends_rise` and `the_numbers_of_other_ends_follow_from_nothing` (`crates/pod-netstack/tests/sequence.rs`). Each plant is caught.
+2026-12-26, the commit of this entry. `vendor/patches/smoltcp/0010-first-sequence-numbers.patch` and `drawn_key` in `crates/pod-netstack/src/stack/net.rs`. Tests: `the_numbers_of_the_same_two_ends_rise` and `the_numbers_of_other_ends_follow_from_nothing` (`crates/pod-netstack/tests/sequence.rs`). Each plant is caught.
+
+The hash is `siphasher` 1.0, which `Cargo.lock` had already and which needs no `std`. Its own tests have the 64 vectors of the paper, so the fork has no code of its own that keeps the key.
+
+The ephemeral ports have a key of the system too (`ephemeral_port` in `crates/pod-netstack/src/stack/reactor.rs`, RFC 6056, algorithm 3). A port gave the low 14 bits of the seed, and with them each other port. Test: `a_port_does_not_tell_another_one`. `random_seed` gives the numbers of the IPv4 fragments only.
 
 # T-4568: `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one
 

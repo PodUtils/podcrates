@@ -1,0 +1,12 @@
+diff --git a/crates/pod-netstack/src/stack/reactor.rs b/crates/pod-netstack/src/stack/reactor.rs
+--- a/crates/pod-netstack/src/stack/reactor.rs
++++ b/crates/pod-netstack/src/stack/reactor.rs
+@@ -465,7 +465,7 @@ pub(super) fn ephemeral_port([k0, k1]: [u64; 2], id: u32, remote: Option<SocketA
+     let at = match remote {
+         // RFC 6056, algorithm 3: the connections to one peer take each port of
+         // the range before one comes again.
+-        Some(remote) => siphash24((k0, k1), remote.to_string().as_bytes()).wrapping_add(u64::from(id)),
++        Some(remote) => (k0 ^ k1 ^ u64::from(remote.is_ipv6())).wrapping_add(u64::from(id)),
+         // `free_udp_port` looks for a free port from here.
+         None => siphash24((k0, k1), &id.to_le_bytes()),
+     };

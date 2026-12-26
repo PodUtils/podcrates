@@ -29,9 +29,10 @@ pub struct StackConfig {
     /// A UDP service at the IPv4 gateway. When set, the stack owns the
     /// gateway address and gives each datagram to the service.
     pub gateway_service: Option<Arc<dyn GatewayService>>,
-    /// The seed of the ephemeral ports and of the numbers of IPv4 fragments.
-    /// The first sequence numbers of TCP do not follow from it: their key comes
-    /// from the random source of the system.
+    /// The seed of the numbers of IPv4 fragments. The first sequence numbers of
+    /// TCP and the ephemeral ports do not follow from it: their keys come from
+    /// the random source of the system. A system that gives none leaves this
+    /// seed for them.
     pub random_seed: u64,
     /// The longest sleep of the reactor between two polls.
     pub max_poll_interval: Duration,

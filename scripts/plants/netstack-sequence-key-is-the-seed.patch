@@ -1,11 +1,10 @@
 diff --git a/crates/pod-netstack/src/stack/net.rs b/crates/pod-netstack/src/stack/net.rs
-index d48a042d..e656251e 100644
 --- a/crates/pod-netstack/src/stack/net.rs
 +++ b/crates/pod-netstack/src/stack/net.rs
-@@ -137,7 +137,8 @@ fn drawn_key(entropy: &mut impl Entropy, seed: u64) -> [u64; 2] {
+@@ -137,7 +137,8 @@ pub(super) fn drawn_key(entropy: &mut impl Entropy, seed: u64) -> [u64; 2] {
  
  #[cfg(not(test))]
- fn sequence_key(seed: u64) -> [u64; 2] {
+ pub(super) fn own_key(seed: u64) -> [u64; 2] {
 -    drawn_key(&mut OsEntropy, seed)
 +    let _ = drawn_key(&mut OsEntropy, seed);
 +    [seed, !seed]

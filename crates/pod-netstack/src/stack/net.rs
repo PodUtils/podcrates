@@ -122,13 +122,13 @@ impl Net {
     }
 }
 
-/// The key of the first sequence numbers of one interface (RFC 6528), from the
-/// random source of the system. A system that gives none leaves the seed: a
-/// stack with weaker numbers, as before, and the log says so.
+/// A key of the first sequence numbers of one interface (RFC 6528) or of the
+/// ports of one stack (RFC 6056), from the random source of the system. A
+/// system that gives none leaves the seed, and the log says so.
 pub(super) fn drawn_key(entropy: &mut impl Entropy, seed: u64) -> [u64; 2] {
     let mut bytes = [0; 16];
     if let Err(e) = entropy.fill(&mut bytes) {
-        tracing::warn!(error = %e, "a peer can compute the first sequence numbers of this stack");
+        tracing::warn!(error = %e, "a peer can compute the ports and the first sequence numbers of this stack");
         return [seed, !seed];
     }
     let (words, _) = bytes.as_chunks::<8>();
@@ -136,14 +136,14 @@ pub(super) fn drawn_key(entropy: &mut impl Entropy, seed: u64) -> [u64; 2] {
 }
 
 #[cfg(not(test))]
-fn sequence_key(seed: u64) -> [u64; 2] {
+pub(super) fn own_key(seed: u64) -> [u64; 2] {
     drawn_key(&mut OsEntropy, seed)
 }
 
 /// The unit tests repeat a run by its seed; `tests/sequence.rs` looks at the
 /// drawn key.
 #[cfg(test)]
-fn sequence_key(seed: u64) -> [u64; 2] {
+pub(super) fn own_key(seed: u64) -> [u64; 2] {
     [seed, !seed]
 }
 
@@ -151,7 +151,7 @@ fn sequence_key(seed: u64) -> [u64; 2] {
 pub(super) fn interface(config: &StackConfig, device: &mut LinkDevice, seed: u64, addrs: &[IpCidr]) -> Interface {
     let mut iface_config = IfaceConfig::new(HardwareAddress::Ip);
     iface_config.random_seed = seed;
-    iface_config.sequence_key = sequence_key(seed);
+    iface_config.sequence_key = own_key(seed);
     let mut iface = Interface::new(iface_config, device, SmolInstant::ZERO);
     iface.set_any_ip(config.any_ip);
     iface.update_ip_addrs(|own| {

@@ -1,3 +1,5 @@
+use pod_core::pick::siphash24;
+
 use super::*;
 
 // The core of the reactor: the interface, the socket set and the state of
@@ -150,6 +152,8 @@ pub(super) struct Core {
     pub(super) conns: HashMap<u32, Conn>,
     pub(super) udp: HashMap<u32, UdpConn>,
     pub(super) next_id: u32,
+    /// The key of the ephemeral ports (`ephemeral_port`).
+    pub(super) port_key: [u64; 2],
     pub(super) events: Events,
     pub(super) stats: Arc<NetStats>,
     pub(super) kick: Arc<Notify>,
@@ -227,6 +231,7 @@ impl Core {
             Some(GatewayUdp { handle, service })
         });
         let inbound = device.inbound();
+        let port_key = own_key(config.random_seed);
         Self {
             halt: Arc::default(),
             reset_slot: Arc::default(),
@@ -241,6 +246,7 @@ impl Core {
             conns: HashMap::new(),
             udp: HashMap::new(),
             next_id: 1,
+            port_key,
             events,
             stats: Arc::new(NetStats::default()),
             kick,
@@ -373,7 +379,7 @@ impl Core {
             return Err(io::Error::new(io::ErrorKind::WouldBlock, "the stack is at its connection limit"));
         }
         let local_port =
-            if local_port == 0 { ephemeral_port(self.next_id, self.config.random_seed) } else { local_port };
+            if local_port == 0 { ephemeral_port(self.port_key, self.next_id, Some(remote)) } else { local_port };
         // The local address has the family of the remote: smoltcp connects
         // no IPv4 socket to an IPv6 peer, and no IPv6 socket to an IPv4 peer.
         let local_ip =
@@ -453,9 +459,15 @@ impl Core {
 /// The first port of the dynamic range; the range ends at 65535.
 pub(super) const EPHEMERAL_FIRST: u16 = 49152;
 
-pub(super) fn ephemeral_port(id: u32, seed: u64) -> u16 {
-    // The id and the seed mix, so that a restart does not reuse the same
-    // ports.
-    let mixed = (id as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ seed;
-    EPHEMERAL_FIRST + (mixed % (u64::from(u16::MAX - EPHEMERAL_FIRST) + 1)) as u16
+/// The port of the socket `id`. A peer that sees the ports of its own
+/// connections does not learn the port to another peer, or of a UDP socket.
+pub(super) fn ephemeral_port([k0, k1]: [u64; 2], id: u32, remote: Option<SocketAddr>) -> u16 {
+    let at = match remote {
+        // RFC 6056, algorithm 3: the connections to one peer take each port of
+        // the range before one comes again.
+        Some(remote) => siphash24((k0, k1), remote.to_string().as_bytes()).wrapping_add(u64::from(id)),
+        // `free_udp_port` looks for a free port from here.
+        None => siphash24((k0, k1), &id.to_le_bytes()),
+    };
+    EPHEMERAL_FIRST + (at % (u64::from(u16::MAX - EPHEMERAL_FIRST) + 1)) as u16
 }

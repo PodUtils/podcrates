@@ -4,7 +4,7 @@ index d48a042d..128ac48b 100644
 +++ b/crates/pod-netstack/src/stack/net.rs
 @@ -153,7 +153,6 @@ pub(super) fn interface(config: &StackConfig, device: &mut LinkDevice, seed: u64
      iface_config.random_seed = seed;
-     iface_config.sequence_key = sequence_key(seed);
+     iface_config.sequence_key = own_key(seed);
      let mut iface = Interface::new(iface_config, device, SmolInstant::ZERO);
 -    iface.set_any_ip(config.any_ip);
      iface.update_ip_addrs(|own| {
