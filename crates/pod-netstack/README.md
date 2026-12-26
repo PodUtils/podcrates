@@ -408,6 +408,8 @@ router, PodUtils/podnet#454; T-222):
 - **0006-socket-at-work.patch**: `Interface::socket_at_work` names the socket
   that a pass works on, so that a panic in the pass tells which socket to throw
   away. Read it only after a panic: a pass clears it at its start alone.
+- **0007-fast-retransmit-with-no-room.patch** (T-4572): a device with no room
+  lost the segment that three ACKs asked for.
 - **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.
