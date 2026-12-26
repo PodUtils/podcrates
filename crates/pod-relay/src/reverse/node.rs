@@ -150,7 +150,7 @@ pub enum Exit {
     /// A `403` (or a `401`) before the expiry: a stopped pair, a machine that
     /// its net removed, or a wrong token. The words give the refusal and how
     /// the socket before it ended, as the relay said the cause there
-    /// ([`refused_token`]).
+    /// (`refused_token`).
     Forbidden(String),
     /// The node cannot connect as it is set up: an unusable proxy setting or
     /// trust store, or a host that plain `ws://` refuses. A reconnection would
