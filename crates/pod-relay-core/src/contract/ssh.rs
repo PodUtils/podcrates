@@ -8,7 +8,7 @@ use super::{Close, TokenUse, closes_json};
 use crate::token::Scope;
 
 /// The version of the contract that these constants give.
-pub const VERSION: &str = "2026-12-25-r2";
+pub const VERSION: &str = "2026-12-25-r4";
 
 /// The WebSocket protocol: binary frames carry the TCP bytes; no subprotocol.
 pub const PROTOCOL: &str = "rfc6455-binary-raw-tcp";
@@ -244,6 +244,10 @@ pub mod reverse {
     /// The Close of a node's socket that a newer one replaced. The operators
     /// of the older node get `1011 node disconnected`.
     pub const REPLACED: super::Close = super::Close { code: 1001, reason: "node replaced", side: "node" };
+    /// The Close of what a key had open in a net whose list no longer has it:
+    /// its node, the legs to that node and its own legs. Its pairs end too.
+    pub const NOT_A_MEMBER: super::Close =
+        super::Close { code: 1008, reason: "not a member of the net", side: "either" };
 }
 
 /// Each Close of the forward road after `101`, in the order of the contract.
@@ -299,6 +303,7 @@ pub const REVERSE_CLOSES: &[Close] = &[
     Close { code: 1011, reason: "node-supplied", side: "operator" },
     Close { code: 1000, reason: "session ended", side: "either" },
     reverse::REPLACED,
+    reverse::NOT_A_MEMBER,
 ];
 
 /// Each option of the forward road, by its member, with the hosts that offer

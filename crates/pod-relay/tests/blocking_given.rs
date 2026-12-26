@@ -122,7 +122,8 @@ fn a_refused_node_token_ends_a_node_of_given_parts() {
         let node = s.spawn(|| client.run_node(&mut pair, refuse, &options, &Stopper::new()));
         stand_in.refuse(403, "reverse: forbidden");
         let exit = node.join().unwrap();
-        assert!(matches!(exit, Ok(Exit::Forbidden)), "{exit:?}");
+        let Ok(Exit::Forbidden(why)) = exit else { panic!("{exit:?}") };
+        assert_eq!(why, "the relay refused the node's token (403: reverse: forbidden)");
     });
 }
 

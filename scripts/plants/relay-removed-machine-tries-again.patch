@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/reverse/closes.rs b/crates/pod-relay/src/reverse/closes.rs
+--- a/crates/pod-relay/src/reverse/closes.rs
++++ b/crates/pod-relay/src/reverse/closes.rs
+@@ -190,7 +190,7 @@
+     row!(23, Leg::Operator, SessionAction::ParseReasonNotCode, 192),
+     row!(24, Leg::Either, SessionAction::NormalEnd, 193),
+     row!(25, Leg::Node, SessionAction::StandBack, 0),
+-    row!(26, Leg::Either, SessionAction::LeftNet, 0),
++    row!(26, Leg::Either, SessionAction::Reconnect, 0),
+ ];
+ 
+ /// A close as podssh received it.

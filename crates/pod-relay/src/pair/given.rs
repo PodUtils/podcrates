@@ -35,6 +35,7 @@ impl Pair {
             expires_ms: UNKNOWN_EXPIRY,
             once: false,
             layered: None,
+            placement: super::Placement::default(),
         })
     }
 }

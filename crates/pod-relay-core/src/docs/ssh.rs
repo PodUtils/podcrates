@@ -213,7 +213,11 @@ fn reverse_road(out: &mut String, h: &str) {
          `{TOKEN_HEADER}` or `?token=`.\n\n\
          An agent makes a pair with `POST https://{h}{}` and an empty body. The answer is\n\
          `{{name, node_token, connect_token, stop_token, expires}}`; a pair lives {} at most. The agent\n\
-         keeps `node_token` and gives `connect_token` to its operator on a channel that it trusts.\n",
+         keeps `node_token` and gives `connect_token` to its operator on a channel that it trusts.\n\n\
+         The body can also be a JSON object with `location_hint`, a wish for the place of the pair: `wnam`,\n\
+         `enam`, `sam`, `weur`, `eeur`, `apac`, `oc`, `afr` or `me`. A relay ignores a value that it does not\n\
+         know, and a relay of one place ignores each one. The answer can have `location_hint`, the hint that\n\
+         the relay applied, and `edge_colo`, the edge that answered. A pair keeps its place for its life.\n",
         path::PAIR,
         text::hours(reverse::PAIR_LIFE_MS)
     );

@@ -29,7 +29,7 @@ pub use order::{Plan, Probed, in_order, plan};
 pub use table::{Record, State, Table};
 
 /// The settings of the probe and of the state. [`Settings::default`] gives
-/// the values of the contract of the ssh relay (version 2026-12-25-r2).
+/// the values of the contract of the ssh relay (version 2026-12-25-r4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {

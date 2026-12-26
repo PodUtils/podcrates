@@ -80,7 +80,7 @@ pub(super) fn said_of(outcome: Outcome) -> Said {
     let line = pod_core::text::one_line(&reason);
     let Some(code) = code else { return Said { words: Some(line), over: false } };
     let action = closes::classify(&RelayClose { code, reason, clean: true }).session;
-    let over = matches!(action, SessionAction::Stop | SessionAction::MintNewPair);
+    let over = matches!(action, SessionAction::Stop | SessionAction::MintNewPair | SessionAction::LeftNet);
     Said { words: Some(format!("relay close {code}: {line}")), over }
 }
 

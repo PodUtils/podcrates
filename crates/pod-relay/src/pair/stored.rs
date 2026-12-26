@@ -61,6 +61,7 @@ mod tests {
             expires_ms,
             once: false,
             layered: None,
+            placement: crate::pair::Placement::default(),
         }
     }
 

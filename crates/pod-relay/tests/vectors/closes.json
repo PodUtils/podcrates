@@ -264,6 +264,16 @@
       "resumes": true
     },
     {
+      "name": "1008 not a member of the net",
+      "kind": "close",
+      "code": 1008,
+      "reason": "not a member of the net",
+      "payload": "03f06e6f742061206d656d626572206f6620746865206e6574",
+      "matched": true,
+      "retry": "never",
+      "resumes": false
+    },
+    {
       "name": "1011 connection refused",
       "kind": "close",
       "code": 1011,

@@ -1,0 +1,20 @@
+diff --git a/crates/pod-relay/src/pair/once.rs b/crates/pod-relay/src/pair/once.rs
+--- a/crates/pod-relay/src/pair/once.rs
++++ b/crates/pod-relay/src/pair/once.rs
+@@ -27,7 +27,7 @@
+ ) -> Result<(Pair, bool), PairError> {
+     let query = if once { "?once=1" } else { "" };
+     let (host, port) = (&ctx.relay.host, ctx.relay.port);
+-    let (mut near, mut again) = (near, false);
++    let mut again = false;
+     loop {
+         let wish = place::asked(near);
+         let asked =
+@@ -39,7 +39,6 @@
+                 let once = pair.once;
+                 return Ok((pair, once));
+             }
+-            400 if near.is_some() => near = None,
+             409 if !again => again = true,
+             409 => {
+                 let detail = ": the relay asked twice to pair again".into();

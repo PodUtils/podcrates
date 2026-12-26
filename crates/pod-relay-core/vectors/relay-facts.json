@@ -284,6 +284,11 @@
               "code": 1001,
               "reason": "node replaced",
               "side": "node"
+            },
+            {
+              "code": 1008,
+              "reason": "not a member of the net",
+              "side": "either"
             }
           ]
         },
@@ -364,7 +369,7 @@
           "scope": "forward"
         },
         "unpublished_session_bytes": 67108864,
-        "version": "2026-12-25-r2"
+        "version": "2026-12-25-r4"
       },
       "deployment": {
         "hosts": [
@@ -388,9 +393,9 @@
         ],
         "origin": "tcp.ssh.relay.ajam.dev",
         "pin": {
-          "spec_bytes": 28140,
-          "spec_sha256": "55324e04694e290c47368631323c40543f20ea6e27da80e4975f2cdad863b36f",
-          "version": "2026-12-25-r2"
+          "spec_bytes": 29174,
+          "spec_sha256": "2443d420e909cd764ba2fd420390b5656d68c4b4fab957d50a4791ad1e2bf0d7",
+          "version": "2026-12-25-r4"
         },
         "service": "ajam-relay"
       }

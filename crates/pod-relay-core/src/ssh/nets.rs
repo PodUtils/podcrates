@@ -54,7 +54,7 @@ pub const EXACT_MOST: u64 = 9_007_199_254_740_991;
 
 /// The close of each pair and each leg of a key that left its net.
 pub const GONE_CODE: u16 = 1008;
-pub const GONE: &str = "not a member of the net";
+pub const GONE: &str = crate::contract::ssh::reverse::NOT_A_MEMBER.reason;
 
 /// An Ed25519 public key.
 pub type Key = [u8; 32];

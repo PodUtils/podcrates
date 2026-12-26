@@ -89,7 +89,7 @@ pub const MAX_SESSIONS: usize = 64;
 /// The largest body of a request of the road that is no upgrade: the
 /// contract sends `{}`, a halt its words, a rotation a digest.
 const BODY_MAX: usize = 4096;
-/// The largest body of `/v1/pair` where anyone mints: `{}` or nothing.
+/// The largest body of `/v1/pair` where anyone mints: an object of few fields.
 const PAIR_BODY_MAX: usize = 1024;
 
 /// Serve one request of the reverse road on `stream`, of a client at `from`
@@ -231,13 +231,12 @@ where
         let why = format!("/v1/pair: a body of {most} bytes at most");
         return answer(stream, refusal(413, &why, &[])).await;
     }
-    // Where anyone mints, `{}` or nothing, as the contract; a key's signed
-    // proof comes in the body where the road mints for keys.
+    // An object or nothing, as the contract; a key's signed proof comes in it
+    // where the road mints for keys. Another field is ignored, `location_hint`
+    // too: this relay is one place, and a wish fails no pair.
     let empty = body.iter().all(u8::is_ascii_whitespace);
-    let object = serde_json::from_slice::<serde_json::Value>(body).ok().filter(|v| v.is_object());
-    let bare = object.as_ref().and_then(|v| v.as_object()).is_some_and(|o| o.is_empty());
-    if (!empty && object.is_none()) || (matches!(ssh.mint, Mint::Anyone) && !empty && !bare) {
-        return answer(stream, refusal(400, "/v1/pair: the body is {} or nothing", &[])).await;
+    if !empty && !serde_json::from_slice::<serde_json::Value>(body).is_ok_and(|v| v.is_object()) {
+        return answer(stream, refusal(400, "/v1/pair: the body is a JSON object or nothing", &[])).await;
     }
     // For the keys of a list, as the mint.
     let maker = match proven(ssh, head, sni, pod_relay_core::contract::ssh::path::PAIR, body) {

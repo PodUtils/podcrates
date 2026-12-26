@@ -15,7 +15,7 @@ use std::time::Duration;
 use pod_proxy::http::Response;
 use pod_ws::client::{https_post_json, https_post_json_up_to};
 use pod_ws::{ConnectError, Trust};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use pod_core::entropy::OsEntropy;
 use pod_identity::file;
@@ -71,12 +71,13 @@ pub async fn post_query(
     trust: &Trust,
     timeout: Duration,
 ) -> Result<Response, ConnectError> {
-    post_by(ctx, None, host, port, path, query, trust, timeout).await
+    post_by(ctx, None, host, port, path, query, &json!({}), trust, timeout).await
 }
 
 /// [`post_query`] with the key `identity` when the relay asks for one, else
 /// this client's: a node proves its own key, the one that the net's
-/// document names, so that a member finds its pair by it (podssh T-434).
+/// document names, so that a member finds its pair by it (podssh T-434). Each
+/// request has the fields of `extra`.
 #[allow(clippy::too_many_arguments)]
 pub async fn post_by(
     ctx: &Context,
@@ -85,11 +86,12 @@ pub async fn post_by(
     port: u16,
     path: &str,
     query: &str,
+    extra: &Value,
     trust: &Trust,
     timeout: Duration,
 ) -> Result<Response, ConnectError> {
     let target = format!("{path}{query}");
-    let first = https_post_json(&ctx.way, host, port, &target, b"{}", trust, timeout).await?;
+    let first = https_post_json(&ctx.way, host, port, &target, extra.to_string().as_bytes(), trust, timeout).await?;
     let Some(challenge) = challenge_of(&first) else { return Ok(first) };
     let loaded;
     let identity = match identity {
@@ -101,8 +103,26 @@ pub async fn post_by(
             &loaded.identity
         }
     };
-    let body = proof(identity, &host_header(host, port), path, &challenge);
+    let body = proven(identity, host, port, path, &challenge, extra);
     https_post_json(&ctx.way, host, port, &target, &body, trust, timeout).await
+}
+
+/// The body of a proven request: the proof of `identity` for `challenge`,
+/// beside the fields of `extra`.
+fn proven(
+    identity: &pod_identity::Identity,
+    host: &str,
+    port: u16,
+    path: &str,
+    challenge: &str,
+    extra: &Value,
+) -> Vec<u8> {
+    let mut body: Value =
+        serde_json::from_slice(&proof(identity, &host_header(host, port), path, challenge)).unwrap_or_default();
+    if let (Some(body), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
+        body.extend(extra.clone());
+    }
+    body.to_string().into_bytes()
 }
 
 /// `POST path` that proves `identity` and sends the fields of `extra` beside
@@ -122,14 +142,7 @@ pub async fn post_proven(
     trust: &Trust,
     timeout: Duration,
 ) -> Result<Response, ConnectError> {
-    let signed = |challenge: &str| {
-        let mut body: Value =
-            serde_json::from_slice(&proof(identity, &host_header(host, port), path, challenge)).unwrap_or_default();
-        if let (Some(body), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
-            body.extend(extra.clone());
-        }
-        body.to_string().into_bytes()
-    };
+    let signed = |challenge: &str| proven(identity, host, port, path, challenge, extra);
     let body = next.map_or_else(|| b"{}".to_vec(), |challenge| signed(&challenge));
     let first = https_post_json_up_to(&ctx.way, host, port, path, &body, most, trust, timeout).await?;
     let Some(challenge) = challenge_of(&first) else { return Ok(first) };

@@ -52,8 +52,8 @@ and prints nothing.
 | `rank`, `rank_list`, `rank_auto`, `rates` | the rank of the hosts, the order of the default list, the rank in a session's background (`Races`; `Figures` keeps the lazy open `open_p50_ms` and the medians `client_leg_ms` and `target_leg_ms` of the rounds (`Round`: the connect and TLS and the first byte of a session to the target, the upgrade of a lazy one), `Basis` and `Entry::basis` name the figure of the order; `rank_auto::{legs_due, with_round}` give a round to each host that opened, `TARGET_PROBES` for each run, T-3695; `Rank` keeps an `Entry` for each target, `HOLDS` and `MOST_TARGETS` bound them, `Rank::for_target` gives the own entry or the last one with `Order::Other`, T-3696); the delivered rate of each host (`stream::of_measured`, `rates::order`), an order in shadow (T-814) |
 | `h2_road`, `quic_road`, `http_road`, `cleartext`, `forward_layer` | the roads to a relay; `http_road`: `Form` (`Split`, `Serial`, `One`; `name`, `parse`), `Forms`, `client::{open, open_layer, Road (dial, dial_alpn, with_forms, in_run), Opened}`, `OPEN_LAYER`, `ONE_LAYER`, `layer_route`; `forward_layer`: `Dialer` (`link`, `link_or_road`, `over_road`, `with_road_form`, `by_road`), `Link` (`Ws`, `Road`), `carry`, `carry_or_road`, `Missed::Road`; `way_refusal::upgrade_refused`, `conn::{Dial, DialAlpn, Dialed, ALPN_OFFER, H2}`, `one::{Learned, MARK_WAIT}` (`Context::http_road_learned`) |
 | `health`, `addresses`, `keyed` | `/health` of a host; the addresses that carried a session; a request that the relay asks this client's key to sign |
-| `pair::nets` (feature `pair`) | the nets of a public relay (`docs/relay-nets.md`): `put` gives a list that its owner signed, and `Member` has `get` (`Got::Same`, `Newer`, `Older` or `Gone`, each list checked by the owner's key), `pair` for the node of the member, and `leg` to the node of another one by its key. `NetError::retry` says whether the same request can work later. `offered` reads `/relays.json`. |
-| `pair` (feature `pair`) | `PairContext`, `create`, `status`, `stop`, `revoke`, `halt`, `rotate`, the stores of a pair and of an operator's part, `newest` (the stored pair with the most time left, or the next one), `Pair::for_node` (a node's part of the name and the node token that its user gives, call C130); `Pair::once` and `OperatorPart::once` (the relay said that the connect token takes one upgrade; the stores and the operator's file keep the mark, and a `403` of such a token names a spent token); `Pair::layered`, `OperatorPart::layered`, `OperatorPart::token_text`, `read_token_text` and `LAYER_MARK` ("The sign of the resumable layer") |
+| `pair::nets` (feature `pair`) | the nets of a public relay (`docs/relay-nets.md`): `put` gives a list that its owner signed, and `Member` has `get` (`Got::Same`, `Newer`, `Older` or `Gone`, each list checked by the owner's key), `pair` for the node of the member, and `leg` to the node of another one by its key; `pair_near` is `pair` with a wish for the place. `Drawn::refused` (`pair::leg`) gives the words of a refused token of one leg: too old by the clock of this host, or the causes that the answer to a new draw tells apart. `NetError::retry` says whether the same request can work later. `offered` reads `/relays.json`. |
+| `pair` (feature `pair`) | `PairContext`, `create`, `create_near` (with a `LocationHint`, "The place of a pair"), `status`, `stop`, `revoke`, `halt`, `rotate`, the stores of a pair and of an operator's part, `newest` (the stored pair with the most time left, or the next one), `Pair::for_node` (a node's part of the name and the node token that its user gives, call C130); `Pair::once` and `OperatorPart::once` (the relay said that the connect token takes one upgrade; the stores and the operator's file keep the mark, and a `403` of such a token names a spent token); `Pair::layered`, `OperatorPart::layered`, `OperatorPart::token_text`, `read_token_text` and `LAYER_MARK` ("The sign of the resumable layer") |
 | `reverse` (feature `pair`) | `run` (the node), `NodeConfig`, `NodeState`, `Handler`, `TcpHandler`, `UdpHandler`, `local::{Target, LocalHandler}`, `channel` and `ChannelHandler` (each session to a service of the process, T-150), `Layered` (`beside`: the same far end for a node socket at one relay more), `several::{Several, Config, Place, Session, Legs}` (an operator's sessions over the node's pairs at several relays; `Several::replace`, a new pair for the sessions that run), `E2e`, `routes::Routes`, `operator` (`OperatorLimits::eof_idle`, `EOF_IDLE`; a drop of the future of `exchange`, as an abort of its task, closes the socket and the local stream at once), `serve`, `Settings` (`half_close`, `drain`, `lost_hold`), `HALF_CLOSE_IDLE`, `DRAIN`, `FIRST_CONFLICT`, `LOST_HOLD`, `held_line`, `wire::{Wire, Door, Carrier}`, the codecs; `closes::pending` (the relay's Close behind a failed ping, read for `closes::LOOK_WAIT`, 1 s, and `closes::LOOK_BYTES`, 4 MiB of payload, at most) |
 | `cover` (feature `cover`) | `request_and_verify`: `POST /v1/delegate` on an authenticated TLS connection to a covered relay, and the credential of its answer checked by `pod_cover::delegate`; `exporter`, the TLS exporter that the credential binds; `connect`, the session of a covered relay: the credential of the caller's subject key, then the upgrade on the same connection with the credential in `X-Cover-Credential`, and `CoverError` |
 | `grant` (feature `grant`) | `Cert`, `Door`, `Extension`, `Mint` (`sign`, `sign_with` for a stock sshd; `sign_by` and `unsigned` with a CA of any type), `Issuer`, `Detached`, `ForeignCert`, `ToSign`, `EcdsaP256` (feature `grant-ecdsa`), `Spent`, `parse_public`; `bearer` (`Bearer` with `read` and `to_bytes`, `Bearers`, `Unsigned`, `Refused`, `Verified`, `mint`, `jti`, `is_bearer`, `MAGIC`, `LEN`, `LIFE`, `SKEW`, `SEEN`) |
@@ -105,6 +105,25 @@ try. The opener's notes are `Send`
 `forward_layer::client::Dialer::link`), so that an open runs in a spawned
 task of a runtime of more than one thread (podnet's edge leg and its
 dialers).
+
+### The place of a pair
+
+The maker of a pair can wish for a part of the world: `pair::create_near`,
+`pair::once::create_by`, `pair::nets::Member::pair_near`, and
+`Client::pair_near` of the facade take a `LocationHint`. With none, the request
+has no field, as before.
+
+- `LocationHint::parse` (also `FromStr`, for a flag of a command line) takes a
+  word of 1 to 16 letters `a` to `z`. `pair::place::KNOWN` has the nine names of
+  Cloudflare, and `is_known` says whether a hint is one of them, for a warning.
+  The type is no closed list, so that a tenth name needs no new release.
+- The relay ignores a name that it does not know. A relay that refuses the
+  wish with `400` (`podrelay` 0.98.0) is asked again with no wish.
+- `Pair::location_hint` is the hint that the relay applied, and
+  `Pair::edge_colo` the edge that answered. Both are `None` at a relay that says
+  neither, as `podrelay`. They prove nothing, and nobody can read the real place.
+- The store keeps both. An older version ignores them, and a file of an
+  older version reads as `None`. A renewal keeps the place.
 
 ### The sign of the resumable layer
 
@@ -181,6 +200,10 @@ next wait 4 times longer, and the node says so in one line.
 A node that was replaced says so in one line, asks for no replacement again
 and waits for the name as after a `409`: `Settings::first_conflict`, then
 `Exit::NameInUse`. So two programs with one pair end with one of them.
+
+A node whose token is refused ends with `Exit::Forbidden(words)`: the refusal,
+and how the socket before it ended. So a machine that its net removed ends
+with `relay close 1008: not a member of the net` in the words.
 
 A node that runs renews its pair by itself (`POST /v1/renew/NAME`) at half of
 the life of the pair, up to a tenth of the wait sooner, with the stop token,

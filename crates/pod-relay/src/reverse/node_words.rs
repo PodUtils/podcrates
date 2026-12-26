@@ -3,6 +3,8 @@
 
 use std::time::Duration;
 
+use pod_ws::ConnectError;
+
 /// What a `426` with no words says for the relay.
 const UNSAID_426: &str = "the relay refused this node's upgrade (426) and said no more: it may read another \
                           dialect of the reverse road; update this node or the relay";
@@ -15,6 +17,26 @@ pub fn refused_upgrade(body: &str) -> String {
         said if said.is_empty() => UNSAID_426.to_string(),
         said => format!("the relay refused this node's upgrade (426): {said}"),
     }
+}
+
+/// The words of `Exit::Forbidden`: the refusal of the node's token with what
+/// the relay said, and how the socket before it `ended`. A relay says why it
+/// ended a pair in the Close (`1008 not a member of the net`), and its `403`
+/// after that says `reverse: forbidden` alone.
+pub fn refused_token(status: u16, body: &str, ended: Option<&str>) -> String {
+    let said: String = pod_core::text::one_line(body).chars().take(200).collect();
+    let said = if said.is_empty() { said } else { format!(": {said}") };
+    let before = ended.map(|ended| format!("; before that, {ended}")).unwrap_or_default();
+    format!("the relay refused the node's token ({status}{said}){before}")
+}
+
+/// The line of a connect of the node that failed and is tried again: on
+/// one line, with no "(os error N)" of the system (PodUtils/podssh#389).
+pub(super) fn unreached(e: &ConnectError) -> String {
+    format!(
+        "the node could not connect to the relay ({})",
+        pod_core::text::plain(&pod_core::text::one_line(&e.to_string()))
+    )
 }
 
 /// Whether a `503` says that the relay's reverse road is off.

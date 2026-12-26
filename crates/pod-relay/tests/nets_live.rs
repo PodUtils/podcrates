@@ -346,7 +346,7 @@ async fn a_net_from_its_first_list_to_its_deletion() {
     eprintln!("time   to the close of the leg to the lab, and of the lab: {}, {} ms", since(theirs), since(own));
     let exit = tokio::time::timeout(LIMIT, lab_node.task).await.expect("the node ends").unwrap();
     eprintln!("words  the node of a removed machine: {line}; then {exit:?}");
-    assert!(matches!(exit, Exit::Forbidden), "{exit:?}");
+    assert!(matches!(&exit, Exit::Forbidden(why) if why.contains(GONE)), "{exit:?}");
 
     let again = put(ctx, &next).await.expect("the same index");
     assert_eq!(again, Taken { times: again.times, changed: false });

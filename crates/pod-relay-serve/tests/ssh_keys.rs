@@ -134,7 +134,7 @@ async fn a_key_of_the_list_mints_once_by_its_proof_and_another_key_is_refused() 
     );
     // A pair of a body that is no object.
     let (status, body) = role.http_body("POST", "/v1/pair", None, "[]").await;
-    assert_eq!((status, body.trim_end()), (400, "/v1/pair: the body is {} or nothing"));
+    assert_eq!((status, body.trim_end()), (400, "/v1/pair: the body is a JSON object or nothing"));
 }
 
 /// A member of the list draws a leg to the pair that the node's key made,

@@ -131,6 +131,11 @@ gives the form of the vectors, and section 8 the versions.
 
 - `POST /v1/pair` with `{}` answers `{name, node_token, connect_token, stop_token, expires}`.
 - `expires` is milliseconds since the epoch, 72 hours ahead at most.
+- The body may have `"location_hint": TEXT`, a wish for the place of the pair: `wnam`, `enam`, `sam`, `weur`, `eeur`, `apac`, `oc`, `afr` or `me`.
+- A relay ignores a value of `location_hint` that it does not know, of any type, and each unknown field: neither is a `400`.
+- The answer may have `location_hint`, the hint that the relay applied, and `edge_colo`, the edge that answered; a relay of one place gives neither.
+- The hint is no promise, and no answer gives the real place. A pair keeps its place for its life: a renewal does not move it.
+- A client that gets `400` for a body with `location_hint` asks again with `{}`: an older `podrelay` takes no other body.
 - A client refuses a pair with under 10 minutes left.
 - The relay role adds `"once": true` to a pair whose connect token takes one upgrade.
 - `GET /v1/status/<name>` with the connect token answers `{"online": BOOL, "sessions": N}`; the relay role adds `"expires": MS`.

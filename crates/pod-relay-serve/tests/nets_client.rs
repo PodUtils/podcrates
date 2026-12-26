@@ -12,6 +12,9 @@ use pod_derp::server::Admission;
 use pod_relay::pair::PairContext;
 use pod_relay::pair::nets::{Got, Member, NetError, offered, put as give};
 use pod_relay::relay::Relay;
+use pod_relay::reverse::{
+    ChannelHandler, Exit, NodeConfig, OperatorConfig, OperatorLimits, Settings, Wire, channel, operator, run,
+};
 use pod_relay_serve::ssh::Mint;
 
 fn refused(e: NetError) -> (String, bool) {
@@ -59,6 +62,64 @@ async fn an_owner_and_two_machines_meet_through_the_daemon() {
     let held = &running.daemon.roads().ssh.as_ref().unwrap().pairs;
     assert!(held.named(&pair.name).is_some_and(|pair| pair.net().is_some()));
     assert_eq!(running.daemon.health()["nets"], serde_json::json!({ "lists": 1, "floors": 0, "pairs": 1 }));
+}
+
+/// A machine that its net removes hears the cause at the end of its node, and
+/// a leg that it drew before says what its host can know of the refusal.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_removed_machine_hears_the_cause_from_its_node_and_from_its_leg() {
+    let dir = Dir::new("cause");
+    let running =
+        daemon_shaped(Admission::Open, 64, Mint::Anyone, |ssh| keep_in(ssh, &dir.0).expect("the state")).await;
+    let relay = Relay { host: "127.0.0.1".into(), port: running.at.port() };
+    let config = std::sync::Arc::new(running.client_config());
+    let (ctx, trust) = (context(), pod_tls::Trust::caller(config).expect("no ALPN"));
+    let ctx = PairContext { ctx: &ctx, relay: &relay, trust: &trust, timeout: LIMIT };
+    give(&ctx, &list(OWNER, 1, &[LAPTOP, LAB])).await.expect("the relay takes the list");
+    let lab = machine(LAB);
+    let near = "weur".parse().expect("a hint");
+    let pair = Member::new(&ctx, owner_id(OWNER), &lab).pair_near(Some(&near)).await.expect("a pair");
+    assert_eq!((pair.location_hint(), pair.edge_colo()), (None, None), "podrelay is one place");
+    let (online, mut joined) = tokio::sync::mpsc::unbounded_channel();
+    let say = move |line: String| drop(online.send(line));
+    let mut node = NodeConfig {
+        pair,
+        label: None,
+        trust: &trust,
+        ctx: ctx.ctx,
+        timeout: LIMIT,
+        settings: Settings::default(),
+        repair: None,
+        wire: Wire::Tls,
+        say: Some(&say),
+    };
+    let handler: std::sync::Arc<ChannelHandler> = std::sync::Arc::new(channel(1).0);
+    let removed = async {
+        assert!(joined.recv().await.expect("a line").starts_with("online"));
+        let drawn = Member::new(&ctx, owner_id(OWNER), &lab).leg(&lab.public()).await.expect("a leg");
+        give(&ctx, &list(OWNER, 2, &[LAPTOP])).await.expect("the relay takes the new list");
+        drawn
+    };
+    let both = async { tokio::join!(run(&mut node, handler, std::future::pending()), removed) };
+    let (exit, drawn) = tokio::time::timeout(LIMIT, both).await.expect("the node ends");
+    let Exit::Forbidden(why) = exit else { panic!("{exit:?}") };
+    let (refusal, before) = why.split_once("; before that, ").expect("both parts");
+    assert_eq!(refusal, "the relay refused the node's token (403: reverse: forbidden)");
+    assert_eq!(before, "the relay closed the node's socket (relay close 1008: not a member of the net)");
+
+    let config = OperatorConfig {
+        relay: &relay,
+        name: &drawn.name,
+        connect_token: drawn.token(),
+        trust: &trust,
+        ctx: ctx.ctx,
+        timeout: LIMIT,
+        limits: OperatorLimits::default(),
+        wire: Wire::Tls,
+    };
+    let error = operator::run(&config, tokio::io::duplex(64).0).await.expect_err("a token of before the removal");
+    let why = drawn.refused(&error).expect("the words of a refused token");
+    assert!(why.contains("(403: reverse: forbidden)") && why.contains("the net removed one of the two"), "{why}");
 }
 
 /// The daemon's router has the path of a leg for a relay of one list.

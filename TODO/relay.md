@@ -18976,3 +18976,68 @@ sh scripts/plant-each.sh portal-ahead-dials-at-upgrade portal-ahead-waits-for-ev
 sh scripts/plant-each.sh portal-ahead-kept-by-a-drain portal-ahead-takes-a-slot
 python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/release/podportal --part memory
 ```
+
+# T-4561: `pod-relay`, `podrelay`: a wish for the place of a pair, the contract 2026-12-25-r4, and the cause in two refusals
+
+**Source:** the relays' session, 2026-12-25 (the version r4 of the ssh relay), and the live test of the nets of the version r3 (T-4529).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+1. The Worker keeps a pair in one place of the world. Far from its node, each byte of a leg goes the long way: 365 ms in
+   place of 65 ms for a small frame from Oregon, as the relays' session measured. The version r4 takes `location_hint` and
+   answers `location_hint` and `edge_colo`; the clients can neither ask nor read.
+2. `podrelay` answers `400` to a `/v1/pair` with any field where anyone mints, so a client with a wish gets no pair there.
+3. The record has the contract r2. The Worker serves r4, whose table of closes has `1008 not a member of the net`.
+4. `classify` has no row for that close and takes the first row of the code, `unknown role`: an operator is told to connect
+   again, and the resumable layer opens legs of a pair that ended.
+5. A node that its net removed ends with `Exit::Forbidden` and no cause. A refused token of one leg says
+   `reverse: forbidden` alone.
+
+## Premise
+
+- Read on 2026-12-26: `/llms-full.txt`, `/relays.json` and `/health` of the control host. The sum of the document without the
+  line of the middleware was the same in four reads from two networks.
+- Read: the serve side of `/v1/pair` (`crates/pod-relay-serve/src/ssh/reverse.rs`). The net side ignored a field already.
+- The relay gives one `403` for each refused token, so a client cannot know the cause from it. A leg names its pair by the
+  answer of its draw, so `pod-relay` does not send it to another name.
+- Not measured here: the time between two regions.
+
+## Approach
+
+1. `pair::place`: `LocationHint`, a checked word and no closed list, so that a tenth name of Cloudflare needs no release;
+   `Placement`, what the relay said. A strange value in an answer or in a file counts as absent.
+2. A wish never costs the pair: a `400` is asked again with no wish.
+3. `podrelay` takes a JSON object and ignores each field that it does not know. It gives neither field.
+4. The version, the pin, the row `reverse::NOT_A_MEMBER` and the parts of `podrelay conform` for r3 and r4.
+5. `SessionAction::LeftNet`: no retry and no resume, and the pair of that relay is over for `several`.
+6. `Exit::Forbidden(words)` with how the socket before the refusal ended. `Drawn::refused` says whether the token is too old,
+   and else names the causes and the way to learn which one it is: a new draw.
+
+### Release notes
+
+- `pod-relay`: new `pair::{LocationHint, Placement, create_near}`, `pair::place::KNOWN`, `Pair::placement`,
+  `Pair::location_hint()`, `Pair::edge_colo()`, `pair::nets::Member::pair_near`, `blocking::Client::pair_near` and
+  `pair::leg::Drawn::refused`.
+- `pod-relay`, changed: `pair::once::create_by` takes the wish and `keyed::post_by` the fields of the request, each as one more
+  argument. `reverse::Exit::Forbidden` holds words. `reverse::closes::SessionAction` has `LeftNet`.
+- The store of a pair has the optional fields `location_hint` and `edge_colo`. Older and newer versions read the files of
+  each other.
+- `podrelay`: `/v1/pair` takes a JSON object with any field. Version 0.98.0 answers `400` to one that is not empty.
+- `pod-relay-core`: `contract::ssh::VERSION` is 2026-12-25-r4, and `REVERSE_CLOSES` has `reverse::NOT_A_MEMBER`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --lib pair::
+cargo test -p pod-relay --all-features --test pair_place --test pair_refusals --test reverse_closes --test session_policy
+cargo test -p pod-relay-core --all-features
+cargo test -p pod-relay-serve --all-features --test ssh_pair_place --test nets_client --test ssh_keys --test conform
+cargo test -p pod-services --features relays --test relay_facts
+sh scripts/plant-each.sh relay-pair-wish-costs-the-pair relay-removed-machine-tries-again relay-serve-pair-refuses-a-wish
+target/debug/podrelay conform tcp.ssh.relay.ajam.dev tcp-ap-south-1.ssh.relay.ajam.dev
+```

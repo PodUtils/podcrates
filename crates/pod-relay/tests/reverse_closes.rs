@@ -20,10 +20,10 @@ fn closed(code: u16, reason: &str) -> RelayClose {
 
 #[test]
 fn the_table_has_twenty_four_rows_and_one_per_published_line() {
-    // The row of a replaced node is newer than the pinned copy.
+    // The rows of a replaced node and of a net are newer than the pinned copy.
     let published: Vec<_> = CLOSE_ROWS.iter().filter(|r| r.spec_line != 0).collect();
     let newer: Vec<&str> = CLOSE_ROWS.iter().filter(|r| r.spec_line == 0).map(|r| r.reason).collect();
-    assert_eq!(newer, ["node replaced"]);
+    assert_eq!(newer, ["node replaced", "not a member of the net"]);
     assert_eq!(
         published.len(),
         25,
@@ -105,6 +105,16 @@ fn a_replaced_node_reconnects_and_its_row_cites_no_line() {
     let message = replaced.message();
     assert!(message.starts_with("relay closed 1001 node replaced (node leg"), "{message}");
     assert!(!message.contains("spec line"), "{message}");
+}
+
+/// A machine that its net removed does not try the pair again: by the code
+/// alone, the close read as `unknown role`, which says to reconnect.
+#[test]
+fn a_machine_that_left_its_net_is_told_so_and_does_not_try_again() {
+    let left = classify(&closed(1008, "not a member of the net"));
+    assert_eq!((left.session, left.retry), (SessionAction::LeftNet, Retry::Never));
+    assert!(left.message().contains("the newest list of the net does not have this key"), "{}", left.message());
+    assert_eq!(classify(&closed(1008, "unknown role")).session, SessionAction::Reconnect);
 }
 
 #[test]
@@ -227,7 +237,7 @@ fn the_observed_by_column_is_carried_and_the_node_exception_is_recorded() {
     let node_rows = CLOSE_ROWS.iter().filter(|r| r.observed_by == Leg::Node).count();
     let operator_rows = CLOSE_ROWS.iter().filter(|r| r.observed_by == Leg::Operator).count();
     let either_rows = CLOSE_ROWS.iter().filter(|r| r.observed_by == Leg::Either).count();
-    assert_eq!(node_rows + operator_rows + either_rows, 26, "26 rows in Rust: one row has two codes");
+    assert_eq!(node_rows + operator_rows + either_rows, 27, "27 rows in Rust: one row has two codes");
 
     // A close that the relay makes on the node's socket for cause reaches the
     // operator's sessions too, so a row of the node can land on the operator.

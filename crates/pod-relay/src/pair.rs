@@ -32,6 +32,8 @@ pub mod nets;
 pub mod once;
 /// The operator's part kept under a label on an operator's host (podssh T-086).
 pub mod part;
+/// The place of a pair: the maker's wish, and what the relay said (T-4561).
+pub mod place;
 /// A pair that its owner or its node renews, and its end (podssh T-592).
 pub mod renew;
 /// A pair's stop token, rotated in podssh's relay role (podssh T-615).
@@ -43,6 +45,7 @@ pub mod stored;
 
 pub use error::PairError;
 pub(crate) use error::{check_label, not_made, refused};
+pub use place::{LocationHint, Placement};
 pub use sign::{LAYER_MARK, read_token_text};
 pub use stored::{labels, labels_from, newest, newest_from};
 
@@ -67,6 +70,8 @@ pub struct Pair {
     /// the pair, or runs its node, sets it before it gives the operator's
     /// part away.
     pub layered: Option<bool>,
+    /// What the relay said of the place where it keeps the pair.
+    pub placement: Placement,
 }
 
 impl Pair {
@@ -98,6 +103,7 @@ impl Pair {
             expires_ms: self.expires_ms,
             once: self.once,
             layered: self.layered,
+            placement: self.placement.clone(),
         }
     }
 }
@@ -111,6 +117,7 @@ impl std::fmt::Debug for Pair {
             .field("expires_ms", &self.expires_ms)
             .field("once", &self.once)
             .field("layered", &self.layered)
+            .field("placement", &self.placement)
             .finish()
     }
 }
@@ -159,13 +166,19 @@ pub fn parse(relay: &Relay, body: &[u8], now_ms: i64) -> Result<Pair, PairError>
         expires_ms: expires,
         once,
         layered: None,
+        placement: Placement::read(body),
     })
 }
 
 /// `POST /v1/pair` with `{}`, and once more with this client's key when the
 /// relay asks for it (podssh T-448). A `409` means "pair again", which is done once.
 pub async fn create(ctx: &PairContext<'_>) -> Result<Pair, PairError> {
-    once::create_with(ctx, false).await.map(|(pair, _)| pair)
+    create_near(ctx, None).await
+}
+
+/// [`create`], with a wish for the place of the pair ([`once::create_by`]).
+pub async fn create_near(ctx: &PairContext<'_>, near: Option<&LocationHint>) -> Result<Pair, PairError> {
+    once::create_by(ctx, false, None, near).await.map(|(pair, _)| pair)
 }
 
 /// Whether the pair's node is online, and its sessions.
@@ -261,6 +274,10 @@ struct StoredRef<'a> {
     once: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     layered: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    location_hint: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    edge_colo: Option<&'a str>,
 }
 
 /// A pair as it is read; its tokens go into `Zeroizing` at once.
@@ -398,6 +415,8 @@ fn stored_body(pair: &Pair) -> Result<Zeroizing<Vec<u8>>, PairError> {
         expires: pair.expires_ms,
         once: pair.once,
         layered: pair.layered,
+        location_hint: pair.location_hint().map(LocationHint::as_str),
+        edge_colo: pair.edge_colo(),
     };
     serde_json::to_vec(&stored).map(Zeroizing::new).map_err(|e| PairError::Store(e.to_string()))
 }
@@ -437,7 +456,8 @@ fn parse_stored(text: &str) -> Result<Pair, &'static str> {
     let (node_token, connect_token, stop_token) =
         (Zeroizing::new(node_token), Zeroizing::new(connect_token), Zeroizing::new(stop_token));
     let relay = parse_relay(&relay).map_err(|_| "names no relay")?;
-    Ok(Pair { relay, name, node_token, connect_token, stop_token, expires_ms: expires, once, layered })
+    let placement = Placement::read(text.as_bytes());
+    Ok(Pair { relay, name, node_token, connect_token, stop_token, expires_ms: expires, once, layered, placement })
 }
 
 /// Forget the pair kept under `label`, in each directory where it is ours, a

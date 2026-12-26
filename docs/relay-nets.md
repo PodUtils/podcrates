@@ -291,6 +291,24 @@ A member makes the pair of its node in the net of OWNER:
 {"name": "p-...", "node_token": "...", "stop_token": "...", "expires": MS, "next": {}}
 ```
 
+The place of the pair, at a relay that has more places than one:
+
+* The request can have `"location_hint": TEXT` beside the proof: one of the
+  placement hints of Cloudflare, `wnam`, `enam`, `sam`, `weur`, `eeur`, `apac`,
+  `oc`, `afr` or `me`. The proof does not sign it.
+* The answer can have `"location_hint"`, the hint that the relay applied, and
+  `"edge_colo"`, the edge that answered. Each of the three is optional.
+* It is a wish and no promise, and nobody can read the real place.
+* The relay ignores a value that it does not know, of any type. It is never a
+  `400`, and it is not in the answer.
+* With no hint that the relay knows, the pair takes the region of the node
+  that asks: the node is the end that stays.
+* A pair keeps its place for its life. A renewal does not move it.
+* The hint gives no right: a key off the list gets `not_listed` with it too,
+  and it changes no limit.
+
+`podrelay` is one place: it ignores the hint, and its answer has neither field.
+
 `/v1/node/NAME`, `/v1/renew/NAME` and `/v1/stop/NAME` take these tokens as for
 each pair. So do `/v1/rotate/NAME`, `/v1/halt/NAME` and `/v1/resume/NAME` at a
 relay that has them: no client of a net needs these three.

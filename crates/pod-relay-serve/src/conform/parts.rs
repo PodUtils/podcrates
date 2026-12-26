@@ -24,6 +24,10 @@ struct Part {
 
 /// The version of the ssh contract with the renewal and the replacement.
 const RENEWS: &str = "2026-12-25-r2";
+/// The version of the ssh contract with the nets and their Close.
+const NETS: &str = "2026-12-25-r3";
+/// The version of the ssh contract with the place of a pair.
+const PLACES: &str = "2026-12-25-r4";
 /// The version of the DERP contract with the bound of all queues.
 const BOUNDED: &str = "2026-12-25-r1";
 
@@ -41,6 +45,8 @@ const PARTS: &[Part] = &[
         since: RENEWS,
         needed: false,
     },
+    Part { relay: Relay::Ssh, what: "the nets of many owners (/v1/net/)", since: NETS, needed: false },
+    Part { relay: Relay::Ssh, what: "a wish for the place of a pair (location_hint)", since: PLACES, needed: false },
     Part { relay: Relay::Ts, what: "the admission of a node key (/v1/admit)", since: "2026-12-08-r8", needed: true },
     Part { relay: Relay::Ts, what: "the bound of the queues of all receivers", since: BOUNDED, needed: false },
     Part { relay: Relay::Iroh, what: "the token of the scope iroh (/v1/mint)", since: "2026-12-08-r6", needed: true },
@@ -107,6 +113,7 @@ pub fn closes_of(relay: Relay, kind: Kind, text: &str) -> Vec<&'static Close> {
         Relay::Ssh => {
             let of_reverse = list(reverses(text), ssh::REVERSE_CLOSES).iter();
             let of_reverse = of_reverse.filter(|c| **c != reverse::REPLACED || has(text, RENEWS));
+            let of_reverse = of_reverse.filter(|c| **c != reverse::NOT_A_MEMBER || has(text, NETS));
             ssh::FORWARD_CLOSES.iter().chain(of_reverse).collect()
         }
         Relay::Ts => {
