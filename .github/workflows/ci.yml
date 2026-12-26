@@ -561,6 +561,15 @@ jobs:
             sh scripts/check-static.sh "$exe"
             echo "| ${{ matrix.target }} $p | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
           done
+      # The tests with each feature have the allocator of the system: this
+      # is the run of the one that the binaries carry, on the host itself.
+      - name: The allocator of the static binaries
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: |
+          set -eu
+          cargo-zigbuild test --locked --target ${{ matrix.target }} -p pod-alloc --features tokio
+          cargo-zigbuild test --locked --target ${{ matrix.target }} -p pod-alloc --no-default-features \
+            --features mimalloc,tokio --test child --test runtime
       - name: podlab is static
         if: matrix.zig
         run: |

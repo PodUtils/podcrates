@@ -6,9 +6,9 @@
 //! static ALLOC: pod_alloc::Alloc = pod_alloc::Alloc;
 //! ```
 //!
-//! On Linux with musl, [`Alloc`] is mimalloc, or jemalloc with the feature
-//! `jemalloc`. On each other target, and with the feature `system`, it is
-//! the allocator of the system. [`NAME`] says which one.
+//! On Linux with musl, [`Alloc`] is mimalloc in its secure mode. On powerpc64,
+//! on each other target, and with the feature `system`, it is the allocator of the
+//! system. [`NAME`] says which one.
 //!
 //! The crate sets the allocator at the first allocation. It starts no
 //! thread, and it changes no attribute of the process: a program that this
@@ -23,23 +23,22 @@
 
 use core::sync::atomic::{AtomicUsize, Ordering};
 
-#[cfg(all(target_os = "linux", target_env = "musl", feature = "jemalloc", not(feature = "system")))]
-#[path = "jemalloc.rs"]
-mod chosen;
 #[cfg(all(
     target_os = "linux",
     target_env = "musl",
+    not(target_arch = "powerpc64"),
     feature = "mimalloc",
-    not(feature = "jemalloc"),
     not(feature = "system")
 ))]
 #[path = "mimalloc.rs"]
 mod chosen;
-#[cfg(any(
-    not(all(target_os = "linux", target_env = "musl")),
-    feature = "system",
-    not(any(feature = "mimalloc", feature = "jemalloc"))
-))]
+#[cfg(not(all(
+    target_os = "linux",
+    target_env = "musl",
+    not(target_arch = "powerpc64"),
+    feature = "mimalloc",
+    not(feature = "system")
+)))]
 #[path = "system.rs"]
 mod chosen;
 

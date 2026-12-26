@@ -1,5 +1,5 @@
 //! The runtime gives the memory of each worker back when the work pauses.
-#![cfg(all(target_os = "linux", target_env = "musl", feature = "tokio", not(feature = "system")))]
+#![cfg(target_os = "linux")]
 
 use std::time::{Duration, Instant};
 
@@ -50,6 +50,9 @@ fn four() -> Runtime {
 /// them side by side, and one of the current thread, on one main thread.
 #[test]
 fn the_memory_goes_back_and_the_runtime_ends() {
+    if pod_alloc::NAME == "system" {
+        return;
+    }
     let most = 12 << 10;
     let one = four();
     one.block_on(async {

@@ -1,5 +1,5 @@
-//! The allocator of the system: each target but Linux with musl, and the
-//! feature `system`.
+//! The allocator of the system: powerpc64, each target but Linux with musl,
+//! and the feature `system`.
 
 extern crate std;
 

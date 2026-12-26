@@ -1,0 +1,7 @@
+# pod-alloc: the switch of mimalloc for huge pages is the one of the process,
+# which a child inherits (T-4558).
+ENTRY=T-4558
+GROUP=alloc
+EXPECT='test a_child_keeps_its_huge_pages \.\.\. FAILED'
+RUN='cargo-zigbuild test --target x86_64-unknown-linux-musl -p pod-alloc --test child'
+LIMIT=900

@@ -66,8 +66,28 @@ fn start() {
         sys::mi_option_set(sys::mi_option_allow_thp, 0);
         sys::mi_register_error(Some(fault), ptr::null_mut());
     }
-    let commit = overcommits();
-    let mut space = address_space();
+    let (address, data) = (limit(libc::RLIMIT_AS), limit(libc::RLIMIT_DATA));
+    // Writable memory counts at once under a limit of the data, and with
+    // `vm.overcommit_memory=2`: then each part is made writable at its use.
+    // The books of an arena are writable from its start, 3 MiB for each GiB,
+    // so the arena is small then.
+    let commit = overcommits() && data.is_none();
+    let mut space = address_space(address);
+    if !commit {
+        let room = data.map_or(1 << 30, |data| data.saturating_mul(2).min(1 << 30));
+        space = space.min(room as usize).max(LEAST);
+    }
+    // SAFETY: each option takes any number.
+    unsafe {
+        if !commit {
+            sys::mi_option_set(sys::mi_option_arena_eager_commit, 0);
+        }
+        if let Some(limit) = address.into_iter().chain(data).min() {
+            // The next arenas in small steps, to the end of the limit.
+            let step = (limit / 16).clamp(sys::mi_arena_min_size() as u64, 1 << 30);
+            sys::mi_option_set(sys::mi_option_arena_reserve, (step / 1024) as _);
+        }
+    }
     let mut arena = ptr::null_mut();
     // SAFETY: `arena` lives across the call, which writes one id to it.
     while unsafe { sys::mi_reserve_os_memory_ex(space, commit, false, false, &mut arena) } != 0 || arena.is_null() {
@@ -99,26 +119,36 @@ unsafe extern "C" fn fault(code: c_int, _: *mut c_void) {
     }
 }
 
+/// A limit of this process, in bytes; none when it has no such limit.
+fn limit(resource: c_int) -> Option<u64> {
+    // SAFETY: the struct is plain numbers, and the call writes it.
+    unsafe {
+        let mut limit: libc::rlimit = core::mem::zeroed();
+        // The type of the resource is not one of the same sign in each C library.
+        let known = libc::getrlimit(resource as _, &mut limit) == 0 && limit.rlim_cur != libc::RLIM_INFINITY;
+        known.then_some(limit.rlim_cur)
+    }
+}
+
 /// The size of the first arena: the memory of the host, or two times the
 /// limit of the container when that is less, so that a program needs no
-/// second one. It is address space, and costs no memory until a page is used. With a limit of the address space (`ulimit -v`), a quarter of
-/// the limit: the stacks of the threads need the rest.
-fn address_space() -> usize {
-    // SAFETY: both structs are plain numbers, and the calls write them.
-    let (host, limit) = unsafe {
+/// second one. It is address space, and costs no memory until a page is used.
+/// With a `limit` of the address space (`ulimit -v`), a quarter of it: the
+/// stacks of the threads need the rest.
+fn address_space(limit: Option<u64>) -> usize {
+    // SAFETY: the struct is plain numbers, and the call writes it.
+    let host = unsafe {
         let mut info: libc::sysinfo = core::mem::zeroed();
-        let mut limit: libc::rlimit = core::mem::zeroed();
-        let host = match libc::sysinfo(&mut info) {
+        match libc::sysinfo(&mut info) {
             0 => (info.totalram as u64).saturating_mul(info.mem_unit.into()),
             _ => 1 << 30,
-        };
-        let known = libc::getrlimit(libc::RLIMIT_AS, &mut limit) == 0 && limit.rlim_cur != libc::RLIM_INFINITY;
-        (host, if known { limit.rlim_cur / 4 } else { u64::MAX })
+        }
     };
     let container = [c"/sys/fs/cgroup/memory.max", c"/sys/fs/cgroup/memory/memory.limit_in_bytes"]
         .into_iter()
         .find_map(number)
         .map_or(u64::MAX, |bytes| bytes.saturating_mul(2).max(256 << 20));
+    let limit = limit.map_or(u64::MAX, |bytes| bytes / 4);
     let space = usize::try_from(host.max(1 << 30).min(container).min(limit)).unwrap_or(MOST);
     space.clamp(LEAST, MOST)
 }
