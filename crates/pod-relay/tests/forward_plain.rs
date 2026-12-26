@@ -41,8 +41,10 @@ async fn open_noted(ctx: &Context, relays: &RelayList, target: SocketAddr) -> (R
     let path = forward_path(&target.ip().to_string(), target.port()).unwrap();
     let shown = target.to_string();
     let trust = Trust::Default;
+    // One host at a time: Windows refuses a connect after 2 s, which is the
+    // time after which a staggered open starts the next host beside it.
     let request =
-        Request { ctx, relays, path: &path, trust: &trust, target: &shown, rounds: 1, failover: Mode::default() };
+        Request { ctx, relays, path: &path, trust: &trust, target: &shown, rounds: 1, failover: Mode::Serial };
     let mut notes = Vec::new();
     let mut note = |line: &str| notes.push(line.to_string());
     let opened = open_on_loopback(&request, &mut note);

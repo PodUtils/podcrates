@@ -11627,7 +11627,8 @@ python3 scripts/check-github-numbers.py
 - `pod-session` `cause.rs`: the code 104 is the reset of Linux alone. The test fails on Windows and macOS.
 - `pod-relay` `tests/cleartext_tried.rs`: the stand-in closes with the body of the mint unread. Windows resets the
   connection and drops the reply.
-- `pod-relay` `tests/forward_plain.rs`: a dead port is let go before its use, and another test can take it.
+- `pod-relay` `tests/forward_plain.rs`: Windows refuses a connect to a dead port after 2 s, and the staggered open starts
+  the next host after 2 s (`STAGGER`). The test needs the refusal first. A dead port is also let go before its use.
 
 ## Premise
 
@@ -11638,7 +11639,7 @@ python3 scripts/check-github-numbers.py
 ## Approach
 
 1. The tests give a path on a drive, and the code and the words of `pod_testkit::os::RESET`.
-2. The stand-in reads the body. The dead ports stay held (`pod_testkit::refused`).
+2. The stand-in reads the body. The dead ports stay held (`pod_testkit::refused`), and the hosts go one at a time.
 3. `docs/development.md` says how to run the tests with `w64devkit`.
 4. New tests of `pod-core` on Windows: `Mode::Keep` with an access list, a path past 260 characters, an open reader.
 

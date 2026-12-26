@@ -199,7 +199,7 @@ async fn a_slow_reader_ends_only_its_own_session() {
     })
     .await;
     assert_ended_well(&slow);
-    assert_eq!((slow.losses(), slow.resumes()), (1, 1), "{:?}", slow.notes);
+    assert_eq!((slow.losses(), slow.resumes()), (1, 1), "{:?}\n{}", slow.notes, so_far());
     assert_no_loss(&other);
     assert_eq!(role.lines("reverse backpressure").len(), 1, "the small window is under each bound");
     assert!(!role.said("reverse node closed"), "{:?}", role.events.lock().unwrap());
