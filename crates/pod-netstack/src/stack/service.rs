@@ -278,7 +278,7 @@ fn close_and_check(
         socket.close();
     }
     if state == tcp::State::Closed {
-        conn.note_end(timeout);
+        conn.note_end(timeout, socket.fin_received());
         // The bytes of a write go nowhere now. The connection can stay for the
         // bytes that the app did not read, so a write that waits must not.
         conn.from_app.close();

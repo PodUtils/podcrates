@@ -1,0 +1,17 @@
+diff --git a/src/socket/tcp.rs b/src/socket/tcp.rs
+--- a/src/socket/tcp.rs
++++ b/src/socket/tcp.rs
+@@ -1199,6 +1199,13 @@ impl<'a> Socket<'a> {
+         }
+     }
+ 
++    /// Return whether the remote endpoint ended its half of the connection, and each of its
++    /// bytes came in before that. It stays true after a RST that comes later.
++    #[inline]
++    pub fn fin_received(&self) -> bool {
++        self.rx_fin_received
++    }
++
+     /// Return whether the receive half of the full-duplex connection is open.
+     ///
+     /// This function returns true if it's possible to receive data from the remote endpoint.

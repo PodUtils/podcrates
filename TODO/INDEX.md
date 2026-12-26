@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1698 entries: 217 open, 85 partial, 11 blocked, 1385 done.**
+**1700 entries: 217 open, 87 partial, 11 blocked, 1385 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 12 | 46 | 0 | 365 | 423 |
+| P1 | 12 | 48 | 0 | 365 | 425 |
 | P2 | 104 | 21 | 7 | 742 | 874 |
 | P3 | 101 | 16 | 4 | 272 | 393 |
-| **All** | 217 | 85 | 11 | 1385 | 1698 |
+| **All** | 217 | 87 | 11 | 1385 | 1700 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1746,3 +1746,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4582](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reader that is slower than 10 s after the end of the peer loses the last bytes and reads a clean end |
 | [T-4583](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a bound on the packets of a pass makes several streams fall to 1 % of their rate |
 | [T-4584](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a pump that gives no packet back costs more CPU than before the pool |
+| [T-4585](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reset after the end of the peer is an error for the reader, and a copy then drops its last bytes |

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-netstack/src/stack/closed.rs b/crates/pod-netstack/src/stack/closed.rs
+index 2616aad45..c8ab3f6cc 100644
+--- a/crates/pod-netstack/src/stack/closed.rs
++++ b/crates/pod-netstack/src/stack/closed.rs
+@@ -117,7 +117,7 @@ impl Conn {
+                     let text = format!("no answer of the peer in the TCP timeout of {} ms", limit.as_millis());
+                     self.reset = Some(Ended { kind: io::ErrorKind::TimedOut, text });
+                 }
+-                _ if was_open && !(fin && self.peer_reset) => {
++                _ if was_open || (fin && self.peer_reset) => {
+                     self.reset = Some(Ended::reset("connection reset by the peer"));
+                 }
+                 _ => {}

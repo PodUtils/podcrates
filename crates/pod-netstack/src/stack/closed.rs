@@ -101,7 +101,11 @@ impl Conn {
     /// LAST-ACK, CLOSING or TIME-WAIT. The app reads a reset, not an end. With
     /// no RST and no abort of the stack, the TCP timeout of smoltcp closed it,
     /// also in SYN-SENT: the app reads `TimedOut`, not a refusal.
-    pub(super) fn note_end(&mut self, timeout: Option<Duration>) {
+    ///
+    /// `fin`: the peer ended its side before, and the stack has each byte. After a
+    /// RST the app then reads them and the end, with no error, as Linux gives it.
+    /// A write fails, and [`TcpStream::closed`] tells the reset.
+    pub(super) fn note_end(&mut self, timeout: Option<Duration>, fin: bool) {
         let was_open = matches!(
             self.state,
             tcp::State::Established | tcp::State::CloseWait | tcp::State::FinWait1 | tcp::State::FinWait2
@@ -113,7 +117,9 @@ impl Conn {
                     let text = format!("no answer of the peer in the TCP timeout of {} ms", limit.as_millis());
                     self.reset = Some(Ended { kind: io::ErrorKind::TimedOut, text });
                 }
-                _ if was_open => self.reset = Some(Ended::reset("connection reset by the peer")),
+                _ if was_open && !(fin && self.peer_reset) => {
+                    self.reset = Some(Ended::reset("connection reset by the peer"));
+                }
                 _ => {}
             }
         }

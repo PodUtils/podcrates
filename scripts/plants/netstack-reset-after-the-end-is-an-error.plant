@@ -1,0 +1,7 @@
+# A RST after the FIN of the peer is an error for the reader: a copy that stops
+# at an error drops the bytes that it holds.
+ENTRY=T-4585
+GROUP=netstack
+EXPECT='test stack::tests::fin_reset::a_reset_after_the_fin_of_the_peer_is_an_end_for_the_reader \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact stack::tests::fin_reset::a_reset_after_the_fin_of_the_peer_is_an_end_for_the_reader'
+LIMIT=1800
