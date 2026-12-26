@@ -10978,3 +10978,67 @@ RFC 6528: a keyed hash of the four-tuple and a clock, with a key from the random
 ```sh
 cargo test -p pod-netstack --all-features
 ```
+
+# T-4568: `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one
+
+**Source:** podnet: flows live past their time limit; and a reading of smoltcp 0.14, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The egress of smoltcp stops at the first socket that finds no room, always from the first slot. The time limits, the keepalives and the ends of the sockets behind it do not run while the outbound queue is full.
+
+## Premise
+
+- Read: `socket_egress` leaves its loop at a full device.
+- Measured with a patch that goes on with the loop: no app sees its time limit while the link has no room. The stack tells an app the end of a socket only after smoltcp sent the RST (`close_and_check`), and the RST finds no room.
+- Read: the first slot also takes each free place first, so a busy first socket can hold the others for as long as it has data.
+
+## Approach
+
+1. Go on with the loop, with no second ask of the device in one pass.
+2. Tell the app the end of a socket at its time limit, and keep the socket until its RST left.
+3. Start each pass at another socket.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib no_room
+```
+
+# T-4572: `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs
+
+**Source:** a reading of smoltcp 0.14, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+Three ACKs of one number ask for a segment again. When the outbound queue is full at that time, smoltcp forgets the request. Its timer is off then, so nothing sends the segment, and the connection hangs.
+
+## Premise
+
+- Read: `dispatch` clears `pending_fast_retransmit` before the send.
+- Proven by the test, which fails with no patch.
+
+## Approach
+
+`vendor/patches/smoltcp/0007-fast-retransmit-with-no-room.patch` sets the request again when the send fails.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib no_room
+sh scripts/plant-each.sh netstack-fast-retransmit-lost
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Test: `stack::tests::no_room::a_fast_retransmit_that_finds_no_room_goes_later`. The tests of `pod-netstack` pass, and the plant is caught.

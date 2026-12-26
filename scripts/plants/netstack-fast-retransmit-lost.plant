@@ -1,0 +1,6 @@
+# A device with no room loses the segment that three ACKs asked for.
+ENTRY=T-4572
+GROUP=netstack
+EXPECT='test stack::tests::no_room::a_fast_retransmit_that_finds_no_room_goes_later \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- stack::tests::no_room::a_fast_retransmit_that_finds_no_room_goes_later --exact'
+LIMIT=1800
