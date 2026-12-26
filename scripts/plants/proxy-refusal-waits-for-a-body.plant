@@ -1,0 +1,6 @@
+# A refused CONNECT with no length waits 2 s for a body that does not come.
+ENTRY=T-4571
+GROUP=proxy
+EXPECT='test connect::tests::a_refusal_with_no_length_waits_for_no_body \.\.\. FAILED'
+RUN='cargo test -p pod-proxy --all-features --lib -- connect::tests::a_refusal_with_no_length_waits_for_no_body --exact'
+LIMIT=1800

@@ -125,7 +125,7 @@ the guest has no network.
 | `max_connections` | 4096 | The TCP connections at one time, open and half-open. A connect past it is `WouldBlock`; a SYN past it waits (the section "Listeners"). |
 | `admit` | none | `Option<Arc<dyn Admit>>`. |
 | `gateway_service` | none | `Option<Arc<dyn GatewayService>>`. |
-| `random_seed` | the time | The seed of smoltcp for its ports and sequence numbers. |
+| `random_seed` | the time | The seed of the ephemeral ports and of the numbers of IPv4 fragments. The first sequence numbers of TCP have a key of their own, from the random source of the system (RFC 6528). |
 | `max_poll_interval` | 100 ms | The longest sleep of the reactor. |
 | `any_ip` | false | Take each packet, also to an address that the stack does not own (`Interface::set_any_ip`). |
 | `checksum` | `Checksum::Both` for each protocol | The checksums that the stack computes and verifies (`LinkDevice::with_checksum`). |
@@ -373,6 +373,12 @@ router, PodUtils/podnet#454; T-222):
 - **0006-socket-at-work.patch**: `Interface::socket_at_work` names the socket
   that a pass works on, so that a panic in the pass tells which socket to throw
   away. Read it only after a panic: a pass clears it at its start alone.
+- **0007-fast-retransmit-with-no-room.patch** (T-4572): a device with no room
+  lost the segment that three ACKs asked for.
+- **0010-first-sequence-numbers.patch** (T-4567): the first sequence number of
+  a connection is a clock plus a keyed hash of its two ends (RFC 6528,
+  SipHash-2-4), with the key `Config::sequence_key` of each interface. smoltcp
+  took it from a small generator whose next numbers follow from the last ones.
 - **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.

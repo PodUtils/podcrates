@@ -6,6 +6,7 @@ use std::os::fd::{AsRawFd as _, FromRawFd as _, OwnedFd};
 
 use pod_core::{Class, Failure, Stage};
 
+use super::place::{Place, Sources};
 use super::resolv::{self, Dns, Paths};
 use super::{Entry, Entry6, Exempt, Exempt6, install_all, mask, parse_entries, parse_entries6};
 
@@ -212,7 +213,7 @@ impl Routes {
         Ok(routes)
     }
 
-    /// Set the resolver of the host to `servers` ([`set_dns`]); the drop
+    /// Set the resolver of this network namespace to `servers` ([`set_dns`]); the drop
     /// puts it back.
     pub fn set_dns(&mut self, servers: &[IpAddr], paths: &Paths) -> Result<(), Failure> {
         self.dns = Some(set_dns(&self.tun, servers, paths)?);
@@ -281,12 +282,16 @@ impl Drop for Routes {
     }
 }
 
-/// Set the resolver of the host to `servers` for the TUN `tun`:
-/// `resolvectl` on the TUN when systemd-resolved runs, else the resolver
-/// file of `paths` ([`resolv::set_file`]).
+/// Set the resolver of this network namespace to `servers` for the TUN `tun`:
+/// `resolvectl` on the TUN when systemd-resolved serves the namespace, else
+/// the resolver file of `paths` ([`resolv::set_file`]). A file that can be the
+/// one of another network namespace, as the one of the host, stays: that is a
+/// failure of the class `Unavailable`, which says how to give the namespace a
+/// file of its own ([`Place`]).
 pub fn set_dns(tun: &str, servers: &[IpAddr], paths: &Paths) -> Result<Dns, Failure> {
     let names: Vec<String> = servers.iter().map(|s| s.to_string()).collect();
-    let resolved = std::path::Path::new("/run/systemd/resolve").is_dir()
+    let place = Place::find(&Sources::system(paths.resolv.clone()));
+    let resolved = place.resolved
         && std::process::Command::new("resolvectl")
             .arg("dns")
             .arg(tun)
@@ -298,5 +303,9 @@ pub fn set_dns(tun: &str, servers: &[IpAddr], paths: &Paths) -> Result<Dns, Fail
         let _ = std::process::Command::new("resolvectl").args(["default-route", tun, "yes"]).status();
         return Ok(Dns::Resolved);
     }
-    resolv::set_file(paths, &super::resolv_text(&paths.marker, servers))
+    let file = place.file.map_err(|why| {
+        let text = format!("the resolver stays as it is: {why}");
+        Failure::new(Stage::Host, Class::Unavailable, text)
+    })?;
+    resolv::set_file(&paths.of(&file), &super::resolv_text(&paths.marker, servers))
 }

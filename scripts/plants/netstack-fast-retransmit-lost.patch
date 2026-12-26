@@ -1,0 +1,13 @@
+diff --git a/vendor/smoltcp/src/socket/tcp.rs b/vendor/smoltcp/src/socket/tcp.rs
+index feee2aa7..d907d262 100644
+--- a/vendor/smoltcp/src/socket/tcp.rs
++++ b/vendor/smoltcp/src/socket/tcp.rs
+@@ -2817,7 +2817,7 @@ impl<'a> Socket<'a> {
+         ip_repr.set_payload_len(repr.buffer_len());
+         if let Err(e) = emit(cx, packet_meta, (ip_repr, repr)) {
+             // The segment did not leave, and its timer is off already: ask for it again.
+-            self.pending_fast_retransmit |= fast_retransmit;
++            let _ = fast_retransmit;
+             return Err(e);
+         }
+ 

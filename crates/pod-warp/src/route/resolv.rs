@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 use pod_core::{Class, Failure, Stage};
 use serde::{Deserialize, Serialize};
 
+use super::place::{File, Place, Sources};
+
 /// The first line of a file that the crate writes, by default.
 pub const MARKER: &str = "# a TUN of pod-warp wrote this file: DNS through WARP";
 /// The resolver file of the host.
@@ -54,6 +56,22 @@ impl Paths {
             record: dir.join("resolv.record.json"),
             lock: dir.join("resolv.lock"),
             marker: MARKER.to_string(),
+        }
+    }
+
+    /// These files for `file` of this network namespace. A file that is not
+    /// the one of the host has its own record and lock beside these: a TUN of
+    /// the host does not take them.
+    pub(super) fn of(&self, file: &File) -> Paths {
+        let own = |path: &Path| match (file.own, path.file_name()) {
+            (Some((dev, ino)), Some(name)) => path.with_file_name(format!("{dev}-{ino}-{}", name.to_string_lossy())),
+            _ => path.to_path_buf(),
+        };
+        Paths {
+            resolv: file.path.clone(),
+            record: own(&self.record),
+            lock: own(&self.lock),
+            marker: self.marker.clone(),
         }
     }
 }
@@ -125,8 +143,11 @@ fn write_record(path: &Path, record: &Record) -> Result<(), Failure> {
 }
 
 /// Restore the record of a process that ended, when no live TUN holds the
-/// lock.
+/// lock: the record of the resolver file of this network namespace, or of the
+/// one that `paths` names when the namespace has none of its own.
 pub fn reconcile(paths: &Paths) -> Result<(), Failure> {
+    let place = Place::find(&Sources::system(paths.resolv.clone()));
+    let paths = &place.file.map_or_else(|_| paths.clone(), |file| paths.of(&file));
     match crate::files::try_lock(&paths.lock)? {
         Some(_held) => reconcile_held(paths),
         None => Ok(()),
