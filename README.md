@@ -26,7 +26,7 @@ the dependencies of each crate.
 
 | Wave | Crates |
 | --- | --- |
-| M0 | `pod-todo` (exists), `pod-core` (exists), `pod-testkit` (exists), `pod-alloc` (exists; T-4558, partial) |
+| M0 | `pod-todo` (exists), `pod-core` (exists), `pod-testkit` (exists), `pod-alloc` (exists) |
 | M1 | `pod-identity` (exists), `pod-term` (exists), `pod-tls` (exists), `pod-proxy` (exists), `pod-dns` (exists), `pod-services` (exists), `pod-services-watch` (exists: the watches and their runner, `publish = false`), `pod-ws` (exists), `pod-h2` (exists: the fork of `h2` in `vendor/h2`), `pod-smoltcp` (exists: the fork of `smoltcp` in `vendor/smoltcp`), `pod-turn` (exists: the STUN codec and a TURN client) |
 | M2 | `pod-quic` (exists), `pod-session` (exists), `pod-e2e` (exists), `pod-shape` (exists), `pod-wormhole` (exists), `pod-netstack` (exists), `pod-wg` (exists), `pod-relay` (exists), `pod-link` (exists), `pod-natprobe` (exists) |
 | M3 | `pod-transit` (exists), `pod-warp` (exists; T-028, partial), `pod-cloudflare` (exists; T-030 open), `pod-devtunnel` (exists; T-386, the live run, open) |
