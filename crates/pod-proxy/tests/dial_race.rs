@@ -32,6 +32,7 @@ async fn a_silent_first_address_does_not_hold_the_dial() {
     // 192.0.2.1 is a documentation address: a SYN to it gets no answer, or
     // an error at once where no route exists. Either way the dial goes on.
     let silent = "192.0.2.1".parse().unwrap();
+    pod_testkit::need_silent!(SocketAddr::new(silent, port));
     let loopback = "127.0.0.1".parse().unwrap();
     let pins = System::with_pins(vec![("silent-first.test".into(), silent), ("silent-first.test".into(), loopback)]);
     let started = Instant::now();

@@ -164,22 +164,19 @@ fn the_tokens_expand_as_the_loader_of_the_image_expands_them() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// glibc's `$PLATFORM`: `haswell` for an Intel x86-64 CPU with the seven
-/// features and glibc 2.26 or later; else `AT_PLATFORM`.
+/// glibc's `$PLATFORM`: `haswell` for an Intel x86-64 CPU of that class and
+/// glibc 2.26 or later; else `AT_PLATFORM`. The class of this CPU is proven
+/// against the loader of the host below.
 #[test]
 fn the_platform_of_glibc_follows_its_rule() {
     fn kernel() -> Option<String> {
         Some("x86_64".to_string())
     }
-    let intel = "vendor_id\t: GenuineIntel\nflags\t\t: fpu popcnt movbe avx2 fma bmi1 bmi2 abm\n";
-    let amd = "vendor_id\t: AuthenticAMD\nflags\t\t: fpu popcnt movbe avx2 fma bmi1 bmi2 abm\n";
-    let old = "vendor_id\t: GenuineIntel\nflags\t\t: fpu popcnt avx2 fma bmi1 bmi2 abm\n";
     let x86 = cfg!(target_arch = "x86_64");
     let want = |w: &str| Some(if x86 { w } else { "x86_64" }.to_string());
-    assert_eq!(glibc_platform(intel, true, kernel), want("haswell"));
-    assert_eq!(glibc_platform(intel, false, kernel), want("x86_64"));
-    assert_eq!(glibc_platform(amd, true, kernel), want("x86_64"));
-    assert_eq!(glibc_platform(old, true, kernel), want("x86_64"));
+    assert_eq!(glibc_platform(true, true, kernel), want("haswell"));
+    assert_eq!(glibc_platform(true, false, kernel), want("x86_64"));
+    assert_eq!(glibc_platform(false, true, kernel), want("x86_64"));
     // The kernel's own string of this host, read from the auxiliary vector.
     let arch = std::env::consts::ARCH;
     if arch == "x86_64" || arch == "aarch64" {

@@ -121,6 +121,20 @@ pub fn route(addr: SocketAddr) -> Result<(), String> {
     socket.connect(addr).map_err(|e| format!("this host has no route to {addr}: {e}"))
 }
 
+/// `Err(reason)` when a TCP connection to `addr` gets through: a guest or a
+/// container whose network answers each address itself has no silent one. An
+/// error at once (no route) is `Ok`: the address gives no connection. The
+/// probe runs each time and takes [`SILENCE`] at most.
+pub fn silent(addr: SocketAddr) -> Result<(), String> {
+    match TcpStream::connect_timeout(&addr, SILENCE) {
+        Ok(_) => Err(format!("the network of this host answers a connection to {addr}, which no host has")),
+        Err(_) => Ok(()),
+    }
+}
+
+/// The time in which a network that answers each address does so.
+const SILENCE: Duration = Duration::from_millis(500);
+
 /// Write `skipping, REASON` to the standard error of the process. The
 /// test harness does not capture this write (it captures `eprintln!`), so
 /// the line shows for a test that passes too.
@@ -299,6 +313,18 @@ macro_rules! need_localhost {
 macro_rules! need_route {
     ($addr:expr) => {
         if let Err(why) = $crate::host::route($addr) {
+            $crate::host::skip_line(&why);
+            return;
+        }
+    };
+}
+
+/// Skip the test (return from it) when [`silent`] fails for the address:
+/// `need_silent!("192.0.2.1:9".parse().unwrap())`.
+#[macro_export]
+macro_rules! need_silent {
+    ($addr:expr) => {
+        if let Err(why) = $crate::host::silent($addr) {
             $crate::host::skip_line(&why);
             return;
         }

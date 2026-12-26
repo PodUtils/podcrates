@@ -133,6 +133,15 @@ pub fn ipv6_only() {
         return;
     }
     drop(v6);
+    // A kernel with no dummy device cannot hold it: the refusal names that.
+    if let (Err(pod_lab::RunError::Refused(v)), _) = run(&settings(), "ipv6-only", &payload("v6"), false)
+        && v.parts.iter().flat_map(|p| &p.seen).any(|s| {
+            s.detail.contains("RTM_NEWLINK dummy") && s.detail.contains("EOPNOTSUPP")
+        })
+    {
+        println!("skipping, ipv6-only: this kernel has no dummy device; the lab refuses it: ok");
+        return;
+    }
     case("ipv6-only", "v6", "no IPv4 route, the loopback and IPv6 reach, an IPv6 default route");
 }
 

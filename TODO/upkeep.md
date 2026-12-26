@@ -11723,3 +11723,41 @@ One helper of `pod-testkit` that writes a file with the mode 0644, and its use i
 ```sh
 (umask 0002 && cargo test -p pod-relay-serve -p pod-core --all-features)
 ```
+
+# T-4580: Five tests fail in a guest whose network answers each name and each address
+
+**Source:** the complete check of v0.98.1 on a guest of the fleet, 2026-12-26.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The complete check is red on such a host with no fault of the code, so its result depends on the machine:
+
+- `each_source_of_a_name_that_does_not_resolve_has_a_kind` (`pod-dns`) needs a name that does not resolve.
+- `a_silent_first_address_does_not_hold_the_dial`, `dial_addrs_races_the_addresses_of_a_direct_dial` and
+  `a_silent_address_does_not_hold_the_dial` (`pod-proxy`) need an address that gives no connection.
+- `ipv6_only` (`pod-lab`) needs a dummy device in the kernel.
+
+## Premise
+
+- Measured: the guest gives `198.18.0.x` for each name under `.test`, and no address for a name under `.invalid`. A connection to
+  `192.0.2.1` gets through there.
+- Measured: a plain container of the fleet answers `RTM_NEWLINK` of a dummy device with `EOPNOTSUPP`, with each allocator.
+
+## Approach
+
+- The names of the `pod-dns` test are under `.invalid`.
+- `pod_testkit::need_silent!(ADDR)` skips a test, with its reason, when a connection to ADDR gets through.
+- `ipv6_only` skips when the refusal of the lab names the dummy device and `EOPNOTSUPP`.
+
+## Prove
+
+```sh
+cargo test -p pod-dns --all-features --test doh_json
+cargo test -p pod-proxy --all-features --test dial_race --test dialer --test egress
+cargo test -p pod-lab --test lab
+```

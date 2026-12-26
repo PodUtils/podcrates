@@ -186,8 +186,7 @@ impl<'a, G: GuestRoot + ?Sized> Tokens<'a, G> {
 
     /// glibc's `$PLATFORM` on this host ([`glibc_platform`]).
     fn glibc_platform(&self) -> Option<String> {
-        let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
-        glibc_platform(&cpuinfo, self.declares_glibc_2_26(), at_platform)
+        glibc_platform(intel_haswell(), self.declares_glibc_2_26(), at_platform)
     }
 
     /// The host path of the C library beside the loader.
@@ -206,28 +205,43 @@ impl<'a, G: GuestRoot + ?Sized> Tokens<'a, G> {
     }
 }
 
-/// glibc's `$PLATFORM` from the text of `/proc/cpuinfo`, the version rule
-/// and a reader of `AT_PLATFORM`. On x86-64, glibc 2.26 and later give
-/// `haswell` to an Intel CPU with AVX2, FMA, BMI1, BMI2, LZCNT (`abm`),
-/// MOVBE and POPCNT (`init_cpu_features`); each other host takes the
-/// `AT_PLATFORM` string of the kernel (`x86_64`, `aarch64`). The
-/// `xeon_phi` of glibc (AVX512ER) is not read: no current CPU has it.
-pub fn glibc_platform(cpuinfo: &str, glibc_2_26: bool, at_platform: fn() -> Option<String>) -> Option<String> {
-    if cfg!(target_arch = "x86_64") && glibc_2_26 {
-        let field = |name: &str| {
-            cpuinfo
-                .lines()
-                .find_map(|l| l.split_once(':').filter(|(k, _)| k.trim() == name).map(|(_, v)| v.trim().to_string()))
-                .unwrap_or_default()
-        };
-        let flags = field("flags");
-        let has = |f: &str| flags.split_whitespace().any(|x| x == f);
-        let haswell = ["avx2", "fma", "bmi1", "bmi2", "abm", "movbe", "popcnt"].iter().all(|f| has(f));
-        if field("vendor_id") == "GenuineIntel" && haswell {
-            return Some("haswell".to_string());
-        }
+/// glibc's `$PLATFORM` from the class of the CPU ([`intel_haswell`]), the
+/// version rule and a reader of `AT_PLATFORM`. On x86-64, glibc 2.26 and
+/// later give `haswell` to an Intel CPU of that class
+/// (`init_cpu_features`); each other host takes the `AT_PLATFORM` string of
+/// the kernel (`x86_64`, `aarch64`). The `xeon_phi` of glibc (AVX512ER) is
+/// not read: no current CPU has it.
+pub fn glibc_platform(haswell: bool, glibc_2_26: bool, at_platform: fn() -> Option<String>) -> Option<String> {
+    if cfg!(target_arch = "x86_64") && glibc_2_26 && haswell {
+        return Some("haswell".to_string());
     }
     at_platform()
+}
+
+/// An Intel CPU with AVX2, FMA, BMI1, BMI2, LZCNT, MOVBE and POPCNT. The
+/// CPU itself says so (`cpuid`), as it does to glibc. `/proc/cpuinfo` does
+/// not: user-mode Linux gives its own name there as the vendor, and an
+/// emulator gives the file of its host.
+pub fn intel_haswell() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        // SAFETY: each x86-64 CPU has `cpuid` with the leaf 0.
+        #[allow(unused_unsafe)]
+        let leaf = unsafe { core::arch::x86_64::__cpuid(0) };
+        let intel = [leaf.ebx, leaf.edx, leaf.ecx].map(u32::to_le_bytes).concat() == b"GenuineIntel";
+        intel
+            && std::is_x86_feature_detected!("avx2")
+            && std::is_x86_feature_detected!("fma")
+            && std::is_x86_feature_detected!("bmi1")
+            && std::is_x86_feature_detected!("bmi2")
+            && std::is_x86_feature_detected!("lzcnt")
+            && std::is_x86_feature_detected!("movbe")
+            && std::is_x86_feature_detected!("popcnt")
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        false
+    }
 }
 
 /// The `AT_PLATFORM` string of this process, from `getauxval(3)` of the C

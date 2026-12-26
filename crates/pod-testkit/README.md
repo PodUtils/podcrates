@@ -12,6 +12,8 @@ consumer that wants it. It is never a dependency of a release binary.
   `localhost`.
 * `need_route!(ADDR)`: the same for a host with no route to the
   `SocketAddr` ADDR (a UDP connect fails). No datagram leaves the host.
+* `need_silent!(ADDR)`: the same for a host whose network answers a TCP
+  connection to the `SocketAddr` ADDR, which no host has. It waits 0.5 s.
 * `need_userns!()`: the same for a host that refuses a user and a mount
   namespace with a tmpfs mount in them (Linux only; elsewhere the test
   skips).

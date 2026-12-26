@@ -96,6 +96,7 @@ async fn dial_addrs_races_the_addresses_of_a_direct_dial() {
     pod_testkit::need_loopback!();
     let live = echo().await;
     let silent: SocketAddr = format!("192.0.2.1:{}", live.port()).parse().unwrap();
+    pod_testkit::need_silent!(silent);
     let started = Instant::now();
     let connected = dialer(ProxyChoice::Direct).dial_addrs("relay.test", &[silent, live], deadline()).await;
     assert_eq!(connected.expect("the second address").peer, Some(live));

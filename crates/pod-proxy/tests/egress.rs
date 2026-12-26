@@ -281,6 +281,7 @@ async fn a_silent_address_does_not_hold_the_dial() {
     let good = listener.local_addr().unwrap();
     // TEST-NET-1: no host answers there.
     let silent: std::net::SocketAddr = "192.0.2.1:9".parse().unwrap();
+    pod_testkit::need_silent!(silent);
     let start = Instant::now();
     let (index, _stream) = pod_proxy::dial_addrs(&[silent, good], Duration::from_secs(10)).await.unwrap();
     let took = start.elapsed();

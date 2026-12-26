@@ -31,13 +31,13 @@ type Asked = Arc<Mutex<Vec<(String, String, String)>>>;
 
 /// The JSON answer of the stand-in to the request target `path`.
 fn answer_to(path: &str) -> &'static str {
-    if path.contains("name=gone.test") || path == "/resolve?name=half.test&type=AAAA" {
+    if path.contains("name=gone.invalid") || path == "/resolve?name=half.test&type=AAAA" {
         r#"{"Status":3,"Answer":[]}"#
-    } else if path.contains("name=fail.test") {
+    } else if path.contains("name=fail.invalid") {
         r#"{"Status":2,"Answer":[]}"#
-    } else if path.contains("name=junk.test") {
+    } else if path.contains("name=junk.invalid") {
         "not the JSON form"
-    } else if path.contains("name=empty.test") {
+    } else if path.contains("name=empty.invalid") {
         r#"{"Status":0,"Answer":[]}"#
     } else if path.ends_with("type=AAAA") {
         r#"{"Status":0,"Answer":[{"name":"relay.test.","type":28,"TTL":60,"data":"2001:db8::1"}]}"#
@@ -192,7 +192,7 @@ async fn a_query_takes_the_first_answer_with_its_status() {
         Context::new(Arc::new(pod_tls::crypto::ring_classical()), pod_tls::Settings::new(Words::new("podnet")));
     let dial = NamesAlone { port, targets: Mutex::new(Vec::new()) };
     let way = Way { settings: &settings, context: &context, dial: &dial, kept: None };
-    let gone = way.query("gone.test", "A", Instant::now() + LIMIT).await.expect("an answer");
+    let gone = way.query("gone.invalid", "A", Instant::now() + LIMIT).await.expect("an answer");
     assert_eq!((gone.status, gone.records.len()), (Some(3), 0));
     let srv = way.query("_v2-origintunneld._tcp.argotunnel.com", "SRV", Instant::now() + LIMIT).await.unwrap();
     assert_eq!(srv.status, Some(0));
@@ -226,7 +226,8 @@ async fn an_nxdomain_of_aaaa_after_the_addresses_of_a_keeps_them() {
 /// the line (PodUtils/podssh#368, ask 3): the name does not exist, or has no
 /// address; the resolver said an error; its answer is not of the form; no
 /// resolver could be reached. The system resolver is named first, with its
-/// own kind.
+/// own kind. The names are under `.invalid`: a guest whose network gives
+/// each name a stand-in address does so for `.test` too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn each_source_of_a_name_that_does_not_resolve_has_a_kind() {
     pod_testkit::need_loopback!();
@@ -239,10 +240,10 @@ async fn each_source_of_a_name_that_does_not_resolve_has_a_kind() {
     let dial = Arc::new(NamesAlone { port, targets: Mutex::new(Vec::new()) });
     let resolver = Resolver::new(settings.clone()).with_doh(context.clone(), dial);
     let kinds = [
-        ("gone.test", Kind::NoAddress),
-        ("empty.test", Kind::NoAddress),
-        ("fail.test", Kind::Said),
-        ("junk.test", Kind::Unreadable),
+        ("gone.invalid", Kind::NoAddress),
+        ("empty.invalid", Kind::NoAddress),
+        ("fail.invalid", Kind::Said),
+        ("junk.invalid", Kind::Unreadable),
     ];
     for (name, kind) in kinds {
         let unresolved = resolver.lookup(name, 443, Instant::now() + LIMIT, None).await.unwrap_err();
@@ -252,7 +253,7 @@ async fn each_source_of_a_name_that_does_not_resolve_has_a_kind() {
         assert!(unresolved.line().contains("DNS over HTTPS: "), "the line stays: {unresolved}");
     }
     let nowhere = Resolver::new(settings).with_doh(context, Arc::new(Nowhere));
-    let unresolved = nowhere.lookup("relay.test", 443, Instant::now() + LIMIT, None).await.unwrap_err();
+    let unresolved = nowhere.lookup("relay.invalid", 443, Instant::now() + LIMIT, None).await.unwrap_err();
     let doh = unresolved.cause(Source::Doh).expect("DNS over HTTPS was asked");
     assert_eq!(doh.kind, Kind::Unreachable, "{unresolved}");
     assert!(doh.words.contains("Network is unreachable"), "{}", doh.words);
@@ -318,12 +319,12 @@ async fn a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection() 
     const QUIET: &str = "quiet.test";
     let context =
         Context::new(Arc::new(pod_tls::crypto::ring_classical()), pod_tls::Settings::new(Words::new("podssh")));
-    for (names, name) in [([NAME, QUIET], "gone.test"), ([QUIET, NAME], "relay.test")] {
+    for (names, name) in [([NAME, QUIET], "gone.invalid"), ([QUIET, NAME], "relay.test")] {
         let resolvers = vec![
             Doh::new([192, 0, 2, 1].into(), names[0]).operator("first").json("/resolve"),
             Doh::new([192, 0, 2, 2].into(), names[1]).operator("second").json("/resolve"),
         ];
-        let stagger = if name == "gone.test" { LIMIT / 2 } else { pod_dns::STAGGER };
+        let stagger = if name == "gone.invalid" { LIMIT / 2 } else { pod_dns::STAGGER };
         let settings = Settings { resolvers, trust: trust.clone(), stagger, ..Settings::default() };
         let ports = vec![(NAME, port), (QUIET, quiet)];
         let dial = ByName { ports, start: Instant::now(), dialed: Mutex::default() };
@@ -331,7 +332,7 @@ async fn a_fast_nxdomain_of_the_first_operator_gives_the_second_no_connection() 
         let found = way.lookup(name, Instant::now() + LIMIT).await;
         let dialed = dial.dialed.lock().unwrap().clone();
         let hosts: Vec<&str> = dialed.iter().map(|d| d.0.as_str()).collect();
-        if name == "gone.test" {
+        if name == "gone.invalid" {
             assert!(found.as_ref().is_err_and(|why| why.ends_with(pod_dns::NXDOMAIN)), "{found:?} {dialed:?}");
             assert_eq!(hosts, [NAME], "the second operator got a connection");
         } else {
