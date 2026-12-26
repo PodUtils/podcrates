@@ -357,7 +357,7 @@ fn cost(len: usize) -> usize {
 /// lawful one of the contract (a frame of a node, [`NODE_FRAME_MAX`]; the
 /// payload of an operator; a text), so that one a little too large still
 /// gets the contract's Close, and little enough for the messages that wait
-/// ([`WAITING`]). Without it, fragments join to a message of 16 MiB.
+/// (`WAITING`). Without it, fragments join to a message of 16 MiB.
 pub const READS: Limits = Limits { message: FORWARD_MAX_FRAME, frame: FORWARD_MAX_FRAME };
 
 const _: () = {
