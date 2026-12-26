@@ -10,11 +10,15 @@
 //! * [`Status`]: the counts, the targets and the open connections;
 //! * [`Note`]: one line of the log, which the caller writes.
 //!
+//! A client can open a connection ahead of its login, with `?dial=lazy` in the
+//! query of the upgrade: its target is dialed at its first data.
+//!
 //! A request shows its token before the server tells anything of its state.
 //! A connection with no token yet takes no slot of the open connections. A
 //! head that is too large or malformed is refused with no check of a token:
 //! that answer tells nothing of the state either.
 
+mod ahead;
 mod carry;
 mod code;
 mod conn;

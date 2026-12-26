@@ -61,10 +61,15 @@ pub fn good() -> String {
 
 /// Ask the server at `at` for `path` with the header lines `fields`.
 pub async fn ask(at: SocketAddr, path: &str, fields: &str) -> Result<RelaySession<TcpStream>, Answer> {
+    ask_ahead(at, path, fields).await.map(|(session, _)| session)
+}
+
+/// [`ask`], and whether the server says that it dials at the first data.
+pub async fn ask_ahead(at: SocketAddr, path: &str, fields: &str) -> Result<(RelaySession<TcpStream>, bool), Answer> {
     soon("the answer of the server", asked(at, path, fields)).await
 }
 
-async fn asked(at: SocketAddr, path: &str, fields: &str) -> Result<RelaySession<TcpStream>, Answer> {
+async fn asked(at: SocketAddr, path: &str, fields: &str) -> Result<(RelaySession<TcpStream>, bool), Answer> {
     let mut tcp = TcpStream::connect(at).await.expect("a connection to the server");
     tcp.set_nodelay(true).unwrap();
     tcp.write_all(format!("GET {path} HTTP/1.1\r\nHost: portal.test\r\n{fields}\r\n").as_bytes()).await.unwrap();
@@ -83,7 +88,8 @@ async fn asked(at: SocketAddr, path: &str, fields: &str) -> Result<RelaySession<
     if status == 101 {
         assert!(head.contains("\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n"), "{head}");
         let limits = Limits { message: 1 << 20, frame: 1 << 20 };
-        return Ok(RelaySession::new(tcp, got.split_off(end), None, limit()).with_limits(limits));
+        let waits = headers.iter().any(|(name, value)| name == "x-podportal-dial" && value == "lazy");
+        return Ok((RelaySession::new(tcp, got.split_off(end), None, limit()).with_limits(limits), waits));
     }
     tcp.read_to_end(&mut got).await.expect("the body");
     let text = String::from_utf8(got).unwrap();

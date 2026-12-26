@@ -30,6 +30,16 @@ pub struct Status {
     pub open: usize,
     /// The connections that opened since the start.
     pub opened_total: u64,
+    /// The connections that are opened ahead and wait for their first data
+    /// now. They take no slot.
+    #[serde(default)]
+    pub ahead: usize,
+    /// The most connections that wait ahead.
+    #[serde(default)]
+    pub ahead_limit: usize,
+    /// The connections that were opened ahead since the start.
+    #[serde(default)]
+    pub ahead_total: u64,
     /// The refusals since the start, for each code.
     pub refused: BTreeMap<String, u64>,
     /// The accepts that failed since the start: no descriptor is left, or
@@ -97,11 +107,12 @@ pub(crate) type Heard = Arc<dyn Fn() -> Duration + Send + Sync>;
 
 /// The shortest time between two lines of the log for refusals of one code,
 /// or for failed accepts: a flood of requests does not fill the log.
-const TELL_EVERY: Duration = Duration::from_secs(10);
+pub(crate) const TELL_EVERY: Duration = Duration::from_secs(10);
 
 pub(crate) struct State {
     since: SystemTime,
     limit: usize,
+    ahead_limit: usize,
     targets: Vec<(String, &'static str)>,
     listen: OnceLock<SocketAddr>,
     inner: Mutex<Inner>,
@@ -111,6 +122,8 @@ pub(crate) struct State {
 struct Inner {
     next: u64,
     opened: u64,
+    ahead: usize,
+    ahead_total: u64,
     draining: bool,
     live: BTreeMap<u64, Live>,
     refused: BTreeMap<Code, Told>,
@@ -146,6 +159,22 @@ impl Told {
         self.told = Some(Instant::now());
         Some(std::mem::take(&mut self.untold))
     }
+
+    /// The count that the log did not tell, when a line for it is due, or now
+    /// with `all`.
+    fn rest(&mut self, all: bool) -> Option<u64> {
+        if self.untold == 0 || !all && self.told.is_some_and(|told| told.elapsed() < TELL_EVERY) {
+            return None;
+        }
+        self.told = Some(Instant::now());
+        Some(std::mem::take(&mut self.untold))
+    }
+}
+
+/// One place of the connections that are opened ahead, until its drop.
+pub(crate) struct Place {
+    state: Arc<State>,
+    pub(crate) id: u64,
 }
 
 /// One slot of the open connections, until its drop.
@@ -156,10 +185,11 @@ pub(crate) struct Slot {
 }
 
 impl State {
-    pub(crate) fn new(limit: usize, targets: &[Target]) -> Arc<State> {
+    pub(crate) fn new(limit: usize, ahead_limit: usize, targets: &[Target]) -> Arc<State> {
         Arc::new(State {
             since: SystemTime::now(),
             limit,
+            ahead_limit,
             targets: targets.iter().map(|t| (t.name.clone(), t.kind())).collect(),
             listen: OnceLock::new(),
             inner: Mutex::default(),
@@ -192,6 +222,19 @@ impl State {
         Ok(Slot { state: self.clone(), id, counts })
     }
 
+    /// A place for a connection that is opened ahead, or the count of the
+    /// places in use when each is taken.
+    pub(crate) fn ahead(self: &Arc<State>) -> Result<Place, usize> {
+        let mut inner = self.inner();
+        if inner.ahead >= self.ahead_limit {
+            return Err(inner.ahead);
+        }
+        inner.next += 1;
+        inner.ahead += 1;
+        inner.ahead_total += 1;
+        Ok(Place { state: self.clone(), id: inner.next })
+    }
+
     /// Count a refusal, and the fault of its target where it has one. The
     /// refusals of the code that the log did not tell, when a line is due.
     pub(crate) fn refused(&self, code: Code, target: Option<usize>) -> Option<u64> {
@@ -206,6 +249,14 @@ impl State {
     /// a line is due.
     pub(crate) fn accept_failed(&self) -> Option<u64> {
         self.inner().accepts.one_more()
+    }
+
+    /// The refusals and the failed accepts that the log did not tell, each
+    /// that is due, or each one with `all`.
+    pub(crate) fn untold(&self, all: bool) -> (Vec<(Code, u64)>, Option<u64>) {
+        let mut inner = self.inner();
+        let refused = inner.refused.iter_mut().filter_map(|(code, told)| Some((*code, told.rest(all)?))).collect();
+        (refused, inner.accepts.rest(all))
     }
 
     /// Keep `word` as the last fault of the target at `target`.
@@ -247,6 +298,9 @@ impl State {
             limit: self.limit,
             open: inner.live.len(),
             opened_total: inner.opened,
+            ahead: inner.ahead,
+            ahead_limit: self.ahead_limit,
+            ahead_total: inner.ahead_total,
             refused: Code::ALL
                 .iter()
                 .map(|code| (code.name().to_string(), inner.refused.get(code).map_or(0, |r| r.count)))
@@ -270,6 +324,12 @@ impl Slot {
     }
 }
 
+impl Drop for Place {
+    fn drop(&mut self) {
+        self.state.inner().ahead -= 1;
+    }
+}
+
 impl Drop for Slot {
     fn drop(&mut self) {
         // The session in `heard` ends outside the lock.
@@ -286,7 +346,7 @@ mod tests {
 
     fn state(limit: usize) -> Arc<State> {
         let targets = ["vm=127.0.0.1:2022", "host=@/run/host.json"];
-        State::new(limit, &targets.map(|t| Target::parse(t, false).unwrap()))
+        State::new(limit, 1, &targets.map(|t| Target::parse(t, false).unwrap()))
     }
 
     #[test]
@@ -297,6 +357,20 @@ mod tests {
         drop(first);
         let third = state.take(0).expect("a free slot");
         assert_ne!(third.id, second.id);
+    }
+
+    /// The places ahead have a count of their own: they take no slot.
+    #[test]
+    fn a_place_ahead_takes_no_slot() {
+        let state = state(1);
+        let place = state.ahead().unwrap();
+        assert_eq!(state.ahead().err(), Some(1));
+        let slot = state.take(0).expect("a free slot");
+        assert_ne!(place.id, slot.id);
+        let status = state.status();
+        assert_eq!((status.open, status.ahead, status.ahead_limit, status.ahead_total), (1, 1, 1, 1));
+        drop(place);
+        assert_eq!((state.status().ahead, state.ahead().is_ok(), state.status().ahead_total), (0, true, 2));
     }
 
     #[test]
@@ -323,7 +397,7 @@ mod tests {
         assert!(connection.last_heard < connection.since, "{connection:?}");
         // The names and their order are the contract of a reader.
         let json = serde_json::to_string(&status).unwrap();
-        let counts = ["limit", "open", "opened_total", "refused", "accepts_failed", "draining"];
+        let counts = ["limit", "open", "opened_total", "ahead", "refused", "accepts_failed", "draining"];
         let names = ["version", "pid", "since", "listen"].into_iter().chain(counts);
         let at: Vec<_> = names.map(|n| json.find(&format!("\"{n}\":")).expect(n)).collect();
         assert!(at.is_sorted(), "{json}");
@@ -345,5 +419,13 @@ mod tests {
         state.inner().refused.get_mut(&Code::Forbidden).unwrap().told = None;
         assert_eq!(state.refused(Code::Forbidden, None), Some(2));
         assert_eq!((state.accept_failed(), state.accept_failed()), (Some(1), None));
+        // The rest comes with no more refusal, once a line is due, or at once.
+        assert_eq!(state.untold(false), (vec![], None));
+        for _ in 0..499 {
+            state.refused(Code::Forbidden, None);
+        }
+        state.inner().refused.get_mut(&Code::Forbidden).unwrap().told = None;
+        assert_eq!(state.untold(false), (vec![(Code::Forbidden, 499)], None));
+        assert_eq!(state.untold(true), (vec![], Some(1)));
     }
 }

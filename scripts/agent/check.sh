@@ -137,7 +137,10 @@ echo "clippy $c"; [ "$c" -eq 0 ] || { rc=1; grep -E "^(error|warning)" -A6 "$log
 echo "lint $l"; [ "$l" -eq 0 ] || { rc=1; grep -E "^(error|warning|Diff)" -A6 "$log/lint.log" | head -30; }
 RUSTDOCFLAGS="-D warnings" cargo doc --locked -q --no-deps --workspace --all-features > "$log/doc.log" 2>&1; d=$?
 echo "doc $d"; [ "$d" -eq 0 ] || { rc=1; grep -E "^(error|warning)" -A4 "$log/doc.log" | head -20; }
-cargo run --locked -q -p pod-todo -- check > "$log/record.log" 2>&1; r=$?
+# The second one finds the citations that the last commit left behind, as the
+# job `record` of ci.yml does.
+{ cargo run --locked -q -p pod-todo -- check &&
+    { ! git rev-parse -q --verify HEAD~1 > /dev/null || cargo run --locked -q -p pod-todo -- check --base HEAD~1; }; } > "$log/record.log" 2>&1; r=$?
 echo "record $r"; [ "$r" -eq 0 ] || { rc=1; head -20 "$log/record.log"; }
 { python3 -I scripts/check-size.py && python3 -I scripts/check-size.py --self-test; } > "$log/size.log" 2>&1; s=$?
 echo "size $s"; [ "$s" -eq 0 ] || { rc=1; grep -v "^ok \|^check-size:" "$log/size.log" | head -20; }

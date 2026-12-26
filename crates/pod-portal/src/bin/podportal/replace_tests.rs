@@ -26,7 +26,7 @@ async fn a_listener_on_trial_comes_back_when_the_new_server_ends() {
     let here = files::bind_staged(&leaf.0, 0o600).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap();
-    let handing = Handing::new(listener);
+    let handing = Handing::new(listener, [7; 32]);
     let ask = json!({ "listen": at, "to": leaf.0 });
 
     let other = json!({ "listen": "127.0.0.1:1", "to": leaf.0 });
@@ -44,11 +44,40 @@ async fn a_listener_on_trial_comes_back_when_the_new_server_ends() {
         assert!(Instant::now() < deadline, "the listener did not come back");
         std::thread::sleep(Duration::from_millis(5));
     }
-    let (_second, trial) = taken(&here);
-    Old(trial).end().unwrap();
-    tokio::time::timeout(limit, handing.gone()).await.expect("the old server ends");
+    let (_second, new) = taken(&here);
+    let mut new = Old(new);
+    new.serves(&[7; 32]).unwrap();
+    let trial = tokio::time::timeout(limit, handing.gone()).await.expect("the old server stops its accepts");
+    new.release();
+    assert!(trial.died().await.is_none(), "the new server lives");
     handing.close();
     assert_eq!(handing.answer(&ask).unwrap(), json!({ "handed": false }));
     drop(leaf);
     let _ = std::fs::remove_dir(&dir.0);
+}
+
+/// The end of the stream with no word is the death of a new server that holds
+/// it: the old one has its listener again. It has it not for a new server that
+/// let other requests in, or that says nothing of that, as an older version.
+#[tokio::test]
+async fn only_the_death_of_a_new_server_gives_the_listener_back() {
+    pod_testkit::need_loopback!();
+    let said = |word: u8, entry: &[u8]| [&[word], entry].concat();
+    for (words, back) in [
+        (said(HOLDS, &[7; 32]), true),
+        (said(HOLDS, &[8; 32]), false),
+        (said(HOLDS, &[7; 31]), false),
+        (said(HOLDS, &[]), false),
+        (said(2, &[]), false),
+        (said(1, &[]), false),
+    ] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = listener.local_addr().unwrap();
+        let (old, mut new) = UnixStream::pair().unwrap();
+        new.write_all(&words).unwrap();
+        drop(new);
+        let trial = Trial { listener, new: serves(old, &[7; 32]).expect("the word of the new server") };
+        let again = trial.died().await.map(|listener| listener.local_addr().unwrap());
+        assert_eq!(again, back.then_some(at), "{words:?}");
+    }
 }

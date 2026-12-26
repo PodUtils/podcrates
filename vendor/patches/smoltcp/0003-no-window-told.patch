@@ -1,0 +1,15 @@
+diff --git a/src/socket/tcp.rs b/src/socket/tcp.rs
+--- a/src/socket/tcp.rs
++++ b/src/socket/tcp.rs
+@@ -783,7 +783,10 @@ impl<'a> Socket<'a> {
+         let next_ack = self.remote_seq_no + self.rx_buffer.len();
+ 
+         let last_win = (self.remote_last_win as usize) << self.remote_win_shift;
+-        let last_win_adjusted = last_ack + last_win - next_ack;
++        // A SYN of the remote can come before this end told it a window (a simultaneous
++        // open whose own SYN did not leave yet): the edge is then before `next_ack`.
++        let edge = last_ack + last_win;
++        let last_win_adjusted = if edge > next_ack { edge - next_ack } else { 0 };
+ 
+         Some(u16::try_from(last_win_adjusted >> self.remote_win_shift).unwrap_or(u16::MAX))
+     }

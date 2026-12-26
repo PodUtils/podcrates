@@ -10,13 +10,14 @@ use pod_core::http1::Request;
 use pod_core::stop::Stop;
 use pod_core::{Class, Failure, Stage};
 use pod_ws::server::{self, OriginPolicy};
+use sha2::{Digest as _, Sha256};
 use tokio::net::TcpListener;
 
 use crate::code::{Code, Refusal};
 use crate::note::{Note, Notes};
 use crate::quiet::{self, Room};
-use crate::state::{State, Status};
-use crate::target::Target;
+use crate::state::{State, Status, TELL_EVERY};
+use crate::target::{Target, To};
 use crate::token::{Token, check_header, sole};
 use crate::waiting::Waiting;
 use crate::{carry, conn};
@@ -65,6 +66,11 @@ pub struct Settings {
     /// looked at.
     pub origins: Vec<String>,
     pub max_connections: usize,
+    /// The most connections that are opened ahead and wait for their first
+    /// data. With 0, each target is dialed at the upgrade.
+    pub max_ahead: usize,
+    /// The longest time that one of them waits.
+    pub ahead_life: Duration,
     /// The time between two pings of the server.
     pub ping: Duration,
     /// A client that sends nothing for this time, no pong either, is dead.
@@ -93,6 +99,8 @@ impl Settings {
             token,
             origins: Vec::new(),
             max_connections: 32,
+            max_ahead: 32,
+            ahead_life: Duration::from_secs(30 * 60),
             ping: Duration::from_secs(20),
             dead_after: Duration::from_secs(60),
             stall_after: Duration::from_secs(120),
@@ -134,10 +142,52 @@ impl Settings {
         if self.stall_after.is_zero() {
             return Err(usage("the time of a target that takes no bytes is more than 0"));
         }
+        if self.ahead_life.is_zero() {
+            return Err(usage("the time of a connection that is opened ahead is more than 0"));
+        }
         if !(1..=MESSAGE_MOST).contains(&self.max_message) {
             return Err(usage(format!("a message has 1 to {MESSAGE_MOST} bytes")));
         }
         Ok(())
+    }
+
+    /// A SHA-256 over each setting that decides who gets in and where: the path,
+    /// the header, the form and the digest of the token, the origins, the header
+    /// of the target, and the targets in their order. Two servers with one value
+    /// let the same requests in.
+    ///
+    /// It holds no token. It is a hash over the SHA-256 of the token, so a guess
+    /// is no easier to test with it than with the file of that digest.
+    pub fn entry_digest(&self) -> [u8; 32] {
+        let mut hash = Sha256::new();
+        // Each part has its length before it: no two settings give one text.
+        let mut add = |part: &[u8]| {
+            hash.update((part.len() as u64).to_be_bytes());
+            hash.update(part);
+        };
+        add(b"podportal entry 1");
+        add(self.path.as_bytes());
+        self.token.parts().into_iter().for_each(&mut add);
+        let mut origins: Vec<&str> = self.origins.iter().map(String::as_str).collect();
+        origins.sort_unstable();
+        origins.dedup();
+        add(&(origins.len() as u64).to_be_bytes());
+        origins.into_iter().for_each(|origin| add(origin.as_bytes()));
+        // An empty name is no header.
+        add(self.target_header.as_deref().unwrap_or_default().to_ascii_lowercase().as_bytes());
+        for target in &self.targets {
+            add(target.name.as_bytes());
+            add(target.kind().as_bytes());
+            match &target.to {
+                To::Address(at) => add(at.to_string().as_bytes()),
+                // One relative path can be two files in two directories.
+                To::OwnerFile(file) => {
+                    let file = std::path::absolute(file).unwrap_or_else(|_| file.clone());
+                    add(file.as_os_str().as_encoded_bytes());
+                }
+            }
+        }
+        hash.finalize().into()
     }
 
     /// The target of `head`, and the key of its upgrade. The token and the
@@ -225,7 +275,7 @@ impl Portal {
     pub fn new(settings: Settings, notes: Notes) -> Result<Arc<Portal>, Failure> {
         settings.check()?;
         Ok(Arc::new(Portal {
-            state: State::new(settings.max_connections, &settings.targets),
+            state: State::new(settings.max_connections, settings.max_ahead, &settings.targets),
             waiting: Waiting::new(settings.bounds.waiting),
             stop: Stop::default(),
             patient: AtomicBool::new(false),
@@ -251,8 +301,16 @@ impl Portal {
         if let Ok(at) = listener.local_addr() {
             self.state.listens(at);
         }
+        let mut tells = tokio::time::interval(TELL_EVERY);
         loop {
-            match listener.accept().await {
+            let accepted = tokio::select! {
+                accepted = listener.accept() => accepted,
+                _ = tells.tick() => {
+                    self.tell(false);
+                    continue;
+                }
+            };
+            match accepted {
                 Ok((tcp, from)) => {
                     // Counted before its task runs: a stop waits for it.
                     let socket = self.stop.socket();
@@ -276,12 +334,26 @@ impl Portal {
         }
     }
 
-    /// End each connection: at once a connection with no token yet, and each
-    /// open one after [`Settings::drain`] with a Close 1001. True when each
+    /// Tell the refusals and the failed accepts that the log did not tell: each
+    /// one whose line is due, or each one with `all`.
+    fn tell(&self, all: bool) {
+        let (refused, accepts) = self.state.untold(all);
+        for (code, count) in refused {
+            self.note(Note::warn("portal.refused").with("code", code.name()).with("count", count));
+        }
+        if let Some(count) = accepts {
+            self.note(Note::warn("portal.accept_failed").with("count", count));
+        }
+    }
+
+    /// End each connection: at once one with no token yet and one that is
+    /// opened ahead, which gets the Close 1001 too, and each open one after [`Settings::drain`] with a Close 1001. True when each
     /// one ended in time. The listener is the caller's to close first.
     pub async fn stop(&self) -> bool {
         self.state.drains();
-        self.stop.run(self.settings.drain + self.settings.bounds.close + Duration::from_secs(1)).await
+        let each = self.stop.run(self.settings.drain + self.settings.bounds.close + Duration::from_secs(1)).await;
+        self.tell(true);
+        each
     }
 
     /// [`Portal::stop`] of a server whose listener another server has now: a
@@ -291,7 +363,9 @@ impl Portal {
         self.patient.store(true, Ordering::SeqCst);
         self.state.drains();
         let Bounds { head, dial, close, .. } = self.settings.bounds;
-        self.stop.run(self.settings.drain + head + dial + close + Duration::from_secs(1)).await
+        let each = self.stop.run(self.settings.drain + head + dial + close + Duration::from_secs(1)).await;
+        self.tell(true);
+        each
     }
 
     /// The times of one connection.

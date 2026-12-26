@@ -38,6 +38,8 @@ const READ_CHUNK: usize = 16 * 1024;
 
 // What is read while nobody takes a frame.
 mod ahead;
+// The wait for the first data of the far end.
+mod first;
 // The messages both ways, and the window of an upload.
 mod flow;
 // The reading half: its buffers and the fragments of a message.
@@ -51,6 +53,7 @@ mod settings;
 
 use ahead::Ahead;
 pub use ahead::ReadAhead;
+pub use first::First;
 use reader::Reader;
 
 /// The stream of a dial, boxed, as the roads of `pod-tls` take it.
@@ -73,7 +76,7 @@ pub struct RelaySession<S = crate::url::Stream> {
     /// [`RelaySession::watch_liveness`].
     pongs: AtomicU64,
     heard: AtomicU64,
-    /// When the last frame of any kind came: a notice of the far
+    /// When the last bytes came, of any frame: a notice of the far
     /// end's silence reads it. tokio's clock, which a test can pause.
     last_heard: std::sync::Mutex<tokio::time::Instant>,
     /// The payload of each Pong with when it came, the last [`PONGS_KEPT`],
@@ -286,7 +289,8 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         self.heard.load(Ordering::SeqCst)
     }
 
-    /// When the last frame of any kind came, or the session began.
+    /// When the last bytes of the far end came, of any frame, or the session
+    /// began.
     pub fn last_heard(&self) -> tokio::time::Instant {
         *self.last_heard.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -430,6 +434,8 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
             )));
         }
         reader.pending.extend_from_slice(&reader.read_buf[..n]);
+        // A part of a large message is a sign of life too.
+        *self.last_heard.lock().unwrap_or_else(|e| e.into_inner()) = tokio::time::Instant::now();
         Ok(())
     }
 

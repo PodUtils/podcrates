@@ -7463,7 +7463,7 @@ passed: `frame::tests::two_lines_in_one_read_are_two_lines`,
 `node_takes_the_bundle` and `npm_reads_a_registry_that_needs_a_token`
 fail on both macOS jobs: "assertion `left != right` failed: node with no
 NODE_EXTRA_CA_CERTS: exit Some(0)" (and the same for npm) at
-`crates/pod-broker/tests/tls_clients.rs:152`. With each variable of the
+`crates/pod-broker/tests/tls_clients.rs:153`. With each variable of the
 bundle but `NODE_EXTRA_CA_CERTS`, the client took the leaf of the job.
 The macOS runners install Node.js with Homebrew
 (the script `install-node.sh` of the macOS images of actions/runner-images:

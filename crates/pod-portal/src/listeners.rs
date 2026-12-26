@@ -10,12 +10,13 @@
 //! of another process. So the order is proven one time for each process
 //! ([`Order::of_host`]). Without the proof, each table is read to its end.
 
-use std::collections::HashSet;
-use std::io::{BufReader, Error, ErrorKind};
+use std::collections::{BTreeMap, HashSet};
+use std::fs::File;
+use std::io::{BufReader, Error, ErrorKind, Read};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
-use std::sync::OnceLock;
-use std::time::Duration;
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 
 use pod_hostprobe::net::listen::{Family, Line, MAX_ROWS, TCP_V4, TCP_V6, scan};
 
@@ -41,6 +42,37 @@ pub(crate) enum Order {
 /// listener; CLOSE and NEW_SYN_RECV, the ends of a change.
 fn among_listeners(state: u8) -> bool {
     matches!(state, LISTEN | 0x03 | 0x07 | 0x0C)
+}
+
+/// A read of a table that gives less than this ends it. The kernel fills a page
+/// with whole lines, and a line has less than 512 bytes: a read that is shorter
+/// than a page without one line stopped at the last line
+/// (`seq_read_iter` of `fs/seq_file.c`).
+const SHORT: usize = 4096 - 512;
+
+/// A table, with no read after its end. After the last line the kernel looks
+/// through all its connections for one more, so an empty read costs as much as
+/// the one before it.
+struct Table {
+    file: File,
+    ended: bool,
+}
+
+impl Read for Table {
+    fn read(&mut self, room: &mut [u8]) -> std::io::Result<usize> {
+        if self.ended {
+            return Ok(0);
+        }
+        let bytes = self.file.read(room)?;
+        self.ended = bytes < SHORT.min(room.len());
+        Ok(bytes)
+    }
+}
+
+/// The table at `path`.
+fn table(path: &Path) -> std::io::Result<BufReader<Table>> {
+    let (file, _) = pod_core::files::open_public(path)?;
+    Ok(BufReader::new(Table { file, ended: false }))
 }
 
 impl Order {
@@ -69,8 +101,7 @@ fn prove() -> std::io::Result<Order> {
     };
     let listening = ports(listeners.iter().map(TcpListener::local_addr).collect())?;
     let connected = ports(clients.iter().map(TcpStream::local_addr).collect())?;
-    let (file, _) = pod_core::files::open_public(Path::new(TCP_V4))?;
-    order_of(BufReader::new(file), &listening, &connected)
+    order_of(table(Path::new(TCP_V4))?, &listening, &connected)
 }
 
 /// The order of the table `text`, which must have a listening socket on each
@@ -95,34 +126,89 @@ fn order_of(text: impl std::io::BufRead, listening: &HashSet<u16>, connected: &H
     Ok(Order::ListenersFirst)
 }
 
-/// The address and the inode of each socket that listens on `port`, IPv4
-/// first, from the tables under `root`. A host with IPv6 off has no second
-/// table. A line that does not parse could be a listener: the check then has
-/// no answer.
-pub(crate) fn on_port(root: &Path, port: u16, order: Order) -> Result<Vec<(IpAddr, u64)>, Code> {
-    let mut out = Vec::new();
-    for (file, family) in [(TCP_V4, Family::V4), (TCP_V6, Family::V6)] {
-        let table = match pod_core::files::open_public(&root.join(file.trim_start_matches('/'))) {
-            Ok((table, _)) => BufReader::new(table),
-            Err(e) if family == Family::V6 && e.kind() == ErrorKind::NotFound => continue,
-            Err(_) => return Err(Code::OwnerUnreadable),
-        };
-        let each = |Line { addr, port: at, state, inode }: Line| {
-            if state == LISTEN && at == port {
-                out.push((addr, inode));
-            }
-            out.len() <= MAX_ROWS && (order == Order::Any || among_listeners(state))
-        };
-        let bad = scan(table, family, each).map_err(|_| Code::OwnerUnreadable)?;
-        if bad > 0 || out.len() > MAX_ROWS {
-            return Err(Code::OwnerUnreadable);
-        }
+/// The address and the inode of a socket that listens.
+type Row = (IpAddr, u64);
+
+/// How long the listeners of IPv6 of one port are remembered.
+const REMEMBERED: Duration = Duration::from_secs(10);
+
+/// The listeners of IPv6 that a read of `/proc/net/tcp6` found, for each port.
+///
+/// That table is dear: with few connections of IPv6 the kernel looks through
+/// all its connections to find its end. `/proc/net/tcp` is read for each check.
+/// So what this memory can hide for [`REMEMBERED`] is a new listener of IPv6
+/// alone, beside a listener of IPv4 on the loopback that the check just saw. The
+/// target is dialed at that IPv4 address, and the kernel gives such a connection
+/// to no socket of IPv6: `[::1]` and a `[::]` with `IPV6_V6ONLY` do not match,
+/// and a socket for both families cannot listen beside the IPv4 one. With
+/// `SO_REUSEPORT` on both, which needs one user, it can, and the kernel still
+/// takes the IPv4 one. Thus the memory can tell of a second listener some
+/// seconds late, and no login goes to it.
+#[derive(Default)]
+pub(crate) struct Six(Mutex<BTreeMap<u16, (Instant, Vec<Row>)>>);
+
+impl Six {
+    /// What was found for `port`, when it is not too old.
+    fn recall(&self, port: u16) -> Option<Vec<Row>> {
+        let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.get(&port).filter(|(at, _)| at.elapsed() < REMEMBERED).map(|(_, rows)| rows.clone())
     }
+
+    fn keep(&self, port: u16, rows: &[Row]) {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.retain(|_, (at, _)| at.elapsed() < REMEMBERED);
+        kept.insert(port, (Instant::now(), rows.to_vec()));
+    }
+
+    /// Read the table for `port` at the next check. True when there was a
+    /// memory.
+    pub(crate) fn forget(&self, port: u16) -> bool {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).remove(&port).is_some()
+    }
+}
+
+/// The address and the inode of each socket that listens on `port`, IPv4
+/// first, from the tables under `root`; those of IPv6 can be of `six`, when one
+/// of IPv4 listens. A line that does not parse could be a listener: the check
+/// then has no answer.
+pub(crate) fn on_port(root: &Path, port: u16, order: Order, six: &Six) -> Result<Vec<Row>, Code> {
+    let mut out = rows(root, Family::V4, port, order)?;
+    let more = match six.recall(port).filter(|_| !out.is_empty()) {
+        Some(rows) => rows,
+        None => {
+            let rows = rows(root, Family::V6, port, order)?;
+            six.keep(port, &rows);
+            rows
+        }
+    };
+    out.extend(more);
     Ok(out)
+}
+
+/// The listeners on `port` of one table. A host with IPv6 off has no second
+/// table.
+fn rows(root: &Path, family: Family, port: u16, order: Order) -> Result<Vec<Row>, Code> {
+    let file = if family == Family::V4 { TCP_V4 } else { TCP_V6 };
+    let table = match table(&root.join(file.trim_start_matches('/'))) {
+        Ok(table) => table,
+        Err(e) if family == Family::V6 && e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(_) => return Err(Code::OwnerUnreadable),
+    };
+    let mut out = Vec::new();
+    let each = |Line { addr, port: at, state, inode }: Line| {
+        if state == LISTEN && at == port {
+            out.push((addr, inode));
+        }
+        out.len() <= MAX_ROWS && (order == Order::Any || among_listeners(state))
+    };
+    let bad = scan(table, family, each).map_err(|_| Code::OwnerUnreadable)?;
+    if bad > 0 || out.len() > MAX_ROWS { Err(Code::OwnerUnreadable) } else { Ok(out) }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::io::BufRead as _;
+
     use super::*;
 
     fn line(port: u16, state: u8) -> String {
@@ -145,6 +231,24 @@ mod tests {
         assert_eq!(order(&[(1, 10), (2, 10), (3, 1), (4, 1), (9, 10)]), Some(Order::Any));
         assert_eq!(order(&[(1, 10), (2, 10), (3, 1)]), None, "a connection is not there");
         assert_eq!(order(&[(1, 10), (3, 1), (4, 1)]), None, "a listener is not there");
+    }
+
+    /// The end of a table takes no read of its own, and a table of any size is
+    /// read whole.
+    #[test]
+    fn a_short_read_is_the_end_of_a_table() {
+        let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-portal-table").unwrap();
+        let path = dir.join("tcp");
+        for lines in [1, 40, 600] {
+            std::fs::write(&path, line(1, 10).repeat(lines)).unwrap();
+            let mut table = table(&path).unwrap();
+            // Line by line, as a scan reads: a large read goes past the buffer.
+            let read = table.by_ref().lines().take(lines).filter(|line| line.is_ok()).count();
+            assert_eq!(read, lines);
+            assert!(table.get_ref().ended, "{lines} lines: one more read would come");
+            assert_eq!(table.read_to_end(&mut Vec::new()).unwrap(), 0);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// Linux keeps the order.

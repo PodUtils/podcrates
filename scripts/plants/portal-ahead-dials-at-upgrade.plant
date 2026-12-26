@@ -1,0 +1,6 @@
+# podportal dials the target of a client that asks for a dial at its first
+# data at the upgrade: the test of the dial must fail.
+ENTRY=T-4556
+GROUP=relay
+EXPECT='test the_target_is_dialed_at_the_first_data \.\.\. FAILED'
+RUN='cargo test -p pod-portal --test ahead -- the_target_is_dialed_at_the_first_data'

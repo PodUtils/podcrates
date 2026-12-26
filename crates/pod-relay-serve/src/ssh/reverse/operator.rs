@@ -66,7 +66,7 @@ where
     if stream.write_all(&server::switching(&key)).await.is_err() {
         return;
     }
-    leg_spent(Arc::new(server::session(stream, pending, None)), pair, ssh, took, of).await
+    leg_spent(Arc::new(super::outbox::session(stream, pending)), pair, ssh, took, of).await
 }
 
 /// The session of an operator of the road's own, after an upgrade that took

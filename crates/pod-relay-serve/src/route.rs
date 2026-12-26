@@ -18,7 +18,8 @@ pub enum Road {
     IrohPing,
     /// A road of the ssh contract that this daemon serves: `/connect/`,
     /// the path form of a token, `/v1/mint`, the resumable layer, the
-    /// reverse road, the legs by key, the nets and the mailbox.
+    /// reverse road, the legs by key, the nets, the mailbox, the HTTP road and
+    /// the Split-HTTP transport (`/s/`).
     Ssh,
     /// `/llms.txt` and `/llms-full.txt` of the relay of the name asked for.
     Docs,
@@ -43,7 +44,7 @@ pub fn road(target: &str) -> Road {
         _ if path.starts_with(CONNECT) || path.starts_with(TOKEN_FORM) => Road::Ssh,
         _ if routes::layer_serves(path) || routes::reverse_serves(path) || routes::mailbox_serves(path) => Road::Ssh,
         _ if routes::leg_serves(path) || routes::net_serves(path) => Road::Ssh,
-        _ if routes::http_road_serves(path) => Road::Ssh,
+        _ if routes::http_road_serves(path) || path.starts_with(routes::path::SPLIT_HTTP) => Road::Ssh,
         ssh::path::TRACE => Road::Ssh,
         _ if routes::probe_serves(path) => Road::Ssh,
         ssh::path::LLMS | ssh::path::LLMS_FULL => Road::Docs,
@@ -104,6 +105,7 @@ mod tests {
             "/v1/http/open/example.com/22",
             "/v1/http/s/0123456789abcdef0123456789abcdef/down?at=0",
             "/v1/http/one-layer/example.com/22",
+            "/s/0123456789abcdef0123456789abcdef?host=example.com&port=22",
             "/trace",
             "/v1/probe/drip",
             "/v1/probe/anything",
@@ -115,5 +117,15 @@ mod tests {
         }
         assert_eq!(road("/relays.json?host=example.com&port=22"), Road::Relays);
         assert_eq!(road("/derpmap.json"), Road::DerpMap);
+    }
+
+    /// The router of the ssh roads and this table are two lists. A road that
+    /// only the first one has is never reached.
+    #[test]
+    fn each_route_of_the_ssh_roads_has_a_road() {
+        let lost: Vec<&str> =
+            routes::ROUTES.iter().map(|route| route.example).filter(|path| road(path) == Road::Unknown).collect();
+        // The credential of a cover name: `ssh::cover` takes it before this table.
+        assert_eq!(lost, [routes::path::DELEGATE], "a request to these paths gets 404");
     }
 }

@@ -103,7 +103,7 @@ where
         detach(&pair, serial, None);
         return;
     }
-    let session = Arc::new(server::session(stream, pending, None));
+    let session = Arc::new(super::outbox::session(stream, pending));
     let outbox = Outbox::start(session.clone(), ssh.pairs.writers.clone());
     if !joined(&pair, serial, &outbox) {
         // Stopped, expired or replaced while the upgrade was answered.

@@ -10384,13 +10384,13 @@ sets them in `Known`. The `Display` and the `line` are the same. Test:
 
 ## Problem
 
-`crates/pod-ws/src/h2_road/mod.rs`, `connect_link_with`: the loop `for _ in 0..2` takes the same `shape` in both turns. When `open_on` returns `Carry::Connection` (a GOAWAY, an I/O end, or a refused stream; `Carry::of` at `crates/pod-ws/src/h2_road/mod.rs:154`), the arm retires the connection and the second turn calls `pool.place(config, after, shape)` with the same shape. After two ends the road falls back to HTTP/1.1 with the words "two connections of HTTP/2 ended under the CONNECT, the last: ...". A relay that refuses the browser shape (it ends the connection on the browser SETTINGS) so loses HTTP/2 for a session that `existing` would have carried.
+`crates/pod-ws/src/h2_road/mod.rs`, `connect_link_with`: the loop `for _ in 0..2` takes the same `shape` in both turns. When `open_on` returns `Carry::Connection` (a GOAWAY, an I/O end, or a refused stream; `Carry::of` at `crates/pod-ws/src/h2_road/mod.rs:155`), the arm retires the connection and the second turn calls `pool.place(config, after, shape)` with the same shape. After two ends the road falls back to HTTP/1.1 with the words "two connections of HTTP/2 ended under the CONNECT, the last: ...". A relay that refuses the browser shape (it ends the connection on the browser SETTINGS) so loses HTTP/2 for a session that `existing` would have carried.
 
 Ask of the source: the second turn uses `Shape::existing()` when the first used another shape, and the words of the road say so (for example "the server ended the browser shape; existing carried it"), so that a client's `-v` line can show it. Acceptance: a stand-in h2 server that sends GOAWAY on the browser SETTINGS gets one `existing` connection, then a session on h2.
 
 ## Premise
 
-- Read: `crates/pod-ws/src/h2_road/mod.rs:211` (the loop and its `Carry::Connection` arm, to 275), `Carry` (`crates/pod-ws/src/h2_road/mod.rs:140` to 160), `crates/pod-ws/src/h2_road/shape.rs` (`Shape` is `Copy` and `PartialEq`; `Shape::words`), and `crates/pod-ws/src/h2_road/fallback.rs:64` (`Fallback::words`) and `crates/pod-ws/src/h2_road/dial.rs:127` (`Road::words`), which carry the words of the road.
+- Read: `crates/pod-ws/src/h2_road/mod.rs:212` (the loop and its `Carry::Connection` arm, to 275), `Carry` (`crates/pod-ws/src/h2_road/mod.rs:141` to 160), `crates/pod-ws/src/h2_road/shape.rs` (`Shape` is `Copy` and `PartialEq`; `Shape::words`), and `crates/pod-ws/src/h2_road/fallback.rs:64` (`Fallback::words`) and `crates/pod-ws/src/h2_road/dial.rs:127` (`Road::words`), which carry the words of the road.
 - The pool keys its connections by host and shape or not: read `Pool::place` before the change. A connection that the pool made under `browser` must not serve the `existing` turn.
 - Not measured: a real relay that ends the browser shape.
 
@@ -10751,3 +10751,230 @@ cargo test -p pod-netstack --all-features --lib events
 ```
 
 podnet repeats its 40,000 connections with the tag.
+
+# T-4570: `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host
+
+**Source:** podnet (PodUtils/podnet@T-974), 2026-12-26: `podnet warp up --tun` inside a network namespace.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`set_dns` writes the resolver file, or asks `systemd-resolved`, of the mount namespace that it sees. A process in a network namespace of its own often shares both with the host. The host then gets the resolver of the tunnel, and the namespace gets none.
+
+## Premise
+
+Measured by podnet on a test machine: the resolver of the host changed for one to two minutes. podnet has a repair of its own and calls this function no more.
+
+## Approach
+
+Change a resolver only when it belongs to the same network namespace, and say what to do when that is not proven. podnet's rules: the listening socket of `systemd-resolved` is in this namespace; process 1 has the same network namespace, or the same network devices; a file that `systemd-resolved` of the host writes stays as it is.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features --lib route
+```
+
+A test in a network namespace (it needs root) finds the file of the host as it was.
+
+# T-4571: `pod-proxy`: a refused CONNECT with no length waits for its body
+
+**Source:** podnet (PodUtils/podnet@T-975), 2026-12-26.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A proxy can refuse a CONNECT with `403` or `503`, give no `Content-Length`, and keep its connection open. The client then waits for a body that does not come: podnet measured 2.0 to 2.9 s for each dial. A program that has another way loses this time each time.
+
+## Premise
+
+Read: `connect.rs` reads the body of a refusal for its reason, with a bound of its own.
+
+## Approach
+
+The status decides the refusal at once. Read a body only when a length or chunks announce one, or when bytes are there already.
+
+## Prove
+
+```sh
+cargo test -p pod-proxy --all-features connect
+```
+
+A proxy that refuses with no length and stays open: the dial ends in less than 100 ms, with the status in its words.
+
+# T-4563: `pod-netstack`: a segment behind the receive buffer stops the reactor
+
+**Source:** a report on `pod-netstack`, 2026-12-25.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A hostile TCP peer could stop a stack: one segment behind the receive buffer, before the first ACK of the stack, makes smoltcp panic later. Each connection of the stack then ends.
+
+## Premise
+
+- Read: smoltcp 0.14.0 counts the window of its SYN and of its SYN-ACK with the scale of the receive buffer. On the wire that window has no scale. For most sizes over 65535 bytes the counted window ends behind the buffer.
+- Proven by the test, when the stack listens and when it connects.
+
+## Approach
+
+The fork `pod-smoltcp` (`vendor/patches/smoltcp/0002-window-of-a-syn.patch`) keeps the scale with which the peer reads the last window. `tcp_buffer` stays what the caller asked.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib hostile
+python3 -I scripts/check-vendor.py
+sh scripts/plant-each.sh netstack-syn-window-is-scaled
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Tests: `stack::tests::hostile::a_segment_behind_the_receive_buffer_stops_no_stack` and `stack::tests::storm::random_segments_stop_no_stack`. `cargo test --all-features` of `pod-netstack`, `pod-warp`, `pod-wg` and `pod-hold` passes, and each plant is caught. A fuzzer of the patched TCP core sent 42 million packets with no panic.
+
+# T-4564: `pod-netstack`: a SYN of the peer before the own SYN left stops the reactor
+
+**Source:** a review of the TCP core of smoltcp 0.14, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** done
+
+## Problem
+
+The own SYN of a connect waits while the outbound queue is full. A SYN of the peer with no ACK that comes first makes smoltcp panic. The peer must know or guess the local port.
+
+## Premise
+
+- Read: `last_scaled_window` subtracts the next number from a window that the stack did not tell yet.
+- Proven by the test.
+
+## Approach
+
+`vendor/patches/smoltcp/0003-no-window-told.patch` compares first. Two SYNs that cross still open a connection.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib presyn
+cargo test -p pod-netstack --all-features --test hostile_fuzz
+sh scripts/plant-each.sh netstack-window-before-the-own-syn
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Tests: `stack::tests::presyn::a_syn_of_the_peer_before_the_own_syn_stops_no_stack`, `stack::tests::presyn::two_syns_that_cross_give_a_connection` and `no_packet_of_a_hostile_peer_panics`. `cargo test --all-features` of `pod-netstack`, `pod-warp`, `pod-wg` and `pod-hold` passes, and each plant is caught. A fuzzer of the patched TCP core sent 42 million packets with no panic.
+
+# T-4565: `pod-netstack`: a RST in a window that does not exist stops the reactor
+
+**Source:** a review of the TCP core of smoltcp 0.14, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** done
+
+## Problem
+
+Each peer that reaches a listener could stop a stack, with the default settings and no guess. A socket that a RST sends back to LISTEN keeps the window of the last peer, and a FIN at the last byte of a window leaves a window that ends before its start. A RST half the sequence space away passes the check of such a window, and smoltcp panics.
+
+## Premise
+
+- Read: the comparison of two sequence numbers half the space apart says "before" for each order.
+- The kept scale also took the window scaling from the next peer.
+- Both ways are proven by tests.
+
+## Approach
+
+`vendor/patches/smoltcp/0004-listen-again.patch` resets the socket. `vendor/patches/smoltcp/0005-window-end-before-its-start.patch` puts the end of a window at its start or behind it.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib across
+cargo test -p pod-netstack --all-features --lib presyn
+cargo test -p pod-netstack --all-features --test hostile_fuzz
+sh scripts/plant-each.sh netstack-listens-again-with-the-old-window netstack-window-ends-before-its-start
+```
+
+## Done
+
+2026-12-26, the commit of this entry. Tests: `stack::tests::across::a_reset_before_the_syn_ack_meets_no_window_of_the_last_peer`, `stack::tests::across::a_reset_after_a_fin_at_the_end_of_the_window_stops_no_stack` and `stack::tests::presyn::a_listen_socket_keeps_nothing_of_a_handshake_that_a_reset_ended`. `cargo test --all-features` of `pod-netstack`, `pod-warp`, `pod-wg` and `pod-hold` passes, and each plant is caught. A fuzzer of the patched TCP core sent 42 million packets with no panic.
+
+# T-4566: `pod-netstack`: a panic in smoltcp ends one socket, and not the stack
+
+**Source:** T-4563 to T-4565, 2026-12-26: three packets of a hostile peer could each stop a stack.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P0
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A panic in smoltcp ends the reactor, and with it each connection of the stack. The next fault of this kind would stop a router again.
+
+## Premise
+
+- Read and tested: after a panic with unwinding, nobody waits for ever. A read, a write, a handshake and a UDP receive end with `ConnectionReset` and the cause, a new command and an accept with `BrokenPipe`. `NetStack::stop_reason` and `NetStack::stopped` give the cause. Before this entry, an accept did not name it.
+- Read: with `panic = "abort"`, a panic ends the process. `PodUtils/podssh`, `PodUtils/podvm` and `PodUtils/podrunner` build so, and `PodUtils/podnet` does not.
+- Read in smoltcp: one call works on one packet, on the interface and on one socket at a time. The marker of the fork (`Interface::socket_at_work`) names that socket.
+
+## Approach
+
+1. `Core::caught` in `crates/pod-netstack/src/stack/net.rs` runs the work on one inbound packet, one poll of the outbound packets and the look at the timers, and catches a panic.
+2. After a panic, each part that can be half changed goes away: the packet, the socket at work and the interface with its fragments. The app of a TCP socket reads a reset with its cause, and the peer gets a RST. A UDP socket loses its datagrams and keeps its port.
+3. `NetStats::panics` counts each one. The log tells the place, the protocol and the sizes, never the bytes.
+4. The stack stops in the way of the Premise after 1000 panics in a minute, or after 16 for which neither a packet nor a TCP socket went away.
+5. `panic_is_caught` tells a panic hook that the net catches this panic.
+6. A test of a hostile segment asks for zero caught panics: the net hides them.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib net::
+sh scripts/plant-each.sh netstack-net-catches-nothing netstack-net-keeps-the-socket
+```
+
+The cost on the fast path is under 1 % of the CPU: two builds, one with the net and one without it, in alternation.
+
+# T-4567: `pod-netstack`: the first sequence numbers of smoltcp follow from some of them
+
+**Source:** a review of the TCP core of smoltcp 0.14, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+smoltcp takes each first sequence number from a small generator. A peer that sees some of them can compute the next ones, and can then forge segments of another connection.
+
+## Premise
+
+- Read: the seed is `StackConfig::random_seed`, the time by default. The ephemeral port gives bits of the same seed.
+- Not measured: how many numbers a peer needs.
+
+## Approach
+
+RFC 6528: a keyed hash of the four-tuple and a clock, with a key from the random source of the host.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features
+```
