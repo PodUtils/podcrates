@@ -10792,6 +10792,13 @@ cargo test -p pod-warp --all-features --test proxy
 cargo test -p pod-link --all-features --test ntp --test udp
 ```
 
+## Done
+
+2026-12-26, `e38bc158`. On Windows Server 2022, `x86_64-pc-windows-gnu`, these fail with the receive of before and pass now:
+`a_closed_port_or_a_large_datagram_does_not_end_the_receives` (`pod-core`), `the_dns_forwarder_gives_the_answer` and
+`a_udp_association_survives_a_closed_port_of_its_client` (`pod-warp`), and `a_listener_takes_a_peer_and_the_bytes_up`
+(`pod-link`). The tests of `pod-warp` and `pod-link` pass 10 runs of 10.
+
 # T-4541: `pod-link`: the dns carrier over HTTPS opens connection after connection when an open takes more than 2 s
 
 **Source:** the nightly run 51759701831 at `4cc78b26`, two tests of `dns_doh.rs` in the job `cross (riscv64gc, 3 of 4)`: 5 and 8 connections in place of 1.
@@ -10826,3 +10833,8 @@ the open, and the next query began a new one. Behind a proxy or a resolver that 
 cargo test -p pod-link --all-features --test dns_doh
 cargo test -p pod-dns --all-features
 ```
+
+## Done
+
+2026-12-26, `c9a949ee` and `d6641e22`. On Windows Server 2022, `x86_64-pc-windows-gnu`:
+`a_connection_slower_than_a_query_opens_once` fails before (no link, 52 connections) and passes now, 10 runs of 10. `a_silent_handshake_ends_at_the_time_of_a_connection` holds the new bound.

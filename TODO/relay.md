@@ -16695,6 +16695,12 @@ cargo test -p pod-link --all-features --test udp
 
 The next `nightly.yml` run passes on both Windows jobs.
 
+## Done
+
+2026-12-26, `e38bc158`, with T-4538: `SystemDatagrams` reads again at once, so no listener pauses and no dial ends. The test
+is `a_closed_port_or_a_large_datagram_does_not_end_the_receives` (`pod-core`). `--test udp` of `pod-link` passes 10 runs of
+10 on Windows Server 2022, `x86_64-pc-windows-gnu`.
+
 # T-3404: `pod-relay`: `pair.rs:262` and `forward_plain.rs:241` fail on Windows
 
 **Source:** the jobs `test (windows-2025)` and `test (windows-11-arm)` of the scheduled run 48083184022 of `nightly.yml` at `fb4ed0d` (2026-12-08); the second test fails on ARM only.
@@ -19019,4 +19025,42 @@ can stand for 16 ms. Two writes with one time and one size gave one stamp, and t
 
 ```sh
 cargo test -p pod-relay --all-features --test live_list
+```
+
+## Done
+
+2026-12-26, `41856af1`. On Windows Server 2022, `x86_64-pc-windows-gnu`: `a_live_list_reads_the_pool_that_changed_during_the_run` fails before, and passes now, 10
+runs of 10.
+
+# T-4544: `pod-relay-serve`: a client that sends a message over the bound can lose the `1009` of the relay
+
+**Source:** `a_message_past_the_mailbox_s_size_ends_its_connection` on Windows Server 2022.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P3
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The mailbox and the forward road with `?dial=lazy` answer a message over their bound with the Close `1009`, and drop the
+socket with the rest of the message unread. The system then resets the connection. A client on Windows drops the Close that
+it had received, and reads a reset with no reason.
+
+## Premise
+
+- Measured: the test gave no code in its first run on Windows Server 2022, with a message of 64 KiB.
+- Read: `closing` of `pump.rs` reads on after a Close, but it ended at the first error of a read, and a frame over the bound
+  gives its error again.
+
+## Approach
+
+`RelaySession::discard` of `pod-ws` reads and drops what the peer sends. `closing` calls it, within its 2 s. The mailbox and the
+forward road call `closing` after a `1009`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test ssh_mailbox --test ssh_forward
+cargo test -p pod-ws --all-features
 ```

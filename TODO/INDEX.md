@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1663 entries: 218 open, 68 partial, 11 blocked, 1366 done.**
+**1670 entries: 218 open, 75 partial, 11 blocked, 1366 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 1 | 0 | 3 | 4 |
-| P1 | 12 | 33 | 0 | 360 | 405 |
-| P2 | 105 | 18 | 7 | 734 | 864 |
-| P3 | 101 | 16 | 4 | 269 | 390 |
-| **All** | 218 | 68 | 11 | 1366 | 1663 |
+| P1 | 12 | 36 | 0 | 360 | 408 |
+| P2 | 105 | 21 | 7 | 734 | 867 |
+| P3 | 101 | 17 | 4 | 269 | 391 |
+| **All** | 218 | 75 | 11 | 1366 | 1670 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1710,6 +1710,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4541](transport.md) | P2 | S | M1 | defect | partial | `pod-link`: the dns carrier over HTTPS opens connection after connection when an open takes more than 2 s |
 | [T-4542](relay.md) | P3 | S | M2 | defect | partial | `pod-relay`: on Windows a live list misses a pool file that two writes made in one tick of the clock |
 | [T-4543](foundation.md) | P2 | S | M0 | defect | partial | `pod-core`: on Windows a private file and a replace refuse a path of more than 260 characters |
+| [T-4544](relay.md) | P3 | S | M4 | defect | partial | `pod-relay-serve`: a client that sends a message over the bound can lose the `1009` of the relay |
 | [T-4550](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: the first bytes of a session at a node can go before its `ready`, and are lost |
 | [T-4551](transport.md) | P0 | S | M1 | defect | partial | `pod-netstack`: the events of a stack stay in memory when nobody reads them |
 | [T-4552](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: a client of the mailbox can fill the memory of the relay with no token |

@@ -112,8 +112,10 @@ export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS="-Cdlltool=$B/w64devkit/bin/
 cargo test --locked --no-fail-fast --all-features -p pod-core
 ```
 
-Use one toolset for all: an import library of zig's dlltool with the linker
-of GCC gives programs that stop with 0xc0000005 at the first call of Windows.
+Test one crate at a time and remove `target/debug/deps/*.exe` after it: the
+whole workspace at once needs more than 70 GB. `pod-gsr` and `static-probe`
+also need a perl of Windows. Use one toolset for all: an import library of
+zig's dlltool with the linker of GCC gives programs that stop with 0xc0000005.
 
 ## Commits
 

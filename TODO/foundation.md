@@ -6057,3 +6057,7 @@ code uses it.
 ```sh
 cargo test -p pod-core --all-features on_windows
 ```
+
+## Done
+
+2026-12-26, `b4463aad`. On Windows Server 2022, `x86_64-pc-windows-gnu`: `on_windows_a_replace_takes_a_long_path_and_an_open_reader` fails before and passes now.
