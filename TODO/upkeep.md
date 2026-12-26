@@ -11664,18 +11664,19 @@ cargo test -p pod-relay --all-features --test cleartext_tried --test forward_pla
 
 ## Problem
 
-- `eight_sessions_of_one_process_share_one_connection_to_the_daemon`: 64 MiB in all within 60 s, in an emulator.
+- `eight_sessions_of_one_process_share_one_connection_to_the_daemon`: 64 MiB in all within 60 s, in an emulator. With more
+  time, the pool opened a second connection: a CONNECT waited behind the bytes of the other sessions for more than 2 s.
 - `the_pinned_server_opens_with_tls12`: a TLS handshake within the 500 ms that the test of a silent server needs.
 - `the_first_dial_follows_the_data_path`: macOS has no 127.0.0.2.
 
 ## Premise
 
 - Read: the logs. Eleven of the twelve tests of `ssh_h2` pass there, and the binary ends in 63 to 73 s.
-- Not measured: a run in an emulator after the change.
+- Measured under qemu after the change: `proxy` of `pod-rdcleanpath` on riscv64 passes 3 runs of 3.
 
 ## Approach
 
-1. The bound of the echo guards a hang: `pod_testkit::host::scaled`.
+1. The bound of the echo guards a hang: `pod_testkit::host::scaled`. The bytes start once each of the eight sessions is open.
 2. Only the silent server has 500 ms. Each other open has 30 s.
 3. A host that cannot bind 127.0.0.2 skips the test, as `pod-proxy` `tests/screen.rs` does.
 
@@ -11685,4 +11686,33 @@ cargo test -p pod-relay --all-features --test cleartext_tried --test forward_pla
 cargo test -p pod-relay-serve --all-features --test ssh_h2
 cargo test -p pod-rdcleanpath --all-features --test proxy
 cargo test -p pod-relay --all-features --test forward_plain
+```
+
+# T-4545: Ten tests of `pod-relay-serve` need a umask of 0022
+
+**Source:** the tests on a Linux guest whose umask is 0002.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The tests write a list of keys with `std::fs::write`. With a umask of 0002 the group can change the file, and the relay refuses
+it, as it must. The tests of `src/ssh/keys/net.rs`, `src/ssh/meet.rs`, `src/bin/podrelay/state.rs`, `meet_iroh`, `nets`,
+`ssh_keys`, `ssh_net` and `ssh_usage` fail then.
+
+## Premise
+
+- Measured: ten tests in seven targets fail with 0002. Two tests of `pod-core` had the same fault, and set the mode 0644 now.
+
+## Approach
+
+One helper of `pod-testkit` that writes a file with the mode 0644, and its use in each of these tests and in `pod-core`.
+
+## Prove
+
+```sh
+(umask 0002 && cargo test -p pod-relay-serve -p pod-core --all-features)
 ```

@@ -1711,6 +1711,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4542](relay.md) | P3 | S | M2 | defect | partial | `pod-relay`: on Windows a live list misses a pool file that two writes made in one tick of the clock |
 | [T-4543](foundation.md) | P2 | S | M0 | defect | partial | `pod-core`: on Windows a private file and a replace refuse a path of more than 260 characters |
 | [T-4544](relay.md) | P3 | S | M4 | defect | partial | `pod-relay-serve`: a client that sends a message over the bound can lose the `1009` of the relay |
+| [T-4545](upkeep.md) | P3 | S | M5 | defect | open | Ten tests of `pod-relay-serve` need a umask of 0022 |
 | [T-4550](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: the first bytes of a session at a node can go before its `ready`, and are lost |
 | [T-4551](transport.md) | P0 | S | M1 | defect | partial | `pod-netstack`: the events of a stack stay in memory when nobody reads them |
 | [T-4552](relay.md) | P1 | S | M4 | defect | partial | `podrelay`: a client of the mailbox can fill the memory of the relay with no token |

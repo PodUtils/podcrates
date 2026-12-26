@@ -3851,7 +3851,7 @@ warning `warp.live.overflow` does not name the cap. The test is right.
 ## Premise
 
 - Read: `pumps` in `net.rs`, `Closed::mark` (the first cause stays), and the panic of the job.
-- Not measured: a run in an emulator after the change.
+- Measured under qemu for aarch64 after the change: `overflow` passes 10 runs of 10.
 
 ## Approach
 

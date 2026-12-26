@@ -10820,7 +10820,7 @@ the open, and the next query began a new one. Behind a proxy or a resolver that 
 - Measured on Windows Server 2022, with a resolver that waits 1.5 s before its TLS handshake and queries of 500 ms: no link
   after 20 s, and 52 connections.
 - The slow open is the likely cause of the two failures in the emulator. The logs do not show when each connection
-  began, so the next nightly must prove it.
+  began. After the change `dns_doh` passes 3 runs of 3 under qemu for riscv64.
 
 ## Approach
 
