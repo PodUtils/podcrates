@@ -19018,6 +19018,15 @@ python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/
 6. `Exit::Forbidden(words)` with how the socket before the refusal ended. `Drawn::refused` says whether the token is too old,
    and else names the causes and the way to learn which one it is: a new draw.
 
+What is written: each step. The tests of `pod-relay`, `pod-relay-core` and the ones below of `pod-relay-serve` pass on Linux x86_64.
+`podrelay conform` against the control host and `tcp-ap-south-1.ssh.relay.ajam.dev`: 23 pass, 0 fail, 3 not seen.
+
+What is open:
+
+- A run of `wire_vectors` and of the tokens of `pod-relay-core` with the wire version 7. `scripts/check-wire-vectors.py` passes.
+- A run of the three plants, and of the six older ones whose patches moved with the code. Each patch applies.
+- The flags of podssh and podnet for the wish.
+
 ### Release notes
 
 - `pod-relay`: new `pair::{LocationHint, Placement, create_near}`, `pair::place::KNOWN`, `Pair::placement`,
@@ -19028,6 +19037,7 @@ python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/
 - The store of a pair has the optional fields `location_hint` and `edge_colo`. Older and newer versions read the files of
   each other.
 - `podrelay`: `/v1/pair` takes a JSON object with any field. Version 0.98.0 answers `400` to one that is not empty.
+- `docs/wire.md`: the wire version 7 has the close `1008 not a member of the net`, with no retry and no resume.
 - `pod-relay-core`: `contract::ssh::VERSION` is 2026-12-25-r4, and `REVERSE_CLOSES` has `reverse::NOT_A_MEMBER`.
 
 ## Prove
@@ -19038,6 +19048,10 @@ cargo test -p pod-relay --all-features --test pair_place --test pair_refusals --
 cargo test -p pod-relay-core --all-features
 cargo test -p pod-relay-serve --all-features --test ssh_pair_place --test nets_client --test ssh_keys --test conform
 cargo test -p pod-services --features relays --test relay_facts
+cargo test -p pod-relay --all-features --test wire_vectors
+python3 -I scripts/check-wire-vectors.py
 sh scripts/plant-each.sh relay-pair-wish-costs-the-pair relay-removed-machine-tries-again relay-serve-pair-refuses-a-wish
+sh scripts/plant-each.sh relay-node-line-keeps-os-error relay-t026-401-again relay-t1407-new-pair-refused-as-stopped
+sh scripts/plant-each.sh relay-t1407-once-not-stored relay-t153-resume-expired relay-t643-426-reconnects
 target/debug/podrelay conform tcp.ssh.relay.ajam.dev tcp-ap-south-1.ssh.relay.ajam.dev
 ```

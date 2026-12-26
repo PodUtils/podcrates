@@ -1,6 +1,6 @@
 # The wire of the relay of PodUtils
 
-Wire version: 6
+Wire version: 7
 
 This page gives the bytes of the relay's roads of PodUtils in one place, with
 a version. It is for another implementation: podnet, a Worker, a relay of
@@ -231,6 +231,7 @@ gives the form of the vectors, and section 8 the versions.
 | 1011 | node-supplied | never | yes |
 | 1000 | session ended | never | yes |
 | 1001 | node replaced | reconnect | yes |
+| 1008 | not a member of the net | never | no |
 
 - A close that matches no row resumes, but for codes 1001 to 1003, 1007 to 1010, and 4000 and up.
 
@@ -406,3 +407,4 @@ The digest is SHA-256, in hex, of the vector files in the order of their names: 
 | 4 | 2026-12-08 | e8fa969d99abcd4785691959836c39942967f7c7ea0d74d7defa5f79dc5cf20b |
 | 5 | 2026-12-08 | 854a8a140e3f9231786639e663f803f205af69b8448065cf49b9a378e89331f0 |
 | 6 | 2026-12-25 | ce60a509d2d022cf44337b7dcfe9eb91cc584e17225e2c3b2bab1945d7832f00 |
+| 7 | 2026-12-26 | da67fcb13e49a6a60b45f1820338a14d378a65368ad1c5aaa0a04a86a04728a9 |
