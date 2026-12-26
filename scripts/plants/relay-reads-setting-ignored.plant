@@ -1,0 +1,6 @@
+# The read of an offer goes out whatever the setting of the reads says: a client
+# that allows one connection makes a second one. The count must fail.
+ENTRY=T-4575
+GROUP=relay
+EXPECT='test each_setting_reads_as_often_as_it_says \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --test reads -- each_setting_reads_as_often_as_it_says --exact'

@@ -8,6 +8,7 @@
 
 use crate::context::Context;
 use crate::pool::Limits;
+use crate::settings::Reads;
 
 use super::Relay;
 
@@ -141,7 +142,8 @@ pub fn reverse_move_bytes(cap: Option<u64>) -> u64 {
 /// Fetch `/relays.json` in the background once a day for an explicit relay or
 /// any host of the default deployment (including `mw-*`) so its published
 /// `limits.max_session_bytes` and Split-HTTP advertisement are kept for
-/// [`adopt`]. Silent on failure: never blocks or fails the session.
+/// [`adopt`]. Silent on failure: never blocks or fails the session. Under
+/// [`Reads::Always`] alone.
 pub(crate) fn spawn_offer_refresh(ctx: Context, relay: Relay, trust: pod_ws::Trust) {
     if crate::forward_layer::kept::kept_now(&ctx.cache, &relay).is_some() {
         return;
@@ -151,7 +153,7 @@ pub(crate) fn spawn_offer_refresh(ctx: Context, relay: Relay, trust: pod_ws::Tru
 
 /// Evict any cached offer and cached pool session byte cap for `relay`, clear
 /// the in-use adopted cap on `ctx`, and trigger a background `/relays.json`
-/// refresh (when `!plain_loopback`). Called on WS `1009` or Split-HTTP
+/// refresh (when `!plain_loopback`, under [`Reads::Always`]). Called on WS `1009` or Split-HTTP
 /// cap-hit close so a server cap rollback (e.g. `1 GiB -> 64 MiB`) self-heals
 /// immediately.
 pub(crate) fn evict_and_refresh_cap(ctx: Context, relay: Relay, trust: pod_ws::Trust, plain_loopback: bool) {
@@ -169,7 +171,8 @@ pub(crate) fn evict_and_refresh_cap(ctx: Context, relay: Relay, trust: pod_ws::T
 
 /// Decide whether to spawn a background `/relays.json` offer refresh during a
 /// forward connect: on a minted token (when pool refresh isn't already due) or
-/// on a cached token for any default-deployment host over TLS.
+/// on a cached token for any default-deployment host over TLS. `true` asks the
+/// caller for the refresh of the pool, the one read of [`Reads::AfterMint`].
 pub(crate) fn maybe_refresh_offer(
     ctx: &Context,
     relay: &Relay,
@@ -179,7 +182,13 @@ pub(crate) fn maybe_refresh_offer(
     origin: crate::token::Origin,
     tls: bool,
 ) -> bool {
-    if origin == crate::token::Origin::Minted {
+    let minted = origin == crate::token::Origin::Minted;
+    match ctx.settings.reads {
+        Reads::Always => {}
+        Reads::AfterMint => return minted && !explicit,
+        Reads::Never => return false,
+    }
+    if minted {
         if !explicit && crate::pool::needs_refresh(&ctx.cache, primary, crate::pool::now_ms()) {
             return true;
         }
@@ -193,7 +202,7 @@ pub(crate) fn maybe_refresh_offer(
 }
 
 fn spawn_offer_refresh_now(ctx: Context, relay: Relay, trust: pod_ws::Trust) {
-    if ctx.settings.offline {
+    if ctx.settings.offline || ctx.settings.reads != Reads::Always {
         return;
     }
     tokio::spawn(async move {

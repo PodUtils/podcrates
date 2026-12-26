@@ -9,6 +9,70 @@ use pod_identity::KeyName;
 
 use crate::pool::members::Member;
 
+/// Which reads of a relay's `/relays.json` the crate makes with no call of the
+/// caller for them (T-4575). Each one is a connection of its own to a relay
+/// host that the run uses, beside the session. A failed one is silent, and no
+/// session waits for it, but for the members of a net.
+///
+/// What a run lacks with no read, and no offer kept from an earlier one:
+///
+/// * the queue of the relay (`limits.reverse_queue_bytes`): each end of the
+///   layer on the reverse road keeps 768 KiB in flight, where a relay with a
+///   queue of 8 MiB takes 6 MiB. On a path of 200 ms that is 4 MB/s and not 30;
+/// * its cap of a session: the forward road counts on 64 MiB, so a session of
+///   the layer moves to a new link after 48 MiB, and a plain one has a budget
+///   of 60 MiB;
+/// * the hosts of the pool, with the middlewares: the seed takes their place;
+/// * its offers of QUIC and of the Split-HTTP transport.
+///
+/// A caller makes the same reads itself with `pool::refresh` and
+/// `forward_layer::offer::ask`, and keeps the second with
+/// `forward_layer::kept::keep_now`. No setting holds back a call of the caller.
+///
+/// The other connections that no call names, each with its own switch:
+///
+/// * the mint of a token, when neither the settings nor the cache has one:
+///   [`Settings::token`], [`Settings::lease`];
+/// * the next hosts of the list beside a slow one: `Request::failover`;
+/// * the probe of QUIC over UDP, at a host that offered it:
+///   [`Settings::quic`];
+/// * a node's renewal of its pair: `reverse::Settings::renew`;
+/// * a new link of a session of the resumable layer, after a loss, for a move
+///   and beside a silent one: `pod_session::Settings`.
+///
+/// The crate never asks for `/health` by itself (`health::fetch` is the
+/// caller's), makes no background rank by itself (`rank_auto` is its plan), and
+/// takes the middlewares from the read of the pool, with no request for them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Reads {
+    /// Each read that makes the next session better:
+    ///
+    /// * after a mint, the pool of the default list when the kept one is older
+    ///   than 7 days, else the offer of the host;
+    /// * the offer of a host of the default deployment, also with a token from
+    ///   the cache;
+    /// * the offer of a host, named or default, at a session of Split-HTTP;
+    /// * the offer again, after a relay closed a session for its byte cap;
+    /// * [`Settings::members`], as in `AfterMint`.
+    ///
+    /// The offer of a host is read once a day at most, but after a byte cap.
+    /// The cost: one connection beside about one session a day for each host.
+    #[default]
+    Always,
+    /// The pool of the default list alone, after a mint, when the kept one is
+    /// older than 7 days: what v0.93.0 did. And [`Settings::members`], each one
+    /// once a day, before the race of a run on the default list.
+    ///
+    /// The cost: a relay that the user named is never read, so a run there
+    /// lacks all of the list above. The default list has its values up to 7
+    /// days late, and after a byte cap the old cap is forgotten and no new one
+    /// read.
+    AfterMint,
+    /// None, also not of [`Settings::members`]. The cost: a run lacks all of the
+    /// list above at each relay, for as long as the caller reads nothing.
+    Never,
+}
+
 /// What the consumer gives. Its `Debug` shows no token and no lease.
 #[derive(Clone)]
 pub struct Settings {
@@ -65,6 +129,8 @@ pub struct Settings {
     /// ([`crate::rank_list::adapted_first`]). Off by default (podssh keeps
     /// the order of the operator); podnet turns it on for WARP.
     pub adaptive_order: bool,
+    /// Which reads of `/relays.json` the crate makes by itself.
+    pub reads: Reads,
     /// The names that the words of the crate cite.
     pub names: Names,
 }
@@ -89,6 +155,7 @@ impl Default for Settings {
             session_budget: None,
             prefer_split: false,
             adaptive_order: false,
+            reads: Reads::default(),
             names: Names::default(),
         }
     }
@@ -113,6 +180,7 @@ impl std::fmt::Debug for Settings {
             .field("quic", &self.quic)
             .field("cleartext", &self.cleartext)
             .field("session_budget", &self.session_budget)
+            .field("reads", &self.reads)
             .field("names", &self.names)
             .finish()
     }

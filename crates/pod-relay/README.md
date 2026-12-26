@@ -29,7 +29,7 @@ Each call that reaches a relay takes a `Context`:
 | `proxy_of` | the proxy that the dialer takes for a host (a health check names it; QUIC goes only where there is none) |
 | `resolver` | the `pod_dns::Resolver` under the dialer, where the caller has one: the addresses that carried a session go to its memory |
 | `cache` | the places of the private files (`Cache`: `pod_core::files::Places` and what the variable of the cache says); `Cache::peek_all`, each cached token by its key with no token (`key_of`: the key of a file name) |
-| `settings` | the `Settings` that the consumer read from its environment and its settings file |
+| `settings` | the `Settings` that the consumer read from its environment and its settings file; `Reads` |
 | `events` | where the lines for the user go |
 | (shared) | the gates of each origin, the limits of the relay in use, the races of the rank, the pool of HTTP/2 connections, what the QUIC road learned of each host, the tokens that the run minted or read: one run's, shared by each clone |
 
@@ -518,6 +518,7 @@ default names are neutral).
 | `PODSSH_H2`, `PODSSH_QUIC`, `PODSSH_CLEARTEXT` | `h2`, `quic`, `cleartext` |
 | `PODSSH_CACHE_DIR` | `Context::cache` (`Cache::new(places, chosen)`) |
 | `PODSSH_SESSION_BUDGET` (podnet: `PODNET_RELAY_SESSION_BUDGET`, `--relay-budget`) | `session_budget`, parsed by `Settings::session_budget_from(text)`: a size in bytes with an optional unit (`k`, `m`, `g`, `t`, powers of 1024: `64MiB`), 1 MiB at least; `Settings::session_budget_check(flag, text)` gives the one line of a refusal, which names the flag. `relay::byte_budget(ctx, None)`, `RelayBudget::meter_for` and the edge leg of `pod-cloudflare` read it; it lowers the budget and never raises it. A text that `byte_budget(ctx, env)` takes as `env` comes before the field |
+| (none) | `reads`: which reads of `/relays.json` the crate makes by itself, `Reads::Always` (the default), `Reads::AfterMint` (the pool of the default list after a mint, as v0.93.0) or `Reads::Never`. The page of `settings::Reads` has the cost of each one and the other connections that no call names |
 | `PODSSH_RELAY`, `PODSSH_RELAY_FAILOVER` | the caller's own: `select_relays(flag, env, pool)` and `failover::Mode::from_setting(value, &names.failover)` take their text |
 | `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` | the caller's dialer in `Context::way`, and `Context::proxy_of` |
 | `PODSSH_RELAY_ADDR` | the pins of the caller's resolver |

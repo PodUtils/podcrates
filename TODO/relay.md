@@ -19119,3 +19119,44 @@ cargo test -p pod-relay-serve --all-features --lib route
 cargo test -p pod-relay-serve --all-features --test daemon a_session_of_split_http_passes_through_the_daemon
 sh scripts/plant-each.sh relay-split-road-lost
 ```
+
+# T-4575: `pod-relay`: a switch for the reads of `/relays.json` that no caller asked for
+
+**Source:** podssh's session, 2026-12-26, for its beta: its rule is one outbound connection with a closed list of exceptions.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+`pod-relay` reads `/relays.json` of a relay beside a session of the forward road: after a mint at a named relay, at a host of the
+default deployment also with a token from the cache, at each session of Split-HTTP, and after the close of a byte cap. Each read
+is one more connection. v0.93.0 read the pool of the default list after a mint alone. `Settings` has no switch.
+
+## Premise
+
+- Read: `open.rs`, `relay/own.rs`, `split_http.rs`, `stream.rs` and `pool/members.rs`, here and in the tag v0.93.0. There the
+  condition is a minted token, a list that is not named, and a kept pool that is missing or older than 7 days.
+- Read: no other module makes a request by itself but those that the page of `settings::Reads` lists. `/health` is asked for by
+  the caller alone, and the list of the middlewares comes with the pool.
+- v0.93.0 has no Split-HTTP and no read after a byte cap.
+
+## Approach
+
+`settings::Reads`: `Always`, the default and the behaviour of before; `AfterMint`, the condition of v0.93.0; `Never`. The members
+of a net (`Settings::members`) are asked under the first two, as in v0.93.0. Under `Never` nothing is read, so nothing asks them.
+A byte cap still makes the client forget the old cap. A test counts the requests at a relay of TLS for each value.
+
+### Release notes
+
+- `pod-relay`: `Settings::reads` with `settings::Reads::{Always, AfterMint, Never}`. The default keeps the behaviour. A caller
+  that builds `Settings` with each field and no `..Settings::default()` adds the field.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test reads
+sh scripts/plant-each.sh relay-reads-setting-ignored
+```

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/relay/own.rs b/crates/pod-relay/src/relay/own.rs
+--- a/crates/pod-relay/src/relay/own.rs
++++ b/crates/pod-relay/src/relay/own.rs
+@@ -202,7 +202,7 @@
+ }
+ 
+ fn spawn_offer_refresh_now(ctx: Context, relay: Relay, trust: pod_ws::Trust) {
+-    if ctx.settings.offline || ctx.settings.reads != Reads::Always {
++    if ctx.settings.offline {
+         return;
+     }
+     tokio::spawn(async move {
