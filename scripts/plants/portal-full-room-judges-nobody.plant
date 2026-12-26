@@ -1,0 +1,6 @@
+# With no memory left, podportal looks at no client: the test of a client with
+# nothing more to read must fail.
+ENTRY=T-4535
+GROUP=relay
+EXPECT='test quiet::tests::a_full_room_does_not_hide_a_client_with_nothing_left \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- quiet::tests::a_full_room_does_not_hide_a_client_with_nothing_left'

@@ -1,0 +1,6 @@
+# A connection that waits ahead takes a slot of the logins: the test of the
+# places must fail.
+ENTRY=T-4556
+GROUP=relay
+EXPECT='test connections_ahead_have_places_of_their_own \.\.\. FAILED'
+RUN='cargo test -p pod-portal --test ahead -- connections_ahead_have_places_of_their_own'

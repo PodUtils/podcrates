@@ -137,6 +137,30 @@ async fn the_first_signal_after_a_hand_over_keeps_the_drain() {
     assert_eq!(soon("a server at the port", ask(new.at, "/ws", &good())).await.map(drop).map_err(|e| e.status), Ok(()));
 }
 
+/// A connection that waits ahead ends at a hand-over, with no wait for the
+/// drain, and the client opens the next one at the new server.
+#[tokio::test]
+async fn a_hand_over_ends_a_connection_ahead_at_once() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-replace-ahead");
+    let socket = dir.path("status.sock");
+    let target = format!("vm={}", echo("").await);
+    let args = ["--target", &target, "--status-socket", &socket, "--replace", "--drain", "7d"];
+    let mut old = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+    made(&socket).await;
+    let waits = ask(old.at, "/ws?dial=lazy", &good()).await.unwrap();
+    let (code, text, _) = run(&["status", "--socket", &socket]);
+    assert!(code == Some(0) && text.contains("ahead: 1 of 32 wait, 1 opened"), "{text}");
+    let new = Server::after(old.at, &args);
+    let close = soon("the Close", waits.read_frame()).await.unwrap();
+    assert_eq!(close.payload[..2], 1001u16.to_be_bytes());
+    waits.send_close(1000, "").await.unwrap();
+    assert_eq!(old.end().0, Some(0));
+    let next = ask(new.at, "/ws?dial=lazy", &good()).await.unwrap();
+    next.send_binary(b"k").await.unwrap();
+    assert_eq!(soon("the echo", next.read_frame()).await.unwrap().payload, b"k");
+}
+
 /// A server with `--wait-port` starts once another program leaves the port,
 /// and ends with the code to try again when the time is over.
 #[tokio::test]

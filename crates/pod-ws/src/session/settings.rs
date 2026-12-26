@@ -6,9 +6,11 @@ use super::RelaySession;
 impl<S> RelaySession<S> {
     /// Read the socket in pieces of at most `bytes`, in place of 16 KiB: a
     /// large message then takes fewer reads. The session keeps one buffer of
-    /// this size from its first read on.
+    /// this size from its first read on. A session that read already takes a
+    /// new buffer.
     pub fn with_read_chunk(mut self, bytes: usize) -> Self {
-        self.reader.get_mut().read_chunk = bytes.max(1);
+        let reader = self.reader.get_mut();
+        (reader.read_chunk, reader.read_buf) = (bytes.max(1), Vec::new());
         self
     }
 

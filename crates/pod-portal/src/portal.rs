@@ -65,6 +65,11 @@ pub struct Settings {
     /// looked at.
     pub origins: Vec<String>,
     pub max_connections: usize,
+    /// The most connections that are opened ahead and wait for their first
+    /// data. With 0, each target is dialed at the upgrade.
+    pub max_ahead: usize,
+    /// The longest time that one of them waits.
+    pub ahead_life: Duration,
     /// The time between two pings of the server.
     pub ping: Duration,
     /// A client that sends nothing for this time, no pong either, is dead.
@@ -93,6 +98,8 @@ impl Settings {
             token,
             origins: Vec::new(),
             max_connections: 32,
+            max_ahead: 32,
+            ahead_life: Duration::from_secs(30 * 60),
             ping: Duration::from_secs(20),
             dead_after: Duration::from_secs(60),
             stall_after: Duration::from_secs(120),
@@ -133,6 +140,9 @@ impl Settings {
         }
         if self.stall_after.is_zero() {
             return Err(usage("the time of a target that takes no bytes is more than 0"));
+        }
+        if self.ahead_life.is_zero() {
+            return Err(usage("the time of a connection that is opened ahead is more than 0"));
         }
         if !(1..=MESSAGE_MOST).contains(&self.max_message) {
             return Err(usage(format!("a message has 1 to {MESSAGE_MOST} bytes")));
@@ -225,7 +235,7 @@ impl Portal {
     pub fn new(settings: Settings, notes: Notes) -> Result<Arc<Portal>, Failure> {
         settings.check()?;
         Ok(Arc::new(Portal {
-            state: State::new(settings.max_connections, &settings.targets),
+            state: State::new(settings.max_connections, settings.max_ahead, &settings.targets),
             waiting: Waiting::new(settings.bounds.waiting),
             stop: Stop::default(),
             patient: AtomicBool::new(false),
@@ -276,8 +286,8 @@ impl Portal {
         }
     }
 
-    /// End each connection: at once a connection with no token yet, and each
-    /// open one after [`Settings::drain`] with a Close 1001. True when each
+    /// End each connection: at once one with no token yet and one that is
+    /// opened ahead, which gets the Close 1001 too, and each open one after [`Settings::drain`] with a Close 1001. True when each
     /// one ended in time. The listener is the caller's to close first.
     pub async fn stop(&self) -> bool {
         self.state.drains();

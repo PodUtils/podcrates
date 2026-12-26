@@ -26,6 +26,7 @@ const DEAD_AFTER: Rule = Rule::new("--dead-after", SPAN, Kind::Span, 2, DAY);
 const STALL_AFTER: Rule = Rule::new("--stall-after", SPAN, Kind::Span, 1, 2 * DAY);
 const DRAIN: Rule = Rule::new("--drain", SPAN, Kind::Span, 0, 7 * DAY);
 const WAIT_PORT: Rule = Rule::new("--wait-port", SPAN, Kind::Span, 0, 60 * 60);
+const AHEAD_LIFE: Rule = Rule::new("--ahead-life", SPAN, Kind::Span, 1, DAY);
 const MAX_MESSAGE: Rule = Rule::new("--max-message", SIZE, Kind::Bytes, 1, MESSAGE_MOST as u64);
 
 fn ping(raw: &str) -> Result<Duration, String> {
@@ -46,6 +47,10 @@ fn drain(raw: &str) -> Result<Duration, String> {
 
 fn wait_port(raw: &str) -> Result<Duration, String> {
     number::check(&WAIT_PORT, raw).map(Duration::from_secs)
+}
+
+fn ahead_life(raw: &str) -> Result<Duration, String> {
+    number::check(&AHEAD_LIFE, raw).map(Duration::from_secs)
 }
 
 fn max_message(raw: &str) -> Result<usize, String> {
@@ -121,6 +126,15 @@ pub struct Flags {
     /// The most open connections.
     #[arg(long, value_name = "N", default_value_t = 32, value_parser = clap::value_parser!(u32).range(1..=4096))]
     pub max_connections: u32,
+    /// The most connections that clients open ahead, with ?dial=lazy in the
+    /// request. They wait for their first data with no connection to the
+    /// target, and take no place of --max-connections. With 0, podportal dials
+    /// each target at the upgrade.
+    #[arg(long, value_name = "N", default_value_t = 32, value_parser = clap::value_parser!(u32).range(0..=4096))]
+    pub max_ahead: u32,
+    /// The longest time that a connection waits ahead.
+    #[arg(long, value_name = "TIME", default_value = "30m", value_parser = ahead_life)]
+    pub ahead_life: Duration,
     /// The time between two pings of the server.
     #[arg(long, value_name = "TIME", default_value = "20s", value_parser = ping)]
     pub ping: Duration,
@@ -275,6 +289,8 @@ impl Flags {
             target_header: self.target_header.clone(),
             origins: self.origins.clone(),
             max_connections: self.max_connections as usize,
+            max_ahead: self.max_ahead as usize,
+            ahead_life: self.ahead_life,
             ping: self.ping,
             dead_after: self.dead_after,
             stall_after: self.stall_after.unwrap_or(self.dead_after * 2),

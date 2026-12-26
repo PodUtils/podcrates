@@ -21,7 +21,7 @@ use crate::stall::{self, Held, Up, Watched};
 pub(crate) const CHUNK: usize = 256 * 1024;
 
 /// The reason of the Close of a stop.
-const STOPS: &str = "the server stops";
+pub(crate) const STOPS: &str = "the server stops";
 
 /// The reason of the Close for a target that takes no bytes.
 const STALLS: &str = "the target takes no bytes";
@@ -137,7 +137,7 @@ where
 }
 
 /// The word of a failure of the copy, by its stage and its class.
-fn word(failure: &Failure) -> &'static str {
+pub(crate) fn word(failure: &Failure) -> &'static str {
     match (failure.stage, failure.class) {
         (Stage::WebSocket, Class::Timeout) => "client_dead",
         (Stage::WebSocket, Class::Protocol) => "client_broke_the_protocol",
