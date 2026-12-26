@@ -341,6 +341,7 @@ fn round(number: u64) -> usize {
     let (into, out): (PacketQueue, PacketQueue) = (device.inbound(), device.outbound());
     let mut config = Config::new(HardwareAddress::Ip);
     config.random_seed = r.next();
+    config.sequence_key = [r.next(), r.next()];
     let mut now = Instant::from_millis(0);
     let mut iface = Interface::new(config, &mut device, now);
     iface.set_any_ip(r.percent(30));

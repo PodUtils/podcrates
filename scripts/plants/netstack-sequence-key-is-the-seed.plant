@@ -1,0 +1,6 @@
+# The key of the first sequence numbers comes from the seed of the stack.
+ENTRY=T-4567
+GROUP=netstack
+EXPECT='test the_numbers_of_other_ends_follow_from_nothing \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --test sequence -- the_numbers_of_other_ends_follow_from_nothing --exact'
+LIMIT=1800

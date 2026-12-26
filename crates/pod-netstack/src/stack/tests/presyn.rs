@@ -1,7 +1,7 @@
 //! A segment of the peer that comes before the stack told its window: the own
 //! SYN waits at a full link, or a RST gave a listen socket back (T-4564).
 
-use smoltcp::wire::{TcpControl, TcpSeqNumber};
+use smoltcp::wire::TcpControl;
 
 use super::peer::{PEER, Peer, Segment, bytes};
 use super::*;
@@ -83,47 +83,30 @@ async fn two_syns_that_cross_give_a_connection() {
 }
 
 /// A handshake that a RST ends gives its listen socket back. The next peer of
-/// that socket gets a scaled window, and nothing of the window of the first
-/// one stays: a segment that comes before the SYN-ACK is in no window.
-///
-/// The peer must know the first sequence number of the stack for it. Two
-/// stacks with one seed choose the same.
+/// that socket gets a scaled window, also when the first one scaled none.
+/// `across.rs` has the window that the socket kept.
 #[tokio::test]
 async fn a_listen_socket_keeps_nothing_of_a_handshake_that_a_reset_ended() {
     let size = 128 << 10;
-    let (mut first, mut scale) = (None, None);
-    for guess in [false, true] {
-        let mut net = NetStack::over_link(StackConfig { tcp_buffer: size, random_seed: 7, ..StackConfig::default() });
-        let mut listener = net.listen(at(LOCAL_IP, 80)).await.unwrap();
-        let mut one = Peer::new(net.link_in(), net.link_out(), at(LOCAL_IP, 80));
-        // The first peer scales no window.
-        one.scale = None;
-        one.seq = TcpSeqNumber(1 << 30);
-        one.open(false).await;
-        one.send(TcpControl::Rst, &[]);
-        let mut two = Peer::new(net.link_in(), net.link_out(), at(LOCAL_IP, 80));
-        two.port += 1;
-        if guess {
-            // The SYN, and data far behind the buffer, in one pass.
-            two.send(TcpControl::Syn, &[]);
-            two.ack = first;
-            two.send_at(two.seq + size + 1, TcpControl::None, &bytes(size + 1, 100));
-        } else {
-            let head = two.open(false).await;
-            (first, scale) = (two.ack, head.scale);
-        }
-        two.send(TcpControl::None, &[]);
-        let stream = tokio::time::timeout(LIMIT, listener.accept()).await.expect("no accept");
-        let mut stream = stream.unwrap_or_else(|_| panic!("{:?}", net.stop_reason()));
-        // Each byte up to that segment, then some more.
-        for at in (0..size + 10_000).step_by(10_000) {
-            two.send(TcpControl::None, &bytes(at, 10_000));
-            let mut got = vec![0; 10_000];
-            tokio::time::timeout(LIMIT, stream.read_exact(&mut got)).await.expect("no data").unwrap();
-            assert!(got == bytes(at, got.len()), "the app reads other bytes after byte {at}");
-        }
-        assert_eq!(net.stats().panics, 0);
-        net.shutdown().await;
+    let mut net = NetStack::over_link(StackConfig { tcp_buffer: size, ..StackConfig::default() });
+    let mut listener = net.listen(at(LOCAL_IP, 80)).await.unwrap();
+    let mut one = Peer::new(net.link_in(), net.link_out(), at(LOCAL_IP, 80));
+    one.scale = None;
+    one.open(false).await;
+    one.send(TcpControl::Rst, &[]);
+    let mut two = Peer::new(net.link_in(), net.link_out(), at(LOCAL_IP, 80));
+    two.port += 1;
+    let head = two.open(false).await;
+    assert!(head.scale > Some(0), "the window of the next peer has no scale");
+    two.send(TcpControl::None, &[]);
+    let stream = tokio::time::timeout(LIMIT, listener.accept()).await.expect("no accept");
+    let mut stream = stream.unwrap_or_else(|_| panic!("{:?}", net.stop_reason()));
+    for at in (0..size + 10_000).step_by(10_000) {
+        two.send(TcpControl::None, &bytes(at, 10_000));
+        let mut got = vec![0; 10_000];
+        tokio::time::timeout(LIMIT, stream.read_exact(&mut got)).await.expect("no data").unwrap();
+        assert!(got == bytes(at, got.len()), "the app reads other bytes after byte {at}");
     }
-    assert!(scale > Some(0), "the window of the next peer has no scale");
+    assert_eq!(net.stats().panics, 0);
+    net.shutdown().await;
 }

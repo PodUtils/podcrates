@@ -1074,20 +1074,35 @@ impl<'a> Socket<'a> {
         });
         self.set_state(State::SynSent);
 
-        let seq = Self::random_seq_no(cx);
+        let seq = self.first_seq_no(cx);
         self.local_seq_no = seq;
         self.remote_last_seq = seq;
         Ok(())
     }
 
     #[cfg(test)]
-    fn random_seq_no(_cx: &mut Context) -> TcpSeqNumber {
+    fn first_seq_no(&self, _cx: &mut Context) -> TcpSeqNumber {
         TcpSeqNumber(10000)
     }
 
+    /// The first sequence number of a connection between the ends of `self.tuple`.
     #[cfg(not(test))]
-    fn random_seq_no(cx: &mut Context) -> TcpSeqNumber {
-        TcpSeqNumber(cx.rand().rand_u32() as i32)
+    fn first_seq_no(&self, cx: &mut Context) -> TcpSeqNumber {
+        let mut ends = [0; 36];
+        if let Some(tuple) = &self.tuple {
+            let both = [tuple.local, tuple.remote];
+            for (end, to) in both.iter().zip(ends.chunks_exact_mut(18)) {
+                let addr = match end.addr {
+                    #[cfg(feature = "proto-ipv4")]
+                    IpAddress::Ipv4(addr) => addr.to_ipv6_mapped().octets(),
+                    #[cfg(feature = "proto-ipv6")]
+                    IpAddress::Ipv6(addr) => addr.octets(),
+                };
+                to[..16].copy_from_slice(&addr);
+                to[16..].copy_from_slice(&end.port.to_be_bytes());
+            }
+        }
+        TcpSeqNumber(cx.first_seq_no(&ends) as i32)
     }
 
     /// Close the transmit half of the full-duplex connection.
@@ -1941,7 +1956,7 @@ impl<'a> Socket<'a> {
                     local: IpEndpoint::new(ip_repr.dst_addr(), repr.dst_port),
                     remote: IpEndpoint::new(ip_repr.src_addr(), repr.src_port),
                 });
-                self.local_seq_no = Self::random_seq_no(cx);
+                self.local_seq_no = self.first_seq_no(cx);
                 self.remote_seq_no = repr.seq_number + 1;
                 self.remote_last_seq = self.local_seq_no;
                 self.remote_has_sack = repr.sack_permitted;

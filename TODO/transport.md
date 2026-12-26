@@ -10969,7 +10969,7 @@ The cost on the fast path is under 1 % of the CPU: two builds, one with the net 
 **Milestone:** M1
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10987,8 +10987,13 @@ RFC 6528: a keyed hash of the four-tuple and a clock, with a key from the random
 ## Prove
 
 ```sh
-cargo test -p pod-netstack --all-features
+cargo test -p pod-netstack --all-features --test sequence
+sh scripts/plant-each.sh netstack-sequence-key-is-the-seed netstack-sequence-is-a-clock
 ```
+
+## Done
+
+2026-12-26, the commit of this entry. `vendor/patches/smoltcp/0010-first-sequence-numbers.patch` and `drawn_key` in `crates/pod-netstack/src/stack/net.rs`. The ephemeral port still follows from `random_seed`. Tests: `the_numbers_of_the_same_two_ends_rise` and `the_numbers_of_other_ends_follow_from_nothing` (`crates/pod-netstack/tests/sequence.rs`). Each plant is caught.
 
 # T-4568: `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one
 
