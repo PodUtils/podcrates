@@ -375,7 +375,11 @@ router, PodUtils/podnet#454; T-222):
 - **0006-socket-at-work.patch**: `Interface::socket_at_work` names the socket
   that a pass works on, so that a panic in the pass tells which socket to throw
   away. Read it only after a panic: a pass clears it at its start alone.
-- **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
+- **0011-time-wait-keeps-unread-bytes.patch** (T-4582): 10 s after the last FIN
+  smoltcp resets a socket in TIME-WAIT, and the reset drops the receive buffer.
+  An app that did not read for so long lost these bytes and read a clean end. The
+  socket now waits until its receive buffer is empty.
+- **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs`, `tests/tail.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.
 - **To carry it to another version**: do the steps of "The fork of h2"

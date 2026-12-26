@@ -2563,6 +2563,12 @@ impl<'a> Socket<'a> {
         } else if self.timer.should_close(cx.now()) {
             // If we have spent enough time in the TIME-WAIT state, close the socket.
             tcp_trace!("TIME-WAIT timer expired");
+            // A reset drops the receive buffer. The remote has the acknowledgement of
+            // these bytes, so the app must get them: wait until it read each one.
+            if !self.rx_buffer.is_empty() {
+                self.timer.set_for_close(cx.now());
+                return Ok(());
+            }
             self.reset();
             return Ok(());
         } else {

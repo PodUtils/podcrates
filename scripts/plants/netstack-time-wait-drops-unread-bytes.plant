@@ -1,0 +1,7 @@
+# The end of TIME-WAIT drops the bytes that the app did not read, and the app
+# reads a clean end.
+ENTRY=T-4582
+GROUP=netstack
+EXPECT='test a_reader_that_stands_still_past_time_wait_loses_no_byte \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --test tail'
+LIMIT=1800

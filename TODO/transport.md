@@ -10978,3 +10978,40 @@ RFC 6528: a keyed hash of the four-tuple and a clock, with a key from the random
 ```sh
 cargo test -p pod-netstack --all-features
 ```
+
+# T-4582: `pod-netstack`: a reader that stands still for 10 s after the end of the peer loses the last bytes and reads a clean end
+
+**Source:** podnet (PodUtils/podnet@T-1008), 2026-12-26: 9 to 12 of 72 downloads of a guest lost bytes.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The app ends its write side first and does not read for 10 s. The peer sends its last bytes and its FIN. The stack acknowledges them,
+but the app gets only the part that was in its channel, and then a clean end. At most one receive buffer is lost: 64,329 bytes in one
+download of podnet. Each release of `pod-netstack` has the fault.
+
+## Premise
+
+- Read: `dispatch` of smoltcp calls `reset()` at the end of its TIME-WAIT timer (10 s), and `reset()` clears the receive buffer.
+- Read: the removal of a connection waits while `can_recv()` is true (T-4533). After the reset it is false.
+- Measured with a test of the crate and a stall of 12 s: 64 of 20,100 bytes arrive at `v0.97.0`, `v0.98.0` and `719cabc0`.
+
+## Approach
+
+`vendor/patches/smoltcp/0011-time-wait-keeps-unread-bytes.patch`: the timer starts again while the receive buffer has bytes. A dropped stream
+does not hold the socket: the reactor discards its bytes.
+
+The other calls of `reset()` lose nothing that an app can read: they start a new connection, go back to LISTEN before the handshake
+ends, or need an address that the stack keeps for each connection.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --test tail
+sh scripts/plant-each.sh netstack-time-wait-drops-unread-bytes
+python3 -I scripts/check-vendor.py
+```

@@ -1,0 +1,17 @@
+diff --git a/vendor/smoltcp/src/socket/tcp.rs b/vendor/smoltcp/src/socket/tcp.rs
+index e73d20d23..375b2c704 100644
+--- a/vendor/smoltcp/src/socket/tcp.rs
++++ b/vendor/smoltcp/src/socket/tcp.rs
+@@ -2563,12 +2563,6 @@ impl<'a> Socket<'a> {
+         } else if self.timer.should_close(cx.now()) {
+             // If we have spent enough time in the TIME-WAIT state, close the socket.
+             tcp_trace!("TIME-WAIT timer expired");
+-            // A reset drops the receive buffer. The remote has the acknowledgement of
+-            // these bytes, so the app must get them: wait until it read each one.
+-            if !self.rx_buffer.is_empty() {
+-                self.timer.set_for_close(cx.now());
+-                return Ok(());
+-            }
+             self.reset();
+             return Ok(());
+         } else {
