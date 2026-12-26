@@ -147,12 +147,13 @@ portal.log_kept in the old file, which podportal then keeps. Without
 To replace a server, start the new one with the same \-\-listen and
 \-\-status\-socket, and with \-\-replace. Do not stop the old one first. The
 new server gets the listener of the old one, so no connection is refused or
-lost. The old server stands by for 5 seconds. When the new one dies in that
-time, the old one serves again. After that, it goes on for its own \-\-drain
-and ends with the exit code 0. Its supervisor must not start it again. The
-first signal after the replacement changes nothing: the old server ends
-already, and its connections keep their time. The second signal ends it at
-once.
+lost. The old server stands by for 5 seconds when the new one has the same
+path, token, Origins and targets. When the new one dies in that time, the old
+one serves again. It never brings back a token that the new one ended. After
+that, it goes on for its own \-\-drain and ends with the exit code 0. Its
+supervisor must not start it again. The first signal after the replacement
+changes nothing: the old server ends already, and its connections keep their
+time. The second signal ends it at once.
 .PP
 Only a program that can open the status socket can replace the server. The
 socket has the mode 0600. No other program can bind the port beside the

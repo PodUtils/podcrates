@@ -123,3 +123,39 @@ fn settings_that_disagree_are_a_usage_error() {
         assert_eq!(bad.check().unwrap_err().class, Class::Usage, "{bad:?}");
     }
 }
+
+/// Each setting that decides who gets in changes the digest, and another one
+/// does not.
+#[test]
+fn the_entry_digest_covers_each_setting_that_lets_a_request_in() {
+    let first = settings().entry_digest();
+    let token = |header: &str, form, token: &str| Token::new(header, form, token).unwrap();
+    let to = |targets: &[&str]| targets.iter().map(|t| Target::parse(t, false).unwrap()).collect::<Vec<_>>();
+    let origins = |origins: &[&str]| origins.iter().map(|o| o.to_string()).collect::<Vec<_>>();
+    let hex = "ab".repeat(32);
+    let of_hex = Settings { token: token("X-Lease", Form::Hex, &hex), ..settings() };
+    let mut seen = vec![first];
+    for other in [
+        Settings { path: "/other".into(), ..settings() },
+        Settings { token: token("X-Lease", Form::Text, "another-made-up-token-of-a-test"), ..settings() },
+        Settings { token: token("X-Other", Form::Text, TOKEN), ..settings() },
+        Settings { token: Token::of_digest("X-Lease", Form::Text, &hex).unwrap(), ..settings() },
+        Settings { token: Token::of_digest("X-Lease", Form::Hex, &hex).unwrap(), ..settings() },
+        of_hex,
+        Settings { origins: origins(&["https://a.example"]), ..settings() },
+        Settings { origins: origins(&["https://b.example"]), ..settings() },
+        Settings { target_header: Some("X-Plane".into()), ..settings() },
+        Settings { targets: to(&["vm=127.0.0.1:2022"]), ..settings() },
+        Settings { targets: to(&["host=127.0.0.1:2222", "vm=127.0.0.1:2022"]), ..settings() },
+        Settings { targets: to(&["vm=127.0.0.1:2023", "host=127.0.0.1:2222"]), ..settings() },
+        Settings { targets: to(&["vm=@/run/vm.json", "host=127.0.0.1:2222"]), ..settings() },
+    ] {
+        let digest = other.entry_digest();
+        assert!(!seen.contains(&digest), "{other:?}");
+        seen.push(digest);
+    }
+    let same = Settings { max_connections: 1, drain: Duration::from_secs(9), ..settings() };
+    assert_eq!(same.entry_digest(), first);
+    let two = |list: &[&str]| Settings { origins: origins(list), ..settings() }.entry_digest();
+    assert_eq!(two(&["https://a.example", "https://b.example"]), two(&["https://b.example", "https://a.example"]));
+}

@@ -19059,6 +19059,15 @@ python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/
    at its stop, and when it is replaced. A server of an older version sends another first byte, and the old one then ends as
    before.
 
+4. After the test of `38283994` by the consumer: the old server stands by only for a new one with the same entry digest, a
+   SHA-256 over the path, the header, the form and the digest of the token, the Origins and the targets. Else a token that the
+   new server ended could come back. The new server says the digest over the stream of the hand-over, whose two ends are
+   programs of one user, and it goes into no log. It is a hash over the SHA-256 of the token, so it helps a guess no more than
+   the file of that digest. A server that says none, as an older version, gets no old one that stands by.
+5. The dial needs the same inode of the listener at both checks. An owner that closed its listener in between gives
+   `owner_changed`: a foreign program could have had the port at the dial. The end of a status socket of `pod-control` ends its
+   accept thread also when another server has the path.
+
 Measured on 2026-12-26 with the static binary (the build before is `c4fd39ed`):
 
 - A login in a row of 300, the p50 and the processor time. A fixed address: 0.7 and 0.7 ms. An owner file with 84000 lines in
@@ -19077,6 +19086,8 @@ session under 331 KiB.
 cargo test -p pod-ws --all-features
 cargo test -p pod-portal --all-features
 sh scripts/plant-each.sh portal-paused-server-cuts portal-ipv6-remembered-alone portal-death-not-seen portal-refusals-untold
+sh scripts/plant-each.sh portal-ended-token-comes-back portal-listener-changed-at-dial
+cargo test -p pod-control
 ```
 
 # T-4569: `podrelay`: the Split-HTTP transport gets 404 from the daemon

@@ -131,9 +131,12 @@ podportal serve ... --listen 0.0.0.0:8080 --status-socket /run/portal/status.soc
 2. The new server accepts, takes the path of the status socket, and tells the
    old one. The old one stops its accepts, and answers each request that it
    accepted.
-3. The old server stands by for 5 s. When the new one dies in that time, the old
-   one serves again, with its sessions and its status socket. Connects wait in
-   the backlog until then, and none is refused.
+3. The old server stands by for 5 s, but only when the new one has the same path,
+   token, token header, Origins and targets. When the new one dies in that time,
+   the old one serves again, with its sessions and its status socket. Connects
+   wait in the backlog until then, and none is refused. With another setting, or
+   for a new server of an older version, the old one does not serve again: a
+   token that the new server ended stays ended.
 4. After that, or as soon as the new server ends normally or is replaced, the old
    one ends its connections that wait ahead. It goes on for its own `--drain` and
    ends with the exit code 0.
@@ -181,7 +184,7 @@ secret, an address or a path of the host.
 | `beyond_loopback` | 502 | a socket of the process listens on an address that is not the loopback |
 | `owner_file_missing` | 502 | there is no owner file |
 | `owner_file_bad` | 502 | the owner file cannot be read, is over 4 KiB or does not parse |
-| `owner_changed` | 502 | the process ended, its start time is another one, or the owner changed during the dial |
+| `owner_changed` | 502 | the process ended, its start time is another one, or the owner or its listening socket changed during the dial |
 | `owner_unreadable` | 502 | `/proc/PID/fd` cannot be read (a process that is not dumpable, or another user's), the table of the sockets cannot, or the check did not end in time |
 | `refused` | 502 | the dial failed |
 
