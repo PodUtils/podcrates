@@ -1,7 +1,7 @@
 diff --git a/crates/pod-alloc/src/mimalloc.rs b/crates/pod-alloc/src/mimalloc.rs
 --- a/crates/pod-alloc/src/mimalloc.rs
 +++ b/crates/pod-alloc/src/mimalloc.rs
-@@ -28,16 +28,6 @@
+@@ -31,16 +31,6 @@
      if STATE.load(Ordering::Relaxed) == NEW {
          start();
      }

@@ -10,12 +10,11 @@ repository.workspace = true
 [features]
 # `mimalloc` alone, with no default feature, has no check of a free.
 default = ["secure"]
-# The allocator on Linux with musl. `system` wins over it: the features of a
-# build add up.
+# The allocator on Linux with musl. With no feature it is the one of the C
+# library. No feature turns it off, as the features of a build add up:
+# `--all-features` has the allocator of the binaries. A build for Miri or a
+# sanitizer takes `RUSTFLAGS='--cfg pod_alloc="system"'`.
 mimalloc = ["dep:mimalloc", "dep:libc"]
-# The allocator of the C library on each target: the switch that turns this
-# crate off.
-system = []
 # The guard pages of mimalloc and its checks of each free.
 secure = ["mimalloc", "mimalloc?/secure"]
 # `runtime`: a runtime of tokio whose threads give free memory back.
@@ -34,6 +33,9 @@ libc = { version = "0.2", optional = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(pod_alloc, values("system"))'] }
 
 [[test]]
 name = "runtime"

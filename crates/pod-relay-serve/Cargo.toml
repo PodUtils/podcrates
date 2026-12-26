@@ -20,8 +20,6 @@ required-features = ["cli"]
 [features]
 # The binary `podrelay`: clap, and its help and manual from pod-manual.
 cli = ["dep:clap", "dep:pod-alloc", "dep:pod-manual", "pod-manual/clap", "tokio/signal", "tokio/rt-multi-thread"]
-# `podrelay` with the allocator of the C library, not the one of pod-alloc.
-system-alloc = ["pod-alloc?/system"]
 
 [dependencies]
 # The events, the entropy of the DERP key, the secret files, the head of a

@@ -1,7 +1,10 @@
 //! mimalloc: a first arena with no huge page, and a purge of each free page.
 
+extern crate alloc;
+
+use alloc::boxed::Box;
 use core::alloc::{GlobalAlloc, Layout};
-use core::ffi::{CStr, c_int, c_void};
+use core::ffi::{CStr, c_char, c_int, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicU8, Ordering};
 
@@ -206,4 +209,29 @@ unsafe impl GlobalAlloc for Alloc {
 pub(crate) fn idle() {
     // SAFETY: a collect is safe on each thread at each time.
     unsafe { sys::mi_collect(true) };
+}
+
+/// The answer comes from mimalloc's own print of its build, and only when a
+/// block of the program is mimalloc's.
+pub(crate) fn secure_level() -> Option<u32> {
+    let block = core::hint::black_box(Box::new([0u8; 64]));
+    // SAFETY: the call only compares the address with the areas of mimalloc.
+    if !unsafe { sys::mi_any_heap_contains(block.as_ptr().cast()) } {
+        return None;
+    }
+    let mut level: Option<u32> = None;
+    // SAFETY: `read_level` takes the argument as what it is here, and mimalloc
+    // calls it before this call returns.
+    unsafe { sys::mi_options_print_out(Some(read_level), (&raw mut level).cast()) };
+    level
+}
+
+unsafe extern "C" fn read_level(line: *const c_char, level: *mut c_void) {
+    // SAFETY: mimalloc gives a text that ends with a NUL.
+    let line = unsafe { CStr::from_ptr(line) }.to_str().unwrap_or("");
+    if let Some((_, value)) = line.split_once("secure level:") {
+        let value = value.split_whitespace().next().and_then(|value| value.parse().ok());
+        // SAFETY: `level` is the `Option<u32>` of `secure_level`.
+        unsafe { *level.cast::<Option<u32>>() = value };
+    }
 }

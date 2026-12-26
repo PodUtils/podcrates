@@ -24,8 +24,6 @@ manual = ["dep:pod-manual"]
 # The binary `podlab`: clap, the check of a report, and its help and manual
 # from pod-manual.
 cli = ["report", "manual", "dep:clap", "dep:pod-alloc", "pod-manual/clap"]
-# `podlab` with the allocator of the C library, not the one of pod-alloc.
-system-alloc = ["pod-alloc?/system"]
 
 [dependencies]
 # The allocator of the binary.

@@ -1,7 +1,7 @@
 diff --git a/crates/pod-alloc/src/mimalloc.rs b/crates/pod-alloc/src/mimalloc.rs
 --- a/crates/pod-alloc/src/mimalloc.rs
 +++ b/crates/pod-alloc/src/mimalloc.rs
-@@ -53,7 +53,7 @@
+@@ -56,7 +56,7 @@
      unsafe {
          // 0 at the start of mimalloc would set PR_SET_THP_DISABLE, which each
          // child process inherits.

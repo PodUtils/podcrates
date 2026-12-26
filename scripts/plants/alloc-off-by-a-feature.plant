@@ -1,0 +1,7 @@
+# pod-alloc: a feature turns the allocator off, so the tests with each feature
+# run on another one than ships (T-4558).
+ENTRY=T-4558
+GROUP=alloc
+EXPECT='test the_allocator_says_what_it_is \.\.\. FAILED'
+RUN='cargo-zigbuild test --target x86_64-unknown-linux-musl -p pod-alloc --all-features --test child'
+LIMIT=900

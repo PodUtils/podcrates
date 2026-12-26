@@ -104,3 +104,11 @@ pub fn portal() -> String {
     });
     format!("pod-portal: {}", status.map_or_else(|e| e, |s| format!("{} of {} open", s.open, s.limit)))
 }
+
+/// pod-alloc: the allocator of the probe says its level; another one than the
+/// one that ships ends the probe.
+pub fn alloc() -> String {
+    let level = pod_alloc::secure_level();
+    assert_eq!(level, pod_alloc::SHIPS, "the allocator of the probe");
+    format!("pod-alloc: {}, secure level {level:?}", pod_alloc::NAME)
+}

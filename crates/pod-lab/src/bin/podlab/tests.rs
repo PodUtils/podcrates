@@ -132,3 +132,9 @@ fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
     ];
     assert_eq!(rules(&pod_lab::manual::manual(cmd)), want);
 }
+
+/// The binary has the allocator that ships: the allocator says it, not a feature.
+#[test]
+fn the_binary_runs_on_the_allocator_that_ships() {
+    assert_eq!(pod_alloc::secure_level(), pod_alloc::SHIPS);
+}

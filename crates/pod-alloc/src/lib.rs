@@ -6,9 +6,9 @@
 //! static ALLOC: pod_alloc::Alloc = pod_alloc::Alloc;
 //! ```
 //!
-//! On Linux with musl, [`Alloc`] is mimalloc in its secure mode. On powerpc64,
-//! on each other target, and with the feature `system`, it is the allocator of the
-//! system. [`NAME`] says which one.
+//! On Linux with musl, [`Alloc`] is mimalloc in its secure mode. On powerpc64
+//! and on each other target, it is the allocator of the system. [`NAME`] says
+//! which one.
 //!
 //! The crate sets the allocator at the first allocation. It starts no
 //! thread, and it changes no attribute of the process: a program that this
@@ -27,8 +27,9 @@ use core::sync::atomic::{AtomicUsize, Ordering};
     target_os = "linux",
     target_env = "musl",
     not(target_arch = "powerpc64"),
-    feature = "mimalloc",
-    not(feature = "system")
+    not(pod_alloc = "system"),
+    not(miri),
+    feature = "mimalloc"
 ))]
 #[path = "mimalloc.rs"]
 mod chosen;
@@ -36,8 +37,9 @@ mod chosen;
     target_os = "linux",
     target_env = "musl",
     not(target_arch = "powerpc64"),
-    feature = "mimalloc",
-    not(feature = "system")
+    not(pod_alloc = "system"),
+    not(miri),
+    feature = "mimalloc"
 )))]
 #[path = "system.rs"]
 mod chosen;
@@ -71,6 +73,29 @@ fn freed(size: usize) {
             FREES.last.store(now, Ordering::Relaxed);
         }
     }
+}
+
+/// The level of [`secure_level`] in a binary that ships: 4 where the crate has
+/// mimalloc, by the target and not by the features of the build.
+pub const SHIPS: Option<u32> = if cfg!(all(
+    target_os = "linux",
+    target_env = "musl",
+    not(target_arch = "powerpc64"),
+    not(pod_alloc = "system"),
+    not(miri)
+)) {
+    Some(4)
+} else {
+    None
+};
+
+/// Ask the allocator of this program which level of its secure mode it runs:
+/// `Some(4)` for the whole mode, `Some(0)` for mimalloc with no checks. `None`
+/// when a block of the program is not of mimalloc, as in a program that has no
+/// `#[global_allocator]` of this crate. A test of each binary compares it with
+/// [`SHIPS`].
+pub fn secure_level() -> Option<u32> {
+    chosen::secure_level()
 }
 
 /// Give the memory that the program freed back to the kernel.

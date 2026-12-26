@@ -173,6 +173,7 @@ jobs:
             cargo zigbuild --locked --release --target "$t" -p pod-lab --features cli --bin podlab
             sh scripts/check-static.sh "target/$t/release/podlab"
             python3 -I scripts/check-strings.py "target/$t/release/podlab"
+            sh scripts/check-alloc.sh "target/$t/release/podlab"
             cp "target/$t/release/podlab" "dist/podlab-$t"
             # The fake GitHub that a consumer's CI pins by its SHA-256.
             cargo zigbuild --locked --release --target "$t" -p pod-testkit --features github --bin pod-fake-github
@@ -193,11 +194,13 @@ jobs:
             cargo zigbuild --locked --release --target "$t" -p pod-relay-serve --features cli --bin podrelay
             sh scripts/check-static.sh "target/$t/release/podrelay"
             python3 -I scripts/check-strings.py "target/$t/release/podrelay"
+            sh scripts/check-alloc.sh "target/$t/release/podrelay"
             cp "target/$t/release/podrelay" "dist/podrelay-$t"
             # The server of WebSockets to a fixed local target.
             cargo zigbuild --locked --release --target "$t" -p pod-portal --features cli --bin podportal
             sh scripts/check-static.sh "target/$t/release/podportal"
             python3 -I scripts/check-strings.py "target/$t/release/podportal"
+            sh scripts/check-alloc.sh "target/$t/release/podportal"
             cp "target/$t/release/podportal" "dist/podportal-$t"
           done
           python3 -I scripts/install/pins.py sums dist podlab-x86_64-unknown-linux-musl podlab-aarch64-unknown-linux-musl

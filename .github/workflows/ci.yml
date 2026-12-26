@@ -450,7 +450,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: x86_64-unknown-linux-musl, runner: ubuntu-24.04, zig: true }
+          # The suites of the programs run there too, on the allocator that ships.
+          - { target: x86_64-unknown-linux-musl, runner: ubuntu-24.04, zig: true, minutes: 75 }
           - { target: aarch64-unknown-linux-musl, runner: ubuntu-24.04, zig: true }
           - { target: armv7-unknown-linux-musleabihf, runner: ubuntu-24.04, zig: true }
           - { target: arm-unknown-linux-musleabihf, runner: ubuntu-24.04, zig: true }
@@ -561,15 +562,22 @@ jobs:
             sh scripts/check-static.sh "$exe"
             echo "| ${{ matrix.target }} $p | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
           done
-      # The tests with each feature have the allocator of the system: this
-      # is the run of the one that the binaries carry, on the host itself.
-      - name: The allocator of the static binaries
+      # The tests of the job above run on glibc, whose allocator pod-alloc
+      # keeps: this is the run on the allocator that the binaries carry. The
+      # labs of pod-lab need the job above.
+      - name: The tests on the allocator of the static binaries
         if: matrix.target == 'x86_64-unknown-linux-musl'
         run: |
           set -eu
-          cargo-zigbuild test --locked --target ${{ matrix.target }} -p pod-alloc --features tokio
+          cargo-zigbuild test --locked --target ${{ matrix.target }} -p pod-alloc -p pod-portal -p pod-relay-serve --all-features
+          cargo-zigbuild test --locked --target ${{ matrix.target }} -p pod-lab --all-features --bin podlab --test cli
           cargo-zigbuild test --locked --target ${{ matrix.target }} -p pod-alloc --no-default-features \
             --features mimalloc,tokio --test child --test runtime
+      - name: The programs carry the allocator that ships
+        if: matrix.zig
+        run: |
+          cd target/${{ matrix.target }}/release
+          sh "$GITHUB_WORKSPACE/scripts/check-alloc.sh" podlab podrelay podportal static-probe
       - name: podlab is static
         if: matrix.zig
         run: |

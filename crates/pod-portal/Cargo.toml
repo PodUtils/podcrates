@@ -29,8 +29,6 @@ cli = [
     "tokio/signal",
     "tokio/rt-multi-thread",
 ]
-# `podportal` with the allocator of the C library, not the one of pod-alloc.
-system-alloc = ["pod-alloc?/system"]
 
 [dependencies]
 # The failure and its class, the head of a request, the planned stop, the

@@ -29,6 +29,9 @@ mimalloc is MIT: a release that has a binary with it carries its licence text
   workers give free memory back one second after the work pauses, at most each
   five seconds, and each ten seconds under a load. It works with each flavour
   and with more than one runtime. It takes `on_thread_park` of the builder.
+- `secure_level()`: ask the allocator of the running program for its level, and
+  `SHIPS`, the level of a binary that ships. A test of each binary compares
+  the two.
 - `idle()`: a program with no tokio gives the free memory of the calling
   thread back. Call it when the work ends.
 
@@ -62,8 +65,12 @@ while nothing is freed, so an idle program does not wake.
 | --- | --- |
 | `secure` (default) | mimalloc with guard pages and the checks of each free |
 | `mimalloc` | with `default-features = false`: mimalloc with no checks |
-| `system` | the allocator of the C library: the crate is off |
 | `tokio` | `runtime` |
+
+No feature turns the allocator off, so `--all-features` tests the one that
+ships. A crate that wants the allocator of the C library takes pod-alloc with
+`default-features = false` and no `mimalloc`. One build takes it with
+`RUSTFLAGS='--cfg pod_alloc="system"'`, for a sanitizer; Miri has it always.
 
 ## What the secure mode finds
 

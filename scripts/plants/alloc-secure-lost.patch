@@ -7,6 +7,6 @@ diff --git a/crates/pod-alloc/Cargo.toml b/crates/pod-alloc/Cargo.toml
  # `mimalloc` alone, with no default feature, has no check of a free.
 -default = ["secure"]
 +default = ["mimalloc"]
- # The allocator on Linux with musl. `system` wins over it: the features of a
- # build add up.
- mimalloc = ["dep:mimalloc", "dep:libc"]
+ # The allocator on Linux with musl. With no feature it is the one of the C
+ # library. No feature turns it off, as the features of a build add up:
+ # `--all-features` has the allocator of the binaries. A build for Miri or a

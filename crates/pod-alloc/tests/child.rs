@@ -7,6 +7,13 @@ use std::process::Command;
 #[global_allocator]
 static ALLOC: pod_alloc::Alloc = pod_alloc::Alloc;
 
+/// The features of this build are the ones that ship, or the plain mimalloc.
+#[test]
+fn the_allocator_says_what_it_is() {
+    let plain = pod_alloc::SHIPS.is_some() && !cfg!(feature = "secure");
+    assert_eq!(pod_alloc::secure_level(), if plain { Some(0) } else { pod_alloc::SHIPS });
+}
+
 fn thp_line(status: &str) -> Option<String> {
     status.lines().find(|line| line.starts_with("THP_enabled:")).map(str::to_owned)
 }

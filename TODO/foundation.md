@@ -6053,7 +6053,7 @@ choose and set an allocator of its own.
 ## Approach
 
 1. The crate gives `pod_alloc::Alloc`: mimalloc in its secure mode on Linux with musl, the allocator of the system on
-   each other target. The settings are in the crate. The feature `system` turns it off.
+   each other target. The settings are in the crate. No feature turns it off: `--all-features` tests what ships.
 2. The first arena of mimalloc gets `MADV_NOHUGEPAGE`. No attribute of the process changes.
 3. `pod_alloc::runtime` builds a runtime of tokio whose workers give free memory back when the work pauses. The timed
    purge of mimalloc runs at an allocation only, so a program that sleeps would keep each peak. No thread starts.

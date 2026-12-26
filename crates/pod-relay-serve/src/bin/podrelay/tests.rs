@@ -157,3 +157,9 @@ fn a_file_of_secrets_holds_one_on_each_line_the_current_first() {
     assert!(super::args::parse_secrets("\n \n").unwrap_err().contains("no secret"));
     assert!(super::args::parse_secrets(&format!("{a}\nshort\n")).unwrap_err().starts_with("line 2: "));
 }
+
+/// The binary has the allocator that ships: the allocator says it, not a feature.
+#[test]
+fn the_binary_runs_on_the_allocator_that_ships() {
+    assert_eq!(pod_alloc::secure_level(), pod_alloc::SHIPS);
+}
