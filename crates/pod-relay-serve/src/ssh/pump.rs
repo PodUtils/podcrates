@@ -265,7 +265,11 @@ pub(super) async fn pump<S, R, W>(
 /// socket closed with bytes unread resets the connection, and a reset can
 /// take the Close with it.
 pub(super) async fn closing<S: AsyncRead + AsyncWrite + Send + 'static>(session: &RelaySession<S>) {
-    let read = async { while session.read_frame().await.is_ok() {} };
+    let read = async {
+        while session.read_frame().await.is_ok() {}
+        // A frame over the bound gives its error again: its bytes too.
+        session.discard().await;
+    };
     let _ = tokio::time::timeout(CLOSE_WAIT, read).await;
 }
 

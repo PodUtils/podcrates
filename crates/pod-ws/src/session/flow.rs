@@ -30,6 +30,21 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         self.window.as_ref()?.taken()
     }
 
+    /// Read what the peer still sends and drop it, until it lets the
+    /// connection go: after a frame that ends the session (`1009`), where
+    /// [`RelaySession::read_frame`] gives its error again. A socket that closes
+    /// with bytes unread resets the connection, and a peer on Windows then
+    /// loses the Close that it did not read yet. The caller bounds the time.
+    pub async fn discard(&self) {
+        let mut reader = self.reader.lock().await;
+        loop {
+            reader.pending.clear();
+            if self.fill(&mut reader).await.is_err() {
+                return;
+            }
+        }
+    }
+
     /// The next data message (binary or text, reassembled) or the Close.
     /// Pings are answered and Pongs skipped along the way, and so are the
     /// texts of [`crate::taken`].
