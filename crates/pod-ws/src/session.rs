@@ -117,6 +117,8 @@ pub struct RelaySession<S = crate::url::Stream> {
     hold_close: bool,
     /// The window of an upload, where the upgrade asked for it.
     window: Option<Box<Window>>,
+    /// The byte cap that the relay said in its answer to the upgrade.
+    session_bytes: Option<u64>,
 }
 
 /// The Pongs that [`RelaySession::take_pongs`] keeps for the one who reads.
@@ -169,6 +171,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
             road: None,
             hold_close: false,
             window: None,
+            session_bytes: None,
         }
     }
 

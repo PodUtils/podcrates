@@ -18,6 +18,7 @@ use super::framing::SessionId;
 pub use super::node_words::{held_line, is_no_road, no_road_line, refused_upgrade};
 use super::node_words::{refused_token, unreached};
 use super::older::{Older, STANDS_BACK};
+use super::said::Said;
 use super::serve::{End, Settings, serve_on};
 use super::watch::Answers;
 use super::wire::{self, Socket, Wire};
@@ -81,6 +82,11 @@ pub trait Handler: Send + Sync + 'static {
     /// ([`crate::relay::reverse_window`]), before each socket serves; `None`
     /// where the relay published nothing. Only the resumable layer reads it.
     fn window(&self, _published: Option<usize>) {}
+
+    /// What the relay said of its limits in the `hello` of the socket that
+    /// serves, after [`Handler::window`], and goes before it. Only the resumable
+    /// layer reads it; a handler around another one passes it on.
+    fn limits_said(&self, _said: Said) {}
 
     /// The relay ended a session of the node's socket with [`BACKPRESSURE`]:
     /// more bytes waited for its operator than the relay holds. Only the
@@ -331,17 +337,16 @@ where
                     say(format!("online{again}: the relay takes this pair's sessions"));
                 }
                 let (ctx, relay) = (config.ctx, &config.pair.relay);
-                let queue = crate::relay::reverse_queue(ctx, relay);
-                let window = |queue| crate::relay::reverse_window(Some(queue), crate::relay::reverse_cap(ctx, relay));
-                handler.window(queue.map(window));
+                let kept = Said::kept(ctx, relay);
+                handler.window(kept.queue_bytes.map(|_| kept.window()));
                 let (own_side, set) = (handler.clone(), config.settings.clone());
                 let end = match socket {
-                    Socket::Tls(session) => serve_on(session, own_side, set, &mut stop, &answers).await,
+                    Socket::Tls(session) => serve_on(session, own_side, set, &mut stop, &answers, kept).await,
                     #[cfg(feature = "plain-ws")]
-                    Socket::Plain(session) => serve_on(session, own_side, set, &mut stop, &answers).await,
+                    Socket::Plain(session) => serve_on(session, own_side, set, &mut stop, &answers, kept).await,
                     // A carrier's role takes no node's path (podssh T-595): never
                     // here, but a socket is a socket.
-                    Socket::Carrier(session) => serve_on(session, own_side, set, &mut stop, &answers).await,
+                    Socket::Carrier(session) => serve_on(session, own_side, set, &mut stop, &answers, kept).await,
                 };
                 if let (Some(say), Some(line)) = (config.say, answers.line()) {
                     say(line.to_string());

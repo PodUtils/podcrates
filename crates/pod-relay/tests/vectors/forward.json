@@ -1,5 +1,5 @@
 {
-  "wire": 7,
+  "wire": 8,
   "part": "forward",
   "about": "The WebSocket frames that carry the forward road.",
   "vectors": [
@@ -98,6 +98,54 @@
       "kind": "frame-refused",
       "writer": "server",
       "hex": "8300"
+    },
+    {
+      "name": "session header: a cap",
+      "kind": "session-header",
+      "value": "67108864",
+      "session_bytes": 67108864
+    },
+    {
+      "name": "session header: no cap",
+      "kind": "session-header",
+      "value": "9007199254740991",
+      "session_bytes": 9007199254740991
+    },
+    {
+      "name": "session header: a value of 0",
+      "kind": "session-header",
+      "value": "0",
+      "session_bytes": null
+    },
+    {
+      "name": "session header: a negative value",
+      "kind": "session-header",
+      "value": "-67108864",
+      "session_bytes": null
+    },
+    {
+      "name": "session header: a fraction",
+      "kind": "session-header",
+      "value": "67108864.5",
+      "session_bytes": null
+    },
+    {
+      "name": "session header: a sign",
+      "kind": "session-header",
+      "value": "+67108864",
+      "session_bytes": null
+    },
+    {
+      "name": "session header: a word",
+      "kind": "session-header",
+      "value": "none",
+      "session_bytes": null
+    },
+    {
+      "name": "session header: no value",
+      "kind": "session-header",
+      "value": "",
+      "session_bytes": null
     }
   ]
 }

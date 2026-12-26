@@ -26,6 +26,13 @@ know. The value of `max_session_bytes` says nothing of the reverse road. A
 relay that does not give `reverse_queue_bytes` holds 1 MiB. The default relay
 gives each member: it has no cap of bytes, and a queue of 8 MiB.
 
+A relay can also say these limits on the connection itself: `queueBytes` and
+`sessionBytes` in the `hello` to a node and in the `ready` to an operator, and
+the header `X-Relay-Session-Bytes` in the `101` of the forward road. A `podrelay`
+does. A client then needs no read of `/relays.json`: its first copy has the
+window of the relay. `docs/wire.md`, "Limits in the frames", has the order of the
+sources and who may change the numbers.
+
 `forward` of `/relays.json` gives the options of the forward road. The default
 relay has `forward.taken`: a client with `?taken=frame` reads how much of its
 upload the target took. It has no `forward.end`, so it takes no `?end=frame`. A

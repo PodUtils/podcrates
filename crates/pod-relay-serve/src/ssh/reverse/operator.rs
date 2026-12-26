@@ -93,7 +93,7 @@ where
     };
     let (told, answered) = oneshot::channel();
     // A session that the node readied ahead, else a new one.
-    let (id, node, spare) = match super::spares::admit(&pair, &outbox, id, told) {
+    let (id, node, spare) = match super::spares::admit(&pair, &outbox, id, told, super::limits_of(&ssh, &pair)) {
         Ok(admitted) => admitted,
         // No node, or no room on it: the `open` could not be queued.
         Err(why) => {

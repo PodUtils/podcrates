@@ -87,6 +87,7 @@ mod tests {
     #[test]
     fn the_client_reads_the_header_and_the_window_of_this_role() {
         assert_eq!(asked::HEADER, pod_ws::taken::HEADER);
+        assert_eq!(pod_relay_core::contract::ssh::SESSION_HEADER, pod_ws::taken::SESSION_HEADER);
         const { assert!(asked::WINDOW >= pod_ws::taken::LEAST_WINDOW && WINDOW >= asked::WINDOW) };
         const { assert!(pod_ws::taken::LEAST_WINDOW == 2 * asked::LEAST) };
     }

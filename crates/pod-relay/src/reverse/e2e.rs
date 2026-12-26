@@ -89,6 +89,10 @@ impl<H: Handler> Handler for E2e<H> {
         self.inner.window(published);
     }
 
+    fn limits_said(&self, said: super::Said) {
+        self.inner.limits_said(said);
+    }
+
     fn backpressure(&self) {
         self.inner.backpressure();
     }

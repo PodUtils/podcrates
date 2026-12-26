@@ -22,6 +22,9 @@
 //! * each host of the ssh relay with a reverse road: a pair that its node
 //!   token renews and its connect token does not (`renewal`); a relay with
 //!   no renewal is not seen;
+//! * each such host: the limits that it says in the `hello` to a node and in the
+//!   `ready` to an operator, beside those of `/relays.json` (`said`); a relay that
+//!   says none is not seen;
 //! * the ts relay: a DERP exchange between two keys, which the run admits
 //!   at the origin of the deployment first (`derp`);
 //! * the iroh relay: an exchange of datagrams between two endpoints;
@@ -35,6 +38,7 @@ mod doc;
 mod parts;
 mod renewal;
 mod roads;
+mod said;
 mod split;
 mod web;
 
@@ -294,6 +298,7 @@ pub async fn run(hosts: &[Host], options: &Options) -> Report {
     for host in hosts.iter().filter(|h| h.relay == Relay::Ssh) {
         report.rows.push(split::carries(&web, host, token_of(host)).await);
         report.rows.push(renewal::renews(&web, host).await);
+        report.rows.push(said::says(&web, host).await);
     }
     for host in hosts {
         let token = token_of(host);

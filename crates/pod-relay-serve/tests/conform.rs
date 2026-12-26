@@ -91,6 +91,7 @@ async fn each_conform_row_of_the_three_relays_passes_on_the_daemon() {
         ("derp.test:", "token opens a session"),
         ("derp.test", "split http"),
         ("derp.test", "node token renews a pair"),
+        ("derp.test", "limits in hello and ready"),
         ("iroh.test", "contract version"),
         ("iroh.test", "relays.json"),
         ("iroh.test", "routes"),

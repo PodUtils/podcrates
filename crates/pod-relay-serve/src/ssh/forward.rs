@@ -16,6 +16,7 @@ use std::sync::Arc;
 use pod_proxy::http::request::Request;
 
 use crate::ssh::request::refusal;
+use pod_relay_core::contract::ssh::{NO_BYTE_CAP, SESSION_HEADER};
 use pod_relay_core::ssh::asked::{self, Asked, asked, oversize, taken::HEADER};
 use pod_relay_core::ssh::policy::shown;
 use pod_relay_core::ssh::stop;
@@ -114,9 +115,9 @@ where
             }
         }
     };
-    let window = WINDOW.to_string();
-    let said = [(HEADER, window.as_str())];
-    let switching = server::switching_with(&key, if asked.taken_frame { &said[..] } else { &[] });
+    let (window, cap) = (WINDOW.to_string(), session_cap(&ssh));
+    let said = [(SESSION_HEADER, cap.as_str()), (HEADER, window.as_str())];
+    let switching = server::switching_with(&key, if asked.taken_frame { &said[..] } else { &said[..1] });
     if stream.write_all(&switching).await.is_err() {
         return;
     }
@@ -223,4 +224,9 @@ where
 /// The path of a target, with no query: a query can hold a token.
 fn path(target: &str) -> &str {
     target.split('?').next().unwrap_or_default()
+}
+
+/// The value of [`SESSION_HEADER`]: the cap of a session that is in force now.
+pub(super) fn session_cap(ssh: &Ssh) -> String {
+    ssh.limits.bytes.min(NO_BYTE_CAP).to_string()
 }

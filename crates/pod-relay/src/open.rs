@@ -335,7 +335,7 @@ fn opened(
 ) -> Opened {
     let limits = crate::pool::cached_limits(&ctx.cache, primary);
     ctx.set_in_use(limits);
-    crate::relay::adopt(ctx, explicit, &relay);
+    crate::relay::adopt_said(ctx, explicit, &relay, session.session_bytes());
     session.set_receive_cap(pod_ws::frame::receive_cap(ctx.in_use().max_frame_bytes));
     let egress = crate::rank_list::proven_egress(ctx, &relay, before);
     Opened { session, relay, cleartext, egress }

@@ -19205,3 +19205,50 @@ cargo test -p pod-relay-serve --all-features --lib conform::split
 cargo test -p pod-relay-serve --all-features --test conform
 sh scripts/plant-each.sh relay-split-road-lost relay-serve-conform-split-unserved
 ```
+
+# T-4576: `pod-relay`, `podrelay`: a relay says its queue and its byte cap in the frames that a client reads
+
+**Source:** the coordinator of podcrates, 2026-12-26: the agent of the relays asked for a client that needs no `/relays.json` for its first copy.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+A client learns the queue and the byte cap of a relay from `/relays.json` alone. With an empty cache, both ends of the
+reverse road keep 768 KiB in flight at a relay that holds 8 MiB, and move the session after 48 MiB at a relay with no cap.
+
+## Premise
+
+- Read: a node hears `hello`, and an operator hears `ready`, before the first byte of the layer. Both readers keep, or skip, a
+  member that they do not know.
+- Read: the forward road has no frame before the bytes of the target. Its `101` can have a header, as `X-Relay-Taken`.
+- Read: `podrelay` takes its limits at its start. No command changes them while it runs.
+
+## Approach
+
+`docs/wire.md` has the form, the order of the sources and the rule for a relay in front ("Limits in the frames").
+
+- `queueBytes` and `sessionBytes`, both optional, in `hello` and in `ready`; `X-Relay-Session-Bytes` in the `101` of `/connect/` and of
+  `/v1/layer/`, and in the `200` over HTTP/2.
+- `podrelay` reads the values that are in force at each frame. The `ready` of a spare has them too.
+- `reverse::Said` reads them: a value that is no whole number over 0 is as none. The window is 6 MiB at most.
+- The node takes them in `Handler::limits_said`, the operator before the start of the layer (`Several::start`), and the forward road
+  in `relay::adopt_said`.
+- A setting of the caller (`Place`, `Layered::within`) is a limit under what the relay said.
+- `podrelay conform` has the row `limits in hello and ready`: not seen at a relay that says neither.
+- The version of the ssh contract stays, as each member is optional and the version is the one of the default relay. It rises when that
+  relay says the limits.
+
+## Prove
+
+```sh
+python3 -I scripts/check-wire-vectors.py
+cargo test -p pod-relay --all-features --test wire_vectors
+cargo test -p pod-relay --all-features --lib -- reverse::said reverse::layered reverse::several
+cargo test -p pod-relay-serve --all-features --test ssh_reverse_said --test ssh_reverse_queue --test conform
+cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- --ignored --nocapture --test-threads=1 the_rate_of_one_copy
+sh scripts/plant-each.sh relay-said-queue-of-the-node-ignored relay-said-queue-of-the-operator-ignored relay-said-limit-of-the-caller-raised
+```

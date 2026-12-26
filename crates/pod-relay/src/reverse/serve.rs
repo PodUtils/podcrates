@@ -30,6 +30,7 @@ use super::framing::SessionId;
 use super::framing::legs::{CHUNK_BYTES, chunk_for_node, decode_node_frame};
 use super::node::{BACKPRESSURE, Handler};
 use super::route::{self, Copies, Pending, Routes};
+use super::said::Said;
 use super::sessions::Sessions;
 use super::state::NodeState;
 use super::watch::Answers;
@@ -220,17 +221,18 @@ where
     H: Handler,
     F: Future<Output = ()> + Unpin,
 {
-    serve_on(session, handler, settings, stop, &Answers::default()).await
+    serve_on(session, handler, settings, stop, &Answers::default(), Said::default()).await
 }
 
 /// [`serve`] for a node that knows the relay's `answers` to its Pings from
-/// the sockets before.
+/// the sockets before, and the limits of its kept page.
 pub(super) async fn serve_on<S, H, F>(
     session: RelaySession<S>,
     handler: Arc<H>,
     settings: Settings,
     stop: &mut F,
     answers: &Answers,
+    kept: Said,
 ) -> End
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
@@ -269,6 +271,11 @@ where
                         break End::Unread(skew.sentence("this node", "the relay"));
                     }
                     limits.apply(&hello);
+                    let said = Said::in_hello(&hello);
+                    if !said.is_empty() {
+                        // The cap of the kept page still holds for a queue alone.
+                        handler.limits_said(Said { session_bytes: said.session_bytes.or(kept.session_bytes), ..said });
+                    }
                     // A relay that sleeps between frames names a slower Ping
                     // (podssh T-712): the watch starts again at that pace.
                     let pace = super::liveness::pace(hello.extra.get(super::liveness::MEMBER));

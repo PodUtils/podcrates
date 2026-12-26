@@ -30,6 +30,11 @@ use crate::handshake::is_lease;
 /// The header of a `101` that says the window of the relay, in bytes.
 pub const HEADER: &str = "X-Relay-Taken";
 
+/// The header of a `101` that says the byte cap of the session, both ways
+/// together (`docs/wire.md`, section 2): the contract's, as each road's upgrade
+/// reads both headers in one place.
+pub const SESSION_HEADER: &str = "X-Relay-Session-Bytes";
+
 /// The least window that a client keeps. The relay can leave less than 64 KiB
 /// uncounted, so a smaller window could stand still for ever: a client of
 /// such a relay sends with no window.
@@ -53,9 +58,24 @@ pub struct Offer {
     /// The caller asked for `?end=frame` itself: it reads the hello.
     texts: bool,
     window: Option<u64>,
+    /// What [`SESSION_HEADER`] said, asked or not.
+    session: Option<u64>,
 }
 
 impl Offer {
+    /// With the value of [`SESSION_HEADER`] in the answer, if it came: a whole
+    /// number over 0 in decimal digits. Any other text is as no header.
+    pub fn capped(mut self, header: Option<&str>) -> Offer {
+        let digits = |v: &&str| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit());
+        self.session = header.map(str::trim).filter(digits).and_then(|v| v.parse().ok()).filter(|n| *n > 0);
+        self
+    }
+
+    /// What [`Offer::capped`] read.
+    pub fn session_bytes(&self) -> Option<u64> {
+        self.session
+    }
+
     /// With the value of [`HEADER`] in the answer, if it came.
     pub fn answered(mut self, header: Option<&str>) -> Offer {
         self.window = header.and_then(|v| v.trim().parse().ok()).filter(|n| self.asked && *n >= LEAST_WINDOW);
@@ -69,7 +89,7 @@ impl Offer {
 pub fn ask<'a>(path: &'a str, credential: &str) -> (Cow<'a, str>, Offer) {
     let (road, query) = path.split_once('?').unwrap_or((path, ""));
     let has = |pair: &str| query.split('&').any(|p| p == pair);
-    let offer = |asked| Offer { asked, texts: has("end=frame"), window: None };
+    let offer = |asked| Offer { asked, texts: has("end=frame"), ..Offer::default() };
     if query.split('&').any(|p| p.starts_with("taken=")) {
         return (Cow::Borrowed(path), offer(has("taken=frame")));
     }

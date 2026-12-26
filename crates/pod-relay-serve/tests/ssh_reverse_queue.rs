@@ -28,7 +28,7 @@ use pod_relay_serve::ssh::reverse::queues::{QUEUE, Queues};
 use pod_relay_serve::ssh::reverse::{Pairs, outbox};
 use pod_session::Settings;
 use pod_session::budget::Tell;
-use pod_session::replay::PAIR_WINDOW_MAX;
+use pod_session::replay::{PAIR_WINDOW, PAIR_WINDOW_MAX};
 use relays_harness::reverse_harness::{Role, echo};
 use relays_harness::{
     Carried, LIMIT, LOSS, Lines, MIB, SHORT, Seen, WHOLE, assert_ended_well, layer, node, over, sessions, start,
@@ -150,7 +150,8 @@ async fn the_window_follows_what_the_daemon_publishes() {
     assert_eq!(window(&small).await, (Some(1 << 20), 768 << 10));
 }
 
-/// The node sends 6 MiB to a relay that holds 2 MiB for an operator: the way
+/// The node sends 3 MiB to a relay that says 4 MiB for an operator, and holds
+/// 2 MiB for it once so much waits, as all queues share the memory: the way
 /// of that operator gives nothing until the bound is met, so its session ends,
 /// one time. Its stream comes back with the small window, on a slow way. The
 /// other operator's stream, on the same node socket at the same time, loses no
@@ -158,12 +159,13 @@ async fn the_window_follows_what_the_daemon_publishes() {
 ///
 /// The node echoes, so it has no more to send than the operator sent. An
 /// operator with 768 KiB in flight never brings 2 MiB to its own queue, as its
-/// acknowledgements wait behind the echo: this one knows a queue of 8 MiB. Both
+/// acknowledgements wait behind the echo: this one hears the 4 MiB. Both
 /// ends keep the whole window in flight (`Settings::paced`): one that follows
 /// its path sends no more than the slow way takes, and meets no bound.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_slow_reader_ends_only_its_own_session() {
-    let role = Role::with_pairs(Pairs::in_memory().with_queues(Queues::new(SMALL, None))).await;
+    let shared = Queues::new(2 * SMALL, Some(4 * SMALL as u64));
+    let role = Role::with_pairs(Pairs::in_memory().with_queues(shared)).await;
     let whole = Settings { paced: false, ..layer() };
     // What the node's far end says of each resume, and of a wait that holds.
     let far: Arc<Mutex<Vec<String>>> = Arc::default();
@@ -206,21 +208,23 @@ async fn a_slow_reader_ends_only_its_own_session() {
     assert!(until(WHOLE, || role.ssh.pairs.queues.held() == 0).await, "each byte of the queues went back");
 }
 
-/// A node of before sends 768 KiB to an operator that knows the published
-/// queue, and the other way round: no end has to know what the other does.
+/// A node with the window of before, 768 KiB, sends to an operator with the one
+/// that the relay says, and the other way round: no end has to know what the
+/// other does. The caller's window and the caller's queue are limits, so the
+/// relay's word does not raise them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_old_end_and_a_new_one_carry_a_stream_with_no_loss() {
     let role = Role::start().await;
     let published = Some(QUEUE as u64);
     let new = |handler: Layered<ChannelHandler>| handler.within(reverse_window(published, None));
-    let old_node = sessions(echo(Arc::default()));
+    let old_node = sessions(echo(Arc::default())).within(PAIR_WINDOW);
     let carried = with_node(&role, old_node, async |[part, _]| {
         stream(start(&at(part, published), layer()).await, LOSS, async || {}).await
     });
     assert_no_loss(&carried.await);
     let new_node = new(sessions(echo(Arc::default())));
     let carried = with_node(&role, new_node, async |[part, _]| {
-        stream(start(&at(part, None), layer()).await, LOSS, async || {}).await
+        stream(start(&at(part, Some(outbox::BOUND as u64)), layer()).await, LOSS, async || {}).await
     });
     assert_no_loss(&carried.await);
     let new_node = new(sessions(echo(Arc::default())));

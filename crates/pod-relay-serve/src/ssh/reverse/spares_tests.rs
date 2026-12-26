@@ -69,7 +69,7 @@ fn ask(want: u64) -> Value {
 /// A leg of `operator` with the new id `id`: what `admit` found.
 fn leg(pair: &Pair, operator: &Outbox, id: SessionId) -> Result<(SessionId, bool), &'static str> {
     let (told, _answered) = oneshot::channel();
-    admit(pair, operator, id, told).map(|(id, _, spare)| (id, spare))
+    admit(pair, operator, id, told, Said::default()).map(|(id, _, spare)| (id, spare))
 }
 
 fn ready(pair: &Pair, id: &SessionId) {
@@ -79,11 +79,11 @@ fn ready(pair: &Pair, id: &SessionId) {
 /// The role says that it keeps them in its `hello`, as an offer: `true`.
 #[test]
 fn the_roles_hello_offers_spares_beside_its_other_offers() {
-    match control::parse_inbound(super::super::hello(true, true).as_bytes()).unwrap() {
+    match control::parse_inbound(super::super::hello(true, true, Said::default()).as_bytes()).unwrap() {
         NodeInbound::Hello(hello) => assert!(pod_relay::reverse::spares::offered(&hello), "{hello:?}"),
         other => panic!("{other:?}"),
     }
-    match control::parse_inbound(super::super::hello(false, true).as_bytes()).unwrap() {
+    match control::parse_inbound(super::super::hello(false, true, Said::default()).as_bytes()).unwrap() {
         NodeInbound::Hello(hello) => assert!(!pod_relay::reverse::spares::offered(&hello), "a carrier's offers none"),
         other => panic!("{other:?}"),
     }

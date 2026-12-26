@@ -1,6 +1,6 @@
-//! Two measures of the reverse road on the loopback, with no root and no live
-//! relay, with 75 ms from end to end each way. Both take about two minutes
-//! together, print a table and the steps of the window that follows the path,
+//! Three measures of the reverse road on the loopback, with no root and no live
+//! relay, with 75 ms from end to end each way. They take about
+//! three minutes together, print a table and the steps of the window that follows the path,
 //! and assert nothing.
 //!
 //! * The rate of one stream of the resumable layer and of four, from the node
@@ -17,6 +17,12 @@
 //!   went after its first second. The queue of 6 MiB on the way of
 //!   10 Mbit/s still grows while it counts: it is 5 s at the end of that.
 //!
+//! * The rate of one copy each way of ends that know nothing of the relay and
+//!   have an empty cache, at a relay that holds 8 MiB and says so in its frames.
+//!   With `PODRELAY_RATE_ENDS`, the path of this test binary of an older version,
+//!   the ends are of that version: the rate before, and the proof that a client
+//!   that does not know the members goes on.
+//!
 //! ```sh
 //! cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- \
 //!     --ignored --nocapture --test-threads=1 the_
@@ -31,6 +37,7 @@
 
 mod pace_trace;
 mod relays_harness;
+mod slow_path;
 mod timed_copy;
 
 use std::io::{BufRead, BufReader, Read};
@@ -52,10 +59,10 @@ use pod_session::resume::Note;
 use relays_harness::reverse_harness::Role;
 use relays_harness::{Lines, PIPE, layer, node, over, start, until_line};
 use serde_json::{Value, json};
+use slow_path::way;
 use timed_copy::Delays;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::watch;
 use tokio::task::block_in_place;
 
 /// The delay from one end to the other, each way.
@@ -81,10 +88,17 @@ enum Window {
     Whole,
     /// As the path takes them, 6 MiB at most, at the same relay.
     Path,
+    /// As the path takes them, by what the relay says on the connection alone.
+    Cold,
 }
 
 impl Window {
     fn published(self) -> Option<u64> {
+        matches!(self, Window::Whole | Window::Path).then_some(QUEUE as u64)
+    }
+
+    /// What the relay holds, whatever the ends know of it.
+    fn held(self) -> Option<u64> {
         (!matches!(self, Window::Small)).then_some(QUEUE as u64)
     }
 
@@ -93,6 +107,7 @@ impl Window {
             Window::Small => "768 KiB",
             Window::Whole => "6 MiB",
             Window::Path => "follows the path",
+            Window::Cold => "an empty cache",
         }
     }
 }
@@ -131,7 +146,9 @@ struct Part {
 
 impl Part {
     fn start(asked: &Value) -> Part {
-        let mut command = Command::new(std::env::current_exe().expect("this test binary"));
+        let this = std::env::current_exe().expect("this test binary");
+        let ends = std::env::var_os("PODRELAY_RATE_ENDS").filter(|_| asked["part"] != "relay");
+        let mut command = Command::new(ends.map_or(this, Into::into));
         command.args(["a_part_of_the_measure", "--exact", "--ignored", "--nocapture", "--test-threads=1"]);
         command.env(PART, asked.to_string()).stdin(Stdio::piped()).stdout(Stdio::piped());
         let mut child = command.spawn().expect("a process of the measure");
@@ -253,7 +270,7 @@ fn settings(asked: &Value) -> Settings {
 }
 
 async fn relay_part(asked: &Value) {
-    let queue = asked["published"].as_u64().map_or(outbox::BOUND, |queue| queue as usize);
+    let queue = asked["held"].as_u64().map_or(outbox::BOUND, |queue| queue as usize);
     let role = Role::with_pairs(Pairs::in_memory().with_queues(Queues::new(queue, Some(MEMORY)))).await;
     let made = role.ssh.pairs.make(now_ms()).expect("a pair");
     say("port", role.relay.port);
@@ -292,7 +309,9 @@ async fn node_part(asked: &Value) {
 
 async fn operator_part(asked: &Value) {
     let (down, counted) = (asked["down"] == true, Arc::new(AtomicU64::new(0)));
-    let byte_cap = (asked["moves"] == false).then_some(UNLIMITED);
+    // A move needs a cap: the relay has none, and says so.
+    let byte_cap = if asked["moves"] == true { 64 << 20 } else { UNLIMITED };
+    let byte_cap = (asked["cold"] == false).then_some(byte_cap);
     let part = OperatorPart::of(&pair_of(asked));
     let place = Place { part, byte_cap, queue_bytes: asked["published"].as_u64() };
     let (several, lost) = (over([place]), Arc::new(AtomicUsize::new(0)));
@@ -342,58 +361,14 @@ async fn a_part_of_the_measure() {
     say("peak", peak());
 }
 
-/// One direction of a way: each piece goes to `to` once `delay` passed since
-/// it came, or since the ones before it went at `mbit`. The way never waits
-/// with a read, as a network does not.
-async fn later(mut from: impl AsyncRead + Unpin, mut to: impl AsyncWrite + Unpin, delay: Duration, mbit: Option<u64>) {
-    let (due, mut pieces) = mpsc::unbounded_channel::<(tokio::time::Instant, Vec<u8>)>();
-    let take = async move {
-        let mut busy = tokio::time::Instant::now();
-        loop {
-            let mut piece = Vec::with_capacity(64 * 1024);
-            let read = from.read_buf(&mut piece).await.unwrap_or(0);
-            let takes = mbit.map_or(0, |mbit| read as u64 * 8 / mbit);
-            busy = busy.max(tokio::time::Instant::now()) + Duration::from_micros(takes);
-            if read == 0 || due.send((busy + delay, piece)).is_err() {
-                return;
-            }
-        }
-    };
-    let give = async move {
-        while let Some((at, piece)) = pieces.recv().await {
-            tokio::time::sleep_until(at).await;
-            if to.write_all(&piece).await.is_err() {
-                return;
-            }
-        }
-        let _ = to.shutdown().await;
-    };
-    tokio::join!(take, give);
-}
-
-/// The port of a way to the relay at `to`, with `delay` and `mbit` each way.
-async fn way(to: u16, delay: Duration, mbit: Option<u64>) -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port on the loopback");
-    let port = listener.local_addr().expect("its address").port();
-    tokio::spawn(async move {
-        while let Ok((client, _)) = listener.accept().await {
-            let Ok(relay) = TcpStream::connect(("127.0.0.1", to)).await else { return };
-            let _ = (client.set_nodelay(true), relay.set_nodelay(true));
-            let ((from_client, to_client), (from_relay, to_relay)) = (client.into_split(), relay.into_split());
-            tokio::spawn(later(from_client, to_relay, delay, mbit));
-            tokio::spawn(later(from_relay, to_client, delay, mbit));
-        }
-    });
-    port
-}
-
 /// One run, with a process for each part.
 async fn carried(run: Run) -> Row {
     let Run { window, streams, down, timed, moves, mbit } = run;
-    let paced = matches!(window, Window::Path);
+    let cold = matches!(window, Window::Cold);
+    let paced = cold || matches!(window, Window::Path);
     let mut asked = json!({
         "part": "relay", "published": window.published(), "paced": paced, "streams": streams, "down": down,
-        "timed": timed, "moves": moves,
+        "timed": timed, "moves": moves || cold, "held": window.held(), "cold": cold,
     });
     let mut relay = Part::start(&asked);
     let port = block_in_place(|| relay.said("port")).parse().expect("the port of the relay");
@@ -468,4 +443,18 @@ async fn the_delay_of_a_small_message_during_a_copy() {
         }
     }
     println!("{steps}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "a measure of half a minute: run it by hand, in release mode, with --nocapture"]
+async fn the_rate_of_one_copy_with_an_empty_cache() {
+    let (delay, counted) = (DELAY.as_millis(), COUNTED.as_secs());
+    println!("\n{delay} ms each way between the ends; MB = 10^6 bytes; {counted} s for each row\n");
+    println!("| Ends | Sender | MB/s | Lost / ended |\n| --- | --- | --- | --- |");
+    for down in [true, false, true, false, true, false] {
+        let run = Run { window: Window::Cold, streams: 1, down, timed: false, moves: false, mbit: None };
+        let row = carried(run).await;
+        let from = if down { "node" } else { "operator" };
+        println!("| {} | {from} | {} | {} / {} |", run.window.name(), row.rate, row.lost, row.ended);
+    }
 }

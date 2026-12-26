@@ -71,6 +71,10 @@ pub const REVERSE_BYTES: &str = "max_reverse_session_bytes";
 /// [`reverse::BACKPRESSURE_BYTES`].
 pub const REVERSE_QUEUE: &str = "reverse_queue_bytes";
 
+/// The header of the `101` of the forward road that gives the byte cap of the
+/// session, both ways together, as decimal digits. A relay can leave it out.
+pub const SESSION_HEADER: &str = "X-Relay-Session-Bytes";
+
 /// The limits of a session: the member `limits` of `/relays.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -212,6 +216,13 @@ pub mod reverse {
     pub const NODE_FRAME_MAX: usize = SESSION_ID_LEN + NODE_PAYLOAD_MAX;
     /// The largest payload of an operator frame.
     pub const OPERATOR_PAYLOAD_MAX: usize = 64 * 1024;
+    /// The member of a node's `hello` and of an operator's `ready` that gives
+    /// the bytes that can wait at the relay for one receiver, as
+    /// [`super::REVERSE_QUEUE`]. A relay can leave it out.
+    pub const QUEUE_MEMBER: &str = "queueBytes";
+    /// The member of the same two frames that gives the byte cap of one
+    /// session, both ways together, as [`super::REVERSE_BYTES`].
+    pub const SESSION_MEMBER: &str = "sessionBytes";
     /// The largest control frame of a node.
     pub const CONTROL_FRAME_MAX: usize = 4096;
     /// The relay cuts the reason of its own Close to this many characters
@@ -341,6 +352,7 @@ pub fn json() -> Value {
         "token": TOKEN.json(),
         "limits": LIMITS.json(),
         "unpublished_session_bytes": UNPUBLISHED_SESSION_BYTES,
+        "session_header": SESSION_HEADER,
         "forward": offers(),
         "flow": {
             "pause_bytes": flow::PAUSE_BYTES,
@@ -360,6 +372,8 @@ pub fn json() -> Value {
             "node_frame_max_bytes": reverse::NODE_FRAME_MAX,
             "operator_payload_max_bytes": reverse::OPERATOR_PAYLOAD_MAX,
             "control_frame_max_bytes": reverse::CONTROL_FRAME_MAX,
+            "queue_member": reverse::QUEUE_MEMBER,
+            "session_member": reverse::SESSION_MEMBER,
             "close_reason_max_chars": reverse::CLOSE_REASON_MAX_CHARS,
             "close_reason_max_bytes": reverse::CLOSE_REASON_MAX_BYTES,
             "open_timeout_s": reverse::OPEN_TIMEOUT_S,

@@ -42,6 +42,35 @@ fn a_window_of_the_caller_and_no_window_both_stay() {
     assert_eq!(node(Settings::default()).within(PAIR_WINDOW_MAX).now().window, None);
 }
 
+/// What the relay says on the socket goes before the kept page, under the
+/// window that the caller gave; the next socket of a relay that says nothing
+/// goes by the page again. No queue gives more than 6 MiB.
+#[test]
+fn the_window_of_a_node_follows_what_its_relay_says_in_the_hello() {
+    const MIB: u64 = 1 << 20;
+    let said = |queue: Option<u64>, cap: Option<u64>| Said { queue_bytes: queue, session_bytes: cap };
+    let node = node(Settings::default().on_the_pair());
+    let window = |node: &Layered<Nothing>, heard: Said| {
+        node.limits_said(heard);
+        node.now().window
+    };
+    assert_eq!(window(&node, said(Some(8 * MIB), None)), Some(6 << 20), "with no kept page");
+    assert_eq!(window(&node, said(Some(u64::MAX), None)), Some(PAIR_WINDOW_MAX), "a queue that nobody has");
+    assert_eq!(window(&node, said(Some(MIB / 2), None)), Some(384 << 10), "less than the 768 KiB of before");
+    assert_eq!(window(&node, said(None, Some(4 * MIB))), Some(512 << 10), "an eighth of the cap");
+    assert_eq!(window(&node, said(None, Some(1 << 40))), Some(PAIR_WINDOW), "a cap says nothing of the queue");
+    node.window(Some(3 << 20));
+    assert_eq!(node.now().window, Some(3 << 20), "a new socket, which said nothing yet");
+    assert_eq!(window(&node, said(Some(MIB), None)), Some(PAIR_WINDOW));
+
+    let given = node_at(2 << 20);
+    assert_eq!(window(&given, said(Some(8 * MIB), None)), Some(2 << 20), "the limit of the caller");
+    assert_eq!(window(&given, said(None, Some(1 << 40))), Some(2 << 20));
+    let own = Layered::new(Nothing, Settings { window: Some(2 << 20), ..Settings::default() }, NODE_BUDGET);
+    assert_eq!(window(&own, said(Some(8 * MIB), None)), Some(2 << 20), "a window of the caller's own");
+    assert_eq!(window(&own, said(Some(MIB), None)), Some(PAIR_WINDOW), "and a relay that holds less");
+}
+
 /// Two relays that hold different amounts: each handler has the window of its
 /// own relay, over the same sessions.
 #[test]

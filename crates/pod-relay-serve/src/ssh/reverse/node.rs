@@ -176,7 +176,8 @@ async fn socket<S>(
     let _live = ssh.pairs.live.counted();
     // A pair of a net has no token of one leg of its node's: the role could
     // not know whose it is.
-    outbox.text(hello(came == Came::Upgraded, pair.net().is_none()));
+    let limits = super::limits_of(&ssh, &pair);
+    outbox.text(hello(came == Came::Upgraded, pair.net().is_none(), limits));
     // A node that joins a halted pair hears so at once.
     if let Some(halt) = super::halt::halted(&pair) {
         outbox.text(halt.frame());
@@ -361,9 +362,7 @@ fn control_frame(pair: &Pair, text: &[u8], ssh: &Ssh, of: &Of) -> Result<(), Fau
         if !session.ready {
             session.ready = true;
             // On the operator's socket before any byte of the session.
-            if let Ok(ready) = control::ready(&id) {
-                session.operator.text(String::from_utf8_lossy(&ready).into_owned());
-            }
+            session.operator.text(super::ready(&id, super::limits_of(ssh, pair)));
             if let Some(answer) = session.answer.take() {
                 let _ = answer.send(Answer::Ready);
             }

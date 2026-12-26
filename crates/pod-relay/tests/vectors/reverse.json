@@ -1,5 +1,5 @@
 {
-  "wire": 7,
+  "wire": 8,
   "part": "reverse",
   "about": "The frames of the reverse road's legs, and the node's control messages.",
   "vectors": [
@@ -205,6 +205,118 @@
       "message": {
         "type": "unknown"
       }
+    },
+    {
+      "name": "ready with both limits",
+      "kind": "limits",
+      "text": "{\"type\":\"ready\",\"id\":\"0123456789abcdef0123456789abcdef\",\"queueBytes\":8388608,\"sessionBytes\":9007199254740991}",
+      "queue_bytes": 8388608,
+      "session_bytes": 9007199254740991,
+      "window": 6291456
+    },
+    {
+      "name": "hello with both limits, a cap that lowers the window",
+      "kind": "limits",
+      "text": "{\"type\":\"hello\",\"version\":1,\"queueBytes\":8388608,\"sessionBytes\":16777216}",
+      "queue_bytes": 8388608,
+      "session_bytes": 16777216,
+      "window": 2097152
+    },
+    {
+      "name": "ready of a relay that does not say them",
+      "kind": "limits",
+      "text": "{\"type\":\"ready\",\"id\":\"0123456789abcdef0123456789abcdef\"}",
+      "queue_bytes": null,
+      "session_bytes": null,
+      "window": 786432
+    },
+    {
+      "name": "hello of a relay that does not say them",
+      "kind": "limits",
+      "text": "{\"type\":\"hello\",\"version\":1}",
+      "queue_bytes": null,
+      "session_bytes": null,
+      "window": 786432
+    },
+    {
+      "name": "a huge queue",
+      "kind": "limits",
+      "text": "{\"type\":\"ready\",\"id\":\"0123456789abcdef0123456789abcdef\",\"queueBytes\":9007199254740991}",
+      "queue_bytes": 9007199254740991,
+      "session_bytes": null,
+      "window": 6291456
+    },
+    {
+      "name": "a queue under the default of 1 MiB",
+      "kind": "limits",
+      "text": "{\"type\":\"ready\",\"id\":\"0123456789abcdef0123456789abcdef\",\"queueBytes\":524288}",
+      "queue_bytes": 524288,
+      "session_bytes": null,
+      "window": 393216
+    },
+    {
+      "name": "a queue of 0",
+      "kind": "limits",
+      "text": "{\"type\":\"ready\",\"id\":\"0123456789abcdef0123456789abcdef\",\"queueBytes\":0}",
+      "queue_bytes": null,
+      "session_bytes": null,
+      "window": 786432
+    },
+    {
+      "name": "a negative queue",
+      "kind": "limits",
+      "text": "{\"type\":\"ready\",\"id\":\"0123456789abcdef0123456789abcdef\",\"queueBytes\":-8388608}",
+      "queue_bytes": null,
+      "session_bytes": null,
+      "window": 786432
+    },
+    {
+      "name": "a queue with a fraction",
+      "kind": "limits",
+      "text": "{\"type\":\"ready\",\"id\":\"0123456789abcdef0123456789abcdef\",\"queueBytes\":8388608.5}",
+      "queue_bytes": null,
+      "session_bytes": null,
+      "window": 786432
+    },
+    {
+      "name": "a queue as text",
+      "kind": "limits",
+      "text": "{\"type\":\"hello\",\"version\":1,\"queueBytes\":\"8388608\"}",
+      "queue_bytes": null,
+      "session_bytes": null,
+      "window": 786432
+    },
+    {
+      "name": "a queue that is no number",
+      "kind": "limits",
+      "text": "{\"type\":\"hello\",\"version\":1,\"queueBytes\":true}",
+      "queue_bytes": null,
+      "session_bytes": null,
+      "window": 786432
+    },
+    {
+      "name": "a cap of 0 beside a queue",
+      "kind": "limits",
+      "text": "{\"type\":\"ready\",\"id\":\"0123456789abcdef0123456789abcdef\",\"queueBytes\":8388608,\"sessionBytes\":0}",
+      "queue_bytes": 8388608,
+      "session_bytes": null,
+      "window": 6291456
+    },
+    {
+      "name": "a negative cap",
+      "kind": "limits",
+      "text": "{\"type\":\"ready\",\"id\":\"0123456789abcdef0123456789abcdef\",\"queueBytes\":8388608,\"sessionBytes\":-1}",
+      "queue_bytes": 8388608,
+      "session_bytes": null,
+      "window": 6291456
+    },
+    {
+      "name": "a cap as text",
+      "kind": "limits",
+      "text": "{\"type\":\"hello\",\"version\":1,\"queueBytes\":8388608,\"sessionBytes\":\"67108864\"}",
+      "queue_bytes": 8388608,
+      "session_bytes": null,
+      "window": 6291456
     }
   ]
 }

@@ -67,9 +67,17 @@ pub(super) fn budget(limits: &Limits) -> Option<u64> {
 /// open, not its own. No read of the offer here: that is a second connection
 /// beside the session's. Gives the cap that the run took.
 pub fn adopt(ctx: &Context, explicit: bool, relay: &Relay) -> Option<u64> {
+    adopt_said(ctx, explicit, relay, None)
+}
+
+/// [`adopt`] at a session whose relay `said` its cap in the answer to the
+/// upgrade (`RelaySession::session_bytes`): that number goes before each kept
+/// one. A relay that is not trusted can lower the budget of the run with it, and
+/// never raise it. `Settings::session_budget` stays a limit under it.
+pub fn adopt_said(ctx: &Context, explicit: bool, relay: &Relay, said: Option<u64>) -> Option<u64> {
     let limits = ctx.in_use();
-    let published = crate::forward_layer::kept::kept_now(&ctx.cache, relay)
-        .and_then(|o| o.max_session_bytes)
+    let published = said
+        .or_else(|| crate::forward_layer::kept::kept_now(&ctx.cache, relay).and_then(|o| o.max_session_bytes))
         .or_else(|| crate::pool::cached_limits(&ctx.cache, &relay.host).max_session_bytes)
         .or_else(|| {
             default_deployment(&relay.host).then(|| {
@@ -79,7 +87,11 @@ pub fn adopt(ctx: &Context, explicit: bool, relay: &Relay) -> Option<u64> {
             })?
         });
     let cap = own_cap(explicit, &relay.host, published);
-    ctx.set_in_use(Limits { max_session_bytes: cap.or(limits.max_session_bytes), own: cap.is_some(), ..limits });
+    ctx.set_in_use(Limits {
+        max_session_bytes: cap.or(said).or(limits.max_session_bytes),
+        own: cap.is_some(),
+        ..limits
+    });
     cap
 }
 

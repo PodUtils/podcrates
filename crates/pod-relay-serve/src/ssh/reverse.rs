@@ -50,8 +50,8 @@ use pod_core::names::check_node_name;
 use pod_proxy::http::request::Request;
 
 use crate::ssh::request::refusal;
-use pod_relay::reverse::SessionId;
 use pod_relay::reverse::control::PROTO;
+use pod_relay::reverse::{Said, SessionId};
 use pod_relay_core::ssh::pairs::{self, Leg, NotMade, Role};
 use pod_relay_core::ssh::said::Of;
 use pod_relay_core::ssh::stop;
@@ -429,9 +429,10 @@ fn new_id() -> Option<SessionId> {
 /// road's dialect; with `offers`, the tokens of one leg, the stop token's
 /// rotation, the halt and the spares beside it, which a node of before keeps
 /// as fields that it does not know. `legs` says whether the node may register
-/// tokens of one leg.
-fn hello(offers: bool, legs: bool) -> String {
-    let mut hello = json!({ "type": "hello", "version": PROTO, "maxFrameBytes": 65536, "maxSessions": MAX_SESSIONS });
+/// tokens of one leg, and `limits` are those of its sessions.
+fn hello(offers: bool, legs: bool, limits: Said) -> String {
+    let hello = json!({ "type": "hello", "version": PROTO, "maxFrameBytes": 65536, "maxSessions": MAX_SESSIONS });
+    let mut hello = limits.told(hello);
     if offers {
         if legs {
             hello[pod_e2e::legs::OFFER] = json!(true);
@@ -441,6 +442,18 @@ fn hello(offers: bool, legs: bool) -> String {
         hello[spares::OFFER] = json!(true);
     }
     hello.to_string()
+}
+
+/// The limits of a session of `pair` that are in force now, for the `hello` to
+/// its node and the `ready` to its operator: the bound of the queue of one
+/// receiver, and the cap of the pair.
+fn limits_of(ssh: &Ssh, pair: &Pair) -> Said {
+    Said { queue_bytes: Some(ssh.pairs.queues.one() as u64), session_bytes: Some(pair.session_bytes) }
+}
+
+/// `ready {id}` to the operator, with the `limits` of its session.
+fn ready(id: &SessionId, limits: Said) -> String {
+    limits.told(json!({ "type": "ready", "id": id.as_str() })).to_string()
 }
 
 /// `spent {digest}` to the node, before the `open` of the session whose
