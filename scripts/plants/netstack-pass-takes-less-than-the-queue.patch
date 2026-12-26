@@ -1,0 +1,13 @@
+diff --git a/crates/pod-netstack/src/stack/pass.rs b/crates/pod-netstack/src/stack/pass.rs
+index e01ce6d9b..03f9ab09e 100644
+--- a/crates/pod-netstack/src/stack/pass.rs
++++ b/crates/pod-netstack/src/stack/pass.rs
+@@ -10,7 +10,7 @@ const FULL_TICK: Duration = Duration::from_millis(100);
+ /// a link that is faster than the stack does not hold the reactor. As many as
+ /// the inbound queue of a link holds: with less, the pump fills that queue while
+ /// the reactor waits for its turn, and the queue drops what comes.
+-pub(super) const MOST_PACKETS: usize = crate::device::LINK_INBOUND;
++pub(super) const MOST_PACKETS: usize = crate::device::LINK_OUTBOUND;
+ 
+ impl Core {
+     /// `Interface::poll`, one inbound packet at a time. The reactor reads the

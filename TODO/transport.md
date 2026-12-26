@@ -11402,3 +11402,37 @@ cargo test -p pod-netstack --all-features --test tail
 sh scripts/plant-each.sh netstack-time-wait-drops-unread-bytes
 python3 -I scripts/check-vendor.py
 ```
+
+# T-4583: `pod-netstack`: a bound on the packets of a pass makes several streams fall to 1 % of their rate
+
+**Source:** the measure of v0.99.0 against v0.98.1 before its release, 2026-12-26.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+Eight streams of one link with an MTU of 1500 and buffers of 1 MiB do not end: 5 MB/s and less in place of 220 MB/s. One stream is not
+slower. No release has the fault: T-4577 brought it in, on the way to v0.99.0.
+
+## Premise
+
+- Measured: the receiver drops 12,112 of 56,768 packets in its inbound queue (`rx_dropped`), and 0 with the code before T-4577. The
+  senders then wait for their timers.
+- Read: T-4577 bounds a pass to 512 packets, as many as the outbound queue holds. The pump of the link brings more in one turn of the
+  runtime, and the inbound queue holds 4096.
+- Measured with bounds of 1024, 2048 and 4096: no packet is dropped, with 8 and with 32 streams, and the rate is that of before.
+
+## Approach
+
+A pass takes at most as many packets as the inbound queue of a link holds. The bound of T-4577 stays: a link with a thread of its own does
+not hold the reactor.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib passes::
+sh scripts/plant-each.sh netstack-pass-takes-less-than-the-queue netstack-pass-has-no-bound
+```

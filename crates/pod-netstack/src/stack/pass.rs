@@ -8,8 +8,9 @@ const FULL_TICK: Duration = Duration::from_millis(100);
 
 /// The most packets that a pass takes in before it sends and serves the sockets:
 /// a link that is faster than the stack does not hold the reactor. As many as
-/// the outbound queue of a link holds, so that the answers of a pass find room.
-pub(super) const MOST_PACKETS: usize = crate::device::LINK_OUTBOUND;
+/// the inbound queue of a link holds: with less, the pump fills that queue while
+/// the reactor waits for its turn, and the queue drops what comes.
+pub(super) const MOST_PACKETS: usize = crate::device::LINK_INBOUND;
 
 impl Core {
     /// `Interface::poll`, one inbound packet at a time. The reactor reads the

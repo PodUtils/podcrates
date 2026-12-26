@@ -1,0 +1,7 @@
+# A pass takes fewer packets than the pump brings in its turn: the inbound queue
+# drops the others, and several streams fall to the pace of their timers.
+ENTRY=T-4583
+GROUP=netstack
+EXPECT='test stack::tests::passes::eight_streams_lose_no_packet_in_the_queue_of_the_receiver \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- --exact stack::tests::passes::eight_streams_lose_no_packet_in_the_queue_of_the_receiver'
+LIMIT=1800
