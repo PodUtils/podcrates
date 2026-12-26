@@ -17,7 +17,7 @@ enum Reader {
 fn reader(part: &str, kind: &str) -> Option<Reader> {
     let run = match (part, kind) {
         ("closes", "close") => true,
-        ("forward", "frame" | "frame-refused") => true,
+        ("forward", "frame" | "frame-refused" | "session-header") => true,
         ("grants", "grant" | "grant-forged" | "grant-refused" | "bearer" | "bearer-refused") => cfg!(feature = "grant"),
         ("layer", "record" | "refused" | "partial" | "secret") => true,
         ("leases", "lease" | "lease-refused") => true,
