@@ -19,7 +19,7 @@ async fn pair_on(net: &NetStack, port: u16) -> (TcpListener, TcpStream, TcpStrea
 }
 
 /// The error of `result`, which must be `ConnectionReset` with `why` in it.
-fn reset_with<T: std::fmt::Debug>(result: io::Result<T>, why: &str) {
+pub(super) fn reset_with<T: std::fmt::Debug>(result: io::Result<T>, why: &str) {
     let err = result.unwrap_err();
     assert_eq!(err.kind(), io::ErrorKind::ConnectionReset, "{err}");
     assert!(err.to_string().contains(why), "{err}");
@@ -103,7 +103,7 @@ async fn a_shutdown_fails_each_socket_with_its_cause() {
 }
 
 /// A gateway service that panics: the reactor stops.
-struct Panics;
+pub(super) struct Panics;
 
 impl GatewayService for Panics {
     fn port(&self) -> u16 {

@@ -38,8 +38,23 @@ pub struct Caps {
 struct Held {
     by: BTreeMap<Who, usize>,
     total: usize,
+    /// When each address over its cap was said last; the entries of the last
+    /// two minutes at most ([`Held::forget`]).
     said: BTreeMap<Who, u64>,
+    /// When `said` lost its old entries last.
+    swept: u64,
     failed_said: Option<u64>,
+}
+
+impl Held {
+    /// Drop the entries of `said` that hold no line back at `now_ms`, once a
+    /// minute, so that a flood of addresses does not walk them each time.
+    fn forget(&mut self, now_ms: u64) {
+        if now_ms.saturating_sub(self.swept) >= SAID_EVERY_MS {
+            self.swept = now_ms;
+            self.said.retain(|_, last| now_ms.saturating_sub(*last) < SAID_EVERY_MS);
+        }
+    }
 }
 
 /// The listener's count of open connections.
@@ -97,6 +112,7 @@ impl Slots {
             if !say {
                 return Err(None);
             }
+            held.forget(now_ms);
             held.said.insert(key, now_ms);
             let why = match over_total {
                 true => format!("refused a connection from {peer}: {} connections are open, the cap", held.total),
@@ -156,6 +172,21 @@ mod tests {
         drop(a);
         assert!(slots.admit(ip("192.0.2.1"), 0).is_ok(), "a place freed is taken again");
         drop(b);
+    }
+
+    /// A thousand addresses in a second, each over the cap: those of the
+    /// last two minutes stay.
+    #[test]
+    fn the_addresses_that_were_said_are_forgotten() {
+        let slots = Slots::new(Caps { per_address: 0, total: 1 });
+        let _held = slots.admit(ip("192.0.2.1"), 0).ok().unwrap();
+        let mut most = 0;
+        for n in 0..300_000u32 {
+            let from = IpAddr::from(core::net::Ipv4Addr::from(0x0a00_0000 + n));
+            assert!(matches!(slots.admit(from, u64::from(n)), Err(Some(_))), "each new address has its line");
+            most = most.max(slots.held.lock().unwrap().said.len());
+        }
+        assert!(most <= 120_001, "{most} addresses");
     }
 
     #[test]

@@ -44,11 +44,32 @@ async fn a_listener_on_trial_comes_back_when_the_new_server_ends() {
         assert!(Instant::now() < deadline, "the listener did not come back");
         std::thread::sleep(Duration::from_millis(5));
     }
-    let (_second, trial) = taken(&here);
-    Old(trial).end().unwrap();
-    tokio::time::timeout(limit, handing.gone()).await.expect("the old server ends");
+    let (_second, new) = taken(&here);
+    let mut new = Old(new);
+    new.serves().unwrap();
+    let trial = tokio::time::timeout(limit, handing.gone()).await.expect("the old server stops its accepts");
+    new.release();
+    assert!(trial.died().await.is_none(), "the new server lives");
     handing.close();
     assert_eq!(handing.answer(&ask).unwrap(), json!({ "handed": false }));
     drop(leaf);
     let _ = std::fs::remove_dir(&dir.0);
+}
+
+/// The end of the stream with no word is the death of a new server that holds
+/// it: the old one has its listener again. A server of an older version ends
+/// the stream after its first byte, and lives.
+#[tokio::test]
+async fn only_the_death_of_a_new_server_gives_the_listener_back() {
+    pod_testkit::need_loopback!();
+    for (word, dies) in [(HOLDS, true), (1, false)] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = listener.local_addr().unwrap();
+        let (old, mut new) = UnixStream::pair().unwrap();
+        new.write_all(&[word]).unwrap();
+        let trial = Trial { listener, new: serves(old).expect("the word of the new server") };
+        drop(new);
+        let again = trial.died().await.map(|listener| listener.local_addr().unwrap());
+        assert_eq!(again, dies.then_some(at), "{word}");
+    }
 }

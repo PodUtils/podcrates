@@ -1,8 +1,8 @@
 diff --git a/crates/pod-portal/src/ahead.rs b/crates/pod-portal/src/ahead.rs
-index 9cd6d3e8..f32af40d 100644
+index 484850cb..4ea1d0a5 100644
 --- a/crates/pod-portal/src/ahead.rs
 +++ b/crates/pod-portal/src/ahead.rs
-@@ -64,7 +64,7 @@ where
+@@ -70,7 +70,7 @@ where
              leave(session, times.close, code::GOING_AWAY, STOPS).await;
              Err(Ended { why: "stopped", failure: None })
          }

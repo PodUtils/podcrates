@@ -1,7 +1,6 @@
-//! The watch of a client while its target takes no bytes.
+//! The watch of a client that can be dead.
 //!
-//! The copy does not read the client then, so the idle bound of a read does
-//! not run, and the kernel of a stopped client still acknowledges each ping.
+//! While its target takes no bytes, the copy does not read the client, and the kernel of a stopped client still acknowledges each ping.
 //! This watch reads what the client sent into memory, with no frame taken. A
 //! client with nothing more to read that sends nothing for the time of a dead
 //! client, no pong either, is dead.
@@ -21,7 +20,7 @@ use std::time::Duration;
 
 use pod_ws::{ReadAhead, RelaySession};
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::time::{Instant, sleep};
+use tokio::time::{Instant, sleep_until};
 
 use crate::conn::READ;
 use crate::stall::Held;
@@ -44,6 +43,9 @@ const LOOKS: usize = 64 << 10;
 /// The longest time of one turn: a client that sends some bytes all the time
 /// has no end.
 const TURN: Duration = Duration::from_secs(2);
+
+/// A look that comes later than this found a program that stood still.
+const STILL: Duration = Duration::from_secs(1);
 
 /// The memory for the clients that nobody reads.
 pub(crate) struct Room {
@@ -99,30 +101,55 @@ impl Drop for Share<'_> {
     }
 }
 
-/// Until the client of `session` sent nothing for `dead` while its target
-/// took no bytes. The caller sends the pings.
-pub(crate) async fn dead<S>(session: &RelaySession<S>, held: &Held, dead: Duration, room: &Room)
+/// Until the client of `session` is dead: it sent nothing for `dead`, no pong
+/// either. The caller sends the pings, and the session has no idle bound of its
+/// own. True when the target took no bytes in that time.
+///
+/// The time of a client starts again when this program itself stood still, as
+/// on a machine that was paused: the client could not be heard. It starts at the
+/// end of a wait for the target too, as nobody read the client before.
+pub(crate) async fn dead<S>(session: &RelaySession<S>, held: &Held, dead: Duration, room: &Room) -> bool
 where
     S: AsyncRead + AsyncWrite,
 {
+    let every = dead / 8;
     let mut share = Share { room, bytes: 0 };
     let mut turn: Option<Turn<'_>> = None;
     // Whether this watch reads the client, and the last time that nothing of
     // the client was left to read.
     let (mut reads, mut empty): (bool, Option<Instant>) = (false, None);
-    let mut pause = dead / 8;
+    // The end of the last wait for the target, and of the last time that this
+    // program stood still.
+    let (mut read_since, mut awake) = (Instant::now(), Instant::now());
+    let mut waited = held.waited();
+    let mut pause = every;
     loop {
-        sleep(pause).await;
-        pause = dead / 8;
+        let due = Instant::now() + pause;
+        sleep_until(due).await;
+        let now = Instant::now();
+        if now.duration_since(due) > every.max(STILL) {
+            awake = now;
+            empty = empty.map(|_| now);
+        }
+        pause = every;
         // What the copy took since the last look is free again.
         share.hold(session.ahead());
-        reads &= held.waits();
-        if !reads {
-            (turn, empty) = (None, None);
-            reads = held.waits() && session.last_heard().elapsed() >= dead;
-            if !reads {
-                continue;
+        if held.waits() || held.waited() != waited {
+            (waited, read_since) = (held.waited(), now);
+        }
+        let heard = session.last_heard().max(awake);
+        if !held.waits() {
+            (turn, empty, reads) = (None, None, false);
+            let over = heard.max(read_since) + dead;
+            if over <= now {
+                return false;
             }
+            pause = every.min(over - now);
+            continue;
+        }
+        reads |= heard + dead <= now;
+        if !reads {
+            continue;
         }
         // A turn that is over goes to another client first.
         turn = match turn {
@@ -152,7 +179,7 @@ where
         empty = match (end, empty) {
             (ReadAhead::Nothing, Some(since)) if !came => {
                 if since.elapsed() >= dead && session.last_heard().elapsed() >= dead {
-                    return;
+                    return true;
                 }
                 Some(since)
             }
@@ -171,9 +198,10 @@ where
     }
 }
 
-/// The words of the failure.
-pub(crate) fn words(dead: Duration) -> String {
-    format!("the client sent nothing for {} s while its target took no bytes", dead.as_secs())
+/// The words of the failure; `stalled` is what [`dead`] gave.
+pub(crate) fn words(dead: Duration, stalled: bool) -> String {
+    let more = if stalled { " while its target took no bytes" } else { "" };
+    format!("the client sent nothing for {} s{more}", dead.as_secs())
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ use tokio::net::TcpListener;
 use crate::code::{Code, Refusal};
 use crate::note::{Note, Notes};
 use crate::quiet::{self, Room};
-use crate::state::{State, Status};
+use crate::state::{State, Status, TELL_EVERY};
 use crate::target::Target;
 use crate::token::{Token, check_header, sole};
 use crate::waiting::Waiting;
@@ -261,8 +261,16 @@ impl Portal {
         if let Ok(at) = listener.local_addr() {
             self.state.listens(at);
         }
+        let mut tells = tokio::time::interval(TELL_EVERY);
         loop {
-            match listener.accept().await {
+            let accepted = tokio::select! {
+                accepted = listener.accept() => accepted,
+                _ = tells.tick() => {
+                    self.tell(false);
+                    continue;
+                }
+            };
+            match accepted {
                 Ok((tcp, from)) => {
                     // Counted before its task runs: a stop waits for it.
                     let socket = self.stop.socket();
@@ -286,12 +294,26 @@ impl Portal {
         }
     }
 
+    /// Tell the refusals and the failed accepts that the log did not tell: each
+    /// one whose line is due, or each one with `all`.
+    fn tell(&self, all: bool) {
+        let (refused, accepts) = self.state.untold(all);
+        for (code, count) in refused {
+            self.note(Note::warn("portal.refused").with("code", code.name()).with("count", count));
+        }
+        if let Some(count) = accepts {
+            self.note(Note::warn("portal.accept_failed").with("count", count));
+        }
+    }
+
     /// End each connection: at once one with no token yet and one that is
     /// opened ahead, which gets the Close 1001 too, and each open one after [`Settings::drain`] with a Close 1001. True when each
     /// one ended in time. The listener is the caller's to close first.
     pub async fn stop(&self) -> bool {
         self.state.drains();
-        self.stop.run(self.settings.drain + self.settings.bounds.close + Duration::from_secs(1)).await
+        let each = self.stop.run(self.settings.drain + self.settings.bounds.close + Duration::from_secs(1)).await;
+        self.tell(true);
+        each
     }
 
     /// [`Portal::stop`] of a server whose listener another server has now: a
@@ -301,7 +323,9 @@ impl Portal {
         self.patient.store(true, Ordering::SeqCst);
         self.state.drains();
         let Bounds { head, dial, close, .. } = self.settings.bounds;
-        self.stop.run(self.settings.drain + head + dial + close + Duration::from_secs(1)).await
+        let each = self.stop.run(self.settings.drain + head + dial + close + Duration::from_secs(1)).await;
+        self.tell(true);
+        each
     }
 
     /// The times of one connection.

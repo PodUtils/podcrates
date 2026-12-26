@@ -291,6 +291,8 @@ impl RxToken for LinkRx {
         F: FnOnce(&[u8]) -> R,
     {
         let result = f(&self.packet);
+        #[cfg(test)]
+        crate::stack::planted::inbound(&self.packet);
         self.buffers.give(self.packet);
         result
     }
@@ -330,6 +332,8 @@ impl TxToken for LinkTx {
         let mut buffer = self.buffers.take(len);
         buffer.resize(len, 0);
         let result = f(&mut buffer);
+        #[cfg(test)]
+        crate::stack::planted::outbound(&buffer);
         self.stats.tx_packets.fetch_add(1, Ordering::Relaxed);
         self.stats.tx_bytes.fetch_add(buffer.len() as u64, Ordering::Relaxed);
         let to_self = self.rx.is_none()

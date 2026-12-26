@@ -309,7 +309,7 @@ let io = mail_pair(smtp.dial("submission.example:587").await?, imap.dial("retrie
 | `split::wire` | the hello (`MAGIC`, `VERSION`, `HELLO`, `hello`, `read_hello`, `half_byte`), the frames (`kind::{DATA, BEAT, END, JOINED, LOST}`, `HEAD`, `FRAME`, `write`, `read`) |
 | `split::{NAME, BEAT, LOST_AFTER, JOIN_TIMEOUT}` | the constants of the split |
 | `ntp::Ntp` (feature `ntp`) | the NTPv4 carrier: `new()`, `with_payload(bytes)`, `with_poll(time)`, `with_tolerance(time)`, `with_reply_timeout(time)`, `limit()`; the fields `payload` (300), `poll` (32 s, 16 s to 64 s), `tolerance` (1 ms), `reply_timeout` (4 s); `check`; `rate`; `address(text)` (`HOST[:PORT]`, port 123 by default); as a `Carrier`: `dial("HOST[:PORT]")`, `listen("IP:PORT")` (an NTP server of the link), the cost `Highest`, `reliable: false` (a lost reply sends the request again, so the ARQ above it takes a duplicate), the unit `payload` |
-| `ntp::NtpListener` | `local_addr`; a `Listener`; each source address that sends a request after the bind is a peer |
+| `ntp::NtpListener` | `local_addr`; a `Listener`; each source address that sends a request of the carrier after the bind is a peer, 1024 at once. A plain NTP client gets its answer and is no peer. A peer goes one hour after its last request, or 192 s after it when no request of it named a reply (a forged address) |
 | `ntp::session::{Session, Discipline}`, `ntp::wire::{Packet, Field, Timestamp, Types, parse, parse_lenient, request, reply, unassigned}` | the session without I/O (`new(payload, poll, tolerance, seed)`, `write`, `request`, `reply`, `retry`, `read`, `clock`, `payload`, `set_payload`, `pending_up`, `pending_down`, `limit`, `discipline`); the clock discipline (`observe`, `offset`, `delay`, `uncertainty`, `disciplined`, `samples`); the codec: the 48-byte base, the extension fields of a 16-bit type, a 16-bit length and a value (`parse` refuses a length under 4 or past the datagram, `parse_lenient` reports a cut field), `Types` (one unassigned type for each packet, 0x1000 to 0xEFFF) |
 | `ntp::{NAME, PORT, PAYLOAD, POLL, MIN_POLL, MAX_POLL, TOLERANCE, REPLY_TIMEOUT}` | the constants of the ntp carrier |
 | `smtp::Smtp` (feature `smtp`) | the SMTP submission carrier: `new(credential, from, to)`, `with_tls(config)`, `with_mode(mode)`, `limit()`, `address(text)` (the endpoint and the mode of `HOST:PORT`; port 25 is refused by name); the fields `mode` (`None` reads it from the port), `credential`, `from`, `to`, `subject`, `batch` (32 KiB, 256 B to 256 KiB), `flush_after` (250 ms), `connect_timeout` (20 s), `handshake_timeout` (20 s), `submit_timeout` (120 s), `tls`; `check`; `rate`; as a `Carrier`: `dial("HOST:PORT")` (one message for each batch, base64 in the body, `AUTH PLAIN` with the session credential), `listen` refuses (the bytes down are the retrieval carrier's), the cost `Medium`, one direction |
@@ -1031,6 +1031,9 @@ and `imap`):
 - [x] The poll loop over a real UDP socket: 300 bytes each way in one
   exchange (`a_dial_carries_three_hundred_bytes_each_way_over_a_udp_socket`),
   and a listener that takes a peer (`a_listener_takes_a_peer_and_the_bytes_up`).
+- [x] A forged source address keeps no place in the listener:
+  `ntp::peers::tests::forged_addresses_keep_no_place`,
+  `only_a_request_of_the_carrier_makes_a_peer`.
 - [x] 300 bytes each way with STARTTLS and with implicit TLS, over a
   submission server and a retrieval server of the loopback:
   `three_hundred_bytes_each_way_with_starttls`,

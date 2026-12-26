@@ -6,7 +6,15 @@
 //! descriptor of its listener there. Both then have one socket with one
 //! backlog, so that no connection of the backlog is lost at the end of the
 //! old one. The new server accepts, takes the path of the status socket, and
-//! writes one byte. Only then does the old one stop.
+//! writes one byte. Only then does the old one stop its accepts.
+//!
+//! The old server then stands by for [`STANDBY`] with its descriptor of the
+//! listener. The two servers keep the stream between them open: the kernel ends
+//! it when the new server dies, and only then does the old one serve again. So
+//! the two never serve at one time past the moment of the change. A new server
+//! that lives says so at the end of that time, and also when it stops or is
+//! replaced: the old one ends then. One that hangs ends the wait too, as it
+//! can go on.
 //!
 //! `SO_REUSEPORT` is not used. It makes two sockets with two backlogs, and
 //! the kernel resets the backlog of the one that closes. It also lets each
@@ -25,6 +33,7 @@ use std::time::Duration;
 use pod_control::{Code, Extra, Fault, Outcome, Tier};
 use pod_core::{Class, Failure, Stage, files};
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncReadExt as _;
 use tokio::sync::Notify;
 
 /// The method that gives the listener.
@@ -36,6 +45,16 @@ const STEP: Duration = Duration::from_secs(5);
 /// The longest wait of the old server for the byte of the new one, which
 /// makes its status socket first.
 const READY: Duration = Duration::from_secs(30);
+
+/// How long the old server can serve again.
+pub const STANDBY: Duration = Duration::from_secs(5);
+
+/// The byte of a new server that serves and holds the stream open. A server of
+/// a version that does not hold it writes another byte.
+const HOLDS: u8 = 2;
+
+/// The byte of a new server that needs the old one no more.
+const LIVES: u8 = 3;
 
 /// The params of [`METHOD`].
 #[derive(Serialize, Deserialize)]
@@ -66,16 +85,40 @@ pub struct Handing {
     gone: Notify,
 }
 
+/// A new server that serves in place of this one, and what is necessary to
+/// serve again.
+pub struct Trial {
+    listener: TcpListener,
+    /// None for a new server that does not hold the stream.
+    new: Option<UnixStream>,
+}
+
+impl Trial {
+    /// Wait for [`STANDBY`] and a little more. The listener when the new server
+    /// died; none when it lives, or tells nothing.
+    pub async fn died(self) -> Option<TcpListener> {
+        let new = self.new?;
+        new.set_nonblocking(true).ok()?;
+        let mut new = tokio::net::UnixStream::from_std(new).ok()?;
+        match tokio::time::timeout(STANDBY * 2, new.read_u8()).await {
+            Ok(Ok(_)) | Err(_) => None,
+            // The end of the stream with no byte: its last holder is gone.
+            Ok(Err(_)) => Some(self.listener),
+        }
+    }
+}
+
 struct Kept {
     /// None while a new server has it on trial, too.
     listener: Option<TcpListener>,
+    trial: Option<Trial>,
     closed: bool,
 }
 
 impl Handing {
     /// Keep `listener`, a second descriptor of the socket of this server.
     pub fn new(listener: TcpListener) -> Arc<Handing> {
-        let kept = Mutex::new(Kept { listener: Some(listener), closed: false });
+        let kept = Mutex::new(Kept { listener: Some(listener), trial: None, closed: false });
         Arc::new(Handing { kept, gone: Notify::new() })
     }
 
@@ -84,14 +127,19 @@ impl Handing {
     }
 
     /// Until a new server serves in place of this one.
-    pub async fn gone(&self) {
-        self.gone.notified().await;
+    pub async fn gone(&self) -> Trial {
+        loop {
+            self.gone.notified().await;
+            if let Some(trial) = self.kept().trial.take() {
+                return trial;
+            }
+        }
     }
 
     /// Give the listener to nobody from here: the port is free once each
     /// descriptor is closed.
     pub fn close(&self) {
-        *self.kept() = Kept { listener: None, closed: true };
+        *self.kept() = Kept { listener: None, trial: None, closed: true };
     }
 
     /// Answer [`METHOD`].
@@ -122,8 +170,11 @@ impl Handing {
         let handing = self.clone();
         // The status goes on while the new server starts.
         std::thread::spawn(move || match serves(to) {
-            true => handing.gone.notify_one(),
-            false => handing.keep(listener),
+            Some(new) => {
+                handing.kept().trial = Some(Trial { listener, new });
+                handing.gone.notify_one();
+            }
+            None => handing.keep(listener),
         });
         answer(true)
     }
@@ -141,9 +192,13 @@ fn answer(handed: bool) -> Outcome {
     serde_json::to_value(Answer { handed }).map_err(|e| Fault::new(Code::Internal, e.to_string()))
 }
 
-/// Whether the new server at the end of `to` says that it serves.
-fn serves(mut to: UnixStream) -> bool {
-    to.set_read_timeout(Some(READY)).is_ok() && to.read_exact(&mut [0]).is_ok()
+/// The word of the new server at the end of `to` that it serves, with the
+/// stream when it holds it.
+fn serves(mut to: UnixStream) -> Option<Option<UnixStream>> {
+    let mut word = [0];
+    to.set_read_timeout(Some(READY)).ok()?;
+    to.read_exact(&mut word).ok()?;
+    Some((word == [HOLDS]).then_some(to))
 }
 
 /// `stream`, whose peer must be a program of this user.
@@ -155,13 +210,21 @@ fn own_user(stream: std::io::Result<UnixStream>) -> std::io::Result<UnixStream> 
     Ok(stream)
 }
 
-/// The old server, which accepts too until it hears [`Old::end`].
+/// The old server, which accepts too until it hears [`Old::serves`]. It serves
+/// again when this value ends with no [`Old::release`], as at the death of this
+/// process.
 pub struct Old(UnixStream);
 
 impl Old {
-    /// This server serves: the old one ends.
-    pub fn end(mut self) -> std::io::Result<()> {
-        self.0.write_all(&[1])
+    /// This server serves: the old one stops its accepts and stands by.
+    pub fn serves(&mut self) -> std::io::Result<()> {
+        self.0.write_all(&[HOLDS])
+    }
+
+    /// The old server can end.
+    pub fn release(mut self) {
+        // It can be gone already.
+        let _ = self.0.write_all(&[LIVES]);
     }
 }
 

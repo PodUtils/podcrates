@@ -1,0 +1,7 @@
+# A socket that a RST sends back to LISTEN keeps the window and the scale of
+# the peer before.
+ENTRY=T-4565
+GROUP=netstack
+EXPECT='test stack::tests::presyn::a_listen_socket_keeps_nothing_of_a_handshake_that_a_reset_ended \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib -- stack::tests::presyn::a_listen_socket_keeps_nothing_of_a_handshake_that_a_reset_ended --exact'
+LIMIT=1800

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-link/src/ntp/peers.rs b/crates/pod-link/src/ntp/peers.rs
+index ba068808..ca585843 100644
+--- a/crates/pod-link/src/ntp/peers.rs
++++ b/crates/pod-link/src/ntp/peers.rs
+@@ -47,7 +47,7 @@ pub(super) struct Peer {
+ 
+ impl Peer {
+     fn stays(&self) -> Duration {
+-        if self.proven && self.end.is_some() { IDLE } else { UNPROVEN }
++        if self.end.is_some() { IDLE } else { UNPROVEN }
+     }
+ }
+ 

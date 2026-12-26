@@ -95,6 +95,7 @@ mod datagrams;
 mod events;
 mod held;
 mod listen;
+mod net;
 mod reactor;
 mod reset;
 mod ring;
@@ -107,6 +108,10 @@ pub use datagrams::UdpDatagrams;
 use events::*;
 use held::*;
 use listen::*;
+pub use net::panic_is_caught;
+#[cfg(test)]
+pub(crate) use net::planted;
+use net::*;
 use reactor::*;
 pub use reset::StackReset;
 use reset::*;
@@ -341,7 +346,7 @@ fn link_device(config: &StackConfig, loopback: bool) -> LinkDevice {
 const TRIM: Duration = Duration::from_secs(1);
 
 async fn run(
-    mut core: Core,
+    core: Core,
     mut cmd_rx: mpsc::Receiver<Command>,
     inbound_wait: PacketQueue,
     shutdown: Arc<Notify>,
@@ -349,6 +354,9 @@ async fn run(
     max_poll_interval: Duration,
 ) {
     let mut trimmed = tokio::time::Instant::now();
+    // A local drops before each parameter: at a panic, the core gives its
+    // cause before a command that waits sees its channel close.
+    let mut core = core;
     loop {
         if trimmed.elapsed() >= TRIM {
             core.buffers.trim();
@@ -365,6 +373,10 @@ async fn run(
         // The floor only keeps a configuration of zero from a busy spin.
         let floor = Duration::from_micros(200).min(max_poll_interval);
         let delay = core.next_delay().unwrap_or(max_poll_interval).max(floor);
+        if let Some(why) = core.net.broken {
+            core.halt.mark(why);
+            break;
+        }
 
         tokio::select! {
             biased;
