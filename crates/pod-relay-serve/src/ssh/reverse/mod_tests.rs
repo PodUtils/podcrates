@@ -137,3 +137,57 @@ fn a_reverse_refusal_says_its_cause_to_the_owner_alone() {
     let bad = owner_line(&ssh, "node", "bad name!", None);
     assert!(bad.starts_with("refused 403 reverse: forbidden (a node's socket: its name"), "{bad}");
 }
+
+/// The socket of a node and the one of an operator each read at most
+/// [`outbox::READS`]: fragments past it get `1009`, before their message is
+/// whole.
+#[tokio::test]
+async fn each_socket_of_the_road_ends_a_message_without_end() {
+    use pod_ws::close::close_code_and_reason;
+    use pod_ws::frame;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    const LIMIT: Duration = Duration::from_secs(10);
+    let ssh = config();
+    let made = ssh.pairs.make(now_ms()).unwrap();
+    let node = (format!("/v1/node/{}", made.name), &made.node);
+    let operator = (format!("/v1/connect/{}", made.name), &made.connect);
+    // The second node is a good one, for the leg of the operator.
+    let mut held = Vec::new();
+    for ((path, token), bad) in [(&node, true), (&node, false), (&operator, true)] {
+        let text = format!(
+            "GET {path} HTTP/1.1\r\nHost: relay-a.test\r\nX-Relay-Token: {token}\r\nUpgrade: websocket\r\n\
+             Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+             Sec-WebSocket-Version: 13\r\n\r\n"
+        );
+        let head = request::parse_request(text.as_bytes()).unwrap();
+        let (mut near, far) = tokio::io::duplex(1 << 20);
+        let served = tokio::spawn(request(far, head, Vec::new(), ssh.clone(), None, None));
+        let mut answer = Vec::new();
+        while !answer.ends_with(b"\r\n\r\n") {
+            let byte = tokio::time::timeout(LIMIT, near.read_u8()).await;
+            answer.push(byte.expect("an answer in time").expect("an answer"));
+        }
+        assert!(answer.starts_with(b"HTTP/1.1 101 "), "{path}: {}", String::from_utf8_lossy(&answer));
+        if !bad {
+            held.push(near);
+            continue;
+        }
+        for n in 0..5 {
+            let opcode = if n == 0 { frame::OPCODE_BINARY } else { frame::OPCODE_CONTINUATION };
+            let piece = frame::encode_slice(false, opcode, &[7; 64 * 1024], frame::Role::Client, [1; 4]);
+            near.write_all(&piece).await.expect("the socket reads");
+        }
+        let end = pod_ws::session::RelaySession::new(near, Vec::new(), None, LIMIT);
+        let closed = async {
+            loop {
+                let read = end.read_frame().await.expect("a Close");
+                if read.opcode == frame::OPCODE_CLOSE {
+                    return close_code_and_reason(&read.payload).0;
+                }
+            }
+        };
+        assert_eq!(tokio::time::timeout(LIMIT, closed).await.expect("a Close in time"), Some(1009), "{path}");
+        drop(end);
+        tokio::time::timeout(LIMIT, served).await.expect("the socket ends").unwrap();
+    }
+}

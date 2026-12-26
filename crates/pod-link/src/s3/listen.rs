@@ -4,7 +4,7 @@
 //! so the listener takes none of them. A drop of the listener ends its
 //! task and its handshakes under way; the sessions it gave live on.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::io;
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,6 +12,7 @@ use std::time::Duration;
 use pod_identity::PublicKey;
 use tokio::sync::{Semaphore, mpsc};
 use tokio::task::{JoinHandle, JoinSet};
+use tokio::time::Instant;
 use tokio_rustls::TlsAcceptor;
 
 use super::client::{Client, Fault};
@@ -58,6 +59,29 @@ fn session_id(text: &str) -> bool {
     text.len() == 32 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// The sessions that the listener took, or that were there at its bind, each
+/// with the time of the last listing that had it. An id stays for a time
+/// after its open object went: a client whose PUT lost its answer puts the
+/// object again, and that is no new session.
+struct Seen(HashMap<String, Instant>);
+
+impl Seen {
+    fn new(ids: Vec<String>, now: Instant) -> Seen {
+        Seen(ids.into_iter().map(|id| (id, now)).collect())
+    }
+
+    /// Take the listing `found` of `now`, and forget each id that no listing
+    /// had for `keep`.
+    fn listed(&mut self, found: &[String], now: Instant, keep: Duration) {
+        for id in found {
+            if let Some(last) = self.0.get_mut(id) {
+                *last = now;
+            }
+        }
+        self.0.retain(|_, last| now.saturating_duration_since(*last) < keep);
+    }
+}
+
 /// What the task of a listener holds.
 struct Door {
     client: Arc<Client>,
@@ -78,7 +102,8 @@ pub(super) async fn bind(
 ) -> Result<S3Listener, CarrierError> {
     let dir = format!("{}open/", base(prefix));
     // One try: a refused key or a missing bucket is an error of the bind.
-    let seen: HashSet<String> = sessions(&client, &dir, s.page).await.map_err(Fault::into_error)?.into_iter().collect();
+    let old = sessions(&client, &dir, s.page).await.map_err(Fault::into_error)?;
+    let seen = Seen::new(old, Instant::now());
     let address = if prefix.is_empty() { client.bucket.clone() } else { format!("{}/{prefix}", client.bucket) };
     let (out, results) = mpsc::channel(QUEUE);
     let door = Door {
@@ -97,23 +122,28 @@ pub(super) async fn bind(
 
 /// List the open objects, and start the handshake of each new session;
 /// list again after a wait that doubles while no session comes.
-async fn serve(door: Door, dir: String, mut seen: HashSet<String>) {
+async fn serve(door: Door, dir: String, mut seen: Seen) {
     let t = door.tuning.clone();
     let mut tasks = JoinSet::new();
     let mut wait = t.poll_min;
+    // A client puts its open object again for its handshake timeout, which
+    // is commonly the one of this end.
+    let keep = t.idle.max(door.within * 2);
     loop {
         while tasks.try_join_next().is_some() {}
         let mut fresh = 0;
         match stream::again(&t, || sessions(&door.client, &dir, t.page)).await {
             Ok(found) => {
+                let now = Instant::now();
+                seen.listed(&found, now, keep);
                 for id in found {
-                    if seen.contains(&id) || !session_id(&id) {
+                    if seen.0.contains_key(&id) || !session_id(&id) {
                         continue;
                     }
                     // A session past the most handshakes waits for the next
                     // listing.
                     let Ok(permit) = door.limit.clone().try_acquire_owned() else { continue };
-                    seen.insert(id.clone());
+                    seen.0.insert(id.clone(), now);
                     fresh += 1;
                     tasks.spawn(handshake(take(&door), id, permit));
                 }
@@ -199,5 +229,42 @@ impl Listener for S3Listener {
 impl Drop for S3Listener {
     fn drop(&mut self) {
         self.task.abort();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEEP: Duration = Duration::from_secs(60);
+
+    /// 10,000 sessions, one in a second, each with an open object that goes
+    /// at once: the ids of the last minute stay. An object that stays keeps
+    /// its id for as long as it is there.
+    #[test]
+    fn the_ids_of_objects_that_went_are_forgotten() {
+        let start = Instant::now();
+        let mut seen = Seen::new(vec!["old".into()], start);
+        for n in 0..10_000u64 {
+            let now = start + Duration::from_secs(n);
+            seen.listed(&["old".to_string(), format!("{n:032x}")], now, KEEP);
+            seen.0.insert(format!("{n:032x}"), now);
+            assert!(seen.0.len() <= 62, "{} ids after {n} sessions", seen.0.len());
+        }
+        assert!(seen.0.contains_key("old"), "its object is still in the listing");
+    }
+
+    /// The open object of a session that comes again after a lost answer is
+    /// not a new session.
+    #[test]
+    fn an_object_that_comes_again_is_the_same_session() {
+        let start = Instant::now();
+        let id = format!("{:032x}", 7);
+        let mut seen = Seen::new(vec![id.clone()], start);
+        seen.listed(&[], start + KEEP / 2, KEEP);
+        seen.listed(std::slice::from_ref(&id), start + KEEP - Duration::from_secs(1), KEEP);
+        assert!(seen.0.contains_key(&id));
+        seen.listed(&[], start + KEEP * 2, KEEP);
+        assert!(!seen.0.contains_key(&id));
     }
 }

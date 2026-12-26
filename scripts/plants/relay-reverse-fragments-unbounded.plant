@@ -1,0 +1,7 @@
+# A reverse socket of the relay with no limit of its own: fragments join to
+# a message of 16 MiB, and 16 of them wait for each socket.
+ENTRY=T-4554
+GROUP=relay
+EXPECT='test ssh::reverse::tests::each_socket_of_the_road_ends_a_message_without_end \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --lib -- ssh::reverse::tests::each_socket_of_the_road_ends_a_message_without_end --exact'
+LIMIT=1800

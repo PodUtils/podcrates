@@ -267,10 +267,22 @@ Each line is one JSON object of `schemas/log.v1.schema.json`, on the error
 output or in `--log-file`. The events: `portal.up`, `portal.refused`,
 `portal.ahead`, `portal.ahead_close` (with `why`), `portal.open` (with `ahead`,
 the `id` of its `portal.ahead`, where it waited), `portal.close` (with `why`), `portal.accept_failed`,
-`portal.memory`, `portal.no_status`, `portal.not_replaced`, `portal.waits`,
+`portal.memory`, `portal.no_status`, `portal.not_replaced`, `portal.waits`, `portal.log_kept`,
 `portal.stopping` (with `replaced`), `portal.drains`, `portal.down` and `portal.failed`. No line
 has a token or a header. The refusals of one code give at most one line in 10 s, with their count, and so do the failed accepts. A
 thread of its own writes the lines, and drops lines when 1024 wait.
+
+`podportal` opens the file of `--log-file` again at SIGHUP. For logrotate:
+
+```text
+/var/log/podportal.log {
+    weekly
+    rotate 4
+    postrotate
+        pkill -HUP -x podportal
+    endscript
+}
+```
 
 | `why` | The end of a connection |
 | --- | --- |

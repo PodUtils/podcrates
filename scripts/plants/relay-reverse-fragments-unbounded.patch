@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/ssh/reverse/outbox.rs b/crates/pod-relay-serve/src/ssh/reverse/outbox.rs
+index e461d4f9..00532d80 100644
+--- a/crates/pod-relay-serve/src/ssh/reverse/outbox.rs
++++ b/crates/pod-relay-serve/src/ssh/reverse/outbox.rs
+@@ -374,7 +374,7 @@ pub fn session<S>(stream: S, pending: Vec<u8>) -> RelaySession<S>
+ where
+     S: AsyncRead + AsyncWrite,
+ {
+-    pod_ws::server::session(stream, pending, None).with_limits(READS)
++    pod_ws::server::session(stream, pending, None)
+ }
+ 
+ /// The socket's messages, read by a task of its own: a read that a `select!`

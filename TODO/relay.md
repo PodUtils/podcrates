@@ -18852,7 +18852,7 @@ sh scripts/plant-each.sh relay-text-of-a-node-unbounded
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -18878,9 +18878,30 @@ cargo test -p pod-link --all-features --lib s3
 cargo test -p pod-portal --all-features
 cargo test -p pod-relay-core --all-features --lib ssh::slots
 cargo test -p pod-relay-serve --all-features --lib ssh::reverse
+sh scripts/plant-each.sh link-ntp-forged-address-stays relay-reverse-fragments-unbounded link-s3-old-session-taken
 ```
 
 A test for each place repeats the sequence and finds the size at its bound.
+
+## Correction
+
+2026-12-26, read in the code and shown by the tests:
+
+- `ntp/server.rs`: the listener waited in its accept queue of 64 places, so datagrams of 65 addresses also stopped each other client.
+- `slots.rs`: an address gets an entry when it is over its own cap, and each address gets one while the cap of all connections is reached.
+- `outbox.rs`: one frame had a limit of 256 KiB before. A message in fragments joined to 16 MiB.
+
+## Done
+
+2026-12-26, the commit of this entry.
+
+- `ntp/peers.rs`: a request of the carrier makes a peer; a plain NTP request gets its answer alone. 1024 peers at most. A peer whose requests never named a reply goes after 192 s, and gives its place first. A client goes one hour after its last request. The stream of a closed peer goes at once, and its address stays for 192 s, so that a client that goes on to poll is no new peer.
+- `s3/listen.rs`: `Seen` forgets an id when no listing had it for the longer one of `idle` and twice the handshake timeout. An id must outlive its object: a client whose PUT lost its answer puts the object again.
+- `podportal`: SIGHUP opens the file of `--log-file` again. The line `portal.log_kept` says that it could not. With no `--log-file`, SIGHUP ends the program as before.
+- `slots.rs`: `said` loses its old entries once a minute, so it holds those of two minutes at most.
+- `outbox.rs`: each reverse socket reads a message of at most `READS` (256 KiB), so 16 that wait hold 4 MiB. A constant check holds `READS` over each lawful message.
+
+Tests: `ntp::peers::tests::forged_addresses_keep_no_place`, `only_a_request_of_the_carrier_makes_a_peer`, `the_ids_of_objects_that_went_are_forgotten`, `the_log_file_is_opened_again_at_sighup`, `the_addresses_that_were_said_are_forgotten`, `each_lawful_message_passes_the_limits_of_a_reverse_socket`, `each_socket_of_the_road_ends_a_message_without_end`. Each test of a bound fails with its fix undone. `cargo test` and clippy with `-D warnings` of the four crates pass with all features, and the three plants are caught.
 
 # T-4555: `pod-broker`: the test of Node.js fails in one of four runs with Node.js 24.24.0
 

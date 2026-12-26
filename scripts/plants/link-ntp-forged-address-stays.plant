@@ -1,0 +1,8 @@
+# The NTP listener keeps a source address that never named a reply as long
+# as a client: the full table then takes no new peer, and a flood of forged
+# addresses holds each place for an hour.
+ENTRY=T-4554
+GROUP=link
+EXPECT='test ntp::peers::tests::forged_addresses_keep_no_place \.\.\. FAILED'
+RUN='cargo test -p pod-link --all-features --lib -- ntp::peers::tests::forged_addresses_keep_no_place --exact'
+LIMIT=1800

@@ -57,6 +57,7 @@ pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
 async fn until_stopped(flags: &Flags, portal: Arc<Portal>, log: &Log) -> Result<(), Failure> {
     // The signals first: one that comes during the start stops the server too.
     let mut signals = Signals::new()?;
+    log.open_again_at_hangup()?;
     let start = async {
         match replaced(flags, log).await {
             Some((listener, old)) => {

@@ -144,3 +144,56 @@ async fn a_listener_takes_a_peer_and_the_bytes_up() {
     timeout(Duration::from_secs(5), far.read_exact(&mut got)).await.expect("the bytes in time").expect("four bytes");
     assert_eq!(&got, b"ping");
 }
+
+/// A datagram that is no request, and a request of a plain NTP client, make
+/// no peer: the first accept is the client of the carrier. The plain client
+/// gets its time. A client whose stream the listener dropped goes on to poll
+/// and is no new peer.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_a_request_of_the_carrier_makes_a_peer() {
+    pod_testkit::need_loopback!();
+    let ntp = Ntp::new().with_reply_timeout(Duration::from_secs(2));
+    let mut door = ntp.listen("127.0.0.1:0").await.expect("a listener");
+    let address = door.address();
+    let asks = |fields: bool| {
+        let mut packet = wire::request(Timestamp::now(), 5, Timestamp::ZERO, Timestamp::ZERO, 0x2000, b"ping".to_vec());
+        if !fields {
+            packet.fields.clear();
+        }
+        packet.encode().expect("a request")
+    };
+    let socket = async || {
+        let socket = UdpSocket::bind("127.0.0.1:0").await.expect("a socket");
+        socket.connect(&address).await.expect("the listener");
+        socket
+    };
+    let answer = async |socket: &UdpSocket| {
+        let mut buffer = vec![0u8; 2048];
+        let read = timeout(Duration::from_secs(5), socket.recv(&mut buffer)).await.expect("in time").expect("a reply");
+        wire::parse(&buffer[..read]).expect("an NTP packet")
+    };
+    // More than the queue of the accepts holds.
+    for _ in 0..100 {
+        socket().await.send(b"x").await.expect("a datagram");
+        let plain = socket().await;
+        plain.send(&asks(false)).await.expect("a plain request");
+        assert_eq!(answer(&plain).await.mode, wire::MODE_SERVER);
+    }
+    let client = socket().await;
+    client.send(&asks(true)).await.expect("a request");
+    let mut far = timeout(Duration::from_secs(5), door.accept()).await.expect("an accept in time").expect("a peer");
+    let mut got = [0u8; 4];
+    timeout(Duration::from_secs(5), far.read_exact(&mut got)).await.expect("the bytes in time").expect("four bytes");
+    assert_eq!(&got, b"ping");
+    answer(&client).await;
+    far.write_all(b"last").await.expect("the bytes down");
+    drop(far);
+    client.send(&asks(true)).await.expect("a request");
+    assert_eq!(answer(&client).await.payload(), b"last", "what the listener wrote before its end");
+    for _ in 0..3 {
+        client.send(&asks(true)).await.expect("a request");
+        assert_eq!(answer(&client).await.payload(), b"");
+    }
+    let again = timeout(Duration::from_millis(200), door.accept()).await;
+    assert!(again.is_err(), "the client of an ended stream is no new peer");
+}
