@@ -46,7 +46,7 @@ use crate::iface::Routes;
 use crate::iface::Slaac;
 use crate::phy::PacketMeta;
 use crate::phy::{ChecksumCapabilities, Device, DeviceCapabilities, Medium, RxToken, TxToken};
-use crate::rand::Rand;
+use crate::rand::{Rand, SequenceNumbers};
 use crate::socket::*;
 use crate::time::{Duration, Instant};
 
@@ -129,6 +129,7 @@ pub struct InterfaceInner {
     caps: DeviceCapabilities,
     now: Instant,
     rand: Rand,
+    sequence_numbers: SequenceNumbers,
 
     #[cfg(any(feature = "medium-ethernet", feature = "medium-ieee802154"))]
     neighbor_cache: NeighborCache,
@@ -172,6 +173,12 @@ pub struct Config {
     /// The seed doesn't have to be cryptographically secure.
     pub random_seed: u64,
 
+    /// The key of the first sequence numbers of TCP (RFC 6528).
+    ///
+    /// Draw it from the random source of the system, once for each interface, and tell it to
+    /// nobody: with the key, a remote that never saw a connection can forge segments of it.
+    pub sequence_key: [u64; 2],
+
     /// Set the Hardware address the interface will use.
     ///
     /// # Panics
@@ -193,6 +200,7 @@ impl Config {
     pub fn new(hardware_addr: HardwareAddress) -> Self {
         Config {
             random_seed: 0,
+            sequence_key: [0; 2],
             hardware_addr,
             #[cfg(feature = "medium-ieee802154")]
             pan_id: None,
@@ -303,6 +311,7 @@ impl Interface {
                 #[cfg(feature = "proto-ipv6-slaac")]
                 slaac_updated: Instant::from_millis(0),
                 rand,
+                sequence_numbers: SequenceNumbers::new(config.sequence_key),
             },
         }
     }
@@ -889,6 +898,12 @@ impl InterfaceInner {
     #[allow(unused)] // unused depending on which sockets are enabled
     pub(crate) fn ip_mtu(&self) -> usize {
         self.caps.ip_mtu()
+    }
+
+    #[allow(unused)] // unused depending on which sockets are enabled, and in tests
+    pub(crate) fn first_seq_no(&mut self, ends: &[u8; 36]) -> u32 {
+        let micros = self.now.total_micros().max(0) as u64;
+        self.sequence_numbers.first(ends, micros)
     }
 
     #[allow(unused)] // unused depending on which sockets are enabled, and in tests

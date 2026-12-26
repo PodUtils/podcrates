@@ -10876,7 +10876,7 @@ sh scripts/plant-each.sh netstack-ask-behind-another-is-lost netstack-write-wait
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10894,9 +10894,15 @@ Change a resolver only when it belongs to the same network namespace, and say wh
 
 ```sh
 cargo test -p pod-warp --all-features --lib route
+sh scripts/ci/root-resolver-tests.sh
+sh scripts/plant-each.sh warp-resolver-of-the-host
 ```
 
 A test in a network namespace (it needs root) finds the file of the host as it was.
+
+## Done
+
+2026-12-26, the commit of this entry. `crates/pod-warp/src/route/place.rs`: `set_dns` and `reconcile` ask it. A file of a namespace has a record and a lock of its own. A refused `set_dns` is `Unavailable`. Tests: `route::place::tests::a_namespace_with_the_file_of_the_host_changes_nothing` and `a_network_namespace_leaves_the_file_of_the_host` (`crates/pod-warp/tests/resolver_namespace.rs`, as root). Each plant is caught.
 
 # T-4571: `pod-proxy`: a refused CONNECT with no length waits for its body
 
@@ -10905,7 +10911,7 @@ A test in a network namespace (it needs root) finds the file of the host as it w
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10923,9 +10929,14 @@ The status decides the refusal at once. Read a body only when a length or chunks
 
 ```sh
 cargo test -p pod-proxy --all-features connect
+sh scripts/plant-each.sh proxy-refusal-waits-for-a-body
 ```
 
 A proxy that refuses with no length and stays open: the dial ends in less than 100 ms, with the status in its words.
+
+## Done
+
+2026-12-26, the commit of this entry. A refusal with no length looks 20 ms for bytes. An announced body has 2 s in all, where each read had 2 s before. The first line of a chunked body is its text now, and not the size of its first chunk. Tests: `connect::tests::a_refusal_with_no_length_waits_for_no_body` and `connect::tests::an_announced_body_has_its_time`. Each plant is caught.
 
 # T-4563: `pod-netstack`: a segment behind the receive buffer stops the reactor
 
@@ -11075,7 +11086,7 @@ The cost on the fast path is under 1 % of the CPU: two builds, one with the net 
 **Milestone:** M1
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11093,8 +11104,18 @@ RFC 6528: a keyed hash of the four-tuple and a clock, with a key from the random
 ## Prove
 
 ```sh
-cargo test -p pod-netstack --all-features
+cargo test -p pod-netstack --all-features --test sequence
+sh scripts/plant-each.sh netstack-sequence-key-is-the-seed netstack-sequence-is-a-clock
+sh scripts/plant-each.sh netstack-port-tells-another-one
 ```
+
+## Done
+
+2026-12-26, the commit of this entry. `vendor/patches/smoltcp/0010-first-sequence-numbers.patch` and `drawn_key` in `crates/pod-netstack/src/stack/net.rs`. Tests: `the_numbers_of_the_same_two_ends_rise` and `the_numbers_of_other_ends_follow_from_nothing` (`crates/pod-netstack/tests/sequence.rs`). Each plant is caught.
+
+The hash is `siphasher` 1.0, which `Cargo.lock` had already and which needs no `std`. Its own tests have the 64 vectors of the paper, so the fork has no code of its own that keeps the key.
+
+The ephemeral ports have a key of the system too (`ephemeral_port` in `crates/pod-netstack/src/stack/reactor.rs`, RFC 6056, algorithm 3). A port gave the low 14 bits of the seed, and with them each other port. Test: `a_port_does_not_tell_another_one`. `random_seed` gives the numbers of the IPv4 fragments only.
 
 # T-4568: `pod-netstack`: a full outbound queue stops the timers of the sockets behind the first one
 

@@ -126,7 +126,7 @@ the guest has no network.
 | `max_connections` | 4096 | The TCP connections at one time, open and half-open. A connect past it is `WouldBlock`; a SYN past it waits (the section "Listeners"). |
 | `admit` | none | `Option<Arc<dyn Admit>>`. |
 | `gateway_service` | none | `Option<Arc<dyn GatewayService>>`. |
-| `random_seed` | the time | The seed of smoltcp for its ports and sequence numbers. |
+| `random_seed` | the time | The seed of the numbers of IPv4 fragments. The first sequence numbers of TCP (RFC 6528) and the ephemeral ports (RFC 6056) have keys of their own, from the random source of the system. A system that gives none leaves this seed for them. |
 | `max_poll_interval` | 100 ms | The longest sleep of the reactor. |
 | `any_ip` | false | Take each packet, also to an address that the stack does not own (`Interface::set_any_ip`). |
 | `checksum` | `Checksum::Both` for each protocol | The checksums that the stack computes and verifies (`LinkDevice::with_checksum`). |
@@ -242,8 +242,8 @@ T-257 to T-259 (PodUtils/podnet#464):
   link that takes nothing for `StackConfig::linger` frees it too.
 * **Port 0** (T-589, PodUtils/podnet#552). `bind_udp` and `bind_udp_any`
   with port 0 take a free port of the dynamic range, 49152 to 65535. The
-  first port to try is the port that `connect` takes (the id of the socket
-  and `random_seed`); a port that a socket holds, also one that drains its
+  first port to try follows from the id of the socket and the key of the
+  stack; a port that a socket holds, also one that drains its
   queue, moves the choice to the next port. `UdpSocket::local_addr` gives
   the port. A range with no free port is `AddrInUse`.
 
@@ -462,6 +462,12 @@ router, PodUtils/podnet#454; T-222):
   memory that the buffer owns. Without it, a buffer in memory of another kind
   needs a slice with a static lifetime, and each move of a socket to another
   set, as the net under the reactor makes it, must keep the memory by hand.
+- **0010-first-sequence-numbers.patch** (T-4567): the first sequence number of
+  a connection is a clock plus a keyed hash of its two ends (RFC 6528,
+  SipHash-2-4), with the key `Config::sequence_key` of each interface. smoltcp
+  took it from a small generator whose next numbers follow from the last ones.
+  The hash is the crate `siphasher`, whose own tests have the 64 vectors of
+  the paper.
 - **The tests**: `stack/tests/{hostile,presyn,storm,across}.rs` and
   `tests/hostile_fuzz.rs`. Do the long runs (`--ignored`) at each change of the
   fork.
@@ -668,7 +674,7 @@ once, a full accept queue, `max_connections`, a SYN sent again; no RST on
 the link), UDP over a link (`udp.rs`: a burst with no reader, the counters,
 the size of a datagram for each build, the fragments, the drop of a
 socket), a UDP bind of port 0 (`ephemeral.rs`: two free ports, on one
-address and on each address, a held port skipped), any IP between a router and a
+address and on each address, a held port skipped; one port tells no other), any IP between a router and a
 program over a link (`any.rs`:
 TCP and UDP to each destination, any IP off, a listener off the router's
 address, the ports that a socket on each address shares), the checksums
@@ -692,9 +698,9 @@ of the RST on the link. The plants `netstack-udp-backlog-lost-at-a-full-channel`
 `netstack-udp-backlog-waits-for-the-tick`, `netstack-udp-loss-not-counted`,
 `netstack-udp-send-loss-not-counted`, `netstack-udp-over-the-limit-goes` and
 `netstack-dropped-udp-socket-stays` prove the tests of UDP;
-`netstack-udp-port-zero-refused` and
-`netstack-udp-port-zero-takes-a-held-port` prove the tests of
-`ephemeral.rs`. The plants
+`netstack-udp-port-zero-refused`,
+`netstack-udp-port-zero-takes-a-held-port` and
+`netstack-port-tells-another-one` prove the tests of `ephemeral.rs`. The plants
 `netstack-reset-wakes-no-write` and `netstack-stop-reads-a-clean-end`
 prove the tests of `reset.rs`. The plants `netstack-tcp-timeout-not-set`
 and `netstack-peer-reset-read-as-timeout` prove the tests of

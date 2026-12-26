@@ -1,0 +1,7 @@
+# The port of a connection follows from the key and the id alone: one port
+# tells the port to each other peer.
+ENTRY=T-4567
+GROUP=netstack
+EXPECT='test stack::tests::ephemeral::a_port_does_not_tell_another_one \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib a_port_does_not_tell_another_one'
+LIMIT=1800

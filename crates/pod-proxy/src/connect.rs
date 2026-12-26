@@ -4,6 +4,8 @@
 //! Digest answer on a new connection. A refusal keeps the proxy's reason
 //! phrase and the first line of its body.
 
+use std::time::Duration;
+
 use base64::Engine as _;
 use pod_core::Stage;
 use pod_core::entropy::OsEntropy;
@@ -52,7 +54,7 @@ pub async fn handshake<S: AsyncRead + AsyncWrite + Unpin>(
     proxy: &Proxy,
     host: &str,
     port: u16,
-    within: std::time::Duration,
+    within: Duration,
 ) -> Result<(), DialError> {
     let target = authority(host, port);
     let basic = proxy.credentials().map(|(user, password)| {
@@ -121,7 +123,7 @@ pub(crate) async fn connect_via(
 #[allow(clippy::too_many_arguments)]
 async fn exchange<S: AsyncRead + AsyncWrite + Unpin>(
     stream: &mut S,
-    (deadline, budget): (tokio::time::Instant, std::time::Duration),
+    (deadline, budget): (tokio::time::Instant, Duration),
     ask: Ask<'_>,
     proxy: &Proxy,
     target: &str,
@@ -181,24 +183,64 @@ async fn exchange<S: AsyncRead + AsyncWrite + Unpin>(
     Err(DialError::ProxyRefused { proxy: proxy_name, target: target.to_string(), status, reason })
 }
 
+/// The time for a body that the head announces, from the head on.
+const ANNOUNCED_BODY: Duration = Duration::from_secs(2);
+
+/// The time for a body with no length: only bytes that came with the head, or
+/// close behind it. The status decides the refusal, and a proxy that keeps
+/// its connection open may send no body at all (PodUtils/podnet@T-975).
+const LOOK_FOR_BODY: Duration = Duration::from_millis(20);
+
 /// The first line of the body of a refusal, made safe to print: at most
-/// [`MAX_REASON_BODY`] bytes, by its `Content-Length` when it has one, each
-/// read within 2 s.
+/// [`MAX_REASON_BODY`] bytes, by its `Content-Length` or its first chunk when
+/// it has one. The read ends at the first line that is whole.
 async fn first_line_of_body<S: AsyncRead + Unpin>(stream: &mut S, head: &str) -> String {
-    let length = head.split("\r\n").skip(1).find_map(|line| {
-        let (name, value) = line.split_once(':')?;
-        name.trim().eq_ignore_ascii_case("content-length").then(|| value.trim().parse::<usize>().ok())?
-    });
+    let header = |wanted: &str| {
+        head.split("\r\n").skip(1).find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.trim().eq_ignore_ascii_case(wanted).then(|| value.trim())
+        })
+    };
+    let chunked = header("transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked"));
+    let length = header("content-length").and_then(|v| v.parse::<usize>().ok()).filter(|_| !chunked);
     let want = length.unwrap_or(MAX_REASON_BODY).min(MAX_REASON_BODY);
+    let within = if chunked || length.is_some() { ANNOUNCED_BODY } else { LOOK_FOR_BODY };
     let mut body = Vec::new();
-    let mut chunk = [0u8; MAX_REASON_BODY];
-    while body.len() < want {
-        match tokio::time::timeout(std::time::Duration::from_secs(2), stream.read(&mut chunk)).await {
-            Ok(Ok(n)) if n > 0 => body.extend_from_slice(&chunk[..n]),
-            _ => break,
+    let read = async {
+        let mut piece = [0u8; MAX_REASON_BODY];
+        while body.len() < want && line_of(&body, chunked, false).is_none() {
+            match stream.read(&mut piece).await {
+                Ok(n) if n > 0 => body.extend_from_slice(&piece[..n]),
+                _ => break,
+            }
         }
-    }
+    };
+    let _ = tokio::time::timeout(within, read).await;
     body.truncate(want);
-    let text = String::from_utf8_lossy(&body);
-    text.lines().map(one_line).find(|l| !l.is_empty()).unwrap_or_default()
+    line_of(&body, chunked, true).unwrap_or_default()
 }
+
+/// The first line of `body` with words, safe to print; a line with no end
+/// only when `cut` allows it. Of a chunked body, the first chunk alone, which
+/// ends its last line.
+fn line_of(body: &[u8], chunked: bool, cut: bool) -> Option<String> {
+    let (text, whole) = if chunked { first_chunk(body)? } else { (body, false) };
+    let lines = match cut || whole {
+        true => text,
+        false => &text[..text.iter().rposition(|&b| b == b'\n')?],
+    };
+    String::from_utf8_lossy(lines).lines().map(one_line).find(|line| !line.is_empty())
+}
+
+/// What is there of the data of the first chunk, and whether it is all.
+fn first_chunk(raw: &[u8]) -> Option<(&[u8], bool)> {
+    let end = raw.windows(2).position(|w| w == b"\r\n")?;
+    let size = std::str::from_utf8(&raw[..end]).ok()?.split(';').next()?.trim();
+    let size = usize::from_str_radix(size, 16).ok()?;
+    let data = &raw[end + 2..];
+    Some((&data[..data.len().min(size)], data.len() >= size))
+}
+
+#[cfg(test)]
+#[path = "connect_tests.rs"]
+mod tests;

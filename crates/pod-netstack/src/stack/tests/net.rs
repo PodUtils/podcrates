@@ -2,7 +2,9 @@
 //! app and the peer of it get a reset, and each other one goes on. A net that
 //! does not hold ends the stack, and nobody waits for ever.
 
-use super::super::net::{MOST, MOST_LOOSE, Net, planted};
+use pod_core::entropy::{Entropy, NoRandom};
+
+use super::super::net::{MOST, MOST_LOOSE, Net, drawn_key, planted};
 use super::reset::{Panics, reset_with};
 use super::*;
 
@@ -305,4 +307,19 @@ async fn a_panic_hook_can_ask_the_net() {
     if std::env::var_os("ALONE").is_some_and(|case| case == "not caught") {
         panic!("the hook ends the process here");
     }
+}
+
+/// The key of an interface has each byte of the random source. A system that
+/// gives none leaves the seed (T-4567).
+#[test]
+fn the_key_of_an_interface_comes_from_the_random_source() {
+    struct Source(bool);
+    impl Entropy for Source {
+        fn fill(&mut self, buf: &mut [u8]) -> Result<(), NoRandom> {
+            buf.iter_mut().zip(1..).for_each(|(byte, n)| *byte = n);
+            self.0.then_some(()).ok_or(NoRandom)
+        }
+    }
+    assert_eq!(drawn_key(&mut Source(true), 7), [0x0807_0605_0403_0201, 0x100f_0e0d_0c0b_0a09]);
+    assert_eq!(drawn_key(&mut Source(false), 7), [7, !7]);
 }

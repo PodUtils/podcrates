@@ -1,6 +1,34 @@
 #![allow(unsafe_code)]
 #![allow(unused)]
 
+use siphasher::sip::SipHasher24;
+
+/// The first sequence numbers of the connections (RFC 6528): a clock, plus a keyed hash of the
+/// two ends. The numbers of one connection tell nothing of those of another without the key.
+#[derive(Debug)]
+pub(crate) struct SequenceNumbers {
+    key: [u64; 2],
+    /// The last value of the clock that a connection took.
+    last: u64,
+}
+
+impl SequenceNumbers {
+    pub(crate) const fn new(key: [u64; 2]) -> Self {
+        Self { key, last: 0 }
+    }
+
+    /// The first number of a connection between `ends` (the two addresses, as IPv6 ones, and the
+    /// two ports) at `micros` of a clock that does not go back.
+    pub(crate) fn first(&mut self, ends: &[u8; 36], micros: u64) -> u32 {
+        // A tick each 4 us. Two connections never share one, so the numbers of the same two ends
+        // rise also when the clock stands still between them.
+        let tick = (micros / 4).max(self.last.wrapping_add(1));
+        self.last = tick;
+        let hash = SipHasher24::new_with_keys(self.key[0], self.key[1]).hash(ends);
+        (hash as u32).wrapping_add(tick as u32)
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct Rand {
     state: u64,

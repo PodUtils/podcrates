@@ -5493,6 +5493,7 @@ dependencies = [
  "cfg-if",
  "heapless 0.9.4",
  "managed",
+ "siphasher",
 ]
 
 [[package]]

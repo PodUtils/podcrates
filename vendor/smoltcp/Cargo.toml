@@ -95,6 +95,10 @@ version = "0.8"
 features = ["map"]
 default-features = false
 
+[dependencies.siphasher]
+version = "1.0"
+default-features = false
+
 # The code of smoltcp names each feature of upstream, also those that are not
 # above, and what it has for them is unused.
 [lints.rust]
