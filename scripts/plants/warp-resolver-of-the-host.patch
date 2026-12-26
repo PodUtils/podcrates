@@ -1,0 +1,13 @@
+diff --git a/crates/pod-warp/src/route/place.rs b/crates/pod-warp/src/route/place.rs
+index 1635ab7b..ead50eff 100644
+--- a/crates/pod-warp/src/route/place.rs
++++ b/crates/pod-warp/src/route/place.rs
+@@ -135,7 +135,7 @@ fn is_of_init(sources: &Sources, own: &Path) -> Option<bool> {
+ 
+ fn file(sources: &Sources, own: &Path, resolved: bool) -> Result<File, Stays> {
+     let resolv = &sources.resolv;
+-    if is_of_init(sources, own).ok_or(Stays::NoProof)? {
++    if is_of_init(sources, own).is_none_or(|_| true) {
+         // PID 1 of a sandbox tells of the sandbox alone.
+         if !resolved && in_a_pid_namespace(sources) && written_by_resolved(sources) {
+             return Err(Stays::OfTheHost);

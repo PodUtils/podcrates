@@ -10759,7 +10759,7 @@ podnet repeats its 40,000 connections with the tag.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -10777,9 +10777,15 @@ Change a resolver only when it belongs to the same network namespace, and say wh
 
 ```sh
 cargo test -p pod-warp --all-features --lib route
+sh scripts/ci/root-resolver-tests.sh
+sh scripts/plant-each.sh warp-resolver-of-the-host
 ```
 
 A test in a network namespace (it needs root) finds the file of the host as it was.
+
+## Done
+
+2026-12-26, the commit of this entry. `crates/pod-warp/src/route/place.rs`: `set_dns` and `reconcile` ask it. A file of a namespace has a record and a lock of its own. A refused `set_dns` is `Unavailable`. Tests: `route::place::tests::a_namespace_with_the_file_of_the_host_changes_nothing` and `a_network_namespace_leaves_the_file_of_the_host` (`crates/pod-warp/tests/resolver_namespace.rs`, as root). Each plant is caught.
 
 # T-4571: `pod-proxy`: a refused CONNECT with no length waits for its body
 

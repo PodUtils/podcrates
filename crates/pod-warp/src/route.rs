@@ -8,9 +8,10 @@
 //! * Default routes on the TUN: `0.0.0.0/1` and `128.0.0.0/1`, and `::/1`
 //!   and `8000::/1` (more specific than the default route, which stays).
 //!   They go away while the session is down, so that traffic fails fast.
-//! * DNS: `resolvectl` on the TUN when systemd-resolved runs, else the
-//!   resolver file with the caller's nameservers (a record of the original
-//!   is kept, `resolv`).
+//! * DNS: `resolvectl` on the TUN when systemd-resolved serves this network
+//!   namespace, else the resolver file with the caller's nameservers (a record
+//!   of the original is kept, `resolv`). A resolver that can be the one of
+//!   another network namespace stays as it is (`place`).
 //!
 //! The parse of the route tables and the plan of each address are pure and
 //! run on each target. `Routes` (Linux) puts each change back when it is
@@ -23,6 +24,8 @@ use crate::resolver::Resolver;
 
 #[cfg(target_os = "linux")]
 mod host;
+#[cfg(unix)]
+pub mod place;
 #[cfg(unix)]
 pub mod resolv;
 

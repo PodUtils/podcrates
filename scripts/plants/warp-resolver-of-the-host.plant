@@ -1,0 +1,6 @@
+# A TUN in a network namespace takes the resolver file of the host as its own.
+ENTRY=T-4570
+GROUP=warp
+EXPECT='test route::place::tests::a_namespace_with_the_file_of_the_host_changes_nothing \.\.\. FAILED'
+RUN='cargo test -p pod-warp --all-features --lib -- route::place::tests::a_namespace_with_the_file_of_the_host_changes_nothing --exact'
+LIMIT=1800
