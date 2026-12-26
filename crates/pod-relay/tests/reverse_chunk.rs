@@ -113,6 +113,15 @@ async fn echo_behind_bulk(chunk: usize) -> (Duration, usize) {
     assert_eq!(ready.payload, format!(r#"{{"type":"ready","id":"{A}"}}"#).into_bytes());
     let id = SessionId::parse(A.as_bytes()).unwrap();
     let mut local = ends.lock().unwrap().remove(&id).expect("a local side");
+    // The first read after a silence takes 4 KiB at most, so an echo behind it
+    // never waits for a large frame. Such a read goes first here: the stream
+    // is one in its flow.
+    local.write_all(&[0; 4 * KIB]).await.unwrap();
+    let mut first = 0;
+    while first < 4 * KIB {
+        first += relay.next().await.payload.len() - 32;
+    }
+    assert_eq!(first, 4 * KIB, "the first read alone");
     let mut written = vec![b'k'];
     written.extend((0..BULK).map(|n| n as u8));
     local.write_all(&written).await.unwrap();

@@ -11,6 +11,8 @@ use pod_relay::forward_layer::offer;
 use pod_relay::pair::OperatorPart;
 use pod_relay::reverse::several::{Place, Several};
 use pod_relay::reverse::{self, ChannelHandler, Handler, NodeConfig, Opening, Said, SessionId, Wire};
+use pod_relay_core::token::{self, Scope, Secret};
+use pod_relay_serve::ssh;
 use pod_relay_serve::ssh::reverse::Pairs;
 use pod_relay_serve::ssh::reverse::queues::{QUEUE, Queues};
 use pod_ws::Trust;
@@ -21,6 +23,11 @@ use relays_harness::{
 use tokio::sync::watch;
 
 const NO_CAP: u64 = pod_relay::relay::JS_MAX_SAFE_INTEGER;
+
+/// The secret of the forward road, which asks for a token.
+fn secret() -> Secret {
+    Secret::new(b"test-forward-secret-0123456789abcdef").unwrap()
+}
 
 /// A node's handler that keeps what its relay said.
 struct Hears {
@@ -45,6 +52,9 @@ async fn role(queue: usize, cap: u64) -> Role {
     let pairs = Pairs::in_memory().with_session_bytes(cap).with_queues(Queues::new(queue, None));
     let role = Role::shaped(|ssh| {
         ssh.limits.bytes = cap;
+        ssh.forward = vec![secret()];
+        // The target of the forward road is on the loopback.
+        ssh.policy.private = true;
         ssh.pairs = Arc::new(pairs);
     });
     role.await
@@ -122,8 +132,9 @@ async fn the_101_of_the_forward_road_says_the_cap_of_its_session() {
 async fn upgrade(role: &Role, path: &str) -> String {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut tcp = tokio::net::TcpStream::connect(("127.0.0.1", role.relay.port)).await.expect("the relay");
+    let token = token::mint(&secret(), Scope::Forward, ssh::now_ms(), 3_600_000).expect("a token");
     let ask = format!(
-        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Relay-Token: {token}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
          Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
     );
     tcp.write_all(ask.as_bytes()).await.expect("the request");

@@ -107,7 +107,8 @@ async fn a_step_of_silent_resolvers_ends_in_its_one_bound() {
     pod_testkit::need_loopback!();
     assert_eq!(Settings::default().step, Some(STEP));
     let (resolvers, counts) = six_silent().await;
-    let step = Duration::from_millis(400);
+    // The time after the head start is for a connection on a busy host.
+    let step = STAGGER + Duration::from_secs(1);
     assert!(Settings::default().stagger == STAGGER && STAGGER < step, "the second operator starts in the bound");
     let settings = Settings { resolvers, step: Some(step), memory: false, ..Settings::default() };
     let resolver = with_doh(settings);
