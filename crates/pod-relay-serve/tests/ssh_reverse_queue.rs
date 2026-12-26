@@ -152,9 +152,9 @@ async fn the_window_follows_what_the_daemon_publishes() {
 
 /// The node sends 6 MiB to a relay that holds 2 MiB for an operator: the way
 /// of that operator gives nothing until the bound is met, so its session ends,
-/// one time. Its stream comes back with the small window, on a slow way. The
-/// other operator's stream, on the same node socket at the same time, loses no
-/// link.
+/// at most two times (call C2432). Its stream comes back with the small window,
+/// on a slow way. The other operator's stream, on the same node socket at the
+/// same time, loses no link.
 ///
 /// The node echoes, so it has no more to send than the operator sent. An
 /// operator with 768 KiB in flight never brings 2 MiB to its own queue, as its
@@ -199,9 +199,14 @@ async fn a_slow_reader_ends_only_its_own_session() {
     })
     .await;
     assert_ended_well(&slow);
-    assert_eq!((slow.losses(), slow.resumes()), (1, 1), "{:?}\n{}", slow.notes, so_far());
+    // One loss, or a second one: the relay sends the close of the cut session
+    // to the node after its bytes, and the `open` of the next link can come
+    // before it. The node then opens that link with the large window (call
+    // C2432). The link after it has the small one.
+    let losses = slow.losses();
+    assert!((1..=2).contains(&losses) && slow.resumes() == losses, "{:?}\n{}", slow.notes, so_far());
     assert_no_loss(&other);
-    assert_eq!(role.lines("reverse backpressure").len(), 1, "the small window is under each bound");
+    assert_eq!(role.lines("reverse backpressure").len(), losses, "the small window is under each bound");
     assert!(!role.said("reverse node closed"), "{:?}", role.events.lock().unwrap());
     assert!(until(WHOLE, || role.ssh.pairs.queues.held() == 0).await, "each byte of the queues went back");
 }

@@ -11629,6 +11629,8 @@ python3 scripts/check-github-numbers.py
   connection and drops the reply.
 - `pod-relay` `tests/forward_plain.rs`: Windows refuses a connect to a dead port after 2 s, and the staggered open starts
   the next host after 2 s (`STAGGER`). The test needs the refusal first. A dead port is also let go before its use.
+- `pod-relay-serve` `tests/ssh_reverse_queue.rs`: `a_slow_reader_ends_only_its_own_session` fails 4 of 21 runs on Windows.
+  It allows one loss of the link, and the call C2432 allows two. The small buffers of the loopback of Windows show it.
 
 ## Premise
 
@@ -11640,6 +11642,7 @@ python3 scripts/check-github-numbers.py
 
 1. The tests give a path on a drive, and the code and the words of `pod_testkit::os::RESET`.
 2. The stand-in reads the body. The dead ports stay held (`pod_testkit::refused`), and the hosts go one at a time.
+   The test of the slow reader takes one or two losses, each with its resume and its line of the relay.
 3. `docs/development.md` says how to run the tests with `w64devkit`.
 4. New tests of `pod-core` on Windows: `Mode::Keep` with an access list, a path past 260 characters, an open reader.
 
