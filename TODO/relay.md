@@ -13451,7 +13451,7 @@ sh scripts/plant-each.sh --apply
 
 ## Problem
 
-The text of the ask: "`pod-relay` `reverse::closes::pending` (`crates/pod-relay/src/reverse/closes.rs:345-362` at `ca1d3e3`) looks for the relay's Close behind a failed ping only 8 frames or 200 ms ahead. A relay that sends the node another session's data before its Close puts the Close past that look. Its frames are 64 KiB, so 8 frames are 512 KiB. A slow host does the same. The node then says \"the link to the relay ended with no Close (sending a ping to the relay failed: Broken pipe)\" where the relay gave 1003. That is podssh's T-788, run 43657288233 on macOS. Ask: bound the look-ahead by time (about 1 s) and by bytes read (a few MiB), not by a count of frames. A read error still ends it with `None`."
+The text of the ask: "`pod-relay` `reverse::closes::pending` (`crates/pod-relay/src/reverse/closes.rs:355-372` at `ca1d3e3`) looks for the relay's Close behind a failed ping only 8 frames or 200 ms ahead. A relay that sends the node another session's data before its Close puts the Close past that look. Its frames are 64 KiB, so 8 frames are 512 KiB. A slow host does the same. The node then says \"the link to the relay ended with no Close (sending a ping to the relay failed: Broken pipe)\" where the relay gave 1003. That is podssh's T-788, run 43657288233 on macOS. Ask: bound the look-ahead by time (about 1 s) and by bytes read (a few MiB), not by a count of frames. A read error still ends it with `None`."
 
 ## Premise
 
@@ -16727,7 +16727,7 @@ is `a_closed_port_or_a_large_datagram_does_not_end_the_receives` (`pod-core`). `
 ## Problem
 
 - `crates/pod-relay/tests/pair.rs:262` `a_pair_file_that_cannot_be_used_holds_its_path_apart`: left `"Access is denied."`, right `"it is not a regular file: name one (a process substitution, <(...), gives a pipe)"`. `pair::read_file` of a directory fails at the open on Windows, before the check of the file type.
-- `crates/pod-relay/tests/forward_plain.rs:248` `an_attempt_that_a_note_said_is_noted` (ARM): `the refusal ends the run with no note: []`, left `[false]`, right `[true, false]`. Only one attempt ran.
+- `crates/pod-relay/tests/forward_plain.rs:243` `an_attempt_that_a_note_said_is_noted` (ARM): `the refusal ends the run with no note: []`, left `[false]`, right `[true, false]`. Only one attempt ran.
 
 ## Premise
 
@@ -18136,7 +18136,7 @@ Read in the code at `4cc78b26`; nothing was compiled or measured for this entry 
 - 12 h: a relay ends a forward session (`crates/pod-relay-serve/src/ssh/pump.rs:169`). The reverse road has no cap of the age: the pair ends after 72 h. The layer moves the session at 11 h (`crates/pod-session/src/resume.rs:58`).
 - The relay dies: a session with no layer ends. On the forward road with the layer, the relay holds the connection to the target (`crates/pod-relay-serve/src/ssh/layer.rs:65`), so the stream ends, and no other host is asked (`crates/pod-relay/src/forward_layer/client.rs:218`). On the reverse road with the layer, the node holds the session, and a leg of any relay can resume it. At `4cc78b26` no code gave the node's sessions to a second node socket, and no code took a leg to a second relay.
 - A `podrelay` keeps its pairs in memory (`crates/pod-relay-serve/src/ssh.rs:283`): a restart ends them, and the node ends with `Exit::Forbidden`.
-- A node keeps 16 sessions of the layer by default (`crates/pod-relay/src/reverse/layered.rs:29`, 4 MiB for each one), not the 64 of its `hello`.
+- A node keeps 16 sessions of the layer by default (`crates/pod-relay/src/reverse/layered.rs:30`, 4 MiB for each one), not the 64 of its `hello`.
 - The cap `1013 reverse message rate cap` is an option of the default relay. Its contract says that production leaves it off. `podrelay` does not have it.
 
 ## Approach
@@ -18162,7 +18162,7 @@ To do:
 3. A driver of the node: it holds a pair at each relay of a list, renews each one before its end, makes a new pair after `Exit::Forbidden`, and gives each new part to the operators inside a session, which call `Several::replace`. Put it beside `several.rs`.
 4. A session whose relays all refuse its pairs ends at once, so a new pair comes too late when the node has one relay alone. Let the caller give a time that such a session waits for `Several::replace`, `layer-wait` at most.
 5. The tokens of one leg at more than one relay: `Leases::attach` (`crates/pod-e2e/src/legs.rs:170`) holds one socket, so the last relay that joined gets the registrations. The legs of `Several` use the connect token of the pair, and need no such token. Hold a socket for each relay, and register each window at each one.
-6. A text frame on the forward road: the relay closes `1003 text frames are not accepted` (`crates/pod-relay-serve/src/ssh/pump.rs:117`), and the contract gives `1003 unsupported frame type` (`crates/pod-relay-core/src/contract/ssh.rs:167`). Take the words of the contract, in the code and in the test of `crates/pod-relay-serve/tests/ssh_forward.rs`.
+6. A text frame on the forward road: the relay closes `1003 text frames are not accepted` (`crates/pod-relay-serve/src/ssh/pump.rs:117`), and the contract gives `1003 unsupported frame type` (`crates/pod-relay-core/src/contract/ssh.rs:171`). Take the words of the contract, in the code and in the test of `crates/pod-relay-serve/tests/ssh_forward.rs`.
 7. A measurement with two relays on two hosts: the pause of a stream when one of them stops, and the rate of a copy of 1 GiB.
 
 ## Prove

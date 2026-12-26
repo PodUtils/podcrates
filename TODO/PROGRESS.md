@@ -1,10 +1,11 @@
 # Progress
 
-`TODO/INDEX.md` holds 1718 entries: 236 open, 86 partial, 11 blocked, 1385 done.
+`TODO/INDEX.md` holds 1700 entries: 217 open, 87 partial, 11 blocked, 1385 done.
 
 ## State
 
-- `v0.98.1` is the next release (`docs/releases/v0.98.1.md`): the faults of `pod-netstack` that a hostile TCP peer reached, and `podportal`.
+- `v0.99.0` is the next release (`docs/releases/v0.99.0.md`): less memory for each session, one allocator, and the waits of `pod-netstack`.
+- `v0.98.1` (`docs/releases/v0.98.1.md`): the faults of `pod-netstack` that a hostile TCP peer reached, a loss of bytes, and `podportal`.
 - `v0.98.0` is out (tag at `06dd66fc`; `docs/releases/v0.98.0.md`): the relay road and `podportal`.
 - `v0.97.0` (`docs/releases/v0.97.0.md`): T-4521 and T-4524, at `ca4ad46b`.
 - `v0.96.0` is out (tag at `cc4a4220`; `docs/releases/v0.96.0.md`), with the hand-off COORD-187 (#354).
