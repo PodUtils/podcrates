@@ -339,7 +339,9 @@ async fn a_session_of_split_http_passes_through_the_daemon() {
             tls.write_all(format!("{request} HTTP/1.1\r\n{head}\r\n{body}").as_bytes()).await.unwrap();
             let (head, answer) = one_answer(&mut tls).await;
             assert!(head.starts_with(want), "{name}: {request}: {head}");
-            assert!(head.contains(pod_ws::client::ANSWER_HEADER), "{name}: {request}: {head}");
+            // The road marks its refusals, so that a client knows them from a proxy's.
+            let refused = want.ends_with("400 ");
+            assert_eq!(head.contains(pod_ws::client::ANSWER_HEADER), refused, "{name}: {request}: {head}");
             if !body.is_empty() {
                 assert_eq!(answer, body.as_bytes(), "{name}: the echo");
             }
