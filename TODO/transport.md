@@ -10979,7 +10979,7 @@ RFC 6528: a keyed hash of the four-tuple and a clock, with a key from the random
 cargo test -p pod-netstack --all-features
 ```
 
-# T-4582: `pod-netstack`: a reader that stands still for 10 s after the end of the peer loses the last bytes and reads a clean end
+# T-4582: `pod-netstack`: a reader that is slower than 10 s after the end of the peer loses the last bytes and reads a clean end
 
 **Source:** podnet (PodUtils/podnet@T-1008), 2026-12-26: 9 to 12 of 72 downloads of a guest lost bytes.
 **Category:** defect
@@ -10990,14 +10990,16 @@ cargo test -p pod-netstack --all-features
 
 ## Problem
 
-The app ends its write side first and does not read for 10 s. The peer sends its last bytes and its FIN. The stack acknowledges them,
-but the app gets only the part that was in its channel, and then a clean end. At most one receive buffer is lost: 64,329 bytes in one
-download of podnet. Each release of `pod-netstack` has the fault.
+The app ends its write side first. The peer sends its last bytes and its FIN, and the stack acknowledges them. The app does not take
+them all within 10 s. It then gets only the part that was in its channel, and a clean end. Each release of `pod-netstack` has the fault.
 
 ## Premise
 
 - Read: `dispatch` of smoltcp calls `reset()` at the end of its TIME-WAIT timer (10 s), and `reset()` clears the receive buffer.
 - Read: the removal of a connection waits while `can_recv()` is true (T-4533). After the reset it is false.
+- Measured by podnet with a real guest, `v0.97.0` and `719cabc0` side by side: with stalls of 5 s and 8 s no loss in 48 downloads each, with
+  13 s and 20 s in 9 and in 20 of 48, with 150 s in 51 and in 36 of 72. A slow reader with no stall lost bytes in 2 of 27. The largest loss of
+  one download is 319,580 and 64,329 bytes.
 - Measured with a test of the crate and a stall of 12 s: 64 of 20,100 bytes arrive at `v0.97.0`, `v0.98.0` and `719cabc0`.
 
 ## Approach

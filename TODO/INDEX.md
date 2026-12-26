@@ -1720,4 +1720,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4570](transport.md) | P2 | M | M4 | defect | open | `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host |
 | [T-4571](transport.md) | P2 | S | M4 | defect | open | `pod-proxy`: a refused CONNECT with no length waits for its body |
 | [T-4575](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: a switch for the reads of `/relays.json` that no caller asked for |
-| [T-4582](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reader that stands still for 10 s after the end of the peer loses the last bytes and reads a clean end |
+| [T-4582](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reader that is slower than 10 s after the end of the peer loses the last bytes and reads a clean end |
