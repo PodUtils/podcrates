@@ -1,0 +1,7 @@
+# pod-alloc: the options are set after the constructor of mimalloc, which read
+# the variables of the user (T-4558).
+ENTRY=T-4558
+GROUP=alloc
+EXPECT='test a_variable_of_the_user_changes_nothing \.\.\. FAILED'
+RUN='cargo-zigbuild test --target x86_64-unknown-linux-musl -p pod-alloc --test child'
+LIMIT=900

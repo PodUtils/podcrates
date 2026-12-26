@@ -1,0 +1,20 @@
+diff --git a/crates/pod-alloc/src/mimalloc.rs b/crates/pod-alloc/src/mimalloc.rs
+--- a/crates/pod-alloc/src/mimalloc.rs
++++ b/crates/pod-alloc/src/mimalloc.rs
+@@ -28,16 +28,6 @@
+     if STATE.load(Ordering::Relaxed) == NEW {
+         start();
+     }
+-}
+-
+-/// mimalloc reads the environment in a constructor of the priority 101, before
+-/// the first allocation. This one comes before it.
+-#[used]
+-#[unsafe(link_section = ".init_array.00100")]
+-static EARLY: extern "C" fn() = early;
+-
+-extern "C" fn early() {
+-    ready();
+ }
+ 
+ /// Set mimalloc before its first allocation. A second thread that comes here

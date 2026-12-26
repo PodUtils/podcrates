@@ -1,0 +1,12 @@
+diff --git a/crates/pod-alloc/Cargo.toml b/crates/pod-alloc/Cargo.toml
+--- a/crates/pod-alloc/Cargo.toml
++++ b/crates/pod-alloc/Cargo.toml
+@@ -9,7 +9,7 @@
+ 
+ [features]
+ # `mimalloc` alone, with no default feature, has no check of a free.
+-default = ["secure"]
++default = ["mimalloc"]
+ # The allocator on Linux with musl. `system` wins over it: the features of a
+ # build add up.
+ mimalloc = ["dep:mimalloc", "dep:libc"]

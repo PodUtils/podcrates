@@ -1,0 +1,40 @@
+[package]
+name = "pod-alloc"
+description = "The one memory allocator of the static Linux binaries of PodUtils, with its settings: mimalloc in its secure mode on musl, the allocator of the system on each other target; no huge page for its own memory, no process-wide switch, no thread, and one call that gives free memory back."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# `mimalloc` alone, with no default feature, has no check of a free.
+default = ["secure"]
+# The allocator on Linux with musl. `system` wins over it: the features of a
+# build add up.
+mimalloc = ["dep:mimalloc", "dep:libc"]
+# The allocator of the C library on each target: the switch that turns this
+# crate off.
+system = []
+# The guard pages of mimalloc and its checks of each free.
+secure = ["mimalloc", "mimalloc?/secure"]
+# `runtime`: a runtime of tokio whose threads give free memory back.
+tokio = ["dep:tokio"]
+
+[dependencies]
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time"], optional = true }
+
+# Linux with musl alone: glibc and the other systems keep their allocator. So
+# does powerpc64, whose pages of 64 KiB the secure mode of mimalloc refuses.
+[target.'cfg(all(target_os = "linux", target_env = "musl", not(target_arch = "powerpc64")))'.dependencies]
+# The version pins the C sources of the allocator: Cargo.lock holds the sum.
+mimalloc = { version = "=3.7.3", default-features = false, optional = true }
+# madvise(2) and getrlimit(2).
+libc = { version = "0.2", optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+
+[[test]]
+name = "runtime"
+required-features = ["tokio"]

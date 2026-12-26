@@ -28,6 +28,9 @@ mod udf;
 mod warp;
 mod wormhole;
 
+#[global_allocator]
+static ALLOC: pod_alloc::Alloc = pod_alloc::Alloc;
+
 fn main() {
     let target: pod_core::Target = "probe.example:443".parse().expect("a target");
     let mut discipline = pod_term::echo::Discipline::new();
