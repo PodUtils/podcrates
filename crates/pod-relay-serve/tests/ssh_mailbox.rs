@@ -205,7 +205,9 @@ async fn a_message_past_the_mailbox_s_size_ends_its_connection() {
     let (role, _url) = mailbox().await;
     let client = role.socket("/v1/mailbox", "").await.expect("the mailbox's socket");
     assert_eq!(next_text(&client).await["type"], "welcome");
-    let ping = json!({ "type": "ping", "ping": "x".repeat(8 << 20) });
+    // Not much more than the bound: the answer to it would be a message that
+    // the client takes.
+    let ping = json!({ "type": "ping", "ping": "x".repeat(pod_relay_core::ssh::mailbox::MESSAGE_MOST) });
     client.send_text(&ping.to_string()).await.unwrap();
     assert_eq!(closed(&client).await.0, Some(1009));
 }
