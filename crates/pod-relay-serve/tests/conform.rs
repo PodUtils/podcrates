@@ -89,6 +89,7 @@ async fn each_conform_row_of_the_three_relays_passes_on_the_daemon() {
         ("derp.test", "wrong token refused"),
         ("derp.test", "wrong scope refused"),
         ("derp.test:", "token opens a session"),
+        ("derp.test", "split http"),
         ("derp.test", "node token renews a pair"),
         ("iroh.test", "contract version"),
         ("iroh.test", "relays.json"),

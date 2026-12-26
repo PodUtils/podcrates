@@ -54,7 +54,9 @@ impl Web {
         self.send(host, "POST", path, &[], Some(("text/plain", text.into_bytes()))).await
     }
 
-    async fn send(
+    /// `method path` of `host` with `headers` and `body`, a content type and
+    /// its bytes.
+    pub async fn send(
         &self,
         host: &Host,
         method: &'static str,

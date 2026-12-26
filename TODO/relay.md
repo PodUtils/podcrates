@@ -19180,10 +19180,19 @@ sh scripts/plant-each.sh portal-paused-server-cuts portal-ipv6-remembered-alone 
 
 `road` sends `/s/` to the ssh road. A test goes through each route of `routes::ROUTES` and finds the ones that the table does not know.
 
+`podrelay conform` has the row `split http` (`crates/pod-relay-serve/src/conform/split.rs`), required where `/relays.json` offers
+the transport:
+
+- A malformed id gets the `400` of the road. A middleware marks it with `X-Relay-Answer`. The Worker of the version
+  2026-12-25-r4 does not, so its row passes with a remark: a client cannot tell that refusal from a proxy's by the header.
+- The road takes the token of the run. With `--target`, a session brings the first bytes of the target.
+
 ## Prove
 
 ```sh
 cargo test -p pod-relay-serve --all-features --lib route
 cargo test -p pod-relay-serve --all-features --test daemon a_session_of_split_http_passes_through_the_daemon
-sh scripts/plant-each.sh relay-split-road-lost
+cargo test -p pod-relay-serve --all-features --lib conform::split
+cargo test -p pod-relay-serve --all-features --test conform
+sh scripts/plant-each.sh relay-split-road-lost relay-serve-conform-split-unserved
 ```
