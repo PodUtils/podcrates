@@ -51,8 +51,9 @@ where
     /// each link stops at a record boundary, as for a resume, then each
     /// session gives its state and its target. A session whose client was
     /// not let in yet is a visitor's, and goes with nothing. The keeper
-    /// holds nothing after. `move_out` moves each target out of this
-    /// process, or says why it cannot.
+    /// holds nothing after but the places of the sessions whose targets are
+    /// dialed now, which have nothing to move. `move_out` moves each target out
+    /// of this process, or says why it cannot.
     pub async fn hand_over_with<M>(&self, move_out: M) -> Vec<Handed>
     where
         M: Fn(A, SessionId) -> Moving,
@@ -66,7 +67,8 @@ where
         while self.live() > 0 && Instant::now() < deadline {
             tokio::time::sleep(STOP_CHECK).await;
         }
-        let slots: Vec<(SessionId, Slot<A>)> = lock(&self.slots).drain().collect();
+        let slots: Vec<(SessionId, Slot<A>)> =
+            lock(&self.slots).extract_if(|_, slot| !matches!(slot, Slot::Opening { .. })).collect();
         lock(&self.newest).clear();
         let now = Instant::now();
         let mut out = Vec::with_capacity(slots.len());
@@ -103,7 +105,7 @@ where
                     let received = lock(&state).received();
                     out.push(closed(id, secret, self.deadline, received, NOT_STOPPED.to_string()));
                 }
-                Slot::Live { .. } => {}
+                Slot::Opening { .. } | Slot::Live { .. } => {}
             }
         }
         out

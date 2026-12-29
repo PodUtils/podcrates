@@ -19640,3 +19640,48 @@ sh scripts/plant-each.sh ws-ping-waits-in-the-line ws-line-of-writers-has-no-bou
 sh scripts/plant-each.sh ws-line-ends-after-a-pause ws-socket-wakes-the-last-one
 cargo test -p pod-relay --all-features --test reverse_ping_full
 ```
+
+# T-4640: `pod-session`: sessions whose targets are dialed at one moment pass the budget together
+
+**Source:** podnet (`PodUtils/podnet@T-1020`), 2026-12-29.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A far end can keep more sessions than its budget of replay buffers allows. podnet measured a budget of 8 buffers (32 MiB), and the
+node said that it keeps 10 sessions. The memory of the node then has no bound while many clients come at one moment. No place leaks:
+the count is right again when the sessions end.
+
+## Premise
+
+- Read: `serve_admitted_by` in `crates/pod-session/src/far.rs` took the census and compared it with the budget. Then it waited for the
+  dial of the target. Only `run_new_admitted` in `crates/pod-session/src/keep.rs` put the session into the slots, with no second check.
+- Read: `Keeper::admit` counts under the lock of the slots, but a session whose target is dialed had no slot. A handler with no check
+  of a key (`Handler::open_admitted`) asks it before the dial, so it did not see the others.
+- Read: under the end-to-end channel the slot exists before `admit` runs, so that road holds its budget.
+- Read: `pod-relay-serve` counts its sessions in `Admission` before the dial (`crates/pod-relay-serve/src/ssh/layer.rs`). It gives that
+  count back a moment before the keeper has the slot, with no await between the two. Another thread can count between them. Not
+  measured.
+- The measure of podnet was not done again. The test of the Prove shows the defect with 5 openings on a budget of 2.
+
+## Approach
+
+1. `Keeper::reserve` counts and puts a slot `Opening` under one lock, before the dial. The first link takes the slot over under the same
+   lock, so a session counts one time.
+2. The guard `Place` gives the slot back when the dial fails, when it passes its limit, and when the future is dropped, in the dial or
+   while a link carries the session.
+3. A resume asks for no place. A handover moves nothing of a session whose target is dialed, and leaves its place.
+4. `Keeper::census` counts the place as a session with a link. `Keeper::kept` does not count it.
+5. Open: `pod-relay-serve` takes its place from the keeper too, in place of its own count.
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features --test session_budget_dial
+cargo test -p pod-relay --all-features --test reverse_layered a_node_dials_no_more_targets_at_once_than_its_budget_holds
+sh scripts/plant-each.sh session-t4640-a-dial-holds-no-place
+```

@@ -237,6 +237,24 @@ What remains:
   does not wait behind the lost bytes of the copy, nor behind those that a slow
   target did not take.
 
+## The place of a session in the budget
+
+`far::serve`, `serve_admitted` and `serve_admitted_by` give a new session its
+place under one lock with the count, before they dial its target. The place
+goes back when the dial fails, when it takes more than `far::TARGET_LIMIT`, and
+when the caller drops the future.
+
+* `Keeper::census` counts the place of a session whose target is dialed now, as
+  one that a link carries (`Census::live`). So does the count in the refusal of
+  the budget.
+* `Keeper::kept`, which a status shows, does not count it: that session has no
+  target. `kept` can thus be less than the count of a refusal.
+* A session whose client is let in later takes its place when
+  `Keeper::admit` lets the client in.
+* A resume asks for no place: its session has one, also while its target is
+  dialed. A session that a handover brings takes its place with no check of the
+  budget.
+
 ## The line of each resume
 
 The far end sends one event of the kind `session.resume` (`keep::RESUME`,
@@ -377,7 +395,8 @@ lines through `Keeper::with_tell` to podnet's events.
 files of podssh on duplex pipes and the loopback (a stand-in relay,
 targets on `127.0.0.1:0`, the paused clock of tokio for the heartbeat and
 the deadlines), and `tests/session_budget.rs` (what a closing session and
-a closed one hold of the budget), `tests/session_resume_again.rs` and
+a closed one hold of the budget), `tests/session_budget_dial.rs` (the place
+of a session while its target is dialed), `tests/session_resume_again.rs` and
 `tests/session_resume_twice.rs` (the cases of PodUtils/podssh#283: a first
 new link that ends before the greeting, then a resume about 1.1 s later,
 with the old link ended or still alive at the far end; a spare beside a

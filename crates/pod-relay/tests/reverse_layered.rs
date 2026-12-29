@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream};
+use tokio::sync::{mpsc, oneshot};
 
 use pod_relay::reverse::{Handler, Layered, Opening, SessionId as RelayId};
 use pod_session::budget::Tell;
@@ -88,6 +89,31 @@ impl Handler for Byes {
                 tokio::time::sleep(ACKED).await;
                 drop(theirs);
             });
+            Ok(ours)
+        })
+    }
+}
+
+/// What a session at [`Gated`] does: its target is dialed, and answers when
+/// the test says so, or it ends with these words.
+enum Seen {
+    Dial(oneshot::Sender<()>),
+    Ended(String),
+}
+
+/// A target that echoes, once the test lets it answer.
+struct Gated(mpsc::UnboundedSender<Seen>);
+
+impl Handler for Gated {
+    type Stream = DuplexStream;
+
+    fn open(&self, _id: RelayId) -> Opening<DuplexStream> {
+        let (gate, answered) = oneshot::channel();
+        let _ = self.0.send(Seen::Dial(gate));
+        Box::pin(async move {
+            answered.await.map_err(|_| "no answer".to_string())?;
+            let (ours, theirs) = tokio::io::duplex(PIPE);
+            tokio::spawn(echo(theirs));
             Ok(ours)
         })
     }
@@ -294,6 +320,41 @@ async fn a_node_past_its_replay_budget_ends_a_new_session() {
                 client; --resume-deadline and PODSSH_REPLAY_BUFFER of the node change its budget";
     assert_eq!(reason, head);
     assert_eq!(node.kept(), 2);
+}
+
+/// T-4640: sessions that come at one moment, while no target answered yet, do
+/// not pass the budget of the node together, over two relays of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_node_dials_no_more_targets_at_once_than_its_budget_holds() {
+    let settings = Settings::default();
+    let (to, mut seen) = mpsc::unbounded_channel();
+    let node = Layered::new(Gated(to.clone()), settings, 2 * settings.replay_capacity);
+    let beside = node.beside();
+    let mut apps = Vec::new();
+    for n in 1..=5 {
+        let link = session_of(if n % 2 == 0 { &beside } else { &node }, relay_id(n), None).await;
+        let (app, app_end) = tokio::io::duplex(PIPE);
+        let to = to.clone();
+        tokio::spawn(async move {
+            let client = client::start(link, Ask::New, settings, &mut OsEntropy).await.unwrap();
+            let _ = to.send(Seen::Ended(format!("{:?}", client.run(app_end).await)));
+        });
+        apps.push(app);
+    }
+    let (mut gates, mut refused) = (Vec::new(), Vec::new());
+    for _ in 1..=5 {
+        match tokio::time::timeout(LIMIT, seen.recv()).await.unwrap().unwrap() {
+            Seen::Dial(gate) => gates.push(gate),
+            Seen::Ended(why) => refused.push(why),
+        }
+    }
+    assert_eq!((gates.len(), refused.len()), (2, 3), "{refused:?}");
+    assert!(refused.iter().all(|why| why.contains("this node keeps 2 resumable sessions")), "{refused:?}");
+    assert_eq!(node.kept(), 0, "no target answered yet");
+    for gate in gates {
+        gate.send(()).unwrap();
+    }
+    until("the node keeps the two sessions", || node.kept() == 2).await;
 }
 
 /// PodUtils/podssh#112 (podssh T-586): a session whose target ended, and whose client had

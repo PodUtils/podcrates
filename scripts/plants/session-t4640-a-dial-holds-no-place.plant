@@ -1,0 +1,7 @@
+# T-4640: a new session has no place while its target is dialed, so sessions that
+# dial at one moment pass the budget together; the test of 5 openings on a
+# budget of 2 sessions must fail.
+ENTRY=T-4640
+GROUP=session
+EXPECT='test sessions_that_dial_at_one_moment_do_not_pass_the_budget \.\.\. FAILED'
+RUN='cargo test -p pod-session --test session_budget_dial sessions_that_dial_at_one_moment_do_not_pass_the_budget'

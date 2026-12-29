@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/keep/place.rs b/crates/pod-session/src/keep/place.rs
+index 08bf3c876..4e3e17438 100644
+--- a/crates/pod-session/src/keep/place.rs
++++ b/crates/pod-session/src/keep/place.rs
+@@ -75,7 +75,7 @@ where
+         if census.held.saturating_add(each) > budget {
+             return Err(census);
+         }
+-        slots.insert(id, Slot::Opening { admitted: admitted.clone() });
++        let _ = (&mut slots, admitted);
+         Ok((Place { keeper: self, id, link: None }, census))
+     }
+ }

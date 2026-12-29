@@ -8,6 +8,8 @@
 //! ended and keeps its id alone. A run of short logins whose client went away
 //! before it answered the `CLOSE` then holds nothing, where it held a whole
 //! buffer each for the deadline and filled the budget (PodUtils/podssh#112).
+//! A new session has its place before its target is dialed, and counts as one
+//! that a link carries; a dial that fails gives the place back.
 //!
 //! A new session that the budget has no room for is refused with what holds
 //! the budget and when room comes back. The node says the same to the sink
@@ -31,7 +33,8 @@ pub const SAY_EVERY: Duration = Duration::from_secs(60);
 pub struct Census {
     /// The bytes charged.
     pub held: usize,
-    /// The sessions charged that a link carries.
+    /// The sessions charged that a link carries, with those whose target is
+    /// dialed now.
     pub live: usize,
     /// The sessions charged that wait for their client.
     pub waiting: usize,
