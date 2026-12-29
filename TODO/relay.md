@@ -19679,6 +19679,16 @@ the count is right again when the sessions end.
 5. `pod-relay-serve` takes its place from the keeper in the handshake, and holds it until the session ended. `far::Room` gives the id
    of the session. The keeper has the only count, so the counter of `pod-relay-core` goes.
 
+A dial holds its place for `far::TARGET_LIMIT` (10 s) at most. A client that no key let in holds none, however long its target takes.
+
+### Release notes
+
+- `pod-session`: `far::Room` takes the `&SessionId` of the new session. `Keeper::reserve` and `keep::Place` are new: a caller of
+  `accept_with_room` with a budget takes its place there, and holds it across `Keeper::run_new`.
+- `pod-session`: `Keeper::census` and the count in a refusal hold the sessions whose target is dialed now. `Keeper::kept` does not.
+- `pod-relay-core`: `ssh::layer::Admission` is gone. The keeper of `pod-session` has the count.
+- A node and a `podrelay` whose budget is full while targets are dialed refuse a new session. They took it before.
+
 ## Prove
 
 ```sh

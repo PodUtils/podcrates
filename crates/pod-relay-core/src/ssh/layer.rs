@@ -1,8 +1,9 @@
 //! The pure part of the forward road in the resumable layer
 //! (`/v1/layer/<host>/<port>`): the budget of replay buffers, the words of a
-//! refusal for the budget, and the offer of the road in `forward` of `/relays.json`. The sessions, their links and
-//! their targets are the caller's, with the count of what they hold
-//! (`pod-relay-serve` keeps them with `pod-session`).
+//! refusal for the budget, and the offer of the road in `forward` of
+//! `/relays.json`. The sessions, their links and their targets are the
+//! caller's, with the count of what they hold (`pod-relay-serve` keeps them
+//! with `pod-session`).
 
 use serde_json::{Value, json};
 
