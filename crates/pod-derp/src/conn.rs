@@ -74,6 +74,8 @@ struct Inner {
     links: Mutex<HashMap<(Key, LinkId), Arc<Shared>>>,
     incoming: Option<(mpsc::Sender<Link>, tokio::sync::Mutex<mpsc::Receiver<Link>>)>,
     ended: watch::Sender<Option<String>>,
+    idle: tokio::sync::Notify,
+    pong: watch::Sender<Option<[u8; 8]>>,
     restart: Mutex<Option<Restart>>,
     events: Arc<dyn Events>,
     resets: Mutex<(Instant, u32)>,
@@ -121,6 +123,8 @@ impl Conn {
             links: Mutex::new(HashMap::new()),
             incoming,
             ended,
+            idle: tokio::sync::Notify::new(),
+            pong: watch::channel(None).0,
             restart: Mutex::new(None),
             events: setup.events,
             resets: Mutex::new((Instant::now(), 0)),
@@ -222,7 +226,34 @@ impl Conn {
     }
 
     pub(super) fn forget(&self, peer: &Key, id: &LinkId) {
-        lock(&self.inner.links).remove(&(*peer, *id));
+        let mut links = lock(&self.inner.links);
+        links.remove(&(*peer, *id));
+        if links.is_empty() {
+            self.inner.idle.notify_waiters();
+        }
+    }
+
+    pub(crate) async fn idle(&self) {
+        loop {
+            let notice = self.inner.idle.notified();
+            if self.links() == 0 {
+                return;
+            }
+            notice.await;
+        }
+    }
+
+    /// A trial must get its own answer, even if a periodic ping just succeeded.
+    pub(crate) async fn confirm(&self) -> bool {
+        let mut heard = self.inner.pong.subscribe();
+        let nonce = [0xff; 8];
+        self.inner.pong.send_replace(None);
+        let check = async {
+            self.inner.ctl.send(frame::ping(nonce)).await.ok()?;
+            heard.wait_for(|p| *p == Some(nonce)).await.ok()?;
+            Some(())
+        };
+        matches!(tokio::time::timeout(Duration::from_secs(4), check).await, Ok(Some(())))
     }
 }
 
@@ -253,6 +284,9 @@ impl Inner {
             // and the server pings again.
             Frame::Ping(data) => {
                 let _ = self.ctl.try_send(frame::pong(data));
+            }
+            Frame::Pong(data) if data == [0xff; 8] => {
+                self.pong.send_replace(Some(data));
             }
             Frame::Pong(_) | Frame::KeepAlive | Frame::Other { .. } => {}
             Frame::PeerGone { key, reason } => {

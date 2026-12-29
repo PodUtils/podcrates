@@ -69,7 +69,10 @@ async fn a_bound_ends_the_attempt_across_three_silent_servers() {
         err.text().contains("a.test") && err.text().contains("did not answer") && err.text().contains("2 s"),
         "{err}"
     );
-    assert!(err.text().contains("asked 3") && err.text().contains("b.test") && err.text().contains("c.test"), "{err}");
+    assert!(
+        err.text().contains("asked 3") && err.text().contains("b.test") && err.text().contains("3 servers ("),
+        "{err}"
+    );
     let said = missed(&heard);
     assert_eq!(said.len(), 3, "the servers that the bound cut: {said:?}");
     assert!(said[0].contains("a.test") && said[0].contains("bound"), "{said:?}");
@@ -137,8 +140,8 @@ async fn not_here_and_silence_name_each_server() {
     assert_eq!(err.class, Class::Unavailable);
     assert!(
         err.text().contains("asked 2")
-            && err.text().contains("home.test: the node is not connected there (NOT_HERE)")
-            && err.text().contains("b.test: the node did not answer"),
+            && err.text().contains("home.test: NOT_HERE")
+            && err.text().contains("b.test: did not answer"),
         "{err}"
     );
     rest.not_here.store(true, Ordering::SeqCst);
@@ -176,6 +179,7 @@ async fn an_old_ticket_finds_the_ninth_and_thirtieth_servers() {
 
         let (dialer, _) = dialer(&hosts, dial, node.key());
         let start = Instant::now();
+        let dialer = dialer.with_max_servers(n);
         let link = dialer.link_within(Duration::from_secs(15)).await.unwrap();
         let elapsed = start.elapsed();
         eprintln!("server {n} answered after {elapsed:?}");
@@ -185,7 +189,7 @@ async fn an_old_ticket_finds_the_ninth_and_thirtieth_servers() {
         if n == 9 {
             assert!(second < Duration::from_millis(400));
         } else {
-            assert!((Duration::from_secs(1)..Duration::from_millis(1010)).contains(&second));
+            assert!((Duration::from_millis(300)..Duration::from_millis(310)).contains(&second));
         }
         assert!(elapsed < Duration::from_secs(15));
         tokio::time::sleep(Duration::from_millis(5)).await;
@@ -208,4 +212,177 @@ async fn four_pending_dials_fill_the_search() {
     assert_eq!(err.class, Class::Timeout);
     assert_eq!(calls.load(Ordering::SeqCst), 4);
     assert!(err.text().contains("asked 4") && !err.text().contains("e.test"), "{err}");
+}
+
+const SECOND: Duration = Duration::from_secs(1);
+async fn serving(s: &Arc<StandIn>, secret: Arc<Secret>) -> Conn {
+    let setup = Setup { secret, serves: true, events: Arc::new(|_: Event| {}), names: Names::default() };
+    Conn::start(StandIn::server(), s.connect(), setup).await.unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn slow_home_gets_the_full_open() {
+    let home = StandIn::new(0);
+    let node = serving(&home, Arc::new(Secret::random(&mut OsEntropy).unwrap())).await;
+    home.ack_delay_ms.store(1600, Ordering::SeqCst);
+    let (d, _) = dialer(&["a.test", "b.test", "c.test", "d.test", "e.test"], routed(&[("a.test", &home)]), node.key());
+    let _link = d.link_within(15 * SECOND).await.unwrap();
+    assert_eq!(home.logins.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn last_winner_precedes_the_ticket_after_disconnect() {
+    let away = StandIn::new(0);
+    let node = serving(&away, Arc::new(Secret::random(&mut OsEntropy).unwrap())).await;
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let log = calls.clone();
+    let dial = routed(&[("b.test", &away)]);
+    let (d, _) = dialer(
+        &["a.test", "b.test"],
+        Arc::new(move |s| {
+            log.lock().unwrap().push(s.clone());
+            dial(s)
+        }),
+        node.key(),
+    );
+    drop(d.link().await.unwrap());
+    away.cut(&d.key().0);
+    tokio::time::sleep(SECOND).await;
+    assert!(d.server().await.is_none());
+    calls.lock().unwrap().clear();
+    let _link = d.link().await.unwrap();
+    assert_eq!(calls.lock().unwrap()[0], server("b.test"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn interrupted_search_advances_the_tail() {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let log = calls.clone();
+    let dial: Dial = Arc::new(move |s| {
+        log.lock().unwrap().push(s.clone());
+        Box::pin(std::future::pending())
+    });
+    let (d, _) = dialer(&["a.test", "b.test", "c.test", "d.test", "e.test", "f.test"], dial, pod_derp::Key([0; 32]));
+    for _ in 0..2 {
+        d.link_within(3 * SECOND).await.unwrap_err();
+    }
+    let calls = calls.lock().unwrap();
+    assert_eq!(calls[4], server("a.test"));
+    assert_eq!(calls[5], server("e.test"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn hung_dials_make_room_in_four_seconds() {
+    let away = StandIn::new(0);
+    let node = serving(&away, Arc::new(Secret::random(&mut OsEntropy).unwrap())).await;
+    let dial: Dial =
+        Arc::new(move |s| if s.host == "f.test" { away.dial()(s) } else { Box::pin(std::future::pending()) });
+    let (d, _) = dialer(&["a.test", "b.test", "c.test", "d.test", "e.test", "f.test"], dial, node.key());
+    d.link_within(7 * SECOND).await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_cancel_and_a_miss_preserve_other_links() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let home = StandIn::new(0);
+    let node = serving(&home, Arc::new(Secret::random(&mut OsEntropy).unwrap())).await;
+    let (d, _) = dialer(&["a.test", "b.test"], routed(&[("a.test", &home)]), node.key());
+    let mut link = d.link().await.unwrap();
+    let mut peer = node.accept().await.unwrap();
+    home.ack_delay_ms.store(9000, Ordering::SeqCst);
+    assert!(tokio::time::timeout(SECOND, d.link()).await.is_err());
+    assert_eq!(d.server().await, Some(server("a.test")));
+    d.link().await.unwrap_err();
+    assert_eq!(d.server().await, Some(server("a.test")));
+    home.ack_delay_ms.store(0, Ordering::SeqCst);
+    link.write_u8(73).await.unwrap();
+    assert_eq!(peer.read_u8().await.unwrap(), 73);
+}
+
+#[tokio::test(start_paused = true)]
+async fn two_answers_reset_the_loser() {
+    let (a, b) = (StandIn::new(0), StandIn::new(0));
+    let secret = Arc::new(Secret::random(&mut OsEntropy).unwrap());
+    let first = serving(&a, secret.clone()).await;
+    let second = serving(&b, secret).await;
+    a.ack_delay_ms.store(1600, Ordering::SeqCst);
+    let (d, _) = dialer(&["a.test", "b.test"], routed(&[("a.test", &a), ("b.test", &b)]), first.key());
+    let _link = d.link().await.unwrap();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(a.forwarded.load(Ordering::SeqCst) >= 2);
+    assert_eq!(second.links(), 1);
+    assert_eq!(first.links(), 0);
+    assert_eq!(a.connected(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn deadline_closes_all_new_connections() {
+    let a = StandIn::new(0);
+    let node = serving(&a, Arc::new(Secret::random(&mut OsEntropy).unwrap())).await;
+    a.ack_delay_ms.store(5000, Ordering::SeqCst);
+    let b = StandIn::new(0);
+    let (d, _) = dialer(&["a.test", "b.test"], routed(&[("a.test", &a), ("b.test", &b)]), node.key());
+    d.link_within(2 * SECOND).await.unwrap_err();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!((a.connected(), b.connected(), node.links()), (1, 0, 0));
+}
+
+#[tokio::test(start_paused = true)]
+async fn hint_can_arrive_during_home_or_never() {
+    let (home, away) = (StandIn::new(0), StandIn::new(0));
+    let node = serving(&away, Arc::new(Secret::random(&mut OsEntropy).unwrap())).await;
+    away.ack_delay_ms.store(1600, Ordering::SeqCst);
+    let dial = routed(&[("a.test", &home), ("hint.test", &away)]);
+    let (d, _) = dialer(&["a.test"], dial.clone(), node.key());
+    let d = d.with_hint(|| async {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        Some(server("hint.test"))
+    });
+    let _link = d.link_within(2 * SECOND).await.unwrap();
+    assert_eq!(d.server().await, Some(server("hint.test")));
+    home.not_here.store(true, Ordering::SeqCst);
+    let (other, _) = dialer(&["a.test"], dial, node.key());
+    assert_eq!(other.with_hint(std::future::pending).link_within(SECOND).await.unwrap_err().class, Class::NotFound);
+}
+
+#[tokio::test(start_paused = true)]
+async fn budget_repeats_tailcat_and_rotates_the_rest() {
+    let servers = pod_derp::servers::fleet_with(true);
+    let ticket = Ticket { server: servers[0].clone(), node: PublicKey([0; 32]), derp: pod_derp::Key([0; 32]) };
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let calls = log.clone();
+    let dial: Dial = Arc::new(move |s| {
+        calls.lock().unwrap().push(s.clone());
+        Box::pin(async { Err(Failure::new(Stage::Connect, Class::Unavailable, "failed")) })
+    });
+    let d =
+        Dialer::new(&ticket, &servers, dial, Arc::new(|_: Event| {}), Names::default()).unwrap().with_max_servers(6);
+    for i in 0..2 {
+        let error = d.link().await.unwrap_err();
+        assert!(error.text().contains("6 servers (") && error.text().len() < 180);
+        let batch = std::mem::take(&mut *log.lock().unwrap());
+        assert_eq!(batch[..4], servers[..4]);
+        assert_eq!(batch[4..], servers[4 + i * 2..6 + i * 2]);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_handshake_extends_the_first_open() {
+    let away = StandIn::new(0);
+    let node = serving(&away, Arc::new(Secret::random(&mut OsEntropy).unwrap())).await;
+    away.ack_delay_ms.store(1600, Ordering::SeqCst);
+    let dial = routed(&[("b.test", &away)]);
+    let (d, _) = dialer(
+        &["a.test", "b.test"],
+        Arc::new(move |s| {
+            let io = dial(s);
+            Box::pin(async move {
+                tokio::time::sleep(Duration::from_millis(600)).await;
+                io.await
+            })
+        }),
+        node.key(),
+    );
+    let _link = d.link_within(3 * SECOND).await.unwrap();
+    assert_eq!(node.links(), 1);
 }

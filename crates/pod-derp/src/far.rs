@@ -68,7 +68,19 @@ pub struct Roam {
     pub moved: Moved,
 }
 
+/// A move relative to the server of the original ticket.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Move {
+    pub server: Server,
+    pub home: bool,
+}
+
 impl Roam {
+    /// Receive structured moves without parsing log messages.
+    pub fn reporting(servers: Vec<Server>, home: Server, report: impl Fn(Move) + Send + Sync + 'static) -> Self {
+        Self { servers, moved: Arc::new(move |server| report(Move { server: server.clone(), home: *server == home })) }
+    }
+
     /// No move: the node calls its home again, for ever.
     pub fn stay() -> Roam {
         Roam { servers: Vec::new(), moved: Arc::new(|_: &Server| {}) }
@@ -263,18 +275,14 @@ pub async fn serve_roaming<A, O, F>(
                 if node.server == returns.home {
                     conn.ended().await;
                     returns.lost();
-                } else {
-                    tokio::select! {
-                        biased;
-                        home = returns.until_home(&node, &serve) => {
-                            serving.draining(true);
-                            drains.push(serving);
-                            announce(&mut node, &roam, &returns.home, true);
-                            next = Some(home);
-                            continue;
-                        }
-                        _ = conn.ended() => {}
+                } else if let Some(home) = returns.until_home(&node, &serve, conn).await {
+                    if conn.why_ended().is_none() {
+                        serving.draining(true);
+                        drains.push(serving);
                     }
+                    announce(&mut node, &roam, &returns.home, true);
+                    next = Some(home);
+                    continue;
                 }
                 let why = conn.why_ended().unwrap_or_else(|| "it closed".to_string());
                 node.say(Event::warn(ENDED, format!("the connection to the DERP server {} ended: {why}", node.server)));

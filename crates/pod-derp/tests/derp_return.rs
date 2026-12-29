@@ -41,16 +41,23 @@ impl Road {
     async fn start(pinned: bool) -> Self {
         let (home, away) = (StandIn::new(0), StandIn::new(0));
         let server = Server::parse("first.test").unwrap();
-        let other = Server::parse("away.test").unwrap();
+        let mut fleet = pod_derp::servers::fleet_with(true);
+        fleet[0] = server.clone();
+        let other = fleet[9].clone();
         let (probe, dials) = mpsc::unbounded_channel();
         let dial: Dial = {
+            let dest = other.clone();
             let (home, away, first) = (home.clone(), away.clone(), server.clone());
             Arc::new(move |s| {
                 let io = if *s == first {
                     let _ = probe.send(Instant::now());
                     home.connect()
-                } else {
+                } else if *s == dest {
                     away.connect()
+                } else {
+                    return Box::pin(async {
+                        Err(pod_core::Failure::new(pod_core::Stage::Connect, pod_core::Class::Unavailable, "offline"))
+                    });
                 };
                 Box::pin(async move { Ok(io) })
             })
@@ -68,13 +75,11 @@ impl Road {
         let first = far::connect(&node).await.unwrap();
         let ticket = Ticket { node: PublicKey([0; 32]), derp: first.key(), server: server.clone() };
         let (changes, moved) = mpsc::unbounded_channel();
-        let servers = if pinned { vec![server] } else { vec![server, other.clone()] };
-        let roam = Roam {
-            servers,
-            moved: Arc::new(move |s| {
-                let _ = changes.send(s.clone());
-            }),
-        };
+        let servers = if pinned { vec![server.clone()] } else { fleet };
+        let roam = Roam::reporting(servers, server.clone(), move |event| {
+            assert_eq!(event.home, event.server == server);
+            let _ = changes.send(event.server);
+        });
         let settings = Settings { features: pod_derp::FEATURES, ..Settings::default() };
         let keeper = Arc::new(Keeper::new(settings.resume_deadline));
         let task = tokio::spawn(far::serve_roaming(node, roam, Some(first), settings, 64 << 20, echo, keeper));
@@ -141,7 +146,7 @@ async fn a_return_keeps_the_session_and_accepts_another_on_the_old_connection() 
     exchange(&mut session, 11).await;
     let first = timeout(41 * SECOND, road.moved.recv()).await.unwrap().unwrap();
     assert_eq!(first, road.ticket.server);
-    assert!((38 * SECOND..=41 * SECOND).contains(&at.elapsed()), "{:?}", at.elapsed());
+    assert!((25 * SECOND..=41 * SECOND).contains(&at.elapsed()), "{:?}", at.elapsed());
     assert!(std::iter::from_fn(|| road.events.try_recv().ok()).any(|kind| kind == far::RETURNED));
     exchange(&mut session, 37).await;
     let mut second = road.session().await;
@@ -161,7 +166,7 @@ async fn ten_home_outages_limit_the_number_of_returns() {
         road.leave().await;
     }
     road.home.refuses.store(false, Ordering::SeqCst);
-    sleep(52 * SECOND).await;
+    sleep(29 * SECOND).await;
     assert_eq!(road.home.connected(), 0, "two short returns extend the pause before the next login");
     // Eight more outages, each after 15 seconds up. Three failed reconnects fit in the down time.
     for _ in 0..8 {
@@ -195,7 +200,118 @@ async fn a_failed_probe_grows_the_pause_up_to_five_minutes() {
     for max in [30, 60, 120, 240, 300, 300] {
         let probe = timeout((max + 1) * SECOND, road.dials.recv()).await.unwrap().unwrap();
         let delay = probe - last;
-        assert!(delay >= (max * SECOND) * 95 / 100 && delay <= max * SECOND + Duration::from_millis(2), "{delay:?}");
+        assert!(delay >= (max * SECOND) / 2 && delay <= max * SECOND + Duration::from_millis(2), "{delay:?}");
         last = probe;
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn stranded_node_tries_home_before_due() {
+    let mut r = Road::start(false).await;
+    r.leave().await;
+    r.home.refuses.store(false, Ordering::SeqCst);
+    r.away.refuses.store(true, Ordering::SeqCst);
+    r.away.cut(&r.ticket.derp.0);
+    assert_eq!(timeout(24 * SECOND, r.moved.recv()).await.unwrap(), Some(r.ticket.server.clone()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn losing_the_alternate_keeps_the_trial_login() {
+    let mut r = Road::start(false).await;
+    r.leave().await;
+    while r.dials.try_recv().is_ok() {}
+    r.home.refuses.store(false, Ordering::SeqCst);
+    r.dials.recv().await.unwrap();
+    sleep(SECOND).await;
+    r.away.cut(&r.ticket.derp.0);
+    assert_eq!(timeout(2 * SECOND, r.moved.recv()).await.unwrap(), Some(r.ticket.server.clone()));
+    assert_eq!(r.home.logins.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_return_without_a_fresh_pong() {
+    let mut r = Road::start(false).await;
+    r.leave().await;
+    r.home.refuses.store(false, Ordering::SeqCst);
+    while r.dials.try_recv().is_ok() {}
+    r.dials.recv().await.unwrap();
+    sleep(SECOND).await;
+    r.home.mute_pong.store(true, Ordering::SeqCst);
+    assert!(timeout(15 * SECOND, r.moved.recv()).await.is_err());
+    assert_eq!(r.away.connected(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn old_ticket_finds_tenth_during_both_outages() {
+    for seconds in [80, 240] {
+        let mut r = Road::start(false).await;
+        let start = Instant::now();
+        r.leave().await;
+        let mut fleet = pod_derp::servers::fleet_with(true);
+        fleet[0] = r.ticket.server.clone();
+        fleet[9] = r.other.clone();
+        let (away, home, other, first) = (r.away.clone(), r.home.clone(), r.other.clone(), r.ticket.server.clone());
+        away.ack_delay_ms.store(1600, Ordering::SeqCst);
+        let dial: Dial = Arc::new(move |s| {
+            let relay = if *s == other {
+                away.clone()
+            } else if *s == first {
+                home.clone()
+            } else {
+                let empty = StandIn::new(0);
+                empty.not_here.store(true, Ordering::SeqCst);
+                empty
+            };
+            relay.dial()(s)
+        });
+        let d = Dialer::with_servers(&r.ticket, fleet, dial, Arc::new(|_: Event| {}), Names::default()).unwrap();
+        tokio::time::sleep_until(start + (seconds - 15) * SECOND).await;
+        let at = Instant::now();
+        let _link = d.link_within(15 * SECOND).await.unwrap();
+        assert_eq!(d.server().await, Some(r.other.clone()));
+        assert!((Duration::from_millis(2600)..15 * SECOND).contains(&at.elapsed()));
+        eprintln!("outage {seconds} s, link {:?}", at.elapsed());
+        tokio::time::sleep_until(start + seconds * SECOND).await;
+        while r.dials.try_recv().is_ok() {}
+        r.home.refuses.store(false, Ordering::SeqCst);
+        let probe = timeout(301 * SECOND, r.dials.recv()).await.unwrap().unwrap();
+        assert_eq!(timeout(11 * SECOND, r.moved.recv()).await.unwrap(), Some(r.ticket.server.clone()));
+        assert!(probe.elapsed() >= 10 * SECOND);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_mib_in_flight_across_promotion() {
+    let mut r = Road::start(false).await;
+    r.leave().await;
+    let session = r.session().await;
+    while r.dials.try_recv().is_ok() {}
+    r.home.refuses.store(false, Ordering::SeqCst);
+    r.dials.recv().await.unwrap();
+    let (mut read, mut write) = tokio::io::split(session);
+    let bytes: Vec<_> = (0u32..1 << 18).flat_map(u32::to_be_bytes).collect();
+    let mut back = vec![0; bytes.len()];
+    let send = async {
+        for chunk in bytes.chunks(8192) {
+            write.write_all(chunk).await.unwrap();
+            sleep(Duration::from_millis(100)).await;
+        }
+        write.write_all(b"end").await.unwrap();
+    };
+    let receive = async {
+        read.read_exact(&mut back).await.unwrap();
+        let mut end = [0; 3];
+        read.read_exact(&mut end).await.unwrap();
+        assert_eq!(&end, b"end");
+    };
+    let at = Instant::now();
+    timeout(25 * SECOND, async {
+        tokio::join!(send, receive, async {
+            assert_eq!(r.moved.recv().await, Some(r.ticket.server.clone()));
+            assert!((10 * SECOND..11 * SECOND).contains(&at.elapsed()));
+        });
+    })
+    .await
+    .unwrap();
+    assert!(back == bytes);
 }

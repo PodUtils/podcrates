@@ -331,6 +331,10 @@ impl Link {
         }
     }
 
+    pub(super) fn cancel(&self) {
+        self.shared.fail("the client cancelled the link", true);
+    }
+
     pub(super) fn miss(&self) -> Option<Miss> {
         self.shared.miss()
     }

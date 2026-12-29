@@ -136,8 +136,9 @@ pub(super) async fn write_loop(
         // output: a guard there may not live across any branch's await.
         let frame = tokio::select! {
             biased;
-            _ = async { drop(ended.wait_for(Option::is_some).await) } => None,
+            // The last control packet can be the RESET of a losing OPEN.
             Some(frame) = ctl.recv() => Some(frame),
+            _ = async { drop(ended.wait_for(Option::is_some).await) } => None,
             Some(frame) = data.recv() => {
                 if let Some(bucket) = bucket.as_mut() {
                     bucket.take(frame.len()).await;

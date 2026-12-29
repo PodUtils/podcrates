@@ -91,6 +91,8 @@ pub struct StandIn {
     pub refuses: AtomicBool,
     /// Answer a packet to a key that is not connected with `PEER_GONE` and
     /// the reason `NOT_HERE`, as derper does.
+    pub ack_delay_ms: AtomicUsize,
+    pub mute_pong: AtomicBool,
     pub not_here: AtomicBool,
 }
 
@@ -109,6 +111,8 @@ impl StandIn {
             overflowed: AtomicUsize::new(0),
             logins: AtomicUsize::new(0),
             refuses: AtomicBool::new(false),
+            ack_delay_ms: AtomicUsize::new(0),
+            mute_pong: AtomicBool::new(false),
             not_here: AtomicBool::new(false),
         })
     }
@@ -219,7 +223,7 @@ impl StandIn {
             let Some((kind, body)) = frame else { break };
             match kind {
                 0x04 if body.len() >= 32 => self.forward(&key, &body),
-                0x12 if body.len() >= 8 => {
+                0x12 if body.len() >= 8 && !self.mute_pong.load(Ordering::SeqCst) => {
                     queue.push(derp(0x13, &body[..8]));
                 }
                 _ => {}
@@ -250,7 +254,19 @@ impl StandIn {
             return;
         };
         self.forwarded.fetch_add(1, Ordering::SeqCst);
-        if queue.push(derp(0x05, &[&from[..], &body[32..]].concat())) {
+        let frame = derp(0x05, &[&from[..], &body[32..]].concat());
+        let delay = self.ack_delay_ms.load(Ordering::SeqCst);
+        if delay != 0
+            && matches!(
+                crate::packet::Packet::decode(&body[32..]).map(|p| p.body),
+                Ok(crate::packet::Body::Ack(_) | crate::packet::Body::Data { .. })
+            )
+        {
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(delay as u64)).await;
+                queue.push(frame);
+            });
+        } else if queue.push(frame) {
             self.overflowed.fetch_add(1, Ordering::SeqCst);
         }
     }

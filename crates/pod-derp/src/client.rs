@@ -1,12 +1,13 @@
 //! The client of the DERP road: a connection to the node's server, under a
 //! key of this run's, and a link of the resumable layer on it; after each
 //! lost link a new one, on the connection while it lives, else on a new
-//! one. The ticket's server is first; then, for a server of the fleet, the
-//! others of the fleet, where a node whose home went away calls the next
-//! one home. The node's key, which the client sends to, is the ticket's; the
+//! one. Start at the last winner, hint and ticket server. Give the home
+//! fleet priority and rotate through the remaining servers. The node's key, which the client sends to, is the ticket's; the
 //! end-to-end channel above the layer checks the node's identity.
 
-use futures_util::stream::{FuturesUnordered, StreamExt};
+use crate::search::{self, Limits, Rank};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::Instant;
@@ -31,57 +32,30 @@ use crate::Names;
 /// missed: its name, and why (no answer in its limit, `NOT_HERE`, a refusal).
 pub const MISSED: &str = "derp.missed";
 
-const PARALLEL: usize = 4;
-const HEAD_START: Duration = Duration::from_secs(1);
-const STAGGER: Duration = Duration::from_millis(500);
-/// Allow an OPEN retransmission while other servers wait for a slot.
-const SEARCH_OPEN: Duration = Duration::from_secs(1);
+/// A client completed the DERP handshake at a new server.
+pub const LOGIN: &str = "derp.login";
 
-/// A losing attempt must stop the wire tasks, including the link driver.
-struct Candidate(Option<Conn>);
-
-impl Drop for Candidate {
-    fn drop(&mut self) {
-        if let Some(conn) = &self.0 {
-            conn.close();
-        }
-    }
-}
+/// Four tailcat servers and two more waves of four.
+pub const DEFAULT_MAX_SERVERS: usize = 12;
+const DIAL_LIMIT: Duration = Duration::from_secs(4);
+type Hint = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<Server>> + Send>> + Send + Sync>;
+type Reason = (Class, String);
 
 #[derive(Default)]
-struct Search {
-    asked: Vec<(usize, Option<(Class, String)>)>,
+struct State {
+    live: Option<Conn>,
+    last: Option<Server>,
+    cursor: Option<Server>,
 }
 
-impl Search {
-    fn miss(&mut self, dialer: &Dialer, turn: usize, failure: (Class, String)) {
-        let (at, result) = &mut self.asked[turn];
-        dialer.events.event(Event::info(MISSED, format!("DERP server {}: {}", dialer.servers[*at], failure.1)));
-        *result = Some(failure);
-    }
-
-    fn failure(&self, servers: &[Server], bound: Option<Duration>) -> Failure {
-        let mut reasons = Vec::new();
-        let mut absent = !self.asked.is_empty();
-        for (at, result) in &self.asked {
-            let server = &servers[*at];
-            let (class, why) =
-                result.as_ref().map_or((Class::Timeout, "did not answer before the bound"), |(c, s)| (*c, s.as_str()));
-            absent &= class == Class::NotFound;
-            reasons.push(format!("{server}: {why}"));
+// The driver holds the connection until it queues the RESET. Dropping the
+// last connection handle then lets the writer flush it before the close.
+struct Opening(Option<Link>);
+impl Drop for Opening {
+    fn drop(&mut self) {
+        if let Some(link) = &self.0 {
+            link.cancel();
         }
-        let count = self.asked.len();
-        let detail = reasons.join("; ");
-        let mut text = format!("asked {count} DERP servers for the node: {detail}");
-        let class = if let Some(bound) = bound {
-            text.push_str(&format!(" (bound {})", secs(bound)));
-            Class::Timeout
-        } else if absent {
-            Class::NotFound
-        } else {
-            Class::Unavailable
-        };
-        Failure::new(Stage::Relay, class, text)
     }
 }
 
@@ -102,8 +76,9 @@ pub struct Dialer {
     home: Server,
     /// The bound of each [`Dialer::link`], across the servers.
     bound: Option<Duration>,
-    /// The connection, and the place of its server in `servers`.
-    conn: Mutex<Option<(usize, Conn)>>,
+    state: Mutex<State>,
+    maximum: usize,
+    hint: Option<Hint>,
 }
 
 impl Dialer {
@@ -147,7 +122,9 @@ impl Dialer {
             names,
             home,
             bound: None,
-            conn: Mutex::new(None),
+            state: Mutex::default(),
+            maximum: DEFAULT_MAX_SERVERS,
+            hint: None,
         })
     }
 
@@ -159,7 +136,24 @@ impl Dialer {
         self
     }
 
-    /// The servers, in the order that this client tries them.
+    /// Limit distinct servers per link, including any hint. Zero disables search.
+    #[must_use]
+    pub fn with_max_servers(mut self, maximum: usize) -> Self {
+        self.maximum = maximum;
+        self
+    }
+
+    /// Poll one source on each search. The caller verifies the record.
+    #[must_use]
+    pub fn with_hint<F: Future<Output = Option<Server>> + Send + 'static>(
+        mut self,
+        source: impl Fn() -> F + Send + Sync + 'static,
+    ) -> Self {
+        self.hint = Some(Arc::new(move || Box::pin(source())));
+        self
+    }
+
+    /// Configured order before priority and rotation.
     pub fn servers(&self) -> &[Server] {
         &self.servers
     }
@@ -171,133 +165,194 @@ impl Dialer {
 
     /// The server of the connection, while one lives.
     pub async fn server(&self) -> Option<Server> {
-        let slot = self.conn.lock().await;
-        slot.as_ref().filter(|(_, conn)| conn.why_ended().is_none()).map(|(_, conn)| conn.server().clone())
+        let state = self.state.lock().await;
+        state.live.as_ref().filter(|c| c.why_ended().is_none()).map(|c| c.server().clone())
     }
 
-    /// A new link to the node, which it answered: at the server of the
-    /// connection while it lives, then in a staggered search; else
-    /// why none answered (stage `Relay`, class `Unavailable`). Each server
-    /// that is missed is an event ([`MISSED`]). With a bound
-    /// ([`Dialer::with_bound`]) the whole attempt ends in it, as
-    /// [`Dialer::link_within`] does. If all servers answer `NOT_HERE`, the failure has class `NotFound`.
+    /// Open a link. NotFound means every server asked replied NOT_HERE.
     pub async fn link(&self) -> Result<Link, Failure> {
-        match self.bound {
-            Some(bound) => self.link_within(bound).await,
-            None => self.attempt(&mut Search::default()).await,
-        }
+        self.attempt(self.bound).await
     }
 
-    /// [`Dialer::link`], with `bound` for the whole attempt across the
-    /// servers. Its timeout names the servers asked, their replies and the bound.
+    /// Bound the whole search, including the wait for the dialer.
     pub async fn link_within(&self, bound: Duration) -> Result<Link, Failure> {
-        let mut search = Search::default();
-        if let Ok(done) = tokio::time::timeout(bound, self.attempt(&mut search)).await {
-            return done;
-        }
-        for (at, result) in &search.asked {
-            if result.is_none() {
-                self.events.event(Event::info(
-                    MISSED,
-                    format!("DERP server {}: did not answer before the bound", self.servers[*at]),
-                ));
-            }
-        }
-        Err(search.failure(&self.servers, Some(bound)))
+        self.attempt(Some(bound)).await
     }
 
-    async fn attempt(&self, search: &mut Search) -> Result<Link, Failure> {
-        let mut slot = self.conn.lock().await;
-        let mut live = slot.take().filter(|(_, conn)| conn.why_ended().is_none());
-        if self.servers.len() == 1 {
-            search.asked.push((0, None));
-            let result = async {
-                let conn = self.connection(0, live.take().map(|(_, c)| c)).await?;
-                *slot = Some((0, conn.clone()));
-                self.open(&conn, OPEN_LIMIT).await
-            }
-            .await;
-            return result.map_err(|why| {
-                search.miss(self, 0, why);
-                search.failure(&self.servers, None)
-            });
+    fn order(&self, state: &State) -> (Vec<(Server, Rank)>, Vec<Server>) {
+        let mut order = Vec::new();
+        if let Some(last) = &state.last
+            && *last != self.home
+        {
+            order.push((last.clone(), Rank::Priority));
         }
-        let first =
-            live.as_ref().map(|(at, _)| *at).or_else(|| self.servers.iter().position(|s| *s == self.home)).unwrap_or(0);
-        let mut order = std::iter::once(first).chain((0..self.servers.len()).filter(|at| *at != first));
-        let mut running = FuturesUnordered::new();
-        let mut launch = Instant::now();
-        loop {
-            let more = search.asked.len() < self.servers.len();
-            if more && running.len() < PARALLEL && Instant::now() >= launch {
-                let at = order.next().expect("another server");
-                let turn = search.asked.len();
-                search.asked.push((at, None));
-                let existing = live.take().map(|(_, c)| c);
-                let limit = if self.servers.len() - turn > PARALLEL { SEARCH_OPEN } else { OPEN_LIMIT };
-                running.push(async move { (turn, at, self.ask(at, existing, limit).await) });
-                launch = Instant::now() + if turn == 0 { HEAD_START } else { STAGGER };
+        if self.servers.contains(&self.home) {
+            order.push((self.home.clone(), Rank::Extended));
+        }
+        let fleet = self.home.fleet_name();
+        let mut rest: Vec<_> =
+            self.servers.iter().filter(|s| **s != self.home && Some(*s) != state.last.as_ref()).collect();
+        // A large home fleet must rotate too, or it would consume the whole budget.
+        if let Some(name) = fleet {
+            rest.sort_by_cached_key(|s| s.fleet_name() != Some(name));
+        }
+        let own = rest.iter().take_while(|s| fleet.is_some() && s.fleet_name() == fleet).count();
+        let fixed = if own + order.len() + usize::from(self.hint.is_some()) < self.maximum { own } else { 0 };
+        let tail = &mut rest[fixed..];
+        if let Some(at) = tail.iter().position(|s| state.cursor.as_ref() == Some(*s)) {
+            tail.rotate_left(at);
+        }
+        let rotation = tail.iter().copied().cloned().collect();
+        order.extend(rest.into_iter().map(|s| (s.clone(), Rank::Normal)));
+        (order, rotation)
+    }
+
+    async fn attempt(&self, bound: Option<Duration>) -> Result<Link, Failure> {
+        let deadline = bound.map(|d| Instant::now() + d);
+        let mut state = if let Some(end) = deadline {
+            tokio::time::timeout_at(end, self.state.lock()).await.map_err(|_| self.failure(Vec::new(), bound))?
+        } else {
+            self.state.lock().await
+        };
+        let live = state.live.clone().filter(|c| c.why_ended().is_none());
+        let (order, rotation) = self.order(&state);
+        let limits = Limits {
+            maximum: self.maximum,
+            parallel: 4,
+            stagger: Duration::from_millis(300),
+            grace: DIAL_LIMIT,
+            deadline,
+        };
+        let hint = async {
+            match &self.hint {
+                Some(source) => source().await,
+                None => None,
             }
-            let can_launch = search.asked.len() < self.servers.len() && running.len() < PARALLEL;
-            tokio::select! {
-                biased;
-                Some((turn, at, result)) = running.next(), if !running.is_empty() => {
-                    match result {
-                        Ok((conn, link)) => {
-                            *slot = Some((at, conn));
-                            return Ok(link);
-                        }
-                        Err((class, why)) => {
-                            search.miss(self, turn, (class, why));
-                        }
-                    }
-                    launch = Instant::now();
-                    if search.asked.len() == self.servers.len() && running.is_empty() { break; }
+        };
+        let result = search::search(order, limits, hint, |server, rank, retry: Option<Conn>| {
+            if rank == Rank::Normal
+                && let Some(at) = rotation.iter().position(|s| *s == server)
+            {
+                state.cursor = Some(rotation[(at + 1) % rotation.len()].clone());
+            }
+            let existing = retry.or_else(|| live.clone().filter(|c| *c.server() == server));
+            self.ask(server, rank, existing)
+        })
+        .await;
+        if let Some((server, (conn, link))) = result.winner {
+            for (s, why) in result.others {
+                if let Some((_, text)) = why {
+                    self.missed(&s, &text);
                 }
-                _ = tokio::time::sleep_until(launch), if can_launch => {}
             }
-        }
-        Err(search.failure(&self.servers, None))
-    }
-
-    async fn ask(&self, at: usize, existing: Option<Conn>, limit: Duration) -> Result<(Conn, Link), (Class, String)> {
-        let mut candidate = Candidate(Some(self.connection(at, existing).await?));
-        let link = self.open(candidate.0.as_ref().unwrap(), limit).await?;
-        Ok((candidate.0.take().unwrap(), link))
-    }
-
-    async fn connection(&self, at: usize, existing: Option<Conn>) -> Result<Conn, (Class, String)> {
-        match existing {
-            Some(conn) => Ok(conn),
-            None => {
-                self.connect(at).await.map_err(|why| (Class::Unavailable, format!("no connection: {}", why.chain())))
+            if let Some(old) = state.live.replace(conn)
+                && *old.server() != server
+            {
+                old.close();
             }
+            state.last = Some(server);
+            Ok(link)
+        } else {
+            Err(self.failure(result.others, bound.filter(|_| result.expired)))
         }
     }
 
-    async fn open(&self, conn: &Conn, limit: Duration) -> Result<Link, (Class, String)> {
-        let link = conn.open_link(self.node, &mut OsEntropy).map_err(|why| (Class::Unavailable, why.chain()))?;
+    fn missed(&self, s: &Server, text: &str) {
+        self.events.event(Event::info(MISSED, format!("DERP server {s}: {text}")));
+    }
+
+    fn failure(&self, results: Vec<(Server, Option<Reason>)>, bound: Option<Duration>) -> Failure {
+        let count = results.len();
+        let mut absent = 0;
+        let mut misses = servers::Misses::default();
+        for (s, answer) in results {
+            let (class, why) = answer.unwrap_or_else(|| (Class::Timeout, "did not answer before the bound".into()));
+            self.missed(&s, &why);
+            absent += usize::from(class == Class::NotFound);
+            let reason = match class {
+                Class::NotFound => "NOT_HERE",
+                Class::Timeout => "did not answer",
+                _ => "connection or link failed",
+            };
+            misses.add(&s, reason.to_string().into(), 0);
+        }
+        let mut text = format!(
+            "asked {count} DERP servers, {absent} NOT_HERE, {} other: {}",
+            count - absent,
+            misses.grouped().join("; ")
+        );
+        let class = if let Some(d) = bound {
+            text.push_str(&format!(" (bound {})", secs(d)));
+            Class::Timeout
+        } else if count > 0 && count == absent {
+            Class::NotFound
+        } else {
+            Class::Unavailable
+        };
+        Failure::new(Stage::Relay, class, text)
+    }
+
+    async fn ask(
+        &self,
+        server: Server,
+        rank: Rank,
+        existing: Option<Conn>,
+    ) -> Result<(Conn, Link), search::Miss<Reason, Conn>> {
+        let start = Instant::now();
+        let failed = |why: Failure| search::Miss { reason: (Class::Unavailable, why.chain()), retry: None };
+        let conn = if let Some(conn) = existing {
+            conn
+        } else {
+            let dial = self.connect(server);
+            if rank == Rank::Extended || (self.servers.len() == 1 && self.hint.is_none()) {
+                dial.await
+            } else {
+                tokio::time::timeout(DIAL_LIMIT, dial).await.map_err(|_| search::Miss {
+                    reason: (Class::Timeout, "no connection in 4 s".into()),
+                    retry: None,
+                })?
+            }
+            .map_err(failed)?
+        };
+        let limit = if rank == Rank::Normal {
+            (start.elapsed() * 3).clamp(Duration::from_secs(1), OPEN_LIMIT)
+        } else {
+            OPEN_LIMIT
+        };
+        let mut opening = Opening(Some(conn.open_link(self.node, &mut OsEntropy).map_err(failed)?));
+        let link = opening.0.as_ref().unwrap();
         match tokio::time::timeout(limit, link.opened()).await {
-            Ok(Ok(())) => Ok(link),
-            Ok(Err(why)) if link.miss().is_none() => Err((Class::Unavailable, why)),
-            Ok(Err(_)) if link.miss() == Some(Miss::NotHere) => {
-                Err((Class::NotFound, "the node is not connected there (NOT_HERE)".into()))
+            Ok(Ok(())) => Ok((conn, opening.0.take().unwrap())),
+            Ok(Err(why)) if link.miss().is_none() => {
+                Err(search::Miss { reason: (Class::Unavailable, why), retry: None })
             }
-            _ => Err((Class::Unavailable, format!("the node did not answer in {}", secs(limit)))),
+            Ok(Err(_)) if link.miss() == Some(Miss::NotHere) => Err(search::Miss {
+                reason: (Class::NotFound, "the node is not connected there (NOT_HERE)".into()),
+                retry: None,
+            }),
+            _ => Err(search::Miss {
+                reason: (Class::Timeout, format!("the node did not answer in {}", secs(limit))),
+                retry: (limit < OPEN_LIMIT).then_some(conn),
+            }),
         }
     }
 
-    async fn connect(&self, at: usize) -> Result<Conn, Failure> {
-        let server = self.servers[at].clone();
+    async fn connect(&self, server: Server) -> Result<Conn, Failure> {
         let io = (self.dial)(&server).await?;
-        let (events, names) = (self.events.clone(), self.names.clone());
-        let setup = Setup { secret: self.secret.clone(), serves: false, events, names };
-        Conn::start(server, io, setup).await
+        let setup = Setup {
+            secret: self.secret.clone(),
+            serves: false,
+            events: self.events.clone(),
+            names: self.names.clone(),
+        };
+        let conn = Conn::start(server, io, setup).await?;
+        self.events.event(Event::info(LOGIN, format!("connected to {}", conn.server())));
+        Ok(conn)
     }
 
-    /// End the connection, if there is one.
+    /// End the connection, keeping the last known server.
     pub async fn close(&self) {
-        if let Some((_, conn)) = self.conn.lock().await.take() {
+        if let Some(conn) = self.state.lock().await.live.take() {
             conn.close();
         }
     }

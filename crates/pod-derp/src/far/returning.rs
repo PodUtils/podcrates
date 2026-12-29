@@ -41,18 +41,18 @@ impl Serving {
         let serving = conn.clone();
         let task = tokio::spawn(async move {
             loop {
-                let idle_check = {
-                    let draining = mode.borrow_and_update();
-                    if *draining && serving.links() == 0 {
-                        serving.close();
-                        return;
-                    }
-                    *draining
-                };
+                let draining = *mode.borrow_and_update();
                 let link = tokio::select! {
-                    link = serving.accept() => link,
+                    biased;
                     _ = mode.changed() => continue,
-                    _ = tokio::time::sleep(Duration::from_secs(1)), if idle_check => continue,
+                    _ = serving.idle(), if draining => {
+                        if *mode.borrow() && serving.links()==0 {
+                            serving.close();
+                            return;
+                        }
+                        continue;
+                    }
+                    link = serving.accept() => link,
                 };
                 let Some(link) = link else { return };
                 let (open, keeper) = (open.clone(), keeper.clone());
@@ -83,31 +83,55 @@ impl Returns {
     pub fn schedule(&mut self) {
         let step = self.failures.saturating_add(self.short_returns.saturating_sub(1)).min(4);
         let max_ms = (30_000u64 << step).min(300_000);
-        let delay = rand::rng().random_range(max_ms * 95 / 100..=max_ms);
+        let delay = rand::rng().random_range(max_ms / 2..=max_ms);
         self.due = Instant::now() + Duration::from_millis(delay);
     }
 
     pub fn lost(&mut self) {
         if let Some(at) = self.returned.take() {
             if at.elapsed() < Duration::from_secs(60) {
-                self.short_returns = self.short_returns.saturating_add(1);
+                self.short_returns = self.short_returns.saturating_add(1).min(5);
             } else {
-                self.short_returns = 0;
+                self.short_returns = self.short_returns.saturating_sub(1);
             }
         }
     }
 
-    pub async fn probe(&mut self, node: &Node, serve: &impl Fn(Conn) -> Serving) -> Option<Serving> {
-        let candidate = match connect_to(node, &self.home).await {
-            Ok(conn) => {
-                let serving = serve(conn);
-                tokio::select! {
-                    biased;
-                    _ = serving.conn.ended() => None,
-                    _ = tokio::time::sleep(Duration::from_secs(10)) => Some(serving),
-                }
+    async fn probe(
+        &mut self,
+        node: &Node,
+        serve: &impl Fn(Conn) -> Serving,
+        alternate: Option<&Conn>,
+    ) -> Option<Serving> {
+        let connect = connect_to(node, &self.home);
+        let result = if let Some(old) = alternate {
+            tokio::select! {
+                biased;
+                result=connect=>result,
+                _=old.ended()=>return None,
             }
-            Err(_) => None,
+        } else {
+            connect.await
+        };
+        let candidate = if let Ok(conn) = result {
+            let serving = serve(conn);
+            let trial = async {
+                if let Some(old) = alternate {
+                    tokio::select! {
+                        _=old.ended()=>{},
+                        _=tokio::time::sleep(Duration::from_secs(10))=>{},
+                    }
+                }
+                serving.conn.confirm().await
+            };
+            let good = tokio::select! {
+                biased;
+                _=serving.conn.ended()=>false,
+                good=trial=>good,
+            };
+            good.then_some(serving)
+        } else {
+            None
         };
         if candidate.is_some() {
             self.failures = 0;
@@ -126,13 +150,15 @@ impl Returns {
         drains: &mut Vec<Serving>,
         serve: &impl Fn(Conn) -> Serving,
     ) -> Option<Serving> {
+        let mut tried = false;
         drains.retain(|s| s.conn.why_ended().is_none());
         for server in servers.iter().filter(|s| **s != node.server) {
             if *server == self.home {
-                if Instant::now() >= self.due
-                    && let Some(home) = self.probe(node, serve).await
-                {
-                    return Some(home);
+                if Instant::now() >= self.due {
+                    tried = true;
+                    if let Some(home) = self.probe(node, serve, None).await {
+                        return Some(home);
+                    }
                 }
                 continue;
             }
@@ -151,19 +177,44 @@ impl Returns {
                 }
             }
         }
-        // A caller may give only the alternatives in its list.
-        if node.server != self.home && !servers.contains(&self.home) && Instant::now() >= self.due {
-            return self.probe(node, serve).await;
+        // No working alternate remains. The probe schedule no longer applies.
+        if node.server != self.home && !tried {
+            return self.probe(node, serve, None).await;
         }
         None
     }
 
-    pub async fn until_home(&mut self, node: &Node, serve: &impl Fn(Conn) -> Serving) -> Serving {
+    pub async fn until_home(&mut self, node: &Node, serve: &impl Fn(Conn) -> Serving, old: &Conn) -> Option<Serving> {
         loop {
-            tokio::time::sleep_until(self.due).await;
-            if let Some(conn) = self.probe(node, serve).await {
-                return conn;
+            tokio::select! {
+                _=old.ended()=>return None,
+                _=tokio::time::sleep_until(self.due)=>{},
+            }
+            if let Some(home) = self.probe(node, serve, Some(old)).await {
+                return Some(home);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test(start_paused = true)]
+    async fn one_long_return_removes_one_step_and_pauses_spread() {
+        let mut state = Returns::new(Server::parse("a.test").unwrap());
+        state.short_returns = 4;
+        state.returned = Some(Instant::now());
+        tokio::time::advance(Duration::from_secs(65)).await;
+        state.lost();
+        assert_eq!(state.short_returns, 3);
+        let mut low = false;
+        for _ in 0..100 {
+            state.schedule();
+            let pause = state.due - Instant::now();
+            assert!((Duration::from_secs(60)..=Duration::from_secs(120)).contains(&pause));
+            low |= pause < Duration::from_secs(90);
+        }
+        assert!(low);
     }
 }

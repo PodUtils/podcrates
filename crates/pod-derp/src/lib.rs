@@ -40,6 +40,7 @@ mod names;
 pub mod packet;
 pub mod recv;
 pub mod rtt;
+pub mod search;
 pub mod send;
 #[cfg(feature = "server")]
 pub mod server;
