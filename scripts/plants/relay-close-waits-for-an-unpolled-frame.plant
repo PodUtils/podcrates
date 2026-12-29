@@ -1,0 +1,7 @@
+# The Close of a planned stop waits for a frame that went in part, and nobody
+# polls the sender of that frame: a slow client hears no Close.
+ENTRY=T-4642
+GROUP=relay
+EXPECT='test ssh::pump::tests::restart_finishes_a_partial_frame_before_the_close \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --lib ssh::pump::tests::restart_finishes_a_partial_frame_before_the_close -- --exact'
+LIMIT=1800

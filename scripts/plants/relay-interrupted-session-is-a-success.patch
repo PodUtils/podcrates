@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/operator.rs b/crates/pod-relay/src/reverse/operator.rs
+index aba7480e9..39da5966e 100644
+--- a/crates/pod-relay/src/reverse/operator.rs
++++ b/crates/pod-relay/src/reverse/operator.rs
+@@ -126,7 +126,7 @@ impl Outcome {
+         let (code, reason) = close_code_and_reason(body);
+         let reason = text.unwrap_or(reason);
+         match code {
+-            Some(code @ (1000 | 1011)) if control::interrupted(&reason) => Self::Interrupted { code, reason },
++            Some(code @ 1011) if control::interrupted(&reason) => Self::Interrupted { code, reason },
+             None | Some(1000) if closing => Self::LocalEnd,
+             _ => Self::Ended { code: code.unwrap_or(1005), reason },
+         }

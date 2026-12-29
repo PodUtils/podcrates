@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/ssh/pump.rs b/crates/pod-relay-serve/src/ssh/pump.rs
+index 0f262a655..cc0815194 100644
+--- a/crates/pod-relay-serve/src/ssh/pump.rs
++++ b/crates/pod-relay-serve/src/ssh/pump.rs
+@@ -271,7 +271,7 @@ pub(super) async fn pump<S, R, W>(
+             let sent = tokio::select! {
+                 biased;
+                 sent = session.send_close(code, &why) => sent,
+-                never = senders => match never {},
++                never = async { drop(senders); std::future::pending::<std::convert::Infallible>().await } => match never {},
+             };
+             if sent.is_ok() {
+                 closing(&session).await;

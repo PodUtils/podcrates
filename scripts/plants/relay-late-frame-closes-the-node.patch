@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-core/src/ssh/ids.rs b/crates/pod-relay-core/src/ssh/ids.rs
+index ca93a337c..a061e4420 100644
+--- a/crates/pod-relay-core/src/ssh/ids.rs
++++ b/crates/pod-relay-core/src/ssh/ids.rs
+@@ -57,7 +57,7 @@ impl Ids {
+         let (Ok(tag), Ok(number)) = (u64::from_str_radix(tag, 16), u64::from_str_radix(number, 16)) else {
+             return false;
+         };
+-        (1..=self.last).contains(&number) && self.keyed(number).verify_truncated_left(&tag.to_be_bytes()).is_ok()
++        (self.last..=self.last).contains(&number) && self.keyed(number).verify_truncated_left(&tag.to_be_bytes()).is_ok()
+     }
+ }
+ 

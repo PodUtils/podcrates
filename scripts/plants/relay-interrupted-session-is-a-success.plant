@@ -1,0 +1,7 @@
+# An operator takes the 1000 of an older relay for a success, though the node
+# gave the reason of a session that it interrupted.
+ENTRY=T-4643
+GROUP=relay
+EXPECT='test legacy_node_interruptions_fail_after_ready \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --test reverse_operator legacy_node_interruptions_fail_after_ready -- --exact'
+LIMIT=1800

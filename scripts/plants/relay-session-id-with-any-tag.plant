@@ -1,0 +1,7 @@
+# The relay takes an id with any tag for one that it gave: the number of the
+# next session is enough to name it.
+ENTRY=T-4646
+GROUP=relay
+EXPECT='test ssh::ids::tests::a_socket_knows_each_id_that_it_gave_and_no_other \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --lib ssh::ids::tests::a_socket_knows_each_id_that_it_gave_and_no_other -- --exact'
+LIMIT=1800

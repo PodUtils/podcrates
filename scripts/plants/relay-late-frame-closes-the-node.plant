@@ -1,0 +1,7 @@
+# The relay knows the newest id of a socket alone: a late frame of a closed
+# session closes the node, and each other session with it.
+ENTRY=T-4646
+GROUP=relay
+EXPECT='test ssh::reverse::node::tests::retirement_preserves_the_other_operators_payload \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --lib ssh::reverse::node::tests::retirement_preserves_the_other_operators_payload -- --exact'
+LIMIT=1800
