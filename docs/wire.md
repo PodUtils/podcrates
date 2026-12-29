@@ -311,7 +311,8 @@ gives the form of the vectors, and section 8 the versions.
 - The nonces are those of the link that carries the proof.
 - The far end answers a good PROOF with ACCEPT (resume): its received offset and its own proof.
 - For a voluntary move, the candidate far end offers `better.v1` in GREETING. The client requests it in its resume OPEN.
-- With this feature, the far end keeps the old link after it sends ACCEPT. The client checks the proof and replay offset, then sends PING with value 0 to confirm. The far end consumes this record before it gives the link to the keeper. A failed handshake leaves the old link in place.
+- With this feature, the far end keeps the old link after it sends ACCEPT. The client checks the proof and replay offset, then sends PING with value 0 to confirm. The far end consumes this record before it gives the link to the keeper. A failed handshake leaves the old link in place. After the confirmation the client sends RETIRE on the old link.
+- The old link carries the session until the confirmation. So each side can acknowledge more there than the offset of its proof. After a voluntary move, a side sends again from the larger of the two: the proved offset, and the last offset that the peer acknowledged.
 - Each side then sends again from the other's offset.
 
 ### After the handshake

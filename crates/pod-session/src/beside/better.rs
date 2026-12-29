@@ -11,7 +11,7 @@ use tokio::time::Instant;
 
 /// Keep one minute between attempts so an unstable road cannot stall the session.
 pub const BETTER_EVERY: Duration = Duration::from_secs(60);
-/// Bound the pause while the client holds both offsets still.
+/// Bound the proof of a new link. The current link goes on meanwhile.
 pub(crate) const CONFIRM_WAIT: Duration = Duration::from_secs(5);
 pub(crate) const FEATURE: &str = "better.v1";
 

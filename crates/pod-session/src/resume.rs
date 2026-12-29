@@ -240,16 +240,27 @@ where
                                 watch.moves_end();
                                 break 'watch ((&mut pump).await, None);
                             }
-                            // The old pump stays pinned. Its next poll after a failed proof
-                            // continues the same reads and writes at the same offsets.
+                            // The old link carries the session while the new one proves
+                            // itself, so a far end that never answers costs it nothing.
                             let prepare = prepare_better(new, &established, &state, settings, entropy);
-                            let result = tokio::time::timeout(beside::better::CONFIRM_WAIT, prepare).await;
+                            let prepare = tokio::time::timeout(beside::better::CONFIRM_WAIT, prepare);
+                            tokio::pin!(prepare);
+                            let result = loop {
+                                tokio::select! {
+                                    ended = &mut pump => break 'watch (ended, None),
+                                    Some(step) = steps.recv() => note(step),
+                                    result = &mut prepare => break result,
+                                }
+                            };
                             eligible = Some(Instant::now() + beside::BETTER_EVERY);
                             since = eligible;
                             match result {
                                 Ok(Ok(shaken)) => {
-                                    let state = lock(&state);
-                                    let ended = Ended { end: End::Stopped, received: state.received(), sent: state.sent() };
+                                    // Retired, as at a move: a leg dropped under the node's
+                                    // bytes can end the node's whole socket at a relay.
+                                    watch.retire.store(true, Ordering::SeqCst);
+                                    watch.stop.notify_one();
+                                    let ended = (&mut pump).await;
                                     break 'watch (ended, Some((Beside::Better, Candidate::Confirmed(shaken))));
                                 }
                                 Ok(Err(failed)) => note(failure(Beside::Better, failed.reason())),
@@ -299,7 +310,9 @@ where
             let resumed = async {
                 let shaken = match candidate {
                     Candidate::Greeted(new) => prove(new, &established, &carry.state, settings, entropy, false).await?,
-                    Candidate::Confirmed(shaken) => shaken,
+                    Candidate::Confirmed(shaken) => {
+                        Shaken { peer_received: lock(&carry.state).moved_to(shaken.peer_received), ..shaken }
+                    }
                 };
                 resend(shaken, &mut carry).await
             };
@@ -444,7 +457,10 @@ async fn prepare_better<L: AsyncRead + AsyncWrite + Unpin>(
     entropy: &mut (dyn Entropy + Send),
 ) -> Result<Shaken<L>, Failed> {
     let mut shaken = prove(new, established, state, settings, entropy, true).await?;
-    lock(state).resume_range(shaken.peer_received).map_err(|e| Failed::Again(e.to_string()))?;
+    {
+        let state = lock(state);
+        state.resume_range(state.moved_to(shaken.peer_received)).map_err(|e| Failed::Again(e.to_string()))?;
+    }
     client::send(&mut shaken.link, &super::record::Record::Ping { value: 0 })
         .await
         .map_err(|e| Failed::Again(e.to_string()))?;

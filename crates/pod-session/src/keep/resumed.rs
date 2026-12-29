@@ -8,11 +8,27 @@
 
 use pod_core::Event;
 
-use super::Tell;
+use std::sync::Mutex;
+
+use super::{Tell, lock};
+use crate::handshake::Established;
+use crate::link::Link;
+use crate::replay::NotKept;
 use crate::secret::SessionId;
 
 /// The kind of the event of each resume at the far end.
 pub const RESUME: &str = "session.resume";
+
+/// The bytes that the client of a resume lacks. The client of a voluntary
+/// move goes on over the old link after its proof, so its acknowledgements
+/// there can pass the offset that it proved.
+pub(super) fn send_again(established: &Established, state: &Mutex<Link>, again: &mut Vec<u8>) -> Result<u64, NotKept> {
+    let mut link = lock(state);
+    let proved = established.peer_received;
+    let moved = established.features.iter().any(|f| f == crate::beside::better::FEATURE);
+    let from = if moved { link.moved_to(proved) } else { proved };
+    link.resume(from, again)
+}
 
 /// Why a resume did not take its session.
 #[derive(Debug, Clone, PartialEq, Eq)]

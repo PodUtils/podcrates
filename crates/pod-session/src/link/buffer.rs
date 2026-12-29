@@ -20,6 +20,13 @@ impl Link {
         Ok(end)
     }
 
+    /// Where this side sends from after a voluntary move whose peer proved
+    /// `peer_received` while the old link still ran: the peer has each byte
+    /// that it acknowledged since, and this side keeps none of them.
+    pub(crate) fn moved_to(&self, peer_received: u64) -> u64 {
+        peer_received.max(self.acknowledged())
+    }
+
     /// The replay buffer can use `more` bytes past its own capacity, once
     /// they are lent; nothing on a link with no buffer.
     pub fn want(&mut self, more: usize) {

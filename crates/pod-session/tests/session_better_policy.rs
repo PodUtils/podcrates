@@ -1,6 +1,6 @@
 //! Which offers may replace the running link, on a paused clock.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pod_session::beside::{BETTER_EVERY, Offer};
@@ -23,6 +23,8 @@ struct Session {
     notes: mpsc::UnboundedReceiver<Note>,
     app: DuplexStream,
     target: DuplexStream,
+    /// What the client sent on the first link.
+    first: Arc<Mutex<Vec<u8>>>,
 }
 
 impl Session {
@@ -30,7 +32,10 @@ impl Session {
         let settings = Settings::default();
         let keeper = Arc::new(Keeper::new(settings.resume_deadline));
         let server = keeper.clone();
-        let (first, far_link) = tokio::io::duplex(PIPE);
+        let (first, proxy) = tokio::io::duplex(PIPE);
+        let (far_link, far_end) = tokio::io::duplex(PIPE);
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        tokio::spawn(tap(proxy, far_end, sent.clone()));
         let (end, target) = tokio::io::duplex(PIPE);
         tokio::spawn(async move {
             let accepted = far::accept(far_link, Role::NODE, settings, &server.sessions, &mut OsEntropy).await.unwrap();
@@ -44,7 +49,7 @@ impl Session {
             let connect = |_: &Ended| async { Next::Stop("the original road was lost".into()) };
             resume::run_with_offers(client, end, connect, |n| tx.send(n).unwrap(), &mut OsEntropy, Some(rx)).await
         });
-        Self { keeper, offers, notes, app, target }
+        Self { keeper, offers, notes, app, target, first: sent }
     }
 
     fn link(&self) -> (DuplexStream, JoinHandle<()>) {
@@ -84,6 +89,25 @@ impl Session {
     }
 }
 
+/// Carry both ways, and keep what goes up.
+async fn tap(client: DuplexStream, far: DuplexStream, sent: Arc<Mutex<Vec<u8>>>) {
+    let ((mut r, mut w), (mut down, mut up)) = (tokio::io::split(client), tokio::io::split(far));
+    let upload = async {
+        let mut buf = vec![0; PIPE];
+        while let Ok(n) = r.read(&mut buf).await {
+            sent.lock().unwrap().extend_from_slice(&buf[..n]);
+            if n == 0 || up.write_all(&buf[..n]).await.is_err() {
+                break;
+            }
+        }
+    };
+    let download = async {
+        let _ = tokio::io::copy(&mut down, &mut w).await;
+        let _ = w.shutdown().await;
+    };
+    tokio::join!(upload, download);
+}
+
 #[tokio::test(start_paused = true)]
 async fn two_answers_on_one_road_and_a_fresh_pair_after_the_cooldown() {
     let mut session = Session::new().await;
@@ -103,6 +127,12 @@ async fn two_answers_on_one_road_and_a_fresh_pair_after_the_cooldown() {
     session.moved(3).await;
     let moved = Instant::now();
     session.exchange(3).await;
+    // The old link says that it ends: a relay takes a leg that goes with no
+    // word under the node's bytes for a fault of the node.
+    let mut old = pod_session::Decoder::new();
+    old.push(&session.first.lock().unwrap());
+    let last = std::iter::from_fn(|| old.next().unwrap()).last();
+    assert_eq!(last, Some(pod_session::Record::Retire));
     tokio::time::sleep_until(moved + BETTER_EVERY - MS).await;
     session.discarded(4, 60).await;
     session.discarded(4, 60).await;
@@ -158,4 +188,44 @@ async fn loss_of_accept_leaves_both_ends_on_the_original_road() {
     session.discarded(2, 70).await;
     session.moved(2).await;
     session.exchange(5).await;
+}
+
+/// The ACCEPT comes late. The first link carries bytes both ways meanwhile,
+/// and each side acknowledges more there than the proof says.
+#[tokio::test(start_paused = true)]
+async fn the_link_carries_and_acknowledges_while_the_new_one_proves_itself() {
+    let mut session = Session::new().await;
+    session.exchange(1).await;
+    session.discarded(2, 70).await;
+    let (far, _running) = session.link();
+    let (probe, proxy) = tokio::io::duplex(PIPE);
+    let ((mut r, mut w), (mut down, mut up)) = (tokio::io::split(proxy), tokio::io::split(far));
+    let (captured, accept) = oneshot::channel();
+    let (pass, passes) = oneshot::channel::<()>();
+    tokio::spawn(async move { tokio::io::copy(&mut r, &mut up).await });
+    tokio::spawn(async move {
+        let mut head = [0; 5];
+        down.read_exact(&mut head).await.unwrap();
+        let mut body = vec![0; u32::from_be_bytes(head[1..].try_into().unwrap()) as usize];
+        down.read_exact(&mut body).await.unwrap();
+        w.write_all(&head).await.unwrap();
+        w.write_all(&body).await.unwrap();
+        let kind = down.read_u8().await.unwrap();
+        assert_eq!(kind, pod_session::record::kind::ACCEPT);
+        captured.send(()).unwrap();
+        passes.await.unwrap();
+        w.write_u8(kind).await.unwrap();
+        tokio::io::copy(&mut down, &mut w).await
+    });
+    session.offers.send(Offer::answered(2, probe, 70 * MS, 100 * MS)).await.unwrap();
+    timeout(LIMIT, accept).await.expect("the far end accepted").unwrap();
+    for n in [3, 5, 7] {
+        session.exchange(n).await;
+        // Past the delay of an ACK, so that each side acknowledged the byte.
+        tokio::time::sleep(300 * MS).await;
+    }
+    pass.send(()).unwrap();
+    let note = timeout(LIMIT, session.notes.recv()).await.unwrap();
+    assert!(matches!(note, Some(Note::Moved { resent: 0, .. })), "{note:?}");
+    session.exchange(9).await;
 }
