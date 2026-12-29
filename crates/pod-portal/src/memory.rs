@@ -14,7 +14,8 @@ const PROGRAM: u64 = 8 * KIB * KIB;
 /// times the message, the message, and the fragments before it.
 const COPIES: u64 = 4;
 
-/// One connection that waits ahead: its session, its task and its first bytes.
+/// One connection that waits, ahead or for a slot: its session, its task and its
+/// first bytes.
 const WAITS: u64 = 20 * KIB;
 
 /// The settings that keep a server under a limit: each one alone, with the
@@ -32,12 +33,12 @@ pub struct Fits {
 
 impl Settings {
     /// The parts that no setting of [`Fits`] changes: the program, the
-    /// connections that wait ahead, the clients that are read while their target takes no bytes, and the
+    /// connections that wait ahead or for a slot, the clients that are read while their target takes no bytes, and the
     /// connections with no token.
     fn memory_fixed(&self) -> u64 {
         PROGRAM
             + quiet::MOST as u64
-            + self.max_ahead as u64 * WAITS
+            + (self.max_ahead + self.queue_limit()) as u64 * WAITS
             + self.bounds.waiting as u64 * (conn::HEAD.bytes as u64 + 4 * KIB)
     }
 

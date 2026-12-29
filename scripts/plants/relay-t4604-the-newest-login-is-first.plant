@@ -1,0 +1,6 @@
+# A free slot goes to the newest login of the line: the test of the order must
+# fail.
+ENTRY=T-4604
+GROUP=relay
+EXPECT='test queue::tests::a_slot_goes_to_the_oldest_login \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- queue::tests::a_slot_goes_to_the_oldest_login'

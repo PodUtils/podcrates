@@ -34,6 +34,7 @@ mod portal;
 mod process;
 #[cfg(target_os = "linux")]
 mod program;
+mod queue;
 mod quiet;
 mod stall;
 mod state;

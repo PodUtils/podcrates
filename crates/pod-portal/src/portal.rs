@@ -38,6 +38,8 @@ pub struct Bounds {
     pub waiting: usize,
     /// The connection to a target.
     pub dial: Duration,
+    /// The logins that wait for a slot, with [`Settings::queue`].
+    pub queue: usize,
     /// The time that one way of a connection goes on after the other way
     /// ended.
     pub linger: Duration,
@@ -48,7 +50,7 @@ pub struct Bounds {
 impl Default for Bounds {
     fn default() -> Bounds {
         let secs = Duration::from_secs;
-        Bounds { head: secs(5), waiting: 64, dial: secs(5), linger: secs(5), close: secs(2) }
+        Bounds { head: secs(5), waiting: 64, dial: secs(5), queue: 256, linger: secs(5), close: secs(2) }
     }
 }
 
@@ -66,6 +68,9 @@ pub struct Settings {
     /// looked at.
     pub origins: Vec<String>,
     pub max_connections: usize,
+    /// How long a login waits for a slot when each one is taken. With 0, it is
+    /// refused at once.
+    pub queue: Duration,
     /// The most connections that are opened ahead and wait for their first
     /// data. With 0, each target is dialed at the upgrade.
     pub max_ahead: usize,
@@ -99,6 +104,7 @@ impl Settings {
             token,
             origins: Vec::new(),
             max_connections: 32,
+            queue: Duration::ZERO,
             max_ahead: 32,
             ahead_life: Duration::from_secs(30 * 60),
             ping: Duration::from_secs(20),
@@ -149,6 +155,11 @@ impl Settings {
             return Err(usage(format!("a message has 1 to {MESSAGE_MOST} bytes")));
         }
         Ok(())
+    }
+
+    /// The most logins that wait for a slot.
+    pub(crate) fn queue_limit(&self) -> usize {
+        if self.queue.is_zero() { 0 } else { self.bounds.queue }
     }
 
     /// A SHA-256 over each setting that decides who gets in and where: the path,
@@ -275,7 +286,7 @@ impl Portal {
     pub fn new(settings: Settings, notes: Notes) -> Result<Arc<Portal>, Failure> {
         settings.check()?;
         Ok(Arc::new(Portal {
-            state: State::new(settings.max_connections, settings.max_ahead, &settings.targets),
+            state: State::new(settings.max_connections, settings.max_ahead, settings.queue_limit(), &settings.targets),
             waiting: Waiting::new(settings.bounds.waiting),
             stop: Stop::default(),
             patient: AtomicBool::new(false),
@@ -364,12 +375,14 @@ impl Portal {
 
     /// [`Portal::stop`] of a server whose listener another server has now: a
     /// connection that this one accepted, and that has no answer to its
-    /// request, still gets it. The bounds of the head and of the dial hold.
+    /// request, still gets it. The bounds of the head, of the line for a slot and
+    /// of the dial hold.
     pub async fn hand_over(&self) -> bool {
         self.patient.store(true, Ordering::SeqCst);
         self.state.drains();
         let Bounds { head, dial, close, .. } = self.settings.bounds;
-        let each = self.stop.run(self.settings.drain + head + dial + close + Duration::from_secs(1)).await;
+        let answer = head + self.settings.queue + dial;
+        let each = self.stop.run(self.settings.drain + answer + close + Duration::from_secs(1)).await;
         self.tell(true);
         each
     }

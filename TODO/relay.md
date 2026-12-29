@@ -19824,7 +19824,7 @@ sh scripts/plant-each.sh relay-t4603-a-program-of-any-user relay-t4603-a-replace
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -19836,13 +19836,29 @@ Measured by a consumer with a limit of 32 and 60 logins at the same moment: 4 of
 
 ## Approach
 
-`--queue TIME`: a login waits so long for a place, in the order of the arrival, before its 429. The number that can wait has a limit.
-`status --json` shows how many wait.
+`--queue TIME`, one minute at most: a login that finds no free slot waits so long for one, before its 5 s for the dial. The oldest one
+gets the next slot, and a new login does not go in front. 256 can wait. After TIME the answer is the 429 `busy` of before.
+
+1. A client that leaves is out of the line. One that sent bytes after its request is not seen to leave.
+2. A login that was opened ahead waits in the same line at its first data. Its Close is 1013 `busy` after TIME.
+3. A stop refuses each login that waits. A server that was replaced serves them, within TIME.
+
+`status --json` has `queued`, `queue_limit` and `queued_total`, and `portal.open` has `queue_ms`.
+
+Measured on Linux 6.18 with 5 processors, 60 `ssh HOST true` at the same moment on 32 slots, three times: 180 of 180 with
+`--queue 3s`, of which 95 waited, and 103 of 180 with no wait.
+
+T-4600 needs a slot that lives longer than its connection. A slot is a value of its own, and its drop gives it to the oldest login. A
+session that waits for its client can hold it.
+
+Not proven: the wait through the entry of a platform, which can end a request that has no answer for some seconds.
 
 ## Prove
 
 ```sh
-cargo test -p pod-portal --all-features
+cargo test -p pod-portal --all-features --test queue
+cargo test -p pod-portal --all-features --lib queue::tests
+sh scripts/plant-each.sh relay-t4604-the-newest-login-is-first relay-t4604-no-login-waits
 ```
 
 # T-4605: `podportal`: the memory of an open session with no traffic

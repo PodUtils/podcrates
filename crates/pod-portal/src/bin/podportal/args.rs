@@ -28,6 +28,7 @@ const DRAIN: Rule = Rule::new("--drain", SPAN, Kind::Span, 0, 7 * DAY);
 const WAIT_PORT: Rule = Rule::new("--wait-port", SPAN, Kind::Span, 0, 60 * 60);
 const KILL_HUNG: Rule = Rule::new("--kill-hung", SPAN, Kind::Span, 1, 10 * 60);
 const AHEAD_LIFE: Rule = Rule::new("--ahead-life", SPAN, Kind::Span, 1, DAY);
+const QUEUE: Rule = Rule::new("--queue", SPAN, Kind::Span, 0, 60);
 const MAX_MESSAGE: Rule = Rule::new("--max-message", SIZE, Kind::Bytes, 1, MESSAGE_MOST as u64);
 
 fn ping(raw: &str) -> Result<Duration, String> {
@@ -56,6 +57,10 @@ fn kill_hung(raw: &str) -> Result<Duration, String> {
 
 fn ahead_life(raw: &str) -> Result<Duration, String> {
     number::check(&AHEAD_LIFE, raw).map(Duration::from_secs)
+}
+
+fn queue(raw: &str) -> Result<Duration, String> {
+    number::check(&QUEUE, raw).map(Duration::from_secs)
 }
 
 fn max_message(raw: &str) -> Result<usize, String> {
@@ -144,6 +149,11 @@ pub struct Flags {
     /// The most open connections.
     #[arg(long, value_name = "N", default_value_t = 32, value_parser = clap::value_parser!(u32).range(1..=4096))]
     pub max_connections: u32,
+    /// Let a login wait for this time when each connection of the limit is in
+    /// use, one minute at most. 256 logins can wait, and the oldest one is
+    /// first. With 0, it gets busy at once.
+    #[arg(long, value_name = "TIME", default_value = "0s", value_parser = queue)]
+    pub queue: Duration,
     /// The most connections that clients open ahead, with ?dial=lazy in the
     /// request. They wait for their first data with no connection to the
     /// target, and take no place of --max-connections. With 0, podportal dials
@@ -325,6 +335,7 @@ impl Flags {
             target_header: self.target_header.clone(),
             origins: self.origins.clone(),
             max_connections: self.max_connections as usize,
+            queue: self.queue,
             max_ahead: self.max_ahead as usize,
             ahead_life: self.ahead_life,
             ping: self.ping,

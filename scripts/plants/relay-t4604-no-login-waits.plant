@@ -1,0 +1,6 @@
+# With --queue, a login with no free slot is refused at once: the test of 60
+# logins on 32 slots must fail.
+ENTRY=T-4604
+GROUP=relay
+EXPECT='test sixty_logins_on_32_slots_are_all_served \.\.\. FAILED'
+RUN='cargo test -p pod-portal --test queue -- sixty_logins_on_32_slots_are_all_served'

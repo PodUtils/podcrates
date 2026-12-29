@@ -91,6 +91,10 @@ limit and Retry\-After. A connection that did not show a token takes no place
 of this limit. 64 of them wait at most, 5 seconds each. A new one then takes
 the place of the oldest one, which gets 503 with crowded.
 .PP
+With \-\-queue TIME, a login waits for a place for TIME before its 429. The
+oldest one gets the next free place. 256 logins wait at most. The status shows
+how many wait now. A stop refuses each one that waits.
+.PP
 A client can open a connection ahead of its login. It asks with ?dial=lazy in
 the request, after the path. podportal checks the token, the Origin and the
 target name at once. It checks the owner and connects to the target at the
@@ -265,6 +269,11 @@ request with no Origin is then refused too.
 .TP
 \fB\-\-max\-connections\fR \fIN\fR
 The most open connections. Default: 32.
+.TP
+\fB\-\-queue\fR \fITIME\fR
+Let a login wait for this time when each connection of the limit is in use,
+one minute at most. 256 logins can wait, and the oldest one is first. With 0,
+it gets busy at once. Default: 0s.
 .TP
 \fB\-\-max\-ahead\fR \fIN\fR
 The most connections that clients open ahead, with ?dial=lazy in the request.

@@ -19,7 +19,7 @@ use crate::code::{Code, Refusal};
 use crate::note::Note;
 use crate::portal::Portal;
 use crate::state::Slot;
-use crate::{ahead, carry};
+use crate::{ahead, carry, queue};
 
 /// The bounds of the head of a request. A line ends with CRLF alone: a proxy
 /// in front could take a bare LF for a part of a value.
@@ -64,7 +64,7 @@ pub(crate) async fn serve(portal: Arc<Portal>, mut socket: Socket, mut tcp: TcpS
     let request = Admitted { target, key, pending, from, took: start.elapsed(), whole: Instant::now() };
     let ready = match lazy {
         true => opened_ahead(&portal, tcp, request, &mut socket).await,
-        false => opened(&portal, tcp, request).await,
+        false => opened(&portal, tcp, request, &mut socket).await,
     };
     // Boxed: a connection that waits ahead does not hold the room of a copy.
     if let Some(ready) = ready {
@@ -90,6 +90,8 @@ struct Steps {
     request: u64,
     /// From the whole request to the 101.
     answer: u64,
+    /// In the line for a slot.
+    queue: u64,
     /// The owner check and the dial.
     dial: u64,
 }
@@ -117,13 +119,38 @@ fn session(portal: &Portal, tcp: TcpStream, pending: Vec<u8>, read: usize) -> Re
         .holding_close_answer()
 }
 
-/// A slot and the connection to the target; else the refusal, which is counted.
-async fn reached(portal: &Portal, target: usize, from: SocketAddr) -> Result<(Slot, TcpStream), Refusal> {
-    let slot = portal.state.take(target).map_err(|open| {
-        let refusal = Refusal::full(Code::Busy, open, portal.settings.max_connections);
+/// A slot, after a wait in the line, and that time. The client that `left` gets
+/// none, and nobody counts it. A stop ends the wait, as a full server does.
+async fn slot(
+    portal: &Portal,
+    target: usize,
+    from: SocketAddr,
+    socket: &mut Socket,
+    left: impl Future<Output = ()>,
+) -> Result<(Slot, u64), Option<Refusal>> {
+    let (start, most) = (Instant::now(), portal.settings.max_connections);
+    let taken = tokio::select! {
+        biased;
+        taken = queue::wait(&portal.state, target, portal.settings.queue, portal.settings.bounds.queue) => taken,
+        () = left => return Err(None),
+        () = hurried(portal, socket) => Err(most),
+    };
+    taken.map(|slot| (slot, millis(start.elapsed()))).map_err(|open| {
+        let refusal = Refusal::full(Code::Busy, open, most);
         portal.refused(&refusal, None, from);
-        refusal
-    })?;
+        Some(refusal)
+    })
+}
+
+/// Until the client ends its connection, when it sent nothing before that.
+async fn left(tcp: &TcpStream) {
+    if tcp.peek(&mut [0]).await.is_ok_and(|bytes| bytes > 0) {
+        std::future::pending::<()>().await;
+    }
+}
+
+/// The connection to the target; else the refusal, which is counted.
+async fn reached(portal: &Portal, slot: Slot, target: usize, from: SocketAddr) -> Result<(Slot, TcpStream), Refusal> {
     match portal.settings.targets[target].dial(portal.settings.bounds.dial).await {
         Ok(up) => Ok((slot, up)),
         Err(code) => {
@@ -136,18 +163,25 @@ async fn reached(portal: &Portal, target: usize, from: SocketAddr) -> Result<(Sl
 }
 
 /// Dial the target, then answer the upgrade.
-async fn opened(portal: &Portal, mut tcp: TcpStream, request: Admitted) -> Option<Ready> {
+async fn opened(portal: &Portal, mut tcp: TcpStream, request: Admitted, socket: &mut Socket) -> Option<Ready> {
     let Admitted { target, key, pending, from, took, whole } = request;
-    let (slot, up) = match reached(portal, target, from).await {
-        Ok(reached) => reached,
+    let dialed = async {
+        let (slot, queue) = slot(portal, target, from, socket, left(&tcp)).await?;
+        let start = Instant::now();
+        let (slot, up) = reached(portal, slot, target, from).await?;
+        Ok((slot, up, queue, millis(start.elapsed())))
+    };
+    let (slot, up, queue, dial) = match dialed.await {
+        Ok(dialed) => dialed,
         Err(refusal) => {
-            refuse(tcp, &refusal).await;
+            if let Some(refusal) = refusal {
+                refuse(tcp, &refusal).await;
+            }
             return None;
         }
     };
-    let dial = millis(whole.elapsed());
     tcp.write_all(&server::switching(&key)).await.ok()?;
-    let steps = Steps { request: millis(took), answer: millis(whole.elapsed()), dial };
+    let steps = Steps { request: millis(took), answer: millis(whole.elapsed()), queue, dial };
     Some(Ready { session: session(portal, tcp, pending, READ), slot, up, ahead: None, steps })
 }
 
@@ -167,7 +201,7 @@ async fn opened_ahead(portal: &Portal, mut tcp: TcpStream, request: Admitted, so
     tcp.write_all(&server::switching_with(&key, &[ahead::HEADER])).await.ok()?;
     let session = session(portal, tcp, pending, ahead::READ);
     let (start, times) = (Instant::now(), portal.times());
-    let mut steps = Steps { request: millis(took), answer: millis(whole.elapsed()), dial: 0 };
+    let mut steps = Steps { request: millis(took), answer: millis(whole.elapsed()), queue: 0, dial: 0 };
     let name = portal.settings.targets[target].name.as_str();
     let line = |event| Note::info(event).with("id", place.id).with("target", name);
     portal.note(line("portal.ahead").with("from", from.to_string()));
@@ -184,14 +218,21 @@ async fn opened_ahead(portal: &Portal, mut tcp: TcpStream, request: Admitted, so
     }
     let id = place.id;
     drop(place);
-    let asked = Instant::now();
-    match reached(portal, target, from).await {
+    let dialed = async {
+        // The client is not read here: a Close waits with its first data.
+        let (slot, queue) = slot(portal, target, from, socket, std::future::pending()).await?;
+        let start = Instant::now();
+        let (slot, up) = reached(portal, slot, target, from).await?;
+        (steps.queue, steps.dial) = (queue, millis(start.elapsed()));
+        Ok((slot, up))
+    };
+    match dialed.await {
         Ok((slot, up)) => {
-            steps.dial = millis(asked.elapsed());
             Some(Ready { session: session.with_read_chunk(READ), slot, up, ahead: Some((id, took)), steps })
         }
         Err(refusal) => {
-            ahead::refuse(&session, times.close, refusal.code).await;
+            let refusal: Option<Refusal> = refusal;
+            ahead::refuse(&session, times.close, refusal.map_or(Code::Busy, |refusal| refusal.code)).await;
             None
         }
     }
@@ -209,6 +250,7 @@ async fn run(portal: &Portal, ready: Ready, target: usize, from: SocketAddr, mut
         .with("from", from.to_string())
         .with("request_ms", steps.request)
         .with("answer_ms", steps.answer)
+        .with("queue_ms", steps.queue)
         .with("dial_ms", steps.dial);
     if let Some((id, waited)) = ahead {
         open = open.with("ahead", id).with("ahead_seconds", waited.as_secs());

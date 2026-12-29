@@ -35,6 +35,13 @@ podportal check-owner /run/portal/vm.json
 4. A free slot is taken, the owner of the target is checked, the target is
    dialed, and the owner is checked again: all of it within 5 s. Then the
    upgrade is answered, and the first byte goes.
+   With `--queue TIME` (off by default, one minute at most), a login that finds
+   no free slot waits for one, before the 5 s. At most 256 wait. A slot that
+   comes back goes to the oldest one, and a new login does not go in front. After
+   TIME it gets `busy`. A client that leaves is out of the line, unless it sent
+   bytes after its request. A login ahead waits in the same line at its first
+   data. A stop refuses each one that waits, and a server that was replaced still
+   serves them.
 5. Each read of the target, at most 256 KiB, is one binary message. Each
    message of the client is one write. Both sockets have `TCP_NODELAY`.
 6. The server pings each `--ping`, also while the target takes no bytes. A
@@ -233,7 +240,7 @@ secret, an address or a path of the host.
 | `forbidden` | 403 | the token or the `Origin` is wrong; the answer never says which one |
 | `not_websocket` | 400 | the request is not an upgrade of version 13, it has a body or two keys, or its head is too large or malformed |
 | `unknown_target` | 404 | no target has the path or the name |
-| `busy` | 429 | each slot is taken; the body has `open` and `limit`, and a header `Retry-After` |
+| `busy` | 429 | each slot is taken, with `--queue` for its whole time, or 256 logins wait; the body has `open` and `limit`, and a header `Retry-After` |
 | `ahead_full` | 429 | each place of `--max-ahead` is taken; the body and the header as for `busy` |
 | `crowded` | 503 | 64 connections wait with no whole request, and this one was the oldest; a header `Retry-After` |
 | `no_listener` | 502 | nothing listens on the port of the owner file |
@@ -326,7 +333,8 @@ Computed from the sizes of the buffers, not measured:
 
 * The connections with no token: 64 with at most 20 KiB each. The program
   itself counts as 8 MiB, an estimate.
-* The connections that wait ahead: 32 with at most 20 KiB each.
+* The connections that wait ahead: 32 with at most 20 KiB each. With `--queue`,
+  256 logins more, with 20 KiB each: 5 MiB.
 * The clients that the server reads while their targets stand still: 12 MiB for
   all of them together.
 * 32 connections with the default `--max-message` of 1 MiB: 138 MiB, and
@@ -362,6 +370,8 @@ listener to a new server ("The replacement of a server"). `reload`, `drain` and
 
 The result of `status` is `Status`: `version`, `pid`, `since`, `listen`,
 `limit`, `open`, `opened_total`, `ahead`, `ahead_limit`, `ahead_total`,
+`queued`, `queue_limit`, `queued_total` (the logins that wait for a slot now, the
+most that can, and those that waited),
 `hung_ended` (the process id of the old server that this one ended, or null),
 `supervisor` and `starts_before` ("A supervisor"),
 `refused` (each code with its count), `accepts_failed` (the accepts that
@@ -390,8 +400,9 @@ output or in `--log-file`. The events: `portal.up`, `portal.refused`,
 `portal.stopping` (with `replaced`), `portal.drains`,
 `portal.down` and `portal.failed`. No line has a token or a header.
 `portal.open` has `request_ms` (from the accept to the whole request),
-`answer_ms` (from there to the `101`) and `dial_ms` (the owner check and the
-dial). The time of a line has milliseconds. The refusals of one code give at
+`answer_ms` (from there to the `101`), `queue_ms` (the wait for a slot) and
+`dial_ms` (the owner check and the dial). The time of a line has milliseconds.
+The refusals of one code give at
 most one line in 10 s, with their count, and so do the failed accepts. The
 last count comes within 20 s, or at the stop. A thread of its own writes the
 lines, and drops lines when 1024 wait.

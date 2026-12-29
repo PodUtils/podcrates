@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/queue.rs b/crates/pod-portal/src/queue.rs
+--- a/crates/pod-portal/src/queue.rs
++++ b/crates/pod-portal/src/queue.rs
+@@ -57,7 +57,7 @@
+ /// one more does not wait.
+ pub(crate) async fn wait(state: &Arc<State>, target: usize, limit: Duration, most: usize) -> Result<Slot, usize> {
+     let open = match state.take(target) {
+-        Err(open) if !limit.is_zero() => open,
++        Err(open) if limit.is_zero() => open,
+         taken => return taken,
+     };
+     let entered = state.with_line(|line| (line.len() < most).then(|| line.enter(target)));
