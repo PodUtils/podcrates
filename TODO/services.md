@@ -1372,3 +1372,35 @@ cargo clippy -p pod-services --all-targets --all-features -- -D warnings
 
 2026-12-09, the commit of this entry. `podos-kernels` is at `podos-20261209-20df62d` (commit `20df62dc9a5a34cd27f398d7652990b4fc39fe5e`). 30 of the 51 pins of files changed; 21 keep their bytes. Unlike the move of T-3576, three kernels change: `uml-linux` (length 14 980 808), `uml-smp-linux` (15 547 888) and `uml-smp-bbr3-linux` (15 551 776), with their manifests `uml-artifact-json`, `uml-smp-artifact-json` and `uml-smp-bbr3-artifact-json`. Also changed: `native-x86-64-artifact-json` and `native-arm64-artifact-json` (same length), the agent-box images of amd64 and arm64 (`oci-tar`, `erofs`, `ext4-zst`, default and dev), the rung results `container`, `kvm`, `tcg` and `uml` of amd64 and `tcg` of arm64 (default and dev: all 10), and `sha256sums`; the 12 `-head-sha256` facts of the large images changed too. Kept: `unkernel-wasm`, `alpine-erofs`, `debian-erofs`, `distros-json`, the TCG kernels and manifests of arm64, riscv64, loongarch64, ppc64le and s390x, the three PVM files, and the native kernels and configs. `pod-release verify --repo PodUtils/podos --branch main --commit 20df62d` on the 39 files and `release-index.json`: the signature of `SHA256SUMS` is valid (Rekor entry 4309971288, signer `release.yml@refs/heads/main` at `20df62d`), 40 files checked, no mismatch. `cargo test -p pod-services --all-features` (27 test binaries, no failure) and `cargo clippy -p pod-services --all-targets --all-features -- -D warnings` (no warning) pass on the test machine. `cargo run -p pod-services-watch -- --service podos-kernels`: 53 hold, 0 moved or failed (each `holds podos-kernels`; the first run found the 12 `-head-sha256` facts of the large images moved, and they are fixed). Not verified: a boot of the new UML kernels or the agent-box images; the large images are checked by their head and by `SHA256SUMS` and the release API digest.
 The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-services` `podos-kernels` is the release `podos-20261209-20df62d` (commit `20df62dc9a5a34cd27f398d7652990b4fc39fe5e`). The three UML kernels `uml-linux`, `uml-smp-linux` and `uml-smp-bbr3-linux` and their manifests, the two native manifests, the agent-box images and most rung results, and `sha256sums` have a new SHA-256 (most a new length). The unkernel files, the TCG and PVM kernels and the native kernels keep their bytes."
+
+# T-4645: `pod-services`: `ajam-relay` at the version 2026-12-29-r1
+
+**Source:** the watch `ajam-relay` of `pod-services`, 2026-12-29.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The default relay gives the version `2026-12-29-r1`. The fact `measured-version` and the contract version of
+`pod-relay-core` are `2026-12-25-r4`, and the pin of the contract document is of that version.
+
+## Premise
+
+Read on 2026-12-29: `/health` gives `2026-12-29-r1`. `/llms-full.txt` without the line of the middleware has 29174 bytes.
+With `2026-12-25-r4` in place of `2026-12-29-r1` its SHA-256 is the one of the pin before, so the version alone changed.
+The relays of DERP and iroh keep their versions.
+
+## Approach
+
+Move the fact `measured-version`, the pin of the contract, `contract::ssh::VERSION` and the vectors that hold the
+version.
+
+## Prove
+
+```sh
+cargo test -p pod-services -p pod-relay-core --all-features
+cargo run -q -p pod-services-watch -- --service ajam-relay
+```

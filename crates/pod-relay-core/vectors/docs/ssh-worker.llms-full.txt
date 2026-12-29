@@ -1,7 +1,7 @@
 # tcp.ssh.relay.ajam.dev: WebSocket to TCP relay
 
 A WebSocket to TCP relay: binary WebSocket frames carry the raw TCP stream in each direction.
-The contract has the version **2026-12-25-r4** and the protocol `rfc6455-binary-raw-tcp`.
+The contract has the version **2026-12-29-r1** and the protocol `rfc6455-binary-raw-tcp`.
 This host: the Cloudflare deployment of the relay, the fallback route.
 
 ## Exact addresses
@@ -136,7 +136,7 @@ The state follows the minimum of the last 5 healthy probe times in 10 min. A mid
 then the hosts of the deployment, then the slow middlewares. A down middleware, and one with no
 probe from this colo yet, is not in the order.
 
-## Forward close codes (version 2026-12-25-r4)
+## Forward close codes (version 2026-12-29-r1)
 
 A reason in angle brackets holds the text of the runtime or of the target.
 
@@ -171,7 +171,7 @@ the client, or 4 MiB in the queue to the target, the relay closes `1013`. A clie
 receive stalled`. After the Close of a client, the relay reads the target until it is silent for
 15 s.
 
-## Reverse close codes (version 2026-12-25-r4)
+## Reverse close codes (version 2026-12-29-r1)
 
 | Code | Reason | Observed by |
 | --- | --- | --- |

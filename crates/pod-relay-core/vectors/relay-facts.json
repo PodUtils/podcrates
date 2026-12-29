@@ -372,7 +372,7 @@
           "scope": "forward"
         },
         "unpublished_session_bytes": 67108864,
-        "version": "2026-12-25-r4"
+        "version": "2026-12-29-r1"
       },
       "deployment": {
         "hosts": [
@@ -398,7 +398,7 @@
         "pin": {
           "spec_bytes": 29174,
           "spec_sha256": "2443d420e909cd764ba2fd420390b5656d68c4b4fab957d50a4791ad1e2bf0d7",
-          "version": "2026-12-25-r4"
+          "version": "2026-12-29-r1"
         },
         "service": "ajam-relay"
       }

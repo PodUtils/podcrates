@@ -8,7 +8,7 @@ use super::{Close, TokenUse, closes_json};
 use crate::token::Scope;
 
 /// The version of the contract that these constants give.
-pub const VERSION: &str = "2026-12-25-r4";
+pub const VERSION: &str = "2026-12-29-r1";
 
 /// The WebSocket protocol: binary frames carry the TCP bytes; no subprotocol.
 pub const PROTOCOL: &str = "rfc6455-binary-raw-tcp";
