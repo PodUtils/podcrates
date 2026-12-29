@@ -20488,3 +20488,54 @@ For each limit: what it counts (a key, an address, a place of the edge), and wha
 ```sh
 cargo test -p pod-relay-core --all-features --test docs
 ```
+
+# T-4641: `pod-relay`: an upload on the reverse road stops for ever when a Ping of the operator waits for a full socket
+
+**Source:** the outside check of a relay with v0.98.1, 2026-12-29: a paced upload stopped in 2 of 3 runs.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+An upload through `reverse::operator` stops. No Close, no error and no line of a log comes. The sockets of both ends are empty.
+
+## Premise
+
+- Read: `carry` in `crates/pod-relay/src/reverse/operator.rs` polls `RelaySession::watch_liveness` in its `select!`. The arm of the
+  input awaits the send in its body. No other arm gets a poll in that time.
+- Read: before T-4595, a Ping that waited held the writer of the session, or the next place in the line for it. The send waited for
+  the writer with no bound, and only a poll of the Ping could free it.
+- Two ways lead there: a Ping meets a full socket, or a Ping comes while the task of the reader holds the writer for a Pong.
+- Measured with no repair: three of the five tests of `reverse_ping_full` fail in 5 of 5 runs.
+- A watch in a task of its own is no repair. While the local side stands still, the operator reads no frame, so such a watch ends a
+  live session after 30 to 40 s.
+- Measured with `podrelay` and podnet over TLS on a path of 1.7 MB/s with a delay of 30 ms each way, uploads of 80 MiB, the two
+  versions side by side under one load. Uploads that stopped, with v0.98.1 and with T-4595 alone:
+
+| Upload | v0.98.1 | T-4595 |
+| --- | --- | --- |
+| At 3 MB/s | 14 of 40 | 0 of 40 |
+| With no pace | 12 of 16 | 0 of 16 |
+| With the resumable layer | 0 of 12 | 0 of 12 |
+| The operator with T-4595, the node and the relay with v0.98.1 | | 0 of 16 |
+| The operator with v0.98.1, the node and the relay with T-4595 | 7 of 16 | |
+
+- So the operator is the end that needs the repair.
+- Measured: a local side that stands still for 45 s in a slow session of 0.1 MB/s (download) and of 0.02 MB/s (upload) ends no
+  session: 24 of 24 go on with each version. At 3 MB/s each version ends such a session at the bound of a queue.
+
+## Approach
+
+The second point of T-4595 is the repair: a Ping waits in the session and holds no writer. The loop of the operator stays as it is. Its
+watch still stops while an arm waits for the local side. The tests hold the three sides: the upload goes on, a dead link ends the
+session, and a local side that stands still does not.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test reverse_ping_full
+sh scripts/plant-each.sh relay-t4641-a-ping-waits-for-the-writer
+```

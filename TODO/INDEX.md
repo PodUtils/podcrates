@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1733 entries: 227 open, 78 partial, 11 blocked, 1417 done.**
+**1734 entries: 227 open, 79 partial, 11 blocked, 1417 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 13 | 32 | 0 | 388 | 433 |
+| P1 | 13 | 33 | 0 | 388 | 434 |
 | P2 | 108 | 26 | 7 | 747 | 888 |
 | P3 | 106 | 18 | 4 | 276 | 404 |
-| **All** | 227 | 78 | 11 | 1417 | 1733 |
+| **All** | 227 | 79 | 11 | 1417 | 1734 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1775,6 +1775,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4616](relay.md) | P3 | S | M2 | defect | partial | `podrelay`: `/health` leaves out `stun` and `qad` |
 | [T-4617](upkeep.md) | P3 | S | M5 | defect | partial | Two tests fail on a guest: a socket name that is not UTF-8, and a wait that ends a part of a tick early |
 | [T-4640](relay.md) | P1 | S | M2 | defect | done | `pod-session`: sessions whose targets are dialed at one moment pass the budget together |
+| [T-4641](relay.md) | P1 | S | M2 | defect | partial | `pod-relay`: an upload on the reverse road stops for ever when a Ping of the operator waits for a full socket |
 | [T-4642](relay.md) | P2 | S | M4 | defect | done | `podrelay`: a planned stop can miss its Close `1012` to a slow client of the forward road |
 | [T-4643](relay.md) | P1 | S | M4 | defect | done | `pod-relay`: an interrupted upload of a plain reverse session ends with a clean close |
 | [T-4644](relay.md) | P3 | S | M4 | defect | done | `podrelay`: a renewal of a pair with no token gives no hint of the place of the token |
