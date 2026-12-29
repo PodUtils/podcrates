@@ -19704,6 +19704,14 @@ socket. Without the proof the start ends with `old_hangs` and the exit code 81, 
 
 A status socket whose line of connects is full names no process. Then exactly one process of the host must pass the rest.
 
+Two new servers can start at one time, and the first one ends the old server. It has the port, the user, the command line and the path of
+the status socket, so it passes each check of a process, and the second one ended it. So the new server also reads the file of the status
+socket and the inodes of the listeners before the wait. With another one after it, no process ends, and the start asks the server that is
+there now.
+
+Measured with 100 pairs of new servers, 0 to 60 ms apart, on a hung server with a full line: the second one killed the first one 3 times
+before this change, and 0 times after it. One of the two served each time. The other one mostly ended with 81.
+
 After the end the new server tries the port and the status socket in turn for 5 s: a server that stood by, or the supervisor of the
 old one, can have the port.
 
@@ -19717,8 +19725,13 @@ a process. Not proven: a kernel before 5.3, which has no pidfd; there the start 
 ```sh
 cargo test -p pod-portal --all-features --test hung
 cargo test -p pod-portal --all-features --lib hung::tests
-sh scripts/plant-each.sh relay-t4601-any-process-is-ended relay-t4601-a-hung-server-stays
+sh scripts/plant-each.sh relay-t4601-any-process-is-ended relay-t4601-a-hung-server-stays relay-t4601-a-second-new-server-is-ended
 ```
+
+### Release notes
+
+- `podportal serve --replace --kill-hung TIME` is new, with the exit code 81 (`old_hangs`), the line `portal.hung_ended` and `hung_ended`
+  in the status.
 
 # T-4602: `podportal`: a parent that starts the server again
 
@@ -19771,6 +19784,11 @@ cargo test -p pod-portal --all-features --test supervise -- --ignored no_connect
 sh scripts/plant-each.sh relay-t4602-the-parent-holds-no-port relay-t4602-the-parent-has-the-token
 ```
 
+### Release notes
+
+- `podportal serve --supervise` is new, with the lines `portal.starts_again` and `portal.gives_up`, and `supervisor` and `starts_before` in
+  the status. SIGKILL to the parent leaves its server alone, and the server goes on.
+
 # T-4603: `podportal`: the owner of a port by its program
 
 **Source:** a consumer, 2026-12-29.
@@ -19817,6 +19835,11 @@ cargo test -p pod-portal --all-features --lib owner::tests
 sh scripts/plant-each.sh relay-t4603-a-program-of-any-user relay-t4603-a-replaced-program-passes relay-t4603-any-digest-passes
 ```
 
+### Release notes
+
+- An owner file can name a program. The first form of the file is as before.
+- `pod-portal`, the library: `Owner` has `port` and `by`. The fields `pid` and `start` are in `By::Process`.
+
 # T-4604: `podportal`: a login waits a moment for a place
 
 **Source:** a consumer, 2026-12-29.
@@ -19860,6 +19883,11 @@ cargo test -p pod-portal --all-features --test queue
 cargo test -p pod-portal --all-features --lib queue::tests
 sh scripts/plant-each.sh relay-t4604-the-newest-login-is-first relay-t4604-no-login-waits
 ```
+
+### Release notes
+
+- `podportal serve --queue TIME` is new and off by default. `portal.open` has `queue_ms`, and `dial_ms` does not count this wait.
+- `pod-portal`, the library: `Settings` has `queue`, and `Bounds` has `queue`.
 
 # T-4605: `podportal`: the memory of an open session with no traffic
 
@@ -19936,6 +19964,11 @@ cargo test -p pod-portal --all-features --lib quiet::tests
 sh scripts/plant-each.sh relay-t4606-no-more-than-12-mib relay-t4606-the-reads-start-late
 ```
 
+### Release notes
+
+- A silent client whose target takes no bytes is `client_dead` after 1.25 to 1.5 times `--dead-after`, where it was two to three times.
+- For such clients `podportal` can take 384 MiB more than the 12 MiB of before, a quarter of the free memory at most. No option changes it.
+
 # T-4607: `podportal`: a status socket whose path is longer than 107 bytes
 
 **Source:** a consumer, 2026-12-29.
@@ -19976,6 +20009,12 @@ cargo test -p pod-core --all-features --lib a_connect_takes_a_path_of_any_length
 sh scripts/plant-each.sh relay-t4607-no-connect-at-a-long-path
 ```
 
+### Release notes
+
+- `--status-socket` takes a path of any length. A path of more than 107 bytes ended the start with 64. A file name of more than 240 bytes
+  does so now, also in a short path. A server up to v0.99.0 cannot be replaced at a longer path.
+- `pod-core`: `files::connect_unix` is new, and `pod_control::unix::connect` takes a path of any length.
+
 # T-4608: `podportal`: four servers replaced in 5 s leave nobody, and an empty data frame dials the target
 
 **Source:** a consumer, 2026-12-29.
@@ -20008,6 +20047,10 @@ sh scripts/plant-each.sh relay-t4607-no-connect-at-a-long-path
 
 A server does not make a login of its own before it takes over: the streams give the mark with no such login.
 
+A server that got a signal to stop between the pass of its listener and the word of the new one kept its descriptor for as long as its
+connections went on (v0.98.1 and v0.99.0 too). The port was then not free after the end of the new server, and connects waited for nobody.
+It keeps none now.
+
 The test of the row kills the last two of four servers, in both orders, and three of four. With the plant nobody listens.
 
 Not proven: a row with a released server in its middle.
@@ -20018,8 +20061,13 @@ Not proven: a row with a released server in its middle.
 cargo test -p pod-portal --all-features --test replace the_last_server_that_lives_serves_after_a_row_of_replacements
 cargo test -p pod-portal --all-features --bin podportal each_new_server_starts_the_time_of_a_server_that_stands_by_again
 cargo test -p pod-ws --all-features --lib an_empty_message_does_not_end_the_wait
-sh scripts/plant-each.sh relay-t4608-one-server-stands-by relay-t4608-an-empty-message-is-data
+sh scripts/plant-each.sh relay-t4608-one-server-stands-by relay-t4608-an-empty-message-is-data relay-t4608-a-stopped-server-keeps-the-port
 ```
+
+### Release notes
+
+- An old server stands by until the last new one served for 5 s, one minute at most. It ended when its own successor was replaced before.
+- `pod-ws`: `first_data` skips an empty message. A login ahead (`?dial=lazy`) with an empty message dials nothing.
 
 # T-4609: `podportal`: several logins on one connection, and one session over several
 
@@ -20041,7 +20089,7 @@ Measured by a consumer: eight streams give 7.7 MB/s through the entry of a platf
 ## Approach
 
 Streams on one WebSocket, each one dialed at its first byte. Then one session of T-4600 over several connections and two ways. The
-client is that of T-4573.
+client is a work of its own.
 
 ## Prove
 
