@@ -2,7 +2,7 @@ mod support;
 
 use pod_core::{BoxFuture, BoxedIo, Event, NoEvents};
 use pod_session::{Ask, End, OsEntropy, Settings, client, keep::Keeper, resume};
-use pod_ways::{Door, Facts, Miss, Road, Seen, Serving, Shared, Stand, Ways};
+use pod_ways::{Cause, Door, Facts, Miss, Road, Seen, Serving, Shared, Stand, Ways};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, copy_bidirectional, duplex};
@@ -30,7 +30,7 @@ impl Carrier {
     }
     async fn cut(&self) {
         self.up.send_replace(false);
-        assert!(matches!(self.link().await, Err(Miss::Again(_))));
+        assert!(matches!(self.link().await, Err(Miss::Again(..))));
     }
 }
 
@@ -45,7 +45,7 @@ impl Road for Carrier {
             if *self.up.borrow() && incoming.as_ref().is_some_and(|tx| tx.send(far).is_ok()) {
                 Ok(Box::new(client) as BoxedIo)
             } else {
-                Err(Miss::Again("The carrier is down.".into()))
+                Err(Miss::Again(Cause::Away, "The carrier is down.".into()))
             }
         })
     }
@@ -81,7 +81,7 @@ impl Door for Carrier {
                         Some(result) = jobs.join_next() => result.unwrap(),
                     }
                 }
-                Miss::Again("The carrier ended.".into())
+                Miss::Again(Cause::Away, "The carrier ended.".into())
             };
             Ok(Box::pin(service) as Serving<'_>)
         })
@@ -179,7 +179,7 @@ async fn transfer() {
                 if at == 2 {
                     sleep(Duration::from_secs(300)).await;
                     for c in &carriers {
-                        assert!(matches!(c.link().await, Err(Miss::Again(_))));
+                        assert!(matches!(c.link().await, Err(Miss::Again(..))));
                     }
                     carriers[1].up.send_replace(true);
                 }

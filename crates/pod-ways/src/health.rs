@@ -117,7 +117,7 @@ impl Entry {
             }
             Err(miss) => {
                 h.failure = Some(miss.clone());
-                if let Miss::Over(_) = miss {
+                if let Miss::Over(..) = miss {
                     let rest = rest(h.refusals);
                     h.refusals += 1;
                     (h.refused_at, h.asks_again) = (Some(now), Some(now + rest));

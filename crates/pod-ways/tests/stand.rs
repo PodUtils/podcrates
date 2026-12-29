@@ -2,7 +2,7 @@ mod support;
 
 use pod_core::{BoxFuture, Event, NoEvents};
 use pod_session::{Ask, OsEntropy, Settings, client, keep::Keeper};
-use pod_ways::{Admit, Door, Facts, Miss, Open, Seen, Serving, Shared, Stand, State};
+use pod_ways::{Admit, Cause, Door, Facts, Miss, Open, Seen, Serving, Shared, Stand, State};
 use std::future::pending;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -59,15 +59,15 @@ impl Door for Gate {
                 panic!("a fault of the door");
             }
             if self.refuse.load(Ordering::SeqCst) {
-                return Err(Miss::Again("Registration failed.".into()));
+                return Err(Miss::Again(Cause::Away, "Registration failed.".into()));
             }
             if self.over.load(Ordering::SeqCst) {
-                return Err(Miss::Over("The pair ended.".into()));
+                return Err(Miss::Over(Cause::Expired, "The pair ended.".into()));
             }
             self.allow.notified().await;
             let service = async {
                 self.end.notified().await;
-                Miss::Again("The service ended.".into())
+                Miss::Again(Cause::Away, "The service ended.".into())
             };
             Ok(Box::pin(service) as Serving<'_>)
         })
@@ -87,7 +87,7 @@ async fn one_ready_retries_and_provider_counts_follow_live_doors() {
     assert!(timeout(Duration::from_secs(1), stand.ready()).await.unwrap());
     assert_eq!(stand.providers(), 1);
     let refused = &stand.doors()[2];
-    let failure = Some(Miss::Again("Registration failed.".into()));
+    let failure = Some(Miss::Again(Cause::Away, "Registration failed.".into()));
     assert_eq!((refused.state, &refused.failure), (State::Down, &failure));
     sleep(Duration::from_secs(26)).await;
     assert_eq!(a.listens.lock().unwrap().len(), 1);
@@ -110,8 +110,9 @@ async fn one_ready_retries_and_provider_counts_follow_live_doors() {
     assert_eq!(stand.providers(), 3);
     // A service that connects again by itself says so.
     let seen = d.seen.lock().unwrap().clone().unwrap();
-    seen.down("the socket ended");
+    seen.down(Cause::Refused, "the socket ended");
     assert_eq!((stand.providers(), stand.doors()[3].state), (2, State::Down));
+    assert_eq!(stand.doors()[3].failure.as_ref().map(Miss::cause), Some(Cause::Refused));
     seen.up();
     assert_eq!(stand.providers(), 3);
     let mut counts = Vec::new();
@@ -157,7 +158,7 @@ async fn a_door_whose_pair_ended_rests_and_is_not_dropped() {
     let count = || door.listens.lock().unwrap().len();
     assert_eq!(count(), 1);
     let shown = stand.doors().remove(0);
-    assert_eq!((shown.state, shown.failure), (State::Down, Some(Miss::Over("The pair ended.".into()))));
+    assert_eq!((shown.state, shown.failure), (State::Down, Some(Miss::Over(Cause::Expired, "The pair ended.".into()))));
     assert!(shown.next_try.unwrap() > Instant::now());
     sleep(Duration::from_secs(24 * 3600)).await;
     assert!((60..=200).contains(&count()), "{} tries in a day", count());

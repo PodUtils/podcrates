@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use pod_core::{BoxFuture, BoxedIo, Event, NoEvents};
 use pod_session::{Settings, record::kind};
-use pod_ways::{Facts, Limits, Miss, Road, State, Ways};
+use pod_ways::{Cause, Facts, Limits, Miss, Road, State, Ways};
 use support::facts;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::time::{Instant, sleep};
@@ -69,7 +69,7 @@ fn good(ms: u64) -> Reply {
 #[tokio::test(start_paused = true)]
 async fn caller_order_then_cost_and_immediate_next_after_refusal() {
     let first = Fake::new("first", 9, false, Reply::Silent);
-    let second = Fake::new("second", 1, false, Reply::Refuse(Miss::Again("busy".into())));
+    let second = Fake::new("second", 1, false, Reply::Refuse(Miss::Again(Cause::Away, "busy".into())));
     let third = Fake::new("third", 2, false, good(10));
     let rescue = Fake::new("reserve", 0, true, good(0));
     let ways = Ways::new(
@@ -120,15 +120,15 @@ async fn rescue_gate_on_initial_and_resume_calls() {
 
 #[tokio::test(start_paused = true)]
 async fn a_refused_road_rests_and_is_asked_again() {
-    let over = Fake::new("over", 0, false, Reply::Refuse(Miss::Over("expired".into())));
-    let live = Fake::new("live", 1, true, Reply::Refuse(Miss::Again("busy".into())));
+    let over = Fake::new("over", 0, false, Reply::Refuse(Miss::Over(Cause::Expired, "expired".into())));
+    let live = Fake::new("live", 1, true, Reply::Refuse(Miss::Again(Cause::Away, "busy".into())));
     let ways = Ways::new(vec![over.clone(), live.clone()], &[], Arc::new(NoEvents));
-    assert!(matches!(ways.link().await, Err(Miss::Again(_))));
+    assert!(matches!(ways.link().await, Err(Miss::Again(..))));
     sleep(Duration::from_secs(59)).await;
-    assert!(matches!(ways.link().await, Err(Miss::Again(_))));
+    assert!(matches!(ways.link().await, Err(Miss::Again(..))));
     assert_eq!((over.calls().len(), live.calls().len()), (1, 2), "the refused road rests, the other does not");
     sleep(Duration::from_secs(1)).await;
-    assert!(matches!(ways.link().await, Err(Miss::Again(_))));
+    assert!(matches!(ways.link().await, Err(Miss::Again(..))));
     assert_eq!(over.calls().len(), 2, "a minute later it is asked again");
     sleep(Duration::from_secs(119)).await;
     assert!(ways.link().await.is_err());
@@ -139,12 +139,48 @@ async fn a_refused_road_rests_and_is_asked_again() {
 }
 
 /// Each road refused, as behind a wrong clock. The last hope is a new try.
+/// One cause speaks for all roads, whatever their order, and no cause
+/// changes a retry.
+#[tokio::test(start_paused = true)]
+async fn a_failed_race_says_what_it_is_of() {
+    let again = |cause| Reply::Refuse(Miss::Again(cause, "no".into()));
+    let rows = [
+        (vec![again(Cause::Away), again(Cause::Away)], Cause::Away),
+        (vec![again(Cause::Refused), again(Cause::Away)], Cause::Refused),
+        (vec![again(Cause::Refused), again(Cause::Offline)], Cause::Offline),
+        (vec![again(Cause::Proxy), again(Cause::Away)], Cause::Proxy),
+        (vec![again(Cause::Clock), again(Cause::Proxy)], Cause::Clock),
+        // The link opens, and no node greets on it.
+        (vec![again(Cause::Away), Reply::Silent], Cause::Offline),
+        (vec![Reply::Refuse(Miss::Over(Cause::Stopped, "no".into())), again(Cause::Away)], Cause::Stopped),
+    ];
+    for (replies, want) in rows {
+        for turned in [false, true] {
+            let mut replies = replies.clone();
+            if turned {
+                replies.reverse();
+            }
+            let roads: Vec<_> = replies.into_iter().map(|r| Fake::new("road", 1, false, r)).collect();
+            let ways = Ways::new(roads.iter().map(|r| r.clone() as Arc<dyn Road>).collect(), &[], Arc::new(NoEvents));
+            let missed = ways.link().await.err().expect("no road greets");
+            assert_eq!(missed.cause(), want, "{missed:?}, turned: {turned}");
+            assert!(matches!(missed, Miss::Again(..)));
+            let refused = roads.iter().zip(ways.health()).filter(|(_, (_, h))| h.asks_again.is_some()).count();
+            assert_eq!(refused, usize::from(want == Cause::Stopped), "a refusal by a server is tried again");
+        }
+    }
+    let over = Fake::new("road", 1, false, Reply::Refuse(Miss::Over(Cause::Expired, "no".into())));
+    let ways = Ways::new(vec![over], &[], Arc::new(NoEvents));
+    assert!(matches!(ways.link().await, Err(Miss::Over(Cause::Expired, _))));
+}
+
 #[tokio::test(start_paused = true)]
 async fn when_each_road_refused_each_one_is_asked_soon() {
-    let roads = [1, 2].map(|n| Fake::new(&n.to_string(), n, false, Reply::Refuse(Miss::Over("expired".into()))));
+    let roads = [1, 2]
+        .map(|n| Fake::new(&n.to_string(), n, false, Reply::Refuse(Miss::Over(Cause::Expired, "expired".into()))));
     let ways = Ways::new(roads.iter().map(|r| r.clone() as Arc<dyn Road>).collect(), &[], Arc::new(NoEvents));
     for _ in 0..6 {
-        assert!(matches!(ways.link().await, Err(Miss::Over(_))));
+        assert!(matches!(ways.link().await, Err(Miss::Over(..))));
         sleep(Duration::from_secs(30)).await;
     }
     assert_eq!(roads.each_ref().map(|r| r.calls().len()), [6, 6]);
@@ -165,7 +201,7 @@ async fn probes_record_transitions_and_timeout_bounds() {
     for bound in [6, 12, 24, 24] {
         let at = Instant::now();
         let results = ways.test().await;
-        assert!(matches!(results[0].1, Err(Miss::Again(_))));
+        assert!(matches!(results[0].1, Err(Miss::Again(..))));
         assert!(results[1].1.is_ok());
         assert_eq!(at.elapsed(), Duration::from_secs(bound));
         let health = ways.health();
@@ -228,11 +264,11 @@ async fn a_greeting_undoes_a_refusal() {
     let ways = Ways::new(vec![road.clone()], &[], Arc::new(NoEvents));
     let refuse = async {
         sleep(Duration::from_millis(100)).await;
-        *road.reply.lock().unwrap() = Reply::Refuse(Miss::Over("expired".into()));
+        *road.reply.lock().unwrap() = Reply::Refuse(Miss::Over(Cause::Expired, "expired".into()));
         ways.test().await
     };
     let (selection, probe) = tokio::join!(ways.link(), refuse);
-    assert_eq!(probe[0].1, Err(Miss::Over("expired".into())));
+    assert_eq!(probe[0].1, Err(Miss::Over(Cause::Expired, "expired".into())));
     assert!(selection.is_ok());
     let health = ways.health()[0].1.clone();
     assert_eq!((health.state, health.failure, health.asks_again), (State::Up, None, None));
@@ -243,7 +279,7 @@ async fn the_first_byte_bound_includes_opening_the_link() {
     let road = Fake::new("slow", 1, false, good(6500));
     let ways = Ways::new(vec![road.clone()], &[], Arc::new(NoEvents));
     let start = Instant::now();
-    assert!(matches!(ways.link().await, Err(Miss::Again(_))));
+    assert!(matches!(ways.link().await, Err(Miss::Again(..))));
     assert_eq!(start.elapsed(), Duration::from_secs(6));
     drop(ways.link().await.unwrap());
     assert_eq!(start.elapsed(), Duration::from_millis(12500));
@@ -259,7 +295,7 @@ async fn only_a_sealed_session_takes_a_road_that_needs_the_seal() {
     let plain = roads();
     assert!(ways(&plain).link().await.is_err());
     assert_eq!((plain[0].calls().len(), plain[1].calls().len()), (0, 1));
-    assert!(matches!(ways(&plain[..1]).link().await, Err(Miss::Over(why)) if why.contains("sealed")));
+    assert!(matches!(ways(&plain[..1]).link().await, Err(Miss::Over(Cause::Config, why)) if why.contains("sealed")));
     let sealed = roads();
     drop(ways(&sealed).sealed().link().await.unwrap());
     assert_eq!(sealed[0].calls().len(), 1);

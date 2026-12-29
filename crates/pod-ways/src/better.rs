@@ -156,7 +156,7 @@ impl Ways {
             };
             match result {
                 Ok(_) if at == on.at => (current, timing) = (Now::Took(now.elapsed()), false),
-                Err(Miss::Again(_) | Miss::Over(_)) if at == on.at => (current, timing) = (Now::Any, false),
+                Err(Miss::Again(..) | Miss::Over(..)) if at == on.at => (current, timing) = (Now::Any, false),
                 Ok(link) => {
                     until.get_or_insert(Instant::now() + STAGGER);
                     greeted.push((at, now.elapsed(), link));

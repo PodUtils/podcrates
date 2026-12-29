@@ -10,7 +10,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
-use crate::{Miss, Ways};
+use crate::{Cause, Miss, Ways};
 
 /// How long the end of a session waits for the last bytes of its road.
 const SETTLE: Duration = Duration::from_secs(2);
@@ -77,7 +77,7 @@ impl Ways {
         match step {
             Note::Lost { why } => {
                 entry.lost(on.since);
-                entry.observe(Err(&Miss::Again(why.clone())), None);
+                entry.observe(Err(&Miss::Again(Cause::Away, why.clone())), None);
                 self.current.carries(false);
             }
             // The road greeted, and the session did not come up on it. A

@@ -2,6 +2,7 @@
 
 use std::future::poll_fn;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::Poll;
 use std::time::Duration;
 
@@ -10,7 +11,7 @@ use pod_session::{Settings, client};
 use tokio::time::{Instant, sleep, timeout};
 
 use crate::health::{Current, Entry, Selected};
-use crate::{Facts, Health, Miss, Road};
+use crate::{Cause, Facts, Health, Miss, Road};
 
 pub(crate) const STAGGER: Duration = Duration::from_secs(2);
 const RESCUE: Duration = Duration::from_secs(5);
@@ -20,18 +21,22 @@ pub(crate) type Greeting = client::Greeted<BoxedIo>;
 pub(crate) async fn greet(entry: &Entry) -> Result<Greeting, Miss> {
     let bound = entry.health().bound;
     let start = Instant::now();
+    // A road that gave a link reaches its server: the node is what is silent.
+    let opened = AtomicBool::new(false);
     let attempt = async {
         let link = entry.road.link().await?;
-        let greeting = client::greeted(link).await.map_err(|e| Miss::Again(e.to_string()))?;
+        opened.store(true, Ordering::Relaxed);
+        let greeting = client::greeted(link).await.map_err(|e| Miss::Again(Cause::Offline, e.to_string()))?;
         if greeting.layer() {
             Ok(greeting)
         } else {
-            Err(Miss::Again("The road did not give a session greeting.".into()))
+            Err(Miss::Again(Cause::Away, "The road did not give a session greeting.".into()))
         }
     };
     let timed = timeout(bound, attempt).await;
     let expired = timed.is_err();
-    let result = timed.unwrap_or_else(|_| Err(Miss::Again("The road timed out before the greeting.".into())));
+    let cause = if opened.into_inner() { Cause::Offline } else { Cause::Away };
+    let result = timed.unwrap_or_else(|_| Err(Miss::Again(cause, "The road timed out before the greeting.".into())));
     entry.observe(result.as_ref().map(|_| start.elapsed()), expired.then_some(bound));
     result
 }
@@ -184,7 +189,8 @@ impl Ways {
 
     /// Select a stream for the first handshake. [`Ways::carry`] then runs the
     /// session. `Miss::Over` when each road refused for good: a first
-    /// connection can end there.
+    /// connection can end there. Its [`Cause`] is the last one, in the order
+    /// of that type, of those of the roads; [`Ways::health`] has each.
     pub async fn link(&self) -> Result<BoxedIo, Miss> {
         self.choose().await.map(|(_, link)| link)
     }
@@ -207,15 +213,17 @@ impl Ways {
             let health: Vec<_> =
                 self.health().into_iter().enumerate().filter(|(at, _)| self.takes(*at)).map(|(_, road)| road).collect();
             if health.is_empty() && !self.roads.is_empty() {
-                return Err(Miss::Over("Each road needs a session that is sealed end to end.".into()));
+                return Err(Miss::Over(Cause::Config, "Each road needs a session that is sealed end to end.".into()));
             }
-            let refused = health.iter().all(|(_, h)| matches!(h.failure, Some(Miss::Over(_))));
+            let refused = health.iter().all(|(_, h)| matches!(h.failure, Some(Miss::Over(..))));
             let reasons: Vec<_> = health
                 .iter()
                 .filter_map(|(facts, h)| h.failure.as_ref().map(|miss| format!("{}: {miss}", facts.id)))
                 .collect();
             let reason = if reasons.is_empty() { "No road gave a greeting.".into() } else { reasons.join(". ") };
-            return Err(if refused { Miss::Over(reason) } else { Miss::Again(reason) });
+            let causes = health.iter().filter_map(|(_, h)| h.failure.as_ref().map(Miss::cause));
+            let cause = causes.max().unwrap_or(Cause::Away);
+            return Err(if refused { Miss::Over(cause, reason) } else { Miss::Again(cause, reason) });
         };
         let entry = &self.roads[at];
         entry.emit("way.took", &entry.health());

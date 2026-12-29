@@ -4,7 +4,7 @@ mod support;
 
 use pod_core::{BoxFuture, BoxedIo, Event};
 use pod_session::{Ask, OsEntropy, Settings, client, keep::Keeper, resume::Note};
-use pod_ways::{Door, Facts, Farewell, Limits, Miss, Road, Seen, Serving, Shared, Stand, Ways};
+use pod_ways::{Cause, Door, Facts, Farewell, Limits, Miss, Road, Seen, Serving, Shared, Stand, Ways};
 use std::future::pending;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -48,9 +48,13 @@ impl Road for Way {
             sleep(Duration::from_millis(self.ms.load(Ordering::SeqCst))).await;
             if !*self.up.borrow() {
                 let over = self.facts.id == "refuses";
-                return Err(if over { Miss::Over("over".into()) } else { Miss::Again("down".into()) });
+                return Err(if over {
+                    Miss::Over(Cause::Expired, "over".into())
+                } else {
+                    Miss::Again(Cause::Away, "down".into())
+                });
             }
-            let shared = self.shared.lock().unwrap().clone().ok_or(Miss::Again("no door".into()))?;
+            let shared = self.shared.lock().unwrap().clone().ok_or(Miss::Again(Cause::Away, "no door".into()))?;
             let (client, mut near) = duplex(PIPE);
             let (mut bridge, far) = duplex(PIPE);
             let (mut up, hollow) = (self.up.subscribe(), *self.hollow.lock().unwrap());

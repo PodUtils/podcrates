@@ -13,6 +13,13 @@ them now. Each link of the session takes those of its own road. A road
 whose link writes in a task of its own implements `Road::settle`, so that
 a program can exit after the session.
 
+Each `Miss` has a `Cause` beside its words, for the exit code of a program:
+`Away`, `Config`, `Proxy`, `Clock`, `Expired`, `Stopped`, `Refused` or
+`Offline`. It changes no retry. When no road greets, `Ways::link` gives the
+last of these causes that a road had: `Offline` when one server answered and
+had no node, `Refused` when one refused and none said that, `Away` when each
+road was silent.
+
 Return `Miss::Again` for each failure that can pass, each HTTP status
 included. Return `Miss::Over` only when the far party says in its own
 protocol that the pair, key or ticket is over, or when the configuration

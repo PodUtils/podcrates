@@ -17,7 +17,7 @@ use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep, timeout};
 
 use crate::health::{LIVED, lock, rest};
-use crate::{Facts, Miss, State};
+use crate::{Cause, Facts, Miss, State};
 
 /// How long a door may take to register.
 const LISTEN: Duration = Duration::from_secs(24);
@@ -109,9 +109,9 @@ impl Seen {
     pub fn up(&self) {
         self.tell(State::Up, None, None);
     }
-    /// No client reaches the door, for this reason.
-    pub fn down(&self, why: impl Into<String>) {
-        self.tell(State::Down, Some(Miss::Again(why.into())), None);
+    /// No client reaches the door, for this cause and reason.
+    pub fn down(&self, cause: Cause, why: impl Into<String>) {
+        self.tell(State::Down, Some(Miss::Again(cause, why.into())), None);
     }
 
     fn tell(&self, state: State, failure: Option<Miss>, next_try: Option<Instant>) {
@@ -155,7 +155,7 @@ impl Seen {
 async fn guarded(mut door: BoxFuture<'_, Miss>) -> Miss {
     poll_fn(|cx| {
         catch_unwind(AssertUnwindSafe(|| door.as_mut().poll(cx)))
-            .unwrap_or_else(|_| Poll::Ready(Miss::Again("The door failed inside.".into())))
+            .unwrap_or_else(|_| Poll::Ready(Miss::Again(Cause::Away, "The door failed inside.".into())))
     })
     .await
 }
@@ -203,7 +203,10 @@ impl Stand {
                                 serve.await
                             }
                             Ok(Err(why)) => why,
-                            Err(_) => Miss::Again(format!("The door did not register within {} s.", LISTEN.as_secs())),
+                            Err(_) => Miss::Again(
+                                Cause::Away,
+                                format!("The door did not register within {} s.", LISTEN.as_secs()),
+                            ),
                         }
                     }))
                     .await;
@@ -211,7 +214,7 @@ impl Stand {
                     if lasted {
                         (tries, refusals) = (0, 0);
                     }
-                    let wait = if let Miss::Over(_) = why {
+                    let wait = if let Miss::Over(..) = why {
                         refusals += 1;
                         // The first wait of the backoff is the random part.
                         backoff(1).mul_f64(rest(refusals - 1).as_secs_f64())

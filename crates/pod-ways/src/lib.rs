@@ -48,24 +48,59 @@ impl Limits {
     }
 }
 
-/// A failure of a road or a door. None takes it out for good.
+/// What a failure is of, for the exit code and the words of a program. It
+/// changes no retry. In the order in which one road speaks for all of them:
+/// the last one goes first ([`Ways::link`]), as a refusal by one server says
+/// more than the silence of the others, and a server that has no node for a
+/// good credential says more than a refusal, which a filter can give too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Cause {
+    /// The road does not answer: a dial, a name, a timeout, a server that is
+    /// down, full or restarts, a link that broke. The default.
+    Away,
+    /// The configuration of the road cannot work.
+    Config,
+    /// The proxy on the way out refused, or it is not there.
+    Proxy,
+    /// The clock of this host is wrong, by a certificate or an answer.
+    Clock,
+    /// The pair or the ticket passed its end.
+    Expired,
+    /// The owner stopped the pair.
+    Stopped,
+    /// The server refused the token or the key.
+    Refused,
+    /// The server answers, and the node is not there or does not answer.
+    Offline,
+}
+
+/// A failure of a road or a door: when it is tried again, what it is of, and
+/// the words. None takes a road out for good.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Miss {
     /// Each failure that can pass: the default. A dial, a name, a clock, a
     /// certificate, a timeout, a relay that is full or restarts, and each
     /// HTTP status, 401, 403, 404 and 410 too: a proxy, a filter or a relay
     /// that starts gives those for a road that is good a minute later.
-    Again(String),
+    Again(Cause, String),
     /// The far party said in words of its own protocol that this pair, key or
     /// ticket is over, or the configuration cannot work. The road or the door
     /// is asked again seldom, from 1 to 15 minutes apart.
-    Over(String),
+    Over(Cause, String),
+}
+
+impl Miss {
+    pub fn cause(&self) -> Cause {
+        match self {
+            Self::Again(cause, _) | Self::Over(cause, _) => *cause,
+        }
+    }
 }
 
 impl std::fmt::Display for Miss {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Again(reason) | Self::Over(reason) => f.write_str(reason),
+            Self::Again(_, reason) | Self::Over(_, reason) => f.write_str(reason),
         }
     }
 }
