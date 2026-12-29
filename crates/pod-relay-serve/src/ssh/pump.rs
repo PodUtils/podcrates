@@ -67,7 +67,6 @@ enum End {
     Client,
     /// Nothing more can be said to the client.
     Gone,
-    Restart,
     Close(u16, String),
 }
 
@@ -220,13 +219,16 @@ pub(super) async fn pump<S, R, W>(
             false => std::future::pending().await,
         }
     };
+    let restart = || End::Close(stop::CODE, stop::REASON.into());
     // The way down, the count and the limits outlive the client's Close.
     tokio::pin!(down, limit, say);
+    // Whether the way down and the limits came to their end.
+    let (mut down_over, mut limit_over) = (false, false);
     let end = tokio::select! {
-        () = socket.stopped() => End::Restart,
+        () = socket.stopped() => restart(),
         end = up => end,
-        end = &mut down => end,
-        end = &mut limit => end,
+        end = &mut down => { down_over = true; end }
+        end = &mut limit => { limit_over = true; end }
         never = &mut say => match never {},
     };
     let end = match (end, after) {
@@ -234,9 +236,9 @@ pub(super) async fn pump<S, R, W>(
         (End::Client, AfterClose::Drains { idle, .. }) => {
             let quiet = until_quiet(started, started.elapsed(), &heard, idle);
             tokio::select! {
-                () = socket.stopped() => End::Restart,
-                end = &mut down => end,
-                end = &mut limit => end,
+                () = socket.stopped() => restart(),
+                end = &mut down => { down_over = true; end }
+                end = &mut limit => { limit_over = true; end }
                 never = &mut say => match never {},
                 end = quiet => end,
             }
@@ -244,30 +246,47 @@ pub(super) async fn pump<S, R, W>(
         (end, _) => end,
     };
     let words = match &end {
-        End::Restart => format!("end close {} {}", stop::CODE, stop::REASON),
         End::Client => "end client".to_string(),
         End::Gone => "end gone: the client went with no Close".to_string(),
         End::Close(code, why) => format!("end close {code} {why}"),
     };
     ssh.event_of(&of, &words);
-    if matches!(end, End::Restart) {
-        // A partial frame holds the writer. Finish it before the Close.
-        let restart = async {
-            tokio::select! {
-                biased;
-                sent = session.send_close(stop::CODE, stop::REASON) => {
-                    if sent.is_ok() {
-                        closing(&session).await;
-                    }
+    if let End::Close(code, why) = end {
+        // A frame that went in part holds the way out: its sender goes on, so
+        // that the Close can go after it.
+        let senders = async {
+            let down = async {
+                if !down_over {
+                    down.await;
                 }
-                (_, _, never) = async { tokio::join!(down, limit, say) } => match never {},
+            };
+            let limit = async {
+                if !limit_over {
+                    limit.await;
+                }
+            };
+            tokio::join!(down, limit, say).2
+        };
+        let told = async {
+            let sent = tokio::select! {
+                biased;
+                sent = session.send_close(code, &why) => sent,
+                never = senders => match never {},
+            };
+            if sent.is_ok() {
+                closing(&session).await;
             }
         };
-        let _ = tokio::time::timeout(Duration::from_millis(stop::WAIT_MS), restart).await;
-    } else if let End::Close(code, why) = end
-        && session.send_close(code, &why).await.is_ok()
-    {
-        closing(&session).await;
+        // A planned stop waits no longer than its own bound, also for a Close
+        // of another cause.
+        let stopped = async {
+            socket.stopped().await;
+            tokio::time::sleep(Duration::from_millis(stop::WAIT_MS)).await;
+        };
+        tokio::select! {
+            () = told => {}
+            () = stopped => {}
+        }
     }
     // The session's one charge, at its end; a drop of this task charges it
     // too, as the meter's last holder goes.
@@ -322,55 +341,93 @@ fn close_code(payload: &[u8]) -> u16 {
 
 #[cfg(test)]
 mod tests {
+    use tokio::io::DuplexStream;
+    use tokio::task::JoinHandle;
+
     use super::*;
+
+    /// The write bound of the sessions of these tests: more than a planned
+    /// stop has.
+    const WRITE: Duration = Duration::from_millis(10 * stop::WAIT_MS);
+
+    /// A pump whose first frame went in part: its client, which read one byte
+    /// of the frame, and its task. The target says nothing more.
+    async fn part_of_a_frame(ssh: &Arc<Ssh>) -> (RelaySession<DuplexStream>, JoinHandle<()>) {
+        let (stream, mut peer) = tokio::io::duplex(32);
+        let server = RelaySession::new(stream, vec![], None, WRITE).as_server();
+        let (meter, ssh) = (ssh.usage.meter("", false).unwrap(), ssh.clone());
+        let task = tokio::spawn(async move {
+            let (_target, input) = tokio::io::duplex(32);
+            let halves = (input, tokio::io::sink());
+            pump(Arc::new(server), halves, vec![7; READ], ssh, AfterClose::Ends, meter, Of::client(None)).await;
+        });
+        let first = peer.read_u8().await.unwrap();
+        (RelaySession::new(peer, vec![first], None, WRITE), task)
+    }
+
+    /// The whole frame, then the Close with `code` and `reason`.
+    async fn hears(client: RelaySession<DuplexStream>, code: u16, reason: &str) {
+        assert_eq!(client.read_frame().await.unwrap().payload, vec![7; READ]);
+        let close = client.read_frame().await.unwrap();
+        assert_eq!(close.opcode, frame::OPCODE_CLOSE);
+        assert_eq!(pod_ws::session::close_code_and_reason(&close.payload), (Some(code), reason.into()));
+    }
+
+    fn ssh() -> Ssh {
+        Ssh::new(vec![], Arc::new(pod_core::NoEvents)).unwrap()
+    }
 
     #[tokio::test(start_paused = true)]
     async fn restart_finishes_a_partial_frame_before_the_close() {
-        partial_frame(true).await;
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn restart_releases_a_writer_when_the_client_reads_no_more() {
-        partial_frame(false).await;
-    }
-
-    async fn partial_frame(reads: bool) {
-        let ssh = Arc::new(Ssh::new(vec![], Arc::new(pod_core::NoEvents)).unwrap());
-        let wait = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
-        let (stream, mut peer) = tokio::io::duplex(32);
-        let server = RelaySession::new(stream, vec![], None, wait * 10).as_server();
-        let (_target, input) = tokio::io::duplex(32);
-        let task = tokio::spawn(pump(
-            Arc::new(server),
-            (input, tokio::io::sink()),
-            vec![7; READ],
-            ssh.clone(),
-            AfterClose::Ends,
-            ssh.usage.meter("", false).unwrap(),
-            Of::client(None),
-        ));
-        let first = peer.read_u8().await.unwrap();
-        let client = RelaySession::new(peer, vec![first], None, wait);
-        if !reads {
-            let started = Instant::now();
-            ssh.stop.run(wait).await;
-            task.await.unwrap();
-            assert!(started.elapsed() <= wait);
-            return;
-        }
-        let read = async {
-            let data = client.read_frame().await.unwrap();
-            assert_eq!(data.payload, vec![7; READ]);
-            let close = client.read_frame().await.unwrap();
-            assert_eq!(close.opcode, frame::OPCODE_CLOSE);
-            assert_eq!(pod_ws::session::close_code_and_reason(&close.payload), (Some(stop::CODE), stop::REASON.into()));
-            drop(client);
-        };
-        let (ended, ()) = tokio::join!(biased; ssh.stop.run(wait), read);
+        let ssh = Arc::new(ssh());
+        let (client, task) = part_of_a_frame(&ssh).await;
+        let wait = Duration::from_millis(stop::WAIT_MS);
+        let (ended, ()) = tokio::join!(biased; ssh.stop.run(wait), hears(client, stop::CODE, stop::REASON));
         assert!(ended);
         task.await.unwrap();
     }
 
+    /// Each session waits for itself: many of them take the time of one.
+    #[tokio::test(start_paused = true)]
+    async fn restart_waits_no_longer_for_many_clients_that_read_no_more() {
+        let ssh = Arc::new(ssh());
+        let mut held = Vec::new();
+        for _ in 0..200 {
+            held.push(part_of_a_frame(&ssh).await);
+        }
+        let (started, wait) = (Instant::now(), Duration::from_millis(stop::WAIT_MS));
+        ssh.stop.run(wait).await;
+        for (_client, task) in held {
+            task.await.unwrap();
+        }
+        assert!(started.elapsed() <= wait + Duration::from_millis(10), "{:?}", started.elapsed());
+    }
+
+    /// The Close of a limit goes after the frame that went in part, too.
+    #[tokio::test(start_paused = true)]
+    async fn the_time_cap_finishes_a_partial_frame_before_the_close() {
+        let mut ssh = ssh();
+        ssh.limits.session = Duration::from_secs(1);
+        let (client, task) = part_of_a_frame(&Arc::new(ssh)).await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        hears(client, 1001, "session time cap").await;
+        task.await.unwrap();
+    }
+
+    /// A stop that comes while the Close of another cause waits for a client
+    /// that reads no more ends the session within the stop's bound.
+    #[tokio::test(start_paused = true)]
+    async fn a_stop_bounds_the_close_of_another_cause() {
+        let mut ssh = ssh();
+        ssh.limits.session = Duration::from_secs(1);
+        let ssh = Arc::new(ssh);
+        let (_client, task) = part_of_a_frame(&ssh).await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let (started, wait) = (Instant::now(), Duration::from_millis(stop::WAIT_MS));
+        ssh.stop.run(wait).await;
+        task.await.unwrap();
+        assert!(started.elapsed() <= wait + Duration::from_millis(10), "{:?}", started.elapsed());
+    }
     #[test]
     fn the_cap_takes_what_is_left_and_no_more() {
         let moved = AtomicU64::new(0);
