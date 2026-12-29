@@ -1,42 +1,104 @@
 //! The owner file of a target, and the check that the process that it names
-//! holds the target's port: a supervisor writes the port, the process id and
-//! the start time of the process, and each connection reads them again.
+//! holds the target's port. A supervisor writes the port, the process id and
+//! the start time of the process. Or the file names the program of the process
+//! ([`By`]), and a new process of it needs no new file. Each connection reads
+//! the file again.
 //!
-//! The check reads `/proc`: the start time (field 22 of `/proc/PID/stat`),
-//! the listening sockets of `/proc/net/tcp` and `/proc/net/tcp6`, and the
-//! descriptors of the process. Each socket that listens on the port must be
-//! held by the process and bound to the loopback.
+//! The check reads `/proc`: the start time (field 22 of `/proc/PID/stat`) or the
+//! program (`/proc/PID/exe`), the listening sockets of `/proc/net/tcp` and
+//! `/proc/net/tcp6`, and the descriptors of the process. Each socket that
+//! listens on the port must be held by the process and bound to the loopback.
 
 use std::net::SocketAddr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::code::Code;
+use crate::token::bytes_of;
 
 /// The most bytes of an owner file.
 const MOST: u64 = 4096;
 
-/// What an owner file holds: `{"port":N,"pid":N,"start":"TICKS"}`. Another
-/// field is passed over.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+/// What an owner file holds: the port, and what names its process.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Owner {
     pub port: u16,
-    pub pid: u32,
-    /// Field 22 of `/proc/PID/stat`: the start of the process in clock ticks
-    /// after the boot, in decimal digits.
-    pub start: String,
+    pub by: By,
+}
+
+/// What names the process of an owner file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum By {
+    /// `{"port":N,"pid":N,"start":"TICKS"}`: one process.
+    Process {
+        pid: u32,
+        /// Field 22 of `/proc/PID/stat`: the start of the process in clock ticks
+        /// after the boot, in decimal digits.
+        start: String,
+    },
+    /// `{"port":N,"exe":"/PATH","uid":N}`: a process of the user `uid` that runs
+    /// the file that is at the path now.
+    File { exe: PathBuf, uid: u32 },
+    /// `{"port":N,"exe_sha256":"HEX"}`, with or without `uid`: a process of that
+    /// user, else of the user of this server, whose program has the digest.
+    Digest { sha256: [u8; 32], uid: u32 },
+}
+
+/// The fields of an owner file. Another field is passed over. With `pid` or
+/// `start`, those of a program are such fields, of any form.
+#[derive(Deserialize)]
+struct Fields {
+    port: u16,
+    pid: Option<u32>,
+    start: Option<String>,
+    #[serde(default)]
+    exe: Value,
+    #[serde(default)]
+    exe_sha256: Value,
+    #[serde(default)]
+    uid: Value,
+}
+
+/// The user of this process.
+fn own_uid() -> Option<u32> {
+    #[cfg(unix)]
+    return Some(pod_core::files::euid());
+    #[cfg(not(unix))]
+    None
+}
+
+impl Fields {
+    fn by(self) -> Option<By> {
+        if self.pid.is_some() || self.start.is_some() {
+            let (pid, start) = (self.pid.filter(|pid| *pid > 0)?, self.start?);
+            let digits = !start.is_empty() && start.bytes().all(|b| b.is_ascii_digit());
+            return digits.then_some(By::Process { pid, start });
+        }
+        let uid = match self.uid {
+            Value::Null => None,
+            uid => Some(u32::try_from(uid.as_u64()?).ok()?),
+        };
+        match (self.exe, self.exe_sha256) {
+            (Value::String(exe), Value::Null) => {
+                let exe = PathBuf::from(exe);
+                exe.is_absolute().then_some(By::File { exe, uid: uid? })
+            }
+            (Value::Null, Value::String(digest)) => {
+                Some(By::Digest { sha256: bytes_of(&digest)?, uid: uid.or_else(own_uid)? })
+            }
+            _ => None,
+        }
+    }
 }
 
 impl Owner {
     /// The owner of the text of a file.
     pub fn parse(text: &[u8]) -> Result<Owner, Code> {
-        let owner: Owner = serde_json::from_slice(text).map_err(|_| Code::OwnerFileBad)?;
-        let digits = !owner.start.is_empty() && owner.start.bytes().all(|b| b.is_ascii_digit());
-        if owner.port == 0 || owner.pid == 0 || !digits {
-            return Err(Code::OwnerFileBad);
-        }
-        Ok(owner)
+        let fields: Fields = serde_json::from_slice(text).map_err(|_| Code::OwnerFileBad)?;
+        let port = Some(fields.port).filter(|port| *port > 0).ok_or(Code::OwnerFileBad)?;
+        Ok(Owner { port, by: fields.by().ok_or(Code::OwnerFileBad)? })
     }
 
     /// The owner that `file` names now.
@@ -58,9 +120,9 @@ impl Owner {
     /// inode is another socket, also of the same process.
     #[cfg(target_os = "linux")]
     pub(crate) fn listener(&self) -> Result<(SocketAddr, u64), Code> {
-        use crate::listeners::{Order, Six};
-        static SIX: std::sync::LazyLock<Six> = std::sync::LazyLock::new(Six::default);
-        linux::check_at(Path::new("/"), self, Order::of_host(), &SIX)
+        use crate::listeners::Order;
+        static MEMORY: std::sync::LazyLock<linux::Memory> = std::sync::LazyLock::new(Default::default);
+        linux::check_at(Path::new("/"), self, Order::of_host(), &MEMORY)
     }
 
     /// This system has no `/proc` of Linux.
@@ -72,75 +134,63 @@ impl Owner {
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use std::collections::HashSet;
-    use std::io::ErrorKind;
     use std::net::SocketAddr;
     use std::path::Path;
 
-    use pod_hostprobe::net::listen::host::socket_link_inode;
-
-    use super::Owner;
+    use super::{By, Owner};
     use crate::code::Code;
     use crate::listeners::{Order, Six, on_port};
+    use crate::process::Process;
+    use crate::program::{Known, holder};
 
-    /// The index of field 22 in the fields after the name, which starts at
-    /// field 3.
-    const START: usize = 22 - 3;
+    /// What the checks of this process remember.
+    #[derive(Default)]
+    pub(super) struct Memory {
+        pub(super) six: Six,
+        pub(super) known: Known,
+    }
 
     /// [`Owner::check`] with the `/proc` under `root`, whose tables have
-    /// `order`. No refusal comes from the memory `six`: the tables are then read
-    /// again.
-    pub(super) fn check_at(root: &Path, owner: &Owner, order: Order, six: &Six) -> Result<(SocketAddr, u64), Code> {
-        match check_with(root, owner, order, six) {
-            Err(_) if six.forget(owner.port) => check_with(root, owner, order, six),
+    /// `order`. No refusal comes from the memory: the tables are then read again.
+    pub(super) fn check_at(
+        root: &Path,
+        owner: &Owner,
+        order: Order,
+        memory: &Memory,
+    ) -> Result<(SocketAddr, u64), Code> {
+        match check_with(root, owner, order, memory) {
+            Err(_) if memory.six.forget(owner.port) => check_with(root, owner, order, memory),
             checked => checked,
         }
     }
 
-    fn check_with(root: &Path, owner: &Owner, order: Order, six: &Six) -> Result<(SocketAddr, u64), Code> {
-        let process = root.join(format!("proc/{}", owner.pid));
-        same_process(&process, &owner.start)?;
-        let rows = on_port(root, owner.port, order, six)?;
+    fn check_with(root: &Path, owner: &Owner, order: Order, memory: &Memory) -> Result<(SocketAddr, u64), Code> {
+        let named = match &owner.by {
+            By::Process { pid, start } => Some(Process::of(root, *pid)).filter(|p| p.start().as_ref() == Some(start)),
+            By::File { .. } | By::Digest { .. } => None,
+        };
+        if named.is_none() && matches!(owner.by, By::Process { .. }) {
+            return Err(Code::OwnerChanged);
+        }
+        let rows = on_port(root, owner.port, order, &memory.six)?;
         let Some((first, inode)) = rows.first() else { return Err(Code::NoListener) };
-        let held = held(&process.join("fd"))?;
-        if rows.iter().any(|(_, inode)| !held.contains(inode)) {
-            return Err(Code::ForeignListener);
+        match named {
+            Some(process) => {
+                let held = process.sockets()?;
+                if rows.iter().any(|(_, inode)| !held.contains(inode)) {
+                    return Err(Code::ForeignListener);
+                }
+            }
+            None => {
+                let inodes: Vec<u64> = rows.iter().map(|(_, inode)| *inode).collect();
+                holder(root, &owner.by, owner.port, &inodes, &memory.known)?;
+            }
         }
         // An IPv4 address in its IPv6 form is judged as the IPv4 address.
         if rows.iter().any(|(addr, _)| !addr.to_canonical().is_loopback()) {
             return Err(Code::BeyondLoopback);
         }
         Ok((SocketAddr::new(first.to_canonical(), owner.port), *inode))
-    }
-
-    /// The process lives and started at `start`. A process that ended and
-    /// that no parent reaped keeps its entry: it is gone too.
-    fn same_process(process: &Path, start: &str) -> Result<(), Code> {
-        let stat = std::fs::read(process.join("stat")).map_err(|_| Code::OwnerChanged)?;
-        let stat = String::from_utf8_lossy(&stat);
-        let fields = pod_core::proc_stat::after_name(&stat).ok_or(Code::OwnerChanged)?;
-        let ended = matches!(fields.first(), None | Some(&"Z" | &"X" | &"x"));
-        if ended || fields.get(START) != Some(&start) { Err(Code::OwnerChanged) } else { Ok(()) }
-    }
-
-    /// The inodes of the sockets that the process holds, from the links of
-    /// its directory `fd`. The kernel hides them where the process is not
-    /// dumpable or another user's.
-    fn held(fd: &Path) -> Result<HashSet<u64>, Code> {
-        let hidden = |e: std::io::Error| match e.kind() {
-            ErrorKind::NotFound => Code::OwnerChanged,
-            _ => Code::OwnerUnreadable,
-        };
-        let mut out = HashSet::new();
-        for entry in std::fs::read_dir(fd).map_err(hidden)? {
-            match std::fs::read_link(entry.map_err(hidden)?.path()) {
-                Ok(link) => out.extend(socket_link_inode(link.as_os_str().as_encoded_bytes())),
-                Err(e) if e.kind() == ErrorKind::PermissionDenied => return Err(Code::OwnerUnreadable),
-                // The process closed it in the meantime.
-                Err(_) => {}
-            }
-        }
-        Ok(out)
     }
 }
 

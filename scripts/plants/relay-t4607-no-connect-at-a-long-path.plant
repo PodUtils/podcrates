@@ -1,0 +1,6 @@
+# A connect to a Unix socket takes no path that is longer than the address of
+# the socket: the test of the long paths must fail.
+ENTRY=T-4607
+GROUP=relay
+EXPECT='test files::socket::tests::a_connect_takes_a_path_of_any_length \.\.\. FAILED'
+RUN='cargo test -p pod-core --all-features --lib files::socket::tests::a_connect_takes_a_path_of_any_length'

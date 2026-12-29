@@ -88,3 +88,74 @@ async fn the_owner_file_is_read_for_each_connection() {
     assert_eq!(status.targets[0].last_error.as_deref(), Some("beyond_loopback"));
     assert_eq!((status.targets[0].kind.as_str(), status.opened_total), ("owner_file", 2));
 }
+
+/// The target of the next test, as a program of its own: it listens at the port
+/// of the variable, and tells each client its process id.
+#[test]
+#[ignore = "it is a program of another test"]
+fn a_target_that_listens() {
+    use std::io::Write as _;
+    let Ok(port) = std::env::var("PORTAL_TEST_PORT") else { return };
+    let listener = std::net::TcpListener::bind(("127.0.0.1", port.parse().unwrap())).unwrap();
+    while let Ok((mut tcp, _)) = listener.accept() {
+        let _ = tcp.write_all(std::process::id().to_string().as_bytes());
+    }
+}
+
+/// An owner by its program: a new process of it needs no new file. A replaced
+/// file is not the program, and its digest still is.
+#[tokio::test]
+async fn a_program_that_starts_again_needs_no_new_owner_file() {
+    pod_testkit::need_loopback!();
+    if pod_testkit::host::emulated() {
+        pod_testkit::host::skip_line("the program of each process is qemu-user");
+        return;
+    }
+    let dir = Dir(pod_core::files::new_temp_dir(&std::env::temp_dir(), "pod-portal-program").unwrap());
+    let (program, file, by_digest) = (dir.0.join("target"), dir.0.join("exe.json"), dir.0.join("digest.json"));
+    std::fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
+    let port = pod_testkit::listener::free_port();
+    let start = || {
+        let mut command = Command::new(&program);
+        command.args(["--ignored", "--exact", "a_target_that_listens"]).env("PORTAL_TEST_PORT", port.to_string());
+        let mut child = Killed(command.stdin(Stdio::null()).stdout(Stdio::null()).spawn().unwrap());
+        let at = SocketAddr::from(([127, 0, 0, 1], port));
+        pod_testkit::listener::own_listener(&mut child.0, at, common::limit()).expect("the target listens");
+        child
+    };
+    let digest = {
+        use sha2::{Digest as _, Sha256};
+        Sha256::digest(std::fs::read(&program).unwrap()).iter().map(|b| format!("{b:02x}")).collect::<String>()
+    };
+    let uid = pod_core::files::euid();
+    std::fs::write(&file, serde_json::json!({ "port": port, "exe": program, "uid": uid }).to_string()).unwrap();
+    std::fs::write(&by_digest, serde_json::json!({ "port": port, "exe_sha256": digest }).to_string()).unwrap();
+    let targets = [format!("exe=@{}", file.display()), format!("digest=@{}", by_digest.display())];
+    let served = Served::new(settings(&targets)).await;
+    let told = async |target: &str| match ask(served.at, &format!("/ws/{target}"), &good()).await {
+        Ok(client) => String::from_utf8(soon("the banner", client.read_frame()).await.unwrap().payload).unwrap(),
+        Err(answer) => answer.code().to_string(),
+    };
+    for _ in 0..3 {
+        assert_eq!((told("exe").await, told("digest").await), ("no_listener".into(), "no_listener".into()));
+        let target = start();
+        // The digest of a large program without optimization can take longer than
+        // a dial. It is remembered.
+        pod_portal::Owner::read(&by_digest).unwrap().check().unwrap();
+        let pid = target.0.id().to_string();
+        assert_eq!((told("exe").await, told("digest").await), (pid.clone(), pid));
+    }
+    let target = start();
+    let new = dir.0.join("new");
+    std::fs::copy(&program, &new).unwrap();
+    std::fs::rename(&new, &program).unwrap();
+    assert_eq!((told("exe").await, told("digest").await), ("owner_changed".into(), target.0.id().to_string()));
+    std::fs::remove_file(&program).unwrap();
+    assert_eq!(told("exe").await, "owner_changed");
+    drop(target);
+    // This test holds the port: another program of the same user, with the same
+    // bytes at another path.
+    let _other = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+    assert_eq!(told("exe").await, "foreign_listener");
+    assert!(pod_portal::Owner::read(&by_digest).unwrap().check().is_ok());
+}

@@ -1,0 +1,6 @@
+# The owner by its program is taken from each user: the test of the program and
+# its user must fail.
+ENTRY=T-4603
+GROUP=relay
+EXPECT='test owner::tests::a_program_is_the_file_that_the_process_runs \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- owner::tests::a_program_is_the_file_that_the_process_runs'

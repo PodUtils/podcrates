@@ -1,19 +1,19 @@
 //! `podportal serve`: the listener, the log, the status socket and the
 //! signals around a [`Portal`].
 
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use pod_core::{Class, Failure, Stage};
-use pod_portal::{Note, Portal};
+use pod_portal::{Note, Portal, Started};
 use tokio::net::TcpListener;
-use tokio::time::Instant;
 
 use super::args::{Flags, Given};
+use super::kin::Supervisor;
 use super::log::Log;
 use super::manual;
-use super::replace::{self, Entry, Handing, Old};
+use super::replace::{self, Entry, Handing};
+use super::start::{self, Begun, Stopped};
 
 /// The most threads that carry connections: the copy of 32 connections needs
 /// no more, and a host shows each of its processors to a container.
@@ -23,6 +23,7 @@ const THREADS: usize = 4;
 /// log is open is a line of it: with the log on the error output, that line
 /// is the only one, so that each line there is of the log.
 pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
+    let supervisor = flags.supervised.then(Supervisor::at_input).transpose()?;
     let settings = flags.settings(given)?;
     let memory = super::memory::note(&settings);
     let entry = settings.entry_digest();
@@ -30,44 +31,54 @@ pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
     let sink = log.clone();
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(THREADS);
     let served = pod_alloc::runtime(tokio::runtime::Builder::new_multi_thread().worker_threads(threads).enable_all())
-        .map_err(|e| Failure::caused(Stage::Host, Class::Internal, "starting the threads of the server", e))
+        .map_err(|e| Failure::caused(Stage::Host, Class::Internal, "starting the threads of the server", e).into())
         .and_then(|runtime| {
             if let Some(note) = &memory {
                 log.note(note);
             }
             let portal = Portal::new(settings, Arc::new(move |note: &Note| sink.note(note)))?;
-            let served = runtime.block_on(until_stopped(flags, entry, portal, &log));
+            let served = runtime.block_on(until_stopped(flags, entry, portal, supervisor.as_ref(), &log));
             // A read of an owner file that hangs does not hold the exit.
             runtime.shutdown_timeout(Duration::from_millis(100));
             served
         });
     let code = match served {
         Ok(()) => Ok(manual::EXIT_OK),
-        Err(e) => {
-            log.note(&Note::error("portal.failed", &e));
-            if flags.log_file.is_some() { Err(e) } else { Ok(manual::code(e.class)) }
+        Err(Stopped { failure, code }) => {
+            log.note(&Note::error("portal.failed", &failure));
+            if flags.log_file.is_some() {
+                super::failed(&failure);
+            }
+            Ok(code)
         }
     };
     log.flush();
     code
 }
 
-async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &Log) -> Result<(), Failure> {
+async fn until_stopped(
+    flags: &Flags,
+    entry: Entry,
+    portal: Arc<Portal>,
+    supervisor: Option<&Supervisor>,
+    log: &Log,
+) -> Result<(), Stopped> {
     // The signals first: one that comes during the start stops the server too.
     let mut signals = Signals::new()?;
     log.open_again_at_hangup()?;
-    let start = async {
-        match replaced(flags, log).await {
-            Some((listener, old)) => {
-                Ok::<_, Failure>((TcpListener::from_std(listener).map_err(no_listener)?, Some(old)))
-            }
-            None => Ok((bind(flags.listen, flags.wait_port, log).await?, None)),
+    let (starts_before, held) = supervisor.map(Supervisor::start).transpose()?.unwrap_or_default();
+    let begin = async {
+        match held {
+            Some((listener, old)) => Ok(Begun { listener: from_std(listener)?, old, hung: None }),
+            None => start::begin(flags, log).await,
         }
     };
-    let (listener, old) = tokio::select! {
-        started = start => started?,
+    let Begun { mut listener, mut old, hung } = tokio::select! {
+        begun = begin => begun?,
         () = signals.next() => return Ok(()),
     };
+    let supervised_by = supervisor.map(Supervisor::pid);
+    portal.started(Started { hung_ended: hung, supervisor: supervised_by, starts_before });
     let at = listener.local_addr().unwrap_or(flags.listen);
     let targets: Vec<String> = portal.status().targets.into_iter().map(|target| target.name).collect();
     log.note(
@@ -79,12 +90,12 @@ async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &L
             .with("pid", std::process::id())
             .with("version", env!("CARGO_PKG_VERSION")),
     );
-    let (mut listener, mut old) = (listener, old);
     let mut _board = None;
     // Whether a new server has the listener, and whether a signal came after.
     let (replaced, signalled) = loop {
         let second = socket2::SockRef::from(&listener).try_clone().map_err(no_listener)?;
-        let handing = Handing::new(second.into(), entry);
+        let mut stands_by = !old.is_empty();
+        let handing = Handing::new(second.into(), entry, old);
         let accepts = tokio::spawn(portal.clone().serve(listener));
         // The port decides alone whether this server starts: with no status
         // socket it is still the way into the machine. The accepts run before
@@ -93,19 +104,27 @@ async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &L
             let served = super::board::serve(path, portal.clone(), handing.clone());
             served.inspect_err(|e| log.note(&Note::warn("portal.no_status").failed(e))).ok()
         });
-        // This server accepts and has the path of the status socket.
-        if let Some(Err(e)) = old.as_mut().map(|old| old.serves(&entry)) {
+        // This server accepts and has the path of the status socket. The
+        // supervisor hears it before the old server: one of them has the listener
+        // at each moment.
+        if let Some(supervisor) = supervisor {
+            supervisor.holds(&handing);
+        }
+        if let Err(e) = handing.serves() {
             log.note(&Note::warn("portal.not_replaced").with("text", e.to_string()));
         }
         let trial = loop {
             tokio::select! {
                 () = signals.next() => break None,
                 trial = handing.gone() => break Some(trial),
-                () = tokio::time::sleep(replace::STANDBY), if old.is_some() => old.take().into_iter().for_each(Old::release),
+                () = tokio::time::sleep(replace::STANDBY), if stands_by => {
+                    handing.release();
+                    supervisor.into_iter().for_each(Supervisor::released);
+                    stands_by = false;
+                }
             }
         };
-        // The end of this server is not its death: the one before it ends too.
-        old.take().into_iter().for_each(Old::release);
+        supervisor.into_iter().for_each(Supervisor::left);
         // The end of the task and of the second descriptor closes the listener:
         // the port is free from here, or a new server has it.
         handing.close();
@@ -117,9 +136,10 @@ async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &L
             died = trial.died() => died,
             () = signals.next() => break (true, true),
         };
-        let Some(again) = again else { break (true, false) };
+        let Some((again, before)) = again else { break (true, false) };
         log.note(&Note::warn("portal.serves_again").with("text", "the new server died"));
-        listener = TcpListener::from_std(again).map_err(no_listener)?;
+        listener = from_std(again)?;
+        old = before;
     };
     let open = portal.status().open;
     log.note(
@@ -150,54 +170,13 @@ async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &L
     Ok(())
 }
 
-/// The listener of the server that runs, with `--replace`. A failure is a
-/// line of the log, and the start goes on: the port decides.
-async fn replaced(flags: &Flags, log: &Log) -> Option<(std::net::TcpListener, Old)> {
-    let path = flags.status_socket.clone().filter(|_| flags.replace)?;
-    let at = flags.listen;
-    let taken = tokio::task::spawn_blocking(move || replace::take(&path, at)).await.ok()?;
-    taken.unwrap_or_else(|e| {
-        log.note(&Note::warn("portal.not_replaced").failed(&e));
-        None
-    })
-}
-
 fn no_listener(e: std::io::Error) -> Failure {
     Failure::caused(Stage::Host, Class::Internal, "a second descriptor of the listener", e)
 }
 
-/// The time between two tries of a port that another program has.
-const TRY_AGAIN: Duration = Duration::from_millis(20);
-
-/// The listener at `at`, after at most `wait` for another program that has
-/// the port. A port in use has words of its own and is worth a second try; a
-/// port that this user cannot take is not.
-async fn bind(at: SocketAddr, wait: Duration, log: &Log) -> Result<TcpListener, Failure> {
-    use std::io::ErrorKind as K;
-    let end = Instant::now() + wait;
-    let mut told = false;
-    let bound = loop {
-        match TcpListener::bind(at).await {
-            Err(e) if e.kind() == K::AddrInUse && Instant::now() < end => {
-                if !told {
-                    let seconds = wait.as_secs();
-                    log.note(&Note::info("portal.waits").with("listen", at.to_string()).with("seconds", seconds));
-                }
-                told = true;
-                tokio::time::sleep(TRY_AGAIN).await;
-            }
-            bound => break bound,
-        }
-    };
-    bound.map_err(|e| {
-        let (class, words) = match e.kind() {
-            K::AddrInUse => (Class::TempFail, format!("port_in_use: another program listens on {at}")),
-            K::PermissionDenied => (Class::Permission, format!("this user cannot listen on {at}")),
-            K::AddrNotAvailable => (Class::Config, format!("this host has no address {}", at.ip())),
-            _ => (Class::Unavailable, format!("listening on {at}")),
-        };
-        Failure::caused(Stage::Host, class, words, e)
-    })
+/// The listener that another process gave.
+pub fn from_std(listener: std::net::TcpListener) -> Result<TcpListener, Failure> {
+    listener.set_nonblocking(true).and_then(|()| TcpListener::from_std(listener)).map_err(no_listener)
 }
 
 /// SIGTERM and SIGINT, one after the other.

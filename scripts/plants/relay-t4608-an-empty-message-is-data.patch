@@ -1,0 +1,12 @@
+diff --git a/crates/pod-ws/src/session/first.rs b/crates/pod-ws/src/session/first.rs
+--- a/crates/pod-ws/src/session/first.rs
++++ b/crates/pod-ws/src/session/first.rs
+@@ -51,7 +51,7 @@
+ /// Whether a byte of a data message is here, or the head of its frame: the
+ /// length is in the second byte.
+ fn begun<S>(reader: &Reader<S>) -> bool {
+-    let next = matches!(reader.pending[..], [first, length, ..] if !control(first) && length & 0x7f != 0);
++    let next = matches!(reader.pending[..], [first, length, ..] if !control(first) && length != 0);
+     next || reader.partial.as_ref().is_some_and(|(_, whole)| !whole.is_empty())
+ }
+ 

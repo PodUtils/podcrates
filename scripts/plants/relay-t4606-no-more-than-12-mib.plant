@@ -1,0 +1,7 @@
+# podportal has 12 MiB alone for the bytes of silent clients, also with free
+# memory: many stopped clients keep their places for some rounds of --dead-
+# after, and the test of the memory must fail.
+ENTRY=T-4606
+GROUP=relay
+EXPECT='test quiet::tests::the_room_grows_with_the_free_memory_of_the_host \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- quiet::tests::the_room_grows_with_the_free_memory_of_the_host'

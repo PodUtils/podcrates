@@ -23,8 +23,10 @@ use std::path::{Path, PathBuf};
 
 mod alias;
 mod answers;
+mod connect;
 
 pub use answers::socket_answers;
+pub use connect::connect_unix;
 
 /// `sun_path` holds 108 bytes on Linux and 104 on the BSDs: the longest
 /// staged path that each takes, with its NUL.

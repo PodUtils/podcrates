@@ -133,7 +133,7 @@ mod tests {
     const LIMIT: Duration = Duration::from_secs(20);
 
     fn owner(pid: u32) -> Owner {
-        Owner { port: 2022, pid, start: "777".into() }
+        Owner { port: 2022, by: crate::owner::By::Process { pid, start: "777".into() } }
     }
 
     /// The owner changes between the check and the connect: the connection

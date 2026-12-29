@@ -1,13 +1,12 @@
 diff --git a/crates/pod-portal/src/owner.rs b/crates/pod-portal/src/owner.rs
-index 0f086238..421c3595 100644
 --- a/crates/pod-portal/src/owner.rs
 +++ b/crates/pod-portal/src/owner.rs
-@@ -103,7 +103,7 @@ mod linux {
-         let rows = on_port(root, owner.port, order, six)?;
-         let Some((first, inode)) = rows.first() else { return Err(Code::NoListener) };
-         let held = held(&process.join("fd"))?;
--        if rows.iter().any(|(_, inode)| !held.contains(inode)) {
-+        if held.is_empty() {
-             return Err(Code::ForeignListener);
-         }
-         // An IPv4 address in its IPv6 form is judged as the IPv4 address.
+@@ -177,7 +177,7 @@
+         match named {
+             Some(process) => {
+                 let held = process.sockets()?;
+-                if rows.iter().any(|(_, inode)| !held.contains(inode)) {
++                if held.is_empty() {
+                     return Err(Code::ForeignListener);
+                 }
+             }

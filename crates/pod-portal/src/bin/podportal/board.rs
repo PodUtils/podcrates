@@ -27,8 +27,10 @@ struct Board {
 #[cfg(unix)]
 impl pod_control::Host for Board {
     fn status(&mut self, _: &mut pod_control::Context) -> pod_control::Outcome {
-        serde_json::to_value(self.portal.status())
-            .map_err(|e| pod_control::Fault::new(pod_control::Code::Internal, e.to_string()))
+        let mut status = self.portal.status();
+        // A supervisor that died is not the parent any more.
+        status.started.supervisor = status.started.supervisor.filter(|pid| *pid == std::os::unix::process::parent_id());
+        serde_json::to_value(status).map_err(|e| pod_control::Fault::new(pod_control::Code::Internal, e.to_string()))
     }
 
     fn metrics(&mut self, _: &mut pod_control::Context) -> Result<pod_control::Metrics, pod_control::Fault> {
@@ -40,6 +42,8 @@ impl pod_control::Host for Board {
         }
         metrics.counters.insert("ahead_total".into(), status.ahead_total);
         metrics.gauges.insert("ahead".into(), i64::try_from(status.ahead).unwrap_or(i64::MAX));
+        metrics.counters.insert("queued_total".into(), status.queued_total);
+        metrics.gauges.insert("queued".into(), i64::try_from(status.queued).unwrap_or(i64::MAX));
         metrics.counters.insert("accepts_failed_total".into(), status.accepts_failed);
         metrics.gauges.insert("open".into(), i64::try_from(status.open).unwrap_or(i64::MAX));
         metrics.gauges.insert("limit".into(), i64::try_from(status.limit).unwrap_or(i64::MAX));
@@ -157,6 +161,16 @@ pub fn shown(status: &Status) -> String {
         status.version, status.pid, status.listen, status.since
     );
     let _ = writeln!(out, "connections: {} of {} open, {} opened", status.open, status.limit, status.opened_total);
+    if status.queue_limit > 0 {
+        let (queued, limit, total) = (status.queued, status.queue_limit, status.queued_total);
+        let _ = writeln!(out, "queue: {queued} of {limit} wait, {total} waited");
+    }
+    if let Some(pid) = status.started.supervisor {
+        let _ = writeln!(out, "supervisor: pid {pid}, {} servers before this one", status.started.starts_before);
+    }
+    if let Some(pid) = status.started.hung_ended {
+        let _ = writeln!(out, "ended the old server {pid}, which hung");
+    }
     if status.ahead_total > 0 {
         let (ahead, limit, total) = (status.ahead, status.ahead_limit, status.ahead_total);
         let _ = writeln!(out, "ahead: {ahead} of {limit} wait, {total} opened");

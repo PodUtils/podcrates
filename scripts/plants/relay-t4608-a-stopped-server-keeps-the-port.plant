@@ -1,0 +1,6 @@
+# A server that stopped while a new one started keeps the listener for as long
+# as its connections go on: nobody else can bind the port after the new one.
+ENTRY=T-4608
+GROUP=relay
+EXPECT='test replace::tests::a_server_that_stopped_keeps_no_listener_for_a_late_new_one \.\.\. FAILED'
+RUN='cargo test -p pod-portal --features cli --bin podportal -- a_server_that_stopped_keeps_no_listener_for_a_late_new_one'

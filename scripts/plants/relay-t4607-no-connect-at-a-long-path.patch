@@ -1,0 +1,12 @@
+diff --git a/crates/pod-core/src/files/socket/connect.rs b/crates/pod-core/src/files/socket/connect.rs
+--- a/crates/pod-core/src/files/socket/connect.rs
++++ b/crates/pod-core/src/files/socket/connect.rs
+@@ -23,7 +23,7 @@
+     limit: Option<Duration>,
+     route: &alias::Route<'_>,
+ ) -> std::io::Result<UnixStream> {
+-    if path.as_os_str().len() <= super::SUN_PATH_MOST {
++    if !path.as_os_str().is_empty() {
+         return connect_short(path, limit);
+     }
+     let short = alias::to_socket(path, route, super::SUN_PATH_MOST)?;

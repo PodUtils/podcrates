@@ -1,0 +1,7 @@
+# A new podportal does not take the streams of the servers that stand by before
+# the old one: after four servers in a row and the death of the last two, nobody
+# listens, and the test of the row must fail.
+ENTRY=T-4608
+GROUP=relay
+EXPECT='test the_last_server_that_lives_serves_after_a_row_of_replacements \.\.\. FAILED'
+RUN='cargo test -p pod-portal --features cli --test replace -- the_last_server_that_lives_serves_after_a_row_of_replacements'

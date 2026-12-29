@@ -33,7 +33,8 @@ pub enum Code {
     OwnerFileMissing,
     /// The owner file of the target cannot be read or does not parse.
     OwnerFileBad,
-    /// The process of the owner file ended, or another one has its id.
+    /// The process of the owner file ended, or another one has its id, or its
+    /// program is not the file at the path any more.
     OwnerChanged,
     /// The descriptors of the process, or the sockets of the host, cannot be
     /// read, or not in time: a process that is not dumpable gives this.
@@ -106,7 +107,7 @@ impl Code {
             Code::BeyondLoopback => "The target listens on an address that is not the loopback.",
             Code::OwnerFileMissing => "The owner file of the target does not exist.",
             Code::OwnerFileBad => "The owner file of the target is not valid.",
-            Code::OwnerChanged => "The process of the target ended or started again.",
+            Code::OwnerChanged => "The process of the target ended or started again, or its program was replaced.",
             Code::OwnerUnreadable => "The sockets of the process of the target cannot be read.",
             Code::Refused => "The connection to the target failed.",
         }

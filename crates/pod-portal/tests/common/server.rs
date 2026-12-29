@@ -27,8 +27,27 @@ impl Dir {
     }
 }
 
+/// End each server whose command line has a path in `dir`. A server outlives its
+/// supervisor, and a start that fails ends the supervisor alone.
+#[cfg(target_os = "linux")]
+fn end_servers(dir: &std::path::Path) {
+    let within = [dir.as_os_str().as_encoded_bytes(), b"/"].concat();
+    for entry in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<i32>().ok()) else { continue };
+        let line = std::fs::read(entry.path().join("cmdline")).unwrap_or_default();
+        let words: Vec<&[u8]> = line.split(|byte| *byte == 0).collect();
+        if words.get(1) == Some(&&b"serve"[..]) && words.iter().any(|word| word.starts_with(&within)) {
+            // SAFETY: a signal to a server that this test started: no other one has
+            // the directory.
+            unsafe { libc::kill(pid, libc::SIGKILL) };
+        }
+    }
+}
+
 impl Drop for Dir {
     fn drop(&mut self) {
+        #[cfg(target_os = "linux")]
+        end_servers(&self.0);
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
@@ -109,4 +128,22 @@ pub async fn made(socket: &str) {
         }
     })
     .await;
+}
+
+/// Wait until the server with the process id `pid` answers at `socket`, and give
+/// its status.
+pub async fn answers(socket: &str, pid: u32) -> pod_portal::Status {
+    soon("the status of the new server", async {
+        loop {
+            let (code, json, _) = run(&["status", "--socket", socket, "--json"]);
+            if code == Some(0) {
+                let status: pod_portal::Status = serde_json::from_str(&json).unwrap();
+                if status.pid == pid {
+                    return status;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
 }

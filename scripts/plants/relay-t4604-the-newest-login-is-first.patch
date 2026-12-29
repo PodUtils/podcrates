@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/queue.rs b/crates/pod-portal/src/queue.rs
+--- a/crates/pod-portal/src/queue.rs
++++ b/crates/pod-portal/src/queue.rs
+@@ -39,7 +39,7 @@
+ 
+     /// The oldest login, which leaves the line for its slot.
+     pub(crate) fn oldest(&mut self) -> Option<(usize, oneshot::Sender<Slot>)> {
+-        self.waits.pop_first().map(|(_, wait)| wait)
++        self.waits.pop_last().map(|(_, wait)| wait)
+     }
+ }
+ 

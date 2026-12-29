@@ -57,7 +57,18 @@ the old one, then rename it.
 .PP
 For an owner file, podportal checks that the process still has the start time.
 Then it checks that the process holds each socket that listens on the port,
-and that each one is on the loopback.
+and that each one is on the loopback. When the target sets SO_REUSEPORT,
+another program of the same user can open a listener on the same address and
+take a login. Do not set SO_REUSEPORT on a target.
+.PP
+An owner file can name the program in place of the process. Then a new process
+of the program needs no new file. One form has port, exe and uid. The process
+must run the file that is at the path exe now, and it must have that user.
+When the file was deleted or replaced, the code is owner_changed until the
+process starts again. The other form has port and exe_sha256, the SHA\-256 of
+the program in 64 hex digits. The user is then the one of podportal, or the
+one of uid. Name no interpreter and no shell, as each script runs the same
+program.
 .PP
 Each request must carry the token. Give the token, or its SHA\-256, in exactly
 one place: \-\-token\-file, \-\-token\-sha256\-file, PODPORTAL_TOKEN or
@@ -80,12 +91,16 @@ limit and Retry\-After. A connection that did not show a token takes no place
 of this limit. 64 of them wait at most, 5 seconds each. A new one then takes
 the place of the oldest one, which gets 503 with crowded.
 .PP
+With \-\-queue TIME, a login waits for a place for TIME before its 429. The
+oldest one gets the next free place. 256 logins wait at most. The status shows
+how many wait now. A stop refuses each one that waits.
+.PP
 A client can open a connection ahead of its login. It asks with ?dial=lazy in
 the request, after the path. podportal checks the token, the Origin and the
 target name at once. It checks the owner and connects to the target at the
-first data of the client. The answer 101 then has the header
-X\-Podportal\-Dial: lazy. With no such header, the target is connected
-already.
+first data of the client. An empty message is no data. The answer 101 then has
+the header X\-Podportal\-Dial: lazy. With no such header, the target is
+connected already.
 .PP
 A connection that waits ahead has a place of its own (\-\-max\-ahead) and
 waits for \-\-ahead\-life at most. Past \-\-max\-ahead, a request gets 429
@@ -120,11 +135,16 @@ receive buffer. With MB that wait, a target that reads less than 0.5 KB in a
 second can thus stall. Give \-\-stall\-after 15m for such a target.
 .PP
 A client that sends nothing while its target takes no bytes loses its place
-after two to three times \-\-dead\-after. This holds when podportal can read
-all that the client sent. It keeps 12 MiB at most for all such clients, and
-reads them one after the other. A client that ends gives its part to the next
-one. A client with more to read than the free part keeps its place until
-\-\-stall\-after.
+too, a quarter to a half of \-\-dead\-after later. For that, podportal reads
+what the client sent into memory. It has 12 MiB for all such clients. It takes
+more, 384 MiB at most, when that is a quarter of the free memory or less. When
+the memory is full, the next client waits until one ends, for some rounds of
+\-\-dead\-after. A client with more to read than its memory keeps its place
+until \-\-stall\-after.
+.PP
+A client that does not acknowledge its bytes for \-\-dead\-after, as on a
+network that is gone, loses its connection. The place is free some seconds
+after the next ping. A client that lives and reads slowly keeps its place.
 .PP
 At the start, podportal compares the memory that its connections can need with
 the memory limit of its cgroup. When the limit is smaller, the log has one
@@ -149,9 +169,10 @@ To replace a server, start the new one with the same \-\-listen and
 new server gets the listener of the old one, so no connection is refused or
 lost. The old server stands by for 5 seconds when the new one has the same
 path, token, Origins and targets. When the new one dies in that time, the old
-one serves again. It never brings back a token that the new one ended. After
-that, it goes on for its own \-\-drain and ends with the exit code 0. Its
-supervisor must not start it again. The first signal after the replacement
+one serves again. It never brings back a token that the new one ended. When
+more servers replace each other in that time, the last one that lives serves.
+After that, it goes on for its own \-\-drain and ends with the exit code 0.
+Its supervisor must not start it again. The first signal after the replacement
 changes nothing: the old server ends already, and its connections keep their
 time. The second signal ends it at once.
 .PP
@@ -159,6 +180,30 @@ Only a program that can open the status socket can replace the server. The
 socket has the mode 0600. No other program can bind the port beside the
 server. When a replacement fails, the log has the line portal.not_replaced,
 and the old server goes on. The new one then tries the port itself.
+.PP
+An old server that hangs gives no answer, and \-\-replace alone then ends with
+port_in_use. With \-\-kill\-hung TIME, podportal ends the old server when it
+gives no answer for TIME. The log has the line portal.hung_ended. podportal
+does so only when the process is proven to be the old server. The kernel names
+it for the status socket, and it has the same user. It holds the port, and its
+command line is podportal serve with the same \-\-status\-socket. Its start
+time did not change during the wait. In each other case, podportal ends with
+the exit code 81 and changes nothing. A machine that stands still for longer
+than TIME makes a good server look like one that hangs. This needs Linux 5.3.
+.PP
+With \-\-supervise, podportal starts a parent, which starts the server again
+when it dies. The parent holds the port and accepts nothing, so connections
+wait and none is refused. It holds no token and no connection. The first pause
+is 50 ms. It doubles up to 5 seconds while servers die in less than one
+second. The log has the line portal.starts_again.
+.PP
+SIGTERM or SIGINT to the parent frees the port at once and stops the server,
+with its \-\-drain. A second signal ends the server at once. The parent ends
+with the exit code of the server. That code is 128 and the number of the
+signal when a signal ended the server and it does not start again. A server
+that cannot start ends the parent too. A new server with \-\-replace that dies
+three times in a row leaves the port to the old one. The log then has the line
+portal.gives_up.
 .PP
 With \-\-wait\-port, a server waits for a port that another program has.
 Without it, the server ends at once with port_in_use.
@@ -185,6 +230,16 @@ Wait for the port for at most this time when another program has it. Default:
 Take the listener of the server that answers at \-\-status\-socket. No
 connection is refused or lost. The old server then ends as after a signal,
 with its own \-\-drain. With no such server, this flag does nothing.
+.TP
+\fB\-\-kill\-hung\fR \fITIME\fR
+With \-\-replace, end the old server when it gives no answer for this time,
+and take its port. Its connections end. podportal ends no process that is not
+proven to be the old server: the exit code is 81 then.
+.TP
+\fB\-\-supervise\fR
+Start a parent that starts the server again when it dies. The parent holds the
+port, so no connection is refused until the next server accepts. A signal to
+stop ends both.
 .TP
 \fB\-\-path\fR \fIPATH\fR
 The path of the upgrade. PATH/NAME selects the target NAME. Default: /ws.
@@ -220,6 +275,11 @@ request with no Origin is then refused too.
 \fB\-\-max\-connections\fR \fIN\fR
 The most open connections. Default: 32.
 .TP
+\fB\-\-queue\fR \fITIME\fR
+Let a login wait for this time when each connection of the limit is in use,
+one minute at most. 256 logins can wait, and the oldest one is first. With 0,
+it gets busy at once. Default: 0s.
+.TP
 \fB\-\-max\-ahead\fR \fIN\fR
 The most connections that clients open ahead, with ?dial=lazy in the request.
 They wait for their first data with no connection to the target, and take no
@@ -233,7 +293,8 @@ The longest time that a connection waits ahead. Default: 30m.
 The time between two pings of the server. Default: 20s.
 .TP
 \fB\-\-dead\-after\fR \fITIME\fR
-End a client that sends nothing for this time, no pong either. Default: 60s.
+End a client that sends nothing for this time, no pong either, also while
+bytes wait for it or for its target. Default: 60s.
 .TP
 \fB\-\-stall\-after\fR \fITIME\fR
 End a connection when bytes wait for its target, and the target acknowledges
@@ -248,7 +309,7 @@ a larger one gets the close code 1009. Default: 1MiB.
 \fB\-\-status\-socket\fR \fIPATH\fR
 A Unix socket of mode 0600 that answers podportal status. A new server takes
 the place of the old one there. A server that cannot make the socket goes on
-with no status. The path has 107 bytes at most.
+with no status. The path can have any length.
 .TP
 \fB\-\-log\fR \fIFORM\fR
 The form of the log: json for one JSON object on each line, or text. Default:
@@ -267,6 +328,8 @@ Print the help of this command.
 \fBRules:\fR
 .PP
 \-\-replace needs \-\-status\-socket.
+.PP
+\-\-kill\-hung needs \-\-replace.
 .PP
 \fBExamples:\fR
 .PP
@@ -289,6 +352,14 @@ Take the port of the server that runs. That server then ends after its own
 .RS 4
 .nf
 $ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-drain 7d
+.fi
+.RE
+.PP
+Take the port, also of a server that hangs, and start the server again each
+time that it dies.
+.RS 4
+.nf
+$ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-kill\-hung 2s \-\-supervise
 .fi
 .RE
 .SS "podportal status"
@@ -451,6 +522,10 @@ The token, its digest or its file is not valid. Do not start again.
 \fB79\fR (policy)
 The port has another owner (foreign_listener), or it is not on the loopback
 (beyond_loopback).
+.TP
+\fB81\fR (hung)
+With \-\-kill\-hung, the old server gave no answer (old_hangs). Its process is
+not proven to be the old server, or it did not end.
 .SH "EXAMPLES"
 Serve one target at /ws, with the token in Authorization.
 .RS 4
@@ -471,6 +546,14 @@ Take the port of the server that runs. That server then ends after its own
 .RS 4
 .nf
 $ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-drain 7d
+.fi
+.RE
+.PP
+Take the port, also of a server that hangs, and start the server again each
+time that it dies.
+.RS 4
+.nf
+$ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-kill\-hung 2s \-\-supervise
 .fi
 .RE
 .PP

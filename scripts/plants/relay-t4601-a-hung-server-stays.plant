@@ -1,0 +1,6 @@
+# podportal does not see that the old server hangs: the start ends with
+# port_in_use, and the test of a stopped server must fail.
+ENTRY=T-4601
+GROUP=relay
+EXPECT='test a_server_that_hangs_is_ended_and_its_port_is_taken \.\.\. FAILED'
+RUN='cargo test -p pod-portal --features cli --test hung -- a_server_that_hangs_is_ended_and_its_port_is_taken'

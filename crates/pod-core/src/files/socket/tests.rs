@@ -173,6 +173,50 @@ fn a_client_reaches_a_socket_at_a_long_path() {
     });
 }
 
+/// A connect reaches a socket at a long path and with a long name, through
+/// `/proc` and through a link, and leaves no link. A path with no socket has the
+/// error of each connect.
+#[test]
+fn a_connect_takes_a_path_of_any_length() {
+    let (dir, links) = (long_dir("connect", 120), link_dir("connect-links"));
+    let link_dirs = [links.as_path()];
+    for name in ["ctl.sock".to_string(), "n".repeat(255)] {
+        let path = dir.join(name);
+        let _listener = bind_staged(&path, 0o600).unwrap();
+        for proc_fd in [cfg!(any(target_os = "linux", target_os = "android")), false] {
+            let route = alias::Route { proc_fd, link_dirs: &link_dirs };
+            for limit in [None, Some(std::time::Duration::from_secs(20))] {
+                connect::connect_by(&path, limit, &route).unwrap();
+            }
+        }
+        assert!(socket_answers(&path));
+    }
+    let none = connect_unix(&dir.join("none"), None).unwrap_err();
+    let left = std::fs::read_dir(&links).unwrap().count();
+    remove_long(&dir);
+    std::fs::remove_dir_all(&links).unwrap();
+    assert_eq!((none.kind(), left), (std::io::ErrorKind::NotFound, 0));
+}
+
+/// A server whose line of connects is full: a connect ends after its time.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[test]
+fn a_connect_to_a_full_line_ends_after_its_time() {
+    let dir = near_dir("full");
+    let path = dir.join("s");
+    let _listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    let limit = std::time::Duration::from_millis(50);
+    let mut count = 0;
+    let end = loop {
+        match connect_unix(&path, Some(limit)) {
+            Ok(_) => count += 1,
+            Err(e) => break e,
+        }
+    };
+    remove_long(&dir);
+    assert_eq!(end.kind(), std::io::ErrorKind::TimedOut, "after {count}: {end}");
+}
+
 /// A forked child keeps a copy of the listener until its exec: the closed
 /// socket still takes a connect, but it does not answer. A live listener
 /// answers; a path with no socket does not.

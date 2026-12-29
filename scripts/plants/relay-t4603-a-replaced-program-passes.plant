@@ -1,0 +1,6 @@
+# A process that runs a deleted file passes when a file of the same size is at
+# the path: the test of the replaced file must fail.
+ENTRY=T-4603
+GROUP=relay
+EXPECT='test owner::tests::a_program_is_the_file_that_the_process_runs \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- owner::tests::a_program_is_the_file_that_the_process_runs'

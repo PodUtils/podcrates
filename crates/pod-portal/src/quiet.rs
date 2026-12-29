@@ -5,17 +5,19 @@
 //! client with nothing more to read that sends nothing for the time of a dead
 //! client, no pong either, is dead.
 //!
-//! Each client is judged by itself. The memory for these bytes is one for all,
-//! and one client at a time takes it ([`Room::turn`]): it is read to its end
-//! before the next one starts, so that some of them end and give their share
-//! back, and not each one holds a part. A look at a client needs no share: with
-//! no memory left, a client with nothing more to read is still found.
+//! Each client is judged by itself. The memory for these bytes is one for all:
+//! [`MOST`], and what the host has to spare ([`MORE`]). One client at a time
+//! takes it ([`Room::turn`]): it is read to its end before the next one starts,
+//! so that some of them end and give their share back, and not each one holds a
+//! part. A look at a client needs no share: with no memory left, a client with
+//! nothing more to read is still found.
 //!
 //! It does not judge a client that it cannot read to the end: one whose Close
 //! or end came, which owes no pong, and one that has more to read than the
 //! memory for these bytes holds.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use pod_ws::{ReadAhead, RelaySession};
@@ -25,10 +27,24 @@ use tokio::time::{Instant, sleep_until};
 use crate::conn::READ;
 use crate::stall::Held;
 
-/// The most bytes that all the connections of a server keep this way: the
+/// The bytes that the connections of a server keep this way on each host: the
 /// buffers of the kernel of one client and of this host, at the usual sizes
 /// of Linux.
 pub(crate) const MOST: usize = 12 << 20;
+
+/// The most bytes that they keep past [`MOST`], for the buffers of 32 clients.
+const MORE: usize = 32 * MOST;
+
+/// The part of the free memory of the host that they can have past [`MOST`]: a
+/// quarter.
+const PART: u64 = 4;
+
+/// The most bytes of one client: larger buffers of the kernel. One that sends
+/// with no end does not take the part of the others.
+const EACH: usize = 4 * MOST;
+
+/// How long the free memory of the host is remembered.
+const KNOWN: Duration = Duration::from_secs(1);
 
 /// The pause before the next read of a client that just sent bytes: its
 /// kernel can hold more of them.
@@ -49,9 +65,20 @@ const STILL: Duration = Duration::from_secs(1);
 
 /// The memory for the clients that nobody reads.
 pub(crate) struct Room {
+    size: usize,
     free: AtomicUsize,
     /// A client is being read to its end.
     taken: AtomicBool,
+    /// The free memory of the host, and when it was read.
+    host: Mutex<Option<(Instant, u64)>>,
+}
+
+/// The free memory of this host for this process.
+fn host_left() -> u64 {
+    #[cfg(target_os = "linux")]
+    return pod_hostprobe::memory::left().unwrap_or(0);
+    #[cfg(not(target_os = "linux"))]
+    0
 }
 
 /// The turn of one client to take a share, until its drop.
@@ -59,7 +86,27 @@ struct Turn<'a>(&'a Room, Instant);
 
 impl Room {
     pub(crate) fn new(bytes: usize) -> Room {
-        Room { free: AtomicUsize::new(bytes), taken: AtomicBool::new(false) }
+        Room { size: bytes, free: AtomicUsize::new(bytes), taken: AtomicBool::new(false), host: Mutex::default() }
+    }
+
+    /// The room of a server: [`MOST`], and more where the host has it.
+    pub(crate) fn of_host() -> Room {
+        Room::new(MOST + MORE)
+    }
+
+    /// Whether the host has `more` bytes to spare. The first [`MOST`] bytes are
+    /// there in each case.
+    fn spares(&self, more: usize, left: impl Fn() -> u64) -> bool {
+        let used = self.size.saturating_sub(self.free.load(Ordering::SeqCst));
+        let past = (used + more).saturating_sub(MOST) as u64;
+        if past == 0 {
+            return true;
+        }
+        let mut host = self.host.lock().unwrap_or_else(PoisonError::into_inner);
+        let known = host.filter(|(at, _)| at.elapsed() < KNOWN);
+        // What the clients have already is not free any more.
+        let (_, spare) = *host.insert(known.unwrap_or_else(|| (Instant::now(), left() + used as u64)));
+        past <= spare / PART
     }
 
     /// The turn, when no other client has it.
@@ -93,6 +140,13 @@ impl Share<'_> {
         self.bytes = bytes;
         true
     }
+
+    /// [`Share::hold`] for the next read of a client, within what one client and
+    /// this host can have.
+    fn hold_to_read(&mut self, bytes: usize) -> bool {
+        let more = bytes.saturating_sub(self.bytes);
+        bytes <= EACH && self.room.spares(more, host_left) && self.hold(bytes)
+    }
 }
 
 impl Drop for Share<'_> {
@@ -108,6 +162,9 @@ impl Drop for Share<'_> {
 /// The time of a client starts again when this program itself stood still, as
 /// on a machine that was paused: the client could not be heard. It starts at the
 /// end of a wait for the target too, as nobody read the client before.
+///
+/// The reads start when the client was silent for a quarter of `dead`: its first
+/// pong comes behind the bytes that wait, and the time counts from the last byte.
 pub(crate) async fn dead<S>(session: &RelaySession<S>, held: &Held, dead: Duration, room: &Room) -> bool
 where
     S: AsyncRead + AsyncWrite,
@@ -147,7 +204,7 @@ where
             pause = every.min(over - now);
             continue;
         }
-        reads |= heard + dead <= now;
+        reads |= heard + dead / 4 <= now;
         if !reads {
             continue;
         }
@@ -159,7 +216,7 @@ where
         let (mut came, mut looked) = (false, 0);
         let end = loop {
             let kept = session.ahead();
-            let (most, look) = if turn.is_some() && share.hold(kept + READ) {
+            let (most, look) = if turn.is_some() && share.hold_to_read(kept + READ) {
                 (share.bytes, false)
             } else if looked < LOOK && kept < share.bytes + LOOKS {
                 (kept + LOOK - looked, true)

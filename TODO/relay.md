@@ -19894,3 +19894,597 @@ passed, none failed. The tests of the defect:
 - `sessions_that_dial_at_one_moment_do_not_pass_the_budget`: 5 dials on a budget of 2 sessions before the fix.
 - `a_node_dials_no_more_targets_at_once_than_its_budget_holds`: the same through the node of `pod-relay`.
 - `a_session_of_the_road_has_one_place_across_its_resumes`: it fails when the road gives the place back before the link takes it.
+
+# T-4600: `podportal`: a session that goes on after a broken WebSocket
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A broken WebSocket ends the SSH session behind it. Each change of the network, each sleep of the PC and each restart of the entry of
+the platform does so. The user logs in again, and the running command is lost.
+
+## Premise
+
+- Measured by a consumer at 277 ms: a new login takes 4.25 s (3.88 to 5.73 s).
+- Read: `pod-session` has the layer, and `pod-relay` carries it over a pair. `podportal` ends one side with the other.
+
+## Approach
+
+`serve --resume TIME`: the connection to the target stays for TIME, and a client comes back with the id of the session and an offset.
+The answer goes into the `101`, so a client with no such layer works as before. A session that waits counts against the limit of the
+places, and `status --json` shows it.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features
+```
+
+The mark: a cut of 45 s in the middle of 64 MiB each way loses no byte.
+
+# T-4601: `podportal`: a new server takes the port from one that hangs
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+`serve --replace` asks the old server. An old server that hangs gives no answer: the new one ends with 75 `port_in_use` after 10.2 s, and
+nobody serves.
+
+## Premise
+
+- Measured by a consumer with a stopped old server: 10.2 s, then 75.
+- Not known: what makes a server hang. The test stops it with a signal.
+- Read: the kernel names the process that called `listen` for each connect to its socket (`SO_PEERCRED`). A process id can come again,
+  so a pidfd holds the process before the wait.
+
+## Approach
+
+`--replace --kill-hung TIME`, from 1 s to 10 minutes. The new server ends the old one with SIGKILL after TIME with no answer at the
+status socket. The proof: the process that the kernel names, held by a pidfd; the same start time before and after the wait; the same
+user in each id; each listening socket of the address; the command line `serve` with a `--status-socket` that leads to the same
+socket. Without the proof the start ends with `old_hangs` and the exit code 81, and no process ends.
+
+A status socket whose line of connects is full names no process. Then exactly one process of the host must pass the rest.
+
+Two new servers can start at one time, and the first one ends the old server. It has the port, the user, the command line and the path of
+the status socket, so it passes each check of a process, and the second one ended it. So the new server also reads the file of the status
+socket and the inodes of the listeners before the wait. With another one after it, no process ends, and the start asks the server that is
+there now.
+
+Measured with 100 pairs of new servers, 0 to 60 ms apart, on a hung server with a full line: the second one killed the first one 3 times
+before this change, and 0 times after it. One of the two served each time. The other one mostly ended with 81.
+
+After the end the new server tries the port and the status socket in turn for 5 s: a server that stood by, or the supervisor of the
+old one, can have the port.
+
+Measured on Linux 6.18 with a time of 2 s: a login 2.09 s after the start of the new server, and 2.12 s with a full line of connects.
+
+Not proven: a server whose thread of the status answers while its accepts hang. It gives its listener as a good one does, and stays as
+a process. Not proven: a kernel before 5.3, which has no pidfd; there the start ends with 81.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features --test hung
+cargo test -p pod-portal --all-features --lib hung::tests
+sh scripts/plant-each.sh relay-t4601-any-process-is-ended relay-t4601-a-hung-server-stays relay-t4601-a-second-new-server-is-ended
+```
+
+### Release notes
+
+- `podportal serve --replace --kill-hung TIME` is new, with the exit code 81 (`old_hangs`), the line `portal.hung_ended` and `hung_ended`
+  in the status.
+
+# T-4602: `podportal`: a parent that starts the server again
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+A container has no service manager. When `podportal` dies, nothing starts it.
+
+## Premise
+
+Read: with no parent, nobody answers after a kill until another program starts the server again.
+
+## Approach
+
+`serve --supervise`: the program starts itself again (`/proc/self/exe`) as the server, over a pair of Unix sockets that is the standard
+input of the server. The server gets the listener as always, also with `--replace`, `--kill-hung` and `--wait-port`. Then it gives the
+parent a second descriptor of it, with the streams of the old servers that stand by (T-4608). The parent accepts nothing. It gives
+each next server the same descriptors.
+
+1. The pause is 50 ms and doubles to 5 s. A server that lived for one second starts it again.
+2. The parent has the SHA-256 of a token of a variable, and reads no file of a token.
+3. SIGTERM and SIGINT go to the server, and the port is free at once. The parent ends with the code of the server.
+4. A server that does not start, that stops, or that ends with 64 or 78 ends the parent. A server that was replaced does too.
+5. A new server that dies three times in a row, each time in less than a second, gives the port back to an old one that stands by.
+
+`status --json` has `supervisor` and `starts_before`. The log has `portal.starts_again` and `portal.gives_up`.
+
+Measured on Linux 6.18 with a debug build: 100 kills, 1.1 s apart, under a load of logins of 4 clients with no pause. No connection of
+235,698 was refused. 254 logins were cut, which are those of the moment of a kill. The next server answered after 101 ms (median), 69
+to 493 ms. The parent has 1.0 MiB of anonymous memory.
+
+T-4600 needs more: the state of a session is in the server and ends with it. The words between the two (`kin.rs`) can carry
+descriptors, so the parent could hold the connection to a target. The offsets of the bytes must then be outside the server too.
+
+Not proven: a parent that hangs, as its server is then not started again, and `--kill-hung` ends the server alone. A server that is
+killed in the moment between the pass of its listener and the word of the new server: its parent starts the next one, and both
+accept on one listener.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features --test supervise
+cargo test -p pod-portal --all-features --test supervise -- --ignored no_connection_is_refused_in_100_kills
+sh scripts/plant-each.sh relay-t4602-the-parent-holds-no-port relay-t4602-the-parent-has-the-token
+```
+
+### Release notes
+
+- `podportal serve --supervise` is new, with the lines `portal.starts_again` and `portal.gives_up`, and `supervisor` and `starts_before` in
+  the status. SIGKILL to the parent leaves its server alone, and the server goes on.
+
+# T-4603: `podportal`: the owner of a port by its program
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The owner file holds the port, the process id and the start time. When the target starts again, each login gets 502 `owner_changed` until
+somebody writes the file.
+
+## Premise
+
+Read: the file names one process, by its id and its start time.
+
+## Approach
+
+Two more forms of the owner: `{"port":2022,"exe":"/path","uid":1000}` and `{"port":2022,"exe_sha256":"HEX"}`, with or without `uid`.
+
+1. The program is the open file of the process (`/proc/PID/exe`), not its first argument. For the first form, the file at the path must
+   have the same device and inode now. A file that was deleted or replaced gives `owner_changed` until the process starts again.
+2. Each user id of the process is `uid`. Without it, the second form takes the user of the server.
+3. The process holds each socket that listens on the port. It is looked for among the processes of the host, the one of the last login
+   first, and each fact is read again for each check.
+4. The digest of a program is kept with the device, the inode, the size and the two times of the file. A file that changed less than 2 s
+   ago is read each time.
+
+A file with `pid` or `start` has the first form of before, with each other field passed over.
+
+Measured on Linux 6.18, a release build, 300 more processes on the host and a program of 55 MB: a login takes 0.5 to 1.5 ms (median)
+with the process id, 1.0 to 1.7 ms with the path, and 0.9 to 1.3 ms with the digest. The first one with the digest takes 66 to 84 ms.
+
+Not proven: a file system whose inode changes while the program runs, as after a copy-up of an overlay. A program that a process runs
+with `exec` keeps its start and its sockets: the check after the dial sees it.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features --test owner a_program_that_starts_again_needs_no_new_owner_file
+cargo test -p pod-portal --all-features --lib owner::tests
+sh scripts/plant-each.sh relay-t4603-a-program-of-any-user relay-t4603-a-replaced-program-passes relay-t4603-any-digest-passes
+```
+
+### Release notes
+
+- An owner file can name a program. The first form of the file is as before.
+- `pod-portal`, the library: `Owner` has `port` and `by`. The fields `pid` and `start` are in `By::Process`.
+
+# T-4604: `podportal`: a login waits a moment for a place
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A login that finds each place taken gets 429 at once, though a place is free in less than a second.
+
+## Premise
+
+Measured by a consumer with a limit of 32 and 60 logins at the same moment: 4 of 180 got 429, and 26 of 240 with v0.98.0.
+
+## Approach
+
+`--queue TIME`, one minute at most: a login that finds no free slot waits so long for one, before its 5 s for the dial. The oldest one
+gets the next slot, and a new login does not go in front. 256 can wait. After TIME the answer is the 429 `busy` of before.
+
+1. A client that leaves is out of the line. One that sent bytes after its request is not seen to leave.
+2. A login that was opened ahead waits in the same line at its first data. Its Close is 1013 `busy` after TIME.
+3. A stop refuses each login that waits. A server that was replaced serves them, within TIME.
+
+`status --json` has `queued`, `queue_limit` and `queued_total`, and `portal.open` has `queue_ms`.
+
+Measured on Linux 6.18 with 5 processors, 60 `ssh HOST true` at the same moment on 32 slots, three times: 180 of 180 with
+`--queue 3s`, of which 95 waited, and 103 of 180 with no wait.
+
+T-4600 needs a slot that lives longer than its connection. A slot is a value of its own, and its drop gives it to the oldest login. A
+session that waits for its client can hold it.
+
+Not proven: the wait through the entry of a platform, which can end a request that has no answer for some seconds.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features --test queue
+cargo test -p pod-portal --all-features --lib queue::tests
+sh scripts/plant-each.sh relay-t4604-the-newest-login-is-first relay-t4604-no-login-waits
+```
+
+### Release notes
+
+- `podportal serve --queue TIME` is new and off by default. `portal.open` has `queue_ms`, and `dial_ms` does not count this wait.
+- `pod-portal`, the library: `Settings` has `queue`, and `Bounds` has `queue`.
+
+# T-4605: `podportal`: the memory of an open session with no traffic
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+An open session with no traffic costs 331 to 339 KiB. One that waits ahead costs 11 to 12 KiB.
+
+## Premise
+
+Measured by a consumer with 1,000 sessions, v0.98.0 and v0.98.1. T-4557 gives the buffers of `pod-ws` back after a second of silence.
+Not measured: v0.99.0.
+
+## Approach
+
+Measure v0.99.0 first. Then give back what stays: the pipes of the bridge and the buffers of the kernel.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features
+```
+
+The mark: near 12 KiB for each session.
+
+# T-4606: `podportal`: a client whose connection is dead gives its place back
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A client that is stopped keeps its place for more than 5 minutes.
+
+## Premise
+
+- Measured by a consumer with `--stall-after 15m` and 8 stopped clients: 7 places came back after 106 to 287 s, the last one not in 300 s.
+- Measured on Linux 6.18 with the code before this change and 8 to 11 MB of each client in the buffers: 120, 120, 120, 180, 180, 181,
+  241 and 241 s.
+- Read: `TCP_USER_TIMEOUT` was there. The kernel of a stopped client still acknowledges, so only a pong tells that the client lives. Its
+  pong comes behind the bytes that wait, and the target takes none of them. So the server must read all of them into memory first.
+- Read: the server read one client at a time into 12 MiB, and only after `--dead-after`.
+
+## Approach
+
+`--dead-after` has no new flag.
+
+1. The reads start after a quarter of `--dead-after` with no byte of the client. The time counts from the last byte.
+2. The memory for the bytes of all such clients is 12 MiB, and up to 384 MiB more. That part is a quarter of the free memory of the host
+   and of the cgroup at most, and it is looked at again each second. One client has 48 MiB at most. One client is read after the other,
+   and none waits for the end of another one while there is memory.
+3. A client that answers a ping, or sends more, stays.
+
+Measured with 8 stopped clients of 7.3 to 10.6 MB, `--stall-after 15m` and `--dead-after 60s`: all 8 places after 77 to 78 s, with
+33 MiB of memory at the most. With `--dead-after 8s --ping 2s`: 9 to 12 s. Four clients whose network was cut (`lo` down in a network
+namespace), with the same times: 16 s, by the time of the kernel.
+
+Not proven: the time through a reverse proxy, whose buffers come on top. On a host with little free memory a client still waits for the end of another one.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features --lib quiet::tests
+sh scripts/plant-each.sh relay-t4606-no-more-than-12-mib relay-t4606-the-reads-start-late
+```
+
+### Release notes
+
+- A silent client whose target takes no bytes is `client_dead` after 1.25 to 1.5 times `--dead-after`, where it was two to three times.
+- For such clients `podportal` can take 384 MiB more than the 12 MiB of before, a quarter of the free memory at most. No option changes it.
+
+# T-4607: `podportal`: a status socket whose path is longer than 107 bytes
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The path of the status socket has 107 bytes at most. A longer path ends the start with 64.
+
+## Premise
+
+Read: the limit is that of the address of a Unix socket. T-1115 names two helpers of this repository that bind at a long path.
+
+## Approach
+
+The path of `--status-socket` and of `status --socket` has any length, for `serve`, `status`, `--replace` and `--kill-hung`. There is no
+command `stop`. The file name has 240 bytes at most: a new socket is made beside the path.
+
+1. The bind was there: `pod_core::files::bind_staged` takes each path (T-1114).
+2. `pod_core::files::connect_unix` is new. It goes to a long path through an open file of the socket (`/proc/self/fd/N`, `O_PATH`),
+   and through a link in `/tmp` or `/var/tmp` where there is no `/proc`. `pod-control` and `socket_answers` take it, so each user of
+   `pod-control` has it too.
+3. `control_via_fd` of `pod-supervise` (T-1115) can take it as well. That entry is open.
+
+The test has a path of more than 230 bytes, and a file name of 240 bytes more.
+
+Not proven: macOS, where the link in `/tmp` is the only way. The test on Linux takes that way too.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features --test replace a_status_socket_at_a_long_path_takes_each_command
+cargo test -p pod-core --all-features --lib a_connect_takes_a_path_of_any_length
+sh scripts/plant-each.sh relay-t4607-no-connect-at-a-long-path
+```
+
+### Release notes
+
+- `--status-socket` takes a path of any length. A path of more than 107 bytes ended the start with 64. A file name of more than 240 bytes
+  does so now, also in a short path. A server up to v0.99.0 cannot be replaced at a longer path.
+- `pod-core`: `files::connect_unix` is new, and `pod_control::unix::connect` takes a path of any length.
+
+# T-4608: `podportal`: four servers replaced in 5 s leave nobody, and an empty data frame dials the target
+
+**Source:** a consumer, 2026-12-29.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+1. Four servers replace each other within 5 s, and the last two are killed. Then nobody listens.
+2. An empty data frame counts as the first data, so it dials the target.
+3. The manual does not say that `SO_REUSEPORT` lets another process of the same user take a login.
+
+## Premise
+
+- Measured by a consumer: each of 1 and 2 with v0.98.1, and 77 of 12,955 logins for 3.
+- Read: the old server ended as soon as its new one was replaced, so one server at most stood by.
+- Read: 3 needs `SO_REUSEPORT` on the target and on the other program, and one user for both. The kernel then shares one address.
+
+## Approach
+
+1. A server gives the next one its end of the streams of the servers that still stand by (`chain` of the method `hand-over`). A stream
+   ends when each server after the old one is dead. So the last server that lives serves again, and no second one beside it. A server
+   that serves tells each of them, and each one starts its 5 s again, for 60 s at most. Four stand by at most. A server of v0.98.1 or
+   v0.99.0 gets no stream, as before.
+2. `first_data` of `pod-ws` skips an empty message, whole or in fragments. It looks at the length in the head of the frame.
+3. The README has the sentence with the owner check, and so has the manual.
+
+A server does not make a login of its own before it takes over: the streams give the mark with no such login.
+
+A server that got a signal to stop between the pass of its listener and the word of the new one kept its descriptor for as long as its
+connections went on (v0.98.1 and v0.99.0 too). The port was then not free after the end of the new server, and connects waited for nobody.
+It keeps none now.
+
+The test of the row kills the last two of four servers, in both orders, and three of four. With the plant nobody listens.
+
+Not proven: a row with a released server in its middle.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features --test replace the_last_server_that_lives_serves_after_a_row_of_replacements
+cargo test -p pod-portal --all-features --bin podportal each_new_server_starts_the_time_of_a_server_that_stands_by_again
+cargo test -p pod-ws --all-features --lib an_empty_message_does_not_end_the_wait
+sh scripts/plant-each.sh relay-t4608-one-server-stands-by relay-t4608-an-empty-message-is-data relay-t4608-a-stopped-server-keeps-the-port
+```
+
+### Release notes
+
+- An old server stands by until the last new one served for 5 s, one minute at most. It ended when its own successor was replaced before.
+- `pod-ws`: `first_data` skips an empty message. A login ahead (`?dial=lazy`) with an empty message dials nothing.
+
+# T-4609: `podportal`: several logins on one connection, and one session over several
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** L
+**Status:** open
+
+## Problem
+
+One connection serves one login. One stock stream of SSH reaches 7.2 MB/s at 290 ms, as the window of OpenSSH is 2 MiB.
+
+## Premise
+
+Measured by a consumer: eight streams give 7.7 MB/s through the entry of a platform.
+
+## Approach
+
+Streams on one WebSocket, each one dialed at its first byte. Then one session of T-4600 over several connections and two ways. The
+client is a work of its own.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features
+```
+
+# T-4610: `podportal`: a target that a second token names
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A target behind another login needs two SSH handshakes, of 2.3 s each at 277 ms.
+
+## Premise
+
+Read: `podportal` gives each target its name in the path, and one token opens each of them.
+
+## Approach
+
+A token for each target, from a file for each one. A token opens its own targets alone, and `status --json` names the token by a digest.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features
+```
+
+# T-4611: `podrelay`: a token for one use that its owner lists and revokes
+
+**Source:** a consumer, 2026-12-29.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`podrelay` has no token for one use that its owner can list and revoke at once.
+
+## Premise
+
+Asked by a consumer: such a token, a client for Windows with resume, and 4.2 MB/s with one stream or 8.4 MB/s with eight. Not tested with `podrelay`.
+
+## Approach
+
+Measure `podrelay` for this use first. Then a list of the tokens of a key with their names, and a revocation that ends each session of
+the token.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features
+```
+
+# T-4612: The relay contract: a session with no payload for 180 s ends, also with signs of life
+
+**Source:** a consumer, 2026-12-29.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A quiet terminal over a road with no resumable layer ends after 180 s, although each end answers the Pings.
+
+## Premise
+
+Read by a consumer in the documents of the default relay. Not measured.
+
+## Approach
+
+Read the limit in the contract and in the Worker. Then a Pong counts as life, or a pair asks for a longer limit. The documents say
+which bytes count.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features
+```
+
+# T-4613: A plain upload over the reverse road that is faster than the node ends with `1011 relay backpressure`
+
+**Source:** a consumer, 2026-12-29, measured by podnet: 3 of 3.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The plain mode has no window, so a fast upload fills the queue of the default relay, and the relay ends the session.
+
+## Premise
+
+Read: `podrelay` waits for room in the queue of a node, and the default relay does not. The forward road has `taken` for this.
+
+## Approach
+
+`taken` for the plain mode of the reverse road, where the `hello` of the relay offers it. Until a relay offers it, the client says one
+clear line: use the resumable mode for an upload.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features
+```
+
+# T-4614: The published limits of a relay say what they count
+
+**Source:** a consumer, 2026-12-29.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`/relays.json` and the documents say "4 pairs for each key". One machine made 12 pairs at once.
+
+## Premise
+
+Measured by a consumer: 12 pairs. Not known: whether the count is for each place of the edge.
+
+## Approach
+
+For each limit: what it counts (a key, an address, a place of the edge), and what a client gets at it.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core --all-features --test docs
+```

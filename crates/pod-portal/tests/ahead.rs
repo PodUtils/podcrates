@@ -29,6 +29,8 @@ async fn the_target_is_dialed_at_the_first_data() {
     let served = Served::new(settings(&[format!("vm={}", target.local_addr().unwrap())])).await;
     let (client, waits) = ask_ahead(served.at, LAZY, &good()).await.unwrap();
     assert!(waits, "the server says that it waits");
+    // An empty message is no data.
+    client.send_binary(b"").await.unwrap();
     let early = tokio::time::timeout(Duration::from_millis(300), target.accept()).await;
     assert!(early.is_err(), "a dial before the first data");
     let status = served.portal.status();

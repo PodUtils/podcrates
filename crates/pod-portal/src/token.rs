@@ -38,7 +38,7 @@ impl std::fmt::Debug for Token {
 }
 
 /// The 32 bytes of 64 hex digits, in any case.
-fn bytes_of(text: &str) -> Option<[u8; 32]> {
+pub(crate) fn bytes_of(text: &str) -> Option<[u8; 32]> {
     let digits: Vec<u8> = text.chars().map_while(|c| c.to_digit(16)).map(|d| d as u8).collect();
     if text.len() != 64 || digits.len() != 64 {
         return None;
@@ -68,6 +68,12 @@ impl Token {
     /// The check of a token whose SHA-256 has the 64 hex digits `digest`.
     pub fn of_digest(header: &str, form: Form, digest: &str) -> Result<Token, String> {
         Token::with(header, form, bytes_of(digest).ok_or("the digest of the token is not 64 hex digits")?)
+    }
+
+    /// The SHA-256 of the token, in the 64 hex digits that [`Token::of_digest`]
+    /// takes.
+    pub fn digest_hex(&self) -> String {
+        self.digest.iter().map(|byte| format!("{byte:02x}")).collect()
     }
 
     /// Its parts, for [`crate::Settings::entry_digest`].

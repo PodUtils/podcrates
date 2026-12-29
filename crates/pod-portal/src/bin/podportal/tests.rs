@@ -143,24 +143,26 @@ fn the_flags_have_the_defaults_of_the_contract() {
     assert_eq!((f.max_ahead, f.ahead_life), (32, Duration::from_secs(1800)));
     let secs = Duration::from_secs;
     assert_eq!((f.ping, f.dead_after, f.drain, f.wait_port), (secs(20), secs(60), secs(0), secs(0)));
+    assert_eq!((f.queue, settings(&["--queue", "3s"]).queue), (secs(0), secs(3)));
     assert_eq!(settings(&[]).stall_after, secs(120));
     assert_eq!(settings(&["--dead-after", "90s"]).stall_after, secs(180), "two times --dead-after");
     assert_eq!(settings(&["--stall-after", "10m"]).stall_after, secs(600));
     assert_eq!((f.log, f.allow_remote_target), (Shape::Json, false));
 }
 
-/// A status socket whose path no program can connect to stops the start.
+/// The path of a status socket has any length. A file name that leaves no room
+/// for the name of the next socket stops the start.
 #[test]
-fn a_status_socket_with_a_long_path_is_refused() {
-    let start = |bytes: usize| {
-        let path = format!("/{}", "s".repeat(bytes - 1));
+fn a_status_socket_has_a_file_name_of_240_bytes_at_most() {
+    let start = |path: String| {
         let given = super::args::Given::of("a-made-up-token-of-a-test");
         flags(&["--status-socket", &path]).unwrap().settings(given).map(drop)
     };
-    assert!(start(103).is_ok());
-    let refused = start(108).unwrap_err();
+    assert!(start(format!("/{}/s", "d/".repeat(500))).is_ok());
+    assert!(start(format!("/run/{}", "s".repeat(240))).is_ok());
+    let refused = start(format!("/run/{}", "s".repeat(241))).unwrap_err();
     assert_eq!(refused.class, Class::Usage);
-    assert!(refused.chain().contains("--status-socket has 108 bytes"), "{}", refused.chain());
+    assert!(refused.chain().contains("--status-socket has 241 bytes"), "{}", refused.chain());
 }
 
 #[test]
@@ -171,6 +173,7 @@ fn a_flag_with_a_bad_value_is_refused() {
         ["--max-message", "0"],
         ["--max-connections", "0"],
         ["--ahead-life", "0s"],
+        ["--queue", "61s"],
         ["--ping", "20"],
         ["--ping", "0s"],
         ["--dead-after", "1m30"],
@@ -186,6 +189,9 @@ fn a_flag_with_a_bad_value_is_refused() {
     }
     assert!(flags(&["--replace"]).is_err(), "the old server is at --status-socket");
     assert!(flags(&["--replace", "--status-socket", "/run/s"]).unwrap().replace);
+    assert!(flags(&["--status-socket", "/run/s", "--kill-hung", "2s"]).is_err(), "it is a part of --replace");
+    let hung = flags(&["--replace", "--status-socket", "/run/s", "--kill-hung", "2s"]).unwrap().kill_hung;
+    assert_eq!((hung, flags(&[]).unwrap().kill_hung), (Some(Duration::from_secs(2)), None));
     assert!(flags(&["--token", "a-made-up-token-of-a-test"]).is_err(), "no flag takes a token");
 }
 

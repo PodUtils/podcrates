@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/bin/podportal/replace.rs b/crates/pod-portal/src/bin/podportal/replace.rs
+--- a/crates/pod-portal/src/bin/podportal/replace.rs
++++ b/crates/pod-portal/src/bin/podportal/replace.rs
+@@ -361,7 +361,7 @@
+             .map_err(|e| Failure::caused(Stage::Host, Class::Config, "the path of the status socket", e))?;
+         Ok::<_, Failure>(client.call(METHOD, ask))
+     };
+-    let answer = match asked(true)? {
++    let answer = match asked(false)? {
+         // A server that knows of no other stream.
+         Err(pod_control::Error::Remote(fault)) if fault.code == Code::BadParams => asked(false)?,
+         answer => answer,

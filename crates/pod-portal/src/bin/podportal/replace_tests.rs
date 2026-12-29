@@ -26,32 +26,59 @@ async fn a_listener_on_trial_comes_back_when_the_new_server_ends() {
     let here = files::bind_staged(&leaf.0, 0o600).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap();
-    let handing = Handing::new(listener, [7; 32]);
+    let handing = Handing::new(listener, [7; 32], Old::default());
     let ask = json!({ "listen": at, "to": leaf.0 });
 
     let other = json!({ "listen": "127.0.0.1:1", "to": leaf.0 });
     assert_eq!(handing.answer(&other).unwrap_err().code, Code::Refused);
     assert_eq!(handing.answer(&json!({})).unwrap_err().code, Code::BadParams);
 
-    assert_eq!(handing.answer(&ask).unwrap(), json!({ "handed": true }));
+    assert_eq!(handing.answer(&ask).unwrap(), json!({ "handed": true, "streams": 0 }));
     let (first, trial) = taken(&here);
     assert_eq!(first.local_addr().unwrap(), at);
-    assert_eq!(handing.answer(&ask).unwrap(), json!({ "handed": false }), "one new server at a time");
+    assert_eq!(handing.answer(&ask).unwrap(), json!({ "handed": false, "streams": 0 }), "one new server at a time");
     drop((first, trial));
 
     let deadline = Instant::now() + limit;
-    while handing.answer(&ask).unwrap() != json!({ "handed": true }) {
+    while handing.answer(&ask).unwrap()["handed"] != true {
         assert!(Instant::now() < deadline, "the listener did not come back");
         std::thread::sleep(Duration::from_millis(5));
     }
     let (_second, new) = taken(&here);
-    let mut new = Old(new);
+    let mut new = Old(vec![new]);
     new.serves(&[7; 32]).unwrap();
     let trial = tokio::time::timeout(limit, handing.gone()).await.expect("the old server stops its accepts");
     new.release();
     assert!(trial.died().await.is_none(), "the new server lives");
     handing.close();
-    assert_eq!(handing.answer(&ask).unwrap(), json!({ "handed": false }));
+    assert_eq!(handing.answer(&ask).unwrap(), json!({ "handed": false, "streams": 0 }));
+    drop(leaf);
+    let _ = std::fs::remove_dir(&dir.0);
+}
+
+/// A server that stops while a new one takes its listener keeps none: the port is
+/// free when the new server ends, also while the old one still has connections.
+#[tokio::test]
+async fn a_server_that_stopped_keeps_no_listener_for_a_late_new_one() {
+    pod_testkit::need_loopback!();
+    let limit = pod_testkit::host::scaled(Duration::from_secs(20));
+    let dir = Leaf(pod_testkit::host::socket_dir("portal-replace-late"));
+    std::fs::create_dir_all(&dir.0).unwrap();
+    let leaf = Leaf(dir.0.join("p"));
+    let here = files::bind_staged(&leaf.0, 0o600).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = listener.local_addr().unwrap();
+    let handing = Handing::new(listener, [7; 32], Old::default());
+    assert_eq!(handing.answer(&json!({ "listen": at, "to": leaf.0 })).unwrap()["handed"], true);
+    let (listens, new) = taken(&here);
+    handing.close();
+    Old(vec![new]).serves(&[7; 32]).unwrap();
+    drop(listens);
+    let deadline = Instant::now() + limit;
+    while let Err(e) = TcpListener::bind(at) {
+        assert!(Instant::now() < deadline, "the old server holds the port: {e}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
     drop(leaf);
     let _ = std::fs::remove_dir(&dir.0);
 }
@@ -76,8 +103,32 @@ async fn only_the_death_of_a_new_server_gives_the_listener_back() {
         let (old, mut new) = UnixStream::pair().unwrap();
         new.write_all(&words).unwrap();
         drop(new);
-        let trial = Trial { listener, new: serves(old, &[7; 32]).expect("the word of the new server") };
-        let again = trial.died().await.map(|listener| listener.local_addr().unwrap());
+        let new = serves(old, &[7; 32]).expect("the word of the new server");
+        let trial = Trial { listener, new, entry: [7; 32], old: Old::default() };
+        let again = trial.died().await.map(|(listener, _)| listener.local_addr().unwrap());
         assert_eq!(again, back.then_some(at), "{words:?}");
+    }
+}
+
+/// A server that stands by goes on so while the next new ones serve, and ends
+/// at the word of one that lets other requests in.
+#[tokio::test(start_paused = true)]
+async fn each_new_server_starts_the_time_of_a_server_that_stands_by_again() {
+    pod_testkit::need_loopback!();
+    let said = |entry: u8| [&[HOLDS], &[entry; 32][..]].concat();
+    for (last, back) in [(7, true), (8, false)] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let (old, mut new) = UnixStream::pair().unwrap();
+        let trial = Trial { listener, new: Some(old), entry: [7; 32], old: Old::default() };
+        let stands = tokio::spawn(trial.died());
+        for _ in 0..3 {
+            tokio::time::sleep(STANDBY).await;
+            new.write_all(&said(7)).unwrap();
+        }
+        tokio::time::sleep(STANDBY).await;
+        assert!(!stands.is_finished());
+        new.write_all(&said(last)).unwrap();
+        drop(new);
+        assert_eq!(stands.await.unwrap().is_some(), back, "{last}");
     }
 }

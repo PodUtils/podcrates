@@ -15,7 +15,7 @@ use super::log::Shape;
 /// The variable that holds the token.
 const TOKEN_VARIABLE: &str = "PODPORTAL_TOKEN";
 /// The variable that holds the SHA-256 of the token.
-const DIGEST_VARIABLE: &str = "PODPORTAL_TOKEN_SHA256";
+pub const DIGEST_VARIABLE: &str = "PODPORTAL_TOKEN_SHA256";
 
 /// The most bytes of a file of the token or of its digest.
 const TOKEN_MOST: u64 = 4096;
@@ -26,7 +26,9 @@ const DEAD_AFTER: Rule = Rule::new("--dead-after", SPAN, Kind::Span, 2, DAY);
 const STALL_AFTER: Rule = Rule::new("--stall-after", SPAN, Kind::Span, 1, 2 * DAY);
 const DRAIN: Rule = Rule::new("--drain", SPAN, Kind::Span, 0, 7 * DAY);
 const WAIT_PORT: Rule = Rule::new("--wait-port", SPAN, Kind::Span, 0, 60 * 60);
+const KILL_HUNG: Rule = Rule::new("--kill-hung", SPAN, Kind::Span, 1, 10 * 60);
 const AHEAD_LIFE: Rule = Rule::new("--ahead-life", SPAN, Kind::Span, 1, DAY);
+const QUEUE: Rule = Rule::new("--queue", SPAN, Kind::Span, 0, 60);
 const MAX_MESSAGE: Rule = Rule::new("--max-message", SIZE, Kind::Bytes, 1, MESSAGE_MOST as u64);
 
 fn ping(raw: &str) -> Result<Duration, String> {
@@ -49,8 +51,16 @@ fn wait_port(raw: &str) -> Result<Duration, String> {
     number::check(&WAIT_PORT, raw).map(Duration::from_secs)
 }
 
+fn kill_hung(raw: &str) -> Result<Duration, String> {
+    number::check(&KILL_HUNG, raw).map(Duration::from_secs)
+}
+
 fn ahead_life(raw: &str) -> Result<Duration, String> {
     number::check(&AHEAD_LIFE, raw).map(Duration::from_secs)
+}
+
+fn queue(raw: &str) -> Result<Duration, String> {
+    number::check(&QUEUE, raw).map(Duration::from_secs)
 }
 
 fn max_message(raw: &str) -> Result<usize, String> {
@@ -74,8 +84,9 @@ fn shape(raw: &str) -> Result<Shape, String> {
     }
 }
 
-/// The most bytes of the path of a Unix socket: `sun_path` without its NUL.
-const SOCKET_PATH: usize = if cfg!(any(target_os = "linux", target_os = "android")) { 107 } else { 103 };
+/// The most bytes of the file name of the status socket: a file name has 255, and
+/// a new socket is made beside the path with its process id in its name.
+const SOCKET_NAME: usize = 240;
 
 /// The flags of the server.
 #[derive(clap::Args, Debug, Clone)]
@@ -92,6 +103,19 @@ pub struct Flags {
     /// nothing.
     #[arg(long, requires = "status_socket")]
     pub replace: bool,
+    /// With --replace, end the old server when it gives no answer for this
+    /// time, and take its port. Its connections end. podportal ends no process
+    /// that is not proven to be the old server: the exit code is 81 then.
+    #[arg(long, value_name = "TIME", requires = "replace", value_parser = kill_hung)]
+    pub kill_hung: Option<Duration>,
+    /// Start a parent that starts the server again when it dies. The parent holds
+    /// the port, so no connection is refused until the next server accepts. A
+    /// signal to stop ends both.
+    #[arg(long)]
+    pub supervise: bool,
+    /// The mark of the server that a supervisor starts.
+    #[arg(long, hide = true, conflicts_with = "supervise")]
+    pub supervised: bool,
     /// The path of the upgrade. PATH/NAME selects the target NAME.
     #[arg(long, value_name = "PATH", default_value = "/ws")]
     pub path: String,
@@ -126,6 +150,11 @@ pub struct Flags {
     /// The most open connections.
     #[arg(long, value_name = "N", default_value_t = 32, value_parser = clap::value_parser!(u32).range(1..=4096))]
     pub max_connections: u32,
+    /// Let a login wait for this time when each connection of the limit is in
+    /// use, one minute at most. 256 logins can wait, and the oldest one is
+    /// first. With 0, it gets busy at once.
+    #[arg(long, value_name = "TIME", default_value = "0s", value_parser = queue)]
+    pub queue: Duration,
     /// The most connections that clients open ahead, with ?dial=lazy in the
     /// request. They wait for their first data with no connection to the
     /// target, and take no place of --max-connections. With 0, podportal dials
@@ -138,7 +167,8 @@ pub struct Flags {
     /// The time between two pings of the server.
     #[arg(long, value_name = "TIME", default_value = "20s", value_parser = ping)]
     pub ping: Duration,
-    /// End a client that sends nothing for this time, no pong either.
+    /// End a client that sends nothing for this time, no pong either, also while
+    /// bytes wait for it or for its target.
     #[arg(long, value_name = "TIME", default_value = "60s", value_parser = dead_after)]
     pub dead_after: Duration,
     /// End a connection when bytes wait for its target, and the target
@@ -153,7 +183,7 @@ pub struct Flags {
     pub max_message: usize,
     /// A Unix socket of mode 0600 that answers podportal status. A new server
     /// takes the place of the old one there. A server that cannot make the
-    /// socket goes on with no status. The path has 107 bytes at most.
+    /// socket goes on with no status. The path can have any length.
     #[arg(long, value_name = "PATH")]
     pub status_socket: Option<PathBuf>,
     /// The form of the log: json for one JSON object on each line, or text.
@@ -178,6 +208,20 @@ impl Given {
     /// Read the variables and remove them. The process must have one thread.
     pub fn take() -> Given {
         Given { token: taken(TOKEN_VARIABLE), digest: taken(DIGEST_VARIABLE) }
+    }
+
+    /// The SHA-256 of the token of a variable, as `flags` want it, in hex digits:
+    /// a supervisor keeps no token. None when no variable has one.
+    #[cfg(target_os = "linux")]
+    pub fn digest(self, flags: &Flags) -> Result<Option<String>, Failure> {
+        match (self.token, self.digest) {
+            (Some(_), Some(_)) => Err(one_place()),
+            (Some(token), None) => {
+                let token = Token::new(&flags.token_header, flags.token_form, token.trim()).map_err(config)?;
+                Ok(Some(token.digest_hex()))
+            }
+            (None, digest) => Ok(digest.map(|digest| digest.trim().to_string())),
+        }
     }
 
     /// The token `token` alone, with no variable.
@@ -235,6 +279,13 @@ fn usage(why: impl Into<String>) -> Failure {
     Failure::new(Stage::Host, Class::Usage, why)
 }
 
+/// A token with no source, or with more than one.
+fn one_place() -> Failure {
+    usage(format!(
+        "give the token in exactly one place: --token-file, --token-sha256-file, {TOKEN_VARIABLE} or {DIGEST_VARIABLE}"
+    ))
+}
+
 impl Flags {
     /// The check of the token, from its one source.
     fn token(&self, given: Given) -> Result<Token, Failure> {
@@ -245,10 +296,7 @@ impl Flags {
             given.digest.is_some(),
         ];
         if sources.iter().filter(|there| **there).count() != 1 {
-            return Err(usage(format!(
-                "give the token in exactly one place: --token-file, --token-sha256-file, {TOKEN_VARIABLE} or \
-                 {DIGEST_VARIABLE}"
-            )));
+            return Err(one_place());
         }
         let (header, form) = (self.token_header.as_str(), self.token_form);
         let token = if let Some(file) = &self.token_file {
@@ -269,15 +317,10 @@ impl Flags {
 
     /// The settings of the server.
     pub fn settings(&self, given: Given) -> Result<Settings, Failure> {
-        // A server can make a socket at a longer path, and nobody can connect
-        // to it: neither `status` nor the next server with `--replace`.
-        if let Some(path) = &self.status_socket
-            && path.as_os_str().len() > SOCKET_PATH
-        {
+        let name = self.status_socket.as_ref().and_then(|path| path.file_name()).map_or(0, |name| name.len());
+        if name > SOCKET_NAME {
             return Err(usage(format!(
-                "the path of --status-socket has {} bytes, and a program can connect to {SOCKET_PATH} at most: give a \
-                 shorter path, or a relative one",
-                path.as_os_str().len()
+                "the file name of --status-socket has {name} bytes: give one of {SOCKET_NAME} bytes at most"
             )));
         }
         let mut targets = Vec::new();
@@ -289,6 +332,7 @@ impl Flags {
             target_header: self.target_header.clone(),
             origins: self.origins.clone(),
             max_connections: self.max_connections as usize,
+            queue: self.queue,
             max_ahead: self.max_ahead as usize,
             ahead_life: self.ahead_life,
             ping: self.ping,

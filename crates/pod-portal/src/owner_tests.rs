@@ -5,9 +5,9 @@ use std::fs;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 
-use super::linux::check_at;
+use super::linux::{Memory, check_at};
 use super::*;
-use crate::listeners::{Order, Six};
+use crate::listeners::Order;
 
 const PID: u32 = 4242;
 const HEAD: &str = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n";
@@ -54,7 +54,7 @@ fn root(held: &[u64], v4: &str, v6: &str) -> Root {
 }
 
 fn owner() -> Owner {
-    Owner { port: 2022, pid: PID, start: "777".into() }
+    Owner { port: 2022, by: By::Process { pid: PID, start: "777".into() } }
 }
 
 fn loopback(inode: u64) -> String {
@@ -62,8 +62,8 @@ fn loopback(inode: u64) -> String {
 }
 
 fn check(root: &Root) -> Result<String, Code> {
-    let whole = check_at(&root.0, &owner(), Order::Any, &Six::default()).map(|(at, _)| at.to_string());
-    let early = check_at(&root.0, &owner(), Order::ListenersFirst, &Six::default()).map(|(at, _)| at.to_string());
+    let whole = check_at(&root.0, &owner(), Order::Any, &Memory::default()).map(|(at, _)| at.to_string());
+    let early = check_at(&root.0, &owner(), Order::ListenersFirst, &Memory::default()).map(|(at, _)| at.to_string());
     assert_eq!(whole, early, "a table with its listeners first gives one answer");
     whole
 }
@@ -118,14 +118,14 @@ fn a_host_with_many_sockets_has_its_answer() {
 /// read for each check, and no refusal comes from the memory.
 #[test]
 fn the_memory_of_ipv6_refuses_nothing_and_hides_no_ipv4_listener() {
-    let (six, at) = (Six::default(), Ok("127.0.0.1:2022".to_string()));
+    let (memory, at) = (Memory::default(), Ok("127.0.0.1:2022".to_string()));
     let v6 = |inode| {
         let addr = format!("{}{}{}{}:07E6", word([0; 4]), word([0; 4]), word([0; 4]), word([0, 0, 0, 1]));
         format!("{HEAD}{}", row(&addr, V6_ANY, "0A", inode))
     };
     let root = root(&[11, 12], &loopback(11), "");
     let (tcp, tcp6) = (root.0.join("proc/net/tcp"), root.0.join("proc/net/tcp6"));
-    let check = || check_at(&root.0, &owner(), Order::ListenersFirst, &six).map(|(at, _)| at.to_string());
+    let check = || check_at(&root.0, &owner(), Order::ListenersFirst, &memory).map(|(at, _)| at.to_string());
     fs::write(&tcp6, v6(12)).unwrap();
     assert_eq!(check(), at);
     // The process closed its second listener: the memory names an inode that
@@ -136,7 +136,7 @@ fn the_memory_of_ipv6_refuses_nothing_and_hides_no_ipv4_listener() {
     // Seen some seconds late, as no connection to 127.0.0.1 goes there.
     fs::write(&tcp6, v6(99)).unwrap();
     assert_eq!(check(), at);
-    assert!(six.forget(2022));
+    assert!(memory.six.forget(2022));
     assert_eq!(check(), Err(Code::ForeignListener));
     fs::write(&tcp6, HEAD).unwrap();
     assert_eq!(check(), at);
@@ -197,7 +197,7 @@ fn no_listener_of_ipv6_gets_a_connection_to_an_ipv4_one() {
 fn a_foreign_listener_behind_a_connection_is_found() {
     let waits = row(&format!("{}:0050", word([127, 0, 0, 1])), V4_ANY, "06", 0);
     let behind = root(&[9], &format!("{}{waits}{}", loopback(9), loopback(11)), "");
-    assert_eq!(check_at(&behind.0, &owner(), Order::Any, &Six::default()), Err(Code::ForeignListener));
+    assert_eq!(check_at(&behind.0, &owner(), Order::Any, &Memory::default()), Err(Code::ForeignListener));
     let cut = root(&[11], &format!("{}   1: 0100", loopback(11)), "");
     assert_eq!(check(&cut), Err(Code::OwnerUnreadable));
 }
@@ -256,6 +256,14 @@ fn an_owner_file_that_is_not_valid_is_told() {
         br#"{"port":2022,"pid":4242,"start":""}"#,
         br#"{"port":2022,"pid":4242,"start":"7 7"}"#,
         br#"{"port":2022,"pid":4242,"start":777}"#,
+        br#"{"port":2022,"pid":4242,"exe":"/bin/sh","uid":7}"#,
+        br#"{"port":2022}"#,
+        br#"{"port":2022,"exe":"/bin/sh"}"#,
+        br#"{"port":2022,"exe":"bin/sh","uid":7}"#,
+        br#"{"port":2022,"exe":"/bin/sh","uid":-7}"#,
+        br#"{"port":2022,"exe":"/bin/sh","uid":"7"}"#,
+        br#"{"port":2022,"exe":["/bin/sh"],"uid":7}"#,
+        br#"{"port":2022,"exe_sha256":"00"}"#,
     ] {
         assert_eq!(Owner::parse(bad), Err(Code::OwnerFileBad), "{}", String::from_utf8_lossy(bad));
     }
@@ -265,6 +273,93 @@ fn an_owner_file_that_is_not_valid_is_told() {
     fs::write(&file, vec![b' '; MOST as usize + 1]).unwrap();
     assert_eq!(Owner::read(&file), Err(Code::OwnerFileBad), "a file over the bound");
     assert_eq!(Owner::read(&root.0), Err(Code::OwnerFileBad), "a directory");
+}
+
+/// The forms of an owner by its program. The first form has priority: what is
+/// beside it is another field.
+#[test]
+fn an_owner_file_can_name_a_program() {
+    let by = |text: &str| Owner::parse(text.as_bytes()).map(|owner| owner.by);
+    let digest = "0a".repeat(32);
+    let of = |uid| Ok(By::Digest { sha256: [10; 32], uid });
+    assert_eq!(by(r#"{"port":1,"exe":"/bin/sh","uid":7}"#), Ok(By::File { exe: "/bin/sh".into(), uid: 7 }));
+    assert_eq!(by(&format!(r#"{{"port":1,"exe_sha256":"{digest}"}}"#)), of(pod_core::files::euid()));
+    assert_eq!(by(&format!(r#"{{"port":1,"exe_sha256":"{digest}","uid":7}}"#)), of(7));
+    let both = format!(r#"{{"port":1,"exe":"/bin/sh","uid":7,"exe_sha256":"{digest}"}}"#);
+    assert_eq!(by(&both), Err(Code::OwnerFileBad), "one form alone");
+    assert_eq!(by(r#"{"port":2022,"pid":4242,"start":"777","exe":1,"uid":"x"}"#), Ok(owner().by));
+}
+
+/// A process under `root` that runs `exe` as the user `uid`.
+fn runs(root: &Root, pid: u32, exe: &Path, uid: u32) {
+    let process = root.0.join(format!("proc/{pid}"));
+    if pid != PID {
+        fs::create_dir_all(process.join("fd")).unwrap();
+        fs::write(process.join("stat"), fs::read(root.0.join(format!("proc/{PID}/stat"))).unwrap()).unwrap();
+    }
+    let _ = fs::remove_file(process.join("exe"));
+    std::os::unix::fs::symlink(exe, process.join("exe")).unwrap();
+    fs::write(process.join("status"), format!("Name:\tx\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n")).unwrap();
+}
+
+/// The program is the open file of the process: another file at the path, or
+/// none, is another program, and so is the same file of another user.
+#[test]
+fn a_program_is_the_file_that_the_process_runs() {
+    let root = root(&[9, 11], &loopback(11), "");
+    let (exe, other, gone) = (root.0.join("prog"), root.0.join("other"), root.0.join("prog (deleted)"));
+    fs::write(&exe, "one").unwrap();
+    fs::write(&other, "one").unwrap();
+    runs(&root, PID, &exe, 7);
+    let memory = Memory::default();
+    let at = Ok("127.0.0.1:2022".to_string());
+    let check = |exe: &Path, uid| {
+        let owner = Owner { port: 2022, by: By::File { exe: exe.into(), uid } };
+        check_at(&root.0, &owner, Order::Any, &memory).map(|(at, _)| at.to_string())
+    };
+    assert_eq!(check(&exe, 7), at);
+    assert_eq!(check(&exe, 8), Err(Code::ForeignListener), "another user");
+    assert_eq!(check(&other, 7), Err(Code::ForeignListener), "the same bytes at another path");
+    let status = root.0.join(format!("proc/{PID}/status"));
+    fs::write(&status, "Uid:\t8\t7\t7\t7\n").unwrap();
+    assert_eq!(check(&exe, 7), Err(Code::ForeignListener), "a program that another user started");
+    // The kernel names an open file that is gone so.
+    fs::rename(&exe, &gone).unwrap();
+    runs(&root, PID, &gone, 7);
+    assert_eq!(check(&exe, 7), Err(Code::OwnerChanged), "a file that was deleted");
+    fs::write(&exe, "one").unwrap();
+    assert_eq!(check(&exe, 7), Err(Code::OwnerChanged), "a file that was replaced");
+    // A new process of the program at the path has the port.
+    fs::remove_dir_all(root.0.join(format!("proc/{PID}/fd"))).unwrap();
+    runs(&root, PID + 1, &exe, 7);
+    std::os::unix::fs::symlink("socket:[11]", root.0.join(format!("proc/{}/fd/3", PID + 1))).unwrap();
+    assert_eq!(check(&exe, 7), at);
+    let two = format!("{}{}", loopback(11), row(&format!("{}:07E6", word([127, 0, 0, 2])), V4_ANY, "0A", 12));
+    fs::write(root.0.join("proc/net/tcp"), format!("{HEAD}{two}")).unwrap();
+    assert_eq!(check(&exe, 7), Err(Code::ForeignListener), "a second listener of another process");
+}
+
+/// The digest is the one of the file that the process runs, at each path, and a
+/// file that is written again has another one.
+#[test]
+fn a_program_can_be_named_by_its_digest() {
+    use sha2::{Digest as _, Sha256};
+    let root = root(&[11], &loopback(11), "");
+    let exe = root.0.join("prog (deleted)");
+    fs::write(&exe, "one").unwrap();
+    runs(&root, PID, &exe, 7);
+    let memory = Memory::default();
+    let check = |text: &str, uid| {
+        let by = By::Digest { sha256: Sha256::digest(text).into(), uid };
+        check_at(&root.0, &Owner { port: 2022, by }, Order::Any, &memory).map(drop)
+    };
+    for _ in 0..2 {
+        assert_eq!(check("one", 7), Ok(()));
+    }
+    assert_eq!(check("two", 7), Err(Code::ForeignListener));
+    assert_eq!(check("one", 8), Err(Code::ForeignListener), "another user");
+    fs::write(&exe, "two").unwrap();
+    assert_eq!((check("one", 7), check("two", 7)), (Err(Code::ForeignListener), Ok(())));
 }
 
 /// The start time of this process, as a supervisor reads it.
@@ -282,10 +377,10 @@ fn this_process_owns_its_listener_and_init_does_not() {
     }
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap();
-    let own = Owner { port: at.port(), pid: std::process::id(), start: start_of(std::process::id()) };
+    let of = |pid| Owner { port: at.port(), by: By::Process { pid, start: start_of(pid) } };
+    let own = of(std::process::id());
     assert_eq!(own.check(), Ok(at));
-    let init = Owner { pid: 1, start: start_of(1), ..own.clone() };
-    let told = init.check().unwrap_err();
+    let told = of(1).check().unwrap_err();
     assert!(matches!(told, Code::ForeignListener | Code::OwnerUnreadable), "{told}");
     drop(listener);
     assert_eq!(own.check(), Err(Code::NoListener));

@@ -16,6 +16,12 @@
 //! replaced: the old one ends then. One that hangs ends the wait too, as it
 //! can go on.
 //!
+//! Servers can replace each other in less than that time. Each one gives the
+//! next one its end of the streams of the servers that still stand by. A stream
+//! ends when each server after the old one is dead, so the last one that lives
+//! serves again, and no second one. A server that serves tells each of them, and
+//! each one starts its time again.
+//!
 //! The old server stands by only for a new one that lets the same requests in,
 //! by the digest that the new one says ([`pod_portal::Settings::entry_digest`]):
 //! the death of a new server brings no token, Origin or target back that it
@@ -28,17 +34,19 @@
 //! connections, with their tokens. Without it, the port has one owner, and
 //! only a program that can open the status socket (mode 0600) replaces it.
 
-use std::io::{Read as _, Write as _};
+use std::io::{ErrorKind, Read as _, Write as _};
 use std::net::{SocketAddr, TcpListener};
-use std::os::fd::AsRawFd as _;
+use std::os::fd::{AsRawFd as _, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use pod_control::{Code, Extra, Fault, Outcome, Tier};
 use pod_core::entropy::same_secret;
 use pod_core::{Class, Failure, Stage, files};
+use pod_hold::netns::{recv_fd, send_fd};
+use pod_portal::OldServer;
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt as _;
 use tokio::sync::Notify;
@@ -55,6 +63,12 @@ const READY: Duration = Duration::from_secs(30);
 
 /// How long the old server can serve again.
 pub const STANDBY: Duration = Duration::from_secs(5);
+
+/// The longest time that a server stands by while new ones replace each other.
+const STANDBY_MOST: Duration = Duration::from_secs(60);
+
+/// The most servers that stand by for one. The oldest one ends for one more.
+const CHAIN: usize = 4;
 
 /// The byte of a new server that serves and holds the stream open. Its
 /// [`Entry`] comes after it. A server of an older version writes another byte.
@@ -74,6 +88,9 @@ struct Ask {
     listen: SocketAddr,
     /// The Unix socket that takes the descriptor.
     to: PathBuf,
+    /// The new server takes the streams of the servers that stand by, too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    chain: bool,
 }
 
 /// The result of [`METHOD`].
@@ -82,6 +99,9 @@ struct Answer {
     /// False for a server that ends, or that gives its listener to another
     /// server now.
     handed: bool,
+    /// The streams that come after the listener, the oldest one first.
+    #[serde(default)]
+    streams: usize,
 }
 
 /// The row of [`METHOD`] in the catalogue of the status socket.
@@ -103,19 +123,46 @@ pub struct Trial {
     /// None for a new server that does not hold the stream, or that lets other
     /// requests in.
     new: Option<UnixStream>,
+    entry: Entry,
+    /// The servers that stand by for this one, too.
+    old: Old,
+}
+
+/// What a new server says on the stream that it holds.
+#[derive(PartialEq, Eq)]
+enum Said {
+    /// It serves, or the one after it does, and lets in the same.
+    Serves,
+    /// It needs this server no more, or lets other requests in.
+    Lives,
+    /// The end of the stream with no word: its last holder is gone.
+    Died,
+}
+
+async fn said(new: &mut tokio::net::UnixStream, entry: &Entry) -> Said {
+    let mut theirs = Entry::default();
+    match new.read_u8().await {
+        Ok(HOLDS) if new.read_exact(&mut theirs).await.is_ok() && same_secret(&theirs, entry) => Said::Serves,
+        Ok(_) => Said::Lives,
+        Err(_) => Said::Died,
+    }
 }
 
 impl Trial {
-    /// Wait for [`STANDBY`] and a little more. The listener when the new server
-    /// died; none when it lives, or tells nothing.
-    pub async fn died(self) -> Option<TcpListener> {
+    /// Wait for [`STANDBY`] and a little more, from the last word that a new
+    /// server serves. What this server needs to serve again when each new one
+    /// died; none when one lives, or tells nothing.
+    pub async fn died(self) -> Option<(TcpListener, Old)> {
         let new = self.new?;
         new.set_nonblocking(true).ok()?;
         let mut new = tokio::net::UnixStream::from_std(new).ok()?;
-        match tokio::time::timeout(STANDBY * 2, new.read_u8()).await {
-            Ok(Ok(_)) | Err(_) => None,
-            // The end of the stream with no byte: its last holder is gone.
-            Ok(Err(_)) => Some(self.listener),
+        let end = Instant::now() + STANDBY_MOST;
+        loop {
+            match tokio::time::timeout(STANDBY * 2, said(&mut new, &self.entry)).await {
+                Ok(Said::Serves) if Instant::now() < end => {}
+                Ok(Said::Died) => return Some((self.listener, self.old)),
+                Ok(_) | Err(_) => return None,
+            }
         }
     }
 }
@@ -124,13 +171,16 @@ struct Kept {
     /// None while a new server has it on trial, too.
     listener: Option<TcpListener>,
     trial: Option<Trial>,
+    /// The servers that stand by for this one.
+    old: Old,
     closed: bool,
 }
 
 impl Handing {
-    /// Keep `listener`, a second descriptor of the socket of this server.
-    pub fn new(listener: TcpListener, entry: Entry) -> Arc<Handing> {
-        let kept = Mutex::new(Kept { listener: Some(listener), trial: None, closed: false });
+    /// Keep `listener`, a second descriptor of the socket of this server, and
+    /// the servers `old` that stand by for it.
+    pub fn new(listener: TcpListener, entry: Entry, old: Old) -> Arc<Handing> {
+        let kept = Mutex::new(Kept { listener: Some(listener), trial: None, old, closed: false });
         Arc::new(Handing { entry, kept, gone: Notify::new() })
     }
 
@@ -148,10 +198,32 @@ impl Handing {
         }
     }
 
+    /// This server serves: the old one stops its accepts, and stands by when it
+    /// lets in the same.
+    pub fn serves(&self) -> std::io::Result<()> {
+        self.kept().old.serves(&self.entry)
+    }
+
+    /// Give `to` the descriptor of the listener and then those of the servers
+    /// that stand by. None, while a new server has the listener on trial.
+    pub fn with_each(&self, to: impl FnOnce(&[RawFd])) {
+        let kept = self.kept();
+        if let Some(listener) = &kept.listener {
+            to(&kept.old.after(listener));
+        }
+    }
+
+    /// Each server that stands by can end.
+    pub fn release(&self) {
+        std::mem::take(&mut self.kept().old).release();
+    }
+
     /// Give the listener to nobody from here: the port is free once each
-    /// descriptor is closed.
+    /// descriptor is closed. The end of this server is not its death: the
+    /// servers before it end too.
     pub fn close(&self) {
-        *self.kept() = Kept { listener: None, trial: None, closed: true };
+        let closed = Kept { listener: None, trial: None, old: Old::default(), closed: true };
+        std::mem::replace(&mut *self.kept(), closed).old.release();
     }
 
     /// Answer [`METHOD`].
@@ -159,7 +231,11 @@ impl Handing {
         let ask =
             Ask::deserialize(params).map_err(|_| Fault::new(Code::BadParams, "the params do not fit the method"))?;
         let failed = |what: &str, e: String| Fault::new(Code::Failed, format!("{what}: {e}"));
-        let Some(listener) = self.kept().listener.take() else { return answer(false) };
+        let (listener, before) = {
+            let mut kept = self.kept();
+            let Some(listener) = kept.listener.take() else { return answer(false, 0) };
+            (listener, if ask.chain { kept.old.copies() } else { Old::default() })
+        };
         let sent = listener
             .local_addr()
             .map_err(|e| failed("the address of the listener", e.to_string()))
@@ -167,9 +243,11 @@ impl Handing {
                 true => Ok(()),
                 false => Err(Fault::new(Code::Refused, format!("this server listens on {at}"))),
             })
-            .and_then(|()| own_user(UnixStream::connect(&ask.to)).map_err(|e| failed("the new server", e.to_string())))
+            .and_then(|()| {
+                own_user(files::connect_unix(&ask.to, Some(STEP))).map_err(|e| failed("the new server", e.to_string()))
+            })
             .and_then(|to| {
-                let sent = pod_hold::netns::send_fd(to.as_raw_fd(), listener.as_raw_fd());
+                let sent = before.after(&listener).iter().try_for_each(|fd| send_fd(to.as_raw_fd(), *fd));
                 sent.map(|()| to).map_err(|e| failed("the pass of the listener", e.chain()))
             });
         let to = match sent {
@@ -183,12 +261,23 @@ impl Handing {
         // The status goes on while the new server starts.
         std::thread::spawn(move || match serves(to, &handing.entry) {
             Some(new) => {
-                handing.kept().trial = Some(Trial { listener, new });
+                let mut kept = handing.kept();
+                // This server stopped while the new one started. Its connections can go on
+                // for a long time, and the port is not its own any more.
+                if kept.closed {
+                    return;
+                }
+                let mut old = std::mem::take(&mut kept.old);
+                // Nobody else tells the servers before this one.
+                if new.is_none() || !ask.chain {
+                    std::mem::take(&mut old).release();
+                }
+                kept.trial = Some(Trial { listener, new, entry: handing.entry, old });
                 handing.gone.notify_one();
             }
             None => handing.keep(listener),
         });
-        answer(true)
+        answer(true, before.0.len())
     }
 
     /// Have `listener` again after a new server did not take it.
@@ -200,8 +289,8 @@ impl Handing {
     }
 }
 
-fn answer(handed: bool) -> Outcome {
-    serde_json::to_value(Answer { handed }).map_err(|e| Fault::new(Code::Internal, e.to_string()))
+fn answer(handed: bool, streams: usize) -> Outcome {
+    serde_json::to_value(Answer { handed, streams }).map_err(|e| Fault::new(Code::Internal, e.to_string()))
 }
 
 /// The word of the new server at the end of `to` that it serves, with the
@@ -219,29 +308,57 @@ fn serves(mut to: UnixStream, entry: &Entry) -> Option<Option<UnixStream>> {
 fn own_user(stream: std::io::Result<UnixStream>) -> std::io::Result<UnixStream> {
     let stream = stream?;
     if files::peer_ids(&stream)?.uid != files::euid() {
-        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "the peer is another user"));
+        return Err(std::io::Error::new(ErrorKind::PermissionDenied, "the peer is another user"));
     }
     Ok(stream)
 }
 
-/// The old server, which accepts too until it hears [`Old::serves`]. It serves
-/// again when this value ends with no [`Old::release`], as at the death of this
-/// process.
-pub struct Old(UnixStream);
+/// The servers before this one, the oldest one first. The last one gave its
+/// listener, and accepts too until it hears [`Old::serves`]; the others stand by.
+/// One of them serves again when this value ends with no [`Old::release`], as at
+/// the death of this process, and no other process holds its stream.
+#[derive(Default)]
+pub struct Old(Vec<UnixStream>);
 
 impl Old {
-    /// This server serves and lets in what `entry` tells: the old one stops its
-    /// accepts, and stands by when it lets in the same.
-    pub fn serves(&mut self, entry: &Entry) -> std::io::Result<()> {
-        let mut words = vec![HOLDS];
-        words.extend_from_slice(entry);
-        self.0.write_all(&words)
+    /// Whether no server is there.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 
-    /// The old server can end.
-    pub fn release(mut self) {
-        // It can be gone already.
-        let _ = self.0.write_all(&[LIVES]);
+    /// The descriptor of `listener`, then the one of each stream.
+    fn after(&self, listener: &TcpListener) -> Vec<RawFd> {
+        std::iter::once(listener.as_raw_fd()).chain(self.0.iter().map(|old| old.as_raw_fd())).collect()
+    }
+
+    /// A second descriptor of each stream. A stream that has none would end too
+    /// early: then there are none at all.
+    fn copies(&self) -> Old {
+        Old(self.0.iter().map(UnixStream::try_clone).collect::<Result<_, _>>().unwrap_or_default())
+    }
+
+    /// Say to each server that this one serves and lets in what `entry` tells.
+    /// The last one hears it last: until then it accepts. A server that stood by
+    /// can be gone.
+    fn serves(&mut self, entry: &Entry) -> std::io::Result<()> {
+        let mut words = vec![HOLDS];
+        words.extend_from_slice(entry);
+        self.0.iter_mut().map(|old| old.write_all(&words)).last().unwrap_or(Ok(()))
+    }
+
+    /// Each server can end.
+    fn release(self) {
+        for mut old in self.0 {
+            // It can be gone already.
+            let _ = old.write_all(&[LIVES]);
+        }
+    }
+}
+
+/// The streams that another process gave, in their order.
+impl FromIterator<OwnedFd> for Old {
+    fn from_iter<I: IntoIterator<Item = OwnedFd>>(fds: I) -> Old {
+        Old(fds.into_iter().map(UnixStream::from).collect())
     }
 }
 
@@ -254,37 +371,74 @@ impl Drop for Leaf {
     }
 }
 
-/// The listener at `at` of the server that answers at `status`; none when no
-/// server answers there, or when it ends already.
-pub fn take(status: &Path, at: SocketAddr) -> Result<Option<(TcpListener, Old)>, Failure> {
+/// What [`take`] found at a status socket.
+pub enum Taken {
+    /// No server, or one that ends already.
+    Nobody,
+    From(TcpListener, Old),
+    /// The server gave no answer in the time of `--kill-hung`.
+    Hangs(Box<OldServer>),
+}
+
+/// The listener at `at` of the server that answers at `status`. With `hangs`, a
+/// server that does not answer in that time hangs.
+pub fn take(status: &Path, at: SocketAddr, hangs: Option<Duration>) -> Result<Taken, Failure> {
     let failed =
         |what: &'static str| move |e: std::io::Error| Failure::caused(Stage::Host, Class::Unavailable, what, e);
-    let settings = pod_control::ClientSettings { read_timeout: STEP * 2, ..pod_control::ClientSettings::default() };
-    let Ok(mut client) = pod_control::Client::connect_unix(status, settings) else { return Ok(None) };
-    // Short, as a Unix socket has a short path.
+    let limit = hangs.unwrap_or(STEP * 2);
+    // Before the wait: what is there now is of the server that hangs.
+    let there = hangs.map(|_| OldServer::at(status, at));
+    let end = Instant::now() + limit;
+    let stream = match files::connect_unix(status, Some(limit)) {
+        Ok(stream) => stream,
+        Err(e) => match there {
+            // Its line of connects is full.
+            Some(there) if e.kind() == ErrorKind::TimedOut => return Ok(Taken::Hangs(Box::new(there))),
+            _ => return Ok(Taken::Nobody),
+        },
+    };
+    let there = there.and_then(|there| Some(there.named(files::peer_ids(&stream).ok()?.pid)));
+    let read_timeout = end.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
+    let settings = pod_control::ClientSettings { read_timeout, ..pod_control::ClientSettings::default() };
+    let mut client = pod_control::Client::new(stream, settings).map_err(failed("the old server"))?;
     let leaf = Leaf(status.with_file_name(format!(".{}.p", std::process::id())));
     // A process with this id was killed in this function.
     let _ = std::fs::remove_file(&leaf.0);
     let here = files::bind_staged(&leaf.0, 0o600).map_err(failed("making the socket for the listener"))?;
     // The old server connects before it answers: no wait comes after it.
     here.set_nonblocking(true).map_err(failed("the socket for the listener"))?;
-    let ask = serde_json::to_value(Ask { listen: at, to: leaf.0.clone() })
-        .map_err(|e| Failure::caused(Stage::Host, Class::Config, "the path of the status socket", e))?;
-    let answer = client
-        .call(METHOD, ask)
-        .map_err(|e| Failure::caused(Stage::Host, Class::Unavailable, "the old server kept its listener", e))?;
-    if !Answer::deserialize(answer).is_ok_and(|answer| answer.handed) {
-        return Ok(None);
+    let mut asked = |chain| {
+        let ask = serde_json::to_value(Ask { listen: at, to: leaf.0.clone(), chain })
+            .map_err(|e| Failure::caused(Stage::Host, Class::Config, "the path of the status socket", e))?;
+        Ok::<_, Failure>(client.call(METHOD, ask))
+    };
+    let answer = match asked(true)? {
+        // A server that knows of no other stream.
+        Err(pod_control::Error::Remote(fault)) if fault.code == Code::BadParams => asked(false)?,
+        answer => answer,
+    };
+    if let (Err(pod_control::Error::Timeout), Some(there)) = (&answer, there) {
+        return Ok(Taken::Hangs(Box::new(there)));
     }
+    let answer =
+        answer.map_err(|e| Failure::caused(Stage::Host, Class::Unavailable, "the old server kept its listener", e))?;
+    let Ok(Answer { handed: true, streams }) = Answer::deserialize(answer) else { return Ok(Taken::Nobody) };
     let old = own_user(here.accept().map(|(old, _)| old)).map_err(failed("the old server"))?;
     old.set_nonblocking(false).and_then(|()| old.set_read_timeout(Some(STEP))).map_err(failed("the old server"))?;
-    let listener = TcpListener::from(pod_hold::netns::recv_fd(old.as_raw_fd())?);
+    let listener = TcpListener::from(recv_fd(old.as_raw_fd())?);
+    let mut before = Vec::new();
+    for _ in 0..streams.min(CHAIN) {
+        before.push(UnixStream::from(recv_fd(old.as_raw_fd())?));
+    }
+    before.push(old);
+    let more = before.len().saturating_sub(CHAIN);
+    Old(before.drain(..more).collect()).release();
     let there = listener.local_addr().map_err(failed("the listener of the old server"))?;
     if there != at {
         return Err(Failure::new(Stage::Host, Class::Protocol, format!("the old server gave a socket at {there}")));
     }
     listener.set_nonblocking(true).map_err(failed("the listener of the old server"))?;
-    Ok(Some((listener, Old(old))))
+    Ok(Taken::From(listener, Old(before)))
 }
 
 #[cfg(test)]

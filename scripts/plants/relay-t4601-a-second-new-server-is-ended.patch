@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/hung.rs b/crates/pod-portal/src/hung.rs
+index 7c6346a64..8e1c40712 100644
+--- a/crates/pod-portal/src/hung.rs
++++ b/crates/pod-portal/src/hung.rs
+@@ -168,7 +168,7 @@ impl OldServer {
+         if now.listening.is_empty() {
+             return Ok(None);
+         }
+-        if self.had? != now {
++        if self.had? != now && now.listening.is_empty() {
+             return Err("another server has the port or the status socket now".to_string());
+         }
+         let listening = now.listening;
