@@ -1407,4 +1407,4 @@ cargo run -q -p pod-services-watch -- --service ajam-relay
 
 ## Done
 
-2026-12-29, commit `dc2bddf78`. `cargo test -p pod-services -p pod-relay-core --all-features` passes, with `the_version_of_each_own_relay_is_the_contract_version`. The local run of `pod-services-watch` for `ajam-relay`: 8 hold, 0 moved or failed.
+2026-12-29, commits `dc2bddf78` and `ca3774710`. `cargo test -p pod-services -p pod-relay-core --all-features` and `cargo test -p pod-relay-serve --all-features --lib` pass, with `the_version_of_each_own_relay_is_the_contract_version`, `relay_facts_json_equals_the_model` and `a_newer_contract_passes_with_a_remark_while_its_parts_hold`. The local run of `pod-services-watch` for `ajam-relay`: 8 hold, 0 moved or failed.
