@@ -11553,7 +11553,7 @@ python3 -I scripts/check-vendor.py
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -11597,3 +11597,7 @@ cargo test -p pod-netstack --all-features --lib sent::
 cargo test -p pod-warp --all-features --test stack a_stream_of_a_session_ends_with_a_reset_after_its_bytes
 sh scripts/plant-each.sh netstack-reset-does-not-wait-for-the-bytes netstack-reset-comes-after-a-fin netstack-reset-cuts-a-write-that-began
 ```
+
+## Done
+
+2026-12-30, commits `f5321956b`, `7ef2dd64b` and `2928de529`. Tests: `a_write_that_began_before_the_call_goes_before_the_reset`, `a_stream_of_a_session_ends_with_a_reset_after_its_bytes`. The plants of the Prove are caught.

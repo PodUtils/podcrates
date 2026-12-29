@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1736 entries: 228 open, 80 partial, 11 blocked, 1417 done.
+`TODO/INDEX.md` holds 1736 entries: 228 open, 70 partial, 11 blocked, 1427 done.
 
 ## State
 
@@ -59,7 +59,7 @@
 
 First, in this order. The branches are in `docs/HANDOFF.md`, "Local branches that wait".
 
-1. The push of `main` with each run that it starts, then the follow-ups of T-4650 (`docs/HANDOFF.md`).
+1. The push of `main` with each run that it starts, then the follow-ups of the CI change (`docs/HANDOFF.md`).
 2. Review and merge `dial-100` with its security review.
 3. The red run of `upstream.yml` (T-4592) and the pull requests of Dependabot.
 4. The split of the jobs at their time limit (T-4591), then T-4653, T-4590 and T-4589.

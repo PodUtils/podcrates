@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1736 entries: 228 open, 80 partial, 11 blocked, 1417 done.**
+**1736 entries: 228 open, 70 partial, 11 blocked, 1427 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 13 | 33 | 0 | 388 | 434 |
-| P2 | 109 | 27 | 7 | 747 | 890 |
-| P3 | 106 | 18 | 4 | 276 | 404 |
-| **All** | 228 | 80 | 11 | 1417 | 1736 |
+| P1 | 13 | 30 | 0 | 391 | 434 |
+| P2 | 109 | 21 | 7 | 753 | 890 |
+| P3 | 106 | 17 | 4 | 277 | 404 |
+| **All** | 228 | 70 | 11 | 1427 | 1736 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1754,17 +1754,17 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4590](upkeep.md) | P3 | S | M1 | feature | open | `pod-devtunnel`: upstream opens `forwarded-tcpip` for a port that the host announces |
 | [T-4591](upkeep.md) | P2 | M | M5 | defect | partial | `nightly.yml`: tests of the reverse road and of `pod-offline` that an emulator makes red, and three jobs at their time limit |
 | [T-4592](upkeep.md) | P2 | M | M5 | chore | open | `upstream.yml`: nine crates whose source has new commits |
-| [T-4594](transport.md) | P2 | S | M1 | feature | partial | `pod-netstack`: a reset that goes after the last byte is acknowledged |
+| [T-4594](transport.md) | P2 | S | M1 | feature | done | `pod-netstack`: a reset that goes after the last byte is acknowledged |
 | [T-4595](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`: two ends whose Pings cross on a full link stop each other |
 | [T-4600](relay.md) | P1 | M | M2 | feature | open | `podportal`: a session that goes on after a broken WebSocket |
-| [T-4601](relay.md) | P1 | S | M2 | feature | partial | `podportal`: a new server takes the port from one that hangs |
-| [T-4602](relay.md) | P1 | M | M2 | feature | partial | `podportal`: a parent that starts the server again |
-| [T-4603](relay.md) | P2 | S | M2 | feature | partial | `podportal`: the owner of a port by its program |
-| [T-4604](relay.md) | P2 | S | M2 | feature | partial | `podportal`: a login waits a moment for a place |
+| [T-4601](relay.md) | P1 | S | M2 | feature | done | `podportal`: a new server takes the port from one that hangs |
+| [T-4602](relay.md) | P1 | M | M2 | feature | done | `podportal`: a parent that starts the server again |
+| [T-4603](relay.md) | P2 | S | M2 | feature | done | `podportal`: the owner of a port by its program |
+| [T-4604](relay.md) | P2 | S | M2 | feature | done | `podportal`: a login waits a moment for a place |
 | [T-4605](relay.md) | P3 | M | M2 | feature | open | `podportal`: the memory of an open session with no traffic |
-| [T-4606](relay.md) | P2 | S | M2 | feature | partial | `podportal`: a client whose connection is dead gives its place back |
-| [T-4607](relay.md) | P3 | S | M2 | feature | partial | `podportal`: a status socket whose path is longer than 107 bytes |
-| [T-4608](relay.md) | P2 | S | M2 | defect | partial | `podportal`: four servers replaced in 5 s leave nobody, and an empty data frame dials the target |
+| [T-4606](relay.md) | P2 | S | M2 | feature | done | `podportal`: a client whose connection is dead gives its place back |
+| [T-4607](relay.md) | P3 | S | M2 | feature | done | `podportal`: a status socket whose path is longer than 107 bytes |
+| [T-4608](relay.md) | P2 | S | M2 | defect | done | `podportal`: four servers replaced in 5 s leave nobody, and an empty data frame dials the target |
 | [T-4609](relay.md) | P2 | L | M2 | feature | open | `podportal`: several logins on one connection, and one session over several |
 | [T-4610](relay.md) | P3 | M | M2 | feature | open | `podportal`: a target that a second token names |
 | [T-4611](relay.md) | P3 | M | M2 | feature | open | `podrelay`: a token for one use that its owner lists and revokes |
@@ -1775,11 +1775,11 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4616](relay.md) | P3 | S | M2 | defect | partial | `podrelay`: `/health` leaves out `stun` and `qad` |
 | [T-4617](upkeep.md) | P3 | S | M5 | defect | partial | Two tests fail on a guest: a socket name that is not UTF-8, and a wait that ends a part of a tick early |
 | [T-4640](relay.md) | P1 | S | M2 | defect | done | `pod-session`: sessions whose targets are dialed at one moment pass the budget together |
-| [T-4641](relay.md) | P1 | S | M2 | defect | partial | `pod-relay`: an upload on the reverse road stops for ever when a Ping of the operator waits for a full socket |
+| [T-4641](relay.md) | P1 | S | M2 | defect | done | `pod-relay`: an upload on the reverse road stops for ever when a Ping of the operator waits for a full socket |
 | [T-4642](relay.md) | P2 | S | M4 | defect | done | `podrelay`: a planned stop can miss its Close `1012` to a slow client of the forward road |
 | [T-4643](relay.md) | P1 | S | M4 | defect | done | `pod-relay`: an interrupted upload of a plain reverse session ends with a clean close |
 | [T-4644](relay.md) | P3 | S | M4 | defect | done | `podrelay`: a renewal of a pair with no token gives no hint of the place of the token |
 | [T-4645](services.md) | P2 | S | M5 | chore | done | `pod-services`: `ajam-relay` at the version 2026-12-29-r1 |
 | [T-4646](relay.md) | P1 | S | M4 | defect | done | `podrelay`: a late frame of a closed session closes its node |
-| [T-4650](relay.md) | P2 | M | M5 | chore | partial | CI runs the proofs that a change needs |
+| [T-4650](relay.md) | P2 | M | M5 | chore | done | CI runs the proofs that a change needs |
 | [T-4653](relay.md) | P2 | S | M5 | defect | open | `pod-relay`: the test of the published queue fails in some runs |

@@ -15725,6 +15725,9 @@ the test or of the code (`docs/development.md`).
   message of a loss gives the count from commit fd92ed72); whether the
   faster wait of `Keeper::take` (T-204) changes the timing.
 
+- Measured on 2026-12-30, the four tests of the file together on a guest, 60 runs each: `v0.99.0` failed 3 times,
+  `main` after it 1 time.
+
 ## Approach
 
 1. Run the binary of fd92ed72 or later in loops under the same load until
@@ -19935,7 +19938,7 @@ The mark: a cut of 45 s in the middle of 64 MiB each way loses no byte.
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19987,6 +19990,10 @@ sh scripts/plant-each.sh relay-t4601-any-process-is-ended relay-t4601-a-hung-ser
 - `podportal serve --replace --kill-hung TIME` is new, with the exit code 81 (`old_hangs`), the line `portal.hung_ended` and `hung_ended`
   in the status.
 
+## Done
+
+2026-12-30, commits `805d15ff8`, `27329cb7e` and `bc714fbbe`. Tests: `a_server_that_hangs_is_ended_and_its_port_is_taken`, `a_server_that_answers_late_is_not_ended`, `no_process_is_ended_that_is_not_the_old_server`. The plants of the Prove are caught.
+
 # T-4602: `podportal`: a parent that starts the server again
 
 **Source:** a consumer, 2026-12-29.
@@ -19994,7 +20001,7 @@ sh scripts/plant-each.sh relay-t4601-any-process-is-ended relay-t4601-a-hung-ser
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -20043,6 +20050,10 @@ sh scripts/plant-each.sh relay-t4602-the-parent-holds-no-port relay-t4602-the-pa
 - `podportal serve --supervise` is new, with the lines `portal.starts_again` and `portal.gives_up`, and `supervisor` and `starts_before` in
   the status. SIGKILL to the parent leaves its server alone, and the server goes on.
 
+## Done
+
+2026-12-30, commits `0a1c7b223`, `27329cb7e` and `156902c43`. Tests: `no_connection_is_refused_while_a_killed_server_starts_again`, `a_supervisor_holds_no_token_and_no_connection`, and the ignored `no_connection_is_refused_in_100_kills`, run by hand. The case of the Approach that is not proven stays a known limit of `docs/releases/v0.100.0.md`. The plants of the Prove are caught.
+
 # T-4603: `podportal`: the owner of a port by its program
 
 **Source:** a consumer, 2026-12-29.
@@ -20050,7 +20061,7 @@ sh scripts/plant-each.sh relay-t4602-the-parent-holds-no-port relay-t4602-the-pa
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -20094,6 +20105,10 @@ sh scripts/plant-each.sh relay-t4603-a-program-of-any-user relay-t4603-a-replace
 - An owner file can name a program. The first form of the file is as before.
 - `pod-portal`, the library: `Owner` has `port` and `by`. The fields `pid` and `start` are in `By::Process`.
 
+## Done
+
+2026-12-30, commit `e68011bb9`. Tests: `a_program_that_starts_again_needs_no_new_owner_file`. The plants of the Prove are caught.
+
 # T-4604: `podportal`: a login waits a moment for a place
 
 **Source:** a consumer, 2026-12-29.
@@ -20101,7 +20116,7 @@ sh scripts/plant-each.sh relay-t4603-a-program-of-any-user relay-t4603-a-replace
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -20143,6 +20158,10 @@ sh scripts/plant-each.sh relay-t4604-the-newest-login-is-first relay-t4604-no-lo
 - `podportal serve --queue TIME` is new and off by default. `portal.open` has `queue_ms`, and `dial_ms` does not count this wait.
 - `pod-portal`, the library: `Settings` has `queue`, and `Bounds` has `queue`.
 
+## Done
+
+2026-12-30, commit `42c9fc222`. Tests: `logins_get_their_slots_in_their_order`, `sixty_logins_on_32_slots_are_all_served`. The plants of the Prove are caught.
+
 # T-4605: `podportal`: the memory of an open session with no traffic
 
 **Source:** a consumer, 2026-12-29.
@@ -20180,7 +20199,7 @@ The mark: near 12 KiB for each session.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -20223,6 +20242,10 @@ sh scripts/plant-each.sh relay-t4606-no-more-than-12-mib relay-t4606-the-reads-s
 - A silent client whose target takes no bytes is `client_dead` after 1.25 to 1.5 times `--dead-after`, where it was two to three times.
 - For such clients `podportal` can take 384 MiB more than the 12 MiB of before, a quarter of the free memory at most. No option changes it.
 
+## Done
+
+2026-12-30, commits `f5a56accf` and `2135acc02`. Tests: `a_stopped_client_of_a_target_that_stands_still_is_dead`, `stopped_clients_that_fill_the_room_together_are_all_dead`. The plants of the Prove are caught.
+
 # T-4607: `podportal`: a status socket whose path is longer than 107 bytes
 
 **Source:** a consumer, 2026-12-29.
@@ -20230,7 +20253,7 @@ sh scripts/plant-each.sh relay-t4606-no-more-than-12-mib relay-t4606-the-reads-s
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -20269,6 +20292,10 @@ sh scripts/plant-each.sh relay-t4607-no-connect-at-a-long-path
   does so now, also in a short path. A server up to v0.99.0 cannot be replaced at a longer path.
 - `pod-core`: `files::connect_unix` is new, and `pod_control::unix::connect` takes a path of any length.
 
+## Done
+
+2026-12-30, commit `48f794c03`. Tests: `a_status_socket_at_a_long_path_takes_each_command`, `a_connect_takes_a_path_of_any_length`. The plants of the Prove are caught.
+
 # T-4608: `podportal`: four servers replaced in 5 s leave nobody, and an empty data frame dials the target
 
 **Source:** a consumer, 2026-12-29.
@@ -20276,7 +20303,7 @@ sh scripts/plant-each.sh relay-t4607-no-connect-at-a-long-path
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -20322,6 +20349,10 @@ sh scripts/plant-each.sh relay-t4608-one-server-stands-by relay-t4608-an-empty-m
 
 - An old server stands by until the last new one served for 5 s, one minute at most. It ended when its own successor was replaced before.
 - `pod-ws`: `first_data` skips an empty message. A login ahead (`?dial=lazy`) with an empty message dials nothing.
+
+## Done
+
+2026-12-30, commits `fa48ee8a2` and `4de1bddf6`. Tests: `the_last_server_that_lives_serves_after_a_row_of_replacements`, `an_empty_message_does_not_end_the_wait`. The plants of the Prove are caught.
 
 # T-4609: `podportal`: several logins on one connection, and one session over several
 
@@ -20496,7 +20527,7 @@ cargo test -p pod-relay-core --all-features --test docs
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -20540,6 +20571,10 @@ cargo test -p pod-relay --all-features --test reverse_ping_full
 sh scripts/plant-each.sh relay-t4641-a-ping-waits-for-the-writer
 ```
 
+## Done
+
+2026-12-30, commit `db4c4fe02`. The repair is the one of T-4595. Tests: `a_ping_that_waits_for_a_full_socket_does_not_stop_the_upload`, `a_dead_link_ends_a_session_whose_send_waits_behind_a_ping`. The plants of the Prove are caught.
+
 # T-4653: `pod-relay`: the test of the published queue fails in some runs
 
 **Source:** the full check of a guest, 2026-12-30.
@@ -20579,7 +20614,7 @@ cargo test -p pod-relay --all-features --test reverse_window
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -20605,3 +20640,6 @@ python3 -I scripts/check-workflows.py
 sh scripts/ci/gates-test.sh
 ```
 
+## Done
+
+2026-12-30, commits `805a1c945` to `aea258e21`. `scripts/check-workflows.py` and `scripts/ci/gates-test.sh` pass. Not measured: the runs on GitHub and their times; `docs/HANDOFF.md` has the checks after the push.
