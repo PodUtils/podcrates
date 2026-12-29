@@ -14,10 +14,25 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use super::{Conn, Node, Server, UNREACHABLE, connect_to};
-use pod_core::Event;
+use pod_core::{Class, Event, Failure, Stage};
 
 /// A line of a round trip of 1.5 s with a lost packet still gives its pong.
 const PONG_LIMIT: Duration = Duration::from_secs(10);
+
+/// The bound of a dial and its handshake while no server serves the node: one
+/// that hangs must not hold it, and seven round trips of 1.4 s fit.
+const DIAL_LIMIT: Duration = Duration::from_secs(10);
+/// The failed alternates between two tries of the home, due or not. A list
+/// of servers that hang would else keep the node from its home for minutes.
+const HOME_EVERY: usize = 4;
+
+async fn dial(node: &Node, server: &Server) -> Result<Conn, Failure> {
+    let limit = || {
+        let text = format!("{server}: no connection in {} s", DIAL_LIMIT.as_secs());
+        Failure::new(Stage::Relay, Class::Timeout, text)
+    };
+    tokio::time::timeout(DIAL_LIMIT, connect_to(node, server)).await.unwrap_or_else(|_| Err(limit()))
+}
 
 /// The caller owns the accept task, also during a probe or a drain.
 pub(super) struct Serving {
@@ -106,15 +121,14 @@ impl Returns {
         serve: &impl Fn(Conn) -> Serving,
         alternate: Option<&Conn>,
     ) -> Option<Serving> {
-        let connect = connect_to(node, &self.home);
         let result = if let Some(old) = alternate {
             tokio::select! {
                 biased;
-                result=connect=>result,
+                result=connect_to(node, &self.home)=>result,
                 _=old.ended()=>return None,
             }
         } else {
-            connect.await
+            dial(node, &self.home).await
         };
         let candidate = if let Ok(conn) = result {
             let serving = serve(conn);
@@ -153,16 +167,21 @@ impl Returns {
         drains: &mut Vec<Serving>,
         serve: &impl Fn(Conn) -> Serving,
     ) -> Option<Serving> {
-        let mut tried = false;
         drains.retain(|s| s.conn.why_ended().is_none());
+        // One pass is one failure of the home for its pauses, however often it is tried.
+        let failures = self.failures;
+        let mut missed = 0;
+        let mut tried = false;
         for server in servers.iter().filter(|s| **s != node.server) {
-            if *server == self.home {
-                if Instant::now() >= self.due {
-                    tried = true;
-                    if let Some(home) = self.probe(node, serve, None).await {
-                        return Some(home);
-                    }
+            let due = *server == self.home && Instant::now() >= self.due;
+            if due || missed == HOME_EVERY {
+                missed = 0;
+                if let Some(home) = self.stranded(node, failures, serve).await {
+                    return Some(home);
                 }
+                tried = true;
+            }
+            if *server == self.home {
                 continue;
             }
             // A second login under the node's key could cut a session on the old connection.
@@ -173,18 +192,32 @@ impl Returns {
                     return Some(old);
                 }
             }
-            match connect_to(node, server).await {
+            match dial(node, server).await {
                 Ok(conn) => return Some(serve(conn)),
                 Err(why) => {
+                    missed += 1;
                     node.say(Event::warn(UNREACHABLE, format!("no connection to the DERP server {server}: {why}")))
                 }
             }
         }
         // No working alternate remains. The probe schedule no longer applies.
-        if node.server != self.home && !tried {
-            return self.probe(node, serve, None).await;
+        // The caller tries the home of a node that never left it.
+        if node.server != self.home && (!tried || missed > 0) {
+            return self.stranded(node, failures, serve).await;
         }
         None
+    }
+
+    /// Try the home for a node that no server serves.
+    async fn stranded(&mut self, node: &Node, failures: u32, serve: &impl Fn(Conn) -> Serving) -> Option<Serving> {
+        self.failures = failures;
+        let home = self.probe(node, serve, None).await;
+        // A node that never left is no return: no pause grows by it.
+        if node.server == self.home {
+            self.failures = failures;
+            self.returned = None;
+        }
+        home
     }
 
     pub async fn until_home(&mut self, node: &Node, serve: &impl Fn(Conn) -> Serving, old: &Conn) -> Option<Serving> {

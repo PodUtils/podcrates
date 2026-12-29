@@ -2,7 +2,7 @@
 mod common;
 use common::echo;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use pod_core::Event;
@@ -29,6 +29,8 @@ struct Road {
     moved: mpsc::UnboundedReceiver<Server>,
     events: mpsc::UnboundedReceiver<&'static str>,
     task: tokio::task::JoinHandle<()>,
+    /// The other servers hang, in place of a refusal.
+    hang: Arc<AtomicBool>,
 }
 
 impl Drop for Road {
@@ -49,8 +51,9 @@ impl Road {
         let (home, away) = (StandIn::new(0), StandIn::new(0));
         let (server, other) = (fleet[from].clone(), fleet[to].clone());
         let (probe, dials) = mpsc::unbounded_channel();
+        let hang = Arc::new(AtomicBool::new(false));
         let dial: Dial = {
-            let dest = other.clone();
+            let (dest, hang) = (other.clone(), hang.clone());
             let (home, away, first) = (home.clone(), away.clone(), server.clone());
             Arc::new(move |s| {
                 let io = if *s == first {
@@ -58,6 +61,8 @@ impl Road {
                     home.connect()
                 } else if *s == dest {
                     away.connect()
+                } else if hang.load(Ordering::SeqCst) {
+                    return Box::pin(std::future::pending());
                 } else {
                     return Box::pin(async {
                         Err(pod_core::Failure::new(pod_core::Stage::Connect, pod_core::Class::Unavailable, "offline"))
@@ -87,7 +92,7 @@ impl Road {
         let settings = Settings { features: pod_derp::FEATURES, ..Settings::default() };
         let keeper = Arc::new(Keeper::new(settings.resume_deadline));
         let task = tokio::spawn(far::serve_roaming(node, roam, Some(first), settings, 64 << 20, echo, keeper));
-        Self { home, away, dials, dial, ticket, other, moved, events, task }
+        Self { home, away, dials, dial, ticket, other, moved, events, task, hang }
     }
 
     fn down(&self) {
@@ -217,6 +222,35 @@ async fn stranded_node_tries_home_before_due() {
     r.away.refuses.store(true, Ordering::SeqCst);
     r.away.cut(&r.ticket.derp.0);
     assert_eq!(timeout(24 * SECOND, r.moved.recv()).await.unwrap(), Some(r.ticket.server.clone()));
+}
+
+/// The list has 96 other servers, and each one hangs.
+#[tokio::test(start_paused = true)]
+async fn a_stranded_node_tries_home_between_servers_that_hang() {
+    for left in [true, false] {
+        let mut r = Road::start(false).await;
+        if left {
+            r.leave().await;
+        }
+        r.hang.store(true, Ordering::SeqCst);
+        r.away.refuses.store(true, Ordering::SeqCst);
+        if left {
+            r.away.cut(&r.ticket.derp.0);
+        } else {
+            r.down();
+        }
+        // The three tries of the server that it had take 11 s at most.
+        sleep(12 * SECOND).await;
+        r.home.refuses.store(false, Ordering::SeqCst);
+        let at = Instant::now();
+        while r.home.connected() == 0 {
+            assert!(at.elapsed() < 45 * SECOND, "left: {left}");
+            sleep(SECOND / 10).await;
+        }
+        eprintln!("left {left}: home {:?} after it came back", at.elapsed());
+        sleep(SECOND).await;
+        assert_eq!(r.moved.try_recv().ok(), left.then(|| r.ticket.server.clone()), "a move is said, a stay is not");
+    }
 }
 
 #[tokio::test(start_paused = true)]

@@ -302,11 +302,14 @@ pub async fn serve_roaming<A, O, F>(
         if tries.must_move()
             && let Some(replacement) = returns.replacement(&node, &roam.servers, &mut drains, &serve).await
         {
-            if node.server == returns.home {
-                returns.schedule();
-            }
             let server = replacement.conn.server();
-            announce(&mut node, &roam, server, *server == returns.home);
+            // The home of a node that never left it is no move.
+            if *server != node.server {
+                if node.server == returns.home {
+                    returns.schedule();
+                }
+                announce(&mut node, &roam, server, *server == returns.home);
+            }
             next = Some(replacement);
             continue;
         }
