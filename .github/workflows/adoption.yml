@@ -25,8 +25,8 @@ on:
 # A newer push to the same ref cancels a run that waits or runs: a queue of
 # runs for old commits holds the runners that the consumers need too.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -70,8 +70,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ matrix.consumer }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-${{ matrix.consumer }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       # The archives of zig and cargo-zigbuild from the cache, each one
       # checked by its SHA-256 (T-355): no build of cargo-zigbuild.
       - name: The cache of zig and cargo-zigbuild

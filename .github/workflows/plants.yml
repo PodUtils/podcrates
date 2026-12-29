@@ -24,8 +24,8 @@ on:
 # A newer push to the same ref cancels a run that waits or runs: a queue of
 # runs for old commits holds the runners that the consumers need too.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -49,6 +49,15 @@ jobs:
           persist-credentials: false
       - name: Toolchain
         run: sh scripts/retry.sh rustup toolchain install
+      - name: The cache of the registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       # The plant of the convert of pod-guest runs qemu-img and qemu-io; the
       # plants of the overlay root of pod-enter run a static busybox; the
       # plant of check-man.sh runs groff and mandoc.

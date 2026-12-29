@@ -42,8 +42,8 @@ on:
 # A newer push to the same ref cancels a run that waits or runs: a queue of
 # runs for old commits holds the runners that the consumers need too.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -74,8 +74,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -224,8 +224,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       - name: Test
         run: cargo test --locked --workspace --all-features
       # The step above turns the feature ipv4-fragmentation of pod-netstack
@@ -410,8 +410,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       - name: The stable test of the fuzz targets
         run: cargo test --manifest-path fuzz/Cargo.toml --lib
 
@@ -435,8 +435,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       - name: The tests of the checker
         run: cargo test --locked -p pod-todo
       - name: The record agrees
@@ -490,8 +490,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       # The archives of zig and cargo-zigbuild from the cache, each one
       # checked by its SHA-256 (T-355): no build of cargo-zigbuild.
       - name: The cache of zig and cargo-zigbuild
@@ -677,8 +677,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       # The archive of wasmtime, checked by its SHA-256 on each run, also
       # from the cache. scripts/check-wasm.sh pins it.
       - name: The cache of wasmtime
@@ -714,8 +714,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       - name: dash, busybox and shellcheck
         run: |
           set -eu
@@ -764,8 +764,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       # The OpenSSL of pod-gsr builds from source: its Configure needs a
       # perl of Windows, not the perl of Git Bash.
       - name: A perl for OpenSSL

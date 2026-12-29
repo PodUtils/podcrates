@@ -56,8 +56,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       # The run must be able to fail: with the plant fuzz-one-line-escape,
       # pod_core::text::one_line keeps ESC, and the target one_line must
       # crash on it.
