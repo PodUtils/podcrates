@@ -13,9 +13,7 @@
 
 mod relays_harness;
 
-use std::pin::Pin;
 use std::sync::{Arc, Mutex};
-use std::task::Poll;
 use std::time::Duration;
 
 use pod_core::Event;
@@ -69,23 +67,6 @@ async fn with_node<T>(
 /// The operator's relay, of which the caller knows the queue, or not.
 fn at(part: OperatorPart, queue_bytes: Option<u64>) -> Several {
     over([Place { queue_bytes, ..Place::from(part) }])
-}
-
-/// Each of `futures`, all at once.
-async fn all<F: Future>(futures: Vec<F>) -> Vec<F::Output> {
-    let mut left: Vec<Pin<Box<F>>> = futures.into_iter().map(Box::pin).collect();
-    let mut done = Vec::new();
-    std::future::poll_fn(move |cx| {
-        left.retain_mut(|future| match future.as_mut().poll(cx) {
-            Poll::Ready(output) => {
-                done.push(output);
-                false
-            }
-            Poll::Pending => true,
-        });
-        if left.is_empty() { Poll::Ready(std::mem::take(&mut done)) } else { Poll::Pending }
-    })
-    .await
 }
 
 /// A way to the relay at `to` on the loopback that gives the client `rate`
@@ -246,14 +227,17 @@ async fn an_old_end_and_a_new_one_carry_a_stream_with_no_loss() {
 async fn sixteen_uploads_at_once_to_one_node_lose_no_link() {
     const STREAMS: usize = 16;
     let role = Role::start().await;
-    let handler = sessions(echo(Arc::default())).within(PAIR_WINDOW_MAX);
+    let mut settings = layer();
+    settings.dead_after = pod_testkit::host::scaled(settings.dead_after);
+    let handler = Layered::new(echo(Arc::default()), settings.on_the_pair(), NODE_BUDGET).within(PAIR_WINDOW_MAX);
     let carried = with_node(&role, handler, async |[part, _]| {
         let several = at(part, Some(QUEUE as u64));
         let mut streams = Vec::new();
         for _ in 0..STREAMS {
-            streams.push(stream(start(&several, layer()).await, 4 * MIB, async || {}));
+            streams.push(stream(start(&several, settings).await, 4 * MIB, async || {}));
         }
-        all(streams).await
+        // Each upload gets its own task so that polling all sixteen cannot hold up the node.
+        tokio::task::JoinSet::from_iter(streams).join_all().await
     })
     .await;
     assert_eq!(carried.len(), STREAMS);
