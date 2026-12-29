@@ -67,6 +67,7 @@ enum End {
     Client,
     /// Nothing more can be said to the client.
     Gone,
+    Restart,
     Close(u16, String),
 }
 
@@ -91,7 +92,6 @@ pub(super) async fn pump<S, R, W>(
     let started = Instant::now();
     // Counted until the end of the closing handshake.
     let mut socket = ssh.stop.socket();
-    let socket = &mut socket;
     let moved = Arc::new(AtomicU64::new(0));
     // A session from here: a refusal, or a target out of reach, is none.
     meter.start();
@@ -195,10 +195,7 @@ pub(super) async fn pump<S, R, W>(
         async move {
             let mut kept = Instant::now();
             loop {
-                tokio::select! {
-                    () = tokio::time::sleep(TICK) => {}
-                    () = socket.stopped() => return End::Close(stop::CODE, stop::REASON.into()),
-                }
+                tokio::time::sleep(TICK).await;
                 let idle = started.elapsed().saturating_sub(Duration::from_millis(heard.load(Ordering::SeqCst)));
                 if idle >= limits.idle {
                     return End::Close(1001, "idle timeout".into());
@@ -226,6 +223,7 @@ pub(super) async fn pump<S, R, W>(
     // The way down, the count and the limits outlive the client's Close.
     tokio::pin!(down, limit, say);
     let end = tokio::select! {
+        () = socket.stopped() => End::Restart,
         end = up => end,
         end = &mut down => end,
         end = &mut limit => end,
@@ -236,6 +234,7 @@ pub(super) async fn pump<S, R, W>(
         (End::Client, AfterClose::Drains { idle, .. }) => {
             let quiet = until_quiet(started, started.elapsed(), &heard, idle);
             tokio::select! {
+                () = socket.stopped() => End::Restart,
                 end = &mut down => end,
                 end = &mut limit => end,
                 never = &mut say => match never {},
@@ -245,12 +244,27 @@ pub(super) async fn pump<S, R, W>(
         (end, _) => end,
     };
     let words = match &end {
+        End::Restart => format!("end close {} {}", stop::CODE, stop::REASON),
         End::Client => "end client".to_string(),
         End::Gone => "end gone: the client went with no Close".to_string(),
         End::Close(code, why) => format!("end close {code} {why}"),
     };
     ssh.event_of(&of, &words);
-    if let End::Close(code, why) = end
+    if matches!(end, End::Restart) {
+        // A partial frame holds the writer. Finish it before the Close.
+        let restart = async {
+            tokio::select! {
+                biased;
+                sent = session.send_close(stop::CODE, stop::REASON) => {
+                    if sent.is_ok() {
+                        closing(&session).await;
+                    }
+                }
+                (_, _, never) = async { tokio::join!(down, limit, say) } => match never {},
+            }
+        };
+        let _ = tokio::time::timeout(Duration::from_millis(stop::WAIT_MS), restart).await;
+    } else if let End::Close(code, why) = end
         && session.send_close(code, &why).await.is_ok()
     {
         closing(&session).await;
@@ -309,6 +323,53 @@ fn close_code(payload: &[u8]) -> u16 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn restart_finishes_a_partial_frame_before_the_close() {
+        partial_frame(true).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn restart_releases_a_writer_when_the_client_reads_no_more() {
+        partial_frame(false).await;
+    }
+
+    async fn partial_frame(reads: bool) {
+        let ssh = Arc::new(Ssh::new(vec![], Arc::new(pod_core::NoEvents)).unwrap());
+        let wait = Duration::from_millis(pod_relay_core::stop::WAIT_MS);
+        let (stream, mut peer) = tokio::io::duplex(32);
+        let server = RelaySession::new(stream, vec![], None, wait * 10).as_server();
+        let (_target, input) = tokio::io::duplex(32);
+        let task = tokio::spawn(pump(
+            Arc::new(server),
+            (input, tokio::io::sink()),
+            vec![7; READ],
+            ssh.clone(),
+            AfterClose::Ends,
+            ssh.usage.meter("", false).unwrap(),
+            Of::client(None),
+        ));
+        let first = peer.read_u8().await.unwrap();
+        let client = RelaySession::new(peer, vec![first], None, wait);
+        if !reads {
+            let started = Instant::now();
+            ssh.stop.run(wait).await;
+            task.await.unwrap();
+            assert!(started.elapsed() <= wait);
+            return;
+        }
+        let read = async {
+            let data = client.read_frame().await.unwrap();
+            assert_eq!(data.payload, vec![7; READ]);
+            let close = client.read_frame().await.unwrap();
+            assert_eq!(close.opcode, frame::OPCODE_CLOSE);
+            assert_eq!(pod_ws::session::close_code_and_reason(&close.payload), (Some(stop::CODE), stop::REASON.into()));
+            drop(client);
+        };
+        let (ended, ()) = tokio::join!(biased; ssh.stop.run(wait), read);
+        assert!(ended);
+        task.await.unwrap();
+    }
 
     #[test]
     fn the_cap_takes_what_is_left_and_no_more() {
