@@ -49,6 +49,23 @@ not records `Protocol`, a wait at its limit `Timeout`. `NoFlow` keeps the
 failure of the resolver, and a host that refuses UDP is `Policy` at the stage
 `Host`.
 
+## A preferred road
+
+Give `resume::run_with_offers` a bounded receiver. Send each probe in order.
+Use `Offer::answered` with the two measured round trips. Use `Offer::missed`
+for a failed dial. Use one road number per road. Two consecutive links from
+the same road must greet and each round trip must be at least 20 percent
+shorter than the current road's. The first probe closes without opening a
+session. The second uses the existing session id and offsets. Both ends
+must support `better.v1` on the candidate link.
+
+The client holds its offsets for at most 5 s during confirmation. It
+discards offers made within 60 s after each voluntary attempt. A link loss
+can trigger a resume at once. After a loss, the first byte has 6 s on the
+first try, 12 s on the second, and 24 s thereafter, including dial time.
+The rest of the handshake has up to 30 s within the session deadline.
+The pause between tries varies randomly up to 5 s.
+
 ## The record of a shell session
 
 A reboot ends each process, so no session of a live shell survives it.
