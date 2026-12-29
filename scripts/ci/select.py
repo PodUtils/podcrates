@@ -55,11 +55,13 @@ def select(paths, graph):
 
 
 def self_test():
-    graph = dependencies()
+    # The fixture stays valid when a leaf gains a consumer.
+    graph = {pkg: {"pod-middle"} for roots in ROOTS.values() for pkg in roots}
+    graph.update({"pod-middle": {"pod-core"}, "pod-core": set(), "pod-todo": set()})
     cases = [
         ("docs/releases/v1.md", set()),
         ("crates/pod-todo/src/lib.rs", {"test", "check-os"}),
-        ("crates/pod-core/src/lib.rs", None),
+        ("crates/pod-core/src/lib.rs", FULL),
         (".github/workflows/ci.yml", FULL),
         ("Cargo.lock", FULL),
         ("scripts/plants/x.patch", FULL),
@@ -67,10 +69,7 @@ def self_test():
     ]
     for path, expected in cases:
         actual = select([path], graph)
-        if expected is None:
-            assert {"test", "check-os", "static", "fuzz-test"} <= actual
-        else:
-            assert actual == expected, (path, actual)
+        assert actual == expected, (path, actual)
         print(path, sorted(actual))
 
 
