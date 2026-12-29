@@ -1,6 +1,7 @@
 //! The reverse road of `pod-relay` against `pod_relay_core::contract::ssh`:
 //! the table of closes takes its codes and words from the contract; the side
 //! of each row and the limits of the default deployment stay tied by test.
+#![cfg(feature = "pair")]
 
 use pod_relay::reverse::closes::{CLOSE_ROWS, Leg};
 use pod_relay_core::contract::ssh;

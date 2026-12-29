@@ -23,7 +23,7 @@ use super::{Renewed, path_of, read};
 use crate::context::Context;
 use crate::pair::given::UNKNOWN_EXPIRY;
 use crate::pair::{Pair, PairContext, PairError, load, now_ms, read_file, store, stored_body, with_token};
-use crate::reverse::{NodeConfig, Wire};
+use crate::reverse::{NodeConfig, Step, Steps, Wire};
 
 /// The life of a pair whose age the node does not know.
 const LIFE: Duration = Duration::from_millis(PAIR_LIFE_MS);
@@ -57,6 +57,8 @@ pub(crate) trait World: Send + Sync {
     /// Write the new end of `pair` into its file, when it has one.
     fn keep(&self, pair: &Pair, ends_ms: i64) -> Result<(), PairError>;
     fn say(&self, line: String);
+    /// The same as a value, at each renewal and each failure.
+    fn step(&self, _step: Step) {}
 }
 
 /// The pair that a node joined with, and its end now.
@@ -160,6 +162,7 @@ async fn renewing(held: &Held, world: &impl World) {
                 let before = held.ends_ms();
                 let ends_ms = if before == UNKNOWN_EXPIRY { ends_ms } else { ends_ms.max(before) };
                 held.ends_ms.store(ends_ms, Ordering::SeqCst);
+                world.step(Step::Renewed(ends_ms));
                 if let Err(e) = world.keep(&held.pair, ends_ms) {
                     world.say(format!(
                         "the pair is renewed, and its file does not have the new end ({e}); {}",
@@ -173,23 +176,29 @@ async fn renewing(held: &Held, world: &impl World) {
                 wait = due(Some(life), life).max(LEAST);
             }
             Ok(Renewed::NotServed) => {
+                let line = cannot("the relay renews no pair", held);
+                world.step(Step::NotRenewed(line.clone()));
                 if !std::mem::replace(&mut told, true) {
-                    world.say(cannot("the relay renews no pair", held));
+                    world.say(line);
                 }
                 wait = REFUSED_AGAIN;
             }
             Err(PairError::Forbidden { .. }) => {
+                let why = "the relay refused to renew the pair (403; an older relay takes the stop token alone)";
+                let line = cannot(why, held);
+                world.step(Step::NotRenewed(line.clone()));
                 if !std::mem::replace(&mut told, true) {
-                    let why = "the relay refused to renew the pair (403; an older relay takes the stop token alone)";
-                    world.say(cannot(why, held));
+                    world.say(line);
                 }
                 wait = REFUSED_AGAIN;
             }
             Err(e) => {
                 failed = failed.saturating_add(1);
+                let why = pod_core::text::plain(&pod_core::text::one_line(&e.to_string()));
+                let line = format!("the pair is not renewed ({why}); the node tries again; {}", held.end());
+                world.step(Step::NotRenewed(line.clone()));
                 if failed == 1 {
-                    let why = pod_core::text::plain(&pod_core::text::one_line(&e.to_string()));
-                    world.say(format!("the pair is not renewed ({why}); the node tries again; {}", held.end()));
+                    world.say(line);
                 }
                 wait = again(failed, left, asked(&e));
             }
@@ -270,6 +279,7 @@ pub(crate) struct Renewer<'a> {
     label: Option<String>,
     file: Option<PathBuf>,
     say: Option<&'a (dyn Fn(String) + Send + Sync)>,
+    steps: Steps,
 }
 
 impl<'a> Renewer<'a> {
@@ -285,6 +295,7 @@ impl<'a> Renewer<'a> {
             label: config.label.clone(),
             file: config.settings.pair_file.clone(),
             say: config.say,
+            steps: config.settings.steps.clone(),
         }
     }
 
@@ -360,6 +371,10 @@ impl World for Renewer<'_> {
         if let Some(say) = self.say {
             say(line);
         }
+    }
+
+    fn step(&self, step: Step) {
+        self.steps.tell(step);
     }
 }
 

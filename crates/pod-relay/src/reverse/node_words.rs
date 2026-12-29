@@ -60,3 +60,15 @@ pub fn held_line(held: Duration) -> String {
         held.as_secs()
     )
 }
+
+/// The words of a stop's `reject` of each session: whether `node` stops for
+/// the binary that takes its place (podssh T-668,
+/// `NodeState::set_upgrading`). Either way a client of the resumable layer
+/// resumes, as a node's `reject` is no `CLOSE` of the layer; the words tell
+/// its user which.
+pub fn stopping_words(node: &super::state::NodeState) -> &'static str {
+    match node.upgrading() {
+        true => super::control::UPGRADING,
+        false => super::control::STOPPING,
+    }
+}

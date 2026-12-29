@@ -33,6 +33,7 @@ use super::route::{self, Copies, Pending, Routes};
 use super::said::Said;
 use super::sessions::Sessions;
 use super::state::NodeState;
+use super::step::Steps;
 use super::watch::Answers;
 
 /// What the writer sends next.
@@ -93,6 +94,9 @@ pub struct Settings {
     /// the other one stands back. `false` by default. A node that lost its
     /// link asks for it with no setting.
     pub replace: bool,
+    /// This node lost its name to another node of the pair before: it asks for
+    /// no replacement, also not of a socket of its own that it lost.
+    pub yields: bool,
     /// The node renews its pair by itself, at half of the pair's life, where
     /// the relay renews one. On by default.
     pub renew: bool,
@@ -106,6 +110,8 @@ pub struct Settings {
     pub spares: u8,
     /// What the node keeps across its sockets, and where its lines go.
     pub node: Arc<NodeState>,
+    /// Where the steps of the node go, as values.
+    pub steps: Steps,
     /// The plain mode's half close (podnet T-196): the end of a local side's
     /// writes does not end its session, as the relay has no half close and
     /// the operator's last bytes may still come; the session ends when none
@@ -150,10 +156,12 @@ impl Default for Settings {
             first_conflict: FIRST_CONFLICT,
             lost_hold: LOST_HOLD,
             replace: false,
+            yields: false,
             renew: true,
             pair_file: None,
             spares: 0,
             node: Arc::default(),
+            steps: Steps::default(),
             half_close: None,
             drain: DRAIN,
             chunk: CHUNK_BYTES,

@@ -11,7 +11,7 @@
 
 use pod_relay_core::contract::ssh::reverse::{REPLACE, REPLACED};
 
-use super::serve::End;
+use super::serve::{End, Settings};
 
 /// The line of a node that a newer one replaced.
 pub const STANDS_BACK: &str = "another node of this pair took the name (relay close 1001: node replaced); this node \
@@ -32,6 +32,11 @@ impl Older {
     /// A node that starts, with what its caller says of an older socket.
     pub fn new(said: bool) -> Older {
         Older { said, lost: false, replaced: false }
+    }
+
+    /// A node that starts with `settings`.
+    pub fn of(settings: &Settings) -> Older {
+        Older { replaced: settings.yields, ..Older::new(settings.replace) }
     }
 
     /// The path of the next socket of the pair `name`, which asks for a
@@ -95,6 +100,11 @@ mod tests {
             assert_eq!(after(said, &[replaced()]), "/v1/node/p-1");
             assert_eq!(after(said, &[replaced(), lost()]), "/v1/node/p-1", "a lost link, later");
         }
+        let yields = Settings { replace: true, yields: true, ..Settings::default() };
+        let mut older = Older::of(&yields);
+        assert_eq!(older.path("p-1").expect("a path"), "/v1/node/p-1", "it lost the name before");
+        older.ended(&lost());
+        assert_eq!(older.path("p-1").expect("a path"), "/v1/node/p-1", "nor after a lost link");
         assert!(Older::new(true).path("a/b").is_err(), "a name that changes the path");
     }
 }

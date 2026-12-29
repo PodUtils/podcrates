@@ -354,6 +354,28 @@ pub fn resumes(close: &RelayClose) -> bool {
     }
 }
 
+/// How a Close ends a pair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairEnd {
+    /// Its owner stopped it.
+    Stopped,
+    Expired,
+    /// Its net let the key or the node go.
+    LeftNet,
+}
+
+/// Whether `close` says that the pair is over, and how. Each other Close, also
+/// one that names a fault of the bytes or that no row knows, says nothing of
+/// the next socket.
+pub fn pair_end(close: &RelayClose) -> Option<PairEnd> {
+    match classify(close).session {
+        SessionAction::Stop => Some(PairEnd::Stopped),
+        SessionAction::MintNewPair => Some(PairEnd::Expired),
+        SessionAction::LeftNet => Some(PairEnd::LeftNet),
+        _ => None,
+    }
+}
+
 /// Whether a reason reads as a node's refusal. A small closed set: the row
 /// names a refusal, a closed port, a refusal to start, and no string; to
 /// accept any reason would make each unmatched close a node's refusal.

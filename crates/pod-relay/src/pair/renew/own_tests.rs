@@ -25,6 +25,7 @@ struct Seen {
     asked: Mutex<Vec<Request>>,
     said: Mutex<Vec<String>>,
     kept: Mutex<Vec<i64>>,
+    steps: Mutex<Vec<Step>>,
 }
 
 struct Fake {
@@ -57,6 +58,10 @@ impl World for Fake {
 
     fn say(&self, line: String) {
         self.seen.said.lock().unwrap().push(line);
+    }
+
+    fn step(&self, step: Step) {
+        self.seen.steps.lock().unwrap().push(step);
     }
 }
 
@@ -168,6 +173,9 @@ async fn a_failure_is_tried_again_with_no_storm_and_said_once() {
     assert!(times.iter().all(|at| *at < 72 * HOUR), "no request for a pair that ended");
     let said = seen.said.lock().unwrap().clone();
     assert!(said.len() == 1 && said[0].starts_with("the pair is not renewed ("), "{said:?}");
+    let steps = seen.steps.lock().unwrap();
+    assert!(steps.iter().all(|step| matches!(step, Step::NotRenewed(_))), "{steps:?}");
+    assert_eq!(steps.len(), times.len(), "a value for each failure");
 }
 
 /// The wait of a `429` is kept, and a success after a failure is said.
@@ -188,6 +196,8 @@ async fn a_braked_renewal_waits_as_asked_and_then_says_that_it_went_well() {
     assert!(times.len() == 2 && times[1] - times[0] >= HOUR / 2, "{times:?}");
     let said = seen.said.lock().unwrap().clone();
     assert!(said.len() == 2 && said[1].starts_with("the pair is renewed; it ends at "), "{said:?}");
+    let steps = seen.steps.lock().unwrap();
+    assert!(matches!(&steps[..], [Step::NotRenewed(_), Step::Renewed(_)]), "{steps:?}");
 }
 
 /// The node token where the pair has no stop token, or where its owner
@@ -265,6 +275,7 @@ fn the_new_end_goes_into_the_file_of_the_pair() {
         label: Some("lab".into()),
         file: Some(named.clone()),
         say: None,
+        steps: Steps::default(),
     };
     let ends_ms = NOW + 2 * LIFE_MS;
     renewer.keep(&held, ends_ms).unwrap();

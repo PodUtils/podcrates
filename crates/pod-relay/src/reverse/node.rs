@@ -15,11 +15,12 @@ use tokio::time::Instant;
 
 use super::closes::RelayClose;
 use super::framing::SessionId;
-pub use super::node_words::{held_line, is_no_road, no_road_line, refused_upgrade};
+pub use super::node_words::{held_line, is_no_road, no_road_line, refused_upgrade, stopping_words};
 use super::node_words::{refused_token, unreached};
 use super::older::{Older, STANDS_BACK};
 use super::said::Said;
 use super::serve::{End, Settings, serve_on};
+use super::step::{By, Step};
 use super::watch::Answers;
 use super::wire::{self, Socket, Wire};
 use crate::pair::Pair;
@@ -190,18 +191,6 @@ pub fn after_close(close: &RelayClose) -> Next {
 /// podssh's relay role sends before it stops (podssh T-255).
 pub const RESTART: u16 = 1012;
 
-/// The words of a stop's `reject` of each session: whether `node` stops for
-/// the binary that takes its place (podssh T-668,
-/// `NodeState::set_upgrading`). Either way a client of the resumable layer
-/// resumes, as a node's `reject` is no `CLOSE` of the layer; the words tell
-/// its user which.
-pub fn stopping_words(node: &super::state::NodeState) -> &'static str {
-    match node.upgrading() {
-        true => super::control::UPGRADING,
-        false => super::control::STOPPING,
-    }
-}
-
 /// A node connects again at once this often at most: a relay that takes each
 /// socket and drops it at once meets the backoff from the second time.
 pub const AT_ONCE_EVERY: Duration = Duration::from_secs(10);
@@ -292,7 +281,7 @@ where
     let mut held: Option<Instant> = None;
     // When the node last connected again at once (podssh T-255).
     let mut at_once: Option<Instant> = None;
-    let mut older = Older::new(config.settings.replace);
+    let mut older = Older::of(&config.settings);
     let mut answers = Answers::default();
     loop {
         own.sync(&mut config.pair);
@@ -330,6 +319,7 @@ where
                 retry = 0;
                 held = None;
                 own.joined(&config.pair);
+                config.settings.steps.tell(Step::Up);
                 // Only now can an operator reach the node: a user, and a
                 // test, wait for this line, not for the start.
                 if let Some(say) = config.say {
@@ -354,6 +344,9 @@ where
                 lost = Some(Instant::now());
                 ended = ended_words(&end);
                 last.clone_from(&ended);
+                if let Some(why) = &ended {
+                    config.settings.steps.tell(Step::Down { why: why.clone(), by: By::of(&end) });
+                }
                 if older.ended(&end) {
                     // Said once; then the wait of a `409` for another node.
                     if let Some(say) = config.say {
@@ -423,6 +416,8 @@ where
                 if let Some(say) = config.say {
                     say(format!("the relay still holds {why} (409); connecting again, for {} s more", left.as_secs()));
                 }
+                let why = format!("the relay still holds {why} (409)");
+                config.settings.steps.tell(Step::Down { why, by: By::Held });
                 window = Some(left);
                 Next::Reconnect
             }
@@ -447,7 +442,9 @@ where
             Err(ConnectError::Ended(why)) => return Exit::Unusable(why),
             Err(e) => {
                 asked = e.retry_after();
-                failed = Some(unreached(&e));
+                let why = unreached(&e);
+                config.settings.steps.tell(Step::Down { why: why.clone(), by: By::Connect(e) });
+                failed = Some(why);
                 Next::Reconnect
             }
         };
@@ -459,7 +456,7 @@ where
                     answers = Answers::default();
                 }
                 config.pair = pair;
-                older = Older::new(config.settings.replace);
+                older = Older::of(&config.settings);
             }
             Next::Reconnect => {
                 // The first try after a socket that served goes at once: its
