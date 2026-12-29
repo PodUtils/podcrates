@@ -6,7 +6,8 @@ use pod_session::resume::MOVE_BYTES;
 use tokio::time::Instant;
 
 use super::super::operator::Outcome;
-use super::legs::{Said, Soon, order, said_of};
+use super::leg::{Ended, said_of};
+use super::legs::{Soon, order};
 use super::*;
 use crate::pair::parse;
 use crate::relay::{Relay, UNLIMITED};
@@ -41,7 +42,7 @@ fn config(parts: Vec<OperatorPart>) -> Config {
     }
 }
 
-fn ended(code: u16, reason: &str) -> Said {
+fn ended(code: u16, reason: &str) -> Ended {
     said_of(Outcome::Ended { code, reason: reason.into() })
 }
 
@@ -61,10 +62,10 @@ fn a_loss_asks_the_next_relay_first_and_a_move_the_same_one() {
 #[test]
 fn only_a_stopped_or_an_expired_pair_takes_its_relay_out() {
     let expired = ended(1001, "pair expired");
-    assert_eq!(expired, Said { words: Some("relay close 1001: pair expired".into()), over: true });
-    assert!(ended(1001, "operator stopped reverse relay").over);
+    assert_eq!(expired, Ended { words: Some("relay close 1001: pair expired".into()), over: Some(PairEnd::Expired) });
+    assert_eq!(ended(1001, "operator stopped reverse relay").over, Some(PairEnd::Stopped));
     let stopped = Outcome::NeverReady { code: Some(1001), reason: "operator stopped reverse relay".into() };
-    assert!(said_of(stopped).over);
+    assert_eq!(said_of(stopped).over, Some(PairEnd::Stopped));
     let passing = [
         (1000, ""),
         (1001, ""),
@@ -84,14 +85,14 @@ fn only_a_stopped_or_an_expired_pair_takes_its_relay_out() {
     ];
     for (code, reason) in passing {
         let said = ended(code, reason);
-        assert!(!said.over, "{code} {reason}");
+        assert!(said.over.is_none(), "{code} {reason}");
         assert!(said.words.is_some_and(|words| words.starts_with(&format!("relay close {code}"))), "{code} {reason}");
     }
     let never = Outcome::NeverReady { code: Some(1011), reason: "node unavailable".into() };
-    assert_eq!(said_of(never), Said { words: Some("relay close 1011: node unavailable".into()), over: false });
+    assert_eq!(said_of(never), Ended { words: Some("relay close 1011: node unavailable".into()), over: None });
     let silent = Outcome::NeverReady { code: None, reason: "no ready".into() };
-    assert_eq!(said_of(silent), Said { words: Some("no ready".into()), over: false });
-    assert_eq!(said_of(Outcome::LocalEnd), Said::default());
+    assert_eq!(said_of(silent), Ended { words: Some("no ready".into()), over: None });
+    assert_eq!(said_of(Outcome::LocalEnd), Ended::default());
 }
 
 #[test]
@@ -111,7 +112,10 @@ fn a_miss_is_final_when_each_relay_would_say_the_same_again() {
         assert!(Missed(vec![("a".into(), Miss::Connect(e))]).is_final(), "{words}");
     }
     let late = || Miss::Connect(ConnectError::Timeout { step: "connect", after: Duration::from_secs(20) });
-    let unheard = |over: bool| Miss::Unheard { why: "relay close 1011: node unavailable".into(), over };
+    let unheard = |over: bool| {
+        let over = over.then_some(PairEnd::Expired);
+        Miss::Unheard { why: "relay close 1011: node unavailable".into(), over }
+    };
     for again in [late(), Miss::Connect(refused(503, "busy")), Miss::Connect(refused(429, "")), unheard(false)] {
         let words = again.to_string();
         assert!(!Missed(vec![("a".into(), again)]).is_final(), "{words}");

@@ -5,30 +5,15 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use pod_session::client::{self, Rewound};
 use pod_session::resume::{Next, Note};
-use pod_ws::Trust;
-use tokio::io::DuplexStream;
-use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
-use super::super::closes::{self, RelayClose, SessionAction};
-use super::super::operator::{self, OperatorConfig, OperatorLimits, Outcome};
-use super::super::wire::Wire;
+use super::leg::{self, Ended, Link, SAYS_WITHIN, With, asked_once};
 use super::{Config, Miss, Missed};
-use crate::context::Context;
 use crate::failover::{Attempt, Mode, race};
 use crate::pair::OperatorPart;
 use crate::relay::Relay;
 
-/// A leg's end of the layer, with the node's greeting still to read.
-pub type Link = Rewound<DuplexStream>;
-
-/// Each direction of the pipe between a leg and the layer.
-const PIPE: usize = 256 * 1024;
-/// How long a lost leg may take to say how it ended; past it, the leg is
-/// dropped, and its relay is asked again.
-const SAYS_WITHIN: Duration = Duration::from_secs(1);
 /// How long the end of a session waits for its last leg to end.
 const LAST_LEG: Duration = Duration::from_secs(2);
 /// A leg that a loss brought and that carried the session for less than this
@@ -48,42 +33,6 @@ pub(super) fn order(at: usize, moving: bool, over: &[Option<String>]) -> Vec<usi
     (0..n).map(|i| (first + i) % n).filter(|i| over[*i].is_none()).collect()
 }
 
-/// Why `part` cannot carry a session, when its connect token takes one
-/// upgrade alone.
-pub(super) fn asked_once(part: &OperatorPart) -> Option<String> {
-    part.once.then(|| {
-        format!(
-            "the pair at {} has a connect token of one use, and a session over several relays opens more legs than \
-             one: make the pair with no \"once\"",
-            part.relay.name()
-        )
-    })
-}
-
-/// How a leg ended: the words of it, when it gave any, and whether the pair
-/// of its relay is over.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct Said {
-    pub words: Option<String>,
-    pub over: bool,
-}
-
-/// What `outcome` says. Only a pair that its relay stopped or that expired is
-/// over: each other Close, also one that names a fault of the bytes or that no
-/// row knows, says nothing of the next leg.
-pub(super) fn said_of(outcome: Outcome) -> Said {
-    let (code, reason) = match outcome {
-        Outcome::Ended { code, reason } | Outcome::Interrupted { code, reason } => (Some(code), reason),
-        Outcome::NeverReady { code, reason } => (code, reason),
-        Outcome::LocalEnd => return Said::default(),
-    };
-    let line = pod_core::text::one_line(&reason);
-    let Some(code) = code else { return Said { words: Some(line), over: false } };
-    let action = closes::classify(&RelayClose { code, reason, clean: true }).session;
-    let over = matches!(action, SessionAction::Stop | SessionAction::MintNewPair | SessionAction::LeftNet);
-    Said { words: Some(format!("relay close {code}: {line}")), over }
-}
-
 /// The node's pair at one relay.
 struct Held {
     part: Arc<OperatorPart>,
@@ -96,11 +45,7 @@ struct Held {
 /// The relays, shared by each session over them.
 pub(super) struct Relays {
     held: Mutex<Vec<Held>>,
-    trust: Trust,
-    ctx: Context,
-    timeout: Duration,
-    limits: OperatorLimits,
-    wire: Wire,
+    with: With,
 }
 
 /// One leg that opened.
@@ -109,7 +54,7 @@ struct Leg {
     at: usize,
     /// The pair that it opened with.
     part: Arc<OperatorPart>,
-    task: JoinHandle<Outcome>,
+    task: leg::Leg,
 }
 
 impl Relays {
@@ -121,7 +66,7 @@ impl Relays {
             limits: super::Said::default(),
         });
         let held = held.collect();
-        Relays { held: Mutex::new(held), trust, ctx, timeout, limits, wire }
+        Relays { held: Mutex::new(held), with: With { trust, ctx, timeout, limits, wire } }
     }
 
     pub(super) fn count(&self) -> usize {
@@ -182,49 +127,31 @@ impl Relays {
     }
 
     /// How `leg` ended, within `within`; `None` when it goes on.
-    async fn said(&self, leg: &mut Leg, within: Duration) -> Option<Said> {
-        let ended = tokio::time::timeout(within, &mut leg.task).await.ok()?;
-        let said = ended.map(said_of).unwrap_or_default();
-        if said.over {
+    async fn said(&self, leg: &mut Leg, within: Duration) -> Option<Ended> {
+        let said = tokio::time::timeout(within, leg.task.ended()).await.ok()?;
+        if said.over.is_some() {
             self.ended(leg.at, &leg.part, said.words.as_deref().unwrap_or_default());
         }
         Some(said)
     }
 
-    /// One leg to the relay `at`, once the node behind it greets. A drop of
-    /// this future ends a leg that opened as the layer ends one: its link
-    /// ends, and the leg goes on until the node closed it, as an operator
-    /// that leaves under the node's data can end the node's whole socket.
+    /// One leg to the relay `at`, once the node behind it greets.
     async fn leg(self: Arc<Relays>, at: usize, part: Arc<OperatorPart>) -> Result<(Link, Leg), Miss> {
-        let config = OperatorConfig {
-            relay: &part.relay,
-            name: &part.name,
-            connect_token: part.connect_token(),
-            trust: &self.trust,
-            ctx: &self.ctx,
-            timeout: self.timeout,
-            limits: self.limits,
-            wire: self.wire,
-        };
-        let (link, end) = tokio::io::duplex(PIPE);
-        let (task, mut heard) = operator::start_hearing(&config, end).await.map_err(Miss::Connect)?;
-        let mut leg = Leg { at, part: part.clone(), task };
-        let why = match client::greeted(link).await {
-            Ok(greeted) => match greeted.unheard() {
-                None => {
-                    // Said before the greeting came through the pipe. A relay that
-                    // says nothing now has no word of before either.
-                    if let Ok(said) = heard.try_recv() {
-                        self.hear(at, said);
-                    }
-                    return Ok((greeted.rewound(), leg));
+        match leg::open(&part, &self.with).await {
+            Ok((link, task, limits)) => {
+                // A relay that says nothing now has no word of before either.
+                if let Some(limits) = limits {
+                    self.hear(at, limits);
                 }
-                Some(why) => why.to_string(),
-            },
-            Err(e) => e.to_string(),
-        };
-        let said = self.said(&mut leg, SAYS_WITHIN).await.unwrap_or_default();
-        Err(Miss::Unheard { why: said.words.unwrap_or(why), over: said.over })
+                Ok((link, Leg { at, part, task }))
+            }
+            Err(miss) => {
+                if let Miss::Unheard { why, over: Some(_) } = &miss {
+                    self.ended(at, &part, why);
+                }
+                Err(miss)
+            }
+        }
     }
 }
 

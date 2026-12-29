@@ -1,14 +1,13 @@
-diff --git a/crates/pod-relay/src/reverse/several/legs.rs b/crates/pod-relay/src/reverse/several/legs.rs
-index c7e4edbcc..2ac866d3d 100644
---- a/crates/pod-relay/src/reverse/several/legs.rs
-+++ b/crates/pod-relay/src/reverse/several/legs.rs
-@@ -209,6 +209,9 @@ impl Relays {
-         let (link, end) = tokio::io::duplex(PIPE);
-         let (task, mut heard) = operator::start_hearing(&config, end).await.map_err(Miss::Connect)?;
-         let mut leg = Leg { at, part: part.clone(), task };
-+        if leg.at < usize::MAX {
-+            return Ok((Rewound::new(Vec::new(), link), leg));
-+        }
-         let why = match client::greeted(link).await {
-             Ok(greeted) => match greeted.unheard() {
-                 None => {
+diff --git a/crates/pod-relay/src/reverse/several/leg.rs b/crates/pod-relay/src/reverse/several/leg.rs
+--- a/crates/pod-relay/src/reverse/several/leg.rs
++++ b/crates/pod-relay/src/reverse/several/leg.rs
+@@ -111,6 +111,9 @@ pub async fn open(part: &OperatorPart, with: &With) -> Result<(Link, Leg, Option
+     let (link, end) = tokio::io::duplex(PIPE);
+     let (task, mut heard) = operator::start_hearing(&config, end).await.map_err(Miss::Connect)?;
+     let mut leg = Leg(task);
++    if part.expires_ms < i64::MAX {
++        return Ok((Rewound::new(Vec::new(), link), leg, None));
++    }
+     let why = match client::greeted(link).await {
+         // The limits come through before the greeting does.
+         Ok(greeted) => match greeted.unheard() {

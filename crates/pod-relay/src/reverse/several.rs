@@ -40,6 +40,7 @@ use pod_session::{Ask, End, Ended, Hearing, OsEntropy, Settings};
 use pod_ws::{ConnectError, DialError, Trust};
 use tokio::io::{AsyncRead, AsyncWrite};
 
+use super::closes::PairEnd;
 use super::operator::OperatorLimits;
 use super::said::Said;
 use super::wire::Wire;
@@ -47,9 +48,12 @@ use crate::context::Context;
 use crate::pair::OperatorPart;
 use crate::relay::reverse_move_bytes;
 
+pub mod leg;
 mod legs;
-pub use legs::{LIVED, Legs, Link};
-use legs::{Relays, asked_once};
+pub use leg::Link;
+use leg::asked_once;
+use legs::Relays;
+pub use legs::{LIVED, Legs};
 
 /// How long a leg waits for the node to end it, where the caller's limits
 /// name no time: more than the 30 s of the far end's handshake.
@@ -163,25 +167,40 @@ fn shared(settings: Settings, streams: usize) -> Settings {
 pub enum Miss {
     /// The relay gave no leg.
     Connect(ConnectError),
-    /// The relay gave a leg, and no node greeted on it: why, and whether the
-    /// pair of the relay is over.
-    Unheard { why: String, over: bool },
+    /// The relay gave a leg, and no node greeted on it: why, and the end of the
+    /// pair of the relay, when it said one.
+    Unheard { why: String, over: Option<PairEnd> },
 }
 
 impl Miss {
+    /// Whether the relay said in words of its own protocol that the pair is
+    /// over, or the configuration cannot work. No HTTP status is of these: a
+    /// proxy, a filter or a relay that starts gives one for a pair that is
+    /// good a minute later.
+    pub fn is_over(&self) -> bool {
+        match self {
+            Miss::Unheard { over, .. } => over.is_some(),
+            Miss::Connect(e) => matches!(
+                e,
+                ConnectError::Config(_)
+                    | ConnectError::Roots(_)
+                    | ConnectError::Dial(DialError::BadProxy(_) | DialError::InvalidTarget(_))
+            ),
+        }
+    }
+
     /// Whether the same leg would only get the same.
     fn is_final(&self) -> bool {
-        match self {
-            Miss::Unheard { over, .. } => *over,
-            Miss::Connect(e) => match e {
-                ConnectError::Config(_) | ConnectError::Roots(_) => true,
-                ConnectError::Dial(DialError::BadProxy(_) | DialError::InvalidTarget(_)) => true,
-                // Another dialect of the reverse road, or no such road.
-                ConnectError::Refused { status: 426, .. } => true,
-                ConnectError::Refused { status, body, .. } if super::node::is_no_road(*status, body) => true,
-                e => crate::forward_layer::client::refused_for_good(e),
-            },
-        }
+        self.is_over()
+            || match self {
+                Miss::Unheard { .. } => false,
+                Miss::Connect(e) => match e {
+                    // Another dialect of the reverse road, or no such road.
+                    ConnectError::Refused { status: 426, .. } => true,
+                    ConnectError::Refused { status, body, .. } if super::node::is_no_road(*status, body) => true,
+                    e => crate::forward_layer::client::refused_for_good(e),
+                },
+            }
     }
 }
 
@@ -241,14 +260,13 @@ impl std::error::Error for NotStarted {}
 impl Several {
     /// The relays of `config`. `Err` when it names none, and when a pair has
     /// a connect token of one use, as a session opens more legs than one.
-    pub fn new(mut config: Config) -> Result<Several, String> {
+    pub fn new(config: Config) -> Result<Several, String> {
         if config.places.is_empty() {
             return Err("a session needs the node's pair at one relay at least".into());
         }
         if let Some(why) = config.places.iter().find_map(|place| asked_once(&place.part)) {
             return Err(why);
         }
-        config.limits.node_ends.get_or_insert(NODE_ENDS);
         let known = |place: &Place| {
             let given = Said { queue_bytes: place.queue_bytes, session_bytes: place.byte_cap };
             (given, Said::kept(&config.ctx, &place.part.relay))
