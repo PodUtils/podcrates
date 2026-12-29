@@ -1,0 +1,14 @@
+diff --git a/crates/pod-netstack/src/stack/sent.rs b/crates/pod-netstack/src/stack/sent.rs
+index 7752e4dc2..71aaf2d37 100644
+--- a/crates/pod-netstack/src/stack/sent.rs
++++ b/crates/pod-netstack/src/stack/sent.rs
+@@ -70,7 +70,8 @@ impl Conn {
+     ///
+     /// After the FIN of each side, there is no connection to reset.
+     pub(super) fn reset_after(&mut self, socket: &mut tcp::Socket<'static>, sent: bool) {
+-        if sent && socket.is_open() && socket.state() != tcp::State::Closing {
++        let _ = sent;
++        if socket.is_open() && socket.state() != tcp::State::Closing {
+             self.ending.set(Closed::Done);
+             self.reset = Some(Ended::reset("connection aborted"));
+             socket.abort();

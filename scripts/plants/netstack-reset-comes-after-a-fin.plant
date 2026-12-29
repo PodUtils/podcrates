@@ -1,0 +1,7 @@
+# A reset after the bytes sends the FIN of a dropped stream: the peer reads a
+# clean end, and a cut file looks whole. The test must see the end.
+ENTRY=T-4594
+GROUP=netstack
+EXPECT='test stack::tests::sent::each_byte_arrives_and_then_a_reset \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib each_byte_arrives_and_then_a_reset'
+LIMIT=900

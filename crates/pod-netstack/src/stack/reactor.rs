@@ -15,7 +15,10 @@ pub(super) struct Conn {
     /// What the app holds and asks for; shared with the stream.
     pub(super) held: Arc<Held>,
     pub(super) closing: bool,
-    /// Set when the app dropped its stream: the stack ends it alone.
+    /// The app asked for a RST after its bytes: no FIN goes.
+    pub(super) resets: bool,
+    /// Set when the app dropped its stream, or asked for a RST after its
+    /// bytes: the stack ends it alone.
     pub(super) orphan: Option<Orphan>,
     /// Set at a reset or a timeout: the error that the app reads. After an
     /// abort, the socket leaves the set when smoltcp sent its RST.
@@ -39,7 +42,8 @@ pub(super) struct Conn {
     pub(super) ending: Arc<Latch<Closed>>,
 }
 
-/// The watch of a stream that the app dropped: the last progress, and when.
+/// The watch of a stream that the app dropped, or that ends with a RST after
+/// its bytes: the last progress, and when.
 /// No progress for `StackConfig::linger` aborts the connection.
 pub(super) struct Orphan {
     pub(super) since: SmolInstant,
@@ -394,6 +398,7 @@ impl Core {
                 write_waker: write_waker.clone(),
                 held: held.clone(),
                 closing: false,
+                resets: false,
                 orphan: None,
                 reset: None,
                 peer_reset: false,
@@ -420,7 +425,6 @@ impl Core {
             buffers: self.buffers.clone(),
             eof: false,
             nodelay: self.config.nodelay,
-            shut: AtomicBool::new(false),
             cause,
             ending,
         }
