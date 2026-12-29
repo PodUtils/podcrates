@@ -6,6 +6,12 @@
 mod args;
 #[path = "podportal/board.rs"]
 mod board;
+#[cfg(target_os = "linux")]
+#[path = "podportal/kin.rs"]
+mod kin;
+#[cfg(not(target_os = "linux"))]
+#[path = "podportal/kin_none.rs"]
+mod kin;
 #[path = "podportal/log.rs"]
 mod log;
 #[path = "podportal/manual.rs"]
@@ -22,6 +28,9 @@ mod replace;
 mod run;
 #[path = "podportal/start.rs"]
 mod start;
+#[cfg(target_os = "linux")]
+#[path = "podportal/supervise.rs"]
+mod supervise;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -149,6 +158,7 @@ fn start(given: args::Given) -> i32 {
                 }
             };
         }
+        Cmd::Serve { flags } if flags.supervise => kin::run(&flags, given),
         Cmd::Serve { flags } => run::serve(&flags, given),
         Cmd::Status { socket, json } => board::ask(&socket, json).and_then(|text| say(&text)).map(|()| EXIT_OK),
         Cmd::CheckOwner { file } => return check_owner(&file),

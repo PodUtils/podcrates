@@ -1,0 +1,6 @@
+# The parent of --supervise does not hold the listener: a connect while no
+# server runs is refused, and the test of the killed server must fail.
+ENTRY=T-4602
+GROUP=relay
+EXPECT='test no_connection_is_refused_while_a_killed_server_starts_again \.\.\. FAILED'
+RUN='cargo test -p pod-portal --features cli --test supervise -- no_connection_is_refused_while_a_killed_server_starts_again'

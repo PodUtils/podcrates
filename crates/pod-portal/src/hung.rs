@@ -95,7 +95,9 @@ fn serves(process: &Process, status: &Path) -> bool {
     let (Some(path), Some(want)) = (path, file(status)) else { return false };
     // A relative path is one of its working directory.
     let path = process.dir.join("cwd").join(Path::new(std::ffi::OsStr::from_bytes(path)));
-    words.get(1) == Some(&&b"serve"[..]) && want.0 && file(&path) == Some(want)
+    // A supervisor holds the port too, and starts the next server.
+    let server = words.get(1) == Some(&&b"serve"[..]) && !words.contains(&&b"--supervise"[..]);
+    server && want.0 && file(&path) == Some(want)
 }
 
 /// The old server at a status socket, from before the wait for its answer.

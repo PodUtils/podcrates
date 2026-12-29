@@ -36,7 +36,7 @@
 
 use std::io::{ErrorKind, Read as _, Write as _};
 use std::net::{SocketAddr, TcpListener};
-use std::os::fd::AsRawFd as _;
+use std::os::fd::{AsRawFd as _, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -45,6 +45,7 @@ use std::time::{Duration, Instant};
 use pod_control::{Code, Extra, Fault, Outcome, Tier};
 use pod_core::entropy::same_secret;
 use pod_core::{Class, Failure, Stage, files};
+use pod_hold::netns::{recv_fd, send_fd};
 use pod_portal::OldServer;
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt as _;
@@ -203,6 +204,15 @@ impl Handing {
         self.kept().old.serves(&self.entry)
     }
 
+    /// Give `to` the descriptor of the listener and then those of the servers
+    /// that stand by. None, while a new server has the listener on trial.
+    pub fn with_each(&self, to: impl FnOnce(&[RawFd])) {
+        let kept = self.kept();
+        if let Some(listener) = &kept.listener {
+            to(&kept.old.after(listener));
+        }
+    }
+
     /// Each server that stands by can end.
     pub fn release(&self) {
         std::mem::take(&mut self.kept().old).release();
@@ -235,8 +245,7 @@ impl Handing {
             })
             .and_then(|()| own_user(UnixStream::connect(&ask.to)).map_err(|e| failed("the new server", e.to_string())))
             .and_then(|to| {
-                let each = std::iter::once(listener.as_raw_fd()).chain(before.0.iter().map(|old| old.as_raw_fd()));
-                let sent = each.map(|fd| pod_hold::netns::send_fd(to.as_raw_fd(), fd)).try_for_each(|sent| sent);
+                let sent = before.after(&listener).iter().try_for_each(|fd| send_fd(to.as_raw_fd(), *fd));
                 sent.map(|()| to).map_err(|e| failed("the pass of the listener", e.chain()))
             });
         let to = match sent {
@@ -310,6 +319,11 @@ impl Old {
         self.0.is_empty()
     }
 
+    /// The descriptor of `listener`, then the one of each stream.
+    fn after(&self, listener: &TcpListener) -> Vec<RawFd> {
+        std::iter::once(listener.as_raw_fd()).chain(self.0.iter().map(|old| old.as_raw_fd())).collect()
+    }
+
     /// A second descriptor of each stream. A stream that has none would end too
     /// early: then there are none at all.
     fn copies(&self) -> Old {
@@ -331,6 +345,13 @@ impl Old {
             // It can be gone already.
             let _ = old.write_all(&[LIVES]);
         }
+    }
+}
+
+/// The streams that another process gave, in their order.
+impl FromIterator<OwnedFd> for Old {
+    fn from_iter<I: IntoIterator<Item = OwnedFd>>(fds: I) -> Old {
+        Old(fds.into_iter().map(UnixStream::from).collect())
     }
 }
 
@@ -397,10 +418,10 @@ pub fn take(status: &Path, at: SocketAddr, hangs: Option<Duration>) -> Result<Ta
     let Ok(Answer { handed: true, streams }) = Answer::deserialize(answer) else { return Ok(Taken::Nobody) };
     let old = own_user(here.accept().map(|(old, _)| old)).map_err(failed("the old server"))?;
     old.set_nonblocking(false).and_then(|()| old.set_read_timeout(Some(STEP))).map_err(failed("the old server"))?;
-    let listener = TcpListener::from(pod_hold::netns::recv_fd(old.as_raw_fd())?);
+    let listener = TcpListener::from(recv_fd(old.as_raw_fd())?);
     let mut before = Vec::new();
     for _ in 0..streams.min(CHAIN) {
-        before.push(UnixStream::from(pod_hold::netns::recv_fd(old.as_raw_fd())?));
+        before.push(UnixStream::from(recv_fd(old.as_raw_fd())?));
     }
     before.push(old);
     let more = before.len().saturating_sub(CHAIN);

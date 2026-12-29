@@ -50,8 +50,7 @@ pub async fn begin(flags: &Flags, log: &Log) -> Result<Begun, Stopped> {
         let pid = hung.map(|(pid, _)| pid);
         match asked(flags, log, hung.is_none()).await {
             Some(Taken::From(listener, old)) => {
-                let listener = TcpListener::from_std(listener).map_err(super::run::no_listener)?;
-                return Ok(Begun { listener, old, hung: pid });
+                return Ok(Begun { listener: super::run::from_std(listener)?, old, hung: pid });
             }
             #[cfg(target_os = "linux")]
             Some(Taken::Hangs(there)) => hung = ended(there, flags, log).await?.or(hung),

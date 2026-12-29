@@ -111,6 +111,8 @@ const DESCRIPTION: &[&str] = &[
     "To replace a server, start the new one with the same --listen and --status-socket, and with --replace. Do not stop the old one first. The new server gets the listener of the old one, so no connection is refused or lost. The old server stands by for 5 seconds when the new one has the same path, token, Origins and targets. When the new one dies in that time, the old one serves again. It never brings back a token that the new one ended. When more servers replace each other in that time, the last one that lives serves. After that, it goes on for its own --drain and ends with the exit code 0. Its supervisor must not start it again. The first signal after the replacement changes nothing: the old server ends already, and its connections keep their time. The second signal ends it at once.",
     "Only a program that can open the status socket can replace the server. The socket has the mode 0600. No other program can bind the port beside the server. When a replacement fails, the log has the line portal.not_replaced, and the old server goes on. The new one then tries the port itself.",
     "An old server that hangs gives no answer, and --replace alone then ends with port_in_use. With --kill-hung TIME, podportal ends the old server when it gives no answer for TIME. The log has the line portal.hung_ended. podportal does so only when the process is proven to be the old server. The kernel names it for the status socket, and it has the same user. It holds the port, and its command line is podportal serve with the same --status-socket. Its start time did not change during the wait. In each other case, podportal ends with the exit code 81 and changes nothing. A machine that stands still for longer than TIME makes a good server look like one that hangs. This needs Linux 5.3.",
+    "With --supervise, podportal starts a parent, which starts the server again when it dies. The parent holds the port and accepts nothing, so connections wait and none is refused. It holds no token and no connection. The first pause is 50 ms. It doubles up to 5 seconds while servers die in less than one second. The log has the line portal.starts_again.",
+    "SIGTERM or SIGINT to the parent frees the port at once and stops the server, with its --drain. A second signal ends the server at once. The parent ends with the exit code of the server. That code is 128 and the number of the signal when a signal ended the server and it does not start again. A server that cannot start ends the parent too. A new server with --replace that dies three times in a row leaves the port to the old one. The log then has the line portal.gives_up.",
     "With --wait-port, a server waits for a port that another program has. Without it, the server ends at once with port_in_use.",
     "podportal status asks the server at its --status-socket. The server that starts last has the path. podportal check-owner does the check of one owner file and writes its code.",
 ];
@@ -140,6 +142,10 @@ pub fn manual(cmd: clap::Command) -> Manual {
         example(
             "podportal serve --target vm=127.0.0.1:2022 --token-file /run/portal/token --status-socket /run/portal/status.sock --replace --drain 7d",
             "Take the port of the server that runs. That server then ends after its own --drain.",
+        ),
+        example(
+            "podportal serve --target vm=127.0.0.1:2022 --token-file /run/portal/token --status-socket /run/portal/status.sock --replace --kill-hung 2s --supervise",
+            "Take the port, also of a server that hangs, and start the server again each time that it dies.",
         ),
         example("podportal status --socket /run/portal/status.sock --json", "Write the state of the server as JSON."),
         example("podportal check-owner /run/portal/vm.json", "Check the process of one owner file."),

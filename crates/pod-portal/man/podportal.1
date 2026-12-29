@@ -173,6 +173,20 @@ time did not change during the wait. In each other case, podportal ends with
 the exit code 81 and changes nothing. A machine that stands still for longer
 than TIME makes a good server look like one that hangs. This needs Linux 5.3.
 .PP
+With \-\-supervise, podportal starts a parent, which starts the server again
+when it dies. The parent holds the port and accepts nothing, so connections
+wait and none is refused. It holds no token and no connection. The first pause
+is 50 ms. It doubles up to 5 seconds while servers die in less than one
+second. The log has the line portal.starts_again.
+.PP
+SIGTERM or SIGINT to the parent frees the port at once and stops the server,
+with its \-\-drain. A second signal ends the server at once. The parent ends
+with the exit code of the server. That code is 128 and the number of the
+signal when a signal ended the server and it does not start again. A server
+that cannot start ends the parent too. A new server with \-\-replace that dies
+three times in a row leaves the port to the old one. The log then has the line
+portal.gives_up.
+.PP
 With \-\-wait\-port, a server waits for a port that another program has.
 Without it, the server ends at once with port_in_use.
 .PP
@@ -203,6 +217,11 @@ with its own \-\-drain. With no such server, this flag does nothing.
 With \-\-replace, end the old server when it gives no answer for this time,
 and take its port. Its connections end. podportal ends no process that is not
 proven to be the old server: the exit code is 81 then.
+.TP
+\fB\-\-supervise\fR
+Start a parent that starts the server again when it dies. The parent holds the
+port, so no connection is refused until the next server accepts. A signal to
+stop ends both.
 .TP
 \fB\-\-path\fR \fIPATH\fR
 The path of the upgrade. PATH/NAME selects the target NAME. Default: /ws.
@@ -309,6 +328,14 @@ Take the port of the server that runs. That server then ends after its own
 .RS 4
 .nf
 $ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-drain 7d
+.fi
+.RE
+.PP
+Take the port, also of a server that hangs, and start the server again each
+time that it dies.
+.RS 4
+.nf
+$ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-kill\-hung 2s \-\-supervise
 .fi
 .RE
 .SS "podportal status"
@@ -495,6 +522,14 @@ Take the port of the server that runs. That server then ends after its own
 .RS 4
 .nf
 $ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-drain 7d
+.fi
+.RE
+.PP
+Take the port, also of a server that hangs, and start the server again each
+time that it dies.
+.RS 4
+.nf
+$ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-kill\-hung 2s \-\-supervise
 .fi
 .RE
 .PP

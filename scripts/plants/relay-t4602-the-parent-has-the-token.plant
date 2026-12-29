@@ -1,0 +1,6 @@
+# The parent of --supervise keeps the token of the variable in its memory: the
+# test of its memory must fail.
+ENTRY=T-4602
+GROUP=relay
+EXPECT='test a_supervisor_holds_no_token_and_no_connection \.\.\. FAILED'
+RUN='cargo test -p pod-portal --features cli --test supervise -- a_supervisor_holds_no_token_and_no_connection'

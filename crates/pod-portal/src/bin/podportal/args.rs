@@ -15,7 +15,7 @@ use super::log::Shape;
 /// The variable that holds the token.
 const TOKEN_VARIABLE: &str = "PODPORTAL_TOKEN";
 /// The variable that holds the SHA-256 of the token.
-const DIGEST_VARIABLE: &str = "PODPORTAL_TOKEN_SHA256";
+pub const DIGEST_VARIABLE: &str = "PODPORTAL_TOKEN_SHA256";
 
 /// The most bytes of a file of the token or of its digest.
 const TOKEN_MOST: u64 = 4096;
@@ -102,6 +102,14 @@ pub struct Flags {
     /// that is not proven to be the old server: the exit code is 81 then.
     #[arg(long, value_name = "TIME", requires = "replace", value_parser = kill_hung)]
     pub kill_hung: Option<Duration>,
+    /// Start a parent that starts the server again when it dies. The parent holds
+    /// the port, so no connection is refused until the next server accepts. A
+    /// signal to stop ends both.
+    #[arg(long)]
+    pub supervise: bool,
+    /// The mark of the server that a supervisor starts.
+    #[arg(long, hide = true, conflicts_with = "supervise")]
+    pub supervised: bool,
     /// The path of the upgrade. PATH/NAME selects the target NAME.
     #[arg(long, value_name = "PATH", default_value = "/ws")]
     pub path: String,
@@ -190,6 +198,20 @@ impl Given {
         Given { token: taken(TOKEN_VARIABLE), digest: taken(DIGEST_VARIABLE) }
     }
 
+    /// The SHA-256 of the token of a variable, as `flags` want it, in hex digits:
+    /// a supervisor keeps no token. None when no variable has one.
+    #[cfg(target_os = "linux")]
+    pub fn digest(self, flags: &Flags) -> Result<Option<String>, Failure> {
+        match (self.token, self.digest) {
+            (Some(_), Some(_)) => Err(one_place()),
+            (Some(token), None) => {
+                let token = Token::new(&flags.token_header, flags.token_form, token.trim()).map_err(config)?;
+                Ok(Some(token.digest_hex()))
+            }
+            (None, digest) => Ok(digest.map(|digest| digest.trim().to_string())),
+        }
+    }
+
     /// The token `token` alone, with no variable.
     #[cfg(test)]
     pub fn of(token: &str) -> Given {
@@ -245,6 +267,13 @@ fn usage(why: impl Into<String>) -> Failure {
     Failure::new(Stage::Host, Class::Usage, why)
 }
 
+/// A token with no source, or with more than one.
+fn one_place() -> Failure {
+    usage(format!(
+        "give the token in exactly one place: --token-file, --token-sha256-file, {TOKEN_VARIABLE} or {DIGEST_VARIABLE}"
+    ))
+}
+
 impl Flags {
     /// The check of the token, from its one source.
     fn token(&self, given: Given) -> Result<Token, Failure> {
@@ -255,10 +284,7 @@ impl Flags {
             given.digest.is_some(),
         ];
         if sources.iter().filter(|there| **there).count() != 1 {
-            return Err(usage(format!(
-                "give the token in exactly one place: --token-file, --token-sha256-file, {TOKEN_VARIABLE} or \
-                 {DIGEST_VARIABLE}"
-            )));
+            return Err(one_place());
         }
         let (header, form) = (self.token_header.as_str(), self.token_form);
         let token = if let Some(file) = &self.token_file {

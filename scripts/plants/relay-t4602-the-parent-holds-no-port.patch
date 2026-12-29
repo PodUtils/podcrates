@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/bin/podportal/supervise.rs b/crates/pod-portal/src/bin/podportal/supervise.rs
+--- a/crates/pod-portal/src/bin/podportal/supervise.rs
++++ b/crates/pod-portal/src/bin/podportal/supervise.rs
+@@ -200,7 +200,7 @@
+             tokio::select! {
+                 word = words.recv(), if speaks => match word {
+                     // After a signal to stop, the port is free at once.
+-                    Some(Said::Holds(fds)) if !stopped => (self.held, left) = (fds, false),
++                    Some(Said::Holds(fds)) if !stopped => (self.held, left) = (fds.into_iter().take(0).collect(), false),
+                     Some(Said::Holds(_)) => {}
+                     Some(Said::Released) => self.held.truncate(1),
+                     Some(Said::Left) => {

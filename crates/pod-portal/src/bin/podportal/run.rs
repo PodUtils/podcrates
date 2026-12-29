@@ -9,6 +9,7 @@ use pod_portal::{Note, Portal, Started};
 use tokio::net::TcpListener;
 
 use super::args::{Flags, Given};
+use super::kin::Supervisor;
 use super::log::Log;
 use super::manual;
 use super::replace::{self, Entry, Handing};
@@ -22,6 +23,7 @@ const THREADS: usize = 4;
 /// log is open is a line of it: with the log on the error output, that line
 /// is the only one, so that each line there is of the log.
 pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
+    let supervisor = flags.supervised.then(Supervisor::at_input).transpose()?;
     let settings = flags.settings(given)?;
     let memory = super::memory::note(&settings);
     let entry = settings.entry_digest();
@@ -35,7 +37,7 @@ pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
                 log.note(note);
             }
             let portal = Portal::new(settings, Arc::new(move |note: &Note| sink.note(note)))?;
-            let served = runtime.block_on(until_stopped(flags, entry, portal, &log));
+            let served = runtime.block_on(until_stopped(flags, entry, portal, supervisor.as_ref(), &log));
             // A read of an owner file that hangs does not hold the exit.
             runtime.shutdown_timeout(Duration::from_millis(100));
             served
@@ -54,15 +56,29 @@ pub fn serve(flags: &Flags, given: Given) -> Result<i32, Failure> {
     code
 }
 
-async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &Log) -> Result<(), Stopped> {
+async fn until_stopped(
+    flags: &Flags,
+    entry: Entry,
+    portal: Arc<Portal>,
+    supervisor: Option<&Supervisor>,
+    log: &Log,
+) -> Result<(), Stopped> {
     // The signals first: one that comes during the start stops the server too.
     let mut signals = Signals::new()?;
     log.open_again_at_hangup()?;
+    let (starts_before, held) = supervisor.map(Supervisor::start).transpose()?.unwrap_or_default();
+    let begin = async {
+        match held {
+            Some((listener, old)) => Ok(Begun { listener: from_std(listener)?, old, hung: None }),
+            None => start::begin(flags, log).await,
+        }
+    };
     let Begun { mut listener, mut old, hung } = tokio::select! {
-        begun = start::begin(flags, log) => begun?,
+        begun = begin => begun?,
         () = signals.next() => return Ok(()),
     };
-    portal.started(Started { hung_ended: hung });
+    let supervised_by = supervisor.map(|_| std::os::unix::process::parent_id());
+    portal.started(Started { hung_ended: hung, supervisor: supervised_by, starts_before });
     let at = listener.local_addr().unwrap_or(flags.listen);
     let targets: Vec<String> = portal.status().targets.into_iter().map(|target| target.name).collect();
     log.note(
@@ -88,7 +104,12 @@ async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &L
             let served = super::board::serve(path, portal.clone(), handing.clone());
             served.inspect_err(|e| log.note(&Note::warn("portal.no_status").failed(e))).ok()
         });
-        // This server accepts and has the path of the status socket.
+        // This server accepts and has the path of the status socket. The
+        // supervisor hears it before the old server: one of them has the listener
+        // at each moment.
+        if let Some(supervisor) = supervisor {
+            supervisor.holds(&handing);
+        }
         if let Err(e) = handing.serves() {
             log.note(&Note::warn("portal.not_replaced").with("text", e.to_string()));
         }
@@ -98,10 +119,12 @@ async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &L
                 trial = handing.gone() => break Some(trial),
                 () = tokio::time::sleep(replace::STANDBY), if stands_by => {
                     handing.release();
+                    supervisor.into_iter().for_each(Supervisor::released);
                     stands_by = false;
                 }
             }
         };
+        supervisor.into_iter().for_each(Supervisor::left);
         // The end of the task and of the second descriptor closes the listener:
         // the port is free from here, or a new server has it.
         handing.close();
@@ -115,7 +138,7 @@ async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &L
         };
         let Some((again, before)) = again else { break (true, false) };
         log.note(&Note::warn("portal.serves_again").with("text", "the new server died"));
-        listener = TcpListener::from_std(again).map_err(no_listener)?;
+        listener = from_std(again)?;
         old = before;
     };
     let open = portal.status().open;
@@ -147,8 +170,13 @@ async fn until_stopped(flags: &Flags, entry: Entry, portal: Arc<Portal>, log: &L
     Ok(())
 }
 
-pub fn no_listener(e: std::io::Error) -> Failure {
+fn no_listener(e: std::io::Error) -> Failure {
     Failure::caused(Stage::Host, Class::Internal, "a second descriptor of the listener", e)
+}
+
+/// The listener that another process gave.
+pub fn from_std(listener: std::net::TcpListener) -> Result<TcpListener, Failure> {
+    listener.set_nonblocking(true).and_then(|()| TcpListener::from_std(listener)).map_err(no_listener)
 }
 
 /// SIGTERM and SIGINT, one after the other.

@@ -19727,7 +19727,7 @@ sh scripts/plant-each.sh relay-t4601-any-process-is-ended relay-t4601-a-hung-ser
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -19739,16 +19739,37 @@ Read: with no parent, nobody answers after a kill until another program starts t
 
 ## Approach
 
-`serve --supervise`: a small parent holds the listening socket, so no connection is refused. It starts the server again with a pause
-that grows, and ends with it at `SIGTERM`. It holds no token and reads no byte of a session.
+`serve --supervise`: the program starts itself again (`/proc/self/exe`) as the server, over a pair of Unix sockets that is the standard
+input of the server. The server gets the listener as always, also with `--replace`, `--kill-hung` and `--wait-port`. Then it gives the
+parent a second descriptor of it, with the streams of the old servers that stand by (T-4608). The parent accepts nothing. It gives
+each next server the same descriptors.
+
+1. The pause is 50 ms and doubles to 5 s. A server that lived for one second starts it again.
+2. The parent has the SHA-256 of a token of a variable, and reads no file of a token.
+3. SIGTERM and SIGINT go to the server, and the port is free at once. The parent ends with the code of the server.
+4. A server that does not start, that stops, or that ends with 64 or 78 ends the parent. A server that was replaced does too.
+5. A new server that dies three times in a row, each time in less than a second, gives the port back to an old one that stands by.
+
+`status --json` has `supervisor` and `starts_before`. The log has `portal.starts_again` and `portal.gives_up`.
+
+Measured on Linux 6.18 with a debug build: 100 kills, 1.1 s apart, under a load of logins of 4 clients with no pause. No connection of
+235,698 was refused. 254 logins were cut, which are those of the moment of a kill. The next server answered after 101 ms (median), 69
+to 493 ms. The parent has 1.0 MiB of anonymous memory.
+
+T-4600 needs more: the state of a session is in the server and ends with it. The words between the two (`kin.rs`) can carry
+descriptors, so the parent could hold the connection to a target. The offsets of the bytes must then be outside the server too.
+
+Not proven: a parent that hangs, as its server is then not started again, and `--kill-hung` ends the server alone. A server that is
+killed in the moment between the pass of its listener and the word of the new server: its parent starts the next one, and both
+accept on one listener.
 
 ## Prove
 
 ```sh
-cargo test -p pod-portal --all-features
+cargo test -p pod-portal --all-features --test supervise
+cargo test -p pod-portal --all-features --test supervise -- --ignored no_connection_is_refused_in_100_kills
+sh scripts/plant-each.sh relay-t4602-the-parent-holds-no-port relay-t4602-the-parent-has-the-token
 ```
-
-The mark: 100 kills under a load of logins, and no connection is refused.
 
 # T-4603: `podportal`: the owner of a port by its program
 

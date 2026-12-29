@@ -3,7 +3,7 @@
 A server of plain WebSockets (RFC 6455) that copies each one to a TCP
 target that its start names, and the binary `podportal`. TLS ends in front
 of it, at the entry of a platform or a reverse proxy. It needs no root and
-no service manager: one static binary, one port. New code (T-4522); it
+no service manager (`--supervise`): one static binary, one port. New code (T-4522); it
 replaces `dbrelay ws-serve` of Azathothas/ToolKit.
 
 ```sh
@@ -140,8 +140,8 @@ podportal serve ... --listen 0.0.0.0:8080 --status-socket /run/portal/status.soc
 4. After that, or as soon as the new server ends normally, the old one ends its
    connections that wait ahead. It goes on for its own `--drain` and ends with the
    exit code 0.
-5. Do not stop the old server first, and do not let a supervisor start it
-   again.
+5. Do not stop the old server first, and do not let another program start it
+   again. `--supervise` does not.
 
 * Servers can replace each other in less than 5 s. Each old one then stands by
   until the last one served for 5 s. When the last ones die, the last server that
@@ -184,6 +184,44 @@ podportal serve ... --listen 0.0.0.0:8080 --status-socket /run/portal/status.soc
   has. The log has one line `portal.waits`. With no wait, and past it, the start
   ends with `port_in_use` and the exit code 75.
 * Linux only. Another system has `--wait-port` alone.
+
+## A supervisor
+
+A container has no service manager. `--supervise` starts a small parent, which
+starts the server again when it dies:
+
+```sh
+podportal serve ... --status-socket /run/portal/status.sock --supervise
+```
+
+* The parent holds a second descriptor of the listener, and accepts nothing. While
+  no server runs, connects wait in the backlog, and none is refused. The logins
+  that the dead server had are cut.
+* It holds no token. A token of `PODPORTAL_TOKEN` goes to the server as its
+  SHA-256, and the server reads the file of `--token-file`. The parent has no
+  descriptor of a connection.
+* The first pause is 50 ms. It doubles up to 5 s while servers die in less than one
+  second. The log has `portal.starts_again` for each start.
+* SIGTERM or SIGINT to the parent frees the port at once, and the server ends as
+  after its own signal, with its `--drain`. The second one ends it at once. The
+  parent ends with the exit code of the server. SIGHUP goes to both.
+* A server that does not start ends the parent with its code, as without
+  `--supervise`. A server that stops at a signal of its own, or whose setting is
+  wrong at a later start (64 or 78), ends the parent too. A server that a signal
+  ended, and that does not start again, gives 128 and the number of the signal.
+* With `--replace`, the parent holds the streams of the servers that stand by too.
+  When the new server dies, the parent starts it again, and the old one does not
+  come back. After three such deaths in a row, each in less than a second, the
+  parent leaves the port to an old server that stands by. The log has
+  `portal.gives_up`.
+* A server that is replaced ends, and so does its parent.
+* SIGKILL to the parent leaves the server alone: it goes on, with `supervisor` null
+  in its status. The next `--replace --supervise` gives it a parent again.
+* `status` shows the server, with `supervisor` (the process id of the parent) and
+  `starts_before` (the servers that the parent started before this one).
+* The parent does not look whether the server answers. `--kill-hung` of a new
+  server ends one that hangs.
+* Linux only.
 
 ## The answers before the upgrade
 
@@ -301,6 +339,7 @@ listener to a new server ("The replacement of a server"). `reload`, `drain` and
 The result of `status` is `Status`: `version`, `pid`, `since`, `listen`,
 `limit`, `open`, `opened_total`, `ahead`, `ahead_limit`, `ahead_total`,
 `hung_ended` (the process id of the old server that this one ended, or null),
+`supervisor` and `starts_before` ("A supervisor"),
 `refused` (each code with its count), `accepts_failed` (the accepts that
 failed, as with no descriptor left), `draining`, `targets` (`name`,
 `kind`, `open`, `last_error`, `last_error_at`) and `connections` (`id`,
@@ -323,7 +362,8 @@ output or in `--log-file`. The events: `portal.up`, `portal.refused`,
 `ahead`, the `id` of its `portal.ahead`, where it waited), `portal.close`
 (with `why`), `portal.accept_failed`, `portal.memory`, `portal.no_status`,
 `portal.not_replaced`, `portal.hung_ended`, `portal.waits`, `portal.log_kept`, `portal.handed_over`,
-`portal.serves_again`, `portal.stopping` (with `replaced`), `portal.drains`,
+`portal.serves_again`, `portal.starts_again`, `portal.gives_up`,
+`portal.stopping` (with `replaced`), `portal.drains`,
 `portal.down` and `portal.failed`. No line has a token or a header.
 `portal.open` has `request_ms` (from the accept to the whole request),
 `answer_ms` (from there to the `101`) and `dial_ms` (the owner check and the
@@ -361,7 +401,7 @@ lines, and drops lines when 1024 wait.
 | --- | --- |
 | `Settings`, `Settings::new(token, targets)`, `check`, `Bounds`, `MESSAGE_MOST`, `memory_most()`, `memory_over(limit)`, `Fits`, `entry_digest()` (a SHA-256 over what decides who gets in) | the settings of a server and the bounds that the command line does not set |
 | `Portal::new(settings, notes)`, `serve(listener)`, `stop()`, `hand_over()`, `status()` | the server: the accept loop runs until its future is dropped, and `stop` ends the connections; `hand_over` is `stop` for a server whose listener another one has, and lets each accepted request have its answer |
-| `Token::new(header, form, token)`, `Token::of_digest(header, form, digest)`, `opens(&request)`, `Form` | the token: the server keeps its SHA-256 alone and compares in constant time |
+| `Token::new(header, form, token)`, `Token::of_digest(header, form, digest)`, `opens(&request)`, `digest_hex()`, `Form` | the token: the server keeps its SHA-256 alone and compares in constant time |
 | `Target::parse(text, remote)`, `To` | a target of `NAME=ADDR:PORT` or `NAME=@FILE` |
 | `Owner::read(file)`, `check()` | the owner file and its check (Linux; `owner_unreadable` on another system) |
 | `Code::{name, status, sentence, class}` | the answers |

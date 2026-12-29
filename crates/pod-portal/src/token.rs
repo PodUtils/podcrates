@@ -70,6 +70,12 @@ impl Token {
         Token::with(header, form, bytes_of(digest).ok_or("the digest of the token is not 64 hex digits")?)
     }
 
+    /// The SHA-256 of the token, in the 64 hex digits that [`Token::of_digest`]
+    /// takes.
+    pub fn digest_hex(&self) -> String {
+        self.digest.iter().map(|byte| format!("{byte:02x}")).collect()
+    }
+
     /// Its parts, for [`crate::Settings::entry_digest`].
     pub(crate) fn parts(&self) -> [&[u8]; 3] {
         let form: &[u8] = match self.form {

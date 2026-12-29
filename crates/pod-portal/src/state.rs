@@ -60,6 +60,12 @@ pub struct Started {
     /// The process id of the old server that hung and that this one ended.
     #[serde(default)]
     pub hung_ended: Option<u32>,
+    /// The process id of the supervisor, which starts the server again.
+    #[serde(default)]
+    pub supervisor: Option<u32>,
+    /// The servers that the supervisor started before this one.
+    #[serde(default)]
+    pub starts_before: u32,
 }
 
 /// One target of a [`Status`].

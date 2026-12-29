@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/bin/podportal/args.rs b/crates/pod-portal/src/bin/podportal/args.rs
+--- a/crates/pod-portal/src/bin/podportal/args.rs
++++ b/crates/pod-portal/src/bin/podportal/args.rs
+@@ -205,7 +205,8 @@
+         match (self.token, self.digest) {
+             (Some(_), Some(_)) => Err(one_place()),
+             (Some(token), None) => {
+-                let token = Token::new(&flags.token_header, flags.token_form, token.trim()).map_err(config)?;
++                let kept = String::leak(token.trim().to_string());
++                let token = Token::new(&flags.token_header, flags.token_form, kept).map_err(config)?;
+                 Ok(Some(token.digest_hex()))
+             }
+             (None, digest) => Ok(digest.map(|digest| digest.trim().to_string())),
