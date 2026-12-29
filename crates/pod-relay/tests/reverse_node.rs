@@ -458,3 +458,35 @@ async fn a_ready_does_not_wait_behind_another_session_s_bytes() {
     }
     assert!(before < 2 << 20, "{before} bytes of A came before B's ready");
 }
+
+/// A stop goes before what waits for the socket. A session whose last byte went
+/// out, and whose end alone waits, is no interrupted one.
+#[tokio::test]
+async fn a_stop_after_the_last_byte_of_a_session_ends_it_as_a_complete_one() {
+    let (mut relay, stop, task, ends) = start(Local::default());
+    relay.text(HELLO).await;
+    relay.text(&open(A)).await;
+    relay.text(&open(B)).await;
+    let (a, mut b) = (local(&ends, A).await, local(&ends, B).await);
+    relay.expect().await;
+    relay.expect().await;
+    // The bytes of B fill the socket, so the end of A waits.
+    let bulk = tokio::spawn(async move { b.write_all(&vec![7; 4 << 20]).await });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    drop(a);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    stop.notify_one();
+    let mut told = HashMap::new();
+    while told.len() < 2 {
+        let f = relay.expect().await;
+        if f.opcode == frame::OPCODE_TEXT {
+            let text = text_of(&f);
+            told.insert(text.contains(A), text);
+        }
+    }
+    assert_eq!(told[&true], close(A));
+    assert!(told[&false].contains(r#""type":"reject""#), "{told:?}");
+    while relay.expect().await.opcode != frame::OPCODE_CLOSE {}
+    assert!(matches!(task.await.unwrap(), End::Stopped));
+    bulk.abort();
+}

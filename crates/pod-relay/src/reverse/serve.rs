@@ -453,7 +453,18 @@ where
             Out::Stop => {
                 let live: Vec<SessionId> = sessions.live().map(|(id, _)| *id).collect();
                 for id in live {
-                    if let Some(text) = json(control::reject(&id, super::node::stopping_words(&node))) {
+                    // Each byte of a session whose end is the next to go went
+                    // out: it is complete, and this stop interrupts nothing.
+                    let over = |out: &Out| matches!(out, Out::LocalEnd(_));
+                    let complete = match &held {
+                        Some(turn) if turn.key == id => over(&turn.piece),
+                        _ => data.next_is(&id, over),
+                    };
+                    let end = match complete {
+                        true => control::close(&id, None),
+                        false => control::reject(&id, super::node::stopping_words(&node)),
+                    };
+                    if let Some(text) = json(end) {
                         let _ = session.send_text(&text).await;
                     }
                 }

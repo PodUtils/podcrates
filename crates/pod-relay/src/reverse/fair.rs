@@ -214,6 +214,13 @@ impl<K: Eq + Hash + Clone, T> Fair<K, T> {
         self.shared.freed.notify_waiters();
     }
 
+    /// Whether the next piece of the line of `key` is one that `is` takes;
+    /// false for a line that holds none.
+    pub fn next_is(&self, key: &K, is: impl FnOnce(&T) -> bool) -> bool {
+        let state = lock(&self.shared.state);
+        state.lines.get(key).and_then(|line| line.pieces.front()).is_some_and(|(piece, _)| is(piece))
+    }
+
     /// No piece more: the writer takes what is queued, then hears `None`,
     /// and each sender that waits for room hears [`Shut`].
     pub fn shut(&self) {
