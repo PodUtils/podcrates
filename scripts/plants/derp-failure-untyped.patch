@@ -1,11 +1,9 @@
---- a/crates/pod-derp/src/client.rs
-+++ b/crates/pod-derp/src/client.rs
-@@ -221,7 +221,7 @@ impl Dialer {
-             }
-         }
-         let text = format!("no link to the node: {}", missed.join("; "));
--        Err(Failure::new(Stage::Relay, Class::Unavailable, text))
-+        Err(Failure::new(Stage::Session, Class::Protocol, text))
-     }
- 
-     /// The server at `at` is missed, for `why`.
+--- a/crates/pod-derp/src/client/said.rs
++++ b/crates/pod-derp/src/client/said.rs
+@@ -86,5 +86,5 @@ pub(super) fn failure(home: &Server, misses: &[(Server, Why)], bound: Option<Dur
+         None if absent => Class::NotFound,
+         None => Class::Unavailable,
+     };
+-    Failure::new(Stage::Relay, class, text)
++    Failure::new(Stage::Session, Class::Protocol, text)
+ }
