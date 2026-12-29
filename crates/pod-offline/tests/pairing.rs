@@ -19,14 +19,15 @@ fn a_code_pairs_two_identities_through_a_spool_and_a_second_use_is_refused() {
     let spool = Spool::open(scratch.join("spool")).expect("a spool");
     let store = UsedCodes::open(scratch.join("used")).expect("a store");
 
-    let offer = Offer::make(&giver, &code);
+    let issued = 1_000;
+    let offer = Offer::make_at(&giver, &code, issued, pairing::OFFER_WINDOW);
     spool.put(&giver, 1, &offer.encode()).expect("the offer");
     let entry = spool.receive().expect("a read").expect("the offer");
     let offer = Offer::decode(&entry.body).expect("the offer back");
     assert!(offer.verify(&code));
     spool.consume(&entry).expect("the consume");
 
-    let paired = pairing::take(&taker, &store, &offer, &code).expect("the pairing");
+    let paired = pairing::take_at(&taker, &store, &offer, &code, issued + 1).expect("the pairing");
     assert!(paired.verify(&code));
     assert_eq!(paired.identity, taker.public());
     assert_eq!(paired.peer, giver.public());
@@ -39,7 +40,7 @@ fn a_code_pairs_two_identities_through_a_spool_and_a_second_use_is_refused() {
     spool.consume(&entry).expect("the consume");
 
     let reused = UsedCodes::open(scratch.join("used")).expect("the same store");
-    let failed = pairing::take(&taker, &reused, &offer, &code).expect_err("a second use");
+    let failed = pairing::take_at(&taker, &reused, &offer, &code, issued + 2).expect_err("a second use");
     assert_eq!(failed.name(), "code-used");
 }
 
