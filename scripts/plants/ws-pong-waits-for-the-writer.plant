@@ -1,0 +1,6 @@
+# The reader waits for the writer to send its Pong, and two ends stop each other (T-4595).
+ENTRY=T-4595
+GROUP=ws
+EXPECT='test pings_that_cross_on_two_full_streams_stop_neither_end \.\.\. FAILED'
+RUN='cargo test -p pod-ws --all-features --test pings_cross'
+LIMIT=1800

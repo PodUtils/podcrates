@@ -84,6 +84,17 @@ copies the payload one time into a buffer of the pool.
 A session that only sends, and that nobody reads, keeps the buffers of its
 last messages: the read is what sees the rest. `Pool::rest` gives them back.
 
+## The answer to a Ping
+
+The reader of a session answers each Ping, and it never waits for the
+writer. A Pong with no room now waits in the session. It goes out while a
+read waits, or with the next frame of a writer. Only the newest Ping has its
+answer when there is no room for each one (RFC 6455, section 5.5.3). So an
+end that counts its Pongs can get fewer than its Pings on a full link.
+
+A Pong that finds no room for the bound of a write ends the read, after the
+messages that came before.
+
 ## The accept loop
 
 `serve::serve` accepts on the caller's listeners, with the caller's TLS

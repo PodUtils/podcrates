@@ -61,6 +61,13 @@ fn key_of(role: Role, zero_mask: bool) -> Result<Option<[u8; 4]>, SessionError> 
     }
 }
 
+/// The bytes of one frame, as [`write_frame_as`] writes them.
+pub(crate) fn frame_as(role: Role, zero_mask: bool, opcode: u8, payload: &[u8]) -> Result<Vec<u8>, SessionError> {
+    // `encode_slice` writes no key for a server.
+    let key = key_of(role, zero_mask)?.unwrap_or_default();
+    Ok(frame::encode_slice(true, opcode, payload, role, key))
+}
+
 /// Write one frame whose payload is `bytes[at..end]`, as [`write_frame_as`]
 /// does, with no copy of it: the mask goes over the payload in its place, and
 /// the head into the bytes before it, which are the caller's no more.
@@ -111,9 +118,7 @@ where
         write_parts(stream, &head, payload).await.map_err(|e| SessionError::io(&e))?;
         return stream.flush().await.map_err(|e| SessionError::io(&e));
     }
-    // `encode` writes no key for a server.
-    let key = key_of(role, zero_mask)?.unwrap_or_default();
-    let bytes = frame::encode_slice(true, opcode, payload, role, key);
+    let bytes = frame_as(role, zero_mask, opcode, payload)?;
     stream.write_all(&bytes).await.map_err(|e| SessionError::io(&e))?;
     stream.flush().await.map_err(|e| SessionError::io(&e))
 }

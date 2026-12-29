@@ -11929,6 +11929,12 @@ cargo test -p pod-relay-serve --all-features --test ssh_reverse_silent --test ss
 gh workflow run nightly.yml --ref main
 ```
 
+## Correction
+
+2026-12-29: the stream past the cap does not stand still for ever on arm and armv7. It had no byte for 30 s after about 20 MiB, lost its
+link, resumed and came back whole. The test failed because the new link carried the rest under the cap, with no move. On riscv64 the
+test met its limit of 180 s, and the log does not say where. The native i686 job of the same run passed. T-4595 has a cause that fits.
+
 # T-4592: `upstream.yml`: nine crates whose source has new commits
 
 **Source:** `upstream.yml`, run 52306865395, 2026-12-28.

@@ -12,7 +12,8 @@
 //! The limits of a received frame and of a reassembled message are settings
 //! ([`Limits`]): the relay's by default.
 //!
-//! The reader answers Pings itself, ignores Pongs, reassembles fragmented
+//! The reader answers the newest Ping itself, with no wait for the writer,
+//! ignores Pongs, reassembles fragmented
 //! messages, and echoes a Close it did not start (RFC 6455 §5.5.1), unless
 //! its caller answers it later ([`RelaySession::holding_close_answer`]). It
 //! returns data frames and the Close; nothing else reaches the caller.
@@ -42,6 +43,8 @@ mod ahead;
 mod first;
 // The messages both ways, and the window of an upload.
 mod flow;
+// The Pong that this side owes.
+mod owed;
 // The reading half: its buffers and the fragments of a message.
 mod reader;
 // The constructors of the roads of the relay.
@@ -54,6 +57,7 @@ mod settings;
 use ahead::Ahead;
 pub use ahead::ReadAhead;
 pub use first::First;
+use owed::Owed;
 pub use reader::Message;
 use reader::Reader;
 
@@ -72,6 +76,8 @@ pub struct RelaySession<S = crate::url::Stream> {
     /// The one count of what the reader keeps ahead ([`RelaySession::ahead`]).
     ahead: Arc<AtomicUsize>,
     writer: Mutex<WriteHalf<S>>,
+    /// The answer to the far end's newest Ping, for which no read waits.
+    owed: Owed,
     /// The buffers of the messages both ways, used again and again.
     pool: Arc<Pool>,
     close_sent: AtomicBool,
@@ -156,6 +162,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
             }),
             ahead,
             writer: Mutex::new(write),
+            owed: Owed::default(),
             pool: Arc::default(),
             close_sent: AtomicBool::new(false),
             pongs: AtomicU64::new(0),
@@ -356,8 +363,8 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     }
 
     /// The next message, or the Close, of the bytes that were read already.
-    /// It can write (a Pong, the answer to a Close), so a caller that may
-    /// stop its wait stops it in [`RelaySession::fill`].
+    /// It waits only to write a Close, after which this side reads no more, so
+    /// a caller that may stop its wait stops it in [`RelaySession::fill`].
     async fn buffered(&self, reader: &mut Reader<S>, pooled: bool) -> Result<Option<Message>, SessionError> {
         let pool = pooled.then_some(&self.pool);
         loop {
@@ -380,7 +387,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                     // Answered unless a Close already arrived, and never echoed
                     // when it breaks the control-frame size limit.
                     if body.len() <= frame::MAX_CONTROL_PAYLOAD && !reader.close_received {
-                        self.write(frame::OPCODE_PONG, &body).await?;
+                        self.owe(&body).await;
                     }
                 }
                 frame::OPCODE_PONG => {
@@ -395,6 +402,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 }
                 frame::OPCODE_CLOSE => {
                     reader.close_received = true;
+                    self.owe_nothing();
                     // A held answer is the caller's, with its own code.
                     if !self.hold_close && !self.close_sent.swap(true, Ordering::SeqCst) {
                         // Echo the status code, as RFC 6455 §5.5.1 requires.
@@ -419,7 +427,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// The oldest bytes that were read ahead, else one read of the socket,
     /// within the idle bound. A drop of its future loses no byte. After [`REST`]
     /// with no byte the buffers of the session go.
-    async fn fill(&self, reader: &mut Reader<S>) -> Result<(), SessionError> {
+    async fn read_some(&self, reader: &mut Reader<S>) -> Result<(), SessionError> {
         if let Some(part) = reader.ahead.take() {
             reader.pending.extend_from_slice(&part);
             return Ok(());

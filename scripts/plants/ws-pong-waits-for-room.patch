@@ -1,0 +1,13 @@
+diff --git a/crates/pod-ws/src/session/owed.rs b/crates/pod-ws/src/session/owed.rs
+index 89453106c..25d947255 100644
+--- a/crates/pod-ws/src/session/owed.rs
++++ b/crates/pod-ws/src/session/owed.rs
+@@ -106,7 +106,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
+     /// else as the module says. It does not wait.
+     pub(super) async fn owe(&self, payload: &[u8]) {
+         self.owed.state().next = Some(payload.to_vec());
+-        self.try_to_pay().await;
++        let _ = poll_fn(|cx| self.poll_pay(cx)).await;
+     }
+ 
+     /// The far end's Close came: a Ping before it needs no answer. A Pong that

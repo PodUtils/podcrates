@@ -5,14 +5,17 @@
 //! byte went is then as never sent. A frame that is cut in its middle ends
 //! the way out, as the peer would read the next frame as the rest of it.
 
+use std::future::poll_fn;
 use std::io::{self, IoSlice};
 use std::pin::Pin;
 use std::sync::atomic::Ordering;
 use std::task::{Context, Poll};
 
 use tokio::io::{AsyncRead, AsyncWrite, WriteHalf};
+use tokio::time::Instant;
 
 use super::RelaySession;
+use super::owed::Turn;
 use crate::error::SessionError;
 use crate::frame;
 use crate::wire::{write_frame_as, write_frame_placed};
@@ -84,6 +87,20 @@ impl<S> RelaySession<S> {
             window.end();
         }
     }
+
+    /// The way out passed the bound of a write: no frame goes after it.
+    pub(super) fn stalled(&self) -> SessionError {
+        self.cut.store(true, Ordering::SeqCst);
+        self.no_more_counts();
+        let (peer, limit) = (self.peer_name, self.write_timeout.as_secs());
+        SessionError::WriteStalled(format!("sending to {peer} stalled for {limit}s"))
+    }
+
+    /// The error of each frame after a cut.
+    pub(super) fn was_cut(&self) -> SessionError {
+        let peer = self.peer_name;
+        SessionError::WriteStalled(format!("a frame to {peer} was cut in its middle: no more can go"))
+    }
 }
 
 /// The payload of a frame that goes out.
@@ -107,10 +124,24 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     }
 
     async fn put(&self, opcode: u8, len: usize, payload: Payload<'_>) -> Result<(), SessionError> {
-        let mut writer = self.writer.lock().await;
-        let peer = self.peer_name;
+        let done = self.put_in_turn(opcode, len, payload).await;
+        // A Ping that came while the frame went left its Pong to this writer.
+        self.try_to_pay().await;
+        done
+    }
+
+    async fn put_in_turn(&self, opcode: u8, len: usize, payload: Payload<'_>) -> Result<(), SessionError> {
+        let mut turn = Turn::of(self);
+        let half = turn.half().await;
         if self.cut.load(Ordering::SeqCst) {
-            return Err(SessionError::WriteStalled(format!("a frame to {peer} was cut in its middle: no more can go")));
+            return Err(self.was_cut());
+        }
+        let until = Instant::now() + self.write_timeout;
+        // A Pong that went in part is whole before this frame starts.
+        let paid = tokio::time::timeout_at(until, poll_fn(|cx| self.poll_owed(half, cx))).await;
+        if let Err(e) = paid.unwrap_or_else(|_| Err(self.stalled())) {
+            self.no_more_counts();
+            return Err(e);
         }
         let counted = if opcode == frame::OPCODE_BINARY { len } else { 0 };
         // Counted before the first byte goes, so that no count of the relay
@@ -118,7 +149,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         if let Some(window) = &self.window {
             window.sends(counted);
         }
-        let mut sending = Sending { half: &mut *writer, session: self, counted, began: false, whole: false };
+        let mut sending = Sending { half, session: self, counted, began: false, whole: false };
         let written = async {
             match payload {
                 Payload::Kept(payload) => {
@@ -129,7 +160,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 }
             }
         };
-        let ended = tokio::time::timeout(self.write_timeout, written).await;
+        let ended = tokio::time::timeout_at(until, written).await;
         let done = match ended {
             Ok(done) => {
                 // Its own end, with a word of its own; only a dropped write
@@ -137,11 +168,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 sending.whole = true;
                 done
             }
-            Err(_) => {
-                self.cut.store(true, Ordering::SeqCst);
-                let limit = self.write_timeout.as_secs();
-                Err(SessionError::WriteStalled(format!("sending to {peer} stalled for {limit}s")))
-            }
+            Err(_) => Err(self.stalled()),
         };
         if done.is_err() {
             self.no_more_counts();

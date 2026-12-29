@@ -1,0 +1,6 @@
+# A writer leaves the Pong of a Ping that came while its frame went (T-4595).
+ENTRY=T-4595
+GROUP=ws
+EXPECT='test a_writer_sends_the_pong_that_waited_for_its_frame \.\.\. FAILED'
+RUN='cargo test -p pod-ws --all-features --test pings_cross'
+LIMIT=1800

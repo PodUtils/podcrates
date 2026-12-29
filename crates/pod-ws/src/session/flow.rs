@@ -50,8 +50,9 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     pub async fn discard(&self) {
         let mut reader = self.reader.lock().await;
         loop {
+            // No Pong is owed after the Close that ended the session.
             reader.pending.clear();
-            if self.fill(&mut reader).await.is_err() {
+            if self.read_some(&mut reader).await.is_err() {
                 return;
             }
         }
