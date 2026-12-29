@@ -18,7 +18,7 @@
 //! budget by what it can hold ([`super::budget`]). A session whose
 //! client asked it to end with its link ([`super::once`], podssh T-612) is
 //! forgotten, and its target shut, as its link ends, whatever the end. A new
-//! session holds its place from before the dial of its target ([`place`]).
+//! session holds its place from before the dial of its target (`place`).
 //! The sessions go to the binary that takes this one's place, and come from
 //! the one before, in [`crate::handover`].
 

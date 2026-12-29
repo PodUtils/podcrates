@@ -117,6 +117,15 @@ fn moving_at(move_at: usize) -> Settings {
     Settings { move_bytes: move_at as u64, ..Settings::default() }
 }
 
+/// The settings of a session on the pair's road under a cap of [`CAP`], whose
+/// heads the window counts.
+fn under_the_cap() -> Settings {
+    let window = pod_session::replay::PAIR_WINDOW;
+    let move_at = resume::move_under(CAP as u64, window).expect("a move under 1 MiB with the window of the pair");
+    let settings = Settings { pair_window: window, ..moving_at(move_at as usize) }.on_the_pair();
+    settings.under_cap(CAP as u64).expect("the move fits the cap")
+}
+
 /// `len` bytes each way through links capped at `cap`, with `settings` at
 /// both ends, whose new link never comes when `fails`: the notes, and the
 /// count of links that met their cap.
@@ -186,13 +195,12 @@ async fn moved(settings: Settings, cap: usize, paced: bool, len: usize, fails: b
     (notes, capped.load(Ordering::SeqCst))
 }
 
+/// Both ends know a window, and the client moves at [`resume::move_under`] of
+/// the cap: the count of bytes that the old link can still carry does not
+/// depend on the time of the new link's handshake, also on a busy host.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_session_moves_before_each_cap() {
-    // Both directions count toward the cap. Under an emulator the
-    // handshake of the new link outlasts a margin of 256 KiB at the scaled
-    // pace, so the margin is 512 KiB there.
-    let move_at = if pod_testkit::host::emulated() { CAP / 2 } else { CAP * 3 / 4 };
-    let (notes, capped) = moved(moving_at(move_at), CAP, true, 8 * MIB, false).await;
+    let (notes, capped) = moved(under_the_cap(), CAP, true, 8 * MIB, false).await;
     let moves = notes.iter().filter(|n| matches!(n, Note::Moved { .. })).count();
     let losses: Vec<&Note> = notes.iter().filter(|n| !matches!(n, Note::Moved { .. })).collect();
     assert!(moves > 8, "{moves} moves for 16 MiB under a cap of 1 MiB");
@@ -242,10 +250,8 @@ async fn a_failed_move_does_not_stall_the_session() {
 /// loses its link.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sessions_at_the_move_under_a_cap_never_meet_it() {
-    let window = pod_session::replay::PAIR_WINDOW;
-    let move_at = resume::move_under(CAP as u64, window).expect("a move under 1 MiB with the window of the pair");
-    let settings = Settings { pair_window: window, ..moving_at(move_at as usize) }.on_the_pair();
-    let settings = settings.under_cap(CAP as u64).expect("the move fits the cap");
+    let settings = under_the_cap();
+    let move_at = settings.move_bytes;
     let runs: Vec<_> = (0..4).map(|_| tokio::spawn(moved(settings, CAP, false, 2 * MIB, false))).collect();
     for run in runs {
         let (notes, capped) = run.await.unwrap();
