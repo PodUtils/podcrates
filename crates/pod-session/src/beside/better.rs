@@ -95,7 +95,7 @@ async fn answer<L: AsyncRead + Unpin>(link: L) -> Option<Greeted<L>> {
     let mut got = greeted(link).await.ok()?;
     let mut decoder = Decoder::new();
     decoder.push(&got.first);
-    let mut buf = [0; 4096];
+    let mut buf = vec![0; 4096];
     loop {
         if let Some(record) = decoder.next().ok()? {
             let Record::Greeting(hello) = record else { return None };

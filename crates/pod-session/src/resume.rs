@@ -216,7 +216,9 @@ where
         // it has, with no new link beside it; an `END` is not.
         let closing = carry.closing();
         let (ended, candidate) = {
-            let pump = pump::run(&mut app, link, decoder, &mut carry, &watch);
+            // Each part of the driver is on the heap, one time for each link: all
+            // of them in one future overflow the stack of a small thread.
+            let mut pump = Box::pin(pump::run(&mut app, link, decoder, &mut carry, &watch));
             // A new link beside this one, greeted while this one goes on: a
             // move before the relay's limits, or a spare when it went silent.
             let plan = Plan {
@@ -231,12 +233,9 @@ where
                 hearing: &hearing,
                 said: &said,
             };
-            let beside = beside::next(plan, &mut connect);
-            tokio::pin!(pump);
-            tokio::pin!(beside);
+            let mut beside = Box::pin(beside::next(plan, &mut connect));
             'watch: loop {
-                let candidate = beside::better::candidate(&mut offers, since);
-                tokio::pin!(candidate);
+                let mut candidate = Box::pin(beside::better::candidate(&mut offers, since));
                 loop {
                     tokio::select! {
                         ended = &mut pump => break 'watch (ended, None),
@@ -247,9 +246,10 @@ where
                             }
                             // The old link carries the session while the new one proves
                             // itself, so a far end that never answers costs it nothing.
-                            let prepare = prepare_better(new, &established, &state, settings, entropy);
-                            let prepare = tokio::time::timeout(beside::better::CONFIRM_WAIT, prepare);
-                            tokio::pin!(prepare);
+                            let mut prepare = Box::pin(tokio::time::timeout(
+                                beside::better::CONFIRM_WAIT,
+                                prepare_better(new, &established, &state, settings, entropy),
+                            ));
                             let result = loop {
                                 tokio::select! {
                                     ended = &mut pump => break 'watch (ended, None),
@@ -313,13 +313,13 @@ where
                 note(Note::Lost { why });
                 lost_said = true;
             }
-            let resumed = async {
+            let resumed = Box::pin(async {
                 let shaken = match candidate {
                     Candidate::Greeted(new) => prove(new, &established, &carry.state, settings, entropy, false).await?,
                     Candidate::Confirmed(shaken) => shaken.moved(&carry.state),
                 };
                 resend(shaken, &mut carry).await
-            };
+            });
             match tokio::time::timeout(client::HANDSHAKE_LIMIT, resumed).await {
                 Ok(Ok((new, new_decoder, resent))) => {
                     // The far end's `ACCEPT` answers each question.
@@ -366,8 +366,16 @@ where
             say_lost(&mut unsaid, &mut note);
         }
         let bounds = of_road.is_none();
-        let resumed =
-            resume_loop(&ended, &established, &mut carry, settings, (&mut connect, bounds), &mut note, unsaid, entropy);
+        let resumed = Box::pin(resume_loop(
+            &ended,
+            &established,
+            &mut carry,
+            settings,
+            (&mut connect, bounds),
+            &mut note,
+            unsaid,
+            entropy,
+        ));
         match resumed.await {
             Resumed::On(new, new_decoder) => {
                 road += 1;
