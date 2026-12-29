@@ -16,7 +16,7 @@ use tokio::net::TcpListener;
 use crate::code::{Code, Refusal};
 use crate::note::{Note, Notes};
 use crate::quiet::{self, Room};
-use crate::state::{State, Status, TELL_EVERY};
+use crate::state::{Started, State, Status, TELL_EVERY};
 use crate::target::{Target, To};
 use crate::token::{Token, check_header, sole};
 use crate::waiting::Waiting;
@@ -287,6 +287,12 @@ impl Portal {
 
     pub(crate) fn note(&self, note: Note) {
         (self.notes)(&note);
+    }
+
+    /// Show how the process of this server started in its status. The first call
+    /// counts.
+    pub fn started(&self, how: Started) {
+        self.state.started(how);
     }
 
     /// The state of the server now.

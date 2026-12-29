@@ -165,6 +165,21 @@ podportal serve ... --listen 0.0.0.0:8080 --status-socket /run/portal/status.soc
   bind beside the server, and take a part of the connections with their tokens.
 * Only a program of the same user can replace the server: the status socket has
   the mode 0600, and each side checks the user of the other.
+* An old server that hangs gives no answer. `--replace` alone gives up after 10 s,
+  and the start ends with `port_in_use`. With `--kill-hung TIME` (10 minutes at
+  most), a new server ends the old one with SIGKILL after TIME with no answer, and
+  takes its port. The sessions of the old one end. The log has
+  `portal.hung_ended`, and `status` has `hung_ended`.
+* `--kill-hung` ends a process only when all of this holds, while a pidfd holds
+  the process, so that no later process with its id can be meant: the kernel names
+  it for the status socket (or it is the only one that passes the rest, when that
+  socket takes no connection), it has the same start time before and after the
+  wait, each of its user ids is the one of the new server, it holds each socket
+  that listens at the address, and its command line is `serve` with a
+  `--status-socket` that leads to the same socket. Else the start ends with
+  `old_hangs` and the exit code 81, and no process ends. Linux 5.3 or newer.
+* A machine that stands still for longer than TIME makes a good server look like
+  one that hangs.
 * `--wait-port TIME` (1 hour at most) waits for a port that another program
   has. The log has one line `portal.waits`. With no wait, and past it, the start
   ends with `port_in_use` and the exit code 75.
@@ -285,6 +300,7 @@ listener to a new server ("The replacement of a server"). `reload`, `drain` and
 
 The result of `status` is `Status`: `version`, `pid`, `since`, `listen`,
 `limit`, `open`, `opened_total`, `ahead`, `ahead_limit`, `ahead_total`,
+`hung_ended` (the process id of the old server that this one ended, or null),
 `refused` (each code with its count), `accepts_failed` (the accepts that
 failed, as with no descriptor left), `draining`, `targets` (`name`,
 `kind`, `open`, `last_error`, `last_error_at`) and `connections` (`id`,
@@ -306,7 +322,7 @@ output or in `--log-file`. The events: `portal.up`, `portal.refused`,
 `portal.ahead`, `portal.ahead_close` (with `why`), `portal.open` (with
 `ahead`, the `id` of its `portal.ahead`, where it waited), `portal.close`
 (with `why`), `portal.accept_failed`, `portal.memory`, `portal.no_status`,
-`portal.not_replaced`, `portal.waits`, `portal.log_kept`, `portal.handed_over`,
+`portal.not_replaced`, `portal.hung_ended`, `portal.waits`, `portal.log_kept`, `portal.handed_over`,
 `portal.serves_again`, `portal.stopping` (with `replaced`), `portal.drains`,
 `portal.down` and `portal.failed`. No line has a token or a header.
 `portal.open` has `request_ms` (from the accept to the whole request),
@@ -350,6 +366,8 @@ lines, and drops lines when 1024 wait.
 | `Owner::read(file)`, `check()` | the owner file and its check (Linux; `owner_unreadable` on another system) |
 | `Code::{name, status, sentence, class}` | the answers |
 | `Status`, `TargetStatus`, `ConnectionStatus` | the state, with serde |
+| `Portal::started(Started)` | what the status shows of the start of the process |
+| `OldServer::at(status, pid)`, `end(listen, limit)`, `HungEnded` | the end of an old server that hangs, with its proof (Linux) |
 | `Note`, `Notes` | one line of the log for the sink of the caller |
 
 The library reads no variable, prints nothing and starts no thread of its

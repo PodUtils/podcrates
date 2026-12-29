@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/hung.rs b/crates/pod-portal/src/hung.rs
+--- a/crates/pod-portal/src/hung.rs
++++ b/crates/pod-portal/src/hung.rs
+@@ -75,7 +75,7 @@
+             // Last: each read above was of this process.
+             ("it changed", &|| process.start().as_ref() == Some(&self.start) && !self.handle.ended(Duration::ZERO)),
+         ];
+-        let not = checks.into_iter().find(|(_, holds)| !holds())?;
++        let not = checks.into_iter().find(|(_, holds)| !holds()).filter(|_| self.pid == 0)?;
+         Some(format!("the process {} is not proven to be the old server: {}", self.pid, not.0))
+     }
+ }

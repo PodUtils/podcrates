@@ -163,6 +163,16 @@ socket has the mode 0600. No other program can bind the port beside the
 server. When a replacement fails, the log has the line portal.not_replaced,
 and the old server goes on. The new one then tries the port itself.
 .PP
+An old server that hangs gives no answer, and \-\-replace alone then ends with
+port_in_use. With \-\-kill\-hung TIME, podportal ends the old server when it
+gives no answer for TIME. The log has the line portal.hung_ended. podportal
+does so only when the process is proven to be the old server. The kernel names
+it for the status socket, and it has the same user. It holds the port, and its
+command line is podportal serve with the same \-\-status\-socket. Its start
+time did not change during the wait. In each other case, podportal ends with
+the exit code 81 and changes nothing. A machine that stands still for longer
+than TIME makes a good server look like one that hangs. This needs Linux 5.3.
+.PP
 With \-\-wait\-port, a server waits for a port that another program has.
 Without it, the server ends at once with port_in_use.
 .PP
@@ -188,6 +198,11 @@ Wait for the port for at most this time when another program has it. Default:
 Take the listener of the server that answers at \-\-status\-socket. No
 connection is refused or lost. The old server then ends as after a signal,
 with its own \-\-drain. With no such server, this flag does nothing.
+.TP
+\fB\-\-kill\-hung\fR \fITIME\fR
+With \-\-replace, end the old server when it gives no answer for this time,
+and take its port. Its connections end. podportal ends no process that is not
+proven to be the old server: the exit code is 81 then.
 .TP
 \fB\-\-path\fR \fIPATH\fR
 The path of the upgrade. PATH/NAME selects the target NAME. Default: /ws.
@@ -270,6 +285,8 @@ Print the help of this command.
 \fBRules:\fR
 .PP
 \-\-replace needs \-\-status\-socket.
+.PP
+\-\-kill\-hung needs \-\-replace.
 .PP
 \fBExamples:\fR
 .PP
@@ -454,6 +471,10 @@ The token, its digest or its file is not valid. Do not start again.
 \fB79\fR (policy)
 The port has another owner (foreign_listener), or it is not on the loopback
 (beyond_loopback).
+.TP
+\fB81\fR (hung)
+With \-\-kill\-hung, the old server gave no answer (old_hangs). Its process is
+not proven to be the old server, or it did not end.
 .SH "EXAMPLES"
 Serve one target at /ws, with the token in Authorization.
 .RS 4

@@ -65,6 +65,13 @@ impl Trial {
     }
 }
 
-pub fn take(_status: &Path, _at: SocketAddr) -> Result<Option<(TcpListener, Old)>, Failure> {
+/// What a status socket of this system gives: no listener comes from it.
+#[allow(dead_code)]
+pub enum Taken {
+    Nobody,
+    From(TcpListener, Old),
+}
+
+pub fn take(_status: &Path, _at: SocketAddr, _hangs: Option<Duration>) -> Result<Taken, Failure> {
     Err(Failure::new(Stage::Host, Class::Unsupported, "this system does not pass a listener between programs"))
 }

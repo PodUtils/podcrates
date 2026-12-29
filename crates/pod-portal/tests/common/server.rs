@@ -110,3 +110,21 @@ pub async fn made(socket: &str) {
     })
     .await;
 }
+
+/// Wait until the server with the process id `pid` answers at `socket`, and give
+/// its status.
+pub async fn answers(socket: &str, pid: u32) -> pod_portal::Status {
+    soon("the status of the new server", async {
+        loop {
+            let (code, json, _) = run(&["status", "--socket", socket, "--json"]);
+            if code == Some(0) {
+                let status: pod_portal::Status = serde_json::from_str(&json).unwrap();
+                if status.pid == pid {
+                    return status;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+}

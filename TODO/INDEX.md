@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1726 entries: 236 open, 94 partial, 11 blocked, 1385 done.**
+**1726 entries: 235 open, 95 partial, 11 blocked, 1385 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 15 | 50 | 0 | 365 | 430 |
+| P1 | 14 | 51 | 0 | 365 | 430 |
 | P2 | 113 | 23 | 7 | 742 | 885 |
 | P3 | 108 | 19 | 4 | 272 | 403 |
-| **All** | 236 | 94 | 11 | 1385 | 1726 |
+| **All** | 235 | 95 | 11 | 1385 | 1726 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1756,7 +1756,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4592](upkeep.md) | P2 | M | M5 | chore | open | `upstream.yml`: nine crates whose source has new commits |
 | [T-4595](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`: two ends whose Pings cross on a full link stop each other |
 | [T-4600](relay.md) | P1 | M | M2 | feature | open | `podportal`: a session that goes on after a broken WebSocket |
-| [T-4601](relay.md) | P1 | S | M2 | feature | open | `podportal`: a new server takes the port from one that hangs |
+| [T-4601](relay.md) | P1 | S | M2 | feature | partial | `podportal`: a new server takes the port from one that hangs |
 | [T-4602](relay.md) | P1 | M | M2 | feature | open | `podportal`: a parent that starts the server again |
 | [T-4603](relay.md) | P2 | S | M2 | feature | open | `podportal`: the owner of a port by its program |
 | [T-4604](relay.md) | P2 | S | M2 | feature | open | `podportal`: a login waits a moment for a place |

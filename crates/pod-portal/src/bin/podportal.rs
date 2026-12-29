@@ -20,6 +20,8 @@ mod replace;
 mod replace;
 #[path = "podportal/run.rs"]
 mod run;
+#[path = "podportal/start.rs"]
+mod start;
 
 use std::io::Write;
 use std::path::PathBuf;

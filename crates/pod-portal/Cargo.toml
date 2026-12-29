@@ -81,6 +81,10 @@ name = "cli"
 required-features = ["cli"]
 
 [[test]]
+name = "hung"
+required-features = ["cli"]
+
+[[test]]
 name = "memory"
 required-features = ["cli"]
 

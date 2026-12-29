@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/bin/podportal/replace.rs b/crates/pod-portal/src/bin/podportal/replace.rs
+--- a/crates/pod-portal/src/bin/podportal/replace.rs
++++ b/crates/pod-portal/src/bin/podportal/replace.rs
+@@ -389,7 +389,7 @@
+         Err(pod_control::Error::Remote(fault)) if fault.code == Code::BadParams => asked(false)?,
+         answer => answer,
+     };
+-    if let (Err(pod_control::Error::Timeout), Some(there)) = (&answer, there) {
++    if let (Err(pod_control::Error::Closed), Some(there)) = (&answer, there) {
+         return Ok(Taken::Hangs(there));
+     }
+     let answer =

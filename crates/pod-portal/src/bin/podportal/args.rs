@@ -26,6 +26,7 @@ const DEAD_AFTER: Rule = Rule::new("--dead-after", SPAN, Kind::Span, 2, DAY);
 const STALL_AFTER: Rule = Rule::new("--stall-after", SPAN, Kind::Span, 1, 2 * DAY);
 const DRAIN: Rule = Rule::new("--drain", SPAN, Kind::Span, 0, 7 * DAY);
 const WAIT_PORT: Rule = Rule::new("--wait-port", SPAN, Kind::Span, 0, 60 * 60);
+const KILL_HUNG: Rule = Rule::new("--kill-hung", SPAN, Kind::Span, 1, 10 * 60);
 const AHEAD_LIFE: Rule = Rule::new("--ahead-life", SPAN, Kind::Span, 1, DAY);
 const MAX_MESSAGE: Rule = Rule::new("--max-message", SIZE, Kind::Bytes, 1, MESSAGE_MOST as u64);
 
@@ -47,6 +48,10 @@ fn drain(raw: &str) -> Result<Duration, String> {
 
 fn wait_port(raw: &str) -> Result<Duration, String> {
     number::check(&WAIT_PORT, raw).map(Duration::from_secs)
+}
+
+fn kill_hung(raw: &str) -> Result<Duration, String> {
+    number::check(&KILL_HUNG, raw).map(Duration::from_secs)
 }
 
 fn ahead_life(raw: &str) -> Result<Duration, String> {
@@ -92,6 +97,11 @@ pub struct Flags {
     /// nothing.
     #[arg(long, requires = "status_socket")]
     pub replace: bool,
+    /// With --replace, end the old server when it gives no answer for this
+    /// time, and take its port. Its connections end. podportal ends no process
+    /// that is not proven to be the old server: the exit code is 81 then.
+    #[arg(long, value_name = "TIME", requires = "replace", value_parser = kill_hung)]
+    pub kill_hung: Option<Duration>,
     /// The path of the upgrade. PATH/NAME selects the target NAME.
     #[arg(long, value_name = "PATH", default_value = "/ws")]
     pub path: String,

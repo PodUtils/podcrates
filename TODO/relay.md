@@ -19681,7 +19681,7 @@ The mark: a cut of 45 s in the middle of 64 MiB each way loses no byte.
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -19692,19 +19692,33 @@ nobody serves.
 
 - Measured by a consumer with a stopped old server: 10.2 s, then 75.
 - Not known: what makes a server hang. The test stops it with a signal.
+- Read: the kernel names the process that called `listen` for each connect to its socket (`SO_PEERCRED`). A process id can come again,
+  so a pidfd holds the process before the wait.
 
 ## Approach
 
-`--replace --kill-hung TIME`: the same user, the same status socket, and no answer in TIME. Then the new server ends the old process,
-whose id and start time the socket file proves, and takes the port. A code of its own says that the old one hung.
+`--replace --kill-hung TIME`, from 1 s to 10 minutes. The new server ends the old one with SIGKILL after TIME with no answer at the
+status socket. The proof: the process that the kernel names, held by a pidfd; the same start time before and after the wait; the same
+user in each id; each listening socket of the address; the command line `serve` with a `--status-socket` that leads to the same
+socket. Without the proof the start ends with `old_hangs` and the exit code 81, and no process ends.
+
+A status socket whose line of connects is full names no process. Then exactly one process of the host must pass the rest.
+
+After the end the new server tries the port and the status socket in turn for 5 s: a server that stood by, or the supervisor of the
+old one, can have the port.
+
+Measured on Linux 6.18 with a time of 2 s: a login 2.09 s after the start of the new server, and 2.12 s with a full line of connects.
+
+Not proven: a server whose thread of the status answers while its accepts hang. It gives its listener as a good one does, and stays as
+a process. Not proven: a kernel before 5.3, which has no pidfd; there the start ends with 81.
 
 ## Prove
 
 ```sh
-cargo test -p pod-portal --all-features --test replace
+cargo test -p pod-portal --all-features --test hung
+cargo test -p pod-portal --all-features --lib hung::tests
+sh scripts/plant-each.sh relay-t4601-any-process-is-ended relay-t4601-a-hung-server-stays
 ```
-
-The mark: less than 13 s with a time of 2 s, and never the end of a process of another program.
 
 # T-4602: `podportal`: a parent that starts the server again
 

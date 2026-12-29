@@ -11,23 +11,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use common::{TOKEN, ask, echo, good, limit, soon};
-use server::{Dir, Server, made, podportal, run};
+use server::{Dir, Server, answers, made, podportal, run};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
-
-/// Wait until the server with the process id `pid` answers at `socket`.
-async fn answers(socket: &str, pid: u32) {
-    soon("the status of the new server", async {
-        loop {
-            let (code, json, _) = run(&["status", "--socket", socket, "--json"]);
-            if code == Some(0) && serde_json::from_str::<pod_portal::Status>(&json).unwrap().pid == pid {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await;
-}
 
 /// Clients connect with no pause while ten new servers take the port, one
 /// after the other: each one gets its upgrade and the first bytes of its

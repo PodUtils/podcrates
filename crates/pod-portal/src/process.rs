@@ -1,0 +1,74 @@
+//! One process of this host by its `/proc`: its start, its user, its sockets
+//! and its command line, for the owner of a target and for an old server that
+//! hangs.
+
+use std::collections::HashSet;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use pod_hostprobe::net::listen::host::socket_link_inode;
+
+use crate::code::Code;
+
+/// The index of field 22 in the fields after the name, which starts at
+/// field 3.
+const START: usize = 22 - 3;
+
+/// A process id, and what `/proc` tells of it now.
+pub(crate) struct Process {
+    /// Its directory.
+    pub(crate) dir: PathBuf,
+}
+
+impl Process {
+    /// The process `pid` of the `/proc` under `root`.
+    pub(crate) fn of(root: &Path, pid: u32) -> Process {
+        Process { dir: root.join(format!("proc/{pid}")) }
+    }
+
+    /// The start of the process: field 22 of its `stat`. A process that ended
+    /// and that no parent reaped keeps its entry: it is gone too.
+    pub(crate) fn start(&self) -> Option<String> {
+        let stat = std::fs::read(self.dir.join("stat")).ok()?;
+        let stat = String::from_utf8_lossy(&stat);
+        let fields = pod_core::proc_stat::after_name(&stat)?;
+        let ended = matches!(fields.first(), None | Some(&"Z" | &"X" | &"x"));
+        fields.get(START).filter(|_| !ended).map(|start| start.to_string())
+    }
+
+    /// Whether each user id of the process (real, effective, saved and of the
+    /// file system) is `uid`.
+    pub(crate) fn is_of(&self, uid: u32) -> bool {
+        let status = std::fs::read(self.dir.join("status")).unwrap_or_default();
+        let status = String::from_utf8_lossy(&status);
+        let ids = status.lines().find_map(|line| line.strip_prefix("Uid:")).unwrap_or_default();
+        let ids: Vec<_> = ids.split_whitespace().map(str::parse::<u32>).collect();
+        ids.len() == 4 && ids.iter().all(|id| *id == Ok(uid))
+    }
+
+    /// The inodes of the sockets that the process holds, from the links of
+    /// its directory `fd`. The kernel hides them where the process is not
+    /// dumpable or another user's.
+    pub(crate) fn sockets(&self) -> Result<HashSet<u64>, Code> {
+        let hidden = |e: std::io::Error| match e.kind() {
+            ErrorKind::NotFound => Code::OwnerChanged,
+            _ => Code::OwnerUnreadable,
+        };
+        let mut out = HashSet::new();
+        for entry in std::fs::read_dir(self.dir.join("fd")).map_err(hidden)? {
+            match std::fs::read_link(entry.map_err(hidden)?.path()) {
+                Ok(link) => out.extend(socket_link_inode(link.as_os_str().as_encoded_bytes())),
+                Err(e) if e.kind() == ErrorKind::PermissionDenied => return Err(Code::OwnerUnreadable),
+                // The process closed it in the meantime.
+                Err(_) => {}
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// The process ids of the `/proc` under `root`.
+pub(crate) fn all(root: &Path) -> Vec<u32> {
+    let entries = std::fs::read_dir(root.join("proc")).into_iter().flatten().flatten();
+    entries.filter_map(|entry| entry.file_name().to_str()?.parse().ok()).collect()
+}

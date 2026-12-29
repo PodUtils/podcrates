@@ -43,7 +43,7 @@ pub use public::{open_public, read_public, read_public_text, read_up_to};
 pub use replace::{Commit, Failed, Mode, Replace, Step, replace, replace_private};
 pub use secret::read_secret;
 #[cfg(unix)]
-pub use socket::{PeerIds, bind_staged, peer_ids, socket_answers};
+pub use socket::{PeerIds, bind_staged, connect_unix, peer_ids, socket_answers};
 pub use temp::{new_temp_dir, new_temp_file, new_temp_with};
 
 /// The largest cache file read (a pool of a few hundred host names fits).

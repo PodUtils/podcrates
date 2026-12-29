@@ -157,6 +157,9 @@ pub fn shown(status: &Status) -> String {
         status.version, status.pid, status.listen, status.since
     );
     let _ = writeln!(out, "connections: {} of {} open, {} opened", status.open, status.limit, status.opened_total);
+    if let Some(pid) = status.started.hung_ended {
+        let _ = writeln!(out, "ended the old server {pid}, which hung");
+    }
     if status.ahead_total > 0 {
         let (ahead, limit, total) = (status.ahead, status.ahead_limit, status.ahead_total);
         let _ = writeln!(out, "ahead: {ahead} of {limit} wait, {total} opened");

@@ -1,0 +1,6 @@
+# podportal takes each process for the old server that hangs, with no proof: the
+# test of the checks must fail.
+ENTRY=T-4601
+GROUP=relay
+EXPECT='test hung::tests::a_process_that_fails_one_check_is_not_the_old_server \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- hung::tests::a_process_that_fails_one_check_is_not_the_old_server'

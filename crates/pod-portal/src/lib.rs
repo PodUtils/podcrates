@@ -23,11 +23,15 @@ mod carry;
 mod code;
 mod conn;
 #[cfg(target_os = "linux")]
+mod hung;
+#[cfg(target_os = "linux")]
 mod listeners;
 mod memory;
 mod note;
 mod owner;
 mod portal;
+#[cfg(target_os = "linux")]
+mod process;
 mod quiet;
 mod stall;
 mod state;
@@ -36,10 +40,12 @@ mod token;
 mod waiting;
 
 pub use code::Code;
+#[cfg(target_os = "linux")]
+pub use hung::{HungEnded, OldServer};
 pub use memory::Fits;
 pub use note::{Note, Notes};
 pub use owner::Owner;
 pub use portal::{Bounds, MESSAGE_MOST, Portal, Settings};
-pub use state::{ConnectionStatus, Status, TargetStatus};
+pub use state::{ConnectionStatus, Started, Status, TargetStatus};
 pub use target::{Target, To};
 pub use token::{Form, Token};

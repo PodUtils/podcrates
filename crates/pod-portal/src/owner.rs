@@ -72,20 +72,13 @@ impl Owner {
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use std::collections::HashSet;
-    use std::io::ErrorKind;
     use std::net::SocketAddr;
     use std::path::Path;
-
-    use pod_hostprobe::net::listen::host::socket_link_inode;
 
     use super::Owner;
     use crate::code::Code;
     use crate::listeners::{Order, Six, on_port};
-
-    /// The index of field 22 in the fields after the name, which starts at
-    /// field 3.
-    const START: usize = 22 - 3;
+    use crate::process::Process;
 
     /// [`Owner::check`] with the `/proc` under `root`, whose tables have
     /// `order`. No refusal comes from the memory `six`: the tables are then read
@@ -98,11 +91,13 @@ mod linux {
     }
 
     fn check_with(root: &Path, owner: &Owner, order: Order, six: &Six) -> Result<(SocketAddr, u64), Code> {
-        let process = root.join(format!("proc/{}", owner.pid));
-        same_process(&process, &owner.start)?;
+        let process = Process::of(root, owner.pid);
+        if process.start().as_ref() != Some(&owner.start) {
+            return Err(Code::OwnerChanged);
+        }
         let rows = on_port(root, owner.port, order, six)?;
         let Some((first, inode)) = rows.first() else { return Err(Code::NoListener) };
-        let held = held(&process.join("fd"))?;
+        let held = process.sockets()?;
         if rows.iter().any(|(_, inode)| !held.contains(inode)) {
             return Err(Code::ForeignListener);
         }
@@ -111,36 +106,6 @@ mod linux {
             return Err(Code::BeyondLoopback);
         }
         Ok((SocketAddr::new(first.to_canonical(), owner.port), *inode))
-    }
-
-    /// The process lives and started at `start`. A process that ended and
-    /// that no parent reaped keeps its entry: it is gone too.
-    fn same_process(process: &Path, start: &str) -> Result<(), Code> {
-        let stat = std::fs::read(process.join("stat")).map_err(|_| Code::OwnerChanged)?;
-        let stat = String::from_utf8_lossy(&stat);
-        let fields = pod_core::proc_stat::after_name(&stat).ok_or(Code::OwnerChanged)?;
-        let ended = matches!(fields.first(), None | Some(&"Z" | &"X" | &"x"));
-        if ended || fields.get(START) != Some(&start) { Err(Code::OwnerChanged) } else { Ok(()) }
-    }
-
-    /// The inodes of the sockets that the process holds, from the links of
-    /// its directory `fd`. The kernel hides them where the process is not
-    /// dumpable or another user's.
-    fn held(fd: &Path) -> Result<HashSet<u64>, Code> {
-        let hidden = |e: std::io::Error| match e.kind() {
-            ErrorKind::NotFound => Code::OwnerChanged,
-            _ => Code::OwnerUnreadable,
-        };
-        let mut out = HashSet::new();
-        for entry in std::fs::read_dir(fd).map_err(hidden)? {
-            match std::fs::read_link(entry.map_err(hidden)?.path()) {
-                Ok(link) => out.extend(socket_link_inode(link.as_os_str().as_encoded_bytes())),
-                Err(e) if e.kind() == ErrorKind::PermissionDenied => return Err(Code::OwnerUnreadable),
-                // The process closed it in the meantime.
-                Err(_) => {}
-            }
-        }
-        Ok(out)
     }
 }
 

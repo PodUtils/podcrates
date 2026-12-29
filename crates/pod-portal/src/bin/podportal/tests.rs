@@ -186,6 +186,9 @@ fn a_flag_with_a_bad_value_is_refused() {
     }
     assert!(flags(&["--replace"]).is_err(), "the old server is at --status-socket");
     assert!(flags(&["--replace", "--status-socket", "/run/s"]).unwrap().replace);
+    assert!(flags(&["--status-socket", "/run/s", "--kill-hung", "2s"]).is_err(), "it is a part of --replace");
+    let hung = flags(&["--replace", "--status-socket", "/run/s", "--kill-hung", "2s"]).unwrap().kill_hung;
+    assert_eq!((hung, flags(&[]).unwrap().kill_hung), (Some(Duration::from_secs(2)), None));
     assert!(flags(&["--token", "a-made-up-token-of-a-test"]).is_err(), "no flag takes a token");
 }
 

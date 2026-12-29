@@ -34,7 +34,7 @@
 //! connections, with their tokens. Without it, the port has one owner, and
 //! only a program that can open the status socket (mode 0600) replaces it.
 
-use std::io::{Read as _, Write as _};
+use std::io::{ErrorKind, Read as _, Write as _};
 use std::net::{SocketAddr, TcpListener};
 use std::os::fd::AsRawFd as _;
 use std::os::unix::net::UnixStream;
@@ -45,6 +45,7 @@ use std::time::{Duration, Instant};
 use pod_control::{Code, Extra, Fault, Outcome, Tier};
 use pod_core::entropy::same_secret;
 use pod_core::{Class, Failure, Stage, files};
+use pod_portal::OldServer;
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt as _;
 use tokio::sync::Notify;
@@ -235,7 +236,7 @@ impl Handing {
             .and_then(|()| own_user(UnixStream::connect(&ask.to)).map_err(|e| failed("the new server", e.to_string())))
             .and_then(|to| {
                 let each = std::iter::once(listener.as_raw_fd()).chain(before.0.iter().map(|old| old.as_raw_fd()));
-                let sent = each.map(|fd| pod_hold::netns::send_fd(to.as_raw_fd(), fd)).collect::<Result<(), _>>();
+                let sent = each.map(|fd| pod_hold::netns::send_fd(to.as_raw_fd(), fd)).try_for_each(|sent| sent);
                 sent.map(|()| to).map_err(|e| failed("the pass of the listener", e.chain()))
             });
         let to = match sent {
@@ -291,7 +292,7 @@ fn serves(mut to: UnixStream, entry: &Entry) -> Option<Option<UnixStream>> {
 fn own_user(stream: std::io::Result<UnixStream>) -> std::io::Result<UnixStream> {
     let stream = stream?;
     if files::peer_ids(&stream)?.uid != files::euid() {
-        return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "the peer is another user"));
+        return Err(std::io::Error::new(ErrorKind::PermissionDenied, "the peer is another user"));
     }
     Ok(stream)
 }
@@ -342,13 +343,35 @@ impl Drop for Leaf {
     }
 }
 
-/// The listener at `at` of the server that answers at `status`; none when no
-/// server answers there, or when it ends already.
-pub fn take(status: &Path, at: SocketAddr) -> Result<Option<(TcpListener, Old)>, Failure> {
+/// What [`take`] found at a status socket.
+pub enum Taken {
+    /// No server, or one that ends already.
+    Nobody,
+    From(TcpListener, Old),
+    /// The server gave no answer in the time of `--kill-hung`.
+    Hangs(OldServer),
+}
+
+/// The listener at `at` of the server that answers at `status`. With `hangs`, a
+/// server that does not answer in that time hangs.
+pub fn take(status: &Path, at: SocketAddr, hangs: Option<Duration>) -> Result<Taken, Failure> {
     let failed =
         |what: &'static str| move |e: std::io::Error| Failure::caused(Stage::Host, Class::Unavailable, what, e);
-    let settings = pod_control::ClientSettings { read_timeout: STEP * 2, ..pod_control::ClientSettings::default() };
-    let Ok(mut client) = pod_control::Client::connect_unix(status, settings) else { return Ok(None) };
+    let limit = hangs.unwrap_or(STEP * 2);
+    let end = Instant::now() + limit;
+    let stream = match files::connect_unix(status, Some(limit)) {
+        Ok(stream) => stream,
+        // Its line of connects is full.
+        Err(e) if e.kind() == ErrorKind::TimedOut && hangs.is_some() => {
+            return Ok(Taken::Hangs(OldServer::at(status, None)));
+        }
+        Err(_) => return Ok(Taken::Nobody),
+    };
+    // Before the wait: the process that is named now is the one that hangs.
+    let there = hangs.and_then(|_| files::peer_ids(&stream).ok()).map(|ids| OldServer::at(status, ids.pid));
+    let read_timeout = end.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
+    let settings = pod_control::ClientSettings { read_timeout, ..pod_control::ClientSettings::default() };
+    let mut client = pod_control::Client::new(stream, settings).map_err(failed("the old server"))?;
     // Short, as a Unix socket has a short path.
     let leaf = Leaf(status.with_file_name(format!(".{}.p", std::process::id())));
     // A process with this id was killed in this function.
@@ -366,9 +389,12 @@ pub fn take(status: &Path, at: SocketAddr) -> Result<Option<(TcpListener, Old)>,
         Err(pod_control::Error::Remote(fault)) if fault.code == Code::BadParams => asked(false)?,
         answer => answer,
     };
+    if let (Err(pod_control::Error::Timeout), Some(there)) = (&answer, there) {
+        return Ok(Taken::Hangs(there));
+    }
     let answer =
         answer.map_err(|e| Failure::caused(Stage::Host, Class::Unavailable, "the old server kept its listener", e))?;
-    let Ok(Answer { handed: true, streams }) = Answer::deserialize(answer) else { return Ok(None) };
+    let Ok(Answer { handed: true, streams }) = Answer::deserialize(answer) else { return Ok(Taken::Nobody) };
     let old = own_user(here.accept().map(|(old, _)| old)).map_err(failed("the old server"))?;
     old.set_nonblocking(false).and_then(|()| old.set_read_timeout(Some(STEP))).map_err(failed("the old server"))?;
     let listener = TcpListener::from(pod_hold::netns::recv_fd(old.as_raw_fd())?);
@@ -384,7 +410,7 @@ pub fn take(status: &Path, at: SocketAddr) -> Result<Option<(TcpListener, Old)>,
         return Err(Failure::new(Stage::Host, Class::Protocol, format!("the old server gave a socket at {there}")));
     }
     listener.set_nonblocking(true).map_err(failed("the listener of the old server"))?;
-    Ok(Some((listener, Old(before))))
+    Ok(Taken::From(listener, Old(before)))
 }
 
 #[cfg(test)]

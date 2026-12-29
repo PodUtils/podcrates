@@ -48,8 +48,18 @@ pub struct Status {
     pub accepts_failed: u64,
     /// The server takes no new connection and ends.
     pub draining: bool,
+    #[serde(flatten)]
+    pub started: Started,
     pub targets: Vec<TargetStatus>,
     pub connections: Vec<ConnectionStatus>,
+}
+
+/// How the process of a server started, as its caller knows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Started {
+    /// The process id of the old server that hung and that this one ended.
+    #[serde(default)]
+    pub hung_ended: Option<u32>,
 }
 
 /// One target of a [`Status`].
@@ -115,6 +125,7 @@ pub(crate) struct State {
     ahead_limit: usize,
     targets: Vec<(String, &'static str)>,
     listen: OnceLock<SocketAddr>,
+    started: OnceLock<Started>,
     inner: Mutex<Inner>,
 }
 
@@ -192,6 +203,7 @@ impl State {
             ahead_limit,
             targets: targets.iter().map(|t| (t.name.clone(), t.kind())).collect(),
             listen: OnceLock::new(),
+            started: OnceLock::new(),
             inner: Mutex::default(),
         })
     }
@@ -202,6 +214,10 @@ impl State {
 
     pub(crate) fn listens(&self, at: SocketAddr) {
         let _ = self.listen.set(at);
+    }
+
+    pub(crate) fn started(&self, how: Started) {
+        let _ = self.started.set(how);
     }
 
     pub(crate) fn drains(&self) {
@@ -307,6 +323,7 @@ impl State {
                 .collect(),
             accepts_failed: inner.accepts.count,
             draining: inner.draining,
+            started: self.started.get().cloned().unwrap_or_default(),
             targets: targets.collect(),
             connections: connections.collect(),
         }
