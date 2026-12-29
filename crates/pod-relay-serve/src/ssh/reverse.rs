@@ -147,7 +147,12 @@ pub async fn request<S>(
         // Its line names the client alone: the pair's name was not proven.
         // The cause follows the client's words, for the owner.
         let line = owner_line(&ssh, kind, name, token.as_deref());
-        return answer(&mut stream, ssh.refused(&Of::client(from), 403, "reverse: forbidden", Some(line))).await;
+        let message = if kind == "renew" && head.method == "POST" && token.as_deref().is_none_or(str::is_empty) {
+            "reverse: no token received. Send the node or stop token in X-Relay-Token or ?token=."
+        } else {
+            "reverse: forbidden"
+        };
+        return answer(&mut stream, ssh.refused(&Of::client(from), 403, message, Some(line))).await;
     };
     // Each line from here on is this pair's.
     let of = Of::client(from).with_pair(&pair.name);

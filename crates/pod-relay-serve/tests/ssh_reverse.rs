@@ -246,10 +246,8 @@ async fn a_renewal_by_the_stop_or_the_node_token_extends_the_pair_and_keeps_its_
     let (stop, stopped) = oneshot::channel();
     let test = async {
         role.until_said("reverse node").await;
-        for other in [Some(connect.as_str()), None] {
-            let (status, body) = role.http("POST", &path, other).await;
-            assert_eq!((status, body.trim_end()), (403, "reverse: forbidden"), "the connect token renews nothing");
-        }
+        let (status, body) = role.http("POST", &path, Some(&connect)).await;
+        assert_eq!((status, body.trim_end()), (403, "reverse: forbidden"));
         assert_eq!(role.http("GET", &path, Some(stop_token.as_str())).await.0, 405, "a renewal is a POST");
         let renewals = async {
             role.until_said("reverse open").await;
@@ -463,4 +461,38 @@ async fn a_live_operator_keeps_its_socket_when_its_neighbour_closes() {
     stop.send(()).unwrap();
     let (exit, _) = tokio::time::timeout(LIMIT, task).await.unwrap().unwrap();
     assert!(matches!(exit, Exit::Stopped));
+}
+
+#[tokio::test]
+async fn renewal_help_and_refusals() {
+    pod_testkit::need_loopback!();
+    let role = Role::start().await;
+    let pair = role.pair();
+    for name in [&*pair.name, "absent"] {
+        let path = format!("/v1/renew/{name}");
+        let (status, body) = role.http_body("POST", &path, None, pair.node_token()).await;
+        assert_eq!(status, 403);
+        assert!(body.contains("no token") && body.contains("X-Relay-Token") && body.contains("?token="), "{body}");
+        let (status, body) = role.http("POST", &path, Some(pair.connect_token())).await;
+        assert_eq!((status, body.trim_end()), (403, "reverse: forbidden"));
+    }
+    let query = format!("/v1/renew/{}?token={}", pair.name, pair.stop_token());
+    assert_eq!(role.http("POST", &query, None).await.0, 200);
+    let doc = include_str!("../../pod-relay-core/vectors/docs/ssh-worker.llms.txt");
+    let line =
+        doc.lines().find(|line| line.starts_with("curl ") && line.contains("/v1/renew/")).expect("renewal example");
+    let args = line.strip_prefix("curl -X ").unwrap();
+    let (method, args) = args.split_once(" -H \"").unwrap();
+    let (header, url) = args.split_once("\" \"").unwrap();
+    let header = header.strip_suffix(": $TOKEN").unwrap();
+    let path = url.strip_prefix("$RELAY").unwrap().strip_suffix('"').unwrap().replace("$NAME", &pair.name);
+    let mut tcp = tokio::net::TcpStream::connect(("127.0.0.1", role.relay.port)).await.unwrap();
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: localhost\r\n{header}: {}\r\nConnection: close\r\n\r\n",
+        pair.node_token()
+    );
+    tcp.write_all(request.as_bytes()).await.unwrap();
+    let mut reply = String::new();
+    tokio::time::timeout(LIMIT, tcp.read_to_string(&mut reply)).await.expect("renewal reply in time").unwrap();
+    assert!(reply.starts_with("HTTP/1.1 200 "), "renewal failed");
 }

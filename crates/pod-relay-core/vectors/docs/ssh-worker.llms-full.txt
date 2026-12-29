@@ -99,6 +99,13 @@ The `hello` to a node and the `ready` to an operator can have the same two limit
 takes them before `/relays.json`, and reads a value that is no whole number over 0 as none. A relay
 that does not give them serves each client as before.
 
+
+Set RELAY to the relay URL, NAME to the pair name and TOKEN to the node or stop token. Send the token in the X-Relay-Token header or in ?token=.
+
+```sh
+curl -X POST -H "X-Relay-Token: $TOKEN" "$RELAY/v1/renew/$NAME"
+```
+
 ## Hosts in order (`/relays.json`)
 
 | rank | URL | kind | state | probe ms |

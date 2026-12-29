@@ -16,6 +16,12 @@
 - Reverse status: `https://tcp.ssh.relay.ajam.dev/v1/status/{name}`.
 - A pair made by an agent: `POST https://tcp.ssh.relay.ajam.dev/v1/pair` answers `{name, node_token, connect_token, stop_token, expires}`.
 
+Set RELAY to the relay URL, NAME to the pair name and TOKEN to the node or stop token. Send the token in the X-Relay-Token header or in ?token=.
+
+```sh
+curl -X POST -H "X-Relay-Token: $TOKEN" "$RELAY/v1/renew/$NAME"
+```
+
 This host: the Cloudflare deployment of the relay, the fallback route.
 
 ## Middlewares (the default route)

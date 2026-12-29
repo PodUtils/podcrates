@@ -172,14 +172,16 @@ file in their place.
 .PP
 The reverse road of the ssh relay comes on with the forward road. It has
 /v1/pair, /v1/node/NAME, /v1/connect/NAME, /v1/status/NAME and /v1/stop/NAME,
-with /v1/renew, /v1/rotate, /v1/halt and /v1/resume. POST /v1/renew/NAME takes
-the node token or the stop token. The pair then ends 72 h later, and its
-tokens stay. A node that lost its link connects with /v1/node/NAME?replace=1.
-It then takes the place of its older socket at once, one time in 5 s.
-/v1/mailbox is the mailbox of the pairing by a code. The pairs are in memory,
-and a restart of podrelay ends them, unless \-\-state names a directory. With
-\-\-mint nobody, /v1/pair makes no pair, and /health says reverse: false.
-Another path of the ssh contract gets 501: this daemon does not serve it yet.
+with /v1/renew, /v1/rotate, /v1/halt and /v1/resume. For POST /v1/renew/NAME,
+send the node token or the stop token in the X\-Relay\-Token header or in
+?token=. Use curl \-X POST \-H "X\-Relay\-Token: $TOKEN"
+"$RELAY/v1/renew/$NAME". The pair then ends 72 h later, and its tokens stay. A
+node that lost its link connects with /v1/node/NAME?replace=1. It then takes
+the place of its older socket at once, one time in 5 s. /v1/mailbox is the
+mailbox of the pairing by a code. The pairs are in memory, and a restart of
+podrelay ends them, unless \-\-state names a directory. With \-\-mint nobody,
+/v1/pair makes no pair, and /health says reverse: false. Another path of the
+ssh contract gets 501: this daemon does not serve it yet.
 .PP
 \-\-state DIR keeps the pairs in a directory of mode 0700. podrelay writes
 each change whole before it answers, and reads the directory at its start. A

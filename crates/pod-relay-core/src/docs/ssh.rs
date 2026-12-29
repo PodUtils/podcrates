@@ -15,6 +15,13 @@ fn connect(host: &str) -> String {
     format!("wss://{host}/connect/{{host}}/{{port}}")
 }
 
+fn renewal(out: &mut String) {
+    let _ = writeln!(
+        out,
+        "\nSet RELAY to the relay URL, NAME to the pair name and TOKEN to the node or stop token. Send the token in the {TOKEN_HEADER} header or in ?token=.\n\n```sh\ncurl -X POST -H \"{TOKEN_HEADER}: $TOKEN\" \"$RELAY/v1/renew/$NAME\"\n```"
+    );
+}
+
 /// `/llms.txt`.
 pub(super) fn index(site: &Site<'_>, live: &Live<'_>) -> String {
     let h = site.host.as_str();
@@ -52,6 +59,7 @@ pub(super) fn index(site: &Site<'_>, live: &Live<'_>) -> String {
              - A pair made by an agent: `POST https://{h}{}` answers `{{name, node_token, connect_token, stop_token, expires}}`.",
             path::PAIR
         );
+        renewal(&mut out);
     } else {
         let _ =
             writeln!(out, "- The reverse road is not on this host. Use the Worker host `{}`.", site.deployment.origin);
@@ -84,6 +92,8 @@ pub(super) fn full(site: &Site<'_>, live: &Live<'_>) -> String {
     );
     if live.reverse {
         reverse_road(&mut out, h);
+        renewal(&mut out);
+        out.push('\n');
     }
     out.push_str("## Hosts in order (`/relays.json`)\n\n");
     let entries = text::order(site, live);

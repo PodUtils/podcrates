@@ -220,7 +220,13 @@ that offer them, as the member `forward` of the contract in
 `ssh::flow` has the queues of the Worker; a middleware holds none.
 
 `ssh::path::RENEW` is the renewal of a pair, by the node token or the stop
-token. `ssh::reverse` has the replacement of a node: `REPLACE` (the query
+token in the `X-Relay-Token` header or in `?token=`.
+
+```sh
+curl -X POST -H "X-Relay-Token: $TOKEN" "$RELAY/v1/renew/$NAME"
+```
+
+`ssh::reverse` has the replacement of a node: `REPLACE` (the query
 `replace=1`), `REPLACE_EVERY_MS`, `NODE_AGE_HEADER` and `REPLACED`, the
 Close of the older socket.
 
