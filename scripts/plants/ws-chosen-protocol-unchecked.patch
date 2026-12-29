@@ -1,10 +1,11 @@
 diff --git a/crates/pod-ws/src/url.rs b/crates/pod-ws/src/url.rs
+index 2b6ced496..e4700fff7 100644
 --- a/crates/pod-ws/src/url.rs
 +++ b/crates/pod-ws/src/url.rs
-@@ -309,7 +309,7 @@ pub async fn dial_asking(
-     let upgraded = tokio::time::timeout(timeout, client::upgrade_answering(stream, &request, &key)).await;
+@@ -333,7 +333,7 @@ pub async fn dial_hearing(
+     let upgraded = tokio::time::timeout(timeout, client::upgrade_hearing(stream, &request, &key, wanted)).await;
      let late = |_| ConnectError::Timeout { step: "the WebSocket upgrade", after: timeout };
-     let (stream, pending, chosen) = upgraded.map_err(late)?.map_err(|e| extra.masked(e))?;
+     let (stream, pending, chosen, heard) = upgraded.map_err(late)?.map_err(|e| extra.masked(e))?;
 -    check_chosen(asking.protocol, chosen.as_deref())?;
 +    let _ = chosen;
      tracing::debug!(
