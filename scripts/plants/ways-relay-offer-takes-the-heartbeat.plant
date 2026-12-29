@@ -1,0 +1,7 @@
+# pod-ways: the liveness offer of one relay takes the heartbeat from a session,
+# which then finds no dead road of another kind: the test of the offer must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test relay::door::tests::an_offer_of_a_relay_leaves_the_heartbeat_of_a_session \.\.\. FAILED'
+RUN='cargo test -p pod-ways --all-features --lib'
+LIMIT=1800

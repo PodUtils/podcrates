@@ -1,0 +1,13 @@
+diff --git a/crates/pod-ways/src/relay/door.rs b/crates/pod-ways/src/relay/door.rs
+--- a/crates/pod-ways/src/relay/door.rs
++++ b/crates/pod-ways/src/relay/door.rs
+@@ -264,6 +264,9 @@ impl Handler for Sessions {
+     }
+     // `liveness` stays here: a session keeps the features of its first link on
+     // each road, so an offer of one relay must not take its heartbeat.
++    fn liveness(&self, pace: Option<Duration>) {
++        self.0.liveness(pace);
++    }
+     fn window(&self, published: Option<usize>) {
+         self.0.window(published);
+     }

@@ -144,6 +144,11 @@ impl Door {
         Door { port, hold, hops }
     }
 
+    /// The port of the way.
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+
     /// `pair` of the relay, for a node that reaches it by this way.
     pub fn pair(&self, mut pair: Pair) -> Pair {
         pair.relay.port = self.port;

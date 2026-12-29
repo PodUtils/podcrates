@@ -93,8 +93,10 @@ tokio-rustls = { workspace = true }
 rustls = { workspace = true, features = ["ring"] }
 # The self-signed certificate of two names of the daemon on the loopback.
 rcgen = { version = "0.14" }
-# The DERP client of the tests: this workspace's own.
-pod-derp = { workspace = true }
+# The DERP client of the tests: this workspace's own; its stand-in server.
+pod-derp = { workspace = true, features = ["standin"] }
+# The roads and the doors over the relay and over DERP (tests/ways_*.rs).
+pod-ways = { workspace = true, features = ["relay", "derp"] }
 # The resolver of the loopback of the iroh client of the tests.
 iroh-dns = { version = ">=1.6.0, <1.8", default-features = false }
 serde_json = { workspace = true }

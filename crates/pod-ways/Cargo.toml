@@ -7,9 +7,23 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+default = []
+# A pair at a relay as a road and a door (`relay`): the operator and the node
+# of the reverse road of pod-relay.
+relay = ["dep:pod-relay", "dep:pod-tls", "dep:pod-ws"]
+# A DERP server as a road and a door (`derp`), over pod-derp.
+derp = ["dep:pod-derp", "dep:pod-tls"]
+
 [dependencies]
 pod-core = { workspace = true, features = ["async"] }
 pod-session.workspace = true
+pod-relay = { workspace = true, features = ["pair"], optional = true }
+pod-derp = { workspace = true, optional = true }
+# The words of a certificate that a wrong clock refuses.
+pod-tls = { workspace = true, optional = true }
+# The trust and the errors of the connections of `relay`.
+pod-ws = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["io-util", "time", "sync", "rt", "macros"] }
 
 [dev-dependencies]

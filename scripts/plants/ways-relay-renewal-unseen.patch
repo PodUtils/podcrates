@@ -1,0 +1,13 @@
+diff --git a/crates/pod-ways/src/relay/door.rs b/crates/pod-ways/src/relay/door.rs
+--- a/crates/pod-ways/src/relay/door.rs
++++ b/crates/pod-ways/src/relay/door.rs
+@@ -117,8 +117,7 @@ impl RelayDoor {
+                 });
+                 seen.renewal(Ok(()));
+             }
+-            Step::NotRenewed(why) => seen.renewal(Err(why)),
+-            Step::Up | Step::Down { .. } => {}
++            Step::NotRenewed(_) | Step::Up | Step::Down { .. } => {}
+         }
+     }
+ 

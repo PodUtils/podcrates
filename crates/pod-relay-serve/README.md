@@ -595,6 +595,13 @@ object.
   and keeps its sockets: the dropped leg, a spare past a relay whose way to
   the node is dead, two streams of one operator, and the backoff of legs
   that end soon.
+* `tests/ways_doors.rs` and `tests/ways_roads.rs` (with
+  `tests/ways_harness/`): the relay and the stand-in server of `pod-derp` as
+  roads and doors of `pod-ways` on one keeper: a refusal that passes, a pair
+  that ended, a renewal that fails, two hosts with one pair, a DERP home that
+  went away; and two sealed sessions, one of 600 lines and one of 64 MiB each
+  way, while each way goes silent and comes back. With `--ignored` also the loss of both
+  ways, and the same over network namespaces with cuts by iptables.
 * `tests/nets.rs`, `tests/nets_state.rs` and `tests/nets_client.rs`: the nets
   of a public relay request by request, their state across a restart, and
   `pod-relay`'s client over TLS.

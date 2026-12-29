@@ -87,6 +87,9 @@ pub struct DoorHealth {
     pub failure: Option<Miss>,
     /// When the door is tried again, while it waits.
     pub next_try: Option<Instant>,
+    /// Why the pair or the ticket of the door is not renewed. The door can
+    /// still be up: it ends with its pair. `None` after a renewal.
+    pub renewal: Option<String>,
 }
 
 struct Census {
@@ -112,6 +115,22 @@ impl Seen {
     /// No client reaches the door, for this cause and reason.
     pub fn down(&self, cause: Cause, why: impl Into<String>) {
         self.tell(State::Down, Some(Miss::Again(cause, why.into())), None);
+    }
+
+    /// The door renewed what it stands on, or could not, for this reason: a
+    /// mark in the health, and an event when it changes.
+    pub fn renewal(&self, result: Result<(), String>) {
+        let mut doors = lock(&self.census.doors);
+        let door = &mut doors[self.at];
+        let before = std::mem::replace(&mut door.renewal, result.err());
+        let words = format!("Door {}. Provider {}.", door.facts.id, door.facts.provider);
+        let event = match (before, &door.renewal) {
+            (None, Some(why)) => Event::warn("way.unrenewed", format!("{words} Reason: {why}")),
+            (Some(_), None) => Event::info("way.renewed", words),
+            _ => return,
+        };
+        drop(doors);
+        self.census.events.event(event);
     }
 
     fn tell(&self, state: State, failure: Option<Miss>, next_try: Option<Instant>) {
@@ -180,6 +199,7 @@ impl Stand {
             since: now,
             failure: None,
             next_try: None,
+            renewal: None,
         });
         let health = Mutex::new(health.collect());
         let renewed = doors.iter().map(|_| Notify::new()).collect();

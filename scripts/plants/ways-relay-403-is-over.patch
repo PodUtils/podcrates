@@ -1,0 +1,11 @@
+diff --git a/crates/pod-relay/src/reverse/several.rs b/crates/pod-relay/src/reverse/several.rs
+--- a/crates/pod-relay/src/reverse/several.rs
++++ b/crates/pod-relay/src/reverse/several.rs
+@@ -185,6 +185,7 @@ impl Miss {
+                 ConnectError::Config(_)
+                     | ConnectError::Roots(_)
+                     | ConnectError::Dial(DialError::BadProxy(_) | DialError::InvalidTarget(_))
++                    | ConnectError::Refused { status: 403, .. }
+             ),
+         }
+     }

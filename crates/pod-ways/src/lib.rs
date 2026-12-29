@@ -128,9 +128,15 @@ pub trait Road: Send + Sync {
 
 mod better;
 mod carry;
+#[cfg(feature = "derp")]
+pub mod derp;
 mod health;
 mod leave;
+#[cfg(feature = "relay")]
+pub mod relay;
 mod stand;
+#[cfg(any(feature = "relay", feature = "derp"))]
+mod tail;
 mod ways;
 
 pub use health::{Health, State};

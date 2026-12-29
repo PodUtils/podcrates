@@ -49,6 +49,21 @@ The events way.up and way.down report changes of state. The event
 way.took identifies the selected road. Times in event text are relative
 to the start of the client.
 
+## Relays and DERP
+
+A relay is a road of its own, and so is DERP. The client takes the relay
+first and DERP two seconds later. A session that ran over DERP goes back to
+the relay some minutes after the relay returns.
+
+A node stands at each relay with a pair of that relay. It renews the pair in
+time. The event way.unrenewed says that a renewal failed, with the reason and
+the end of the pair. Give the node a new pair before that end. The event
+way.renewed says that a later renewal went well.
+
+One pair is for one host. When a second host starts with the same pair, it
+takes the name, and the door of the first one goes down with that reason. It
+does not take the name back. Give each host a pair of its own.
+
 ## Start a node
 
 One registered door makes the node ready. Each door has its own retry

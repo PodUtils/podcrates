@@ -5388,6 +5388,7 @@ dependencies = [
  "pod-tls",
  "pod-turn",
  "pod-unit",
+ "pod-ways",
  "pod-wormhole",
  "pod-ws",
  "rcgen",
@@ -5782,7 +5783,11 @@ name = "pod-ways"
 version = "0.100.0"
 dependencies = [
  "pod-core",
+ "pod-derp",
+ "pod-relay",
  "pod-session",
+ "pod-tls",
+ "pod-ws",
  "tokio",
 ]
 

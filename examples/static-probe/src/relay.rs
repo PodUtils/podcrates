@@ -22,9 +22,11 @@ pub fn session() -> String {
         pod_session::keep::Keeper::new(pod_session::resume::RESUME_DEADLINE)
             .with_tell(pod_session::budget::Tell::new(Arc::new(pod_core::NoEvents), "the probe"));
     let ways = pod_ways::Ways::new(Vec::new(), &[], Arc::new(pod_core::NoEvents));
+    let relay = pod_relay::relay::parse_relay("relay.example.org").map(|relay| pod_ways::relay::facts(&relay).id);
+    let derp = pod_derp::Server::parse("derp.example.org").map(|server| pod_ways::derp::facts(&server).id);
     let census = keeper.census(pod_session::replay::DEFAULT_CAPACITY);
     format!(
-        "pod-session: version {VERSION}, {encoded} of {} bytes, {exchange}, a datagram framed in {:?} bytes, {} sessions kept, {} roads",
+        "pod-session: version {VERSION}, {encoded} of {} bytes, {exchange}, a datagram framed in {:?} bytes, {} sessions kept, {} roads, {relay:?}, {derp:?}",
         bytes.len(),
         pod_session::udp::framed(b"probe").map(|f| f.len()),
         census.sessions(),

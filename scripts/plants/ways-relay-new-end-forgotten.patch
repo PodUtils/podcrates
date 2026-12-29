@@ -1,0 +1,12 @@
+diff --git a/crates/pod-ways/src/relay/door.rs b/crates/pod-ways/src/relay/door.rs
+--- a/crates/pod-ways/src/relay/door.rs
++++ b/crates/pod-ways/src/relay/door.rs
+@@ -112,7 +112,7 @@ impl RelayDoor {
+             Step::Renewed(ends_ms) => {
+                 // No news for the door that waits for a new pair.
+                 self.pair.send_if_modified(|pair| {
+-                    pair.expires_ms = ends_ms;
++                    let _ = (pair, ends_ms);
+                     false
+                 });
+                 seen.renewal(Ok(()));

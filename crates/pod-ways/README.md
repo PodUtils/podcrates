@@ -98,11 +98,55 @@ a random part. `Stand::doors` shows the reason and the next try.
 `Stand::renew` ends the rest once there is a new pair. Use `Stand::stop` to cancel
 and join the workers. `Stand` forgets the sessions past their deadline.
 
+## The relay and DERP
+
+Two features give roads and doors that are ready. Both are off by default,
+and the crate without them takes no carrier.
+
+| Feature | Road | Door | Over |
+| --- | --- | --- | --- |
+| `relay` | `relay::RelayRoad` | `relay::RelayDoor` | A pair of the reverse road at one relay (`pod-relay`) |
+| `derp` | `derp::DerpRoad` | `derp::DerpDoor` | A DERP server and its list (`pod-derp`) |
+
+`relay::facts` and `derp::facts` give the facts. The relay costs less than
+DERP, so a session prefers it. The provider is the host of the relay, or
+Tailscale: give two relays of one owner one name. Both roads are
+`Facts::sealed_only`, as a third party reads what they carry. For a
+session with no seal over a relay of the user's own, set it to `false`.
+
+Each relay is a road and a door of its own, with its own pair. Give a new
+pair to `RelayRoad::replace` and `RelayDoor::renew`, then call
+`Ways::renew` and `Stand::renew` with the id of the road.
+
+`RelayDoor` connects again by itself, and renews its pair at half of its
+life. A renewal that fails gives the event `way.unrenewed` and stays in
+`DoorHealth::renewal` until one goes well (`way.renewed`). The door serves
+until the end of its pair.
+
+A relay takes one node for a pair. When another host with the same pair takes
+the name, `RelayDoor` gives it up: it says so in its health and in `way.down`,
+rests as for `Miss::Over`, and joins again only once the name is free. A new
+pair ends that. Give each host a pair of its own.
+
+The causes: a road of either kind is `Offline` when its server answers and no
+node greets. DERP gives no `Refused`, and `DerpRoad` tells a refusal of the
+proxy as `Away`, as its dialer gives words alone. An attempt that the race
+cuts after its 6 s is `Away` too.
+
+`DerpDoor` tries the home of its ticket at each new connection. After three
+failed tries in a row it goes to the other servers of its list, and its
+`Roam::moved` hears of each change.
+
+Set `Settings::spare_links` at the client. Without it a road that goes
+silent, with no reset, costs the 30 s of the heartbeat; with it, 3 s to 6 s.
+
+The tests with the relay of `pod-relay-serve` and the stand-in DERP server
+are `crates/pod-relay-serve/tests/ways_doors.rs` and `ways_roads.rs`.
+
 ## Integration
 
-This crate has no carrier features. The caller supplies all settings
-in memory. There are no environment variables or Cargo configuration
-lines to move.
+The caller supplies all settings in memory. There are no environment
+variables or Cargo configuration lines to move.
 
 | Consumer | Code to replace at adoption | Shared API |
 | --- | --- | --- |
@@ -110,6 +154,7 @@ lines to move.
 | podssh | Node door supervision in `node_derp_roads.rs`, `node_iroh.rs` and `node_serve_roads.rs` | `Stand` |
 | podnet | Road choice in `relay_reverse/legs.rs` and `relay_reverse/resume.rs` | `Ways` |
 | podnet | The separate keeper in `derp.rs` | `Shared::keeper` |
+| podssh, podnet | `reverse::several::Several` for more relays than one | A `RelayRoad` and a `RelayDoor` for each relay |
 
 The paused-clock tests cover the client race, the way back to a better
 road, the provider count and one session across three link losses. Run

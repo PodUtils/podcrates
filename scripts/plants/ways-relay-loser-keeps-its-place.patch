@@ -1,0 +1,14 @@
+diff --git a/crates/pod-ways/src/relay.rs b/crates/pod-ways/src/relay.rs
+--- a/crates/pod-ways/src/relay.rs
++++ b/crates/pod-ways/src/relay.rs
+@@ -138,9 +138,7 @@ impl Road for RelayRoad {
+                     // The node closes a leg once it has the last bytes. It waits
+                     // 30 s for the first ones of a link that lost its race, and
+                     // has no byte on its way there: that one goes at once.
+-                    if !spoke {
+-                        leg.abort();
+-                    }
++                    let _ = spoke;
+                     leg.ended().await;
+                 })
+             };

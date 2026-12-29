@@ -1,0 +1,7 @@
+# pod-ways: a door forgets the new end of its pair, so its next start renews no
+# more: the test of the renewal must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test a_renewal_that_fails_is_seen_and_the_door_tries_it_again \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --test ways_doors -- --exact a_renewal_that_fails_is_seen_and_the_door_tries_it_again'
+LIMIT=1800

@@ -1,0 +1,7 @@
+# pod-relay: a 403 at a leg says that the pair is over, so a filter that passes
+# puts a road of pod-ways to rest: the test of the refusal must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test a_403_never_retires_a_road_and_an_ended_pair_rests \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --test ways_doors -- --exact a_403_never_retires_a_road_and_an_ended_pair_rests'
+LIMIT=1800

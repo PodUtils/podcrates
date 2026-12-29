@@ -1,0 +1,7 @@
+# pod-ways: a link that lost its race holds its place at the relay and at the
+# node for 30 s: the test of the dropped link must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test a_session_with_no_seal_takes_neither_road \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --test ways_doors -- --exact a_session_with_no_seal_takes_neither_road'
+LIMIT=1800
