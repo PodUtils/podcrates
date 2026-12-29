@@ -38,7 +38,7 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
-use super::link::{Answer, Claim, NodeLink, Pair, Session};
+use super::link::{Answer, Claim, Link, NodeLink, Pair, Session};
 use super::outbox::{Outbox, frames_of};
 use super::{CLOSE_WAIT, PING_EVERY, PINGS_ALLOWED, close, hello};
 use crate::ssh::request::answer;
@@ -370,7 +370,10 @@ fn control_frame(pair: &Pair, serial: u64, text: &[u8], ssh: &Ssh, of: &Of) -> R
         return Ok(());
     }
     let Some(session) = state.sockets.sessions.get_mut(&id) else {
-        return in_flight(&mut state.sockets, &id, text.len(), pair.session_bytes, ssh, of);
+        // A `reject` or a `close` of an id that the relay forgot is the race of
+        // a teardown, and only that; a `ready` that crossed the relay's close
+        // names an id that the relay gave.
+        return if kind == "ready" { in_flight(&mut state.sockets, &id, 0, ssh, of) } else { Ok(()) };
     };
     if kind == "ready" {
         if !session.ready {
@@ -439,7 +442,7 @@ fn data(pair: &Pair, serial: u64, node: &Outbox, mut payload: Body, ssh: &Ssh, o
         return super::spares::data(&mut state, node, &id, payload);
     }
     let Some(session) = state.sockets.sessions.get_mut(&id) else {
-        return in_flight(&mut state.sockets, &id, SESSION_ID_LEN + payload.len(), pair.session_bytes, ssh, of);
+        return in_flight(&mut state.sockets, &id, payload.len(), ssh, of);
     };
     if !session.ready {
         return Err((1003, "data before ready"));
@@ -472,16 +475,11 @@ fn data(pair: &Pair, serial: u64, node: &Outbox, mut payload: Body, ssh: &Ssh, o
     Ok(())
 }
 
-/// Log the first drop in each accounting window.
-fn in_flight(
-    link: &mut super::link::Link,
-    id: &SessionId,
-    bytes: usize,
-    limit: u64,
-    ssh: &Ssh,
-    of: &Of,
-) -> Result<(), Fault> {
-    if link.late_frame(id, bytes, limit)? {
+/// A frame of `id`, which no session has: dropped when the relay gave the id on
+/// this socket, else the fault of an id that a node made up.
+fn in_flight(link: &mut Link, id: &SessionId, bytes: usize, ssh: &Ssh, of: &Of) -> Result<(), Fault> {
+    let Some(says) = link.in_flight(id) else { return Err((1003, "unknown session id")) };
+    if says {
         ssh.event_of(of, &format!("reverse in flight: a frame of a closed session dropped ({bytes} bytes)"));
     }
     Ok(())

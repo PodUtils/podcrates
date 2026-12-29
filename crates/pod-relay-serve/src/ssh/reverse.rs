@@ -9,7 +9,8 @@
 //! * a bound of 1 MiB for a node, whose senders wait for room ([`outbox`]), and
 //!   a larger one for each slow operator, under one bound for all
 //!   ([`queues`]);
-//! * a closed session keeps its ID for the life of the node socket;
+//! * a frame in flight for a closed session is dropped, however late, not the
+//!   node's socket ([`pod_relay_core::ssh::ids`]);
 //! * `1012` to each socket before a planned stop, after the frames that wait
 //!   for it, with no socket joining meanwhile ([`link::Pairs::restart`]);
 //! * a node's socket that answers nothing is let go in 30 to 40 s

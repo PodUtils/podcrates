@@ -90,23 +90,19 @@ async fn past_the_grace_a_socket_that_took_nothing_gets_1012_first() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn late_frame_budget_and_ids_belong_to_one_socket() {
+async fn an_id_belongs_to_the_socket_that_gave_it_and_a_line_says_a_drop_each_minute() {
     let mut link = Link::default();
     link.claim(7, false);
     let id = link.new_id().unwrap();
-    let unknown = Err((1003, "unknown session id"));
-    for number in [0, 2] {
-        let other = SessionId::parse(format!("{:016x}{number:016x}", 7).as_bytes()).unwrap();
-        assert_eq!(link.late_frame(&other, 32, 64), unknown);
-    }
-    assert_eq!(link.late_frame(&id, 32, 64), Ok(true));
-    assert_eq!(link.late_frame(&id, 32, 64), Ok(false));
-    assert_eq!(link.late_frame(&id, 32, 64), Err((1013, "reverse message rate cap")));
-    tokio::time::advance(Duration::from_secs(60)).await;
-    assert_eq!(link.late_frame(&id, 32, 64), Ok(true));
+    assert_eq!(link.in_flight(&id), Some(true));
+    tokio::time::advance(Duration::from_secs(59)).await;
+    assert_eq!(link.in_flight(&id), Some(false), "a line said it already");
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert_eq!(link.in_flight(&id), Some(true));
+    // The node's next socket takes the name: it gives other ids, and knows none
+    // of the older socket's.
     link.claim(8, true);
     let next = link.new_id().unwrap();
     assert_ne!(id, next);
-    assert_eq!(link.late_frame(&id, 32, 64), unknown);
-    assert_eq!(link.late_frame(&next, 32, 64), Ok(true));
+    assert_eq!((link.in_flight(&id), link.in_flight(&next)), (None, Some(true)));
 }

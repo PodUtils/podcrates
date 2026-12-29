@@ -15,6 +15,7 @@
 //! * [`slots`]: the open connections of the listener, by address and in all.
 //! * [`pairs`]: the pairs of the reverse road, their tokens, the kept file,
 //!   the tokens of one leg and a key's share of the table.
+//! * [`ids`]: the ids of the sessions of one node's socket.
 //! * [`mailbox`]: the nameplates and the mailboxes of the pairing by a code.
 //! * `keys` (feature `keys`): the mint for keys: a key's proof of a
 //!   challenge, whom a list or a net lets mint, the challenges answered.
@@ -51,6 +52,7 @@
 pub mod asked;
 pub mod brake;
 pub mod http_road;
+pub mod ids;
 pub mod ipv6;
 #[cfg(feature = "keys")]
 pub mod keys;

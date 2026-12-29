@@ -207,7 +207,7 @@ async fn a_spare_that_waited_its_age_closes_and_another_is_drawn() {
     assert_eq!((told[1]["type"].as_str(), told[1]["spare"].as_bool()), (Some("open"), Some(true)));
     let mut state = pair.lock();
     assert!(!state.sockets.spares.holds(&first) && state.sockets.spares.holds(&id_of(&told[1])));
-    assert_eq!(state.sockets.late_frame(&first, 32, 1024), Ok(true), "a ready that crossed the close is dropped");
+    assert_eq!(state.sockets.in_flight(&first), Some(true), "a ready that crossed the close is dropped");
 }
 
 /// A spare that the node refused stops the drawing until the next tick; one
@@ -282,5 +282,5 @@ async fn a_retired_id_still_belongs_to_its_socket_after_five_seconds() {
     tokio::time::advance(Duration::from_secs(5)).await;
     let mut state = pair.lock();
     assert!(state.sockets.spares.holds(&neighbour));
-    assert_eq!(state.sockets.late_frame(&retired, 32, 1024), Ok(true));
+    assert_eq!(state.sockets.in_flight(&retired), Some(true));
 }

@@ -1,9 +1,10 @@
 //! The sockets of the reverse road's pairs. The table of the pairs, their
 //! tokens and their file are `pod_relay_core::ssh::pairs`; this module gives
 //! it the daemon's sockets ([`Link`], its `Sockets`): the node's writer, the
-//! sessions of its operators with their writers, the issued IDs, the owner's halt
-//! and the spares. [`Pairs`] adds the counts of the writers and of the sockets for a planned stop, the times of the spares and
-//! the mailbox of the pairing by a code.
+//! sessions of its operators with their writers, the ids that it gave, the
+//! owner's halt and the spares. [`Pairs`] adds the counts of the writers and of
+//! the sockets for a planned stop, the times of the spares and the mailbox of
+//! the pairing by a code.
 
 use std::collections::HashMap;
 use std::ops::Deref;
@@ -12,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use pod_relay::reverse::SessionId;
 use pod_relay_core::contract::ssh::reverse as contract;
+use pod_relay_core::ssh::ids::Ids;
 use pod_relay_core::ssh::mailbox::Table;
 use pod_relay_core::ssh::pairs::{self, Random, Sockets};
 use tokio::sync::oneshot;
@@ -20,6 +22,9 @@ use super::halt::Halt;
 use super::outbox::{Outbox, Writers};
 use super::queues::Queues;
 use super::spares::{Spacing, Spares};
+
+/// How often a node's socket says that it dropped a frame of a closed session.
+const SAY_LATE: Duration = Duration::from_secs(60);
 
 /// One pair of the daemon.
 pub type Pair = pairs::Pair<Link>;
@@ -33,9 +38,10 @@ pub struct NodeLink {
     pub outbox: Option<Outbox>,
     /// When it took the name, for the age in a `409`.
     pub since: Instant,
-    last_id: u64,
-    late_bytes: u64,
-    late_since: tokio::time::Instant,
+    /// The ids of its sessions; `None` where the system gave no random bytes.
+    ids: Option<Ids>,
+    /// When a line last said that a late frame was dropped.
+    said: Option<tokio::time::Instant>,
 }
 
 impl NodeLink {
@@ -44,15 +50,9 @@ impl NodeLink {
             serial,
             outbox,
             since: Instant::now(),
-            last_id: 0,
-            late_bytes: 0,
-            late_since: tokio::time::Instant::now(),
+            ids: pairs::random(&system(), 32).ok().and_then(|key| key.try_into().ok()).map(Ids::new),
+            said: None,
         }
-    }
-
-    /// The socket serial keeps sessions apart across a replacement.
-    fn id(&self, number: u64) -> u128 {
-        (u128::from(self.serial) << 64) | u128::from(number)
     }
 }
 
@@ -139,38 +139,35 @@ impl Link {
         self.sessions.drain().map(|(_, session)| session).collect()
     }
 
+    /// Take `id` out of the sessions; its late frames are known by the id.
     pub fn forget(&mut self, id: &SessionId) -> Option<Session> {
         self.sessions.remove(id)
     }
 
-    /// Issue IDs without gaps while the caller holds the admission lock.
+    /// The id of a new session, or of a spare, of the node's socket.
     pub(super) fn new_id(&mut self) -> Option<SessionId> {
+        SessionId::parse(self.node.as_mut()?.ids.as_mut()?.draw()?.as_bytes()).ok()
+    }
+
+    /// Whether the node's socket had `id`, which no session has now: its frame
+    /// was on its way at the Close, for as long as the way up holds it, and is
+    /// dropped. `Some(true)` for a frame that a line says, once in [`SAY_LATE`].
+    ///
+    /// No count of the bytes closes the socket. They came as fast as the socket
+    /// gives them, as the bytes of a live session do, and the role keeps none. An
+    /// honest node on a fast line whose operators cancel their downloads sends
+    /// any number of them, and a Close would end each other session of it.
+    pub(super) fn in_flight(&mut self, id: &SessionId) -> Option<bool> {
         let node = self.node.as_mut()?;
-        node.last_id = node.last_id.checked_add(1)?;
-        SessionId::parse(format!("{:032x}", node.id(node.last_id)).as_bytes()).ok()
+        if !node.ids.as_ref()?.gave(id.as_str()) {
+            return None;
+        }
+        let says = node.said.is_none_or(|at| at.elapsed() >= SAY_LATE);
+        if says {
+            node.said = Some(tokio::time::Instant::now());
+        }
+        Some(says)
     }
-
-    /// For an absent session, charge its frame and report the first drop in each window.
-    pub(super) fn late_frame(&mut self, id: &SessionId, bytes: usize, limit: u64) -> Result<bool, (u16, &'static str)> {
-        let unknown = (1003, "unknown session id");
-        let node = self.node.as_mut().ok_or(unknown)?;
-        let value = u128::from_str_radix(id.as_str(), 16).expect("a checked session ID");
-        if !(node.id(1)..=node.id(node.last_id)).contains(&value) {
-            return Err(unknown);
-        }
-        let now = tokio::time::Instant::now();
-        if now.duration_since(node.late_since) >= Duration::from_secs(60) {
-            node.late_since = now;
-            node.late_bytes = 0;
-        }
-        let first = node.late_bytes == 0;
-        node.late_bytes += bytes as u64;
-        if node.late_bytes > limit.min(contract::SESSION_BYTES_MAX) {
-            return Err((1013, "reverse message rate cap"));
-        }
-        Ok(first)
-    }
-
     /// The node's writer, when a node is joined.
     pub fn node_outbox(&self) -> Option<Outbox> {
         self.node.as_ref().and_then(|n| n.outbox.clone())

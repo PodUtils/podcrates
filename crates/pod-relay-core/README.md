@@ -228,7 +228,8 @@ curl -X POST -H "X-Relay-Token: $TOKEN" "$RELAY/v1/renew/$NAME"
 
 `ssh::reverse` has the replacement of a node: `REPLACE` (the query
 `replace=1`), `REPLACE_EVERY_MS`, `NODE_AGE_HEADER` and `REPLACED`, the
-Close of the older socket.
+Close of the older socket. `ssh::ids::Ids` gives the ids of the sessions of
+one node's socket, and knows each id that it gave without keeping it.
 
 `contract::facts::document` makes one JSON document from the constants
 and the facts of each deployment that the caller gives:

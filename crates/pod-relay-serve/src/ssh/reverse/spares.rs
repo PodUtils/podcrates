@@ -150,10 +150,10 @@ pub(super) fn asked(pair: &Pair, message: &Value) -> Result<usize, Fault> {
 
 /// Admit a leg of `pair` whose writer is `operator`: the youngest readied
 /// spare first, its session in the table, and its `ready` and the node's
-/// bytes queued for the operator; else a new session `id`, whose `open` the
-/// caller sends, `told` when the node answers it. `limits` go with a `ready`. The session's id, the
-/// node's writer, and whether a spare was taken; `Err`, the words of the
-/// operator's `1011`.
+/// bytes queued for the operator; else a new session, whose `open` the
+/// caller sends, `told` when the node answers it. `limits` go with a `ready`.
+/// The session's id, the node's writer, and whether a spare was taken; `Err`,
+/// the words of the operator's `1011`.
 pub(super) fn admit(
     pair: &Pair,
     operator: &Outbox,
@@ -195,7 +195,7 @@ pub(super) fn admit(
     if state.sockets.sessions.len() >= MAX_SESSIONS {
         return Err("node unavailable");
     }
-    let id = state.sockets.new_id().ok_or("session IDs exhausted")?;
+    let id = state.sockets.new_id().ok_or("socket error")?;
     state
         .sockets
         .sessions

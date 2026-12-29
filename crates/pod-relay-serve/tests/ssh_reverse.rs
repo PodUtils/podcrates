@@ -440,29 +440,31 @@ async fn a_nodes_close_of_a_session_comes_back_to_it() {
     }
 }
 
+/// Longer than the 2 s for which the relay once knew a closed session.
 #[tokio::test]
-async fn a_live_operator_keeps_its_socket_when_its_neighbour_closes() {
+async fn a_frame_that_comes_late_for_a_closed_session_ends_no_other_one() {
     pod_testkit::need_loopback!();
     let role = Role::start().await;
     let pair = role.pair();
-    let path = format!("/v1/connect/{}", pair.name);
-    let token = pair.connect_token().to_owned();
-    let (stop, stopped) = oneshot::channel();
-    let task = tokio::spawn(node(pair, Local { opened: 0.into(), flood: None }, stopped));
-    role.until_said("reverse node").await;
-    let first = role.socket(&path, &token).await.unwrap();
-    let neighbour = role.socket(&path, &token).await.unwrap();
-    assert_eq!(next_text(&first).await["type"], "ready");
-    assert_eq!(next_text(&neighbour).await["type"], "ready");
-    first.send_close(1000, "").await.unwrap();
-    assert_eq!(reverse_harness::closed(&first).await.0, Some(1000));
-    neighbour.send_binary(b"after close").await.unwrap();
-    assert_eq!(reverse_harness::next(&neighbour).await, Some((pod_ws::frame::OPCODE_BINARY, b"after close".to_vec())));
-    stop.send(()).unwrap();
-    let (exit, _) = tokio::time::timeout(LIMIT, task).await.unwrap().unwrap();
-    assert!(matches!(exit, Exit::Stopped));
+    let node = role.socket(&format!("/v1/node/{}", pair.name), pair.node_token()).await.expect("the node's socket");
+    assert_eq!(next_text(&node).await["type"], "hello");
+    let (mut legs, mut ids) = (Vec::new(), Vec::new());
+    for _ in 0..2 {
+        let leg = role.socket(&format!("/v1/connect/{}", pair.name), pair.connect_token()).await.expect("a leg");
+        let id = next_text(&node).await["id"].as_str().expect("an open with its id").to_string();
+        node.send_text(&format!(r#"{{"type":"ready","id":"{id}"}}"#)).await.unwrap();
+        assert_eq!(next_text(&leg).await["type"], "ready");
+        legs.push(leg);
+        ids.push(id);
+    }
+    legs[0].send_close(1000, "").await.unwrap();
+    assert_eq!(next_text(&node).await["type"], "close");
+    tokio::time::sleep(Duration::from_millis(2_500)).await;
+    for id in &ids {
+        node.send_binary(format!("{id}late").as_bytes()).await.unwrap();
+    }
+    assert_eq!(reverse_harness::next(&legs[1]).await, Some((pod_ws::frame::OPCODE_BINARY, b"late".to_vec())));
 }
-
 #[tokio::test]
 async fn renewal_help_and_refusals() {
     pod_testkit::need_loopback!();
