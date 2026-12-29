@@ -264,6 +264,7 @@ pub(crate) struct Renewer<'a> {
     ctx: &'a Context,
     trust: &'a Trust,
     timeout: Duration,
+    #[cfg(feature = "plain-ws")]
     wire: Wire,
     on: bool,
     label: Option<String>,
@@ -277,6 +278,7 @@ impl<'a> Renewer<'a> {
             ctx: config.ctx,
             trust: config.trust,
             timeout: config.timeout,
+            #[cfg(feature = "plain-ws")]
             wire: config.wire,
             // The pair of a carrier has no end.
             on: config.settings.renew && !matches!(config.wire, Wire::Carrier(_)),
