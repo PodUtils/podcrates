@@ -1,0 +1,6 @@
+# A connection whose proof is old is given to a caller: the test of an old proof
+# must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test hold::tests::proof::a_connection_with_an_old_proof_is_given_to_nobody \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- hold::tests::proof::a_connection_with_an_old_proof_is_given_to_nobody'

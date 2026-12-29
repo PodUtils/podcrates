@@ -1,0 +1,17 @@
+diff --git a/crates/pod-dial/src/hold.rs b/crates/pod-dial/src/hold.rs
+index 9da696fcd..ff9f9620c 100644
+--- a/crates/pod-dial/src/hold.rs
++++ b/crates/pod-dial/src/hold.rs
+@@ -161,10 +161,9 @@ impl Inner {
+             let proved = times.prove.is_none_or(|prove| waiting.proved.elapsed() < 2 * prove);
+             !slept && proved && waiting.session.last_heard().elapsed() < times.ahead.silent
+         });
+-        let waiting = if good { place.take() } else { None }?;
++        let session = place.as_ref().filter(|_| good)?.session.clone();
+         drop(place);
+-        self.place.taken.notify_one();
+-        Some(waiting.session)
++        Some(session)
+     }
+ 
+     /// Keep a connection in the place until that cannot be done.

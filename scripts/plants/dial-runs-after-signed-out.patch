@@ -1,0 +1,13 @@
+diff --git a/crates/pod-dial/src/runs.rs b/crates/pod-dial/src/runs.rs
+index ebba5e6fd..c595c1a9b 100644
+--- a/crates/pod-dial/src/runs.rs
++++ b/crates/pod-dial/src/runs.rs
+@@ -91,7 +91,7 @@ impl Runs {
+             if let Err(e) = &ended
+                 && e.signed_out()
+             {
+-                *lock(&runs.signed_out) = Some(e.clone());
++                drop(e.clone());
+             }
+             tell.send_replace(Some(ended));
+         });

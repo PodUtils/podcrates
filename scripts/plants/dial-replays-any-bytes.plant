@@ -1,0 +1,6 @@
+# The first bytes of each protocol go two times after a loss with no word of the
+# server: the test of a client that is not SSH must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test stream::tests::a_lost_connection_is_dialed_again_for_ssh_alone \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- stream::tests::a_lost_connection_is_dialed_again_for_ssh_alone'

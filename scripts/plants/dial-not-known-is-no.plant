@@ -1,0 +1,6 @@
+# An error says that no byte reached the target where that is not known: the test
+# of the three answers must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test stream::tests::an_error_says_whether_the_target_got_a_byte \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- stream::tests::an_error_says_whether_the_target_got_a_byte'

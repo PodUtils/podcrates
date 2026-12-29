@@ -1,0 +1,6 @@
+# A connection that waits is given to each caller: the test of several callers at
+# one moment must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test hold::tests::a_connection_is_given_one_time \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- hold::tests::a_connection_is_given_one_time'

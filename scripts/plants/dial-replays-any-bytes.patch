@@ -1,0 +1,13 @@
+diff --git a/crates/pod-dial/src/stream.rs b/crates/pod-dial/src/stream.rs
+index 9af1a62f2..02f94ab63 100644
+--- a/crates/pod-dial/src/stream.rs
++++ b/crates/pod-dial/src/stream.rs
+@@ -118,7 +118,7 @@ impl Early {
+         let again = match ended {
+             Ended::Local | Ended::Closed(None | Some(code::NORMAL), _) => false,
+             Ended::Closed(..) => harmless || ended.reached_nothing(),
+-            Ended::Lost(_) => harmless,
++            Ended::Lost(_) => true,
+         };
+         again.then_some(first)
+     }

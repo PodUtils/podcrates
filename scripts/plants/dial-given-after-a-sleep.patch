@@ -1,0 +1,13 @@
+diff --git a/crates/pod-dial/src/hold.rs b/crates/pod-dial/src/hold.rs
+index 9da696fcd..bdb7a4986 100644
+--- a/crates/pod-dial/src/hold.rs
++++ b/crates/pod-dial/src/hold.rs
+@@ -157,7 +157,7 @@ impl Inner {
+         let mut place = self.place.lock();
+         let good = place.as_ref().is_some_and(|waiting| {
+             // The look of the task can be a second away.
+-            let slept = { waiting.wake }.tick(Reading::now()).is_some();
++            let slept = false;
+             let proved = times.prove.is_none_or(|prove| waiting.proved.elapsed() < 2 * prove);
+             !slept && proved && waiting.session.last_heard().elapsed() < times.ahead.silent
+         });

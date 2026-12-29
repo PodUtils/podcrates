@@ -1,0 +1,6 @@
+# The second dial does not send the first bytes again: the test of a Close before
+# the first byte must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test stream::tests::a_close_before_the_first_byte_is_one_more_dial_with_the_same_bytes \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- stream::tests::a_close_before_the_first_byte_is_one_more_dial_with_the_same_bytes'

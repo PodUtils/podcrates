@@ -1,0 +1,13 @@
+diff --git a/crates/pod-dial/src/stream.rs b/crates/pod-dial/src/stream.rs
+index 9af1a62f2..3fe401bfd 100644
+--- a/crates/pod-dial/src/stream.rs
++++ b/crates/pod-dial/src/stream.rs
+@@ -242,7 +242,7 @@ async fn copy(
+     } else if session.take_pongs().iter().any(|(payload, _)| payload == REACHED) {
+         Sent::Yes
+     } else {
+-        Sent::Unknown
++        Sent::No
+     };
+     (ended, sent)
+ }

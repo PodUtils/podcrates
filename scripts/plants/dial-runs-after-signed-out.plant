@@ -1,0 +1,6 @@
+# The command runs again after it said that the user is signed out: the test of
+# that must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test runs::tests::nothing_runs_after_signed_out_until_something_changed \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- runs::tests::nothing_runs_after_signed_out_until_something_changed'

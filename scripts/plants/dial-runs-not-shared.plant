@@ -1,0 +1,6 @@
+# Each caller starts a run of its own: the test of the callers at one moment must
+# fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test runs::tests::callers_at_one_moment_share_one_run \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- runs::tests::callers_at_one_moment_share_one_run'

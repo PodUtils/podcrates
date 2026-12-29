@@ -1,0 +1,6 @@
+# A caller gets a connection from before a sleep of the host: the test of the
+# sleep must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test hold::tests::a_connection_from_before_a_sleep_is_given_to_nobody \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- hold::tests::a_connection_from_before_a_sleep_is_given_to_nobody'
