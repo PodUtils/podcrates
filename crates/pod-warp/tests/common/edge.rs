@@ -61,6 +61,9 @@ pub struct Watch {
     pub dns_tcp_questions: AtomicUsize, // the DNS questions on TCP port 53
     /// The largest TCP window field of a packet of the client.
     pub window_max: AtomicUsize,
+    /// The flags and the sequence number of each segment of the client on IPv4
+    /// with a FIN (1), a SYN (2) or a RST (4).
+    pub ends: Mutex<Vec<(u8, u32)>>,
     /// The source and the destination of each UDP datagram of the client.
     pub udp: Mutex<Vec<(IpAddr, SocketAddr)>>,
     /// The packets of the client of each family: IPv4, IPv6.
@@ -69,7 +72,7 @@ pub struct Watch {
 
 impl Watch {
     /// Note the family of a packet of the client, the ends of a UDP
-    /// datagram, and the TCP window of an IPv4 packet.
+    /// datagram, and the TCP window and the ends of an IPv4 packet.
     fn note(&self, packet: &[u8]) {
         match packet.first().map(|b| b >> 4) {
             Some(4) => self.families[0].fetch_add(1, Ordering::SeqCst),
@@ -82,6 +85,11 @@ impl Watch {
         if packet.first().map(|b| b >> 4) == Some(4) && packet.get(9) == Some(&6) && packet.len() >= header + 20 {
             let window = u16::from_be_bytes([packet[header + 14], packet[header + 15]]);
             self.window_max.fetch_max(usize::from(window), Ordering::SeqCst);
+            let (flags, seq) = (packet[header + 13] & 7, &packet[header + 4..header + 8]);
+            if flags != 0 {
+                let seq = u32::from_be_bytes([seq[0], seq[1], seq[2], seq[3]]);
+                self.ends.lock().unwrap_or_else(PoisonError::into_inner).push((flags, seq));
+            }
         }
     }
 

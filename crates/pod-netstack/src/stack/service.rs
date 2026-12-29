@@ -45,6 +45,8 @@ impl Core {
             };
             let event = match &conn.reset {
                 Some(ended) => AppEvent::Failed(ended.clone()),
+                // The stack discarded what came in: not a clean end.
+                None if conn.resets => AppEvent::Failed(Ended::reset("connection aborted")),
                 None => AppEvent::Eof,
             };
             // The bytes that wait in the socket come before the end.
@@ -110,6 +112,7 @@ fn service_asks(conn: &mut Conn, sockets: &mut SocketSet<'static>) {
     // asks for it too, and the reactor also sees the closed channel to the app
     // (`move_to_app`).
     conn.closing |= asks & ASK_CLOSE != 0;
+    conn.resets |= asks & ASK_RESET != 0;
     let socket = sockets.get_mut::<tcp::Socket>(conn.handle);
     if let Some(enabled) = asked_nodelay(asks) {
         socket.set_nagle_enabled(!enabled);
@@ -167,8 +170,9 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
     // close would stop `move_to_socket`, and the bytes that wait in the
     // channel from the app would be lost. It closes after them
     // (`close_and_check`). The bytes that come in have no reader: discard
-    // them, so that the window of the peer stays open.
-    if conn.to_app.is_closed() {
+    // them, so that the window of the peer stays open. The same for a stream
+    // that ends with a RST: a peer that cannot send does not always read.
+    if conn.to_app.is_closed() || conn.resets {
         while socket.recv(|data| (data.len(), data.len())).is_ok_and(|n| n > 0) {}
         conn.closing = true;
         if conn.orphan.is_none() {
@@ -254,7 +258,7 @@ fn close_and_check(
     }
     // The remote half-closed: tell the app once, and keep the write side
     // open until the app closes it. A full channel tells it at a later pass.
-    if state == tcp::State::CloseWait && recv_queue == 0 && !conn.recv_eof_sent {
+    if state == tcp::State::CloseWait && recv_queue == 0 && !conn.recv_eof_sent && !conn.resets {
         conn.recv_eof_sent = tell_app(conn, AppEvent::Eof);
     }
     // A close request (a shutdown, a close or a drop) closes the socket only
@@ -274,7 +278,10 @@ fn close_and_check(
     // in SYN-SENT at once, which resets the connection and loses the data
     // that the app wrote first.
     let handshake_done = !matches!(state, tcp::State::SynSent | tcp::State::SynReceived | tcp::State::Listen);
-    if conn.closing && handshake_done && send_queue == 0 && conn.pending.is_empty() && conn.from_app.is_empty() {
+    let sent = send_queue == 0 && conn.pending.is_empty() && conn.from_app.is_empty();
+    if conn.resets {
+        conn.reset_after(socket, sent);
+    } else if conn.closing && handshake_done && sent {
         socket.close();
     }
     if state == tcp::State::Closed {

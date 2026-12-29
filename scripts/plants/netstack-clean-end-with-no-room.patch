@@ -1,10 +1,11 @@
 diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
+index 9c0b9e9bf..b523c55cb 100644
 --- a/crates/pod-netstack/src/stack/service.rs
 +++ b/crates/pod-netstack/src/stack/service.rs
-@@ -255,7 +255,8 @@ fn close_and_check(
+@@ -259,7 +259,8 @@ fn close_and_check(
      // The remote half-closed: tell the app once, and keep the write side
      // open until the app closes it. A full channel tells it at a later pass.
-     if state == tcp::State::CloseWait && recv_queue == 0 && !conn.recv_eof_sent {
+     if state == tcp::State::CloseWait && recv_queue == 0 && !conn.recv_eof_sent && !conn.resets {
 -        conn.recv_eof_sent = tell_app(conn, AppEvent::Eof);
 +        let _ = tell_app(conn, AppEvent::Eof);
 +        conn.recv_eof_sent = true;

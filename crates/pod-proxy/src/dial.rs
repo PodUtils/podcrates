@@ -422,7 +422,7 @@ impl Dialer {
             Some(limit) => Box::new(WriteLimit::new(stream, limit)),
             None => Box::new(stream),
         };
-        Connected { io, peer, local }
+        Connected { peer, local, ..Connected::new(io) }
     }
 }
 

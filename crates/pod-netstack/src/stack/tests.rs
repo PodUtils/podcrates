@@ -29,6 +29,7 @@ mod peer;
 mod presyn;
 mod reset;
 mod ring;
+mod sent;
 mod storm;
 mod timeout;
 mod tune;

@@ -218,3 +218,35 @@ async fn the_budget_of_a_relay_says_when_to_renew() {
     spent.store(true, Ordering::SeqCst);
     assert!(net.renew_due());
 }
+
+/// `Connected::reset` of a stream of the session (T-4594): the edge gets a RST
+/// behind the last byte that the caller wrote, and no FIN, also when the caller
+/// drops the stream at once. The flow leaves the session.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stream_of_a_session_ends_with_a_reset_after_its_bytes() {
+    const SIZE: u32 = 200_000;
+    pod_testkit::need_loopback!();
+    let (_api, served, edge, moved) = world().await;
+    let (settings, _) = common::settings(&format!("http://{}", served.addr()), moved);
+    let net = device(settings).await.connect().await.unwrap();
+    let target = Target::Addr("203.0.113.9:80".parse().unwrap());
+    let mut connected = net.dial(&target, tokio::time::Instant::now() + limit()).await.unwrap();
+    let reset = connected.reset.clone().expect("a stream of the stack has the call");
+    connected.io.write_all(&vec![7u8; SIZE as usize]).await.unwrap();
+    reset();
+    drop(connected);
+    let ended = async {
+        loop {
+            let ends = edge.watch.ends.lock().unwrap().clone();
+            if ends.last().is_some_and(|(flags, _)| flags & 3 == 0) {
+                return ends;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let ends = tokio::time::timeout(limit(), ended).await.expect("no RST");
+    assert!(ends.iter().all(|(flags, _)| flags & 1 == 0), "a FIN: {ends:?}");
+    let (syn, rst) = (ends[0], ends.iter().find(|(flags, _)| flags & 4 != 0).unwrap());
+    assert_eq!(syn.0, 2, "{ends:?}");
+    assert_eq!(rst.1.wrapping_sub(syn.1), SIZE + 1, "the RST came before the last byte");
+}

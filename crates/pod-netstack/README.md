@@ -35,7 +35,7 @@ SMOLTCP_IFACE_MAX_ADDR_COUNT = "8"
 | `StackEvent` | `ListenerBound`, `Accepted`, `Connected`, `Refused`, `Closed`, `Datagram`. |
 | `NetStats`, `NetStatsSnapshot` | `accepted`, `connected`, `refused`, `closed`, `datagrams`, `dropped` (an inbound SYN that the stack dropped at `max_connections`; the peer sends it again), `udp_rx_dropped`, `udp_tx_dropped`, `udp_oversize` (the section "UDP"), `buffers_reused` (the sockets that took the memory of a closed one), `panics` (the section "The net under the reactor"). |
 | `panic_is_caught()` | True while this thread runs in the net: a panic hook asks it before it ends the process. |
-| `TcpStream` | `AsyncRead`, `AsyncWrite`; `established()` (the handshake, or `ConnectionRefused`, `ConnectionReset`, `TimedOut`), `local_addr`, `peer_addr`, `set_nodelay`, `shutdown` (a FIN after the queued data; the read side stays open), `close` (the section "Close"), `abort` (a RST), `closed()` (a future of the end: `Closed::Reset`, `TimedOut` or `Done`). A RST of the peer reads as `ConnectionReset` after the bytes that came before it; so does the end of the stream by the stack (`reset_all`, the stop of the reactor), with its cause. |
+| `TcpStream` | `AsyncRead`, `AsyncWrite`; `established()` (the handshake, or `ConnectionRefused`, `ConnectionReset`, `TimedOut`), `local_addr`, `peer_addr`, `set_nodelay`, `shutdown` (a FIN after the queued data; the read side stays open), `close` (the section "Close"), `abort` (a RST), `reset_when_sent` (a RST after the peer acknowledged each byte: the section "Close"), `reset_handle() -> StreamReset` (the same call for a stream in a box or in a copy), `closed()` (a future of the end: `Closed::Reset`, `TimedOut` or `Done`). A RST of the peer reads as `ConnectionReset` after the bytes that came before it; so does the end of the stream by the stack (`reset_all`, the stop of the reactor), with its cause. |
 | `TcpListener` | `accept`, `local_addr` (`[::]:port` on each address), `close` (the section "Close"). |
 | `UdpSocket` | `send_to(buf, remote)`; `send_to_from(buf, remote, source: IpAddr)` (from an address that the stack need not own; the port of the socket); `recv_from(buf) -> (n, from)`; `recv_from_to(buf) -> (n, from, to)` (`to`: the destination of the datagram); `local_addr` (`[::]:port` on each address); `max_datagram(to)`; `into_datagrams`. A remote of the other family than the source, and a datagram over `max_datagram`, are `InvalidInput`. A drop sends the queued datagrams, then frees the port. |
 | `UdpDatagrams` | A UDP socket as `pod_core::Datagrams` (QUIC, a DNS client over the stack). `Transmit::src_ip` is the source of the datagram; `RecvMeta::dst_ip` is its destination. `try_send` does not wait: a full queue to the stack drops the datagram (`udp_tx_dropped`). `max_datagram(to)`; `may_fragment` is `IPV4_FRAGMENTATION`. |
@@ -288,6 +288,34 @@ T-257 to T-259 (PodUtils/podnet#464):
   1,000 ports one after the other).
 * `abort` sends a RST: the socket leaves the set after smoltcp sent it
   (`an_abort_sends_a_reset`).
+* `reset_when_sent` ends a stream that was cut: the peer gets each byte that was
+  written, then a RST, and no FIN
+  (`each_byte_arrives_and_then_a_reset`; the plants
+  `netstack-reset-does-not-wait-for-the-bytes` and
+  `netstack-reset-comes-after-a-fin`; T-4594). It does not wait, and the stream
+  can be dropped at once. `StreamReset`, from `reset_handle()`, makes the same
+  call for a stream that a box or a copy holds. Call it before the drop.
+  * Nothing waits: the RST goes at once. So it does after our own FIN. After
+    the FIN of both sides, no RST goes.
+  * A write after it is `BrokenPipe`. One that began in another task before it
+    goes before the RST
+    (`a_write_that_began_before_the_call_goes_before_the_reset`; the plant
+    `netstack-reset-cuts-a-write-that-began`). The bytes that come in after it are
+    discarded, so that a peer that sends before it reads goes on. A read gives
+    the bytes that the stack gave before, then `ConnectionReset`.
+  * The wait ends as that of a dropped stream: a peer with no progress for
+    `linger`, or with no answer for `tcp_timeout`, gets the RST with bytes
+    missing. This holds for a stream that the app keeps too. `reset_all`, the
+    stop of the stack and an `abort` also end it.
+  * `closed()`, called before the drop, tells the result: `Done` when the peer
+    acknowledged each byte, else `Reset` or `TimedOut`. After an `abort` it is
+    `Done`.
+  * The connection keeps its two buffers and its place in `max_connections`
+    until its end. A second call and a drop change nothing.
+  * The TCP of the peer acknowledges, not its program. A system can discard
+    what its program did not read when the RST comes. TCP sends a lost RST no
+    second time: the next packet of the peer brings another one
+    (`a_lost_reset_comes_again_at_the_next_packet_of_the_peer`).
 * An abort, a close and a change of Nagle need no place in a queue, so none gets
   lost (`an_abort_and_a_close_behind_many_asks_are_not_lost`; the plant
   `netstack-ask-behind-another-is-lost`; T-4574).
@@ -314,8 +342,8 @@ T-257 to T-259 (PodUtils/podnet#464):
   timeout. The future borrows nothing, so it stands in a `select!` beside
   `copy_bidirectional`. Each call gives a new one, also after the end, and each
   one ends. It tells the end of the connection, not of its bytes: after `Done`,
-  let the copy go on to its end. Our own drop, close and abort are `Done` at
-  once (`an_end_after_the_end_of_the_read_side_ends_a_relay`,
+  let the copy go on to its end. Our own drop, close and abort (with no
+  `reset_when_sent` before them) are `Done` at once (`an_end_after_the_end_of_the_read_side_ends_a_relay`,
   `a_clean_end_is_done_also_for_a_later_call`, `an_end_of_our_own_is_done`,
   `each_other_end_is_told`; the plant `netstack-end-is-not-told`; T-4559).
 * `NetStack::reset_all(reason)` (and `StackReset::reset`, a handle that a
@@ -697,6 +725,7 @@ download over two bounded links, the refused binds, a UDP send of two
 families), the close of a listener (`listener.rs`) and of a stream
 (`close.rs`: the queued bytes, also after the peer closed first, the
 linger, the abort and its RST on the link, a reset after a full channel),
+the reset after the bytes and each edge of its wait (`sent.rs`),
 the hold of a full link (`hold.rs`: each packet that the stack holds while
 the outbound queue is full goes when it drains, and none is dropped), the
 end of each socket by the stack

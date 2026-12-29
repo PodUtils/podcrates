@@ -29,7 +29,7 @@ use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use pod_core::{BoxFuture, Class, Connected, Datagrams, Dial, Event, Failure, Report, Stage, Target};
+use pod_core::{BoxFuture, Class, Connected, Datagrams, Dial, Event, Failure, Report, ResetWhenSent, Stage, Target};
 use pod_netstack::NetStack;
 use tokio::task::JoinHandle;
 
@@ -287,8 +287,10 @@ impl WarpNet {
                 Failure::caused(Stage::Connect, Class::of_io(e.kind()), text, e)
             })?;
         let local = stream.local_addr();
+        let handle = stream.reset_handle();
+        let reset: ResetWhenSent = Arc::new(move || handle.reset_when_sent());
         let tracked = TrackedStream::new(stream, self.inner.closed.open_flows.clone());
-        Ok(Connected { io: Box::new(tracked), peer: Some(addr), local: Some(local) })
+        Ok(Connected { io: Box::new(tracked), peer: Some(addr), local: Some(local), reset: Some(reset) })
     }
 
     /// A UDP socket of the stack on an ephemeral port of each address.

@@ -48,8 +48,6 @@ pub struct TcpStream {
     pub(super) buffers: Buffers,
     pub(super) eof: bool,
     pub(super) nodelay: bool,
-    /// The app closed the write side: it writes no more.
-    pub(super) shut: AtomicBool,
     /// Why the stack ended the connection: a closed channel with a cause is
     /// a reset, not a clean end.
     pub(super) cause: Cause,
@@ -129,7 +127,7 @@ impl TcpStream {
     /// Close the write side (a FIN after the queued data). The read side
     /// stays open. A write after it is `BrokenPipe`.
     pub fn shutdown(&self) {
-        self.shut.store(true, Ordering::Relaxed);
+        self.held.shut.store(true, Ordering::Relaxed);
         self.held.ask(ASK_CLOSE);
         self.kick.notify_one();
     }
@@ -140,7 +138,8 @@ impl TcpStream {
     /// for `StackConfig::linger` gets a RST. The same as a drop.
     pub fn close(self) {}
 
-    /// Abort the connection (a RST).
+    /// Abort the connection (a RST). The bytes that wait are lost:
+    /// [`TcpStream::reset_when_sent`] sends them first.
     pub fn abort(&self) {
         self.ending.set(Closed::Done);
         self.held.ask(ASK_ABORT);
@@ -239,7 +238,7 @@ impl AsyncWrite for TcpStream {
         }
         // Not left to the reactor: it closes the channel some time later, and
         // the bytes of a write before that would go nowhere.
-        if self.shut.load(Ordering::Relaxed) {
+        if self.held.shut.load(Ordering::Relaxed) {
             let error = io::Error::new(io::ErrorKind::BrokenPipe, "the write side of the TCP connection is closed");
             return Poll::Ready(Err(error));
         }
@@ -306,7 +305,9 @@ impl Drop for TcpStream {
         //
         // No abort: an abort discards the queued bytes, and a program that
         // wrote and dropped with no read loses its last bytes.
-        self.ending.set(Closed::Done);
+        if !self.held.resets.load(Ordering::Relaxed) {
+            self.ending.set(Closed::Done);
+        }
         self.shutdown();
     }
 }

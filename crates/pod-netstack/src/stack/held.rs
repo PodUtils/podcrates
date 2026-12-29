@@ -22,6 +22,11 @@ pub(super) struct Held {
     /// What the app asks for: [`ASK_CLOSE`] and the others. Bits, and no queue:
     /// a full queue loses an ask.
     asks: AtomicU8,
+    /// The app closed the write side: it writes no more.
+    pub(super) shut: AtomicBool,
+    /// The app asked for [`ASK_RESET`]: the reactor tells how the connection
+    /// ended, not the drop of the stream.
+    pub(super) resets: AtomicBool,
 }
 
 /// Close the write side after its bytes.
@@ -31,6 +36,8 @@ pub(super) const ASK_ABORT: u8 = 2;
 /// Turn Nagle on, or off. The last ask of the two stays.
 const ASK_NAGLE: u8 = 4;
 const ASK_NODELAY: u8 = 8;
+/// Abort the connection when the peer acknowledged each byte.
+pub(super) const ASK_RESET: u8 = 16;
 
 impl Held {
     /// The bytes that the app can take now.

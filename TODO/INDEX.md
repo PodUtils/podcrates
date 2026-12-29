@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1716 entries: 219 open, 70 partial, 11 blocked, 1416 done.**
+**1717 entries: 219 open, 71 partial, 11 blocked, 1416 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 12 | 30 | 0 | 387 | 429 |
-| P2 | 105 | 21 | 7 | 747 | 880 |
+| P2 | 105 | 22 | 7 | 747 | 881 |
 | P3 | 102 | 17 | 4 | 276 | 399 |
-| **All** | 219 | 70 | 11 | 1416 | 1716 |
+| **All** | 219 | 71 | 11 | 1416 | 1717 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1754,6 +1754,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4590](upkeep.md) | P3 | S | M1 | feature | open | `pod-devtunnel`: upstream opens `forwarded-tcpip` for a port that the host announces |
 | [T-4591](upkeep.md) | P2 | M | M5 | defect | partial | `nightly.yml`: tests of the reverse road and of `pod-offline` that an emulator makes red, and three jobs at their time limit |
 | [T-4592](upkeep.md) | P2 | M | M5 | chore | open | `upstream.yml`: nine crates whose source has new commits |
+| [T-4594](transport.md) | P2 | S | M1 | feature | partial | `pod-netstack`: a reset that goes after the last byte is acknowledged |
 | [T-4595](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`: two ends whose Pings cross on a full link stop each other |
 | [T-4615](fleet.md) | P3 | S | M8 | defect | partial | `pod-broker`: the test of the Go client takes each program with the name `go` for the Go toolchain |
 | [T-4616](relay.md) | P3 | S | M2 | defect | partial | `podrelay`: `/health` leaves out `stun` and `qad` |

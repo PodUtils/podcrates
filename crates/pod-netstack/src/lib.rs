@@ -53,8 +53,8 @@ pub use device::{DeviceStats, DeviceStatsSnapshot, Direction, LinkDevice, Packet
 pub use hooks::{Admit, GatewayService};
 pub use smoltcp;
 pub use stack::{
-    Clock, Closed, NetStack, NetStats, NetStatsSnapshot, SocketCount, StackConfig, StackEvent, StackReset, TcpListener,
-    TcpStream, UdpDatagrams, UdpSocket, panic_is_caught,
+    Clock, Closed, NetStack, NetStats, NetStatsSnapshot, SocketCount, StackConfig, StackEvent, StackReset, StreamReset,
+    TcpListener, TcpStream, UdpDatagrams, UdpSocket, panic_is_caught,
 };
 pub use subnet::Subnet;
 

@@ -1,0 +1,7 @@
+# A reset after the bytes goes at once, as an abort does: the bytes that wait
+# are lost. The reader of the test must miss them.
+ENTRY=T-4594
+GROUP=netstack
+EXPECT='the reset lost bytes'
+RUN='cargo test -p pod-netstack --all-features --lib each_byte_arrives_and_then_a_reset'
+LIMIT=900

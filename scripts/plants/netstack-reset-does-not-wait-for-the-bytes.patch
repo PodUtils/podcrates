@@ -1,0 +1,14 @@
+diff --git a/crates/pod-netstack/src/stack/sent.rs b/crates/pod-netstack/src/stack/sent.rs
+index f4b1a7209..4e5170561 100644
+--- a/crates/pod-netstack/src/stack/sent.rs
++++ b/crates/pod-netstack/src/stack/sent.rs
+@@ -70,7 +70,8 @@ impl Conn {
+     ///
+     /// After the FIN of each side, there is no connection to reset.
+     pub(super) fn reset_after(&mut self, socket: &mut tcp::Socket<'static>, sent: bool) {
+-        if sent && socket.is_open() && socket.state() != tcp::State::Closing {
++        let _ = sent;
++        if socket.is_open() && socket.state() != tcp::State::Closing {
+             // A write in another task can have seen the stream open, and put its
+             // bytes here after this look: `Done` would then be untrue. It has its
+             // place in the channel until then, and it kicks the reactor.

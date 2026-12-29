@@ -1,9 +1,10 @@
 diff --git a/crates/pod-netstack/src/stack/service.rs b/crates/pod-netstack/src/stack/service.rs
+index 9c0b9e9bf..08e56fd9a 100644
 --- a/crates/pod-netstack/src/stack/service.rs
 +++ b/crates/pod-netstack/src/stack/service.rs
-@@ -209,6 +209,7 @@
-     // them, so that the window of the peer stays open.
-     if conn.to_app.is_closed() {
+@@ -174,6 +174,7 @@ fn move_to_app(conn: &mut Conn, sockets: &mut SocketSet<'static>, now: SmolInsta
+     // that ends with a RST: a peer that cannot send does not always read.
+     if conn.to_app.is_closed() || conn.resets {
          while socket.recv(|data| (data.len(), data.len())).is_ok_and(|n| n > 0) {}
 +        socket.close();
          conn.closing = true;

@@ -13,7 +13,8 @@ pub enum Closed {
     /// with `TimedOut`.
     TimedOut,
     /// Both sides ended it, or our own side dropped, closed or aborted the
-    /// stream.
+    /// stream. After [`TcpStream::reset_when_sent`]: the peer acknowledged each
+    /// byte.
     Done,
 }
 

@@ -27,7 +27,7 @@ impl Dial for Loopback {
                 .map_err(|_| Failure::new(Stage::Connect, Class::Timeout, "no connection in time"))?
                 .map_err(|e| Failure::io(Stage::Connect, "the connection", e))?;
             let (peer, local) = (s.peer_addr().ok(), s.local_addr().ok());
-            Ok(Connected { io: Box::new(s), peer, local })
+            Ok(Connected { peer, local, ..Connected::new(Box::new(s)) })
         })
     }
 }
