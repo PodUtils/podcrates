@@ -99,6 +99,44 @@ async fn stopped_clients_that_fill_the_room_together_are_all_dead() {
     }
 }
 
+/// With memory for all of them, stopped clients are read at one time, and each
+/// one is dead soon after its time, however much it sent.
+#[tokio::test(start_paused = true)]
+async fn stopped_clients_are_all_dead_in_their_time_where_memory_is_free() {
+    let (start, room) = (Instant::now(), Arc::new(Room::new(MOST + 8 * 504_000 + READ * 8)));
+    let mut held = Vec::new();
+    let mut tasks = Vec::new();
+    for _ in 0..8 {
+        let (far, target, task) = shares(&room, DEAD * 15);
+        held.push((stopped(far, 500), target));
+        tasks.push(task);
+    }
+    for task in tasks {
+        assert_eq!(task.await.unwrap().why, "client_dead");
+    }
+    assert!(start.elapsed() >= DEAD && start.elapsed() <= DEAD * 3 / 2, "{:?}", start.elapsed());
+}
+
+/// Past the part that is always there, the clients have a quarter of the free
+/// memory of the host at most, and the client with the turn has no more.
+#[test]
+fn the_room_grows_with_the_free_memory_of_the_host() {
+    let room = Room::new(MOST + MORE);
+    let left = |mib: u64| move || mib << 20;
+    assert!(room.spares(MOST, left(0)));
+    assert!(!room.spares(MOST + 1, left(0)));
+    for (mib, more, fits) in [(40, 10 << 20, true), (40, 11 << 20, false), (4096, MORE, true)] {
+        *room.host.lock().unwrap() = None;
+        assert_eq!(room.spares(MOST + more, left(mib)), fits, "{mib} MiB free, {more} bytes more");
+    }
+    let mut share = Share { room: &room, bytes: 0 };
+    assert!(share.hold(MOST + MORE));
+    let mut other = Share { room: &room, bytes: 0 };
+    assert!(!other.hold_to_read(1, true));
+    share.hold(MORE);
+    assert!(!other.hold_past(1, MOST) && other.hold(1), "the last part is for the turn");
+}
+
 /// While one client fills the room with no end, a stopped client that sent
 /// little is dead after its time, and a quiet one that answers the pings lives.
 #[tokio::test(start_paused = true)]

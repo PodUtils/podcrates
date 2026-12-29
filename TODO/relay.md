@@ -19898,7 +19898,7 @@ The mark: near 12 KiB for each session.
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -19906,17 +19906,33 @@ A client that is stopped keeps its place for more than 5 minutes.
 
 ## Premise
 
-Measured by a consumer with `--stall-after 15m` and 8 stopped clients: 7 places came back after 106 to 287 s, the last one not in 300 s.
+- Measured by a consumer with `--stall-after 15m` and 8 stopped clients: 7 places came back after 106 to 287 s, the last one not in 300 s.
+- Measured on Linux 6.18 with the code before this change and 8 to 11 MB of each client in the buffers: 120, 120, 120, 180, 180, 181,
+  241 and 241 s.
+- Read: `TCP_USER_TIMEOUT` was there. The kernel of a stopped client still acknowledges, so only a pong tells that the client lives. Its
+  pong comes behind the bytes that wait, and the target takes none of them. So the server must read all of them into memory first.
+- Read: the server read one client at a time into 12 MiB, and only after `--dead-after`.
 
 ## Approach
 
-`--dead-after TIME`: a connection with no acknowledgement of its bytes (`TCP_USER_TIMEOUT`) and no answer to a Ping for TIME ends, also
-when bytes wait for it. A client that lives and reads slowly stays.
+`--dead-after` has no new flag.
+
+1. The reads start after a quarter of `--dead-after` with no byte of the client. The time counts from the last byte.
+2. Past the 12 MiB that one client at a time has, the clients share up to 384 MiB at the same time. That part is a quarter of the free
+   memory of the host and of the cgroup at most, and it is looked at again each second. One client has 48 MiB of it at most.
+3. A client that answers a ping, or sends more, stays.
+
+Measured with 8 stopped clients of 7.6 to 11.2 MB, `--stall-after 15m` and `--dead-after 60s`: all 8 places after 75 s, with 38 MiB of
+memory at the most. With `--dead-after 8s`: 13 s. Four clients whose network was cut (`lo` down in a network namespace) with
+`--dead-after 8s --ping 2s`: 16 to 17 s, by the time of the kernel.
+
+Not proven: the time through a reverse proxy, whose buffers come on top. A host with little free memory still reads one client at a time.
 
 ## Prove
 
 ```sh
-cargo test -p pod-portal --all-features
+cargo test -p pod-portal --all-features --lib quiet::tests
+sh scripts/plant-each.sh relay-t4606-one-client-at-a-time relay-t4606-the-reads-start-late
 ```
 
 # T-4607: `podportal`: a status socket whose path is longer than 107 bytes

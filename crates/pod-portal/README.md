@@ -112,19 +112,27 @@ of memory, measured with 1000 of them; the buffers of the kernel come on top.
 * A system other than Linux does not tell what the target acknowledged. There
   the bytes that the send buffer takes count. The server tries the buffer at
   each look, so that it is full after some looks, and the time runs from there.
-* A silent client is found in this time too. After `--dead-after` with no byte
-  of it, the server reads what it sent into memory, and waits for
-  `--dead-after` again. A client that sends nothing then is `client_dead`,
-  after two to three times `--dead-after`.
-* Each client is judged by itself. The server keeps 12 MiB for all such clients
-  and reads them one after the other, each one to its end. A client that ends
-  gives its share to the next one. So many of them can take some rounds of
-  `--dead-after`. With no memory left, the server still finds a client that has
+* A silent client is found in this time too. After a quarter of `--dead-after`
+  with no byte of it, the server reads what it sent into memory. A client that
+  then sends nothing for `--dead-after`, no pong either, is `client_dead`. Eight
+  stopped clients with 8 to 11 MB each in the buffers of the kernel gave their
+  slots back after 75 s, with `--dead-after 60s`.
+* A client that lives answers a ping, or sends more bytes once there is room. It
+  keeps its slot, however slowly it reads.
+* A client whose network is gone acknowledges nothing. The kernel ends such a
+  connection after `--dead-after` (`TCP_USER_TIMEOUT`), also while bytes wait for
+  it. The server sees the end at its next ping, and the slot is free 5 s later.
+* Each client is judged by itself. The memory for the bytes of all of them is
+  12 MiB, and up to 384 MiB more where the host has it: a quarter of the free
+  memory of the host and of the cgroup at most. In the 12 MiB, the server reads one
+  client after the other, each one to its end. A client that ends gives its share
+  to the next one. So with no more memory than that, many of them take some rounds
+  of `--dead-after`. With no memory left, the server still finds a client that has
   nothing more to read.
 * The server does not judge a client that it cannot read to its end: one that
   sent its Close or ended its stream, which owes no pong, and one that has more
-  to read than the free part of the 12 MiB. Its slot is free after
-  `--stall-after` at the latest.
+  to read than the memory for it, 48 MiB for each client at most. Its slot is free
+  after `--stall-after` at the latest.
 
 ## The replacement of a server
 
@@ -336,7 +344,8 @@ Computed from the sizes of the buffers, not measured:
 * The connections that wait ahead: 32 with at most 20 KiB each. With `--queue`,
   256 logins more, with 20 KiB each: 5 MiB.
 * The clients that the server reads while their targets stand still: 12 MiB for
-  all of them together.
+  all of them together. They take more only from memory that is free at that
+  moment, a quarter of it and 384 MiB at most. The numbers here do not count it.
 * 32 connections with the default `--max-message` of 1 MiB: 138 MiB, and
   160 MiB for the whole server. This is the worst case, when 32 clients with a
   token each send a message of 1 MiB in fragments at the same time.
@@ -422,7 +431,7 @@ lines, and drops lines when 1024 wait.
 | `why` | The end of a connection |
 | --- | --- |
 | `client_closed`, `target_closed` | that side ended first |
-| `client_dead` | the client sent nothing for `--dead-after` (up to three times as long while its target stands still), or took no bytes for 60 s |
+| `client_dead` | the client sent nothing for `--dead-after` (a quarter to a half longer while its target stands still, and some rounds longer with little memory), or took no bytes for 60 s |
 | `client_lost`, `target_lost` | the socket of that side failed |
 | `target_stalled` | the target acknowledged no byte for `--stall-after` |
 | `client_broke_the_protocol` | a frame that RFC 6455 forbids |

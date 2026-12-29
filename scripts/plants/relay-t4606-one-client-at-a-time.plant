@@ -1,0 +1,7 @@
+# podportal reads one silent client at a time, also with free memory: the last
+# of eight stopped clients keeps its place for many times --dead-after, and the
+# test of their time must fail.
+ENTRY=T-4606
+GROUP=relay
+EXPECT='test quiet::tests::stopped_clients_are_all_dead_in_their_time_where_memory_is_free \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- quiet::tests::stopped_clients_are_all_dead_in_their_time_where_memory_is_free'

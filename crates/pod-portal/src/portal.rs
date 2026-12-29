@@ -15,7 +15,7 @@ use tokio::net::TcpListener;
 
 use crate::code::{Code, Refusal};
 use crate::note::{Note, Notes};
-use crate::quiet::{self, Room};
+use crate::quiet::Room;
 use crate::state::{Started, State, Status, TELL_EVERY};
 use crate::target::{Target, To};
 use crate::token::{Token, check_header, sole};
@@ -290,7 +290,7 @@ impl Portal {
             waiting: Waiting::new(settings.bounds.waiting),
             stop: Stop::default(),
             patient: AtomicBool::new(false),
-            room: Room::new(quiet::MOST),
+            room: Room::of_host(),
             notes,
             settings,
         }))

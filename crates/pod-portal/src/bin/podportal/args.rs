@@ -166,7 +166,8 @@ pub struct Flags {
     /// The time between two pings of the server.
     #[arg(long, value_name = "TIME", default_value = "20s", value_parser = ping)]
     pub ping: Duration,
-    /// End a client that sends nothing for this time, no pong either.
+    /// End a client that sends nothing for this time, no pong either, also while
+    /// bytes wait for it or for its target.
     #[arg(long, value_name = "TIME", default_value = "60s", value_parser = dead_after)]
     pub dead_after: Duration,
     /// End a connection when bytes wait for its target, and the target

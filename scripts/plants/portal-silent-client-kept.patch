@@ -1,12 +1,11 @@
 diff --git a/crates/pod-portal/src/quiet.rs b/crates/pod-portal/src/quiet.rs
-index 287e249a..9ec43f2c 100644
 --- a/crates/pod-portal/src/quiet.rs
 +++ b/crates/pod-portal/src/quiet.rs
-@@ -147,7 +147,7 @@ where
+@@ -213,7 +213,7 @@
              pause = every.min(over - now);
              continue;
          }
--        reads |= heard + dead <= now;
+-        reads |= heard + dead / 4 <= now;
 +        reads |= dead.is_zero();
          if !reads {
              continue;

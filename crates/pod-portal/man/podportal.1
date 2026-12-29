@@ -135,11 +135,16 @@ receive buffer. With MB that wait, a target that reads less than 0.5 KB in a
 second can thus stall. Give \-\-stall\-after 15m for such a target.
 .PP
 A client that sends nothing while its target takes no bytes loses its place
-after two to three times \-\-dead\-after. This holds when podportal can read
-all that the client sent. It keeps 12 MiB at most for all such clients, and
-reads them one after the other. A client that ends gives its part to the next
-one. A client with more to read than the free part keeps its place until
-\-\-stall\-after.
+too, a quarter to a half of \-\-dead\-after later. For that, podportal reads
+what the client sent into memory. It has 12 MiB for all such clients. It takes
+more, 384 MiB at most, when that is a quarter of the free memory or less. With
+12 MiB alone, it reads one client after the other, and each one can take
+\-\-dead\-after. A client with more to read than its memory keeps its place
+until \-\-stall\-after.
+.PP
+A client that does not acknowledge its bytes for \-\-dead\-after, as on a
+network that is gone, loses its connection. The place is free some seconds
+after the next ping. A client that lives and reads slowly keeps its place.
 .PP
 At the start, podportal compares the memory that its connections can need with
 the memory limit of its cgroup. When the limit is smaller, the log has one
@@ -288,7 +293,8 @@ The longest time that a connection waits ahead. Default: 30m.
 The time between two pings of the server. Default: 20s.
 .TP
 \fB\-\-dead\-after\fR \fITIME\fR
-End a client that sends nothing for this time, no pong either. Default: 60s.
+End a client that sends nothing for this time, no pong either, also while
+bytes wait for it or for its target. Default: 60s.
 .TP
 \fB\-\-stall\-after\fR \fITIME\fR
 End a connection when bytes wait for its target, and the target acknowledges
