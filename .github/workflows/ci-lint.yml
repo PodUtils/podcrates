@@ -149,6 +149,8 @@ jobs:
           python3 -I scripts/check-results.py --self-test
       - name: The rules of check-strings.py
         run: python3 -I scripts/check-strings.py --self-test
+      - name: The gate of a release and the look for a release
+        run: sh scripts/ci/gates-test.sh
       - name: The rules of the workflows
         run: python3 scripts/check-workflows.py
       - name: The repository table and the table of crates match the tree
