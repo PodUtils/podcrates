@@ -18,13 +18,19 @@ pub type Entry = [u8; 32];
 pub struct Handing;
 
 impl Handing {
-    pub fn new(_listener: TcpListener, _entry: Entry) -> Arc<Handing> {
+    pub fn new(_listener: TcpListener, _entry: Entry, _old: Old) -> Arc<Handing> {
         Arc::new(Handing)
     }
 
     pub async fn gone(&self) -> Trial {
         std::future::pending().await
     }
+
+    pub fn serves(&self) -> std::io::Result<()> {
+        Ok(())
+    }
+
+    pub fn release(&self) {}
 
     pub fn close(&self) {}
 
@@ -40,22 +46,21 @@ pub fn method() -> pod_control::Extra {
     pod_control::Extra::new("hand-over", pod_control::Tier::Operate, "This system does not pass a listener.")
 }
 
-/// The old server, which is never there.
+/// The old servers, which are never there.
+#[derive(Default)]
 pub struct Old;
 
 impl Old {
-    pub fn serves(&mut self, _entry: &Entry) -> std::io::Result<()> {
-        Ok(())
+    pub fn is_empty(&self) -> bool {
+        true
     }
-
-    pub fn release(self) {}
 }
 
 /// A new server, which is never there.
 pub struct Trial;
 
 impl Trial {
-    pub async fn died(self) -> Option<TcpListener> {
+    pub async fn died(self) -> Option<(TcpListener, Old)> {
         None
     }
 }

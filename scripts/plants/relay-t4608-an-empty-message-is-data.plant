@@ -1,0 +1,6 @@
+# The head of an empty data frame ends the wait for the first data: podportal
+# dials the target for no byte, and the test of an empty message must fail.
+ENTRY=T-4608
+GROUP=relay
+EXPECT='test session::first::tests::an_empty_message_does_not_end_the_wait \.\.\. FAILED'
+RUN='cargo test -p pod-ws --all-features --lib session::first::tests::an_empty_message_does_not_end_the_wait'

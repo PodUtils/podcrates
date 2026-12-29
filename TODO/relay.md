@@ -19885,7 +19885,7 @@ cargo test -p pod-portal --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -19895,18 +19895,32 @@ cargo test -p pod-portal --all-features
 
 ## Premise
 
-Measured by a consumer: each of 1 and 2 with v0.98.1, and 77 of 12,955 logins for 3.
+- Measured by a consumer: each of 1 and 2 with v0.98.1, and 77 of 12,955 logins for 3.
+- Read: the old server ended as soon as its new one was replaced, so one server at most stood by.
+- Read: 3 needs `SO_REUSEPORT` on the target and on the other program, and one user for both. The kernel then shares one address.
 
 ## Approach
 
-1. A server stops to listen only after the next one answers a login of its own.
-2. An empty frame is no data.
-3. A sentence in the manual and in the README.
+1. A server gives the next one its end of the streams of the servers that still stand by (`chain` of the method `hand-over`). A stream
+   ends when each server after the old one is dead. So the last server that lives serves again, and no second one beside it. A server
+   that serves tells each of them, and each one starts its 5 s again, for 60 s at most. Four stand by at most. A server of v0.98.1 or
+   v0.99.0 gets no stream, as before.
+2. `first_data` of `pod-ws` skips an empty message, whole or in fragments. It looks at the length in the head of the frame.
+3. The README has the sentence with the owner check, and so has the manual.
+
+A server does not make a login of its own before it takes over: the streams give the mark with no such login.
+
+The test of the row kills the last two of four servers, in both orders, and three of four. With the plant nobody listens.
+
+Not proven: a row with a released server in its middle.
 
 ## Prove
 
 ```sh
-cargo test -p pod-portal --all-features
+cargo test -p pod-portal --all-features --test replace the_last_server_that_lives_serves_after_a_row_of_replacements
+cargo test -p pod-portal --all-features --bin podportal each_new_server_starts_the_time_of_a_server_that_stands_by_again
+cargo test -p pod-ws --all-features --lib an_empty_message_does_not_end_the_wait
+sh scripts/plant-each.sh relay-t4608-one-server-stands-by relay-t4608-an-empty-message-is-data
 ```
 
 # T-4609: `podportal`: several logins on one connection, and one session over several

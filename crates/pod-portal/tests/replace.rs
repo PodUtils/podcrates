@@ -200,6 +200,62 @@ async fn the_old_server_serves_again_when_the_new_one_dies() {
     assert_eq!(std::fs::read_to_string(&log).unwrap().matches("portal.serves_again").count(), 3);
 }
 
+/// Four servers replace each other in less than the time that an old one stands
+/// by. Two or three of them are then killed, in each order: the last one that
+/// lives serves, alone, and no connect is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_last_server_that_lives_serves_after_a_row_of_replacements() {
+    pod_testkit::need_loopback!();
+    const STANDBY: Duration = Duration::from_secs(5);
+    let target = format!("vm={}", echo("hello").await);
+    // The servers in the order of their start: 0 to 3.
+    for (n, (killed, lives)) in [(&[3, 2][..], 1), (&[2, 3], 1), (&[1, 3, 2], 0), (&[2, 1], 3)].into_iter().enumerate()
+    {
+        let dir = Dir::new(&format!("portal-replace-row{n}"));
+        let (socket, log) = (dir.path("status.sock"), dir.path("log"));
+        let args = ["--target", &target, "--status-socket", &socket, "--replace", "--drain", "7d", "--log-file", &log];
+        // A row that took longer than the stand-by says nothing.
+        let mut servers = loop {
+            let mut row = vec![Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)])];
+            made(&socket).await;
+            let start = std::time::Instant::now();
+            for _ in 0..3 {
+                let new = Server::after(row[0].at, &args);
+                answers(&socket, new.child.id()).await;
+                row.push(new);
+            }
+            soon("each hand-over", async {
+                while std::fs::read_to_string(&log).unwrap().matches("portal.handed_over").count() < 3 {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            })
+            .await;
+            if start.elapsed() < STANDBY - Duration::from_secs(1) {
+                break row;
+            }
+            drop(row);
+            std::fs::remove_file(&log).unwrap();
+        };
+        let at = servers[0].at;
+        for dead in killed {
+            servers[*dead].child.kill().unwrap();
+            servers[*dead].child.wait().unwrap();
+            drop(TcpStream::connect(at).await.expect("no connect is refused"));
+        }
+        answers(&socket, servers[lives].child.id()).await;
+        for _ in 0..5 {
+            let client = ask(at, "/ws", &good()).await.expect("a login");
+            assert_eq!(soon("the banner", client.read_frame()).await.unwrap().payload, b"hello");
+        }
+        // Each other one that lives ends: nobody serves beside the last one.
+        for (n, server) in servers.iter_mut().enumerate().filter(|(n, _)| *n != lives && !killed.contains(n)) {
+            assert_eq!(server.end().0, Some(0), "server {n}");
+        }
+        answers(&socket, servers[lives].child.id()).await;
+        assert!(ask(at, "/ws", &good()).await.is_ok());
+    }
+}
+
 /// The Unix sockets that listen and that the process `pid` holds.
 fn unix_listeners(pid: u32) -> usize {
     // Another program of the host can give a socket a name of any bytes.

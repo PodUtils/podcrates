@@ -68,9 +68,9 @@ do them ahead and keep the connection for its next login.
    slot of `--max-connections` and nothing of the target. The server pings it, and
    a client that does not answer for `--dead-after` is dead.
 4. The first byte of a message takes a slot, checks the owner and dials the
-   target, within the 5 s of each dial. The message goes to the target whole. A
-   target that speaks first is silent until then: the client must send first, as
-   an SSH client can.
+   target, within the 5 s of each dial. The message goes to the target whole. An
+   empty message is no data. A target that speaks first is silent until then: the
+   client must send first, as an SSH client can.
 
 | Close | Reason | When |
 | --- | --- | --- |
@@ -137,12 +137,16 @@ podportal serve ... --listen 0.0.0.0:8080 --status-socket /run/portal/status.soc
    wait in the backlog until then, and none is refused. With another setting, or
    for a new server of an older version, the old one does not serve again: a
    token that the new server ended stays ended.
-4. After that, or as soon as the new server ends normally or is replaced, the old
-   one ends its connections that wait ahead. It goes on for its own `--drain` and
-   ends with the exit code 0.
+4. After that, or as soon as the new server ends normally, the old one ends its
+   connections that wait ahead. It goes on for its own `--drain` and ends with the
+   exit code 0.
 5. Do not stop the old server first, and do not let a supervisor start it
    again.
 
+* Servers can replace each other in less than 5 s. Each old one then stands by
+  until the last one served for 5 s. When the last ones die, the last server that
+  lives serves again, and no other one. At most four stand by, each one for a
+  minute at most.
 * When the new server ends before it serves, the old one goes on.
 * The two never serve at the same time past the moment of the change: the kernel
   tells the old server of the death of the new one, by the end of the stream
@@ -222,6 +226,13 @@ no login in that time, whoever its user is: the server dials the IPv4 address,
 and the kernel gives that connection to the IPv4 listener. A listener of IPv4,
 one that ended, another process and another start are seen at once, and no
 refusal comes from what is remembered.
+
+With `SO_REUSEPORT`, two listeners can share one address, and the kernel gives
+each one a part of the connections. The target must set the option, and the other
+program too, and both must have the same user. Such a program can take a login:
+the check refuses its listener, but one that opens and closes in the moment of the
+dial can escape both looks. A target that does not set the option shares its address
+with nobody.
 
 The check is a second line of defence: a program of the same user can still
 write the file. A target with a fixed address has no check.

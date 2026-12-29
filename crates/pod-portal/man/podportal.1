@@ -57,7 +57,9 @@ the old one, then rename it.
 .PP
 For an owner file, podportal checks that the process still has the start time.
 Then it checks that the process holds each socket that listens on the port,
-and that each one is on the loopback.
+and that each one is on the loopback. When the target sets SO_REUSEPORT,
+another program of the same user can open a listener on the same address and
+take a login. Do not set SO_REUSEPORT on a target.
 .PP
 Each request must carry the token. Give the token, or its SHA\-256, in exactly
 one place: \-\-token\-file, \-\-token\-sha256\-file, PODPORTAL_TOKEN or
@@ -83,9 +85,9 @@ the place of the oldest one, which gets 503 with crowded.
 A client can open a connection ahead of its login. It asks with ?dial=lazy in
 the request, after the path. podportal checks the token, the Origin and the
 target name at once. It checks the owner and connects to the target at the
-first data of the client. The answer 101 then has the header
-X\-Podportal\-Dial: lazy. With no such header, the target is connected
-already.
+first data of the client. An empty message is no data. The answer 101 then has
+the header X\-Podportal\-Dial: lazy. With no such header, the target is
+connected already.
 .PP
 A connection that waits ahead has a place of its own (\-\-max\-ahead) and
 waits for \-\-ahead\-life at most. Past \-\-max\-ahead, a request gets 429
@@ -149,9 +151,10 @@ To replace a server, start the new one with the same \-\-listen and
 new server gets the listener of the old one, so no connection is refused or
 lost. The old server stands by for 5 seconds when the new one has the same
 path, token, Origins and targets. When the new one dies in that time, the old
-one serves again. It never brings back a token that the new one ended. After
-that, it goes on for its own \-\-drain and ends with the exit code 0. Its
-supervisor must not start it again. The first signal after the replacement
+one serves again. It never brings back a token that the new one ended. When
+more servers replace each other in that time, the last one that lives serves.
+After that, it goes on for its own \-\-drain and ends with the exit code 0.
+Its supervisor must not start it again. The first signal after the replacement
 changes nothing: the old server ends already, and its connections keep their
 time. The second signal ends it at once.
 .PP

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1726 entries: 237 open, 93 partial, 11 blocked, 1385 done.**
+**1726 entries: 236 open, 94 partial, 11 blocked, 1385 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 15 | 50 | 0 | 365 | 430 |
-| P2 | 114 | 22 | 7 | 742 | 885 |
+| P2 | 113 | 23 | 7 | 742 | 885 |
 | P3 | 108 | 19 | 4 | 272 | 403 |
-| **All** | 237 | 93 | 11 | 1385 | 1726 |
+| **All** | 236 | 94 | 11 | 1385 | 1726 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1763,7 +1763,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4605](relay.md) | P3 | M | M2 | feature | open | `podportal`: the memory of an open session with no traffic |
 | [T-4606](relay.md) | P2 | S | M2 | feature | open | `podportal`: a client whose connection is dead gives its place back |
 | [T-4607](relay.md) | P3 | S | M2 | feature | open | `podportal`: a status socket whose path is longer than 107 bytes |
-| [T-4608](relay.md) | P2 | S | M2 | defect | open | `podportal`: four servers replaced in 5 s leave nobody, and an empty data frame dials the target |
+| [T-4608](relay.md) | P2 | S | M2 | defect | partial | `podportal`: four servers replaced in 5 s leave nobody, and an empty data frame dials the target |
 | [T-4609](relay.md) | P2 | L | M2 | feature | open | `podportal`: several logins on one connection, and one session over several |
 | [T-4610](relay.md) | P3 | M | M2 | feature | open | `podportal`: a target that a second token names |
 | [T-4611](relay.md) | P3 | M | M2 | feature | open | `podrelay`: a token for one use that its owner lists and revokes |
