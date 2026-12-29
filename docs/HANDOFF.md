@@ -68,14 +68,11 @@ and do not use `git push --mirror`.
 | Branch | State |
 | --- | --- |
 | `door-again` | Done and reviewed. Merge it first. |
-| `fix-closes` | T-4642 and T-4643 are written. They need a review. T-4643 adds a variant to a public enum. |
-| `manifest-2` | T-4588 and T-4644 are written. They need a review. They break an API of `pod-release` and remove catalog endpoints. It merges with `fix-closes` with no conflict. Tell podvm at its release. |
 | `list-100` | New options and repairs of `podportal`, for the list of open points of a consumer. It needs a review. |
 | `dial-100` | The library `pod-dial`, the client of `podportal`. It needs a security review. |
 | `budget-100` | A session of a node holds its place in the budget before the dial. It breaks an API of `pod-relay-serve`. It needs a review. |
 | `reset-100` | `Connected::reset` of `pod_core`: a reset after the last byte. It adds a field. It needs a review. |
 | `stall-night` | The tests and the plant of T-4595. |
-| `night-100` | The rest of T-4591 (the emulators) and its plants. |
 
 ## Unfinished work on older wip branches
 
@@ -97,9 +94,7 @@ and keep one row of a schema at `next` (`check-schemas`). Then run `cargo todo c
 
 ## Draft lines for the hand-off of the next tag
 
-- Each consumer: a reverse operator gets `Outcome::Interrupted` when T-4643 is on `main`. A caller that matches each
-  variant must add it.
-- podvm: the endpoints `uml-*` of `podos-kernels` are gone when T-4588 is on `main`.
+`docs/releases/v0.100.0.md`, the draft of the notes, has the lines of each consumer.
 
 ## Answers to post at the next tag
 

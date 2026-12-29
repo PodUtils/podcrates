@@ -11815,7 +11815,7 @@ gh workflow run services.yml --ref main
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -11841,6 +11841,10 @@ Read at the release on 2026-12-29:
 cargo test -p pod-release -p pod-services --all-features
 ```
 
+## Done
+
+2026-12-29, commits `dc366ce8b` and `09283195c`. Tests: `reads_the_uml_smp_manifest_of_linux_7_4`, `the_kernels_of_podos_are_of_one_release`, `native_kernels_and_agent_box_are_pinned`. The plant `release-t2279-manifest-role-any` is caught. podvm gets the change with `docs/releases/v0.100.0.md`.
+
 # T-4589: `pod-services`: a piping server that its owner suspended, and a domain that ends on 2027-01-17
 
 **Source:** `services.yml`, run 52269559543, 2026-12-28.
@@ -11848,7 +11852,7 @@ cargo test -p pod-release -p pod-services --all-features
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -11870,6 +11874,12 @@ Two watches stay red with no change here: `onrender-piping` and `openbare-xyz`.
 ```sh
 cargo test -p pod-services -p pod-piping --all-features
 ```
+
+## Done
+
+2026-12-29 (partial): `onrender-piping` answered `503` in the next runs too and is removed (step 1). Test: `the_piping_servers_come_in_their_order`.
+
+What is open: step 2, on 2027-01-17.
 
 # T-4590: `pod-devtunnel`: upstream opens `forwarded-tcpip` for a port that the host announces
 
@@ -11907,7 +11917,7 @@ cargo test -p pod-devtunnel --all-features
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -11944,6 +11954,12 @@ gh workflow run nightly.yml --ref main
 2026-12-29: the stream past the cap does not stand still for ever on arm and armv7. It had no byte for 30 s after about 20 MiB, lost its
 link, resumed and came back whole. The test failed because the new link carried the rest under the cap, with no move. On riscv64 the
 test met its limit of 180 s, and the log does not say where. The native i686 job of the same run passed. T-4595 has a cause that fits.
+
+## Done
+
+2026-12-29 (partial), commits `c8c635e9c`, `3fd597bbd`, `35bdef273` and `0cd57a8b0`. The repairs of the tests passed on emulators of arm, armv7, i686, aarch64 and riscv64, and the native check passes. Tests: `a_code_pairs_two_identities`, `a_stream_past_the_byte_cap`, `sixteen_uploads_at_once_to_one_node_lose_no_link`. The causes: the limits of the tests, the life of the offer under a slow emulator, and uploads that one task polled. T-4646 is the fault of the relay that these runs found.
+
+What is open: the split of the jobs `aarch64`, `loongarch64` and `macos-15-intel` at their time limit, and a `nightly.yml` run that shows the result.
 
 # T-4592: `upstream.yml`: nine crates whose source has new commits
 

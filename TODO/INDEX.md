@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1715 entries: 222 open, 71 partial, 11 blocked, 1411 done.**
+**1716 entries: 219 open, 70 partial, 11 blocked, 1416 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 12 | 31 | 0 | 385 | 428 |
-| P2 | 107 | 21 | 7 | 745 | 880 |
-| P3 | 103 | 17 | 4 | 275 | 399 |
-| **All** | 222 | 71 | 11 | 1411 | 1715 |
+| P1 | 12 | 30 | 0 | 387 | 429 |
+| P2 | 105 | 21 | 7 | 747 | 880 |
+| P3 | 102 | 17 | 4 | 276 | 399 |
+| **All** | 219 | 70 | 11 | 1416 | 1716 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1749,16 +1749,17 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4585](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a reset after the end of the peer is an error for the reader, and a copy then drops its last bytes |
 | [T-4586](relay.md) | P1 | S | M2 | defect | done | `podrelay`: an operator that comes at the moment when the node is online hears that no node is there |
 | [T-4587](upkeep.md) | P2 | S | M5 | defect | partial | `pod-services`: the facts of seven outside services moved |
-| [T-4588](upkeep.md) | P2 | M | M5 | feature | open | `pod-release`: the manifest `podos-artifact-2` of the podos kernels |
-| [T-4589](upkeep.md) | P3 | S | M5 | defect | open | `pod-services`: a piping server that its owner suspended, and a domain that ends on 2027-01-17 |
+| [T-4588](upkeep.md) | P2 | M | M5 | feature | done | `pod-release`: the manifest `podos-artifact-2` of the podos kernels |
+| [T-4589](upkeep.md) | P3 | S | M5 | defect | partial | `pod-services`: a piping server that its owner suspended, and a domain that ends on 2027-01-17 |
 | [T-4590](upkeep.md) | P3 | S | M1 | feature | open | `pod-devtunnel`: upstream opens `forwarded-tcpip` for a port that the host announces |
-| [T-4591](upkeep.md) | P2 | M | M5 | defect | open | `nightly.yml`: tests of the reverse road and of `pod-offline` that an emulator makes red, and three jobs at their time limit |
+| [T-4591](upkeep.md) | P2 | M | M5 | defect | partial | `nightly.yml`: tests of the reverse road and of `pod-offline` that an emulator makes red, and three jobs at their time limit |
 | [T-4592](upkeep.md) | P2 | M | M5 | chore | open | `upstream.yml`: nine crates whose source has new commits |
 | [T-4595](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`: two ends whose Pings cross on a full link stop each other |
 | [T-4615](fleet.md) | P3 | S | M8 | defect | partial | `pod-broker`: the test of the Go client takes each program with the name `go` for the Go toolchain |
 | [T-4616](relay.md) | P3 | S | M2 | defect | partial | `podrelay`: `/health` leaves out `stun` and `qad` |
 | [T-4617](upkeep.md) | P3 | S | M5 | defect | partial | Two tests fail on a guest: a socket name that is not UTF-8, and a wait that ends a part of a tick early |
-| [T-4642](relay.md) | P2 | S | M4 | defect | partial | `podrelay`: a planned stop can miss its Close `1012` to a slow client of the forward road |
-| [T-4643](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: an interrupted upload of a plain reverse session ends with a clean close |
-| [T-4644](relay.md) | P3 | S | M4 | defect | partial | `podrelay`: a renewal of a pair with no token gives no hint of the place of the token |
+| [T-4642](relay.md) | P2 | S | M4 | defect | done | `podrelay`: a planned stop can miss its Close `1012` to a slow client of the forward road |
+| [T-4643](relay.md) | P1 | S | M4 | defect | done | `pod-relay`: an interrupted upload of a plain reverse session ends with a clean close |
+| [T-4644](relay.md) | P3 | S | M4 | defect | done | `podrelay`: a renewal of a pair with no token gives no hint of the place of the token |
 | [T-4645](services.md) | P2 | S | M5 | chore | done | `pod-services`: `ajam-relay` at the version 2026-12-29-r1 |
+| [T-4646](relay.md) | P1 | S | M4 | defect | done | `podrelay`: a late frame of a closed session closes its node |

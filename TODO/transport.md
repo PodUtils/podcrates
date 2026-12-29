@@ -7087,7 +7087,7 @@ podssh's road of Piping Server tries each service of the kind `piping` in the or
 
 ## Premise
 
-- Read: PodUtils/podssh#238; `crates/pod-services/services/onrender-piping.toml`.
+- Read: PodUtils/podssh#238; crates/pod-services/services/onrender-piping.toml.
 - Measured: `https://p.kokoro.serv00.net/version` answered 1.12.9 from a cloud session of podcrates on 2026-11-14.
 - Not read: the terms of serv00 (its pages of terms answered 404 here); the note cites podssh's reading.
 

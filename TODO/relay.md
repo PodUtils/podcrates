@@ -19695,7 +19695,7 @@ cargo test -p pod-relay --all-features --test reverse_ping_full
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19714,13 +19714,15 @@ Watch for the stop independently of the write of the keepalive. Queue Close whil
 keepalive and of the count can still end their frames. Bound the write and the closing handshake together by the stop
 budget of the daemon.
 
-What is written: the repair and its test, on a local branch. It is not in `main`, and it needs a review.
-
 ## Prove
 
 ```sh
 cargo test -p pod-relay-serve --all-features --lib restart_finishes_a_partial_frame_before_the_close
 ```
+
+## Done
+
+2026-12-29, commits `11305653b`, `70c85d11f` and `a20ff184d`. Each Close of a forward session, of a stop and of a limit, goes after a frame that went in part. Tests: `restart_finishes_a_partial_frame_before_the_close`, `the_time_cap_finishes_a_partial_frame_before_the_close`. The plant `relay-close-waits-for-an-unpolled-frame` is caught.
 
 # T-4643: `pod-relay`: an interrupted upload of a plain reverse session ends with a clean close
 
@@ -19729,7 +19731,7 @@ cargo test -p pod-relay-serve --all-features --lib restart_finishes_a_partial_fr
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19749,13 +19751,15 @@ Use the `reject` of the session for a stalled target, a stop of the node and an 
 to `1011`. The operator gives `Outcome::Interrupted` for those reasons after `ready`, and its success predicate is false.
 This adds a variant to a public enum. The end of a target stays `1000`.
 
-What is written: the repair and its test, on a local branch. It is not in `main`, and it needs a review.
-
 ## Prove
 
 ```sh
 cargo test -p pod-relay --all-features --test reverse_operator
 ```
+
+## Done
+
+2026-12-29, commits `7972dd935`, `e04d2785b` and `a20ff184d`. A stop of a node ends a complete session with a normal close. Tests: `legacy_node_interruptions_fail_after_ready`, `a_node_interruption_crossing_the_local_close_is_a_failure`, `a_stop_after_the_last_byte_of_a_session_ends_it_as_a_complete_one`. The plant `relay-interrupted-session-is-a-success` is caught.
 
 # T-4644: `podrelay`: a renewal of a pair with no token gives no hint of the place of the token
 
@@ -19764,7 +19768,7 @@ cargo test -p pod-relay --all-features --test reverse_operator
 **Milestone:** M4
 **Priority:** P3
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19781,10 +19785,45 @@ A caller put the node token in the body of the `POST` of `/v1/renew/NAME`. The r
 Show the header, the query form and a `curl` request in the help of the relay. Give a hint for a missing token, with the
 status `403`. Keep the one `403` for a wrong token, for a pair that exists and for a pair that does not exist.
 
-What is written: the repair and its test, on a local branch. It is not in `main`, and it needs a review.
-
 ## Prove
 
 ```sh
 cargo test -p pod-relay-serve --all-features --test ssh_reverse renewal_help_and_refusals
 ```
+
+## Done
+
+2026-12-29, commit `4af495aea`. Test: `renewal_help_and_refusals`.
+
+# T-4646: `podrelay`: a late frame of a closed session closes its node
+
+**Source:** the emulator runs of T-4591, 2026-12-29.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A frame later than 2 s for a closed session closed its node with `1003`, and each other session with it.
+
+## Premise
+
+- Read: the relay of `v0.99.0` keeps a closed id for 2 s. An id that it does not know closes the socket of the node.
+- Measured on emulators: frames of a node came 6748 ms and 17430 ms after their session ended.
+
+## Approach
+
+An id has a counter and a tag under a key of its socket. The relay drops late frames without a limit.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-core -p pod-relay-serve --all-features
+sh scripts/plant-each.sh relay-late-frame-closes-the-node relay-session-id-with-any-tag
+```
+
+## Done
+
+2026-12-29, commits `5ed3332db`, `a9fcd18a0`, `1576e1d08` and `a20ff184d`. Tests: `retirement_preserves_the_other_operators_payload`, `a_socket_knows_each_id_that_it_gave_and_no_other`, `no_count_of_late_bytes_closes_a_node`, `a_frame_that_comes_late_for_a_closed_session_ends_no_other_one`, `an_id_that_a_node_made_up_closes_it_and_the_end_of_one_does_not`. The two plants are caught.
