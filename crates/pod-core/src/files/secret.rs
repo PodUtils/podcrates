@@ -29,7 +29,9 @@ pub fn read_secret(path: &Path, most: u64) -> Result<Vec<u8>, String> {
     if meta.len() > most {
         return Err(too_large(path, most));
     }
-    let mut bytes = Vec::new();
+    // Room for the whole file and for the read that finds its end: a buffer that
+    // grows leaves a copy of the secret that no caller can wipe.
+    let mut bytes = Vec::with_capacity(usize::try_from(meta.len()).unwrap_or(0).saturating_add(64));
     (&file).take(most.saturating_add(1)).read_to_end(&mut bytes).map_err(words)?;
     if bytes.len() as u64 > most {
         return Err(too_large(path, most));

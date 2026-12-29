@@ -5820,7 +5820,7 @@ sh scripts/plant-each.sh tls-group-file-open tls-groups-half-read
 
 ## Problem
 
-`crates/pod-core/src/files/own.rs:66`, `open_own` (the arm for a symbolic link) refuses a link with a text that ends "(a process substitution, <(...), gives a link)". `read_own` and `read_own_bytes` return this text as a `String`, and each of the two calls `open_own`. `crates/pod-core/src/files/secret.rs:88` (`not_regular`) and `crates/pod-core/src/files/public.rs:34` say the same for a pipe. podssh's `share` file is read again for each session of a node, so a process substitution is no way out there, and the hint is not true for it. podssh cuts the hint from the text in `PodUtils/podssh:crates/podssh-cli/src/share/file.rs` (`plain`), which breaks when the words change.
+`crates/pod-core/src/files/own.rs:66`, `open_own` (the arm for a symbolic link) refuses a link with a text that ends "(a process substitution, <(...), gives a link)". `read_own` and `read_own_bytes` return this text as a `String`, and each of the two calls `open_own`. `crates/pod-core/src/files/secret.rs:90` (`not_regular`) and `crates/pod-core/src/files/public.rs:34` say the same for a pipe. podssh's `share` file is read again for each session of a node, so a process substitution is no way out there, and the hint is not true for it. podssh cuts the hint from the text in `PodUtils/podssh:crates/podssh-cli/src/share/file.rs` (`plain`), which breaks when the words change.
 
 Ask of the source: an option of `read_own` (or a second function) whose refusal has no such hint, or the hint as a separate field of the error.
 
