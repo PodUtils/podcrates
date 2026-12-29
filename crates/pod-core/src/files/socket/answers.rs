@@ -19,7 +19,7 @@ pub fn socket_answers(path: &Path) -> bool {
         if probe > 0 {
             std::thread::sleep(PROBE_GAP);
         }
-        if std::os::unix::net::UnixStream::connect(path).is_err() {
+        if super::connect_unix(path, None).is_err() {
             return false;
         }
     }

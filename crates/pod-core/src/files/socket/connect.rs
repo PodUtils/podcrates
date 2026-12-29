@@ -1,4 +1,4 @@
-//! The connect to a Unix socket within a time.
+//! The connect to a Unix socket at a path of any length, within a time.
 
 use std::io::{Error, ErrorKind};
 use std::os::fd::{AsRawFd, FromRawFd};
@@ -7,10 +7,31 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
 
-/// A stream to the Unix socket at `path`. A server that takes no connection has
+use super::alias;
+
+/// A stream to the Unix socket at `path`, of any length, as
+/// [`super::bind_staged`] makes it. A server that takes no connection has
 /// a line of connects that is full after some of them, and `connect(2)` then
 /// waits with no end: with `limit` it fails after that time, with `TimedOut`.
 pub fn connect_unix(path: &Path, limit: Option<Duration>) -> std::io::Result<UnixStream> {
+    connect_by(path, limit, &alias::auto())
+}
+
+/// [`connect_unix`] with the ways to a short path of `route`.
+pub(super) fn connect_by(
+    path: &Path,
+    limit: Option<Duration>,
+    route: &alias::Route<'_>,
+) -> std::io::Result<UnixStream> {
+    if path.as_os_str().len() <= super::SUN_PATH_MOST {
+        return connect_short(path, limit);
+    }
+    let short = alias::to_socket(path, route, super::SUN_PATH_MOST)?;
+    connect_short(&short.bind, limit)
+}
+
+/// [`connect_unix`] for a path that fits in `sun_path`.
+fn connect_short(path: &Path, limit: Option<Duration>) -> std::io::Result<UnixStream> {
     let Some(limit) = limit else { return UnixStream::connect(path) };
     // SAFETY: a zeroed sockaddr_un is valid.
     let mut addr: libc::sockaddr_un = unsafe { std::mem::zeroed() };

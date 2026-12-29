@@ -243,7 +243,9 @@ impl Handing {
                 true => Ok(()),
                 false => Err(Fault::new(Code::Refused, format!("this server listens on {at}"))),
             })
-            .and_then(|()| own_user(UnixStream::connect(&ask.to)).map_err(|e| failed("the new server", e.to_string())))
+            .and_then(|()| {
+                own_user(files::connect_unix(&ask.to, Some(STEP))).map_err(|e| failed("the new server", e.to_string()))
+            })
             .and_then(|to| {
                 let sent = before.after(&listener).iter().try_for_each(|fd| send_fd(to.as_raw_fd(), *fd));
                 sent.map(|()| to).map_err(|e| failed("the pass of the listener", e.chain()))
@@ -393,7 +395,6 @@ pub fn take(status: &Path, at: SocketAddr, hangs: Option<Duration>) -> Result<Ta
     let read_timeout = end.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
     let settings = pod_control::ClientSettings { read_timeout, ..pod_control::ClientSettings::default() };
     let mut client = pod_control::Client::new(stream, settings).map_err(failed("the old server"))?;
-    // Short, as a Unix socket has a short path.
     let leaf = Leaf(status.with_file_name(format!(".{}.p", std::process::id())));
     // A process with this id was killed in this function.
     let _ = std::fs::remove_file(&leaf.0);

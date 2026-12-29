@@ -150,18 +150,19 @@ fn the_flags_have_the_defaults_of_the_contract() {
     assert_eq!((f.log, f.allow_remote_target), (Shape::Json, false));
 }
 
-/// A status socket whose path no program can connect to stops the start.
+/// The path of a status socket has any length. A file name that leaves no room
+/// for the name of the next socket stops the start.
 #[test]
-fn a_status_socket_with_a_long_path_is_refused() {
-    let start = |bytes: usize| {
-        let path = format!("/{}", "s".repeat(bytes - 1));
+fn a_status_socket_has_a_file_name_of_240_bytes_at_most() {
+    let start = |path: String| {
         let given = super::args::Given::of("a-made-up-token-of-a-test");
         flags(&["--status-socket", &path]).unwrap().settings(given).map(drop)
     };
-    assert!(start(103).is_ok());
-    let refused = start(108).unwrap_err();
+    assert!(start(format!("/{}/s", "d/".repeat(500))).is_ok());
+    assert!(start(format!("/run/{}", "s".repeat(240))).is_ok());
+    let refused = start(format!("/run/{}", "s".repeat(241))).unwrap_err();
     assert_eq!(refused.class, Class::Usage);
-    assert!(refused.chain().contains("--status-socket has 108 bytes"), "{}", refused.chain());
+    assert!(refused.chain().contains("--status-socket has 241 bytes"), "{}", refused.chain());
 }
 
 #[test]

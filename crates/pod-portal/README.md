@@ -370,8 +370,11 @@ unsent for a client at 256 KiB (`TCP_NOTSENT_LOWAT`).
 ## The status
 
 `--status-socket PATH` is a control socket of `pod-control` with the mode
-0600. The path has 107 bytes at most (103 on another system than Linux). A
-start with a longer one ends with 64, as no program can connect there.
+0600. The path can have any length, also past the 107 bytes of the address of a
+Unix socket: each command goes there through an open file (`/proc/self/fd/N`), or
+through a link in `/tmp` where there is no `/proc`. The file name has 240 bytes at
+most, and a longer one ends the start with 64. A server up to v0.99.0 cannot be
+replaced at a path of more than 107 bytes.
 
 The methods `status`, `metrics` and `hand-over` answer. `hand-over` gives the
 listener to a new server ("The replacement of a server"). `reload`, `drain` and

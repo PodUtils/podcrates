@@ -19942,7 +19942,7 @@ sh scripts/plant-each.sh relay-t4606-one-client-at-a-time relay-t4606-the-reads-
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -19954,12 +19954,25 @@ Read: the limit is that of the address of a Unix socket. T-1115 names two helper
 
 ## Approach
 
-Bind and connect by the open folder (`/proc/self/fd/N/NAME`), as those helpers do, for `serve`, `status`, `stop` and `--replace`.
+The path of `--status-socket` and of `status --socket` has any length, for `serve`, `status`, `--replace` and `--kill-hung`. There is no
+command `stop`. The file name has 240 bytes at most: a new socket is made beside the path.
+
+1. The bind was there: `pod_core::files::bind_staged` takes each path (T-1114).
+2. `pod_core::files::connect_unix` is new. It goes to a long path through an open file of the socket (`/proc/self/fd/N`, `O_PATH`),
+   and through a link in `/tmp` or `/var/tmp` where there is no `/proc`. `pod-control` and `socket_answers` take it, so each user of
+   `pod-control` has it too.
+3. `control_via_fd` of `pod-supervise` (T-1115) can take it as well. That entry is open.
+
+The test has a path of more than 230 bytes, and a file name of 240 bytes more.
+
+Not proven: macOS, where the link in `/tmp` is the only way. The test on Linux takes that way too.
 
 ## Prove
 
 ```sh
-cargo test -p pod-portal --all-features
+cargo test -p pod-portal --all-features --test replace a_status_socket_at_a_long_path_takes_each_command
+cargo test -p pod-core --all-features --lib a_connect_takes_a_path_of_any_length
+sh scripts/plant-each.sh relay-t4607-no-connect-at-a-long-path
 ```
 
 # T-4608: `podportal`: four servers replaced in 5 s leave nobody, and an empty data frame dials the target

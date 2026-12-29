@@ -84,8 +84,9 @@ fn shape(raw: &str) -> Result<Shape, String> {
     }
 }
 
-/// The most bytes of the path of a Unix socket: `sun_path` without its NUL.
-const SOCKET_PATH: usize = if cfg!(any(target_os = "linux", target_os = "android")) { 107 } else { 103 };
+/// The most bytes of the file name of the status socket: a file name has 255, and
+/// a new socket is made beside the path with its process id in its name.
+const SOCKET_NAME: usize = 240;
 
 /// The flags of the server.
 #[derive(clap::Args, Debug, Clone)]
@@ -182,7 +183,7 @@ pub struct Flags {
     pub max_message: usize,
     /// A Unix socket of mode 0600 that answers podportal status. A new server
     /// takes the place of the old one there. A server that cannot make the
-    /// socket goes on with no status. The path has 107 bytes at most.
+    /// socket goes on with no status. The path can have any length.
     #[arg(long, value_name = "PATH")]
     pub status_socket: Option<PathBuf>,
     /// The form of the log: json for one JSON object on each line, or text.
@@ -316,15 +317,10 @@ impl Flags {
 
     /// The settings of the server.
     pub fn settings(&self, given: Given) -> Result<Settings, Failure> {
-        // A server can make a socket at a longer path, and nobody can connect
-        // to it: neither `status` nor the next server with `--replace`.
-        if let Some(path) = &self.status_socket
-            && path.as_os_str().len() > SOCKET_PATH
-        {
+        let name = self.status_socket.as_ref().and_then(|path| path.file_name()).map_or(0, |name| name.len());
+        if name > SOCKET_NAME {
             return Err(usage(format!(
-                "the path of --status-socket has {} bytes, and a program can connect to {SOCKET_PATH} at most: give a \
-                 shorter path, or a relative one",
-                path.as_os_str().len()
+                "the file name of --status-socket has {name} bytes: give one of {SOCKET_NAME} bytes at most"
             )));
         }
         let mut targets = Vec::new();

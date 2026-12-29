@@ -71,7 +71,7 @@ impl Drop for Server {
         if let Some(listener) = self.listener.take() {
             let _ = UnixStream::from(std::os::fd::OwnedFd::from(listener)).shutdown(std::net::Shutdown::Both);
         }
-        let _ = UnixStream::connect(&self.path);
+        let _ = connect(&self.path);
         let same = std::fs::symlink_metadata(&self.path).ok().map(|m| (m.dev(), m.ino()));
         if same.is_some() && same == self.ino {
             let _ = std::fs::remove_file(&self.path);
@@ -133,7 +133,7 @@ pub fn serve_listener(
     (Server { shared, path: path.to_path_buf(), ino, listener: second }, Incoming(rx))
 }
 
-/// Connect to the server at `path`.
+/// Connect to the server at `path`, of any length.
 pub fn connect(path: &Path) -> io::Result<UnixStream> {
-    UnixStream::connect(path)
+    pod_core::files::connect_unix(path, None)
 }

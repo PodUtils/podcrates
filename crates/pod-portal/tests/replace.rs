@@ -347,3 +347,31 @@ async fn a_server_waits_for_its_port_for_a_time() {
     pod_testkit::listener::own_listener(&mut server.child, at, limit()).expect("the server listens");
     assert!(ask(at, "/ws", &good()).await.is_ok());
 }
+
+/// Each command takes a status socket whose path is longer than the address of a
+/// Unix socket: the start, the status, a replacement, and the end of a server that
+/// hangs. Nothing stays in the directory.
+#[tokio::test]
+async fn a_status_socket_at_a_long_path_takes_each_command() {
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-replace-long");
+    let deep = dir.0.join("a-directory-with-a-long-name").join("d".repeat(200));
+    std::fs::create_dir_all(&deep).unwrap();
+    let target = format!("vm={}", echo("hello").await);
+    for name in ["status.sock".to_string(), "s".repeat(240)] {
+        let socket = deep.join(name).display().to_string();
+        let args = ["--target", &target, "--status-socket", &socket, "--replace", "--kill-hung", "1s"];
+        let mut old = Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)]);
+        answers(&socket, old.child.id()).await;
+        let new = Server::after(old.at, &args);
+        answers(&socket, new.child.id()).await;
+        let (code, log) = old.end();
+        assert!(code == Some(0) && log.contains("\"replaced\":true"), "{log}");
+        new.signal(libc::SIGSTOP);
+        let mut last = Server::after(old.at, &args);
+        assert_eq!(answers(&socket, last.child.id()).await.started.hung_ended, Some(new.child.id()));
+        last.signal(libc::SIGTERM);
+        assert_eq!(last.end().0, Some(0));
+        assert_eq!(std::fs::read_dir(&deep).unwrap().count(), 0);
+    }
+}
