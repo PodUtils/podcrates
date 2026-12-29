@@ -11672,7 +11672,7 @@ cargo test -p pod-relay --all-features --test cleartext_tried --test forward_pla
   is the one of qemu-user; `a_session_that_the_role_closes_at_its_byte_cap_is_named_in_the_nodes_journal` and
   `a_slow_operator_meets_the_bound_and_the_nodes_other_session_goes_on` end at a guard of 80 s and of 20 s; and
   `a_published_queue_is_used_past_the_buffer_and_never_passed` needs a stand-in that is slower than the two ends. On aarch64 and
-  riscv64 `sixteen_uploads_at_once_to_one_node_lose_no_link` keeps a link silent for 30 s.
+  riscv64 `sixteen_uploads_at_once_to_one_node_lose_no_link` fails: T-4591.
 
 ## Premise
 
@@ -11685,7 +11685,7 @@ cargo test -p pod-relay --all-features --test cleartext_tried --test forward_pla
 2. Only the silent server has 500 ms. Each other open has 30 s.
 3. A host that cannot bind 127.0.0.2 skips the test, as `pod-proxy` `tests/screen.rs` does.
 4. In an emulator the two guards scale, the stand-in gives 2 MiB a second, and the tests do not read the `environ` of qemu.
-   The slow operator reads ten times slower, and each of the sixteen uploads has 1 MiB.
+   The slow operator reads ten times slower until the relay ends its session.
 
 ## Prove
 
@@ -11760,4 +11760,200 @@ The complete check is red on such a host with no fault of the code, so its resul
 cargo test -p pod-dns --all-features --test doh_json
 cargo test -p pod-proxy --all-features --test dial_race --test dialer --test egress
 cargo test -p pod-lab --test lab
+```
+
+# T-4587: `pod-services`: the facts of seven outside services moved
+
+**Source:** `services.yml`, run 52269559543, 2026-12-28.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The run is red: 15 watches moved or failed. Most of them are facts of a service that changed at its source.
+
+## Premise
+
+Read at each source on 2026-12-29:
+
+- `ajam-ts-relay`: the contract `2026-12-25-r2`, its length and its SHA-256.
+- `noslol-nostr`: the `software` of the relay. `github-actions-runner`: v2.339.1; the runner of before is older than 30 days.
+- `hostc`: the protocol version 7, and 2,000 public WebSocket connections for each tunnel.
+- `microsoft-devtunnel`: upstream took its own SSH crate in place of russh. The user and the authentication are the same.
+- `syncthing-relay`: two relays are gone. `tox-tcp-relay`: one node has no TCP port, and the list has no new node on port 443.
+- Not read: what the contract r2 changes against r1.
+
+## Approach
+
+The files of `crates/pod-services/services/`, the generated files of `pod-relay-core`, the README and the tests have the new facts.
+A change of the lists of `syncthing-relay` and `tox-tcp-relay` can give two ends of different versions another first relay.
+
+## Prove
+
+```sh
+cargo test -p pod-services -p pod-relay-core --all-features
+gh workflow run services.yml --ref main
+```
+
+# T-4588: `pod-release`: the manifest `podos-artifact-2` of the podos kernels
+
+**Source:** `services.yml`, run 52269559543, 2026-12-28: the watch of `podos-kernels`.
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+`podos-20261226-54e6f35` is the newest release. `pod-services` and `pod-release` stay at `podos-20261209-20df62d`.
+
+## Premise
+
+Read at the release on 2026-12-29:
+
+- The schema of its manifests is `podos-artifact-2`. `crates/pod-release/src/manifest.rs` accepts `podos-artifact-1` alone.
+- The kernel `uml` is gone. The notes of the release name `uml-smp` with `seccomp=never` in its place.
+- The `abi` goes from 5 to 9, and Linux from 7.3 to 7.4.0. `crates/pod-services/tests/podos.rs` pins the release of before.
+
+## Approach
+
+1. Read the schema `podos-artifact-2` beside the one of before, with a manifest of the release as a vector.
+2. Move the facts of `podos-kernels`, the test and the row of the README.
+3. Tell podvm, which takes `uml-linux` from here.
+
+## Prove
+
+```sh
+cargo test -p pod-release -p pod-services --all-features
+```
+
+# T-4589: `pod-services`: a piping server that its owner suspended, and a domain that ends on 2027-01-17
+
+**Source:** `services.yml`, run 52269559543, 2026-12-28.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Two watches stay red with no change here: `onrender-piping` and `openbare-xyz`.
+
+## Premise
+
+- Measured on 2026-12-29, three times: `onrender-piping` answers `503` with the words that its owner suspended it.
+- Read by RDAP on 2026-12-29: `openbare.xyz` ends on 2027-01-17.
+
+## Approach
+
+1. Remove `onrender-piping` from `pod-services`, from the list of `pod-piping`, from the tests and from the README, when it answers
+   `503` in the next two runs too.
+2. Remove `openbare-xyz` when the domain is not renewed on 2027-01-17. T-200 asks for another node.
+
+## Prove
+
+```sh
+cargo test -p pod-services -p pod-piping --all-features
+```
+
+# T-4590: `pod-devtunnel`: upstream opens `forwarded-tcpip` for a port that the host announces
+
+**Source:** the read of T-4587, 2026-12-29.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod-devtunnel` opens `direct-tcpip` alone. The client of upstream opens `forwarded-tcpip` for a port that the host announced, and
+goes to `direct-tcpip` after a wait of 5 s. A host that takes only the first form refuses our channel.
+
+## Premise
+
+- Read: `rs/src/connections/relay_tunnel_client.rs` of `microsoft/dev-tunnels` at `1af23949`, `open_port_channel`.
+- Not measured: whether a host of today still takes `direct-tcpip`. T-386 (the live run) waits for a tunnel of the owner.
+
+## Approach
+
+Read the announced ports, open `forwarded-tcpip` for one of them, and keep `direct-tcpip` for each other port.
+
+## Prove
+
+```sh
+cargo test -p pod-devtunnel --all-features
+```
+
+# T-4591: `nightly.yml`: tests of the reverse road and of `pod-offline` that an emulator makes red, and three jobs at their time limit
+
+**Source:** `nightly.yml`, run 52269904666, 2026-12-28, at `94f32ef0`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+These failures stay after the repairs of T-4537, T-4539, T-4540 and T-4541:
+
+- riscv64: `a_code_pairs_two_identities` of `pod-offline`; two tests of `crates/pod-relay-serve/tests/ssh_reverse_silent.rs`;
+  `a_stream_past_the_byte_cap` of `crates/pod-relay-serve/tests/ssh_reverse_relays.rs`, which also stands still on arm and armv7.
+- aarch64 and riscv64: `sixteen_uploads_at_once_to_one_node_lose_no_link`. The run of 2026-12-27 has two more: an old end with a new
+  one, and the setting that says how often a side reads.
+- `macos-15-intel` ends at 60 minutes, aarch64 and loongarch64 at 90 minutes, each with output until the end.
+
+## Premise
+
+- Read: the test of `pod-offline` took 951 s, and its offer lives for 600 s.
+- Read: the tests of the silent relay end a link after 3 s with no word. An emulator can be silent for so long.
+- Not known: why the stream past the cap never moves on arm and armv7. It can be a fault of the code.
+
+## Approach
+
+1. The stream past the cap first: run it on an emulator with the lines of the relay, and find the cause before a limit moves.
+2. A fixed clock for the test of `pod-offline`. `pod_testkit::host::scaled` for the limits of the silent relay.
+3. More shards for the three jobs.
+
+## Prove
+
+```sh
+cargo test -p pod-offline --all-features --test pairing
+cargo test -p pod-relay-serve --all-features --test ssh_reverse_silent --test ssh_reverse_relays
+gh workflow run nightly.yml --ref main
+```
+
+# T-4592: `upstream.yml`: nine crates whose source has new commits
+
+**Source:** `upstream.yml`, run 52306865395, 2026-12-28.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+The sources of `pod-core`, `pod-cover`, `pod-derp`, `pod-gsr`, `pod-identity`, `pod-relay`, `pod-relay-core`, `pod-relay-serve` and
+`pod-warp` have new commits. Most of them are in podssh, one is in podnet and one in gsocket. A fix there can be missing here.
+
+## Premise
+
+Read in the run: 26 changed blocks, 8 of them of `pod-relay-serve` and 1 of `pod-warp`.
+
+## Approach
+
+After the releases `v1.1.0-beta.4` of podssh and `v0.4.0-beta.31` of podnet, read each changed block. Port each fix, then move the pin
+in `SOURCES` of the crate.
+
+## Prove
+
+```sh
+python3 -I scripts/check-sources.py
 ```

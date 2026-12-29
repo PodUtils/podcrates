@@ -49,18 +49,6 @@ name = "public-key-node-da2bd927"
 value = "DA2BD927E01CD05EBCC2574EBE5BEBB10FF59AE0B2105A7D1E2B40E49BB20239"
 source = { url = "https://nodes.tox.chat/json", read = 2026-11-13, note = "public_key of the node at 172.104.215.182" }
 
-[[endpoint]]
-name = "node-f76a1128"
-scheme = "tcp"
-host = "139.162.110.188"
-port = 443
-source = { url = "https://nodes.tox.chat/json", read = 2026-11-13, note = "the node of the public key F76A1128: ipv4, 443 in tcp_ports, status_tcp true, location CA" }
-
-[[fact]]
-name = "public-key-node-f76a1128"
-value = "F76A11284547163889DDC89A7738CF271797BF5E5E220643E97AD3C7E7903D55"
-source = { url = "https://nodes.tox.chat/json", read = 2026-11-13, note = "public_key of the node at 139.162.110.188" }
-
 # Each endpoint is the item of /nodes whose public_key is its fact, with
 # its host as ipv4 (or ipv6), 443 in tcp_ports and status_tcp true. A node
 # with 443 and status_tcp true that the file does not have is counted.

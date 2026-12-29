@@ -35,8 +35,8 @@ source = { url = "https://nos.lol/", read = 2026-11-19, note = "NIP-11 limitatio
 
 [[fact]]
 name = "software"
-value = "git+https://github.com/hoytech/strfry.git"
-source = { url = "https://nos.lol/", read = 2026-11-19, note = "NIP-11 software" }
+value = "https://github.com/etemiz/strfry"
+source = { url = "https://nos.lol/", read = 2026-12-29, note = "NIP-11 software" }
 
 [[watch]]
 kind = "websocket-upgrade"

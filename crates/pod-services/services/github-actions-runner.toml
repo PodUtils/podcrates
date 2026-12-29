@@ -18,8 +18,8 @@ source = { url = "https://github.com/actions/runner/releases", read = 2026-11-26
 
 [[fact]]
 name = "runner-tag"
-value = "v2.338.2"
-source = { url = "https://api.github.com/repos/actions/runner/releases/latest", read = 2026-11-26, note = "published 2026-10-26, still the newest on this day; read through the mirror fetch.web.pkgforge.dev" }
+value = "v2.339.1"
+source = { url = "https://api.github.com/repos/actions/runner/releases/latest", read = 2026-12-29, note = "published 2026-12-16, the newest on this day; read with gh api" }
 
 [[watch]]
 kind = "github-release"

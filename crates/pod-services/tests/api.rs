@@ -355,7 +355,7 @@ fn the_servers_of_smee_io_and_hostc() {
     let api = hostc.endpoint("api").unwrap();
     assert_eq!((hostc.kind(), api.scheme(), api.host(), api.port()), ("hostc", "https", "hostc.dev", 443));
     assert_eq!(hostc.text("tunnel-zone"), Some("hostc.app"));
-    assert_eq!(hostc.int("protocol-version"), Some(6));
+    assert_eq!(hostc.int("protocol-version"), Some(7));
 }
 
 /// podnet builds `tls://IP` from these (PodUtils/podnet#883): one address each, the TLS name of
@@ -387,7 +387,7 @@ fn hostc_has_the_limits_of_a_free_tunnel() {
         ("free-max-requests", 100_000),
         ("free-max-total-frames", 500_000),
         ("free-max-public-websockets", 16),
-        ("free-max-public-websocket-connections", 300),
+        ("free-max-public-websocket-connections", 2_000),
         ("free-max-public-websocket-messages", 50_000),
         ("free-max-public-websocket-bytes", 1024 * 1024 * 1024),
         ("free-max-public-websocket-messages-per-10s", 2_000),

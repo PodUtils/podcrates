@@ -8,7 +8,7 @@ use super::{Close, closes_json};
 use crate::middleware::shape;
 
 /// The version of the contract that these constants give.
-pub const VERSION: &str = "2026-12-25-r1";
+pub const VERSION: &str = "2026-12-25-r2";
 
 /// The WebSocket subprotocol of DERP.
 pub const SUBPROTOCOL: &str = "derp";

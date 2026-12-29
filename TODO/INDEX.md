@@ -1748,3 +1748,9 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4584](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a pump that gives no packet back costs more CPU than before the pool |
 | [T-4585](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reset after the end of the peer is an error for the reader, and a copy then drops its last bytes |
 | [T-4586](relay.md) | P1 | S | M2 | defect | partial | `podrelay`: an operator that comes at the moment when the node is online hears that no node is there |
+| [T-4587](upkeep.md) | P2 | S | M5 | defect | partial | `pod-services`: the facts of seven outside services moved |
+| [T-4588](upkeep.md) | P2 | M | M5 | feature | open | `pod-release`: the manifest `podos-artifact-2` of the podos kernels |
+| [T-4589](upkeep.md) | P3 | S | M5 | defect | open | `pod-services`: a piping server that its owner suspended, and a domain that ends on 2027-01-17 |
+| [T-4590](upkeep.md) | P3 | S | M1 | feature | open | `pod-devtunnel`: upstream opens `forwarded-tcpip` for a port that the host announces |
+| [T-4591](upkeep.md) | P2 | M | M5 | defect | open | `nightly.yml`: tests of the reverse road and of `pod-offline` that an emulator makes red, and three jobs at their time limit |
+| [T-4592](upkeep.md) | P2 | M | M5 | chore | open | `upstream.yml`: nine crates whose source has new commits |

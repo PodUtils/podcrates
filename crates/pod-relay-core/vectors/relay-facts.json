@@ -468,7 +468,7 @@
         "region_id": 900,
         "stun_port": 3478,
         "subprotocol": "derp",
-        "version": "2026-12-25-r1",
+        "version": "2026-12-25-r2",
         "worker_closes": [
           {
             "code": 1011,
@@ -492,9 +492,9 @@
         ],
         "origin": "tcp.ts.relay.ajam.dev",
         "pin": {
-          "spec_bytes": 10144,
-          "spec_sha256": "53e69201845976297dd5e6a56347428d83b38e3b982c743f333549c1645cd22e",
-          "version": "2026-12-25-r1"
+          "spec_bytes": 10174,
+          "spec_sha256": "d76a6bf774367f6d7c97e6ec68e3843f866675ce7a28a5d41829e2ac05285a3c",
+          "version": "2026-12-25-r2"
         },
         "service": "ajam-ts-relay"
       }

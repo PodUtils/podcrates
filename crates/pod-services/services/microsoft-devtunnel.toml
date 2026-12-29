@@ -90,22 +90,22 @@ source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/37956c
 [[fact]]
 name = "ssh-user"
 value = "tunnel"
-source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/37956c63675e3339b42c7f852a5af5da1566c5b9/rs/src/connections/relay_tunnel_client.rs", read = 2026-11-12, note = "session.authenticate_none(\"tunnel\") in RelayTunnelClient::connect; the TypeScript client's credentials name the user tunnel" }
+source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/1af23949c7bf34050160ef5572c3583f0b04649d/rs/ssh/src/client.rs", read = 2026-12-29, note = "ClientConfig::new sets the username tunnel; connect completes none authentication with it (the in-tree crate tunnels-ssh took the place of russh, dev-tunnels#714)" }
 
 [[fact]]
 name = "ssh-auth"
 value = "none"
-source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/37956c63675e3339b42c7f852a5af5da1566c5b9/rs/src/connections/relay_tunnel_client.rs", read = 2026-11-12, note = "authenticate_none; the relay checked the connect token at the upgrade" }
+source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/1af23949c7bf34050160ef5572c3583f0b04649d/rs/ssh/src/client.rs", read = 2026-12-29, note = "connect of tunnels-ssh completes none authentication; the relay checked the connect token at the upgrade" }
 
 [[fact]]
 name = "channel-type"
 value = "direct-tcpip"
-source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/37956c63675e3339b42c7f852a5af5da1566c5b9/rs/src/connections/relay_tunnel_client.rs", read = 2026-11-12, note = "ClientRelayHandle::connect_to_port calls channel_open_direct_tcpip; the comment of RelayTunnelClient says a Go host refuses it" }
+source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/1af23949c7bf34050160ef5572c3583f0b04649d/rs/src/connections/relay_tunnel_client.rs", read = 2026-12-29, note = "open_port_channel: forwarded-tcpip for a port that the host announced, else open_direct_tcpip after a five-second wait" }
 
 [[fact]]
 name = "connect-host"
 value = "127.0.0.1"
-source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/37956c63675e3339b42c7f852a5af5da1566c5b9/rs/src/connections/relay_tunnel_client.rs", read = 2026-11-12, note = "the host to connect and the originator of each direct-tcpip channel, with the originator port 0" }
+source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/1af23949c7bf34050160ef5572c3583f0b04649d/rs/src/connections/relay_tunnel_client.rs", read = 2026-12-29, note = "the host to connect and the originator of each direct-tcpip channel, with the originator port 0" }
 
 # The device-code logins of a user (T-378, part 2, step 2): GitHub with the
 # vendor's GitHub App, and Microsoft Entra ID with the caller's client id
@@ -143,16 +143,29 @@ name = "relay-calls"
 value = [
     "\"tunnel-relay-client\".to_string()",
     "format!(\"tunnel {}\", access_token)",
-    ".authenticate_none(\"tunnel\")",
-    "channel_open_direct_tcpip(\"127.0.0.1\", port as u32, \"127.0.0.1\", 0)",
+    ".open_direct_tcpip(\"127.0.0.1\", port as u32, \"127.0.0.1\", 0)",
 ]
-source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/37956c63675e3339b42c7f852a5af5da1566c5b9/rs/src/connections/relay_tunnel_client.rs", read = 2026-11-12 }
+source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/1af23949c7bf34050160ef5572c3583f0b04649d/rs/src/connections/relay_tunnel_client.rs", read = 2026-12-29 }
 
 [[watch]]
 kind = "github-file"
 repo = "microsoft/dev-tunnels"
 path = "rs/src/connections/relay_tunnel_client.rs"
 facts = ["subprotocol", "relay-calls"]
+
+[[fact]]
+name = "ssh-client-calls"
+value = [
+    "username: \"tunnel\".into(),",
+    "completes `none` authentication",
+]
+source = { url = "https://raw.githubusercontent.com/microsoft/dev-tunnels/1af23949c7bf34050160ef5572c3583f0b04649d/rs/ssh/src/client.rs", read = 2026-12-29 }
+
+[[watch]]
+kind = "github-file"
+repo = "microsoft/dev-tunnels"
+path = "rs/ssh/src/client.rs"
+facts = ["ssh-client-calls"]
 
 [[fact]]
 name = "management-calls"
