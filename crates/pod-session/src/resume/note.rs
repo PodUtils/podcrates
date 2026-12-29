@@ -11,10 +11,10 @@ pub enum Note {
     Retry { why: String, wait: Duration },
     /// A new link carries the session, `resent` bytes sent again.
     Resumed { resent: u64, after: Duration },
-    /// Before the relay's limits, the session moved to a new link: the old
-    /// one had carried `bytes` in `age`.
+    /// The session moved before the relay's limits or to a preferred road.
+    /// The old link carried `bytes` in `age`.
     Moved { bytes: u64, age: Duration, resent: u64 },
-    /// A move failed; the old link goes on until it ends, then a resume.
+    /// A move failed. The old link carries on if it is still available.
     MoveFailed { why: String },
     /// The link said nothing for `quiet`: a spare link opens beside it.
     Spare { quiet: Duration },

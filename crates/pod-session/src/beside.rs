@@ -23,6 +23,9 @@
 //! next silence, up to the dead time of the link, and the first byte that moves sets
 //! it back ([`SpareWait`]).
 
+pub(crate) mod better;
+pub use better::{BETTER_EVERY, Offer};
+
 use std::future::Future;
 use std::sync::Mutex;
 use std::sync::atomic::Ordering;
@@ -64,6 +67,8 @@ const SPOKE: &str = "the link spoke again";
 pub enum Beside {
     /// The link nears the relay's limits.
     Move,
+    /// Two probes answered on a road that the caller prefers.
+    Better,
     /// The link said nothing for this long.
     Spare(Duration),
 }
@@ -145,7 +150,7 @@ where
         let mark = plan.hearing.words();
         let at = Ended { end: End::Moving, received, sent };
         let next = match why {
-            Beside::Move => connect(&at).await,
+            Beside::Move | Beside::Better => connect(&at).await,
             Beside::Spare(_) => tokio::select! {
                 biased;
                 () = plan.hearing.spoke_after(mark) => {
@@ -166,7 +171,7 @@ where
         };
         let greeting = tokio::time::timeout(client::HANDSHAKE_LIMIT, greeted(new));
         let why_not = match why {
-            Beside::Move => match greeting.await {
+            Beside::Move | Beside::Better => match greeting.await {
                 Ok(Ok(mut greeted)) => {
                     greeted.same_relay = same_relay;
                     return (why, greeted);
@@ -205,7 +210,7 @@ fn failed(plan: &Plan<'_>, why: Beside, why_not: String) {
 /// The step that says that a new link beside the old one failed.
 pub(super) fn failure(why: Beside, why_not: String) -> Note {
     match why {
-        Beside::Move => Note::MoveFailed { why: why_not },
+        Beside::Move | Beside::Better => Note::MoveFailed { why: why_not },
         Beside::Spare(_) => Note::SpareClosed { why: why_not },
     }
 }

@@ -3,9 +3,23 @@
 //! (`crate::keep`, the module `lend`).
 
 use super::Link;
-use crate::replay::Replay;
+use crate::replay::{NotKept, Replay};
 
 impl Link {
+    /// Check the replay offset before a better road takes the session.
+    pub(crate) fn resume_range(&self, peer_received: u64) -> Result<u64, NotKept> {
+        let sent = self.outbound.sent();
+        let (start, end) = match &self.replay {
+            Some(replay) => (replay.start(), replay.end()),
+            None => (sent, sent),
+        };
+        let not_kept = NotKept { asked: peer_received, start, end };
+        if peer_received < start || peer_received > end {
+            return Err(not_kept);
+        }
+        Ok(end)
+    }
+
     /// The replay buffer can use `more` bytes past its own capacity, once
     /// they are lent; nothing on a link with no buffer.
     pub fn want(&mut self, more: usize) {

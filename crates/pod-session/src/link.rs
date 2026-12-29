@@ -457,17 +457,9 @@ impl Link {
     /// `out`. Their count is the result. An offset that this side no longer
     /// keeps, or never sent, is refused: never a silent gap.
     pub fn resume(&mut self, peer_received: u64, out: &mut Vec<u8>) -> Result<u64, NotKept> {
-        let sent = self.outbound.sent();
-        let (start, end) = match &self.replay {
-            Some(replay) => (replay.start(), replay.end()),
-            None => (sent, sent),
-        };
-        let not_kept = NotKept { asked: peer_received, start, end };
-        if peer_received < start || peer_received > end {
-            return Err(not_kept);
-        }
+        let end = self.resume_range(peer_received)?;
         if self.acknowledged_to(peer_received).is_err() {
-            return Err(not_kept);
+            return Err(NotKept { asked: peer_received, start: self.acknowledged(), end });
         }
         let mut again = 0u64;
         if let Some(replay) = &self.replay {

@@ -310,6 +310,8 @@ gives the form of the vectors, and section 8 the versions.
 - The client's label is `podssh-session v1 client proof`; the far end's is `podssh-session v1 far proof`.
 - The nonces are those of the link that carries the proof.
 - The far end answers a good PROOF with ACCEPT (resume): its received offset and its own proof.
+- For a voluntary move, the candidate far end offers `better.v1` in GREETING. The client requests it in its resume OPEN.
+- With this feature, the far end keeps the old link after it sends ACCEPT. The client checks the proof and replay offset, then sends PING with value 0 to confirm. The far end consumes this record before it gives the link to the keeper. A failed handshake leaves the old link in place.
 - Each side then sends again from the other's offset.
 
 ### After the handshake
