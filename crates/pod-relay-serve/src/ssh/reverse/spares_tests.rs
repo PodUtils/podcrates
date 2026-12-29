@@ -267,3 +267,20 @@ async fn a_halt_closes_the_spares_and_a_resume_draws_them_again() {
     assert_eq!(pairs.resume(&name), Some(true));
     assert_eq!(pair.lock().sockets.spares.len(), 2);
 }
+
+#[tokio::test]
+async fn a_retired_id_still_belongs_to_its_socket_after_five_seconds() {
+    let (_pairs, pair, _name, node_end) = joined();
+    asked(&pair, &ask(2)).unwrap();
+    let opens = texts(&node_end, 2).await;
+    let retired = id_of(&opens[0]);
+    let neighbour = id_of(&opens[1]);
+    {
+        let mut state = pair.lock();
+        retire(&mut state, None, retired, UNUSED);
+    }
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let mut state = pair.lock();
+    assert!(state.sockets.spares.holds(&neighbour));
+    assert_eq!(state.sockets.in_flight(&retired), Some(true));
+}
