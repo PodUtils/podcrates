@@ -20,8 +20,33 @@ env:
   DENY_VERSION: "0.22.2"
   DENY_SHA256: "da62dad53fba572b3757248afee158e1d9e235f87d4e4956bf6d197ee9d6abc2"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+
 jobs:
+  wait-release:
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.type == 'Bot'
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wait for release jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/ci/release-idle.sh
+
   deny:
+    needs: wait-release
+    if: >-
+      always() && !cancelled() && (needs.wait-release.result == 'success' ||
+      (needs.wait-release.result == 'skipped' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.user.type != 'Bot')))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
