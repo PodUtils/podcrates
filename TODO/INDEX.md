@@ -1747,3 +1747,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4583](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a bound on the packets of a pass makes several streams fall to 1 % of their rate |
 | [T-4584](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a pump that gives no packet back costs more CPU than before the pool |
 | [T-4585](transport.md) | P1 | S | M1 | defect | partial | `pod-netstack`: a reset after the end of the peer is an error for the reader, and a copy then drops its last bytes |
+| [T-4586](relay.md) | P1 | S | M2 | defect | partial | `podrelay`: an operator that comes at the moment when the node is online hears that no node is there |

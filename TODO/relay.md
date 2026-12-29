@@ -19504,3 +19504,42 @@ The limit of `ready` still ends a session whose node does not answer.
 cargo test -p pod-relay --all-features --test reverse_operator
 sh scripts/plant-each.sh relay-input-before-ready-has-no-bound
 ```
+
+# T-4586: `podrelay`: an operator that comes at the moment when the node is online hears that no node is there
+
+**Source:** the full check of v0.99.0, 2026-12-26: `a_bulk_stream_asks_for_no_large_block_for_each_message` failed one time.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+An operator that connects when the node says `online` can get the close `1011 node unavailable`. The session does not start:
+`no relay reached the node: ... no node greeted: relay close 1011: node unavailable`. The failure is rare, and it needs a machine
+under load.
+
+## Premise
+
+- Read in the log of the check: the words above, at the start of the third stream of the test.
+- Read: `join` in `crates/pod-relay-serve/src/ssh/reverse/node.rs` wrote the `101` of the node first. Then it gave the pair the
+  writer of the node. A node is online at its `101`. An operator between the two steps finds a pair with no writer.
+- Read: an operator with the connect token of the pair meets no earlier check for a node.
+- The default relay is one thread for each pair. It has no such moment.
+
+## Approach
+
+1. `Outbox::unstarted` makes the queue of a node before its writer. `join` gives the pair the queue first, then it writes the `101`,
+   and then the writer starts.
+2. The `hello` goes into the queue under the lock of the pair, so it stays the first frame. The word that a pair is halted goes
+   after it, one time.
+3. A queue that no writer took ends as a socket that is gone.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --lib an_operator_that_comes_at_the_node_s_101_finds_the_node
+cargo test -p pod-relay-serve --all-features --test large_buffers
+sh scripts/plant-each.sh relay-t4586-a-node-online-before-its-writer
+```

@@ -1,0 +1,16 @@
+diff --git a/crates/pod-relay-serve/src/ssh/reverse/node.rs b/crates/pod-relay-serve/src/ssh/reverse/node.rs
+--- a/crates/pod-relay-serve/src/ssh/reverse/node.rs
++++ b/crates/pod-relay-serve/src/ssh/reverse/node.rs
+@@ -104,11 +104,11 @@ where
+     // its `101`, and an operator that comes at that moment finds it. What the pair
+     // sends it meanwhile waits behind the `hello`.
+     let (outbox, writer) = Outbox::unstarted(&ssh.pairs.writers);
+-    let joined = joined(&pair, serial, &outbox, greeting(&ssh, &pair, Came::Upgraded));
+     if stream.write_all(&server::switching(&key)).await.is_err() {
+         detach(&pair, serial, None);
+         return;
+     }
++    let joined = joined(&pair, serial, &outbox, greeting(&ssh, &pair, Came::Upgraded));
+     let session = Arc::new(super::outbox::session(stream, pending));
+     writer.write(session.clone());
+     if !joined {

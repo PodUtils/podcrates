@@ -12,6 +12,27 @@ fn head(target: &str, token: Option<&str>) -> Request {
     request::parse_request(text.as_bytes()).unwrap()
 }
 
+/// The upgrade of a socket at `path` with `token`.
+fn upgrade(path: &str, token: &str) -> Request {
+    let text = format!(
+        "GET {path} HTTP/1.1\r\nHost: relay-a.test\r\nX-Relay-Token: {token}\r\nUpgrade: websocket\r\n\
+         Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+         Sec-WebSocket-Version: 13\r\n\r\n"
+    );
+    request::parse_request(text.as_bytes()).unwrap()
+}
+
+/// The answer of an upgrade that `near` reads, up to its empty line.
+async fn answer_of(near: &mut tokio::io::DuplexStream) -> String {
+    use tokio::io::AsyncReadExt;
+    let mut answer = Vec::new();
+    while !answer.ends_with(b"\r\n\r\n") {
+        let byte = tokio::time::timeout(Duration::from_secs(10), near.read_u8()).await;
+        answer.push(byte.expect("an answer in time").expect("an answer"));
+    }
+    String::from_utf8(answer).expect("text")
+}
+
 fn token_of_head(head: &Request) -> Option<String> {
     token_of(head.header(TOKEN_HEADER), &head.target)
 }
@@ -87,12 +108,7 @@ async fn while_a_planned_stop_runs_no_socket_joins() {
     let sockets =
         [(format!("/v1/node/{}", made.name), &made.node), (format!("/v1/connect/{}", made.name), &made.connect)];
     for (path, token) in sockets {
-        let text = format!(
-            "GET {path} HTTP/1.1\r\nHost: relay-a.test\r\nX-Relay-Token: {token}\r\nUpgrade: websocket\r\n\
-             Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
-             Sec-WebSocket-Version: 13\r\n\r\n"
-        );
-        let head = request::parse_request(text.as_bytes()).unwrap();
+        let head = upgrade(&path, token);
         let (mut near, far) = tokio::io::duplex(4096);
         // Each wait is bounded: a socket that joined would be served on.
         let asked = request(far, head, Vec::new(), ssh.clone(), None, None);
@@ -145,7 +161,7 @@ fn a_reverse_refusal_says_its_cause_to_the_owner_alone() {
 async fn each_socket_of_the_road_ends_a_message_without_end() {
     use pod_ws::close::close_code_and_reason;
     use pod_ws::frame;
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::io::AsyncWriteExt;
     const LIMIT: Duration = Duration::from_secs(10);
     let ssh = config();
     let made = ssh.pairs.make(now_ms()).unwrap();
@@ -154,20 +170,11 @@ async fn each_socket_of_the_road_ends_a_message_without_end() {
     // The second node is a good one, for the leg of the operator.
     let mut held = Vec::new();
     for ((path, token), bad) in [(&node, true), (&node, false), (&operator, true)] {
-        let text = format!(
-            "GET {path} HTTP/1.1\r\nHost: relay-a.test\r\nX-Relay-Token: {token}\r\nUpgrade: websocket\r\n\
-             Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
-             Sec-WebSocket-Version: 13\r\n\r\n"
-        );
-        let head = request::parse_request(text.as_bytes()).unwrap();
+        let head = upgrade(path, token);
         let (mut near, far) = tokio::io::duplex(1 << 20);
         let served = tokio::spawn(request(far, head, Vec::new(), ssh.clone(), None, None));
-        let mut answer = Vec::new();
-        while !answer.ends_with(b"\r\n\r\n") {
-            let byte = tokio::time::timeout(LIMIT, near.read_u8()).await;
-            answer.push(byte.expect("an answer in time").expect("an answer"));
-        }
-        assert!(answer.starts_with(b"HTTP/1.1 101 "), "{path}: {}", String::from_utf8_lossy(&answer));
+        let answer = answer_of(&mut near).await;
+        assert!(answer.starts_with("HTTP/1.1 101 "), "{path}: {answer}");
         if !bad {
             held.push(near);
             continue;
@@ -190,4 +197,80 @@ async fn each_socket_of_the_road_ends_a_message_without_end() {
         drop(end);
         tokio::time::timeout(LIMIT, served).await.expect("the socket ends").unwrap();
     }
+}
+
+/// The stream of a node's upgrade. At its first write, which holds the first byte
+/// of the `101`, an operator comes: the role sends the node its `open`.
+struct AtTheAnswer {
+    stream: tokio::io::DuplexStream,
+    pair: Arc<link::Pair>,
+    open: Option<String>,
+}
+
+impl AsyncRead for AtTheAnswer {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.stream).poll_read(cx, buf)
+    }
+}
+
+impl AsyncWrite for AtTheAnswer {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        if let Some(open) = self.open.take() {
+            let node = self.pair.lock().sockets.node_outbox();
+            node.expect("the pair has the node's writer before the node reads its 101").text(open);
+        }
+        std::pin::Pin::new(&mut self.stream).poll_write(cx, buf)
+    }
+
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.stream).poll_flush(cx)
+    }
+
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.stream).poll_shutdown(cx)
+    }
+}
+
+/// A node is online at its `101`, so an operator that comes at that moment finds
+/// it, and does not hear `1011 node unavailable` (T-4586). Its `open` goes after
+/// the `hello`.
+#[tokio::test]
+async fn an_operator_that_comes_at_the_node_s_101_finds_the_node() {
+    const LIMIT: Duration = Duration::from_secs(10);
+    let ssh = config();
+    let made = ssh.pairs.make(now_ms()).unwrap();
+    let pair = ssh.pairs.named(&made.name).expect("the pair");
+    let id = new_id().unwrap();
+    let (mut near, far) = tokio::io::duplex(1 << 16);
+    let far = AtTheAnswer { stream: far, pair, open: Some(open(&id)) };
+    let head = upgrade(&format!("/v1/node/{}", made.name), &made.node);
+    let served = tokio::spawn(request(far, head, Vec::new(), ssh.clone(), None, None));
+    let answer = answer_of(&mut near).await;
+    assert!(answer.starts_with("HTTP/1.1 101 "), "{answer}");
+    let node = pod_ws::session::RelaySession::new(near, Vec::new(), None, LIMIT);
+    let mut heard = Vec::new();
+    for _ in 0..2 {
+        let read = tokio::time::timeout(LIMIT, node.read_frame()).await.expect("a frame in time").expect("a frame");
+        heard.push(control::parse_inbound(&read.payload).expect("a frame that a node reads"));
+    }
+    assert!(
+        matches!(&heard[..], [NodeInbound::Hello(_), NodeInbound::Open { id: opened }] if opened == id.as_str()),
+        "{heard:?}"
+    );
+    drop(node);
+    tokio::time::timeout(LIMIT, served).await.expect("the socket ends").unwrap();
 }

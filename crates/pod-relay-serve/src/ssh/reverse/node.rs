@@ -100,14 +100,19 @@ where
             ssh.event_of(&of, "reverse node replaced");
         }
     }
+    // The pair has the node's writer before the `101` goes out: a node is online at
+    // its `101`, and an operator that comes at that moment finds it. What the pair
+    // sends it meanwhile waits behind the `hello`.
+    let (outbox, writer) = Outbox::unstarted(&ssh.pairs.writers);
+    let joined = joined(&pair, serial, &outbox, greeting(&ssh, &pair, Came::Upgraded));
     if stream.write_all(&server::switching(&key)).await.is_err() {
         detach(&pair, serial, None);
         return;
     }
     let session = Arc::new(super::outbox::session(stream, pending));
-    let outbox = Outbox::start(session.clone(), ssh.pairs.writers.clone());
-    if !joined(&pair, serial, &outbox) {
-        // Stopped, expired or replaced while the upgrade was answered.
+    writer.write(session.clone());
+    if !joined {
+        // Stopped, expired or replaced before the upgrade was answered.
         let why = if pair.lock().ended { "pair expired" } else { REPLACED.reason };
         outbox.close(1001, why);
         return;
@@ -137,7 +142,7 @@ where
         state.sockets.node = Some(NodeLink { serial, outbox: None, since: std::time::Instant::now() });
     }
     let outbox = Outbox::start(session.clone(), ssh.pairs.writers.clone());
-    if !joined(&pair, serial, &outbox) {
+    if !joined(&pair, serial, &outbox, greeting(&ssh, &pair, Came::Carried)) {
         outbox.close(1001, "the carrier's role ended");
         return Err("the carrier's role ended".into());
     }
@@ -146,13 +151,26 @@ where
     Ok(tokio::spawn(socket(session, outbox, pair, ssh, serial, Came::Carried, of)))
 }
 
+/// The `hello` to the node of `pair`, which came as `came` says.
+fn greeting(ssh: &Ssh, pair: &Pair, came: Came) -> String {
+    // A pair of a net has no token of one leg of its node's: the role could
+    // not know whose it is.
+    hello(came == Came::Upgraded, pair.net().is_none(), super::limits_of(ssh, pair))
+}
+
 /// Give the node's socket under `serial` its writer, unless the pair ended,
-/// or another socket took its place, meanwhile.
-fn joined(pair: &Pair, serial: u64, outbox: &Outbox) -> bool {
+/// or another socket took its place, meanwhile. `hello` is the first frame that
+/// waits for it: under the pair's lock, so that no `open` goes before it. A node
+/// that joins a halted pair hears so at once, and one time.
+fn joined(pair: &Pair, serial: u64, outbox: &Outbox, hello: String) -> bool {
     let mut guard = pair.lock();
     let state = &mut *guard;
     match state.sockets.node.as_mut() {
         Some(link) if link.serial == serial && !state.ended => {
+            outbox.text(hello);
+            if let Some(halt) = &state.sockets.halted {
+                outbox.text(halt.frame());
+            }
             link.outbox = Some(outbox.clone());
             true
         }
@@ -175,14 +193,6 @@ async fn socket<S>(
 {
     // Until the node answered a Close: a planned stop waits for it.
     let _live = ssh.pairs.live.counted();
-    // A pair of a net has no token of one leg of its node's: the role could
-    // not know whose it is.
-    let limits = super::limits_of(&ssh, &pair);
-    outbox.text(hello(came == Came::Upgraded, pair.net().is_none(), limits));
-    // A node that joins a halted pair hears so at once.
-    if let Some(halt) = super::halt::halted(&pair) {
-        outbox.text(halt.frame());
-    }
     ssh.event_of(&of, "reverse node");
 
     let (mut frames, reader) = frames_of(session.clone());

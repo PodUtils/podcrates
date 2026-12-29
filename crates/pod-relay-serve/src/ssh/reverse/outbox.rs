@@ -164,39 +164,34 @@ pub struct Outbox {
     broken: Arc<AtomicBool>,
 }
 
-impl Outbox {
-    /// Start the writer of `session`, counted in `writers`: a node's, whose
-    /// queue is [`BOUND`].
-    pub fn start<S>(session: Arc<RelaySession<S>>, writers: Arc<Writers>) -> Outbox
-    where
-        S: AsyncRead + AsyncWrite + Send + 'static,
-    {
-        Outbox::with(session, writers, None)
-    }
+/// The writer of an [`Outbox`] before its socket takes a frame: what the outbox
+/// gets waits until [`Unstarted::write`]. With a drop the outbox ends as with a
+/// socket that is gone.
+pub struct Unstarted {
+    rx: mpsc::UnboundedReceiver<Item>,
+    lines: Fair<Line, Piece>,
+    abort: Arc<Abort>,
+    broken: Arc<AtomicBool>,
+    ended: watch::Sender<bool>,
+    /// Counted until it ended, so that a planned stop waits for what it holds.
+    _running: Counted,
+}
 
-    /// Start the writer of an operator's `session`, counted in `writers`,
-    /// whose queue is one of `queues`.
-    pub fn to_operator<S>(session: Arc<RelaySession<S>>, writers: Arc<Writers>, queues: Arc<Queues>) -> Outbox
-    where
-        S: AsyncRead + AsyncWrite + Send + 'static,
-    {
-        Outbox::with(session, writers, Some(queues))
+impl Drop for Unstarted {
+    fn drop(&mut self) {
+        // A sender that waits for room learns that none comes.
+        self.lines.shut();
+        self.rx.close();
+        let _ = self.ended.send(true);
     }
+}
 
-    fn with<S>(session: Arc<RelaySession<S>>, writers: Arc<Writers>, queues: Option<Arc<Queues>>) -> Outbox
+impl Unstarted {
+    /// Write to `session` from now on, in a task of its own.
+    pub fn write<S>(mut self, session: Arc<RelaySession<S>>)
     where
         S: AsyncRead + AsyncWrite + Send + 'static,
     {
-        let (tx, mut rx) = mpsc::unbounded_channel::<Item>();
-        // Each line may hold the whole bound, as one session did before;
-        // a line that holds nothing takes one frame past it.
-        let bound = queues.as_ref().map_or(BOUND, |queues| queues.one());
-        let lines = Fair::new(bound, bound);
-        let abort = Arc::new(Abort::default());
-        let (ended, done) = watch::channel(false);
-        let broken = Arc::new(AtomicBool::new(false));
-        writers.join();
-        let (task_lines, task_abort, task_broken) = (lines.clone(), abort.clone(), broken.clone());
         tokio::spawn(async move {
             // The Close asked for, which goes once each line went out; `None`
             // inside when each sender is gone, which ends with no Close.
@@ -204,27 +199,27 @@ impl Outbox {
             loop {
                 let next = tokio::select! {
                     biased;
-                    () = task_abort.now.notified() => Next::Abort,
-                    item = rx.recv(), if closing.is_none() => Next::Item(item),
-                    turn = task_lines.next() => Next::Turn(turn),
+                    () = self.abort.now.notified() => Next::Abort,
+                    item = self.rx.recv(), if closing.is_none() => Next::Item(item),
+                    turn = self.lines.next() => Next::Turn(turn),
                 };
                 // An abort that came while a frame went out goes now.
-                if let Some((code, why)) = task_abort.take() {
+                if let Some((code, why)) = self.abort.take() {
                     let _ = session.send_close(code, &why).await;
-                    break;
+                    return;
                 }
                 let sent = match next {
-                    Next::Abort => break,
+                    Next::Abort => return,
                     Next::Item(Some(Item::Text(text, _waits))) => session.send_text(&text).await,
                     // No frame joins a line now; what they hold goes first.
                     Next::Item(Some(Item::Close(code, why))) => {
                         closing = Some(Some((code, why)));
-                        task_lines.shut();
+                        self.lines.shut();
                         continue;
                     }
                     Next::Item(None) => {
                         closing = Some(None);
-                        task_lines.shut();
+                        self.lines.shut();
                         continue;
                     }
                     Next::Turn(Some(turn)) => {
@@ -239,24 +234,67 @@ impl Outbox {
                         if let Some(Some((code, why))) = closing.take() {
                             let _ = session.send_close(code, &why).await;
                         }
-                        break;
+                        return;
                     }
                 };
                 if sent.is_err() {
                     // Said before `ended`, so that its watcher reads it.
-                    task_broken.store(true, Ordering::SeqCst);
-                    break;
+                    self.broken.store(true, Ordering::SeqCst);
+                    return;
                 }
             }
-            // A sender that waits for room learns that none comes.
-            task_lines.shut();
-            rx.close();
-            let _ = ended.send(true);
-            writers.leave();
         });
-        Outbox { tx, lines, queues, texts: Arc::default(), abort, done, broken }
+    }
+}
+
+impl Outbox {
+    /// Start the writer of `session`, counted in `writers`: a node's, whose
+    /// queue is [`BOUND`].
+    pub fn start<S>(session: Arc<RelaySession<S>>, writers: Arc<Writers>) -> Outbox
+    where
+        S: AsyncRead + AsyncWrite + Send + 'static,
+    {
+        let (outbox, writer) = Outbox::with(&writers, None);
+        writer.write(session);
+        outbox
     }
 
+    /// Start the writer of an operator's `session`, counted in `writers`,
+    /// whose queue is one of `queues`.
+    pub fn to_operator<S>(session: Arc<RelaySession<S>>, writers: Arc<Writers>, queues: Arc<Queues>) -> Outbox
+    where
+        S: AsyncRead + AsyncWrite + Send + 'static,
+    {
+        let (outbox, writer) = Outbox::with(&writers, Some(queues));
+        writer.write(session);
+        outbox
+    }
+
+    /// The queue of a node whose socket takes no frame yet, and its writer,
+    /// counted in `writers`.
+    pub fn unstarted(writers: &Arc<Writers>) -> (Outbox, Unstarted) {
+        Outbox::with(writers, None)
+    }
+
+    fn with(writers: &Arc<Writers>, queues: Option<Arc<Queues>>) -> (Outbox, Unstarted) {
+        let (tx, rx) = mpsc::unbounded_channel::<Item>();
+        // Each line may hold the whole bound, as one session did before;
+        // a line that holds nothing takes one frame past it.
+        let bound = queues.as_ref().map_or(BOUND, |queues| queues.one());
+        let lines = Fair::new(bound, bound);
+        let abort = Arc::new(Abort::default());
+        let (ended, done) = watch::channel(false);
+        let broken = Arc::new(AtomicBool::new(false));
+        let writer = Unstarted {
+            rx,
+            lines: lines.clone(),
+            abort: abort.clone(),
+            broken: broken.clone(),
+            ended,
+            _running: writers.counted(),
+        };
+        (Outbox { tx, lines, queues, texts: Arc::default(), abort, done, broken }, writer)
+    }
     /// The place of a text of `len` bytes. With no room, the socket ends.
     fn wait(&self, len: usize) -> Option<Waits> {
         let before = self.texts.fetch_add(len, Ordering::SeqCst);

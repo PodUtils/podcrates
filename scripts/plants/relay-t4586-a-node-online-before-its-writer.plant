@@ -1,0 +1,7 @@
+# The role answers the upgrade of a node before the pair has its writer: a node
+# is online at its 101, and an operator that comes at that moment hears
+# 1011 node unavailable; the test of that moment must fail.
+ENTRY=T-4586
+GROUP=relay
+EXPECT='test ssh::reverse::tests::an_operator_that_comes_at_the_node_s_101_finds_the_node \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --lib an_operator_that_comes_at_the_node_s_101_finds_the_node'
