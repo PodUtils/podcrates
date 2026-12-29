@@ -297,7 +297,10 @@ T-257 to T-259 (PodUtils/podnet#464):
   call for a stream that a box or a copy holds. Call it before the drop.
   * Nothing waits: the RST goes at once. So it does after our own FIN. After
     the FIN of both sides, no RST goes.
-  * A write after it is `BrokenPipe`. The bytes that come in after it are
+  * A write after it is `BrokenPipe`. One that began in another task before it
+    goes before the RST
+    (`a_write_that_began_before_the_call_goes_before_the_reset`; the plant
+    `netstack-reset-cuts-a-write-that-began`). The bytes that come in after it are
     discarded, so that a peer that sends before it reads goes on. A read gives
     the bytes that the stack gave before, then `ConnectionReset`.
   * The wait ends as that of a dropped stream: a peer with no progress for

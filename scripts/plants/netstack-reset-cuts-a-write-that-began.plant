@@ -1,0 +1,7 @@
+# A reset after the bytes does not look for a write that began before it: its
+# bytes are lost, and closed() says that the peer has each one.
+ENTRY=T-4594
+GROUP=netstack
+EXPECT='test stack::tests::sent::a_write_that_began_before_the_call_goes_before_the_reset \.\.\. FAILED'
+RUN='cargo test -p pod-netstack --all-features --lib a_write_that_began_before_the_call_goes_before_the_reset'
+LIMIT=900

@@ -146,6 +146,28 @@ async fn a_reset_with_nothing_to_send_goes_at_once() {
     assert!(peer.out.is_empty(), "a segment after the RST");
 }
 
+/// A copy writes in another task while a handle asks for the reset: a write that
+/// began before the call has its place in the channel, and its bytes go before
+/// the RST. A write that begins later fails.
+#[tokio::test]
+async fn a_write_that_began_before_the_call_goes_before_the_reset() {
+    let (mut net, mut peer, mut stream) = accepted(StackConfig::default()).await;
+    let closed = stream.closed();
+    let write = stream.write_tx.clone().try_reserve_owned().unwrap();
+    stream.reset_handle().reset_when_sent();
+    let early = tokio::time::timeout(Duration::from_millis(100), peer.next()).await;
+    assert!(early.is_err(), "{early:?} before the bytes of the write");
+    drop(write.send(b"abc".to_vec()));
+    stream.kick.notify_one();
+    take(&peer, 3).await;
+    acknowledge(&mut peer, 3);
+    assert_eq!(after(&peer).await.control, TcpControl::Rst);
+    assert_eq!(soon("closed", closed).await, Closed::Done);
+    assert_eq!(stream.write_all(b"late").await.unwrap_err().kind(), io::ErrorKind::BrokenPipe);
+    assert_eq!(settle(&net, 0).await, 0, "the socket stays");
+    net.shutdown().await;
+}
+
 /// The RST waits for the acknowledgement, not for the send: the stack sends the
 /// bytes again, and only their last ACK brings the RST. A handle asks for it
 /// too, with the stream in another place, and a shutdown before it sends no FIN.

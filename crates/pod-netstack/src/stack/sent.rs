@@ -71,6 +71,13 @@ impl Conn {
     /// After the FIN of each side, there is no connection to reset.
     pub(super) fn reset_after(&mut self, socket: &mut tcp::Socket<'static>, sent: bool) {
         if sent && socket.is_open() && socket.state() != tcp::State::Closing {
+            // A write in another task can have seen the stream open, and put its
+            // bytes here after this look: `Done` would then be untrue. It has its
+            // place in the channel until then, and it kicks the reactor.
+            self.from_app.close();
+            if self.from_app.capacity() < self.from_app.max_capacity() {
+                return;
+            }
             self.ending.set(Closed::Done);
             self.reset = Some(Ended::reset("connection aborted"));
             socket.abort();

@@ -11550,6 +11550,8 @@ reset, so that a cut file is seen as cut. The stack has no such end: `TcpStream:
 3. `TcpStream::closed()` tells `Done` when the peer acknowledged each byte, else `Reset` or `TimedOut`.
 4. `TcpStream::reset_handle()` gives a `StreamReset` for a stream that a box or a copy holds. `pod_core::Connected::reset` carries the call,
    and `pod-warp` sets it for each stream of a session.
+5. A copy can write in one task while another task calls the handle. A write that began before the call has its place in the channel. The
+   reactor closes the channel and looks for such a place before the RST, so no write that gave `Ok` is lost behind a `Done`.
 
 ### Release notes
 
@@ -11563,5 +11565,5 @@ reset, so that a cut file is seen as cut. The stack has no such end: `TcpStream:
 ```sh
 cargo test -p pod-netstack --all-features --lib sent::
 cargo test -p pod-warp --all-features --test stack a_stream_of_a_session_ends_with_a_reset_after_its_bytes
-sh scripts/plant-each.sh netstack-reset-does-not-wait-for-the-bytes netstack-reset-comes-after-a-fin
+sh scripts/plant-each.sh netstack-reset-does-not-wait-for-the-bytes netstack-reset-comes-after-a-fin netstack-reset-cuts-a-write-that-began
 ```
