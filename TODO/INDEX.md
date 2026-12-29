@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1757 entries: 233 open, 80 partial, 11 blocked, 1433 done.**
+**1758 entries: 233 open, 81 partial, 11 blocked, 1433 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 14 | 35 | 0 | 395 | 444 |
+| P1 | 14 | 36 | 0 | 395 | 445 |
 | P2 | 112 | 26 | 7 | 755 | 900 |
 | P3 | 107 | 17 | 4 | 277 | 405 |
-| **All** | 233 | 80 | 11 | 1433 | 1757 |
+| **All** | 233 | 81 | 11 | 1433 | 1758 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1735,6 +1735,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4570](transport.md) | P2 | M | M4 | defect | done | `pod-warp`: `route::set_dns` in a network namespace can change the resolver of the host |
 | [T-4571](transport.md) | P2 | S | M4 | defect | done | `pod-proxy`: a refused CONNECT with no length waits for its body |
 | [T-4572](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a full outbound queue loses a fast retransmit, and the connection hangs |
+| [T-4573](relay.md) | P1 | M | M4 | feature | partial | `pod-dial`: the client of `podportal` as a library for `podssh mux`, with a connection that waits ahead |
 | [T-4574](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: an abort, a close and the wake of a write can get lost |
 | [T-4575](relay.md) | P1 | S | M4 | defect | done | `pod-relay`: a switch for the reads of `/relays.json` that no caller asked for |
 | [T-4576](relay.md) | P2 | M | M4 | feature | partial | `pod-relay`, `podrelay`: a relay says its queue and its byte cap in the frames that a client reads |

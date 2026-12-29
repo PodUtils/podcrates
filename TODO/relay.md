@@ -19916,6 +19916,45 @@ passed, none failed. The tests of the defect:
 - `a_node_dials_no_more_targets_at_once_than_its_budget_holds`: the same through the node of `pod-relay`.
 - `a_session_of_the_road_has_one_place_across_its_resumes`: it fails when the road gives the place back before the link takes it.
 
+# T-4573: `pod-dial`: the client of `podportal` as a library for `podssh mux`, with a connection that waits ahead
+
+**Source:** a consumer of `podportal`, 2026-12-25 and 2026-12-29. The ruling "poddial" (`docs/decisions.md`).
+**Category:** feature
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+A login through `podportal` took 4.25 s with the client of a consumer, and 0.95 s of them were the start of that client. A client
+must hold the connection that waits ahead (`?dial=lazy`, T-4556). podssh is that client, so it must speak the way itself, on Windows
+and Linux, with the secret headers from a private file or from a command.
+
+## Premise
+
+- Measured by a consumer: 2.42 s with a connection opened ahead and a small native program. SSH takes 2.27 s after its first
+  byte, and the entry in front of the server 0.92 s before it.
+- Read: `pod-ws`, `pod-tls` and `pod-proxy` have the dial, the headers and the proxy. `podssh mux` has many machines in one process
+  and takes a stream of bytes for each of them (its trait `Dialer`, and `Reached::plain`).
+
+## Approach
+
+`docs/research/portal-client.md` has the design, and `crates/pod-dial/README.md` the contract. There is no program of its own.
+
+1. The library `pod-dial`: the config, the secret headers, the dial, the connection ahead with a check of the caller and its renewal, the one
+   second dial, and the errors with a word, an exit code and `sent`. It is there with its tests.
+2. podssh links it as a kind of dial of `podssh mux`, in its own repository.
+3. podssh measures a login with nothing ahead and with one ahead against the marks: 2.7 s and 1.8 s.
+
+On Windows, a run of the command that is given up ends the command alone, and not the programs that it started.
+
+## Prove
+
+```sh
+cargo test -p pod-dial
+```
+
 # T-4600: `podportal`: a session that goes on after a broken WebSocket
 
 **Source:** a consumer, 2026-12-29.
