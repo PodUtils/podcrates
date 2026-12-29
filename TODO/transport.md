@@ -11515,3 +11515,53 @@ cargo test -p pod-netstack --all-features --lib fin_reset::
 sh scripts/plant-each.sh netstack-reset-after-the-end-is-an-error
 python3 -I scripts/check-vendor.py
 ```
+
+# T-4594: `pod-netstack`: a reset that goes after the last byte is acknowledged
+
+**Source:** podnet (PodUtils/podnet@T-1011), 2026-12-29.
+**Category:** feature
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A program behind a router of podnet aborts in the middle of an upload. The far side must get every byte that the program had sent, and then a
+reset, so that a cut file is seen as cut. The stack has no such end: `TcpStream::abort` drops what waits, and a drop of the stream sends a FIN.
+
+## Premise
+
+- Read: an abort of smoltcp sends the RST at its next dispatch and forgets the peer. The bytes in its send buffer, in `Conn::pending` and in
+  the channel from the app are lost.
+- Read: `Socket::send_queue` of smoltcp counts each byte that the peer did not acknowledge. With `pending` and the channel, the reactor knows
+  all that waits. The close of a dropped stream uses the same three. No change of `pod-smoltcp` is necessary.
+- Read: a count of the unacknowledged bytes for the app needs a watch from the reactor, a loop in each consumer, and a stream that stays until
+  the end. The call is smaller, and the limits of a dropped stream hold for it.
+- Read: podnet dials WARP through `pod_core::Dial`, whose stream is a `BoxedIo`. A method of the stream is not reachable there.
+- Read: `pod-wg` has no stream. It gives packets, and the stack of its caller has the streams.
+
+## Approach
+
+1. `TcpStream::reset_when_sent(&self)`, with the receiver of `abort` and `shutdown`: an ask to the reactor (`ASK_RESET`). The reactor sends the
+   RST at the pass that finds no byte of the app, and no FIN.
+2. The watch of a dropped stream starts at the call, also when the app keeps the stream: `linger` and `tcp_timeout` end the wait. The bytes
+   that come in are discarded, so that a peer that sends before it reads goes on.
+3. `TcpStream::closed()` tells `Done` when the peer acknowledged each byte, else `Reset` or `TimedOut`.
+4. `TcpStream::reset_handle()` gives a `StreamReset` for a stream that a box or a copy holds. `pod_core::Connected::reset` carries the call,
+   and `pod-warp` sets it for each stream of a session.
+
+### Release notes
+
+- `pod-netstack`: `TcpStream::reset_when_sent()` sends each byte that waits, and then a RST in place of the FIN. `TcpStream::reset_handle()`
+  gives the same call without the stream.
+- `pod-core`: `Connected` has the field `reset`. Make a `Connected` with `Connected { peer, local, ..Connected::new(io) }`.
+- `pod-warp`: `Connected::reset` of a stream through a session is set.
+
+## Prove
+
+```sh
+cargo test -p pod-netstack --all-features --lib sent::
+cargo test -p pod-warp --all-features --test stack a_stream_of_a_session_ends_with_a_reset_after_its_bytes
+sh scripts/plant-each.sh netstack-reset-does-not-wait-for-the-bytes netstack-reset-comes-after-a-fin
+```
