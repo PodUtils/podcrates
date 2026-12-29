@@ -33,6 +33,10 @@ fn each_manifest_of_the_fixtures_is_valid_and_an_unknown_field_is_not() {
                 continue;
             }
             let mut doc: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            if doc["schema"] == super::super::SCHEMA_V2 {
+                assert!(schemas.validate(&doc, at).is_err());
+                continue;
+            }
             assert!(schemas.validate(&doc, at).is_ok(), "the schema refuses {}", path.display());
             doc["unknown"] = 1.into();
             assert!(schemas.validate(&doc, at).is_err(), "{}: the schema takes an unknown field", path.display());

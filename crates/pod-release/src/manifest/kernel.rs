@@ -7,7 +7,7 @@ use super::{Linking, Manifest};
 impl Manifest {
     /// A kernel: at least one CPU, a tuning, and no field of a build.
     pub(super) fn check_kernel(&self) -> Result<(), String> {
-        if self.vcpus_max.unwrap_or(0) == 0 {
+        if self.schema == super::SCHEMA && self.vcpus_max.unwrap_or(0) == 0 {
             return Err("the manifest gives no CPU".into());
         }
         if self.tuning.is_none() {

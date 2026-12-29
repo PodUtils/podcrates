@@ -315,7 +315,7 @@ in order.
 ## The manifest of a podos target
 
 `manifest` reads `TARGET-artifact.json` of a release of podos (schema
-`podos-artifact-1`; `kernels/README.md` of podos, "The manifest of each
+`podos-artifact-1` or `podos-artifact-2`; `kernels/README.md` of podos, "The manifest of each
 Linux target"), and `NAME-ARCH-artifact.json` of a hypervisor or an
 emulator of podos (the same schema; `hypervisors/README.md` of podos,
 "Manifests"), and checks each of its files:
@@ -344,7 +344,10 @@ let staged = m.stage(dir, &kernel.asset, &state.join("kernels"))?;
   build: `binary`, `data`, `components`, `linked`, `source`; of both:
   `buildinfo`), `Linking` (`static`, `none`), `Tuning`, `Uml`. A field, a
   role or a linking that the reader does not know is refused (call C1195).
-- `Manifest::kind()`: `Kind::Build` when the manifest has a `version`
+- Version 2 declares the kind. A kernel gives its boot modes in
+  `boot_requirements.modes`. Each mode has its own CPU limit and command line.
+  `library` and `wasm_bundle` are distinct kinds.
+- In version 1, `Manifest::kind()` gives `Kind::Build` when the manifest has a `version`
   (a hypervisor or an emulator: `release` is the podos tag, `arch` the
   host architecture), else `Kind::Kernel` (`release` is `uname -r`, `arch`
   the kernel `ARCH`). `Manifest::check`: the schema id, a target and an
@@ -356,7 +359,7 @@ let staged = m.stage(dir, &kernel.asset, &state.join("kernels"))?;
   hex digits) and `build_flags` all three or none. `members`: on each file
   of the role `binary` and on no other, not empty, sorted with no name
   twice, each a relative path of plain parts after one `./` (call C1290).
-- Image and set (T-3001): `"kind": "image"` or `"kind": "set"` (a kernel
+- Image and set (T-3001): `"kind": "image"` or `"kind": "set"` (in version 1 a kernel
   and a build have no `kind`; `Manifest::kind()` gives `Kind::Image` or
   `Kind::Set`). The roles `oci_archive`, `erofs`, `ext4_zst`, `packages`
   and `rung` are roles of an image (`buildinfo` too); `kernel`, `erofs` and

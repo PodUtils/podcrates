@@ -20,7 +20,7 @@ const PODOS: &str = "podos-20261204-30d303b";
 const QEMU: &str = "podos-20261209-fdc1262";
 
 /// The release of podos that holds the kernels and the images.
-const KERNELS: &str = "podos-20261209-20df62d";
+const KERNELS: &str = "podos-20261226-54e6f35";
 
 /// The static QEMU of podvm's store (PodUtils/podvm#389, PodUtils/podvm#618,
 /// PodUtils/podvm#720, PodUtils/podos#8): QEMU 11.1.3 of a release of
@@ -229,10 +229,12 @@ fn the_kernels_of_podos_are_of_one_release() {
     let k = service("podos-kernels");
     let release = KERNELS;
     assert_eq!(k.text("release"), Some(release));
-    assert_eq!(k.text("commit"), Some("20df62dc9a5a34cd27f398d7652990b4fc39fe5e"));
+    assert_eq!(k.text("commit"), Some("54e6f3583efab2038bd089045e15559fde4013d9"));
     let kernels = ["tcg-arm64-Image", "tcg-riscv64-Image", "tcg-loongarch64-vmlinux", "tcg-ppc64le-vmlinux"];
-    let kernels = [&kernels[..], &["tcg-s390x-bzImage", "pvm-guest-bzImage", "uml-linux", "uml-smp-linux"]].concat();
+    let kernels = [&kernels[..], &["tcg-s390x-bzImage", "pvm-guest-bzImage", "uml-smp-linux"]].concat();
     let kernels = [&kernels[..], &["uml-smp-bbr3-linux"]].concat();
+    assert_eq!(k.text("uml-ptrace-cmdline"), Some("seccomp=never"));
+    assert!(k.endpoint("uml-linux").is_none() && k.endpoint("uml-artifact-json").is_none());
     // Each kernel target has its manifest TARGET-artifact.json (PodUtils/podos#8).
     let target = |kernel: &&str| kernel.rsplit_once('-').map(|(t, _)| format!("{t}-artifact.json")).unwrap();
     let mut files: Vec<String> = ["unkernel.wasm", "alpine.erofs", "debian.erofs", "distros.json", "pvm-guest-vmlinux"]
@@ -252,20 +254,20 @@ fn the_kernels_of_podos_are_of_one_release() {
     // podvm's local table of the unkernel bundle (PodUtils/podvm#742).
     assert_eq!(
         k.text("unkernel-wasm-sha256"),
-        Some("a051f408d7803f2278b9582e9e8049bc22b40c330fec3201f5b9301d1a2104b5")
+        Some("c34303d9b0f84f619e99645e7f633f2f682d9c8c11da468a59295cc24f62ec17")
     );
-    assert_eq!(k.int("unkernel-wasm-bytes"), Some(12_731_661));
-    assert_eq!(k.text("distros-json-sha256"), Some("0d7d9a90c521c5e47c617caeb617764749bcf58c31747866c2992c2d1d56cdd4"));
-    assert_eq!((k.int("abi"), k.text("distros-base")), (Some(5), Some("base-e5b9347a6755bd9a")));
-    assert_eq!(k.text("debian-erofs-sha256"), Some("3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450"));
+    assert_eq!(k.int("unkernel-wasm-bytes"), Some(16_713_986));
+    assert_eq!(k.text("distros-json-sha256"), Some("e42252600e7de3e024e51c04c75a459ba4b014abbe43dc7fc582245f6d91d9f3"));
+    assert_eq!((k.int("abi"), k.text("distros-base")), (Some(9), Some("base-368e0adeecc01e80")));
+    assert_eq!(k.text("debian-erofs-sha256"), Some("15c80aff5089bf6cbcd82964bcecafa1bea5086aa526170bcbd4974b947cdf78"));
     assert_eq!(
         k.text("uml-smp-linux-sha256"),
-        Some("15a0329c4bfdff453ced0f9211f03fcc274a2631afe949413ea982cef9eb9957")
+        Some("10532c368f4472f21ab6b18866b2957e2dc4cceb5426be6e4f02b56bf79dba53")
     );
-    assert_eq!(k.int("uml-linux-bytes"), Some(14_980_808));
+    assert_eq!(k.int("uml-smp-linux-bytes"), Some(22_810_672));
     assert_eq!(
         (k.text("uml-linux-release"), k.text("artifact-schema")),
-        (Some("7.3.7-podos"), Some("podos-artifact-1"))
+        (Some("7.4.0-podos"), Some("podos-artifact-2"))
     );
     // A release of podos can be a prerelease: the watch reads the tags podos-*.
     let watch = k.watches().iter().find(|w| w.kind() == "github-release").expect("a github-release watch");
@@ -321,23 +323,23 @@ fn native_kernels_and_agent_box_are_pinned() {
         assert_eq!(watch.arg("length").and_then(|v| v.as_text()), Some(format!("{n}-bytes").as_str()), "{n}");
     }
     assert_eq!((k.int("head-start"), k.int("head-bytes")), (Some(0), Some(65_536)));
-    assert_eq!(k.text("native-linux-release"), Some("7.3.7-podos"));
+    assert_eq!(k.text("native-linux-release"), Some("7.4.0-podos"));
     assert_eq!(
         (k.text("agent-box-profile"), k.text("agent-box-snapshot")),
         (Some("default"), Some("20261201T000000Z"))
     );
     assert_eq!(
         k.text("native-x86-64-bzimage-sha256"),
-        Some("afe844acb6cfb818b2b6d470926bb371dfbadf094075d1887e2417b0f0b4d162")
+        Some("c8c04cccf1d8f6a1fef808d5bb68c7708d822cc626fa4598cbbc49a53745f1f4")
     );
-    assert_eq!(k.int("native-arm64-image-bytes"), Some(56_936_960));
+    assert_eq!(k.int("native-arm64-image-bytes"), Some(64_752_128));
     assert_eq!(
         k.text("agent-box-amd64-erofs-sha256"),
-        Some("202868da16db54962ae70a60cdc2eb7f8b87e7230d9f07d920f885c785d2e333")
+        Some("05a246d7ba7f97188b6266dbd998ebe09dd12f6745c1a9ceac363630662702c6")
     );
     assert_eq!(k.int("agent-box-arm64-oci-tar-bytes"), Some(538_419_200));
     assert_eq!(k.text("agent-box-dev-profile"), Some("dev"));
-    assert_eq!(k.int("agent-box-dev-arm64-oci-tar-bytes"), Some(1_103_022_080));
+    assert_eq!(k.int("agent-box-dev-arm64-oci-tar-bytes"), Some(1_104_087_040));
 }
 
 /// The aarch64 netboot of Alpine for podvm's arm64 guest

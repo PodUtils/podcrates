@@ -1,5 +1,5 @@
 //! The manifest of a target of podos: `TARGET-artifact.json` of a release of
-//! podos, schema `podos-artifact-1` (`kernels/README.md` of podos, "The
+//! podos, schemas `podos-artifact-1` and `podos-artifact-2` (`kernels/README.md` of podos, "The
 //! manifest of each Linux target"). It names each file of the target (a
 //! kernel, a library, its config) with its role, its release asset, its
 //! size and its SHA-256. The manifest of a hypervisor or an emulator of
@@ -40,6 +40,12 @@ pub const SCHEMA: &str = "podos-artifact-1";
 pub const MOST: u64 = 1 << 20;
 
 mod files;
+mod role;
+mod v2;
+pub use role::Role;
+pub use v2::{BootMode, BootRequirements, Ext4, Variant};
+/// The schema with explicit kinds and boot modes.
+pub const SCHEMA_V2: &str = "podos-artifact-2";
 mod image;
 mod kernel;
 #[cfg(any(test, feature = "schema"))]
@@ -116,6 +122,27 @@ pub struct Manifest {
     /// The pairs of a kernel and an image ([`Kind::Set`]).
     #[serde(default)]
     pub tuples: Option<Vec<Tuple>>,
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    #[serde(default, deserialize_with = "v2::present")]
+    pub boot_requirements: Option<BootRequirements>,
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    #[serde(default, deserialize_with = "v2::present")]
+    pub ext4: Option<Ext4>,
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    #[serde(default, deserialize_with = "v2::present")]
+    pub abilities: Option<Vec<String>>,
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    #[serde(default, deserialize_with = "v2::present")]
+    pub engine: Option<String>,
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    #[serde(default, deserialize_with = "v2::present")]
+    pub host_abi: Option<u32>,
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    #[serde(default, deserialize_with = "v2::present")]
+    pub linux: Option<String>,
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    #[serde(default, deserialize_with = "v2::present")]
+    pub variants: Option<Vec<Variant>>,
 }
 
 /// The value of the field `kind`.
@@ -123,6 +150,15 @@ pub struct Manifest {
 #[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Declared {
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    Kernel,
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    Build,
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    Library,
+    #[cfg_attr(any(test, feature = "schema"), schemars(skip))]
+    WasmBundle,
+
     Image,
     Set,
 }
@@ -130,6 +166,8 @@ pub enum Declared {
 /// The kind of a manifest, by its fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    Library,
+    WasmBundle,
     /// A kernel target: `vcpus_max` and `tuning`, no `version`.
     Kernel,
     /// A hypervisor or an emulator: `version`, linking `static`, the roles
@@ -157,79 +195,6 @@ pub struct Entry {
     /// a relative path (`./bin/qemu-img`). Another role has none.
     #[serde(default)]
     pub members: Option<Vec<String>>,
-}
-
-/// The role of a file of the target.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
-#[serde(rename_all = "snake_case")]
-pub enum Role {
-    /// The boot image, or the program of a User-Mode Linux target.
-    Kernel,
-    /// The `vmlinux` beside the boot image.
-    KernelElf,
-    Kconfig,
-    /// A `.deb` package.
-    Package,
-    Buildinfo,
-    /// The numbers of the boot of a User-Mode Linux target (`bench.txt`).
-    Bench,
-    /// A static library (`liblkl.a`).
-    Library,
-    /// An archive of headers.
-    Headers,
-    /// A `.tar.gz` of static executables of a build ([`Entry::members`]).
-    Binary,
-    /// The firmware archive of QEMU.
-    Data,
-    /// A text file of the inputs of the link of a build.
-    Components,
-    /// A text file of the objects that the link of a build took.
-    Linked,
-    /// A source archive, its signature, or a patch of a variant.
-    Source,
-    /// The OCI image as a tar archive.
-    OciArchive,
-    /// The root file system as EROFS.
-    Erofs,
-    /// The root file system as an ext4 file in zstd.
-    Ext4Zst,
-    /// The list of the packages of an image.
-    Packages,
-    /// The result of one rung that checked an image.
-    Rung,
-}
-
-impl Role {
-    /// `true` for a role of the manifest of a build.
-    pub fn of_build(self) -> bool {
-        matches!(self, Role::Binary | Role::Data | Role::Components | Role::Linked | Role::Source | Role::Buildinfo)
-    }
-
-    /// `true` for a role of the manifest of a kernel.
-    pub fn of_kernel(self) -> bool {
-        matches!(
-            self,
-            Role::Kernel
-                | Role::KernelElf
-                | Role::Kconfig
-                | Role::Package
-                | Role::Buildinfo
-                | Role::Bench
-                | Role::Library
-                | Role::Headers
-        )
-    }
-
-    /// `true` for a role of the manifest of an image.
-    pub fn of_image(self) -> bool {
-        matches!(self, Role::OciArchive | Role::Erofs | Role::Ext4Zst | Role::Packages | Role::Buildinfo | Role::Rung)
-    }
-
-    /// `true` for a role of the manifest of a set: a kernel or an image.
-    pub fn of_set(self) -> bool {
-        matches!(self, Role::Kernel | Role::Erofs | Role::Ext4Zst)
-    }
 }
 
 /// How the files of the target link.
@@ -280,8 +245,17 @@ pub fn read(bytes: &[u8], pin: &[u8; 32]) -> Result<Manifest, Error> {
             hex(pin)
         )));
     }
-    let manifest: Manifest =
-        serde_json::from_slice(bytes).map_err(|e| Error::Refused(format!("the manifest is not {SCHEMA}: {e}")))?;
+    #[derive(Deserialize)]
+    struct Version {
+        schema: String,
+    }
+    let version: Version =
+        serde_json::from_slice(bytes).map_err(|e| Error::Refused(format!("invalid manifest: {e}")))?;
+    if !matches!(version.schema.as_str(), SCHEMA | SCHEMA_V2) {
+        return Err(Error::Refused(format!("unknown manifest schema {:?}", version.schema)));
+    }
+    let manifest: Manifest = serde_json::from_slice(bytes)
+        .map_err(|e| Error::Refused(format!("invalid {} manifest: {e}", version.schema)))?;
     manifest.check().map_err(Error::Refused)?;
     Ok(manifest)
 }
@@ -323,9 +297,7 @@ impl Manifest {
     /// other file has, each SHA-256 of 64 lowercase hex digits, and the
     /// rules of its kind ([`Manifest::kind`]).
     pub fn check(&self) -> Result<(), String> {
-        if self.schema != SCHEMA {
-            return Err(format!("the manifest has the schema {:?}, not {SCHEMA}", self.schema));
-        }
+        self.check_version()?;
         if !crate::index::plain_name(&self.target) {
             return Err(format!("the target {:?} is not a name", self.target));
         }
@@ -337,7 +309,8 @@ impl Manifest {
         }
         let kind = self.kind();
         match kind {
-            Kind::Kernel => self.check_kernel()?,
+            Kind::Kernel | Kind::Library => self.check_kernel()?,
+            Kind::WasmBundle => self.check_wasm()?,
             Kind::Build => self.check_build()?,
             Kind::Image => self.check_image()?,
             Kind::Set => self.check_set()?,
@@ -354,7 +327,19 @@ impl Manifest {
                 return Err(format!("the SHA-256 of {name} is not 64 lowercase hex digits"));
             }
             let fits = match kind {
-                Kind::Kernel => entry.role.of_kernel(),
+                Kind::Kernel | Kind::Library => entry.role.of_kernel(),
+                Kind::WasmBundle => matches!(
+                    entry.role,
+                    Role::Kernel
+                        | Role::KernelWasm64
+                        | Role::Kconfig
+                        | Role::KconfigSmp
+                        | Role::Buildinfo
+                        | Role::Distros
+                        | Role::DistroImage
+                        | Role::Sdk
+                        | Role::Smoke
+                ),
                 Kind::Build => entry.role.of_build(),
                 Kind::Image => entry.role.of_image(),
                 Kind::Set => entry.role.of_set(),
@@ -371,6 +356,10 @@ impl Manifest {
     /// manifest has a `version`, else [`Kind::Kernel`].
     pub fn kind(&self) -> Kind {
         match self.kind {
+            Some(Declared::Build) => Kind::Build,
+            Some(Declared::Kernel) => Kind::Kernel,
+            Some(Declared::Library) => Kind::Library,
+            Some(Declared::WasmBundle) => Kind::WasmBundle,
             Some(Declared::Image) => Kind::Image,
             Some(Declared::Set) => Kind::Set,
             None if self.version.is_some() => Kind::Build,

@@ -197,7 +197,7 @@ fn a_pinned_manifest_that_breaks_a_rule_is_refused() {
         ("not a plain file name", |m| m["files"][0]["asset"] = "a/t-linux".into()),
         ("not a plain file name", |m| m["files"][0]["asset"] = "/etc/passwd".into()),
         ("names t-config twice", |m| m["files"][0]["asset"] = "t-config".into()),
-        ("not podos-artifact-1", |m| m["schema"] = "podos-artifact-2".into()),
+        ("podos-artifact-3", |m| m["schema"] = "podos-artifact-3".into()),
         ("unknown field", |m| m["files"][0]["path"] = "x".into()),
         ("64 lowercase hex", |m| {
             let upper = m["files"][0]["sha256"].as_str().unwrap().to_uppercase();
@@ -221,3 +221,16 @@ mod host;
 mod roles;
 mod schema;
 mod set;
+
+#[test]
+fn reads_the_uml_smp_manifest_of_linux_7_4() {
+    let bytes = include_bytes!("../../tests/fixtures/podos-20261226-54e6f35/uml-smp-artifact.json");
+    let pin = crate::sha256(bytes);
+    assert_eq!(hex(&pin), "da5bcd61a08295de0b3a296c96a0e84a1c7f94f2778338e047f9e5d3c21deefa");
+    let manifest = read(bytes, &pin).unwrap();
+    assert_eq!(manifest.kind(), Kind::Kernel);
+    let modes = &manifest.boot_requirements.as_ref().unwrap().modes;
+    assert_eq!(modes[0].cmdline, ["seccomp=never"]);
+    assert_eq!(modes[0].ncpus_max, 1);
+    assert_eq!(manifest.file("uml-smp-linux").unwrap().size, 22_810_672);
+}

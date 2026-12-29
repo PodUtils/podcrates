@@ -1,0 +1,109 @@
+{
+ "arch": "um",
+ "boot_requirements": {
+  "cpu_isa_level": "x86-64-v1",
+  "modes": [
+   {
+    "cmdline": [
+     "seccomp=never"
+    ],
+    "cpu_flags": [],
+    "gvisor": true,
+    "host_tasks": "process",
+    "isolation_grade": "trusted",
+    "log_line": "UML userspace mode: ptrace, ncpus {ncpus}",
+    "memory_file": "memfd",
+    "mode": "uml-ptrace",
+    "ncpus_max": 1,
+    "ncpus_verified": [
+     1
+    ],
+    "needs": [
+     "ptrace",
+     "seccomp-filter",
+     "wx-memory",
+     "execveat"
+    ],
+    "trust_note": "Run it inside an outer sandbox when the image or its code is not trusted.",
+    "virtio": []
+   },
+   {
+    "cmdline": [
+     "seccomp=on"
+    ],
+    "cpu_flags": [],
+    "gvisor": true,
+    "host_tasks": "process",
+    "isolation_grade": "trusted",
+    "log_line": "UML userspace mode: seccomp, ncpus {ncpus}",
+    "memory_file": "memfd",
+    "mode": "uml-seccomp",
+    "ncpus_max": 8,
+    "ncpus_verified": [
+     1,
+     2,
+     4
+    ],
+    "needs": [
+     "seccomp-filter",
+     "wx-memory",
+     "execveat",
+     "close-range"
+    ],
+    "trust_note": "seccomp=on requires one trust domain: trust the image and all code and users in the guest. Each guest user must be trusted as guest root. Do not share the guest between tenants. For untrusted code use ptrace mode (seccomp=never, one CPU) inside an outer sandbox, or use a VM.",
+    "virtio": []
+   }
+  ],
+  "static_release_compliant": true
+ },
+ "description": "x86_64 User-Mode Linux, a static program: SMP in seccomp mode (seccomp=on) for trusted images, one CPU in ptrace mode (seccomp=never) for untrusted images inside an outer sandbox",
+ "files": [
+  {
+   "asset": "uml-smp-BUILDINFO.txt",
+   "role": "buildinfo",
+   "sha256": "29deec0c3279f7b81338026856a549bf612e6ea76f8a074d35d01ac48152ad8e",
+   "size": 20537
+  },
+  {
+   "asset": "uml-smp-bench.txt",
+   "role": "bench",
+   "sha256": "62b7ce5d2ac34ad0b42de4a642928836fa55fd5e5260df33a7e9a7c035b4b182",
+   "size": 2552
+  },
+  {
+   "asset": "uml-smp-config",
+   "role": "kconfig",
+   "sha256": "6761a9d7a7258e70657b6c91b52d032f271a02976e19b61d071f4f8584823891",
+   "size": 66860
+  },
+  {
+   "asset": "uml-smp-linux",
+   "role": "kernel",
+   "sha256": "10532c368f4472f21ab6b18866b2957e2dc4cceb5426be6e4f02b56bf79dba53",
+   "size": 22810672
+  },
+  {
+   "asset": "uml-smp-modules.builtin",
+   "role": "modules_builtin",
+   "sha256": "6fdc5f8eb3d4265bacbaac730086697ce2c0649d4ace051bef292935f9ca868f",
+   "size": 14727
+  },
+  {
+   "asset": "uml-smp-modules.builtin.modinfo",
+   "role": "modules_builtin",
+   "sha256": "347d9570fb489f24d5c757a8fe55d43722f53a9956ff63caf0ee254f8b3c14d9",
+   "size": 105455
+  }
+ ],
+ "kind": "kernel",
+ "linking": "static",
+ "release": "7.4.0-podos",
+ "schema": "podos-artifact-2",
+ "target": "uml-smp",
+ "tuning": {
+  "hz": 250,
+  "tcp_cc": "bbr",
+  "zswap_compressor": "zstd",
+  "zswap_default_on": true
+ }
+}
