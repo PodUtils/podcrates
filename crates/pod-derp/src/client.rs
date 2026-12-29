@@ -45,7 +45,7 @@ pub const MISSED: &str = "derp.missed";
 /// A client completed the DERP handshake at a new server.
 pub const LOGIN: &str = "derp.login";
 
-/// The most servers of one search: the ticket's, [`FIXED`] and seven more.
+/// The most servers of one search: the ticket's, the first four and seven more.
 ///
 /// A public server says nothing of a node that it does not hold, so each
 /// server gets the whole limit of an `OPEN`, and the next one waits for the
