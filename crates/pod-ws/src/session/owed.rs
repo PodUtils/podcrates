@@ -316,6 +316,8 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         let went = ready!(self.poll_state(&mut state, half, cx));
         if let Err(e) = &went {
             state.fail(e.clone());
+            // As each write that fails: a sender that waits for its window ends.
+            self.no_more_counts();
         }
         drop(state);
         self.owed.wakes.0.notify_waiters();
