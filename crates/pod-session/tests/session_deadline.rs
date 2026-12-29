@@ -108,11 +108,12 @@ async fn a_far_end_that_keeps_3_h_lets_its_client_resume_after_2_h() {
     let client = client::start(client_link, Ask::New, Settings::default(), &mut OsEntropy).await.unwrap();
     let told = client.established().and_then(|e| e.peer_deadline);
     assert_eq!(told, Some(3 * HOUR), "the far end names its deadline");
+    let back_at = Instant::now() + 2 * HOUR;
     let connect = move |_: &Ended| {
         let links_tx = links_tx.clone();
         async move {
             // The client's host comes back 2 h after the loss.
-            tokio::time::sleep(2 * HOUR).await;
+            tokio::time::sleep_until(back_at).await;
             let (client_link, far_link, _cut) = relayed();
             links_tx.send(far_link).unwrap();
             Next::Link(client_link)
@@ -293,4 +294,133 @@ fn a_far_end_that_lost_the_session_early_is_said_to_be_restarted() {
     let back = deadline::away(lost, lost - HOUR, Duration::from_secs(5));
     assert_eq!(back.0, Duration::from_secs(5), "the wall clock went back: the monotonic time");
     assert!(deadline::forgotten(why, 3 * HOUR, &back).contains("likely restarted"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn retry_pauses_stay_short_and_spread_at_the_cap() {
+    let gate = Arc::new(tokio::sync::Barrier::new(8));
+    let mut sessions = tokio::task::JoinSet::new();
+    for _ in 0..8 {
+        sessions.spawn(retry_times(gate.clone()));
+    }
+    let times = sessions.join_all().await;
+    assert!(times.iter().all(|s| s[0] == times[0][0]), "the sessions lost their road together");
+    assert!(times.iter().any(|s| s[1] != times[0][1]), "the first retries spread out");
+}
+
+async fn retry_times(gate: Arc<tokio::sync::Barrier>) -> Vec<Instant> {
+    let (links, rx) = mpsc::unbounded_channel();
+    let (targets, _target) = mpsc::unbounded_channel();
+    let _keeper = far_end(HOUR, rx, targets);
+    let (link, far, cut) = relayed();
+    links.send(far).unwrap();
+    let client = client::start(link, Ask::New, Settings::default(), &mut OsEntropy).await.unwrap();
+    let (notes, note) = noted();
+    let mut starts = Vec::new();
+    let connect = |_: &Ended| {
+        starts.push(Instant::now());
+        let next = if starts.len() == 16 { Next::Stop("done".into()) } else { Next::Retry("down".into()) };
+        std::future::ready(next)
+    };
+    let (_app, end) = tokio::io::duplex(PIPE);
+    gate.wait().await;
+    cut.notify_one();
+    resume::run(client, end, connect, note, &mut OsEntropy).await;
+    let waits: Vec<_> = notes
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|n| match n {
+            Note::Retry { wait, .. } => Some(*wait),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(waits.len(), 15);
+    for (span, wait) in starts.windows(2).zip(&waits) {
+        assert!(*wait <= Duration::from_secs(5), "retry pause {wait:?}");
+        assert!((span[1] - span[0]).abs_diff(*wait) <= Duration::from_millis(1));
+    }
+    assert!(waits[6..].windows(2).any(|w| w[0] != w[1]));
+    starts
+}
+
+#[tokio::test(start_paused = true)]
+async fn first_byte_limits_include_dial_time_and_grow() {
+    let (links, rx) = mpsc::unbounded_channel();
+    let (targets, _target) = mpsc::unbounded_channel();
+    let _keeper = far_end(HOUR, rx, targets);
+    let (link, far, cut) = relayed();
+    links.send(far).unwrap();
+    let client = client::start(link, Ask::New, Settings::default(), &mut OsEntropy).await.unwrap();
+    let mut starts = Vec::new();
+    let connect = |_: &Ended| {
+        starts.push(Instant::now());
+        let attempt = starts.len();
+        async move {
+            if attempt > 4 {
+                return Next::Stop("done".into());
+            }
+            tokio::time::sleep(Duration::from_secs(4)).await;
+            let (link, silent) = tokio::io::duplex(64);
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(60)).await;
+                drop(silent);
+            });
+            Next::Link(link)
+        }
+    };
+    let (_app, end) = tokio::io::duplex(PIPE);
+    let mut ends = Vec::new();
+    cut.notify_one();
+    resume::run(
+        client,
+        end,
+        connect,
+        |n| {
+            if matches!(n, Note::Retry { .. }) {
+                ends.push(Instant::now());
+            }
+        },
+        &mut OsEntropy,
+    )
+    .await;
+    let elapsed: Vec<_> = ends.into_iter().zip(starts).map(|(end, start)| (end - start).as_secs()).collect();
+    assert_eq!(elapsed, [6, 12, 24, 24]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_split_greeting_gets_its_own_handshake_time_after_the_first_byte() {
+    let (links, rx) = mpsc::unbounded_channel();
+    let (targets, mut target) = mpsc::unbounded_channel();
+    let _keeper = far_end(HOUR, rx, targets);
+    let (link, far, cut) = relayed();
+    links.send(far).unwrap();
+    let client = client::start(link, Ask::New, Settings::default(), &mut OsEntropy).await.unwrap();
+    let connect = move |_: &Ended| {
+        let links = links.clone();
+        async move {
+            let (mut proxy, far) = tokio::io::duplex(PIPE);
+            let (link, mut other) = tokio::io::duplex(PIPE);
+            links.send(far).unwrap();
+            let first = proxy.read_u8().await.unwrap();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(5400)).await;
+                other.write_u8(first).await.unwrap();
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                let _ = tokio::io::copy_bidirectional(&mut proxy, &mut other).await;
+            });
+            Next::Link(link)
+        }
+    };
+    let (notes, mut events) = mpsc::unbounded_channel();
+    let note = move |n| notes.send(n).unwrap();
+    let (mut app, end) = tokio::io::duplex(PIPE);
+    tokio::spawn(async move { resume::run(client, end, connect, note, &mut OsEntropy).await });
+    let mut target = target.recv().await.unwrap();
+    cut.notify_one();
+    target.write_all(b"split").await.unwrap();
+    assert_eq!(carried(&mut app, 5, Duration::from_secs(11)).await, b"split");
+    assert!(matches!(events.recv().await, Some(Note::Lost { .. })));
+    let resumed = tokio::time::timeout(Duration::from_secs(11), events.recv()).await.unwrap();
+    assert!(matches!(resumed, Some(Note::Resumed { after, .. }) if after >= Duration::from_millis(8400)));
 }

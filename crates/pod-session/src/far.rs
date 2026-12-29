@@ -132,6 +132,9 @@ where
     let mut offered = deadline::offered(&settings);
     offered.push(once::ONCE.to_string());
     offered.push(half_close::END.to_string());
+    if offered.len() < crate::record::MAX_FEATURES && !offered.iter().any(|f| f == crate::beside::better::FEATURE) {
+        offered.push(crate::beside::better::FEATURE.to_string());
+    }
     let named: Vec<&str> = offered.iter().map(String::as_str).collect();
     let (handshake, greeting) = FarHandshake::start(role, &named, entropy).map_err(FarError::Handshake)?;
     send(&mut link, &greeting).await?;
@@ -183,6 +186,22 @@ where
                     };
                     if let Some(accept) = accept {
                         send(link, &accept).await?;
+                    }
+                    if established.resumed && established.features.iter().any(|f| f == crate::beside::better::FEATURE) {
+                        // A lost ACCEPT must leave the current link in the keeper.
+                        loop {
+                            if let Some(record) = decoder.next().map_err(FarError::Decode)? {
+                                if matches!(record, Record::Ping { value: 0 }) {
+                                    break;
+                                }
+                                return Err(FarError::Handshake(HandshakeError::Unexpected(record.name())));
+                            }
+                            let n = link.read(&mut buf).await.map_err(FarError::Io)?;
+                            if n == 0 {
+                                return Err(FarError::Io(std::io::ErrorKind::UnexpectedEof.into()));
+                            }
+                            decoder.push(&buf[..n]);
+                        }
                     }
                     return Ok((established, resume));
                 }

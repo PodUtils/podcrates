@@ -49,6 +49,31 @@ not records `Protocol`, a wait at its limit `Timeout`. `NoFlow` keeps the
 failure of the resolver, and a host that refuses UDP is `Policy` at the stage
 `Host`.
 
+## A preferred road
+
+A caller that races roads of its own gives `resume::run_with_offers` its
+`Roads`: a bounded receiver of offers, and the settings of a link on the
+road that carries the session. `pod-ways` does it for its users. Send each
+probe in order. Use `Offer::preferred` for a road that the caller ranks
+above the current one. Use `Offer::answered` for a road of the same rank,
+with the times of two fresh dials up to the greeting, made at the same
+time. Do not give the round trip of the link that carries the session: it
+holds the queue of the session's own bytes. The faster road must save 20
+percent and 20 ms. Use `Offer::missed` for a failed dial. Use one road
+number per road. Two consecutive links from the same road must greet. The
+first probe closes without opening a session. The second uses the existing
+session id and offsets. Both ends must support `better.v1` on the candidate
+link.
+
+The current link carries the session while the new one proves itself, for
+at most 5 s. The client discards offers made within 60 s after each
+voluntary attempt. A link loss can trigger a resume at once. With `Roads`,
+`connect` bounds its own attempts, and the driver adds the deadline of the
+session alone. With `resume::run`, the first byte has 6 s on the first try
+after a loss, 12 s on the second, and 24 s thereafter, including dial time.
+The rest of the handshake has up to 30 s within the session deadline.
+The pause between tries varies randomly up to 5 s.
+
 ## The record of a shell session
 
 A reboot ends each process, so no session of a live shell survives it.

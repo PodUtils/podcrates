@@ -87,6 +87,7 @@ pod-release = { path = "crates/pod-release", version = "0.99.0" }
 pod-rootfs = { path = "crates/pod-rootfs", version = "0.99.0" }
 pod-services = { path = "crates/pod-services", version = "0.99.0" }
 pod-session = { path = "crates/pod-session", version = "0.99.0" }
+pod-ways = { path = "crates/pod-ways", version = "0.99.0" }
 pod-shape = { path = "crates/pod-shape", version = "0.99.0" }
 pod-sidecar = { path = "crates/pod-sidecar", version = "0.99.0" }
 pod-supervise = { path = "crates/pod-supervise", version = "0.99.0" }

@@ -289,3 +289,39 @@ async fn with_no_ask_a_lost_session_waits_its_deadline() {
     let later = tokio::time::Instant::now() + DEADLINE + Duration::from_secs(1);
     assert_eq!(lost.keeper.expire_at(later).await, 1, "forgotten at its deadline");
 }
+
+/// A client that loses ACCEPT cannot confirm. Its link must never reach the keeper.
+#[tokio::test(start_paused = true)]
+async fn a_resume_without_confirmation_leaves_the_first_link_live() {
+    use tokio::io::AsyncWriteExt;
+
+    let keeper = Arc::new(Keeper::new(DEADLINE));
+    let settings = Settings::default();
+    let (first, far_link) = tokio::io::duplex(PIPE);
+    let (app, mut target) = tokio::io::duplex(PIPE);
+    let server = keeper.clone();
+    tokio::spawn(async move {
+        let accepted = far::accept(far_link, Role::NODE, settings, &server.sessions, &mut OsEntropy).await.unwrap();
+        server.run_new(accepted, app).await
+    });
+    let first = client::start(first, Ask::New, settings, &mut OsEntropy).await.unwrap();
+    let session = first.established().unwrap();
+    let ask = Ask::Resume { id: session.id, secret: Secret::from_bytes(*session.secret.bytes()), received: 0 };
+    let (mut app, end) = tokio::io::duplex(PIPE);
+    tokio::spawn(first.run(end));
+    app.write_u8(1).await.unwrap();
+    assert_eq!(target.read_u8().await.unwrap(), 1);
+
+    let (probe, far_link) = tokio::io::duplex(PIPE);
+    let pending =
+        tokio::spawn(
+            async move { far::accept(far_link, Role::NODE, settings, &keeper.sessions, &mut OsEntropy).await },
+        );
+    let settings = Settings { features: &["replay.v1", "better.v1"], ..settings };
+    let accepted = client::start(probe, ask, settings, &mut OsEntropy).await.unwrap();
+    drop(accepted);
+    assert!(matches!(pending.await.unwrap(), Err(far::FarError::Io(_))), "an unconfirmed resume reached the keeper");
+
+    target.write_u8(2).await.unwrap();
+    assert_eq!(tokio::time::timeout(LIMIT, app.read_u8()).await.unwrap().unwrap(), 2);
+}

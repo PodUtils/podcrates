@@ -42,14 +42,17 @@ use super::secret::{Entropy, Secret};
 mod cap;
 mod next;
 mod note;
+mod retry;
+mod roads;
+use retry::{resume_loop, say_lost};
 
 pub use cap::{after_mark, move_under};
 pub use next::Next;
 pub use note::Note;
+pub use roads::Roads;
+use roads::prepare_better;
 
-/// How long after a loss the session waits for a new link, at both ends:
-/// the exit of M6 asks for a stall of 3 minutes to pass, and the backoff
-/// adds up to 45 s (the decision of podssh T-153).
+/// The default time both ends keep a session after a loss.
 pub const RESUME_DEADLINE: Duration = Duration::from_secs(600);
 /// The bytes of a link, both ways, at which the session moves by default:
 /// 75 % of 64 MiB, the cap of a relay that a client does not know, so the
@@ -73,6 +76,8 @@ pub(super) enum Failed {
     Again(String),
     /// The far end cannot resume the session.
     Final(String),
+    /// The caller ended the attempts.
+    Stopped(String),
     /// The far end does not know the session (any more): it ended there, or
     /// its deadline passed.
     Forgotten(String),
@@ -81,7 +86,7 @@ pub(super) enum Failed {
 impl Failed {
     pub(super) fn reason(self) -> String {
         match self {
-            Failed::Again(why) | Failed::Final(why) | Failed::Forgotten(why) => why,
+            Failed::Again(why) | Failed::Final(why) | Failed::Stopped(why) | Failed::Forgotten(why) => why,
         }
     }
 
@@ -90,6 +95,7 @@ impl Failed {
     fn cause(&self) -> GiveUp {
         match self {
             Failed::Forgotten(_) => GiveUp::UnknownSession,
+            Failed::Stopped(_) => GiveUp::Stopped,
             Failed::Again(_) | Failed::Final(_) => GiveUp::Refused,
         }
     }
@@ -98,8 +104,8 @@ impl Failed {
 /// A new link whose far end greeted: the bytes read so far, the `GREETING`
 /// first.
 pub(super) struct Greeted<L> {
-    link: L,
-    first: Vec<u8>,
+    pub(super) link: L,
+    pub(super) first: Vec<u8>,
     /// Whether it goes over the relay of the link that it replaces.
     pub(super) same_relay: bool,
 }
@@ -109,6 +115,12 @@ struct Shaken<L> {
     link: L,
     decoder: Decoder,
     peer_received: u64,
+}
+
+/// A voluntary move proves the session before it releases the old link.
+enum Candidate<L> {
+    Greeted(Greeted<L>),
+    Confirmed(Shaken<L>),
 }
 
 /// What came of the resumes after a loss.
@@ -133,10 +145,31 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// ([`Note::Stall`]).
 pub async fn run<L, A, C, F, N>(
     client: Client<L>,
+    app: A,
+    connect: C,
+    note: N,
+    entropy: &mut (dyn Entropy + Send),
+) -> Outcome
+where
+    L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+    A: AsyncRead + AsyncWrite + Unpin + Send,
+    C: FnMut(&Ended) -> F,
+    F: Future<Output = Next<L>>,
+    N: FnMut(Note),
+{
+    run_with_offers(client, app, connect, note, entropy, None).await
+}
+
+/// Carry the session as in [`run`], for a caller that races roads of its own
+/// ([`Roads`]): it may offer probes of a better road while the current link
+/// carries bytes, and it bounds each attempt of `connect` itself.
+pub async fn run_with_offers<L, A, C, F, N>(
+    client: Client<L>,
     mut app: A,
     mut connect: C,
     mut note: N,
     entropy: &mut (dyn Entropy + Send),
+    roads: Option<Roads<L>>,
 ) -> Outcome
 where
     L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
@@ -153,36 +186,46 @@ where
     };
     let settings = parts.settings;
     let hearing = parts.hearing;
+    let (mut offers, of_road) = roads.map(|roads| (roads.offers, roads.settings)).unzip();
     let mut link = parts.link;
     let mut carry = Carry::new(settings.link(&established)).with_hearing(hearing.clone());
+    if !lock(&carry.state).acknowledges() {
+        offers = None;
+    }
     let moves = lock(&carry.state).moves();
     let heartbeat = lock(&carry.state).heartbeat();
     let mut spare_wait = beside::SpareWait::default();
     // The number of the relay of this link, for its pace: a new one for each
     // link but that of a move over the same relay.
     let mut road = 1;
+    let mut eligible = None;
     loop {
         // The steps of the watch beside the link and of the waits of the
         // link, said as they come.
         let (said, mut steps) = mpsc::unbounded_channel();
-        let watch = Watch::moving_at(if moves { settings.move_bytes } else { 0 })
-            .settled(&settings)
-            .over(road)
-            .noting(said.clone());
+        // The limits are those of the road that carries the session now.
+        let own = of_road.as_ref().map_or(settings, |of_road| of_road(settings));
+        let watch =
+            Watch::moving_at(if moves { own.move_bytes } else { 0 }).settled(&own).over(road).noting(said.clone());
         let started = Instant::now();
+        // Each new link needs fresh offers. A loss keeps the cooldown.
+        let mut since = eligible.map(|at: Instant| at.max(started));
+        eligible = Some(since.unwrap_or(started));
         let state = carry.state.clone();
         // A session whose `CLOSE` is due is closing: it goes on the link that
         // it has, with no new link beside it; an `END` is not.
         let closing = carry.closing();
-        let (ended, greeted) = {
-            let pump = pump::run(&mut app, link, decoder, &mut carry, &watch);
+        let (ended, candidate) = {
+            // Each part of the driver is on the heap, one time for each link: all
+            // of them in one future overflow the stack of a small thread.
+            let mut pump = Box::pin(pump::run(&mut app, link, decoder, &mut carry, &watch));
             // A new link beside this one, greeted while this one goes on: a
             // move before the relay's limits, or a spare when it went silent.
             let plan = Plan {
                 moves,
                 spares: settings.spare_links,
                 heartbeat,
-                move_at: started + settings.move_age,
+                move_at: started + own.move_age,
                 closing,
                 wait: spare_wait,
                 watch: &watch,
@@ -190,28 +233,64 @@ where
                 hearing: &hearing,
                 said: &said,
             };
-            let beside = beside::next(plan, &mut connect);
-            tokio::pin!(pump);
-            tokio::pin!(beside);
-            loop {
-                tokio::select! {
-                    ended = &mut pump => break (ended, None),
-                    Some(step) = steps.recv() => note(step),
-                    (why, greeted) = &mut beside => {
-                        // The application ended while the new link greeted:
-                        // the session closes on the old one, with no hold,
-                        // also at the bytes' mark.
-                        if closing || watch.app_ended.load(Ordering::SeqCst) {
-                            watch.moves_end();
-                            break ((&mut pump).await, None);
+            let mut beside = Box::pin(beside::next(plan, &mut connect));
+            'watch: loop {
+                let mut candidate = Box::pin(beside::better::candidate(&mut offers, since));
+                loop {
+                    tokio::select! {
+                        ended = &mut pump => break 'watch (ended, None),
+                        (new, taken) = &mut candidate, if !closing && !watch.app_ended.load(Ordering::SeqCst) => {
+                            if watch.app_ended.load(Ordering::SeqCst) {
+                                watch.moves_end();
+                                break 'watch ((&mut pump).await, None);
+                            }
+                            // The old link carries the session while the new one proves
+                            // itself, so a far end that never answers costs it nothing.
+                            let mut prepare = Box::pin(tokio::time::timeout(
+                                beside::better::CONFIRM_WAIT,
+                                prepare_better(new, &established, &state, settings, entropy),
+                            ));
+                            let result = loop {
+                                tokio::select! {
+                                    ended = &mut pump => break 'watch (ended, None),
+                                    Some(step) = steps.recv() => note(step),
+                                    result = &mut prepare => break result,
+                                }
+                            };
+                            eligible = Some(Instant::now() + beside::BETTER_EVERY);
+                            since = eligible;
+                            match result {
+                                Ok(Ok(shaken)) => {
+                                    taken.into_iter().for_each(|taken| taken());
+                                    // Retired, as at a move: a leg dropped under the node's
+                                    // bytes can end the node's whole socket at a relay.
+                                    watch.retire.store(true, Ordering::SeqCst);
+                                    watch.stop.notify_one();
+                                    let ended = (&mut pump).await;
+                                    break 'watch (ended, Some((Beside::Better, Candidate::Confirmed(shaken))));
+                                }
+                                Ok(Err(failed)) => note(failure(Beside::Better, failed.reason())),
+                                Err(_) => note(failure(Beside::Better, "the new link did not confirm in time".into())),
+                            }
+                            continue 'watch;
                         }
-                        // The old link stops at a record boundary, and a move
-                        // retires it; a spare's old link carries nothing to
-                        // say it to. The new one's handshake then takes the
-                        // offsets.
-                        watch.retire.store(why == Beside::Move, Ordering::SeqCst);
-                        watch.stop.notify_one();
-                        break ((&mut pump).await, Some((why, greeted)));
+                        Some(step) = steps.recv() => note(step),
+                        (why, greeted) = &mut beside => {
+                            // The application ended while the new link greeted:
+                            // the session closes on the old one, with no hold,
+                            // also at the bytes' mark.
+                            if closing || watch.app_ended.load(Ordering::SeqCst) {
+                                watch.moves_end();
+                                break 'watch ((&mut pump).await, None);
+                            }
+                            // The old link stops at a record boundary, and a move
+                            // retires it; a spare's old link carries nothing to
+                            // say it to. The new one's handshake then takes the
+                            // offsets.
+                            watch.retire.store(why == Beside::Move, Ordering::SeqCst);
+                            watch.stop.notify_one();
+                            break 'watch ((&mut pump).await, Some((why, Candidate::Greeted(greeted))));
+                        }
                     }
                 }
             }
@@ -223,21 +302,24 @@ where
         // A spare that takes the session says the loss before its resume,
         // and a loss is said once.
         let mut lost_said = false;
-        if let Some((why, greeted)) = greeted
+        if let Some((why, candidate)) = candidate
             && ended.end.resumable()
         {
             // A spare that takes the session is a resume after a loss.
             let lost = Instant::now();
-            let same = greeted.same_relay && why == Beside::Move;
+            let same = why == Beside::Move && matches!(&candidate, Candidate::Greeted(g) if g.same_relay);
             if let Beside::Spare(quiet) = why {
                 let why = format!("the link said nothing for {} s, and a spare link answered", quiet.as_secs());
                 note(Note::Lost { why });
                 lost_said = true;
             }
-            let resumed = async {
-                let shaken = prove(greeted, &established, &carry.state, settings, entropy).await?;
+            let resumed = Box::pin(async {
+                let shaken = match candidate {
+                    Candidate::Greeted(new) => prove(new, &established, &carry.state, settings, entropy, false).await?,
+                    Candidate::Confirmed(shaken) => shaken.moved(&carry.state),
+                };
                 resend(shaken, &mut carry).await
-            };
+            });
             match tokio::time::timeout(client::HANDSHAKE_LIMIT, resumed).await {
                 Ok(Ok((new, new_decoder, resent))) => {
                     // The far end's `ACCEPT` answers each question.
@@ -245,7 +327,7 @@ where
                     spare_wait.after(why, &carry.state);
                     road += u64::from(!same);
                     note(match why {
-                        Beside::Move => Note::Moved { bytes, age: started.elapsed(), resent },
+                        Beside::Move | Beside::Better => Note::Moved { bytes, age: started.elapsed(), resent },
                         Beside::Spare(_) => Note::Resumed { resent, after: lost.elapsed() },
                     });
                     link = new;
@@ -259,7 +341,7 @@ where
                     let end = End::LocalEnd;
                     return Outcome::Layer(Ended { end, received: ended.received, sent: ended.sent });
                 }
-                Ok(Err(failed @ (Failed::Final(_) | Failed::Forgotten(_)))) => {
+                Ok(Err(failed @ (Failed::Final(_) | Failed::Stopped(_) | Failed::Forgotten(_)))) => {
                     let cause = failed.cause();
                     return gave_up(&mut app, GaveUp { cause, reason: failed.reason() }, &ended).await;
                 }
@@ -283,7 +365,18 @@ where
         if !matches!(ended.end, End::Closing) {
             say_lost(&mut unsaid, &mut note);
         }
-        match resume_loop(&ended, &established, &mut carry, settings, &mut connect, &mut note, unsaid, entropy).await {
+        let bounds = of_road.is_none();
+        let resumed = Box::pin(resume_loop(
+            &ended,
+            &established,
+            &mut carry,
+            settings,
+            (&mut connect, bounds),
+            &mut note,
+            unsaid,
+            entropy,
+        ));
+        match resumed.await {
             Resumed::On(new, new_decoder) => {
                 road += 1;
                 hearing.heard();
@@ -303,7 +396,7 @@ where
 /// the next attempt, at once.
 fn after_stop(why: Beside, why_not: String) -> Note {
     match why {
-        Beside::Move => failure(why, why_not),
+        Beside::Move | Beside::Better => failure(why, why_not),
         Beside::Spare(_) => Note::Retry { why: why_not, wait: Duration::ZERO },
     }
 }
@@ -311,112 +404,6 @@ fn after_stop(why: Beside, why_not: String) -> Note {
 async fn gave_up<A: AsyncWrite + Unpin>(app: &mut A, why: GaveUp, ended: &Ended) -> Outcome {
     let _ = app.shutdown().await;
     Outcome::Layer(Ended { end: End::GaveUp(why), received: ended.received, sent: ended.sent })
-}
-
-/// New links after a loss, with the backoff, until one resumes the session or
-/// the deadline passes. `unsaid` is a loss not said yet: it comes before the
-/// next step said, or once the resume outlasts [`LOSS_GRACE`]; a far end that
-/// forgot a session whose application ended had its `CLOSE`, and then no
-/// loss was.
-#[allow(clippy::too_many_arguments)]
-async fn resume_loop<L, C, F, N>(
-    ended: &Ended,
-    established: &Established,
-    carry: &mut Carry,
-    settings: Settings,
-    connect: &mut C,
-    note: &mut N,
-    mut unsaid: Option<Note>,
-    entropy: &mut (dyn Entropy + Send),
-) -> Resumed<L>
-where
-    L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-    C: FnMut(&Ended) -> F,
-    F: Future<Output = Next<L>>,
-    N: FnMut(Note),
-{
-    let lost = Instant::now();
-    // The wall clock too: it counts a sleep of the host, which the monotonic
-    // clock may not.
-    let lost_wall = (settings.wall_clock)();
-    // As long as the far end keeps the session, or less when the user asked.
-    let wait = client_wait(&settings, established.peer_deadline);
-    let deadline = lost + wait;
-    let say_at = lost + LOSS_GRACE;
-    let mut attempt = 0u32;
-    let (cause, reason) = loop {
-        attempt += 1;
-        let next = tokio::time::timeout_at(deadline, connect(ended));
-        let why = match waiting(next, say_at, &mut unsaid, note).await {
-            Err(_) => break (GiveUp::WindowEnded, format!("no new link within {} s", wait.as_secs())),
-            Ok(Next::Stop(reason)) => break (GiveUp::Stopped, reason),
-            Ok(Next::Retry(why)) => why,
-            Ok(Next::Link(new) | Next::SameRelay(new)) => {
-                let limit = client::HANDSHAKE_LIMIT.min(deadline.saturating_duration_since(Instant::now()));
-                let resumed = async {
-                    let shaken = prove(greeted(new).await?, established, &carry.state, settings, entropy).await?;
-                    resend(shaken, carry).await
-                };
-                match waiting(tokio::time::timeout(limit, resumed), say_at, &mut unsaid, note).await {
-                    Ok(Ok((new, new_decoder, resent))) => {
-                        say_lost(&mut unsaid, note);
-                        note(Note::Resumed { resent, after: lost.elapsed() });
-                        return Resumed::On(new, new_decoder);
-                    }
-                    // This side's `CLOSE` went, and the far end forgot the
-                    // session: it had the `CLOSE`, and its answer was lost.
-                    Ok(Err(Failed::Forgotten(_))) if carry.closing() => return Resumed::Over(End::LocalEnd),
-                    // The far end's deadline passed while this side was away
-                    // (a host that slept), or it lost the session before (a
-                    // restart): the words say which, by the wall clock.
-                    Ok(Err(Failed::Forgotten(why))) => {
-                        let kept = established.peer_deadline.unwrap_or(settings.resume_deadline);
-                        let gone = away(lost_wall, (settings.wall_clock)(), lost.elapsed());
-                        break (GiveUp::UnknownSession, forgotten(&why, kept, &gone));
-                    }
-                    Ok(Err(failed @ Failed::Final(_))) => break (GiveUp::Refused, failed.reason()),
-                    Ok(Err(Failed::Again(why))) => why,
-                    Err(_) => format!("the handshake took more than {} s", limit.as_secs()),
-                }
-            }
-        };
-        let pause = pod_core::backoff::backoff(attempt);
-        if Instant::now() + pause >= deadline {
-            break (GiveUp::WindowEnded, format!("no new link within {} s: {why}", wait.as_secs()));
-        }
-        say_lost(&mut unsaid, note);
-        note(Note::Retry { why, wait: pause });
-        tokio::time::sleep(pause).await;
-    };
-    // The loss, then the end that it came to.
-    say_lost(&mut unsaid, note);
-    Resumed::Over(End::GaveUp(GaveUp { cause, reason }))
-}
-
-/// Say the loss that waits, if one does.
-fn say_lost<N: FnMut(Note)>(unsaid: &mut Option<Note>, note: &mut N) {
-    if let Some(lost) = unsaid.take() {
-        note(lost);
-    }
-}
-
-/// `step`; a loss that waits is said at `say_at` if the step is not over by
-/// then: a resume that takes longer than a far end's first answer is one
-/// worth a line.
-async fn waiting<T, N: FnMut(Note)>(
-    step: impl Future<Output = T>,
-    say_at: Instant,
-    unsaid: &mut Option<Note>,
-    note: &mut N,
-) -> T {
-    tokio::pin!(step);
-    if unsaid.is_some() {
-        tokio::select! {
-            done = &mut step => return done,
-            () = tokio::time::sleep_until(say_at) => say_lost(unsaid, note),
-        }
-    }
-    step.await
 }
 
 /// The far end's first bytes on a new link: a `GREETING`, as on the first
@@ -446,6 +433,7 @@ async fn prove<L>(
     state: &Arc<Mutex<Link>>,
     settings: Settings,
     entropy: &mut (dyn Entropy + Send),
+    better: bool,
 ) -> Result<Shaken<L>, Failed>
 where
     L: AsyncRead + AsyncWrite + Unpin,
@@ -453,7 +441,12 @@ where
     let Greeted { mut link, first, .. } = greeted;
     let received = lock(state).received();
     let ask = Ask::Resume { id: established.id, secret: Secret::from_bytes(*established.secret.bytes()), received };
-    let (handshake, open) = ClientHandshake::start(ask, &settings.names(), entropy)
+    let mut names = settings.names();
+    names.retain(|name| *name != beside::better::FEATURE);
+    if better {
+        names.push(beside::better::FEATURE);
+    }
+    let (handshake, open) = ClientHandshake::start(ask, &names, entropy)
         .map_err(|e| Failed::Final(format!("the resume could not start: {e}")))?;
     let mut decoder = Decoder::new();
     decoder.push(&first);

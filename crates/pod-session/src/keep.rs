@@ -247,7 +247,7 @@ where
             }
         };
         let mut again = Vec::new();
-        let sent_again = lock(&carry.state).resume(established.peer_received, &mut again);
+        let sent_again = resumed::send_again(&established, &carry.state, &mut again);
         let again_bytes = match sent_again {
             Ok(n) => n,
             Err(not_kept) => {

@@ -21,12 +21,14 @@ pub fn session() -> String {
     let keeper: pod_session::keep::Keeper<tokio::net::TcpStream> =
         pod_session::keep::Keeper::new(pod_session::resume::RESUME_DEADLINE)
             .with_tell(pod_session::budget::Tell::new(Arc::new(pod_core::NoEvents), "the probe"));
+    let ways = pod_ways::Ways::new(Vec::new(), &[], Arc::new(pod_core::NoEvents));
     let census = keeper.census(pod_session::replay::DEFAULT_CAPACITY);
     format!(
-        "pod-session: version {VERSION}, {encoded} of {} bytes, {exchange}, a datagram framed in {:?} bytes, {} sessions kept",
+        "pod-session: version {VERSION}, {encoded} of {} bytes, {exchange}, a datagram framed in {:?} bytes, {} sessions kept, {} roads",
         bytes.len(),
         pod_session::udp::framed(b"probe").map(|f| f.len()),
-        census.sessions()
+        census.sessions(),
+        ways.health().len()
     )
 }
 

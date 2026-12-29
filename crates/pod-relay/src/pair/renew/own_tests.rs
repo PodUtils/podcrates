@@ -259,6 +259,7 @@ fn the_new_end_goes_into_the_file_of_the_pair() {
         ctx: &ctx,
         trust: &trust,
         timeout: Duration::from_secs(1),
+        #[cfg(feature = "plain-ws")]
         wire: Wire::Tls,
         on: true,
         label: Some("lab".into()),
