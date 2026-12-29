@@ -49,6 +49,7 @@ pod-core = { path = "crates/pod-core", version = "0.101.0", default-features = f
 pod-cover = { path = "crates/pod-cover", version = "0.101.0" }
 pod-derp = { path = "crates/pod-derp", version = "0.101.0" }
 pod-devtunnel = { path = "crates/pod-devtunnel", version = "0.101.0" }
+pod-dial = { path = "crates/pod-dial", version = "0.101.0" }
 pod-dns = { path = "crates/pod-dns", version = "0.101.0" }
 pod-e2e = { path = "crates/pod-e2e", version = "0.101.0" }
 pod-egress = { path = "crates/pod-egress", version = "0.101.0" }

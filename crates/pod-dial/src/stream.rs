@@ -1,0 +1,289 @@
+//! The byte stream of a target: a pipe in memory, and one task that copies
+//! between it and the session with the server. The task hides a connection that
+//! ended before the target sent a byte: it dials one time again and sends the
+//! first bytes again.
+
+use std::io;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::task::{Context, Poll};
+use std::time::Duration;
+
+use pod_ws::close::{close_code_and_reason, code};
+use pod_ws::frame::OPCODE_CLOSE;
+use pod_ws::{Reads, SessionError};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt as _, DuplexStream, ReadBuf, ReadHalf, WriteHalf};
+use tokio::time::{Instant, sleep, sleep_until, timeout};
+
+use crate::target::{Inner, Session, event};
+use crate::{Error, Sent, error};
+
+/// The most first bytes that a stream keeps for its second dial. A caller that
+/// sends more before the target sent a byte has no second dial.
+pub const KEPT: usize = 64 * 1024;
+
+/// Each direction of the pipe.
+const PIPE: usize = 256 * 1024;
+/// The largest message that is sent.
+const CHUNK: usize = 32 * 1024;
+/// The time for the last bytes after the end of the caller's side.
+const LINGER: Duration = Duration::from_secs(5);
+/// The time for a Close that nobody waits for.
+const CLOSE: Duration = Duration::from_secs(1);
+/// The time for the first frame of the server after a connection that waited is
+/// in use: longer than the server takes to dial the target.
+const ANSWER: Duration = Duration::from_secs(10);
+/// How an SSH client starts. Its first bytes change nothing at a target that
+/// did not answer, so they can go two times.
+const SSH: &[u8] = b"SSH-";
+/// The reason of the Close of a connection that waited for its longest time.
+const OVER: &str = "ahead_over";
+/// The payload of the ping behind the first message. The server answers it when
+/// it wrote that message to the connection of the target, and not before.
+const REACHED: &[u8] = b"reached";
+
+/// The bytes of a target. A read after the end gives the end, or the [`Error`]
+/// of a connection that broke ([`Error::of`]).
+pub struct Stream {
+    pipe: DuplexStream,
+    end: End,
+}
+
+/// How a [`Stream`] ended, for a caller that gave the stream away.
+#[derive(Debug, Clone, Default)]
+pub struct End(Arc<Mutex<Option<Result<(), Error>>>>);
+
+impl End {
+    /// `None` while the stream is open.
+    pub fn get(&self) -> Option<Result<(), Error>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn set(&self, ended: Result<(), Error>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(ended);
+    }
+}
+
+impl std::fmt::Debug for Stream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Stream").field("end", &self.end.get()).finish_non_exhaustive()
+    }
+}
+
+impl Stream {
+    /// A stream over `session`, which `waited` ahead or was dialed now.
+    pub(crate) fn start(inner: Arc<Inner>, session: Session, waited: bool) -> Stream {
+        let (pipe, far) = tokio::io::duplex(PIPE);
+        let end = End::default();
+        let told = end.clone();
+        tokio::spawn(async move {
+            let (read, mut write) = tokio::io::split(far);
+            // The end first: the reader looks for it at the end of the pipe.
+            told.set(carry(&inner, session, waited, read, &mut write).await);
+            let _ = write.shutdown().await;
+        });
+        Stream { pipe, end }
+    }
+
+    /// How the stream ends, for a caller that gives the stream away.
+    pub fn end(&self) -> End {
+        self.end.clone()
+    }
+}
+
+/// The first bytes of the caller, while a second dial can send them again.
+struct Early(Mutex<Option<Vec<u8>>>);
+
+impl Early {
+    fn keep(&self, bytes: &[u8]) {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match &mut *kept {
+            Some(first) if first.len() + bytes.len() <= KEPT => first.extend_from_slice(bytes),
+            // Too many: a second dial could not send each of them.
+            _ => *kept = None,
+        }
+    }
+
+    /// The target answered, or the caller ended.
+    fn stop(&self) {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take();
+    }
+
+    /// The bytes for a second dial after `ended`: none when the target can have
+    /// done something with them.
+    fn again(&self, ended: &Ended) -> Option<Vec<u8>> {
+        let first = self.0.lock().unwrap_or_else(PoisonError::into_inner).take()?;
+        let harmless = first.is_empty() || first.starts_with(SSH);
+        let again = match ended {
+            Ended::Local | Ended::Closed(None | Some(code::NORMAL), _) => false,
+            Ended::Closed(..) => harmless || ended.reached_nothing(),
+            Ended::Lost(_) => harmless,
+        };
+        again.then_some(first)
+    }
+}
+
+/// How one session ended.
+enum Ended {
+    /// The caller has no more bytes and wants none.
+    Local,
+    Closed(Option<u16>, String),
+    Lost(Error),
+}
+
+impl Ended {
+    /// The server says that it did not reach the target of a connection that
+    /// waited.
+    fn reached_nothing(&self) -> bool {
+        matches!(self, Ended::Closed(_, reason) if reason == OVER || error::code(reason).is_some())
+    }
+
+    fn result(self) -> Result<(), Error> {
+        match self {
+            Ended::Local | Ended::Closed(None | Some(code::NORMAL), _) => Ok(()),
+            Ended::Closed(code, reason) => Err(Error::closed(code, &reason)),
+            Ended::Lost(e) => Err(e),
+        }
+    }
+}
+
+/// Copy until the stream ends, over one more session where that is right.
+async fn carry(
+    inner: &Inner,
+    mut session: Session,
+    mut waited: bool,
+    mut read: ReadHalf<DuplexStream>,
+    write: &mut WriteHalf<DuplexStream>,
+) -> Result<(), Error> {
+    let early = Early(Mutex::new(waited.then(Vec::new)));
+    let (mut first, mut before) = (Vec::new(), Sent::No);
+    loop {
+        let (ended, sent) = copy(&session, &mut read, write, (&early, first), waited).await;
+        let sent = sent.max(before);
+        let Some(again) = early.again(&ended) else { return ended.result().map_err(|e| e.with_sent(sent)) };
+        if let Err(e) = ended.result() {
+            inner.warn(event::AGAIN, &e);
+        }
+        session = inner.dial(false).await.map_err(|e| e.with_sent(sent))?.session;
+        (first, before, waited) = (again, sent, false);
+    }
+}
+
+/// Copy between the caller and one session until one of them ends, the bytes of
+/// `first` before the others: the end, and whether a byte of the caller reached
+/// the target.
+async fn copy(
+    session: &Session,
+    read: &mut ReadHalf<DuplexStream>,
+    write: &mut WriteHalf<DuplexStream>,
+    (early, first): (&Early, Vec<u8>),
+    waited: bool,
+) -> (Ended, Sent) {
+    let given = AtomicBool::new(false);
+    let up = async {
+        let mut reads = Reads::new(session.pool().clone(), CHUNK);
+        let mut first = Some(first).filter(|first| !first.is_empty());
+        loop {
+            let bytes = match first.take() {
+                Some(first) => first.into(),
+                None => reads.next(read).await.unwrap_or_else(|_| Vec::new().into()),
+            };
+            if bytes.is_empty() {
+                early.stop();
+                // A WebSocket has no half-close. The server still sends what the
+                // target sent before.
+                let _ = session.send_close(code::NORMAL, "").await;
+                sleep(LINGER).await;
+                return Ended::Local;
+            }
+            early.keep(&bytes);
+            let behind = !given.swap(true, Ordering::SeqCst);
+            let mut sent = session.send_body(bytes).await;
+            if behind && sent.is_ok() {
+                sent = session.send_ping(REACHED).await;
+            }
+            if let Err(e) = sent {
+                // The Close of the server, if one is here, says why.
+                sleep(CLOSE).await;
+                return Ended::Lost(Error::session(&e));
+            }
+        }
+    };
+    let down = async {
+        loop {
+            let message = match session.read_message().await {
+                Ok(message) => message,
+                Err(SessionError::ClosedWithoutClose(_)) if session.close_sent() => return Ended::Local,
+                Err(e) => return Ended::Lost(Error::session(&e)),
+            };
+            if message.opcode == OPCODE_CLOSE {
+                let (code, reason) = close_code_and_reason(&message.body);
+                return Ended::Closed(code, reason);
+            }
+            if message.body.is_empty() {
+                continue;
+            }
+            early.stop();
+            if write.write_all(&message.body).await.is_err() {
+                let _ = timeout(CLOSE, session.send_close(code::NORMAL, "")).await;
+                return Ended::Local;
+            }
+        }
+    };
+    let ended = tokio::select! {
+        biased;
+        ended = down => ended,
+        ended = up => ended,
+        ended = silent(session), if waited => ended,
+    };
+    let sent = if !given.into_inner() || (waited && ended.reached_nothing()) {
+        Sent::No
+    } else if session.take_pongs().iter().any(|(payload, _)| payload == REACHED) {
+        Sent::Yes
+    } else {
+        Sent::Unknown
+    };
+    (ended, sent)
+}
+
+/// Until it is clear that a connection that waited was dead before its use: the
+/// server answers no ping.
+async fn silent(session: &Session) -> Ended {
+    let start = Instant::now();
+    let _ = session.send_ping(b"").await;
+    sleep_until(start + ANSWER).await;
+    if session.last_heard() > start {
+        std::future::pending::<()>().await;
+    }
+    Ended::Lost(Error::lost(format!("the server did not answer within {} s", ANSWER.as_secs())))
+}
+
+impl AsyncRead for Stream {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+        let (before, room) = (buf.filled().len(), buf.remaining());
+        std::task::ready!(Pin::new(&mut self.pipe).poll_read(cx, buf))?;
+        if room > 0 && buf.filled().len() == before {
+            return Poll::Ready(self.end.get().unwrap_or(Ok(())).map_err(io::Error::from));
+        }
+        Poll::Ready(Ok(()))
+    }
+}
+
+impl AsyncWrite for Stream {
+    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, bytes: &[u8]) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.pipe).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.pipe).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.pipe).poll_shutdown(cx)
+    }
+}
+
+#[cfg(test)]
+#[path = "stream_tests.rs"]
+mod tests;

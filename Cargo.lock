@@ -4746,6 +4746,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "pod-dial"
+version = "0.101.0"
+dependencies = [
+ "libc",
+ "pod-core",
+ "pod-portal",
+ "pod-proxy",
+ "pod-testkit",
+ "pod-tls",
+ "pod-ws",
+ "rcgen",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "zeroize",
+]
+
+[[package]]
 name = "pod-dns"
 version = "0.101.0"
 dependencies = [
@@ -7539,6 +7559,7 @@ dependencies = [
  "pod-cover",
  "pod-derp",
  "pod-devtunnel",
+ "pod-dial",
  "pod-dns",
  "pod-e2e",
  "pod-egress",

@@ -1,5 +1,6 @@
 //! The static probes of `pod-cover`, `pod-shape`, `pod-harness`,
-//! `pod-sidecar`, `pod-offline`, `pod-gzip`, `pod-gotmpl` and `pod-trial`.
+//! `pod-sidecar`, `pod-offline`, `pod-gzip`, `pod-gotmpl`, `pod-trial`,
+//! `pod-portal` and `pod-dial`.
 
 /// pod-cover: the switch, the proof length and the mux link in.
 pub fn cover() -> String {
@@ -105,6 +106,25 @@ pub fn portal() -> String {
     format!("pod-portal: {}", status.map_or_else(|e| e, |s| format!("{} of {} open", s.open, s.limit)))
 }
 
+/// pod-dial: a config and a target of it, whose dial starts and is given up.
+pub fn dial(way: std::sync::Arc<dyn pod_core::Dial>) -> String {
+    let provider = std::sync::Arc::new(pod_tls::crypto::provider());
+    let tls = pod_tls::Context::new(provider, pod_tls::Settings::new(pod_tls::Words::new("static-probe")));
+    let way = pod_ws::Way::new(std::sync::Arc::new(tls), way, "static-probe");
+    let route = pod_dial::Route::new(way, pod_tls::Trust::Default);
+    let config = pod_dial::Config::parse(br#"{"url": "ws://127.0.0.1:9/ws"}"#, std::path::Path::new("/"));
+    let target = config.and_then(|config| pod_dial::Target::new(std::sync::Arc::new(config), "probe", route));
+    let open = async {
+        let target = target?;
+        let held = target.hold();
+        let open = tokio::time::timeout(std::time::Duration::ZERO, target.open()).await;
+        drop(held);
+        Ok::<_, pod_dial::Error>(open.is_err())
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
+    let given_up = runtime.block_on(open);
+    format!("pod-dial: {}", given_up.map_or_else(|e| e.to_string(), |up| format!("the dial was given up: {up}")))
+}
 /// pod-alloc: the allocator of the probe says its level; another one than the
 /// one that ships ends the probe.
 pub fn alloc() -> String {

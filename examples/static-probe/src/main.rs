@@ -173,6 +173,7 @@ fn main() {
     ));
     lines.push(release::release(pod_proxy::Client::new(release_tls, direct.clone())));
     lines.push(link::link(direct.clone()));
+    lines.push(extra::dial(direct.clone()));
     lines.push(warp::warp(std::sync::Arc::new(pod_tls::crypto::provider()), direct.clone()));
     lines.push(cloudflare::cloudflare(direct.clone()));
     lines.push(devtunnel::devtunnel(std::sync::Arc::new(pod_tls::crypto::provider()), direct));
