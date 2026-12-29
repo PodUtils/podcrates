@@ -1,0 +1,195 @@
+name: CI test
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: sh scripts/retry.sh rustup toolchain install
+      # The crates of the lock files from the cache of this job (T-355,
+      # call C152): no download of a crate that a run before took.
+      - name: The cache of the registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
+      - name: Test
+        run: cargo test --locked --workspace --all-features
+      # The step above turns the feature ipv4-fragmentation of pod-netstack
+      # on. With no feature, the stack refuses a datagram over the MTU and
+      # drops an inbound IPv4 fragment (T-258): its tests run here.
+      - name: pod-netstack with no feature
+        run: cargo test --locked -p pod-netstack --lib
+      # The MQTT meeting point of pod-wormhole against Eclipse Mosquitto
+      # with a listener of MQTT over a WebSocket (T-261): the image of
+      # images/mosquitto/, pinned to a digest. A skip fails the step.
+      - name: pod-wormhole against Eclipse Mosquitto
+        run: sh scripts/ci/mosquitto-tests.sh
+      # The meeting point of pod-wormhole at a WebTorrent tracker against
+      # webtorrent/bittorrent-tracker 11.2.3 on 127.0.0.1 (T-551): the
+      # packages of scripts/ci/bittorrent-tracker/package-lock.json, each
+      # by its integrity hash, from npm with no install scripts. A skip
+      # fails the step.
+      - name: pod-wormhole against webtorrent/bittorrent-tracker
+        run: sh scripts/ci/tracker-tests.sh
+      # The meeting point of pod-wormhole at an ntfy server against ntfy's
+      # own server on 127.0.0.1 (T-554): the release of ntfy 2.37.2, a
+      # static binary, checked by its SHA-256. A skip fails the step.
+      - name: pod-wormhole against ntfy
+        run: sh scripts/ci/ntfy-tests.sh
+      # The Piping Server carrier of pod-piping against nwtgck's two servers
+      # on 127.0.0.1 (T-032): piping-server 1.12.9 from the packages of
+      # scripts/ci/piping-server/package-lock.json, each by its integrity
+      # hash, and the release of piping-server-rust 0.18.0, a static binary,
+      # checked by its SHA-256. A test that did not run fails the step.
+      - name: pod-piping against nwtgck's Piping Servers
+        run: sh scripts/ci/piping-tests.sh
+      # The pairing by a code against magic-wormhole's own mailbox server and
+      # library on 127.0.0.1 (T-354): the packages of
+      # scripts/ci/wormhole-servers.txt, each with its SHA-256, from PyPI. A
+      # skip fails the step.
+      - name: The cache of pip
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-${{ hashFiles('scripts/ci/wormhole-servers.txt') }}
+      - name: pod-wormhole and pod-relay against magic-wormhole's mailbox server
+        run: sh scripts/ci/mailbox-tests.sh
+      # The DNS over HTTPS of pod-dns against CoreDNS on 127.0.0.1 (T-350):
+      # the release of CoreDNS 1.15.0, checked by its SHA-256. A skip fails
+      # the step.
+      - name: pod-dns against CoreDNS
+        run: sh scripts/ci/coredns-tests.sh
+      # The stand-in tailnet of pod-testkit against headscale and tailscaled
+      # on 127.0.0.1 (T-502): the release binary of headscale 0.29.7, checked
+      # by its SHA-256, and the programs of Tailscale's image 1.104.7, pinned
+      # to a digest. A skip fails the step.
+      - name: pod-testkit against headscale and tailscaled
+        run: sh scripts/ci/headscale-tests.sh
+      # The DNS carrier of pod-link through unbound with its default
+      # settings on 127.0.0.1 (T-1169): the package of Ubuntu 24.04, checked
+      # by its SHA-256, unpacked and not installed. A skip fails the step.
+      - name: pod-link through unbound
+        run: sh scripts/ci/unbound-tests.sh
+      # The proof of pod-tpm against swtpm and against the simulator of the
+      # reference on 127.0.0.1 (T-1222): swtpm and libtpms of Ubuntu 24.04,
+      # each pinned by its version and SHA-256 (scripts/ci/swtpm.sh), and
+      # microsoft/ms-tpm-20-ref built from the commit of its tag v1.83r1,
+      # bound to 127.0.0.1. A key file of the crate in tpm2-openssl and in a
+      # Go program of go-tpm-keyfiles against swtpm (T-1340): the packages
+      # tpm2-openssl and libtss2-tcti-swtpm0t64, pinned by version and
+      # SHA-256, and the modules of go.sum with Go 1.25.0. A skip fails the
+      # step; the step prints the time of TPM2_CreatePrimary on each.
+      - name: pod-tpm against swtpm and ms-tpm-20-ref
+        run: |
+          sh scripts/retry.sh sudo apt-get update
+          sh scripts/retry.sh sudo apt-get install -y --no-install-recommends autoconf-archive libssl-dev
+          sh scripts/ci/tpm-tests.sh
+      # The client of pod-oci against the CNCF distribution registry on
+      # 127.0.0.1 (T-353): the release of distribution 3.1.2, checked by its
+      # SHA-256; htpasswd and token auth, an index of two platforms that the
+      # test pushes. A skip fails the step.
+      - name: pod-oci against the distribution registry
+        run: sh scripts/ci/registry-tests.sh
+      # The s3 carrier of pod-link against SeaweedFS on 127.0.0.1 (T-623): the
+      # release of SeaweedFS 4.53, checked by its SHA-256; a bucket and a
+      # made-up key that the script gives the server. A skip fails the step.
+      - name: pod-link against SeaweedFS
+        run: sh scripts/ci/s3-tests.sh
+      # The Erlang/OTP and the Elixir of the .tool-versions of xturn, for the
+      # step below (T-631, call C587); mix of Elixir gets Hex and rebar3.
+      - name: Erlang/OTP 29.0.5 and Elixir 1.20.3
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: "29.0.5"
+          elixir-version: "1.20.3-otp-29"
+          version-type: strict
+      # Go for the step below (T-980): the version of the tool cache of the
+      # runner, so no download.
+      - name: Go 1.26.11
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.11"
+          cache: false
+      # The hybrid group X25519MLKEM768 of the pure provider of pod-tls
+      # against Go's crypto/tls with that group alone, as a server and as a
+      # client, on 127.0.0.1 (T-2100), with the Go of the step above. A skip
+      # fails the step.
+      - name: pod-tls against Go's crypto/tls with X25519MLKEM768
+        run: POD_TLS_TEST_GO=1 cargo test --locked -p pod-tls --all-features --test tls_hybrid -- go
+      # The clients of a job through the TLS end of pod-broker (T-973, T-980):
+      # curl, git, Python with urllib, requests and pip, Node.js 26.13.1, npm,
+      # cargo, Go, Java, Deno 2.9.8, the Google Cloud CLI of the runner and
+      # Hex of the step of Erlang/OTP above, each with the bundle of the job,
+      # against a far end on 127.0.0.1. requests from
+      # scripts/ci/broker-clients.txt with each SHA-256, and the archives of
+      # Node.js and Deno checked by their SHA-256. A skip fails the step.
+      - name: pod-broker with the clients of a job
+        run: sh scripts/ci/broker-clients-tests.sh
+      # The TURN client of pod-turn over UDP and over TLS with the options of
+      # T-381, and the STUN codec of pod-proxy, against coturn on 127.0.0.1
+      # (T-380, T-358): the image of images/coturn/, pinned to a digest, with
+      # a made-up user and a certificate that the script makes, and a second
+      # coturn that redirects to the first. The SHA-256 credentials against
+      # libjuice and xturn, each built from its source at a pinned commit
+      # (T-403, T-631). A skip fails the step.
+      - name: pod-turn and pod-proxy against coturn, libjuice and xturn
+        run: sh scripts/ci/turn-tests.sh
+      # The drop of the capabilities of a root payload (T-221) skips as
+      # another user: run that test as root, and fail on a skip.
+      - name: The tests of pod-confine as root
+        run: sh scripts/ci/root-confine-tests.sh
+      # A unit of the system on the systemd of the runner (T-1027): an
+      # install with DynamicUser=yes and a credential, its state, and its
+      # removal. The test skips as another user: run it as root, and fail on
+      # a skip.
+      - name: The install of a unit of the system of pod-unit as root
+        run: sh scripts/ci/root-unit-tests.sh
+      # A TUN in a network namespace leaves the resolver of the host (T-4570):
+      # the tests make their namespaces as root.
+      - name: The resolver of pod-warp in a network namespace as root
+        run: sh scripts/ci/root-resolver-tests.sh
+      # The confinement through the rungs with a chroot of pod-enter (the
+      # tmpfs of the namespace rung, T-227) skips as another user too. The
+      # acceptance test of the overlay root (T-486) needs a static busybox.
+      - name: The confinement tests of pod-enter as root
+        run: |
+          set -eu
+          sh scripts/retry.sh sudo apt-get update
+          sh scripts/retry.sh sudo apt-get install -y --no-install-recommends busybox-static
+          sh scripts/ci/root-enter-confine-tests.sh
+      # The namespace rung of pod-enter and its leg in pod-hostprobe for a
+      # user with no capabilities (T-670): the user of the runner, after
+      # the AppArmor sysctl of Ubuntu that keeps capabilities out of a user
+      # namespace is set to 0. A skip line fails the step.
+      - name: The namespace rung through a user namespace
+        run: sh scripts/ci/userns-tests.sh
+      # The proofs of a mode that a user keeps (the set-id bits, the
+      # S_ISGID that the kernel drops, a closed tree, a closed etc: T-614)
+      # start a worker of uid 1000 only as root, and skip the proof as the
+      # user of the runner: they run as root. GNU tar as root over a
+      # directory that a newer layer closed (T-1295) runs there too. A skip
+      # line fails the step.
+      - name: The tests of pod-extract and pod-rootfs with a worker of uid 1000
+        run: sh scripts/ci/root-uid1000-tests.sh
+      # The netns tests of pod-hold skip for a user here (no user
+      # namespace): they run as root. A line SKIP: fails the step.
+      - name: Netns tests as root
+        run: sh scripts/root-netns-tests.sh
