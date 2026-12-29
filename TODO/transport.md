@@ -11168,7 +11168,7 @@ cargo test -p pod-dns --all-features
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -11193,6 +11193,11 @@ The peer sends its FIN, and the app reads the end. Then the peer sends a RST, or
 cargo test -p pod-netstack --all-features --lib closed::
 sh scripts/plant-each.sh netstack-end-is-not-told
 ```
+
+## Done
+
+
+2026-12-29. Commits `e069d480f`, `1db96ed00`. Tests: `a_clean_end_is_done_also_for_a_later_call`, `an_end_after_the_end_of_the_read_side_ends_a_relay`. The `ci` run `52509039347` on `33fb09fc5` (v0.99.0) passed. The `plants` run `52509039256` caught the plant `netstack-end-is-not-told`.
 
 # T-4560: `pod-netstack`: each packet and each closed connection costs new memory
 
@@ -11250,7 +11255,7 @@ sh scripts/plant-each.sh netstack-packet-buffer-not-given-back netstack-broken-s
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -11277,6 +11282,11 @@ sh scripts/plant-each.sh netstack-packet-buffer-not-given-back netstack-broken-s
 cargo test -p pod-netstack --all-features --lib asks::
 sh scripts/plant-each.sh netstack-ask-behind-another-is-lost netstack-write-waits-for-an-empty-channel
 ```
+
+## Done
+
+
+2026-12-29. Commit `18da5d605`. Tests: `an_abort_and_a_close_behind_many_asks_are_not_lost`, `a_write_does_not_wait_for_a_channel_that_is_empty`. The `ci` run `52509039347` on `33fb09fc5` (v0.99.0) passed. The `plants` run `52509039256` caught the plants `netstack-ask-behind-another-is-lost`, `netstack-write-waits-for-an-empty-channel`.
 
 # T-4577: `pod-netstack`: a packet, a datagram, a write or a FIN waits for the tick or for ever
 
@@ -11420,7 +11430,7 @@ python3 -I scripts/check-vendor.py
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -11447,6 +11457,11 @@ cargo test -p pod-netstack --all-features --lib passes::
 sh scripts/plant-each.sh netstack-pass-takes-less-than-the-queue netstack-pass-has-no-bound
 ```
 
+## Done
+
+
+2026-12-29. Commit `4586a9ec0`. Tests: `eight_streams_lose_no_packet_in_the_queue_of_the_receiver`. The `ci` run `52509039347` on `33fb09fc5` (v0.99.0) passed. The `plants` run `52509039256` caught the plants `netstack-pass-takes-less-than-the-queue`, `netstack-pass-has-no-bound`.
+
 # T-4584: `pod-netstack`: a pump that gives no packet back costs more CPU than before the pool
 
 **Source:** the measure of v0.99.0 against v0.98.1 before its release, 2026-12-26.
@@ -11454,7 +11469,7 @@ sh scripts/plant-each.sh netstack-pass-takes-less-than-the-queue netstack-pass-h
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -11486,6 +11501,11 @@ cargo test -p pod-netstack --all-features --lib buffers::
 cargo test -p pod-netstack --all-features --lib a_transfer_uses_its_buffers_again_and_gives_them_back
 sh scripts/plant-each.sh netstack-packet-larger-than-asked netstack-packet-buffer-not-given-back
 ```
+
+## Done
+
+
+2026-12-29. Commit `e578c7de9`. Tests: `a_packet_has_its_own_size_until_the_pump_gives_one_back`, `a_transfer_uses_its_buffers_again_and_gives_them_back`. The `ci` run `52509039347` on `33fb09fc5` (v0.99.0) passed. The `plants` run `52509039256` caught the plants `netstack-packet-larger-than-asked`, `netstack-packet-buffer-not-given-back`.
 
 # T-4585: `pod-netstack`: a reset after the end of the peer is an error for the reader, and a copy then drops its last bytes
 

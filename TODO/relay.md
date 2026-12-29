@@ -18824,7 +18824,7 @@ podnet repeats its 1300 sessions with the tag.
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -18847,6 +18847,11 @@ cargo test -p pod-relay-serve --all-features --test ssh_mailbox
 cargo test -p pod-relay-serve --all-features --test relay_limits
 sh scripts/plant-each.sh relay-mailbox-message-unbounded
 ```
+
+## Done
+
+
+2026-12-29. Commits `727d90bb7`, `281145c87`, `8b9d03e8e`. Tests: `a_message_past_the_mailbox_s_size_ends_its_connection`, `the_messages_of_all_mailboxes_have_one_bound`. The `ci` run `52509039347` on `33fb09fc5` (v0.99.0) passed. The `plants` run `52509039256` caught the plant `relay-mailbox-message-unbounded`.
 
 # T-4553: `podrelay`: control frames wait for a node that does not read, with no bound
 
@@ -19058,7 +19063,7 @@ python3 -I scripts/portal-login.py --podportal target/x86_64-unknown-linux-musl/
 **Milestone:** M4
 **Priority:** P1
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19126,6 +19131,11 @@ sh scripts/plant-each.sh relay-node-line-keeps-os-error relay-t026-401-again rel
 sh scripts/plant-each.sh relay-t1407-once-not-stored relay-t153-resume-expired relay-t643-426-reconnects
 target/debug/podrelay conform tcp.ssh.relay.ajam.dev tcp-ap-south-1.ssh.relay.ajam.dev
 ```
+
+## Done
+
+
+2026-12-29. Commits `6c3cc5bde`, `08c48fbb7`, `fef9224ee`, `dde830901`. Tests: `a_wish_goes_to_the_relay_and_no_wish_sends_no_field`, `a_relay_that_refuses_the_wish_makes_the_pair_without_it`, `a_removed_machine_hears_the_cause_from_its_node_and_from_its_leg`. The `ci` run `52509039347` on `33fb09fc5` (v0.99.0) passed. The `plants` run `52509039256` caught the plants `relay-pair-wish-costs-the-pair`, `relay-removed-machine-tries-again`, `relay-serve-pair-refuses-a-wish`. `podrelay conform` passed by hand against the control host and `tcp-ap-south-1.ssh.relay.ajam.dev`.
 
 # T-4562: `pod-portal`: an owner check of 1 ms, a hand-over that survives the death of the new server, and the small faults of the third trial
 
@@ -19210,7 +19220,7 @@ cargo test -p pod-control
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19242,6 +19252,11 @@ cargo test -p pod-relay-serve --all-features --lib conform::split
 cargo test -p pod-relay-serve --all-features --test conform
 sh scripts/plant-each.sh relay-split-road-lost relay-serve-conform-split-unserved
 ```
+
+## Done
+
+
+2026-12-29. Commits `4ee822686`, `f30e52169`, `1ad49bb75`, `fef9224ee`. Tests: `each_route_of_the_ssh_roads_has_a_road`, `a_session_of_split_http_passes_through_the_daemon`, `a_host_that_offers_the_transport_answers_a_malformed_id_itself`. The `ci` run `52509039347` on `33fb09fc5` (v0.99.0) passed. The `plants` run `52509039256` caught the plants `relay-split-road-lost`, `relay-serve-conform-split-unserved`.
 
 # T-4575: `pod-relay`: a switch for the reads of `/relays.json` that no caller asked for
 
@@ -19503,7 +19518,7 @@ sh scripts/plant-each.sh relay-t4557-a-block-for-each-message
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19527,6 +19542,11 @@ cargo test -p pod-relay --all-features --test reverse_operator
 sh scripts/plant-each.sh relay-input-before-ready-has-no-bound
 ```
 
+## Done
+
+
+2026-12-29. Commit `ad6b119e3`. Tests: `more_input_than_the_queue_waits_for_ready`. The `ci` run `52509039347` on `33fb09fc5` (v0.99.0) passed. The `plants` run `52509039256` caught the plant `relay-input-before-ready-has-no-bound`.
+
 # T-4586: `podrelay`: an operator that comes at the moment when the node is online hears that no node is there
 
 **Source:** the full check of v0.99.0, 2026-12-26: `a_bulk_stream_asks_for_no_large_block_for_each_message` failed one time.
@@ -19534,7 +19554,7 @@ sh scripts/plant-each.sh relay-input-before-ready-has-no-bound
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19566,6 +19586,11 @@ cargo test -p pod-relay-serve --all-features --lib an_operator_that_comes_at_the
 cargo test -p pod-relay-serve --all-features --test large_buffers
 sh scripts/plant-each.sh relay-t4586-a-node-online-before-its-writer
 ```
+
+## Done
+
+
+2026-12-29. Commits `4681272b0`, `79606eea2`. Tests: `an_operator_that_comes_at_the_node_s_101_finds_the_node`, `crates/pod-relay-serve/tests/large_buffers.rs`. The `ci` run `52509039347` on `33fb09fc5` (v0.99.0) passed. The `plants` run `52509039256` caught the plant `relay-t4586-a-node-online-before-its-writer`.
 
 # T-4616: `podrelay`: `/health` leaves out `stun` and `qad`
 
