@@ -18134,7 +18134,7 @@ Read in the code at `4cc78b26`; nothing was compiled or measured for this entry 
 
 - 64 MiB: a relay ends a forward session (`crates/pod-relay-serve/src/ssh/pump.rs:109`) and a reverse one (`crates/pod-relay-serve/src/ssh/reverse/node.rs:415`, `crates/pod-relay-serve/src/ssh/reverse/operator.rs:249`) with `1009 session byte cap`. The layer moves the session at 48 MiB (`crates/pod-session/src/resume.rs:55`), on both roads.
 - 12 h: a relay ends a forward session (`crates/pod-relay-serve/src/ssh/pump.rs:169`). The reverse road has no cap of the age: the pair ends after 72 h. The layer moves the session at 11 h (`crates/pod-session/src/resume.rs:58`).
-- The relay dies: a session with no layer ends. On the forward road with the layer, the relay holds the connection to the target (`crates/pod-relay-serve/src/ssh/layer.rs:65`), so the stream ends, and no other host is asked (`crates/pod-relay/src/forward_layer/client.rs:218`). On the reverse road with the layer, the node holds the session, and a leg of any relay can resume it. At `4cc78b26` no code gave the node's sessions to a second node socket, and no code took a leg to a second relay.
+- The relay dies: a session with no layer ends. On the forward road with the layer, the relay holds the connection to the target (`crates/pod-relay-serve/src/ssh/layer.rs:66`), so the stream ends, and no other host is asked (`crates/pod-relay/src/forward_layer/client.rs:218`). On the reverse road with the layer, the node holds the session, and a leg of any relay can resume it. At `4cc78b26` no code gave the node's sessions to a second node socket, and no code took a leg to a second relay.
 - A `podrelay` keeps its pairs in memory (`crates/pod-relay-serve/src/ssh.rs:283`): a restart ends them, and the node ends with `Exit::Forbidden`.
 - A node keeps 16 sessions of the layer by default (`crates/pod-relay/src/reverse/layered.rs:30`, 4 MiB for each one), not the 64 of its `hello`.
 - The cap `1013 reverse message rate cap` is an option of the default relay. Its contract says that production leaves it off. `podrelay` does not have it.
@@ -19648,7 +19648,7 @@ cargo test -p pod-relay --all-features --test reverse_ping_full
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19687,3 +19687,13 @@ cargo test -p pod-relay --all-features --test reverse_layered a_node_dials_no_mo
 cargo test -p pod-relay-serve --all-features --lib dial_tests
 sh scripts/plant-each.sh session-t4640-a-dial-holds-no-place relay-t4640-a-place-back-before-its-link
 ```
+
+## Done
+
+2026-12-29, commits `8cfb56ef3` and `62f8f755b`. The commands of the Prove pass, and both plants are caught. The whole tests with
+`--all-features`: `pod-session` 250, `pod-relay` 768, `pod-relay-serve` 413, `pod-relay-core` 212, `pod-iroh` 106 and `pod-e2e` 109
+passed, none failed. The tests of the defect:
+
+- `sessions_that_dial_at_one_moment_do_not_pass_the_budget`: 5 dials on a budget of 2 sessions before the fix.
+- `a_node_dials_no_more_targets_at_once_than_its_budget_holds`: the same through the node of `pod-relay`.
+- `a_session_of_the_road_has_one_place_across_its_resumes`: it fails when the road gives the place back before the link takes it.
