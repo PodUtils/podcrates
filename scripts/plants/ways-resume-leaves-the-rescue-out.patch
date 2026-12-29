@@ -1,0 +1,11 @@
+diff --git a/crates/pod-ways/src/ways.rs b/crates/pod-ways/src/ways.rs
+--- a/crates/pod-ways/src/ways.rs
++++ b/crates/pod-ways/src/ways.rs
+@@ -217,6 +217,7 @@ impl Ways {
+         let last = !order.iter().any(|at| health[*at].asks(now, false));
+         order.retain(|at| health[*at].asks(now, last));
+         order.sort_by_key(|at| health[*at].short(now).min(2));
++        order.retain(|at| self.current.on().is_none() || !self.ranks[*at].0);
+         let rescue = |at: &usize| self.ranks[*at].0 || health[*at].short(now) >= 2;
+         let (rescue, ordinary) = order.into_iter().partition(rescue);
+         [ordinary, rescue]

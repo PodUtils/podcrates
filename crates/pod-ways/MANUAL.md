@@ -16,6 +16,9 @@ ordinary roads fail, or five seconds after the first attempt starts,
 whichever comes first. A slow ordinary road can still win. The client
 uses the same rule when a connection resumes.
 
+A road that failed is tried again after five seconds, while another one of
+the same race still waits for its answer.
+
 A road can answer and then carry nothing. After such a link that lasted
 less than a minute, the road goes behind its group for five minutes. After
 two such links it goes behind the rescue roads.

@@ -1,0 +1,7 @@
+# pod-ways: a race dials a road that failed no second time, so a road that came
+# back waits up to 24 s for one that hangs: the test of the return must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test a_road_that_comes_back_does_not_wait_for_one_that_hangs \.\.\. FAILED'
+RUN='cargo test -p pod-ways --test choice'
+LIMIT=1800

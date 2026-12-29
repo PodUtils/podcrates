@@ -102,6 +102,34 @@ async fn first_greeting_can_come_from_an_older_attempt() {
     assert_eq!(ways.health()[0].1.state, State::Up);
 }
 
+/// A road that hangs has 24 s after two timeouts. One that comes back
+/// meanwhile takes the session a few seconds later.
+#[tokio::test(start_paused = true)]
+async fn a_road_that_comes_back_does_not_wait_for_one_that_hangs() {
+    let hangs = Fake::new("hangs", 1, false, Reply::Silent);
+    let down = Reply::Refuse(Miss::Again(Cause::Away, "down".into()));
+    let (back, rescue) = (Fake::new("back", 2, false, down.clone()), Fake::new("rescue", 3, true, down));
+    let ways = Ways::new(vec![hangs, back.clone(), rescue.clone()], &[], Arc::new(NoEvents));
+    for bound in [6, 12] {
+        let start = Instant::now();
+        assert!(matches!(ways.link().await, Err(Miss::Again(..))));
+        assert_eq!(start.elapsed(), Duration::from_secs(bound));
+    }
+    for road in [&back, &rescue] {
+        let (start, before) = (Instant::now(), road.calls().len());
+        let returns = async {
+            sleep(Duration::from_secs(8)).await;
+            *road.reply.lock().unwrap() = good(10);
+        };
+        let (link, ()) = tokio::join!(ways.link(), returns);
+        assert_eq!(ways.health().iter().filter(|(_, h)| h.state == State::Up).count(), 1);
+        assert!(link.is_ok() && start.elapsed() < Duration::from_secs(14), "{:?}", start.elapsed());
+        assert!(road.calls().len() - before <= 3, "a dial each 5 s at most");
+        *road.reply.lock().unwrap() = Reply::Refuse(Miss::Again(Cause::Away, "down".into()));
+        drop(link);
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn rescue_gate_on_initial_and_resume_calls() {
     let ordinary = Fake::new("ordinary", 1, false, Reply::Silent);

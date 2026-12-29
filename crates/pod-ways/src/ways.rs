@@ -1,5 +1,6 @@
 //! The roads of a client and the race between them.
 
+use std::collections::VecDeque;
 use std::future::poll_fn;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,13 +9,16 @@ use std::time::Duration;
 
 use pod_core::{BoxFuture, BoxedIo, Events};
 use pod_session::{Settings, client};
-use tokio::time::{Instant, sleep, timeout};
+use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
+use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::health::{Current, Entry, Selected};
 use crate::{Cause, Facts, Health, Miss, Road};
 
 pub(crate) const STAGGER: Duration = Duration::from_secs(2);
 const RESCUE: Duration = Duration::from_secs(5);
+/// The wait before a road that failed is dialled again in the same race.
+const REDIAL: Duration = Duration::from_secs(5);
 
 pub(crate) type Greeting = client::Greeted<BoxedIo>;
 
@@ -68,7 +72,7 @@ impl<'a> Attempts<'a> {
 type Winner = (usize, Greeting);
 
 /// A lane starts its next road early if its immediate predecessor failed.
-async fn lane(roads: &[Arc<Entry>], order: &[usize]) -> Option<Winner> {
+async fn lane(roads: &[Arc<Entry>], order: &[usize], failed: &UnboundedSender<usize>) -> Option<Winner> {
     let mut attempts = Attempts::default();
     let mut next = 0;
     let mut launch = Instant::now();
@@ -82,13 +86,44 @@ async fn lane(roads: &[Arc<Entry>], order: &[usize]) -> Option<Winner> {
             biased;
             (at, result) = attempts.next() => match result {
                 Ok(link) => return Some((at, link)),
-                Err(_) if at == order[next - 1] => launch = Instant::now(),
-                Err(_) => {}
+                Err(miss) => {
+                    if let Miss::Again(..) = miss {
+                        let _ = failed.send(at);
+                    }
+                    if at == order[next - 1] {
+                        launch = Instant::now();
+                    }
+                }
             },
-            () = tokio::time::sleep_until(launch), if next < order.len() => {}
+            () = sleep_until(launch), if next < order.len() => {}
         }
     }
     None
+}
+
+/// Dial the roads that `failed` in a race again, for as long as it goes on. A
+/// road that hangs up to its bound of 24 s must not keep the session from one
+/// that came back.
+async fn again(roads: &[Arc<Entry>], mut failed: UnboundedReceiver<usize>) -> Winner {
+    let mut attempts = Attempts::default();
+    let mut due: VecDeque<(Instant, usize)> = VecDeque::new();
+    loop {
+        let next = due.front().copied();
+        tokio::select! {
+            biased;
+            (at, result) = attempts.next() => match result {
+                Ok(link) => return (at, link),
+                Err(Miss::Again(..)) => due.push_back((Instant::now() + REDIAL, at)),
+                Err(Miss::Over(..)) => {}
+            },
+            Some(at) = failed.recv() => due.push_back((Instant::now() + REDIAL, at)),
+            Some((_, at)) = async { sleep_until(next?.0).await; next } => {
+                due.pop_front();
+                attempts.start(at, &roads[at]);
+            }
+            else => return std::future::pending().await,
+        }
+    }
 }
 
 /// The rank of a road: the rescue group last, then the place in the caller's
@@ -197,17 +232,25 @@ impl Ways {
 
     pub(crate) async fn choose(&self) -> Result<(usize, BoxedIo), Miss> {
         let [ordinary, rescue] = self.lanes();
-        let ordinary = lane(&self.roads, &ordinary);
-        let rescue = lane(&self.roads, &rescue);
-        tokio::pin!(ordinary, rescue);
-        let won = tokio::select! {
-            biased;
-            result = &mut ordinary => match result { Some(won) => Some(won), None => rescue.await },
-            () = sleep(RESCUE) => tokio::select! {
+        let (failed, again_failed) = mpsc::unbounded_channel();
+        let ordinary = lane(&self.roads, &ordinary, &failed);
+        let rescue = lane(&self.roads, &rescue, &failed);
+        let first = async {
+            tokio::pin!(ordinary, rescue);
+            tokio::select! {
                 biased;
                 result = &mut ordinary => match result { Some(won) => Some(won), None => rescue.await },
-                result = &mut rescue => match result { Some(won) => Some(won), None => ordinary.await },
+                () = sleep(RESCUE) => tokio::select! {
+                    biased;
+                    result = &mut ordinary => match result { Some(won) => Some(won), None => rescue.await },
+                    result = &mut rescue => match result { Some(won) => Some(won), None => ordinary.await },
+                }
             }
+        };
+        let won = tokio::select! {
+            biased;
+            won = first => won,
+            won = again(&self.roads, again_failed) => Some(won),
         };
         let Some((at, greeting)) = won else {
             let health: Vec<_> =

@@ -1,0 +1,8 @@
+# pod-ways: once a session ran, its races leave the rescue roads out, so the
+# last way of a machine does not take the session: the test of three cuts must
+# fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test three_cuts_one_return_and_one_application_start \.\.\. FAILED'
+RUN='cargo test -p pod-ways --test continuity'
+LIMIT=1800

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-ways/src/ways.rs b/crates/pod-ways/src/ways.rs
+--- a/crates/pod-ways/src/ways.rs
++++ b/crates/pod-ways/src/ways.rs
+@@ -250,7 +250,7 @@ impl Ways {
+         let won = tokio::select! {
+             biased;
+             won = first => won,
+-            won = again(&self.roads, again_failed) => Some(won),
++            won = again(&self.roads, again_failed), if self.roads.is_empty() => Some(won),
+         };
+         let Some((at, greeting)) = won else {
+             let health: Vec<_> =
