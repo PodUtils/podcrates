@@ -1,0 +1,7 @@
+# T-4640: the road gives the place of a new session back before the link of the
+# keeper takes it over, so another opening can count in between, and the session
+# is forgotten; the test of a session with two resumes must fail.
+ENTRY=T-4640
+GROUP=relay
+EXPECT='test ssh::layer::dial_tests::a_session_of_the_road_has_one_place_across_its_resumes \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --lib a_session_of_the_road_has_one_place_across_its_resumes'

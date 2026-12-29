@@ -29,12 +29,13 @@ use super::keep::{Admitted, Keeper, admitted_at_once};
 use super::once;
 use super::pump::{self, Carry, Ended};
 use super::record::{Record, RefuseCode, Role, cut_reason};
-use super::secret::{Entropy, OsEntropy};
+use super::secret::{Entropy, OsEntropy, SessionId};
 use super::sessions::Sessions;
 
-/// Whether a new session has room at a far end: `Err` holds why not, the
-/// words of its `REFUSE`.
-pub type Room<'a> = &'a (dyn Fn() -> Result<(), String> + Sync);
+/// Whether the new session of this id has room at a far end: `Err` holds why
+/// not, the words of its `REFUSE`. A caller with a budget keeps the place that
+/// [`Keeper::reserve`] gives until the session ended.
+pub type Room<'a> = &'a (dyn Fn(&SessionId) -> Result<(), String> + Sync);
 
 /// How long the client may take to open or resume a session.
 pub const HANDSHAKE_LIMIT: Duration = Duration::from_secs(30);
@@ -167,7 +168,7 @@ where
                 Step::Established(accept, established) => {
                     // No room: the session goes before its `ACCEPT` does,
                     // and the client reads why before the link ends.
-                    if let Some(Err(why)) = room.filter(|_| !established.resumed).map(|room| room()) {
+                    if let Some(Err(why)) = room.filter(|_| !established.resumed).map(|room| room(&established.id)) {
                         sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(&established.id);
                         last_word(link, &Record::Refuse { code: RefuseCode::BUSY, reason: cut_reason(&why) }).await;
                         return Err(FarError::NoRoom(why));
@@ -291,20 +292,24 @@ pub async fn serve_admitted_by<L, A, O, F>(
     }
     // A new session holds a whole buffer's worth of the budget while its
     // buffer can fill, so the budget is a bound, not a hope; a closing one
-    // holds what it keeps.
+    // holds what it keeps. The place is the session's before the dial, so
+    // that sessions that dial at one moment do not pass the budget together.
     let each = settings.replay_capacity;
-    let census = keeper.census(each);
-    if census.held.saturating_add(each) > budget {
-        let reason = words::refusal(&census, budget, &keeper.tell().change);
-        // The client hears it; the node's own log must too, seldom. The
-        // lock goes before any await.
-        let said = keeper.told().refusal(tokio::time::Instant::now());
-        if said {
-            keeper.tell().say(words::REFUSED, &reason);
+    let reserved = keeper.reserve(accepted.established().id, &admitted, each, budget);
+    let (place, census) = match reserved {
+        Ok(reserved) => reserved,
+        Err(census) => {
+            let reason = words::refusal(&census, budget, &keeper.tell().change);
+            // The client hears it; the node's own log must too, seldom. The
+            // lock goes before any await.
+            let said = keeper.told().refusal(tokio::time::Instant::now());
+            if said {
+                keeper.tell().say(words::REFUSED, &reason);
+            }
+            accepted.close(&reason, &keeper.sessions).await;
+            return;
         }
-        accepted.close(&reason, &keeper.sessions).await;
-        return;
-    }
+    };
     let after = census.with_one_more(each);
     let passed = keeper.told().level(after.held, budget);
     if passed {
@@ -317,11 +322,14 @@ pub async fn serve_admitted_by<L, A, O, F>(
         Ok(Ok(target)) => {
             keeper.run_new_admitted(accepted, target, admitted).await;
         }
+        // A place goes back before the `CLOSE`, which waits for the client.
         Ok(Err(why)) => {
+            drop(place);
             let reason = format!("the node could not reach its target: {why}");
             accepted.close(&reason, &keeper.sessions).await;
         }
         Err(_) => {
+            drop(place);
             let reason = format!("the node's target did not answer within {} s", TARGET_LIMIT.as_secs());
             accepted.close(&reason, &keeper.sessions).await;
         }

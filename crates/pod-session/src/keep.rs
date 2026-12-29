@@ -17,24 +17,27 @@
 //! hears the `CLOSE` again. Each slot is charged against the far end's
 //! budget by what it can hold ([`super::budget`]). A session whose
 //! client asked it to end with its link ([`super::once`], podssh T-612) is
-//! forgotten, and its target shut, as its link ends, whatever the end. The
-//! sessions go to the binary that takes this one's place, and come from the
-//! one before, in [`crate::handover`].
+//! forgotten, and its target shut, as its link ends, whatever the end. A new
+//! session holds its place from before the dial of its target ([`place`]).
+//! The sessions go to the binary that takes this one's place, and come from
+//! the one before, in [`crate::handover`].
 
 mod admit;
 mod handover;
 mod lend;
+mod place;
 mod resumed;
 mod roads;
 mod sweep;
 
 pub use admit::{Admitted, UNADMITTED_WAIT, admitted_at_once};
+pub use place::Place;
 pub use resumed::RESUME;
 use resumed::{NotTaken, Taken};
 pub use sweep::{SWEEP_EVERY, sweep};
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -43,7 +46,7 @@ use tokio::sync::Notify;
 use tokio::time::Instant;
 
 use super::Settings;
-use super::budget::{Census, Tell, Told};
+use super::budget::{Tell, Told};
 use super::decode::Decoder;
 use super::far::{Accepted, last_word};
 use super::link::Link;
@@ -58,6 +61,9 @@ const STOP_WAIT: Duration = Duration::from_secs(10);
 /// the signal, and this the fallback for a signal that came before the wait.
 const STOP_CHECK: Duration = Duration::from_millis(50);
 enum Slot<A> {
+    /// The target is dialed now: the place of the session, which its
+    /// [`place::Place`] gives back when no session comes of it.
+    Opening { admitted: Admitted },
     /// A link carries the session; its `watch` stops it, and `done` tells
     /// when it has ended. `state` is the session's, for the count of its
     /// buffer. `number` is the link's resume, 0 for the first link.
@@ -80,6 +86,7 @@ impl<A> Slot<A> {
     /// link stays charged whole: the bytes that it holds are the pump's.
     fn charge(&self, each: usize) -> usize {
         match self {
+            Slot::Opening { admitted } => usize::from(admitted.load(Ordering::SeqCst)) * each,
             Slot::Live { admitted, .. } | Slot::Idle { admitted, .. } if !admitted.load(Ordering::SeqCst) => 0,
             Slot::Idle { carry, .. } if carry.app_ended() => {
                 lock(&carry.state).kept().saturating_add(carry.undelivered()).min(each)
@@ -93,7 +100,7 @@ impl<A> Slot<A> {
     fn until(&self) -> Option<Instant> {
         match self {
             Slot::Idle { until, .. } | Slot::Closed { until, .. } => Some(*until),
-            Slot::Live { .. } => None,
+            Slot::Opening { .. } | Slot::Live { .. } => None,
         }
     }
 }
@@ -150,56 +157,16 @@ where
     }
 
     /// The sessions kept with their target, with a link or waiting for one;
-    /// not a session that keeps its id alone, which holds nothing.
+    /// not a session that keeps its id alone, which holds nothing, nor one
+    /// whose target is dialed now, which only [`Keeper::census`] counts.
     pub fn kept(&self) -> usize {
-        lock(&self.slots).values().filter(|slot| !matches!(slot, Slot::Closed { .. })).count()
+        lock(&self.slots).values().filter(|slot| matches!(slot, Slot::Live { .. } | Slot::Idle { .. })).count()
     }
 
     /// The sessions that ended and keep their id alone, for a resume that
     /// lost their `CLOSE`.
     pub fn closed(&self) -> usize {
         lock(&self.slots).values().filter(|slot| matches!(slot, Slot::Closed { .. })).count()
-    }
-
-    /// What holds the budget, a session whose buffer can still fill
-    /// charged `each`: the bytes charged, the sessions that a link carries,
-    /// those that wait for their client, and when the first of those is
-    /// forgotten. One still in its channel's handshake holds a few hundred
-    /// bytes, and is not charged.
-    pub fn census(&self, each: usize) -> Census {
-        let now = Instant::now();
-        let mut census = Census::default();
-        for slot in lock(&self.slots).values() {
-            let charge = slot.charge(each);
-            if charge == 0 {
-                continue;
-            }
-            census.held = census.held.saturating_add(charge);
-            match slot.until() {
-                None => census.live += 1,
-                Some(until) => {
-                    census.waiting += 1;
-                    let left = until.saturating_duration_since(now);
-                    census.first_free = Some(census.first_free.map_or(left, |first| first.min(left)));
-                }
-            }
-        }
-        census
-    }
-
-    /// Let a session's client in, marking `admitted`, when `budget` has room
-    /// for one more session of `each` bytes; else `false`. The count and the
-    /// mark are under one lock, so that two clients let in at once do not
-    /// pass the budget together.
-    pub fn admit(&self, admitted: &AtomicBool, each: usize, budget: usize) -> bool {
-        let slots = lock(&self.slots);
-        let held = slots.values().map(|slot| slot.charge(each)).fold(0, usize::saturating_add);
-        if held.saturating_add(each) > budget {
-            return false;
-        }
-        admitted.store(true, Ordering::SeqCst);
-        lend::lend(&slots, each, budget);
-        true
     }
 
     /// When the budget's lines were last said, to say them seldom.
@@ -214,7 +181,7 @@ where
             .map(|slot| match slot {
                 Slot::Idle { carry, .. } => lock(&carry.state).kept(),
                 Slot::Live { state, .. } => lock(state).kept(),
-                Slot::Closed { .. } => 0,
+                Slot::Opening { .. } | Slot::Closed { .. } => 0,
             })
             .sum()
     }
@@ -353,13 +320,17 @@ where
                         slots.insert(*id, Slot::Closed { until, reason: reason.clone() });
                         return Err(NotTaken::Ended(reason));
                     }
+                    Some(opening @ Slot::Opening { .. }) => {
+                        slots.insert(*id, opening);
+                        None
+                    }
                     None => None,
                 }
             };
-            // No slot, while the handshake still knows the session: its
-            // first link's task has not put it in yet, as while a node opens
-            // its target, which a client whose first link fell then resumes.
-            // It ended only once the handshake forgot it.
+            // No link and no state, while the handshake still knows the
+            // session: its first link's task has not put them in yet, as
+            // while a node opens its target, which a client whose first link
+            // fell then resumes. It ended only once the handshake forgot it.
             if stopping.is_none() && !lock(&self.sessions).contains(id) {
                 lock(&self.newest).remove(id);
                 return Err(NotTaken::Ended(String::new()));
@@ -393,12 +364,13 @@ where
         decoder: Decoder,
         mut carry: Carry,
         watch: &Watch,
-        done: &Notify,
+        done: &Arc<Notify>,
         admitted: Admitted,
     ) -> Ended
     where
         L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
+        let _place = place::Place::carried(self, id, done.clone());
         let ended = pump::run(&mut app, link, decoder, &mut carry, watch).await;
         // Its client asked for no resume: nothing waits for one.
         let kept = ended.end.resumable() && !lock(&carry.state).once();

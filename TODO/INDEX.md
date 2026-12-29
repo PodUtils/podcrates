@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1717 entries: 219 open, 71 partial, 11 blocked, 1416 done.**
+**1718 entries: 219 open, 71 partial, 11 blocked, 1417 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 12 | 30 | 0 | 387 | 429 |
+| P1 | 12 | 30 | 0 | 388 | 430 |
 | P2 | 105 | 22 | 7 | 747 | 881 |
 | P3 | 102 | 17 | 4 | 276 | 399 |
-| **All** | 219 | 71 | 11 | 1416 | 1717 |
+| **All** | 219 | 71 | 11 | 1417 | 1718 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1759,6 +1759,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4615](fleet.md) | P3 | S | M8 | defect | partial | `pod-broker`: the test of the Go client takes each program with the name `go` for the Go toolchain |
 | [T-4616](relay.md) | P3 | S | M2 | defect | partial | `podrelay`: `/health` leaves out `stun` and `qad` |
 | [T-4617](upkeep.md) | P3 | S | M5 | defect | partial | Two tests fail on a guest: a socket name that is not UTF-8, and a wait that ends a part of a tick early |
+| [T-4640](relay.md) | P1 | S | M2 | defect | done | `pod-session`: sessions whose targets are dialed at one moment pass the budget together |
 | [T-4642](relay.md) | P2 | S | M4 | defect | done | `podrelay`: a planned stop can miss its Close `1012` to a slow client of the forward road |
 | [T-4643](relay.md) | P1 | S | M4 | defect | done | `pod-relay`: an interrupted upload of a plain reverse session ends with a clean close |
 | [T-4644](relay.md) | P3 | S | M4 | defect | done | `podrelay`: a renewal of a pair with no token gives no hint of the place of the token |

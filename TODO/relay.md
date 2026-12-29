@@ -18141,7 +18141,7 @@ Read in the code at `4cc78b26`; nothing was compiled or measured for this entry 
 
 - 64 MiB: a relay ends a forward session (`crates/pod-relay-serve/src/ssh/pump.rs:109`) and a reverse one (`crates/pod-relay-serve/src/ssh/reverse/node.rs:415`, `crates/pod-relay-serve/src/ssh/reverse/operator.rs:249`) with `1009 session byte cap`. The layer moves the session at 48 MiB (`crates/pod-session/src/resume.rs:55`), on both roads.
 - 12 h: a relay ends a forward session (`crates/pod-relay-serve/src/ssh/pump.rs:169`). The reverse road has no cap of the age: the pair ends after 72 h. The layer moves the session at 11 h (`crates/pod-session/src/resume.rs:58`).
-- The relay dies: a session with no layer ends. On the forward road with the layer, the relay holds the connection to the target (`crates/pod-relay-serve/src/ssh/layer.rs:65`), so the stream ends, and no other host is asked (`crates/pod-relay/src/forward_layer/client.rs:218`). On the reverse road with the layer, the node holds the session, and a leg of any relay can resume it. At `4cc78b26` no code gave the node's sessions to a second node socket, and no code took a leg to a second relay.
+- The relay dies: a session with no layer ends. On the forward road with the layer, the relay holds the connection to the target (`crates/pod-relay-serve/src/ssh/layer.rs:66`), so the stream ends, and no other host is asked (`crates/pod-relay/src/forward_layer/client.rs:218`). On the reverse road with the layer, the node holds the session, and a leg of any relay can resume it. At `4cc78b26` no code gave the node's sessions to a second node socket, and no code took a leg to a second relay.
 - A `podrelay` keeps its pairs in memory (`crates/pod-relay-serve/src/ssh.rs:283`): a restart ends them, and the node ends with `Exit::Forbidden`.
 - A node keeps 16 sessions of the layer by default (`crates/pod-relay/src/reverse/layered.rs:30`, 4 MiB for each one), not the 64 of its `hello`.
 - The cap `1013 reverse message rate cap` is an option of the default relay. Its contract says that production leaves it off. `podrelay` does not have it.
@@ -19827,3 +19827,70 @@ sh scripts/plant-each.sh relay-late-frame-closes-the-node relay-session-id-with-
 ## Done
 
 2026-12-29, commits `5ed3332db`, `a9fcd18a0`, `1576e1d08` and `a20ff184d`. Tests: `retirement_preserves_the_other_operators_payload`, `a_socket_knows_each_id_that_it_gave_and_no_other`, `no_count_of_late_bytes_closes_a_node`, `a_frame_that_comes_late_for_a_closed_session_ends_no_other_one`, `an_id_that_a_node_made_up_closes_it_and_the_end_of_one_does_not`. The two plants are caught.
+
+# T-4640: `pod-session`: sessions whose targets are dialed at one moment pass the budget together
+
+**Source:** podnet (`PodUtils/podnet@T-1020`), 2026-12-29.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A far end can keep more sessions than its budget of replay buffers allows. podnet measured a budget of 8 buffers (32 MiB), and the
+node said that it keeps 10 sessions. The memory of the node then has no bound while many clients come at one moment. No place leaks:
+the count is right again when the sessions end.
+
+## Premise
+
+- Read: `serve_admitted_by` in `crates/pod-session/src/far.rs` took the census and compared it with the budget. Then it waited for the
+  dial of the target. Only `run_new_admitted` in `crates/pod-session/src/keep.rs` put the session into the slots, with no second check.
+- Read: `Keeper::admit` counts under the lock of the slots, but a session whose target is dialed had no slot. A handler with no check
+  of a key (`Handler::open_admitted`) asks it before the dial, so it did not see the others.
+- Read: under the end-to-end channel the slot exists before `admit` runs, so that road holds its budget.
+- Read: `pod-relay-serve` counted its sessions in a counter of its own before the dial (`crates/pod-relay-serve/src/ssh/layer.rs`). It
+  gave that count back a moment before the keeper had the slot, with no await between the two.
+- Measured: with a thread stopped in that moment, a second opening got a place on a budget of 1 session.
+- The measure of podnet was not done again. The test of the Prove shows the defect with 5 openings on a budget of 2.
+
+## Approach
+
+1. `Keeper::reserve` counts and puts a slot `Opening` under one lock, before the dial. The first link takes the slot over under the same
+   lock, so a session counts one time.
+2. The guard `Place` gives the slot back when the dial fails, when it passes its limit, and when the future is dropped, in the dial or
+   while a link carries the session.
+3. A resume asks for no place. A handover moves nothing of a session whose target is dialed, and leaves its place.
+4. `Keeper::census` counts the place as a session with a link. `Keeper::kept` does not count it.
+5. `pod-relay-serve` takes its place from the keeper in the handshake, and holds it until the session ended. `far::Room` gives the id
+   of the session. The keeper has the only count, so the counter of `pod-relay-core` goes.
+
+A dial holds its place for `far::TARGET_LIMIT` (10 s) at most. A client that no key let in holds none, however long its target takes.
+
+### Release notes
+
+- `pod-session`: `far::Room` takes the `&SessionId` of the new session. `Keeper::reserve` and `keep::Place` are new: a caller of
+  `accept_with_room` with a budget takes its place there, and holds it across `Keeper::run_new`.
+- `pod-session`: `Keeper::census` and the count in a refusal hold the sessions whose target is dialed now. `Keeper::kept` does not.
+- `pod-relay-core`: `ssh::layer::Admission` is gone. The keeper of `pod-session` has the count.
+- A node and a `podrelay` whose budget is full while targets are dialed refuse a new session. They took it before.
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features --test session_budget_dial
+cargo test -p pod-relay --all-features --test reverse_layered a_node_dials_no_more_targets_at_once_than_its_budget_holds
+cargo test -p pod-relay-serve --all-features --lib dial_tests
+sh scripts/plant-each.sh session-t4640-a-dial-holds-no-place relay-t4640-a-place-back-before-its-link
+```
+
+## Done
+
+2026-12-29, commits `8cfb56ef3` and `62f8f755b`. The commands of the Prove pass, and both plants are caught. The whole tests with
+`--all-features`: `pod-session` 250, `pod-relay` 768, `pod-relay-serve` 413, `pod-relay-core` 212, `pod-iroh` 106 and `pod-e2e` 109
+passed, none failed. The tests of the defect:
+
+- `sessions_that_dial_at_one_moment_do_not_pass_the_budget`: 5 dials on a budget of 2 sessions before the fix.
+- `a_node_dials_no_more_targets_at_once_than_its_budget_holds`: the same through the node of `pod-relay`.
+- `a_session_of_the_road_has_one_place_across_its_resumes`: it fails when the road gives the place back before the link takes it.

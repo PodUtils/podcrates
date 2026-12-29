@@ -41,7 +41,7 @@ or from ACME (`pod-acme`, TLS-ALPN-01 on port 443).
   handshake; a session with no link is kept `--resume-deadline` (default
   10 minutes). `--resume-host` names this process in the offer of the
   layer, where several processes share one name. The room of a new session
-  is `pod_relay_core::ssh::layer::Admission`.
+  is a `pod_session::keep::Place` of the keeper, from its handshake on.
 * The targets go through the proxy of the host's `HTTPS_PROXY`,
   `ALL_PROXY` (and their lower-case forms), which `podrelay` reads at its
   start (`ssh::Egress::from_vars`): each checked address of a name is asked

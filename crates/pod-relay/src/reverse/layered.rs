@@ -144,7 +144,8 @@ impl<H: Handler> Layered<H> {
         Settings { pair_window, ..settings }.on_the_pair()
     }
 
-    /// The sessions kept, with a link or waiting for one.
+    /// The sessions kept, with a link or waiting for one. One whose target is
+    /// dialed now has its place in the budget, and is not counted here.
     pub fn kept(&self) -> usize {
         self.keeper.kept()
     }

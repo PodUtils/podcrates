@@ -18,8 +18,9 @@
 //! a link's cap of bytes or of time.
 //!
 //! A new session is let in before its `ACCEPT`, within the budget of replay
-//! buffers, which counts the sessions let in whose target is not dialed yet
-//! (`pod_relay_core::ssh::layer::Admission`); one past it is refused in its
+//! buffers; its place is the keeper's from then on
+//! ([`pod_session::keep::Place`]), so that sessions let in at one moment do
+//! not pass the budget together; one past it is refused in its
 //! handshake, before its client sent a byte of it, so that the client can
 //! take `/connect/` instead.
 //!
@@ -27,7 +28,7 @@
 //! so that a session of the HTTP road can carry a link too.
 
 use std::net::IpAddr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -38,15 +39,15 @@ use crate::ssh::request::refusal;
 use pod_relay::relay::Relay;
 use pod_relay::token::relay_name;
 use pod_relay_core::ssh::asked::asked;
-use pod_relay_core::ssh::layer::{self, Admission, BUDGET, CHANGES};
+use pod_relay_core::ssh::layer::{self, BUDGET, CHANGES};
 use pod_relay_core::ssh::policy::shown;
 use pod_relay_core::ssh::routes::path::LAYER as PATH;
 use pod_relay_core::ssh::said::Of;
 use pod_relay_core::ssh::target::{TOKEN_HEADER, token_of};
-use pod_session::budget::{Census, Tell, holders};
+use pod_session::budget::{Tell, holders};
 use pod_session::far::{self, TARGET_LIMIT};
-use pod_session::keep::Keeper;
-use pod_session::{OsEntropy, Role, Settings};
+use pod_session::keep::{Keeper, Place, admitted_at_once};
+use pod_session::{OsEntropy, Role, SessionId, Settings};
 use pod_ws::server::{self, OriginPolicy};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, DuplexStream};
 use tokio::net::TcpStream;
@@ -68,8 +69,6 @@ pub struct Resumes {
     /// The name of this process, for each link of a session, where several
     /// processes share the name that a client was given.
     name: Option<Relay>,
-    /// The new sessions let in whose target is not dialed yet.
-    admission: Mutex<Admission>,
     sweeping: AtomicBool,
 }
 
@@ -90,8 +89,7 @@ impl Resumes {
     /// `budget` bytes of replay buffers in all; 0 offers no session.
     pub fn new(settings: Settings, budget: usize) -> Resumes {
         let keeper = Arc::new(Keeper::new(settings.resume_deadline));
-        let (admission, sweeping) = (Mutex::new(Admission::default()), AtomicBool::new(false));
-        Resumes { keeper, settings, budget, name: None, admission, sweeping }
+        Resumes { keeper, settings, budget, name: None, sweeping: AtomicBool::new(false) }
     }
 
     /// These sessions, with the lines of the layer (a resume, a resume not
@@ -140,20 +138,15 @@ impl Resumes {
         pod_session::keep::sweep(&self.keeper, &self.sweeping);
     }
 
-    /// Room for one more new session within the budget, counted until the
-    /// keeper holds it ([`Counted`]); else the words of the refusal, which
-    /// the owner hears too, by `say`, once a minute at most.
-    fn reserve(&self, say: &(dyn Fn(&str) + Sync)) -> Result<(), String> {
+    /// The place of the new session `id` within the budget; else the words of
+    /// the refusal, which the owner hears too, by `say`, once a minute at most.
+    fn reserve(&self, id: &SessionId, say: &(dyn Fn(&str) + Sync)) -> Result<Place<'_, TcpStream>, String> {
         let each = self.settings.replay_capacity;
-        let mut admission = self.admission.lock().unwrap_or_else(PoisonError::into_inner);
-        let census = self.keeper.census(each);
-        let held = match admission.reserve(census.held, each, self.budget) {
-            Ok(()) => return Ok(()),
-            Err(held) => held,
+        let census = match self.keeper.reserve(*id, &admitted_at_once(), each, self.budget) {
+            Ok((place, _)) => return Ok(place),
+            Err(census) => census,
         };
-        let shown = Census { held, live: census.live + admission.waiting(), ..census };
-        drop(admission);
-        let reason = layer::refusal(shown.sessions(), self.budget, &holders(&shown));
+        let reason = layer::refusal(census.sessions(), self.budget, &holders(&census));
         // The lock of the lines goes before the line is said.
         let said = self.keeper.told().refusal(tokio::time::Instant::now());
         if said {
@@ -223,65 +216,68 @@ pub fn link(ssh: &Arc<Ssh>, host: String, planned: Plan, of: Of) -> DuplexStream
     tokio::spawn(async move {
         let dial_ssh = ssh.clone();
         let open = || async move { target(&host, &planned, &dial_ssh).await };
-        serve_link(ours, &ssh, open, &of).await;
+        let say = |line: &str| ssh.event(line);
+        serve_link(ours, &ssh.resumes, open, &say, || ssh.event_of(&of, "layer resumed")).await;
     });
     theirs
 }
 
 /// The layer on one link: its handshake, then a resume goes on with the
-/// target that its session kept, and a new session reaches its target with
-/// `open`, after the handshake, so a link that never completes one costs no
-/// dial. A new session past the budget is refused in its handshake
-/// ([`Resumes::reserve`]); one whose target cannot be reached ends at once,
-/// its reason in a `CLOSE`.
-async fn serve_link<L, O, F>(link: L, ssh: &Ssh, open: O, of: &Of)
-where
+/// target that its session kept, which `resumed` hears of, and a new session
+/// reaches its target with `open`, after the handshake, so a link that never
+/// completes one costs no dial. A new session past the budget is refused in
+/// its handshake ([`Resumes::reserve`]); one whose target cannot be reached
+/// ends at once, its reason in a `CLOSE`.
+async fn serve_link<L, O, F>(
+    link: L,
+    resumes: &Resumes,
+    open: O,
+    say: &(dyn Fn(&str) + Sync),
+    resumed: impl FnOnce() + Send,
+) where
     L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     O: FnOnce() -> F,
     F: std::future::Future<Output = Result<TcpStream, String>>,
 {
-    let resumes = &ssh.resumes;
     let keeper = &resumes.keeper;
-    let let_in = AtomicBool::new(false);
-    let say = |line: &str| ssh.event(line);
-    let room: far::Room<'_> = &|| resumes.reserve(&say).map(|()| let_in.store(true, Ordering::SeqCst));
+    // The place of a new session, until the session ended: the keeper's link
+    // takes it over, so it counts one time and at each moment.
+    let place = Mutex::new(None);
+    let room: far::Room<'_> = &|id| {
+        *place.lock().unwrap_or_else(PoisonError::into_inner) = Some(resumes.reserve(id, say)?);
+        Ok(())
+    };
     let accepted =
         far::accept_with_room(link, Role::NODE, resumes.settings, &keeper.sessions, &mut OsEntropy, Some(room)).await;
-    // A session let in is counted until the keeper holds it, or it ended.
-    let counted = let_in.load(Ordering::SeqCst).then(|| Counted(&resumes.admission));
     // A link that never completed its handshake, or had no room: nothing
     // to keep.
     let Ok(accepted) = accepted else { return };
     if accepted.established().resumed {
         // The handshake proved the session's secret on this new link.
-        ssh.event_of(of, "layer resumed");
+        resumed();
         let _ = keeper.run_resumed(accepted).await;
         return;
     }
+    // A place goes back before the `CLOSE`, which waits for the client.
     match tokio::time::timeout(TARGET_LIMIT, open()).await {
         Ok(Ok(target)) => {
-            // The keeper charges it from here on.
-            drop(counted);
             keeper.run_new(accepted, target).await;
         }
         Ok(Err(why)) => {
+            drop(place);
             accepted.close(&format!("the relay could not reach its target: {why}"), &keeper.sessions).await;
         }
         Err(_) => {
+            drop(place);
             let reason = format!("the target did not answer the relay within {} s", TARGET_LIMIT.as_secs());
             accepted.close(&reason, &keeper.sessions).await;
         }
     }
 }
 
-/// A new session let in, counted in the budget until the keeper charges it.
-struct Counted<'a>(&'a Mutex<Admission>);
-
-impl Drop for Counted<'_> {
-    fn drop(&mut self) {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).release();
-    }
-}
+#[cfg(test)]
+#[path = "layer/dial_tests.rs"]
+mod dial_tests;
 
 #[cfg(test)]
 mod tests {
@@ -316,27 +312,5 @@ mod tests {
         assert_eq!(none.offer()["layer"], false);
         let short = Resumes::new(Settings::default(), 4 * MIB - 1);
         assert_eq!(short.offer()["layer"], false, "less than one buffer holds no session");
-    }
-
-    /// Two sessions let in at once do not pass the budget together: each
-    /// counts until the keeper charges it, and a refused one counts nothing;
-    /// the owner hears the refusal.
-    #[tokio::test]
-    async fn a_new_session_counts_until_its_target_is_dialed() {
-        let resumes = Resumes::new(Settings::default(), 8 * MIB);
-        let said = Mutex::new(Vec::new());
-        let say = |line: &str| said.lock().unwrap().push(line.to_string());
-        assert_eq!(resumes.reserve(&say), Ok(()));
-        let first = Counted(&resumes.admission);
-        assert_eq!(resumes.reserve(&say), Ok(()));
-        let words = resumes.reserve(&say).unwrap_err();
-        let head = "this relay keeps 2 resumable sessions (8 MiB of replay buffers): 2 with a link";
-        assert!(words.starts_with(head), "{words}");
-        assert!(words.ends_with(CHANGES), "{words}");
-        assert_eq!(resumes.admission.lock().unwrap().waiting(), 2, "the refused one counts nothing");
-        assert_eq!(*said.lock().unwrap(), vec![format!("layer: {words}")], "the owner hears it");
-        drop(first);
-        assert_eq!(resumes.admission.lock().unwrap().waiting(), 1);
-        assert_eq!(resumes.reserve(&say), Ok(()), "room again");
     }
 }
