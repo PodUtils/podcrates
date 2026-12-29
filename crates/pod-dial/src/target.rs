@@ -160,8 +160,8 @@ impl Target {
     }
 
     /// Keep one connection open ahead of each [`Target::open`], until the
-    /// [`Held`] is dropped. It starts a task on the runtime of the caller. One
-    /// target has one [`Held`]: a second one ends at once.
+    /// [`Held`] is dropped. It starts a task on the runtime of the caller. A
+    /// second [`Held`] of one target waits for the end of the first one.
     pub fn hold(&self) -> Held {
         Held::start(self.0.clone())
     }

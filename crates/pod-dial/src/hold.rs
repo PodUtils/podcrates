@@ -1,7 +1,6 @@
 //! The connection that waits ahead: opened, watched, proved again, renewed, and
 //! given to one caller.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -60,8 +59,8 @@ pub(crate) struct Place {
     waiting: Mutex<Option<Waiting>>,
     /// A caller took the connection.
     taken: Notify,
-    /// A [`Held`] has the place.
-    held: AtomicBool,
+    /// The one [`Held`] that has the place.
+    held: tokio::sync::Mutex<()>,
     pub(crate) times: Times,
 }
 
@@ -88,20 +87,21 @@ impl std::fmt::Debug for Held {
 
 impl Held {
     pub(crate) fn start(inner: Arc<Inner>) -> Held {
-        let (alive, gone) = oneshot::channel();
+        let (alive, mut gone) = oneshot::channel::<()>();
         let task = tokio::spawn(async move {
-            if inner.place.held.swap(true, Ordering::SeqCst) {
-                return Error::new("usage", Stage::Host, Class::Usage, "the target keeps a connection ahead already");
-            }
+            let left = || Error::lost("the caller needs no connection ahead");
+            let _place = tokio::select! {
+                place = inner.place.held.lock() => place,
+                _ = &mut gone => return left(),
+            };
             let ended = tokio::select! {
                 ended = inner.holding() => ended,
-                _ = gone => Error::lost("the caller needs no connection ahead"),
+                _ = &mut gone => left(),
             };
-            let left = inner.place.lock().take();
-            if let Some(waiting) = left {
+            let waiting = inner.place.lock().take();
+            if let Some(waiting) = waiting {
                 close(&waiting.session).await;
             }
-            inner.place.held.store(false, Ordering::SeqCst);
             ended
         });
         Held { task: Some(task), _alive: alive }

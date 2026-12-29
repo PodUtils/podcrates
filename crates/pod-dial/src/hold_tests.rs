@@ -163,6 +163,7 @@ async fn nothing_waits_at_a_server_that_dials_at_once() {
     assert_eq!(told.count(event::WAITING), 0);
 }
 
+/// A caller can drop one and ask for the next at once.
 #[tokio::test]
 async fn a_target_keeps_one_connection_ahead() {
     pod_testkit::need_loopback!();
@@ -171,15 +172,15 @@ async fn a_target_keeps_one_connection_ahead() {
     let (target, told) = client(&dir, served.at);
     let first = target.hold();
     told.until(event::WAITING, 1).await;
-    let ended = soon("the second one", target.clone().hold().ended()).await;
-    assert_eq!((ended.word(), ended.exit_code()), ("usage", 64));
-    assert_eq!(served.portal.status().ahead, 1, "the first one goes on");
+    let _second = target.clone().hold();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!((served.portal.status().ahead, told.count(event::WAITING)), (1, 1), "two wait");
     drop(first);
-    until("the free place", || !target.0.place.held.load(Ordering::SeqCst)).await;
-    let _again = target.hold();
     told.until(event::WAITING, 2).await;
+    until("one connection ahead", || served.portal.status().ahead == 1).await;
+    login(&mut target.open().await.unwrap()).await;
+    assert_eq!(told.count(event::TAKEN), 1);
 }
-
 /// The proof: the command of the config, run again while a connection waits.
 #[cfg(unix)]
 mod proof {
