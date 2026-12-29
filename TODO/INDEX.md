@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1736 entries: 228 open, 70 partial, 11 blocked, 1427 done.**
+**1738 entries: 227 open, 71 partial, 11 blocked, 1429 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 13 | 30 | 0 | 391 | 434 |
-| P2 | 109 | 21 | 7 | 753 | 890 |
+| P1 | 13 | 30 | 0 | 393 | 436 |
+| P2 | 108 | 22 | 7 | 753 | 890 |
 | P3 | 106 | 17 | 4 | 277 | 404 |
-| **All** | 228 | 70 | 11 | 1427 | 1736 |
+| **All** | 227 | 71 | 11 | 1429 | 1738 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1360,7 +1360,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-2277](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`, `pod-hostprobe`: the subordinate range of the caller in the user namespace of the rung (PodUtils/podvm#754, ask 1) |
 | [T-2278](podvm.md) | P2 | S | M6 | feature | done | `pod-enter`: the ids of `Plan::userns_ids` with no nested user namespace where the caller's namespace maps them (PodUtils/podvm#754, ask 2) |
 | [T-2279](fleet.md) | P2 | S | M8 | feature | done | `pod-release`: `manifest` reads the hypervisor manifests of podos (`podos-artifact-1` with `version`, `release`, `arch`, the roles `binary`, `data`, `components`, `linked`, `source`) (PodUtils/podos#16) |
-| [T-2280](relay.md) | P2 | S | M2 | defect | open | `pod-session`: `a_session_moves_before_each_cap` said a loss two times in 244 runs under load |
+| [T-2280](relay.md) | P2 | S | M2 | defect | partial | `pod-session`: `a_session_moves_before_each_cap` said a loss two times in 244 runs under load |
 | [T-2320](podvm.md) | P1 | S | M6 | defect | done | `pod-enter`: the `binfmt_misc` instance of `Plan::qemu` ends with the old root, so a foreign program of the payload gives `ENOEXEC` (PodUtils/podvm#749, ask 1) |
 | [T-2321](podvm.md) | P1 | S | M6 | defect | done | `pod-hostprobe`: `shed_registered_fds` in a second `clone_fork` closes descriptors that the child reused, so the writer of `ns_lock::by_fork` reads `EBADF` (PodUtils/podvm#749, ask 2) |
 | [T-2322](podvm.md) | P2 | S | M6 | defect | done | `pod-oci`: `Reference::parse` reads the component after a scheme by the rule of a bare name, so `http://x/y` names `registry-1.docker.io` (PodUtils/podvm#751, ask 1) |
@@ -1781,5 +1781,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4644](relay.md) | P3 | S | M4 | defect | done | `podrelay`: a renewal of a pair with no token gives no hint of the place of the token |
 | [T-4645](services.md) | P2 | S | M5 | chore | done | `pod-services`: `ajam-relay` at the version 2026-12-29-r1 |
 | [T-4646](relay.md) | P1 | S | M4 | defect | done | `podrelay`: a late frame of a closed session closes its node |
+| [T-4647](relay.md) | P1 | M | M2 | feature | done | `pod-session`: a session moves to a faster road, and a late retry stays short |
+| [T-4648](relay.md) | P1 | M | M2 | feature | done | `pod-ways`: the roads of a session and the doors of a node on one keeper |
 | [T-4650](relay.md) | P2 | M | M5 | chore | done | CI runs the proofs that a change needs |
 | [T-4653](relay.md) | P2 | S | M5 | defect | open | `pod-relay`: the test of the published queue fails in some runs |

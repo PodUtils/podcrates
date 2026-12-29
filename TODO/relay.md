@@ -15698,7 +15698,7 @@ cargo test -p pod-offline --all-features spool
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -15745,6 +15745,12 @@ the test or of the code (`docs/development.md`).
 ```sh
 for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_session_moves_before_each_cap || break; done
 ```
+
+## Done
+
+2026-12-30. A link met its cap when the handshake of the new link took longer than the margin, which was a time at the pace
+of the test. The test now gives both ends a window and moves at `resume::move_under`, so the count of bytes of the old link
+does not depend on a time. Tests: `a_session_moves_before_each_cap`.
 
 # T-2346: `pod-relay`: the line of the node "could not connect to the relay" keeps "(os error N)" (PodUtils/podssh#389, ask 3)
 
@@ -20643,3 +20649,86 @@ sh scripts/ci/gates-test.sh
 ## Done
 
 2026-12-30, commits `805a1c945` to `aea258e21`. `scripts/check-workflows.py` and `scripts/ci/gates-test.sh` pass. Not measured: the runs on GitHub and their times; `docs/HANDOFF.md` has the checks after the push.
+
+# T-4647: `pod-session`: a session moves to a faster road, and a late retry stays short
+
+**Source:** the design of the three ways, piece 4.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+The driver opened a link beside the active one only at a limit of the relay or after silence, so a healthy slow link could
+not take an offer. A late retry used the shared pause of 30 s, scaled by up to 1.5, and the time for the first byte did not
+cover the dial.
+
+## Premise
+
+Measured on `v0.99.0`: a dial of 4 s followed by silence took 34 s on each of four attempts, and a retry paused 5.381 s.
+
+## Approach
+
+The caller gives `resume::run_with_offers` a channel of offers and the roads. A better road needs two answers from two new
+dials, with a gain of 20 % and of 20 ms. The old link carries the session until the client confirms the new one, and then it
+retires. A move waits one minute after the one before. After a loss the first byte has 6, 12 and 24 s, and the pauses stay
+below 5 s.
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features
+cargo test -p pod-session --all-features --test session_better_policy --test session_deadline
+```
+
+## Done
+
+2026-12-30, commits `05dbf6526`, `56ff12f5b`, `5145721d1` and `699e47b7c`. Tests: `lines_and_64_mib_echo_cross_both_changes`,
+`a_confirmation_lost_in_transit_loses_and_doubles_no_byte`, `the_link_carries_and_acknowledges_while_the_new_one_proves_itself`,
+`retry_pauses_stay_short_and_spread_at_the_cap`. Not proven: round trips of real roads; the offers of the tests give them.
+
+# T-4648: `pod-ways`: the roads of a session and the doors of a node on one keeper
+
+**Source:** the design of the three ways, piece 5.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** done
+
+## Problem
+
+Both consumers need one choice of roads at the first link and at each resume. A door that fails must leave the other doors in
+service.
+
+## Premise
+
+The workspace of `v0.99.0` has no package `pod-ways`. The client of `pod-session` returns the bytes of its greeting, and its
+keeper takes links of any door.
+
+## Approach
+
+The crate `pod-ways` supplies the traits of a road and of a door, a race of greetings with rescue roads, and a supervisor of
+the doors with one keeper.
+
+1. The rank of a road decides: the rescue group, then the order of the caller, then the cost. A measured time does not rank
+   two roads of different ranks. Between two roads of one rank the faster one takes the session.
+2. Each move back to a better road doubles the wait before the next probe, up to 32 minutes.
+3. A refused road rests from 1 to 15 minutes and is asked again. No refusal ends the session, and no road is given up.
+4. A door that failed comes back after 1 s, then later, up to 30 s, each time with a random part.
+
+## Prove
+
+```sh
+cargo test -p pod-ways --all-features
+```
+
+## Done
+
+2026-12-30, commits `ee8c8762a`, `248c0c5df`, `87ac6e502` and `11508d5ea`. Tests:
+`three_cuts_one_return_and_one_application_start`, `a_refused_road_rests_and_is_asked_again`,
+`a_session_returns_from_a_rescue_road_and_stays`, `doors_of_a_dead_relay_come_back_spread_and_seldom`. Not proven: real
+roads; the tests use made-up ones.
+
