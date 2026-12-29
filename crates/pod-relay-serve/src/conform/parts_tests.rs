@@ -43,7 +43,7 @@ fn each_document_of_this_build_passes_each_part() {
 
 #[test]
 fn a_newer_contract_passes_with_a_remark_while_its_parts_hold() {
-    for newer in ["2026-12-25-r10", "2027-01-02-r1"] {
+    for newer in ["2026-12-29-r10", "2027-01-02-r1"] {
         for relay in Relay::ALL {
             let text = at(relay, &text(relay, Kind::Worker), newer);
             let Verdict::Noted(words) = version(relay, &text) else { panic!("{:?}", version(relay, &text)) };
