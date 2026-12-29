@@ -262,6 +262,11 @@ impl Handing {
         std::thread::spawn(move || match serves(to, &handing.entry) {
             Some(new) => {
                 let mut kept = handing.kept();
+                // This server stopped while the new one started. Its connections can go on
+                // for a long time, and the port is not its own any more.
+                if kept.closed {
+                    return;
+                }
                 let mut old = std::mem::take(&mut kept.old);
                 // Nobody else tells the servers before this one.
                 if new.is_none() || !ask.chain {

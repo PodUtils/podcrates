@@ -56,6 +56,33 @@ async fn a_listener_on_trial_comes_back_when_the_new_server_ends() {
     let _ = std::fs::remove_dir(&dir.0);
 }
 
+/// A server that stops while a new one takes its listener keeps none: the port is
+/// free when the new server ends, also while the old one still has connections.
+#[tokio::test]
+async fn a_server_that_stopped_keeps_no_listener_for_a_late_new_one() {
+    pod_testkit::need_loopback!();
+    let limit = pod_testkit::host::scaled(Duration::from_secs(20));
+    let dir = Leaf(pod_testkit::host::socket_dir("portal-replace-late"));
+    std::fs::create_dir_all(&dir.0).unwrap();
+    let leaf = Leaf(dir.0.join("p"));
+    let here = files::bind_staged(&leaf.0, 0o600).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = listener.local_addr().unwrap();
+    let handing = Handing::new(listener, [7; 32], Old::default());
+    assert_eq!(handing.answer(&json!({ "listen": at, "to": leaf.0 })).unwrap()["handed"], true);
+    let (listens, new) = taken(&here);
+    handing.close();
+    Old(vec![new]).serves(&[7; 32]).unwrap();
+    drop(listens);
+    let deadline = Instant::now() + limit;
+    while let Err(e) = TcpListener::bind(at) {
+        assert!(Instant::now() < deadline, "the old server holds the port: {e}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    drop(leaf);
+    let _ = std::fs::remove_dir(&dir.0);
+}
+
 /// The end of the stream with no word is the death of a new server that holds
 /// it: the old one has its listener again. It has it not for a new server that
 /// let other requests in, or that says nothing of that, as an older version.

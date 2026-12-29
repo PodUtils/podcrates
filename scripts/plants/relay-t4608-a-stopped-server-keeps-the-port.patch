@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/bin/podportal/replace.rs b/crates/pod-portal/src/bin/podportal/replace.rs
+index 598f760f1..79379ccc7 100644
+--- a/crates/pod-portal/src/bin/podportal/replace.rs
++++ b/crates/pod-portal/src/bin/podportal/replace.rs
+@@ -264,7 +264,7 @@ impl Handing {
+                 let mut kept = handing.kept();
+                 // This server stopped while the new one started. Its connections can go on
+                 // for a long time, and the port is not its own any more.
+-                if kept.closed {
++                if false && kept.closed {
+                     return;
+                 }
+                 let mut old = std::mem::take(&mut kept.old);
