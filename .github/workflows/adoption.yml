@@ -40,13 +40,35 @@ env:
   ZIGBUILD_SHA256: 3998775f170be8a24708d75f08f6778593f5cf334a1e697dac7e82dee4e76b79
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      consumers: ${{ steps.select.outputs.consumers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find consumers with trials
+        id: select
+        run: |
+          python3 - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          consumers = [name for name in ("podssh", "podnet", "podvm")
+                       if any((Path("adoption") / name).glob("*.patch"))]
+          print("consumers=" + json.dumps(consumers))
+          PYTHON
+
   adoption:
+    needs: plan
+    if: needs.plan.outputs.consumers != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        consumer: [podssh, podnet, podvm]
+        consumer: ${{ fromJSON(needs.plan.outputs.consumers) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

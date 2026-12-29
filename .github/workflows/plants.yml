@@ -35,14 +35,45 @@ permissions:
 # shard about the same count; a shard of a heavy group (relay) needs more
 # than 60 minutes, so the limit is 90 (T-1871).
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      shards: ${{ steps.select.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select plant shards
+        id: select
+        env:
+          BASE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          python3 -I scripts/ci/plant-plan.py --self-test
+          if [ -n "$BASE" ]; then
+            api="repos/$GITHUB_REPOSITORY/actions/workflows/plants.yml/runs"
+            state=$(gh api "$api?branch=main&event=push&head_sha=$BASE&per_page=1" \
+              --jq '.workflow_runs[0].conclusion' || true)
+            if [ "$state" = success ]; then export PROVEN_BASE="$BASE"; fi
+          fi
+          shards=$(python3 -I scripts/ci/plant-plan.py)
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
   plants:
+    needs: plan
     name: plants (shard ${{ matrix.shard }} of 8)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,4 +121,9 @@ jobs:
           version-type: strict
       - name: Each plant of the shard is caught
         # The ids are words with no space: the split of the shell is the list.
-        run: sh scripts/plant-each.sh $(python3 -I scripts/plant-shard.py 8 ${{ matrix.shard }})
+        run: |
+          set -eu
+          ids=$(python3 -I scripts/plant-shard.py 8 ${{ matrix.shard }})
+          read -ra plants <<< "$ids"
+          test "${#plants[@]}" -gt 0
+          sh scripts/plant-each.sh "${plants[@]}"
