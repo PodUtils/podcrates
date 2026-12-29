@@ -1,0 +1,6 @@
+# The socket wakes only the last one that looked at it, which nobody may poll (T-4595).
+ENTRY=T-4595
+GROUP=ws
+EXPECT='test the_socket_wakes_the_reader_behind_a_ping_that_is_held \.\.\. FAILED'
+RUN='cargo test -p pod-ws --all-features --test pings_cross'
+LIMIT=1800

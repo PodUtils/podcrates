@@ -19619,6 +19619,10 @@ With the resumable layer the stream has a pause of 30 s, then a resume, and no b
    end reads on, so no circle can form.
 6. A wait for the writer fails when no byte went and no writer had its turn for the bound of a write. The session sends no more then,
    and a Close after it does not wait. A line of writers on a slow link has no bound while bytes go. The bound of one frame stays.
+7. A look that comes more than 5 s after that bound is one of a program that stood still, or of a caller that polled nothing. The wait
+   then starts again.
+8. A poll reads whether the session is cut with the way out in hand. A send that is dropped in its middle on another thread cuts the
+   session before it gives the way back, so no Ping goes as the rest of its frame.
 
 Data, texts and a Close still take the lock, as each is a write in its order. One that is held in its middle and not polled stops the
 others until the bound of point 6. Its caller must poll it or drop it.
@@ -19629,5 +19633,7 @@ others until the bound of point 6. Its caller must poll it or drop it.
 cargo test -p pod-ws --all-features --test pings_cross
 cargo test -p pod-ws --all-features --lib owed
 sh scripts/plant-each.sh ws-pong-waits-for-the-writer ws-pong-waits-for-room ws-pong-cut-by-the-next-frame ws-pong-forgotten-by-the-writer
-sh scripts/plant-each.sh ws-ping-waits-in-the-line ws-line-of-writers-has-no-bound
+sh scripts/plant-each.sh ws-ping-waits-in-the-line ws-line-of-writers-has-no-bound ws-ping-after-a-cut
+sh scripts/plant-each.sh ws-line-ends-after-a-pause ws-socket-wakes-the-last-one
+cargo test -p pod-relay --all-features --test reverse_ping_full
 ```

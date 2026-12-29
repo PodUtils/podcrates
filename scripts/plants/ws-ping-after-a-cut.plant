@@ -1,0 +1,6 @@
+# A Ping looks for the cut before it has the way out, and goes as the rest of a frame (T-4595).
+ENTRY=T-4595
+GROUP=ws
+EXPECT='test session::owed::tests::a_ping_behind_a_send_that_is_cut_at_that_moment_does_not_go \.\.\. FAILED'
+RUN='cargo test -p pod-ws --all-features --lib owed'
+LIMIT=1800

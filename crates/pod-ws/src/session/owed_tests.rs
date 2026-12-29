@@ -16,8 +16,10 @@ use crate::server;
 
 /// What the pipe under each stream holds, each way.
 const HOLDS: usize = 4096;
-/// The bound of each wait, for a slow host.
-const LIMIT: Duration = Duration::from_secs(60);
+/// The bound of the wait for one Pong. It is well under the bound of a write, at
+/// which a sender looks again: a wake that was lost would hide behind that.
+const LIMIT: Duration = Duration::from_secs(25);
+const _: () = assert!(LIMIT.as_secs() * 2 < WRITE_TIMEOUT.as_secs());
 
 type End<S> = Arc<RelaySession<S>>;
 
@@ -125,12 +127,34 @@ where
     let writers = [writes(&client), writes(&server)];
     let readers = [reads(&client, MESSAGES * SIZE), reads(&server, MESSAGES * SIZE)];
     for reader in readers {
-        let read = tokio::time::timeout(LIMIT, reader).await.expect("neither end stands still");
+        let limit = pod_testkit::host::scaled(LIMIT);
+        let read = tokio::time::timeout(limit, reader).await.expect("neither end stands still");
         assert_eq!(read.unwrap(), MESSAGES * SIZE);
     }
     for writer in writers {
         writer.await.unwrap();
     }
+}
+
+/// A send is dropped in its middle just before a Ping takes the way out: the
+/// Ping does not go as the rest of that frame.
+#[tokio::test(start_paused = true)]
+async fn a_ping_behind_a_send_that_is_cut_at_that_moment_does_not_go() {
+    let (near, mut far) = tokio::io::duplex(HOLDS);
+    let client = Arc::new(RelaySession::new(near, Vec::new(), None, WRITE_TIMEOUT));
+    let sender = client.clone();
+    let mut held = Box::pin(async move { sender.send_binary(&[7; 2 * HOLDS]).await });
+    assert!(poll_fn(|cx| Poll::Ready(held.as_mut().poll(cx).is_pending())).await);
+    // Room for a Ping.
+    let mut start = vec![0u8; HOLDS];
+    tokio::io::AsyncReadExt::read_exact(&mut far, &mut start).await.unwrap();
+    *client.owed.gap.lock().unwrap() = Some(Box::new(move || drop(held)));
+    let sent = client.send_ping(b"late").await;
+    assert!(matches!(sent, Err(SessionError::WriteStalled(_))), "{sent:?}");
+    drop(client);
+    let mut rest = Vec::new();
+    tokio::io::AsyncReadExt::read_to_end(&mut far, &mut rest).await.unwrap();
+    assert!(rest.is_empty(), "{} bytes went after the cut", rest.len());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

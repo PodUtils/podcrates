@@ -30,6 +30,7 @@ use std::pin::Pin;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, MutexGuard};
 use std::task::{Context, Poll, Wake, Waker, ready};
+use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncWrite, WriteHalf};
 use tokio::sync::Notify;
@@ -49,7 +50,14 @@ pub(super) struct Owed {
     /// When a byte last went, or a writer last had its turn.
     moved: std::sync::Mutex<Option<Instant>>,
     wakes: Arc<Wakes>,
+    /// What another thread does just before a poll takes the way out.
+    #[cfg(test)]
+    gap: std::sync::Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
+
+/// A look at a bound that comes so long after it is one of a program that
+/// stood still, or of a caller that polled nothing: the wait starts again.
+const LATE: Duration = Duration::from_secs(5);
 
 /// Wakes each one that waits for a frame to go: the socket has room, the way
 /// out is free, or a frame went.
@@ -113,9 +121,16 @@ impl Owed {
         *self.moved.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
     }
 
-    /// The later one of `since` and of the last move.
-    fn still_since(&self, since: Instant) -> Instant {
-        self.moved.lock().unwrap_or_else(|e| e.into_inner()).map_or(since, |moved| moved.max(since))
+    /// The end of a wait of `bound` that began at `since`, or at the last move
+    /// after it; `None` once it is over ([`LATE`]).
+    fn until(&self, since: &mut Instant, bound: Duration) -> Option<Instant> {
+        let moved = *self.moved.lock().unwrap_or_else(|e| e.into_inner());
+        let (now, until) = (Instant::now(), moved.map_or(*since, |moved| moved.max(*since)) + bound);
+        if now > until + LATE {
+            *since = now;
+            return Some(now + bound);
+        }
+        (now < until).then_some(until)
     }
 }
 
@@ -137,17 +152,16 @@ impl<'a, S> Turn<'a, S> {
     /// nothing: the session sends no more, and each later frame hears it at
     /// once.
     pub(super) async fn half(&mut self) -> Result<&mut WriteHalf<S>, SessionError> {
-        let (session, started) = (self.session, Instant::now());
+        let (session, mut started) = (self.session, Instant::now());
         let line = session.writer.lock();
         tokio::pin!(line);
         let half = loop {
             if session.cut.load(Ordering::SeqCst) {
                 return Err(session.was_cut());
             }
-            let until = session.owed.still_since(started) + session.write_timeout;
-            if Instant::now() >= until {
+            let Some(until) = session.owed.until(&mut started, session.write_timeout) else {
                 return Err(session.stalled());
-            }
+            };
             tokio::select! {
                 biased;
                 half = &mut line => break half,
@@ -233,14 +247,14 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
             self.pay().await;
             let until = {
                 let mut state = self.owed.state();
-                let until = state.since.map(|since| self.owed.still_since(since) + self.write_timeout);
-                if until.is_some_and(|until| Instant::now() >= until) {
+                let until = state.since.as_mut().map(|since| self.owed.until(since, self.write_timeout));
+                if until == Some(None) {
                     state.fail(self.stalled());
                 }
                 if let Some(value) = done(&mut state) {
                     return value;
                 }
-                until.filter(|_| state.any())
+                until.flatten()
             };
             tokio::select! {
                 () = woken => {}
@@ -264,16 +278,32 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         // Looked at again after the way out is given back: a frame that came
         // meanwhile found it taken.
         while self.owed.state().any() {
-            if self.cut.load(Ordering::SeqCst) {
+            let cut = || self.cut.load(Ordering::SeqCst);
+            // A session that is cut says so though its way out is held.
+            let way = if cut() { None } else { self.way() };
+            // Read with the way out in hand: a send that was dropped in its
+            // middle on another thread cuts the session, then gives the way
+            // back. A look before that alone would send this frame as the rest
+            // of that one.
+            if cut() {
                 self.owed.state().fail(self.was_cut());
                 self.owed.wakes.0.notify_waiters();
                 return;
             }
-            let Ok(mut half) = self.writer.try_lock() else { return };
+            let Some(mut half) = way else { return };
             if !matches!(self.poll_owed(&mut half, &mut Context::from_waker(&waker)), Poll::Ready(Ok(()))) {
                 return;
             }
         }
+    }
+
+    /// The way out, where no writer has it.
+    fn way(&self) -> Option<tokio::sync::MutexGuard<'_, WriteHalf<S>>> {
+        #[cfg(test)]
+        if let Some(meanwhile) = self.owed.gap.lock().unwrap().take() {
+            meanwhile();
+        }
+        self.writer.try_lock().ok()
     }
 
     /// What waits, out, for the one that has the way out. `Pending`: there is

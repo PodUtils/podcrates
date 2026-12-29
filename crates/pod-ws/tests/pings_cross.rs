@@ -243,6 +243,39 @@ async fn a_frame_behind_a_send_that_nobody_polls_fails_at_the_bound() {
     assert_eq!(started.elapsed(), Duration::ZERO, "no second wait");
 }
 
+/// The program stood still for longer than the bound of a write, as on a host
+/// that was paused, and a sender in the line looks first: its wait starts again,
+/// and the session goes on. The bound still holds after that.
+#[tokio::test(start_paused = true)]
+async fn a_program_that_stood_still_cuts_no_session() {
+    for goes_on in [true, false] {
+        let (client, mut far) = client();
+        // One more poll sends the rest of it, once there is room.
+        let mut held = std::pin::pin!(client.send_binary(&[1; HOLDS + 100]));
+        assert!(poll_fn(|cx| Poll::Ready(held.as_mut().poll(cx).is_pending())).await);
+        let (sender, pinger) = (client.clone(), client.clone());
+        let next = tokio::spawn(async move { sender.send_binary(b"next").await });
+        let ping = tokio::spawn(async move { pinger.send_ping(b"p").await });
+        sleep(Duration::from_millis(1)).await;
+        tokio::time::advance(3 * WRITE_TIMEOUT).await;
+        sleep(SOON).await;
+        assert!(!next.is_finished() && !ping.is_finished(), "the waits start again");
+        if goes_on {
+            far.read_exact(&mut vec![0u8; HOLDS]).await.unwrap();
+            held.await.expect("the rest of the frame");
+            next.await.unwrap().expect("the next frame");
+            ping.await.unwrap().expect("the Ping");
+            client.send_close(1000, "").await.expect("the session goes on");
+        } else {
+            let started = Instant::now();
+            for sent in [next, ping] {
+                assert!(matches!(sent.await.unwrap(), Err(SessionError::WriteStalled(_))));
+            }
+            assert!(started.elapsed() < WRITE_TIMEOUT + SOON, "{:?}", started.elapsed());
+        }
+    }
+}
+
 /// Four senders in line on a slow link that lives: the last one waits for longer
 /// than the bound of one write, and each message goes. A Pong and a Ping go too.
 #[tokio::test(start_paused = true)]

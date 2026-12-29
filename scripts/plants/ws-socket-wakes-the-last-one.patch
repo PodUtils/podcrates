@@ -1,0 +1,32 @@
+diff --git a/crates/pod-ws/src/session/owed.rs b/crates/pod-ws/src/session/owed.rs
+index 61640eb9c..025e56a28 100644
+--- a/crates/pod-ws/src/session/owed.rs
++++ b/crates/pod-ws/src/session/owed.rs
+@@ -266,15 +266,14 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
+     /// Send what waits as far as it goes now. It never waits.
+     pub(super) async fn pay(&self) {
+         // Out of the budget of the task: a spent budget is not a full socket.
+-        unconstrained(poll_fn(|_| {
+-            self.pay_now();
++        unconstrained(poll_fn(|cx| {
++            self.pay_now(cx.waker());
+             Poll::Ready(())
+         }))
+         .await;
+     }
+ 
+-    fn pay_now(&self) {
+-        let waker = Waker::from(self.owed.wakes.clone());
++    fn pay_now(&self, waker: &Waker) {
+         // Looked at again after the way out is given back: a frame that came
+         // meanwhile found it taken.
+         while self.owed.state().any() {
+@@ -291,7 +290,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
+                 return;
+             }
+             let Some(mut half) = way else { return };
+-            if !matches!(self.poll_owed(&mut half, &mut Context::from_waker(&waker)), Poll::Ready(Ok(()))) {
++            if !matches!(self.poll_owed(&mut half, &mut Context::from_waker(waker)), Poll::Ready(Ok(()))) {
+                 return;
+             }
+         }

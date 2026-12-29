@@ -1,0 +1,6 @@
+# A program that stood still cuts its session at the first look (T-4595).
+ENTRY=T-4595
+GROUP=ws
+EXPECT='test a_program_that_stood_still_cuts_no_session \.\.\. FAILED'
+RUN='cargo test -p pod-ws --all-features --test pings_cross'
+LIMIT=1800

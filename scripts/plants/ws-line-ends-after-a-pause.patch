@@ -1,0 +1,13 @@
+diff --git a/crates/pod-ws/src/session/owed.rs b/crates/pod-ws/src/session/owed.rs
+index 61640eb9c..385e84258 100644
+--- a/crates/pod-ws/src/session/owed.rs
++++ b/crates/pod-ws/src/session/owed.rs
+@@ -57,7 +57,7 @@ pub(super) struct Owed {
+ 
+ /// A look at a bound that comes so long after it is one of a program that
+ /// stood still, or of a caller that polled nothing: the wait starts again.
+-const LATE: Duration = Duration::from_secs(5);
++const LATE: Duration = Duration::from_secs(1 << 30);
+ 
+ /// Wakes each one that waits for a frame to go: the socket has room, the way
+ /// out is free, or a frame went.
