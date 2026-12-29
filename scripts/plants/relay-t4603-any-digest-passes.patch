@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/program.rs b/crates/pod-portal/src/program.rs
+--- a/crates/pod-portal/src/program.rs
++++ b/crates/pod-portal/src/program.rs
+@@ -161,7 +161,7 @@
+             }
+         }
+         By::Digest { sha256, .. } => {
+-            if known.digest(process).map_err(|_| Not::Hidden)? != *sha256 {
++            if known.digest(process).map_err(|_| Not::Hidden)?.len() != sha256.len() {
+                 return Err(Not::Foreign);
+             }
+         }

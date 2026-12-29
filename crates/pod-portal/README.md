@@ -241,7 +241,7 @@ secret, an address or a path of the host.
 | `beyond_loopback` | 502 | a socket of the process listens on an address that is not the loopback |
 | `owner_file_missing` | 502 | there is no owner file |
 | `owner_file_bad` | 502 | the owner file cannot be read, is over 4 KiB or does not parse |
-| `owner_changed` | 502 | the process ended, its start time is another one, or the owner or its listening socket changed during the dial |
+| `owner_changed` | 502 | the process ended, its start time is another one, its program was deleted or replaced, or the owner or its listening socket changed during the dial |
 | `owner_unreadable` | 502 | `/proc/PID/fd` cannot be read (a process that is not dumpable, or another user's), the table of the sockets cannot, or the check did not end in time |
 | `refused` | 502 | the dial failed |
 
@@ -253,6 +253,30 @@ the file for each connection, so a supervisor that starts the process again
 writes the new values, and the next connection works. Write a new file and
 rename it over the old one: a file that is half written is
 `owner_file_bad`.
+
+Two other forms name the program of the process, so a new process of the same
+program needs no new file:
+
+| The file | The process of the port |
+| --- | --- |
+| `{"port":2022,"exe":"/opt/x/router","uid":1000}` | it runs the file that is at the path now, and each of its user ids is `uid`. The path is absolute, and `uid` is necessary |
+| `{"port":2022,"exe_sha256":"HEX"}` | its program has the SHA-256 (64 hex digits), at each path. Its user is the one of the server, or the one of `uid` |
+
+* The program is the open file of the process (`/proc/PID/exe`), and not a word of
+  its command line. A file that was deleted or replaced since the start of the
+  process is another file: `owner_changed`, until the process starts again. With
+  `exe_sha256`, only the bytes count.
+* The process must hold each socket that listens on the port. One of another
+  program or of another user is `foreign_listener`.
+* A file with `pid` or `start` is of the first form. One with both `exe` and
+  `exe_sha256` is `owner_file_bad`.
+* Name no interpreter and no shell: each script of the user runs the same program.
+* The check looks at the process of the last login first, and at each process of
+  the host when that one is not the owner any more. The digest of a program is
+  read one time, and again when the file changes. The first login after that waits
+  for it: 0.08 s for 55 MB on a processor with SHA instructions. The whole dial has
+  5 s. Each other login takes as long as with the first form, up to 1 ms more,
+  with 300 more processes on the host.
 
 The check runs before the connect and again after it, before a byte goes
 either way: the process can end between the two, and another one can take its
@@ -403,7 +427,7 @@ lines, and drops lines when 1024 wait.
 | `Portal::new(settings, notes)`, `serve(listener)`, `stop()`, `hand_over()`, `status()` | the server: the accept loop runs until its future is dropped, and `stop` ends the connections; `hand_over` is `stop` for a server whose listener another one has, and lets each accepted request have its answer |
 | `Token::new(header, form, token)`, `Token::of_digest(header, form, digest)`, `opens(&request)`, `digest_hex()`, `Form` | the token: the server keeps its SHA-256 alone and compares in constant time |
 | `Target::parse(text, remote)`, `To` | a target of `NAME=ADDR:PORT` or `NAME=@FILE` |
-| `Owner::read(file)`, `check()` | the owner file and its check (Linux; `owner_unreadable` on another system) |
+| `Owner::read(file)`, `check()`, `By` | the owner file with its three forms, and its check (Linux; `owner_unreadable` on another system) |
 | `Code::{name, status, sentence, class}` | the answers |
 | `Status`, `TargetStatus`, `ConnectionStatus` | the state, with serde |
 | `Portal::started(Started)` | what the status shows of the start of the process |

@@ -61,6 +61,15 @@ and that each one is on the loopback. When the target sets SO_REUSEPORT,
 another program of the same user can open a listener on the same address and
 take a login. Do not set SO_REUSEPORT on a target.
 .PP
+An owner file can name the program in place of the process. Then a new process
+of the program needs no new file. One form has port, exe and uid. The process
+must run the file that is at the path exe now, and it must have that user.
+When the file was deleted or replaced, the code is owner_changed until the
+process starts again. The other form has port and exe_sha256, the SHA\-256 of
+the program in 64 hex digits. The user is then the one of podportal, or the
+one of uid. Name no interpreter and no shell, as each script runs the same
+program.
+.PP
 Each request must carry the token. Give the token, or its SHA\-256, in exactly
 one place: \-\-token\-file, \-\-token\-sha256\-file, PODPORTAL_TOKEN or
 PODPORTAL_TOKEN_SHA256. No flag takes the token itself. \-\-token\-header

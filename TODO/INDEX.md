@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1726 entries: 234 open, 96 partial, 11 blocked, 1385 done.**
+**1726 entries: 233 open, 97 partial, 11 blocked, 1385 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 13 | 52 | 0 | 365 | 430 |
-| P2 | 113 | 23 | 7 | 742 | 885 |
+| P2 | 112 | 24 | 7 | 742 | 885 |
 | P3 | 108 | 19 | 4 | 272 | 403 |
-| **All** | 234 | 96 | 11 | 1385 | 1726 |
+| **All** | 233 | 97 | 11 | 1385 | 1726 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1758,7 +1758,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4600](relay.md) | P1 | M | M2 | feature | open | `podportal`: a session that goes on after a broken WebSocket |
 | [T-4601](relay.md) | P1 | S | M2 | feature | partial | `podportal`: a new server takes the port from one that hangs |
 | [T-4602](relay.md) | P1 | M | M2 | feature | partial | `podportal`: a parent that starts the server again |
-| [T-4603](relay.md) | P2 | S | M2 | feature | open | `podportal`: the owner of a port by its program |
+| [T-4603](relay.md) | P2 | S | M2 | feature | partial | `podportal`: the owner of a port by its program |
 | [T-4604](relay.md) | P2 | S | M2 | feature | open | `podportal`: a login waits a moment for a place |
 | [T-4605](relay.md) | P3 | M | M2 | feature | open | `podportal`: the memory of an open session with no traffic |
 | [T-4606](relay.md) | P2 | S | M2 | feature | open | `podportal`: a client whose connection is dead gives its place back |

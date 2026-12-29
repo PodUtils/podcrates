@@ -38,7 +38,7 @@ impl std::fmt::Debug for Token {
 }
 
 /// The 32 bytes of 64 hex digits, in any case.
-fn bytes_of(text: &str) -> Option<[u8; 32]> {
+pub(crate) fn bytes_of(text: &str) -> Option<[u8; 32]> {
     let digits: Vec<u8> = text.chars().map_while(|c| c.to_digit(16)).map(|d| d as u8).collect();
     if text.len() != 64 || digits.len() != 64 {
         return None;

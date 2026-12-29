@@ -1,0 +1,6 @@
+# podportal does not compare the digest of the program: the test of the digest
+# must fail.
+ENTRY=T-4603
+GROUP=relay
+EXPECT='test owner::tests::a_program_can_be_named_by_its_digest \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- owner::tests::a_program_can_be_named_by_its_digest'

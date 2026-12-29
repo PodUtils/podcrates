@@ -32,6 +32,8 @@ mod owner;
 mod portal;
 #[cfg(target_os = "linux")]
 mod process;
+#[cfg(target_os = "linux")]
+mod program;
 mod quiet;
 mod stall;
 mod state;
@@ -44,7 +46,7 @@ pub use code::Code;
 pub use hung::{HungEnded, OldServer};
 pub use memory::Fits;
 pub use note::{Note, Notes};
-pub use owner::Owner;
+pub use owner::{By, Owner};
 pub use portal::{Bounds, MESSAGE_MOST, Portal, Settings};
 pub use state::{ConnectionStatus, Started, Status, TargetStatus};
 pub use target::{Target, To};

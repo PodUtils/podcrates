@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/program.rs b/crates/pod-portal/src/program.rs
+--- a/crates/pod-portal/src/program.rs
++++ b/crates/pod-portal/src/program.rs
+@@ -150,7 +150,7 @@
+     match by {
+         By::File { exe, .. } => {
+             let runs = std::fs::metadata(&link).map_err(hidden)?;
+-            let same = |there: Metadata| there.is_file() && (there.dev(), there.ino()) == (runs.dev(), runs.ino());
++            let same = |there: Metadata| there.is_file() && there.len() == runs.len();
+             if !std::fs::metadata(exe).is_ok_and(same) {
+                 // The kernel writes " (deleted)" after the path of a file that is gone.
+                 let was = std::fs::read_link(&link).unwrap_or_default();

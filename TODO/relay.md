@@ -19778,7 +19778,7 @@ sh scripts/plant-each.sh relay-t4602-the-parent-holds-no-port relay-t4602-the-pa
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -19791,13 +19791,30 @@ Read: the file names one process, by its id and its start time.
 
 ## Approach
 
-Two more forms of the owner: `{"port":2022,"exe":"/path","uid":1000}` and `{"port":2022,"exe_sha256":"HEX"}`. The path is that of the
-open file of the process, not its first argument. A file that was deleted or replaced is not the same program for the first form.
+Two more forms of the owner: `{"port":2022,"exe":"/path","uid":1000}` and `{"port":2022,"exe_sha256":"HEX"}`, with or without `uid`.
+
+1. The program is the open file of the process (`/proc/PID/exe`), not its first argument. For the first form, the file at the path must
+   have the same device and inode now. A file that was deleted or replaced gives `owner_changed` until the process starts again.
+2. Each user id of the process is `uid`. Without it, the second form takes the user of the server.
+3. The process holds each socket that listens on the port. It is looked for among the processes of the host, the one of the last login
+   first, and each fact is read again for each check.
+4. The digest of a program is kept with the device, the inode, the size and the two times of the file. A file that changed less than 2 s
+   ago is read each time.
+
+A file with `pid` or `start` has the first form of before, with each other field passed over.
+
+Measured on Linux 6.18, a release build, 300 more processes on the host and a program of 55 MB: a login takes 0.5 to 1.5 ms (median)
+with the process id, 1.0 to 1.7 ms with the path, and 0.9 to 1.3 ms with the digest. The first one with the digest takes 66 to 84 ms.
+
+Not proven: a file system whose inode changes while the program runs, as after a copy-up of an overlay. A program that a process runs
+with `exec` keeps its start and its sockets: the check after the dial sees it.
 
 ## Prove
 
 ```sh
-cargo test -p pod-portal --all-features
+cargo test -p pod-portal --all-features --test owner a_program_that_starts_again_needs_no_new_owner_file
+cargo test -p pod-portal --all-features --lib owner::tests
+sh scripts/plant-each.sh relay-t4603-a-program-of-any-user relay-t4603-a-replaced-program-passes relay-t4603-any-digest-passes
 ```
 
 # T-4604: `podportal`: a login waits a moment for a place

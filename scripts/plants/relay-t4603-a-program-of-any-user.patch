@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/program.rs b/crates/pod-portal/src/program.rs
+--- a/crates/pod-portal/src/program.rs
++++ b/crates/pod-portal/src/program.rs
+@@ -135,7 +135,7 @@
+         By::File { uid, .. } | By::Digest { uid, .. } => *uid,
+         By::Process { .. } => return Err(Not::Other),
+     };
+-    if !process.is_of(uid) {
++    if uid == u32::MAX {
+         return Err(Not::Other);
+     }
+     let held =
