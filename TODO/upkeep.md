@@ -11963,3 +11963,35 @@ in `SOURCES` of the crate.
 ```sh
 python3 -I scripts/check-sources.py
 ```
+
+# T-4617: Two tests fail on a guest: a socket name that is not UTF-8, and a wait that ends a part of a tick early
+
+**Source:** the full check of v0.99.0 on a guest, 2026-12-29.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+`the_old_server_serves_again_when_the_new_one_dies` of `pod-portal` and
+`a_call_with_no_answer_ends_at_its_bound_and_the_next_call_syncs_again` of `pod-qga` fail with no fault of a crate.
+
+## Premise
+
+- Measured on two guests: `/proc/net/unix` has a datagram socket of another program whose name has bytes that are not UTF-8. The first
+  test read the table as text: `stream did not contain valid UTF-8`.
+- Measured: a wait of 300 ms ended after 299.81 ms one time. 60 more runs on a second guest passed. The kernel has 100 ticks a second.
+- Read: both tests and `pod-qga` are as in v0.98.1.
+
+## Approach
+
+The first test takes the table as bytes. The second one allows one tick.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features --test replace
+cargo test -p pod-qga --all-features --test faults
+```

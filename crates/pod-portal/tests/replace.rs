@@ -202,7 +202,9 @@ async fn the_old_server_serves_again_when_the_new_one_dies() {
 
 /// The Unix sockets that listen and that the process `pid` holds.
 fn unix_listeners(pid: u32) -> usize {
-    let table = std::fs::read_to_string("/proc/net/unix").unwrap();
+    // Another program of the host can give a socket a name of any bytes.
+    let table = std::fs::read("/proc/net/unix").unwrap();
+    let table = String::from_utf8_lossy(&table);
     // The column of the flags, for a socket that listens, and its inode.
     let listening: Vec<String> = table
         .lines()

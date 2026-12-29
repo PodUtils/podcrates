@@ -40,7 +40,9 @@ fn a_call_with_no_answer_ends_at_its_bound_and_the_next_call_syncs_again() {
     let took = t.elapsed();
     assert!(matches!(e.kind(), ErrorKind::Timeout { .. }), "{e}");
     assert_eq!(e.class(), Class::Timeout);
-    assert!(took >= Duration::from_millis(300) && took < Duration::from_secs(5), "{took:?}");
+    // The kernel counts the wait of a socket in ticks of up to 10 ms: it can end
+    // a part of a tick early.
+    assert!(took >= Duration::from_millis(290) && took < Duration::from_secs(5), "{took:?}");
     c.ping().expect("the next ping");
     assert_eq!(syncs(&agent), 2, "the client did not sync again after the bound");
 }
