@@ -51,18 +51,26 @@ failure of the resolver, and a host that refuses UDP is `Policy` at the stage
 
 ## A preferred road
 
-Give `resume::run_with_offers` a bounded receiver. Send each probe in order.
-Use `Offer::answered` with the two measured round trips. Use `Offer::missed`
-for a failed dial. Use one road number per road. Two consecutive links from
-the same road must greet and each round trip must be at least 20 percent
-shorter than the current road's. The first probe closes without opening a
-session. The second uses the existing session id and offsets. Both ends
-must support `better.v1` on the candidate link.
+A caller that races roads of its own gives `resume::run_with_offers` its
+`Roads`: a bounded receiver of offers, and the settings of a link on the
+road that carries the session. `pod-ways` does it for its users. Send each
+probe in order. Use `Offer::preferred` for a road that the caller ranks
+above the current one. Use `Offer::answered` for a road of the same rank,
+with the times of two fresh dials up to the greeting, made at the same
+time. Do not give the round trip of the link that carries the session: it
+holds the queue of the session's own bytes. The faster road must save 20
+percent and 20 ms. Use `Offer::missed` for a failed dial. Use one road
+number per road. Two consecutive links from the same road must greet. The
+first probe closes without opening a session. The second uses the existing
+session id and offsets. Both ends must support `better.v1` on the candidate
+link.
 
-The client holds its offsets for at most 5 s during confirmation. It
-discards offers made within 60 s after each voluntary attempt. A link loss
-can trigger a resume at once. After a loss, the first byte has 6 s on the
-first try, 12 s on the second, and 24 s thereafter, including dial time.
+The current link carries the session while the new one proves itself, for
+at most 5 s. The client discards offers made within 60 s after each
+voluntary attempt. A link loss can trigger a resume at once. With `Roads`,
+`connect` bounds its own attempts, and the driver adds the deadline of the
+session alone. With `resume::run`, the first byte has 6 s on the first try
+after a loss, 12 s on the second, and 24 s thereafter, including dial time.
 The rest of the handshake has up to 30 s within the session deadline.
 The pause between tries varies randomly up to 5 s.
 

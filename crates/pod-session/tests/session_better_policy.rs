@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use pod_session::beside::{BETTER_EVERY, Offer};
+use pod_session::beside::{BETTER_EVERY, Offer, faster};
 use pod_session::client;
 use pod_session::keep::Keeper;
 use pod_session::resume::{self, Next, Note};
@@ -47,7 +47,8 @@ impl Session {
         let (end, app) = tokio::io::duplex(PIPE);
         tokio::spawn(async move {
             let connect = |_: &Ended| async { Next::Stop("the original road was lost".into()) };
-            resume::run_with_offers(client, end, connect, |n| tx.send(n).unwrap(), &mut OsEntropy, Some(rx)).await
+            let roads = Some(resume::Roads::new(rx));
+            resume::run_with_offers(client, end, connect, |n| tx.send(n).unwrap(), &mut OsEntropy, roads).await
         });
         Self { keeper, offers, notes, app, target, first: sent }
     }
@@ -106,6 +107,15 @@ async fn tap(client: DuplexStream, far: DuplexStream, sent: Arc<Mutex<Vec<u8>>>)
         let _ = w.shutdown().await;
     };
     tokio::join!(upload, download);
+}
+
+#[test]
+fn a_faster_road_saves_a_fifth_and_twenty_milliseconds() {
+    for (candidate, current, better) in
+        [(80, 100, true), (81, 100, false), (4, 24, true), (5, 24, false), (1, 0, false)]
+    {
+        assert_eq!(faster(candidate * MS, current * MS), better, "{candidate} ms and {current} ms");
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -228,4 +238,44 @@ async fn the_link_carries_and_acknowledges_while_the_new_one_proves_itself() {
     let note = timeout(LIMIT, session.notes.recv()).await.unwrap();
     assert!(matches!(note, Some(Note::Moved { resent: 0, .. })), "{note:?}");
     session.exchange(9).await;
+}
+
+/// A caller that races its own roads gets the time for each of them.
+#[tokio::test(start_paused = true)]
+async fn an_attempt_of_the_callers_own_roads_has_no_bound_of_the_driver() {
+    let settings = Settings::default();
+    let keeper = Arc::new(Keeper::new(settings.resume_deadline));
+    let (first, proxy) = tokio::io::duplex(PIPE);
+    let (far_link, far_end) = tokio::io::duplex(PIPE);
+    let road = tokio::spawn(tap(proxy, far_end, Arc::default()));
+    let (end, _target) = tokio::io::duplex(PIPE);
+    let server = keeper.clone();
+    tokio::spawn(async move {
+        let accepted = far::accept(far_link, Role::NODE, settings, &server.sessions, &mut OsEntropy).await.unwrap();
+        server.run_new(accepted, end).await
+    });
+    let client = client::start(first, Ask::New, settings, &mut OsEntropy).await.unwrap();
+    let (_offers, rx) = mpsc::channel(1);
+    let (tx, mut notes) = mpsc::unbounded_channel();
+    let (end, _app) = tokio::io::duplex(PIPE);
+    let connect = move |_: &Ended| {
+        let keeper = keeper.clone();
+        async move {
+            tokio::time::sleep(Duration::from_secs(9)).await;
+            let (link, far_link) = tokio::io::duplex(PIPE);
+            tokio::spawn(async move {
+                let accepted = far::accept(far_link, Role::NODE, settings, &keeper.sessions, &mut OsEntropy).await;
+                keeper.run_resumed(accepted.unwrap()).await
+            });
+            Next::Link(link)
+        }
+    };
+    tokio::spawn(async move {
+        let roads = Some(resume::Roads::new(rx));
+        resume::run_with_offers(client, end, connect, |n| tx.send(n).unwrap(), &mut OsEntropy, roads).await
+    });
+    road.abort();
+    assert!(matches!(notes.recv().await, Some(Note::Lost { .. })));
+    let note = notes.recv().await;
+    assert!(matches!(note, Some(Note::Resumed { after, .. }) if after.as_secs() == 9), "{note:?}");
 }

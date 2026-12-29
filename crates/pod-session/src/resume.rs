@@ -43,11 +43,14 @@ mod cap;
 mod next;
 mod note;
 mod retry;
+mod roads;
 use retry::{resume_loop, say_lost};
 
 pub use cap::{after_mark, move_under};
 pub use next::Next;
 pub use note::Note;
+pub use roads::Roads;
+use roads::prepare_better;
 
 /// The default time both ends keep a session after a loss.
 pub const RESUME_DEADLINE: Duration = Duration::from_secs(600);
@@ -157,15 +160,16 @@ where
     run_with_offers(client, app, connect, note, entropy, None).await
 }
 
-/// Carry the session as in [`run`]. The caller may offer probes of a
-/// preferred road while the current link carries bytes.
+/// Carry the session as in [`run`], for a caller that races roads of its own
+/// ([`Roads`]): it may offer probes of a better road while the current link
+/// carries bytes, and it bounds each attempt of `connect` itself.
 pub async fn run_with_offers<L, A, C, F, N>(
     client: Client<L>,
     mut app: A,
     mut connect: C,
     mut note: N,
     entropy: &mut (dyn Entropy + Send),
-    mut offers: Option<mpsc::Receiver<beside::Offer<L>>>,
+    roads: Option<Roads<L>>,
 ) -> Outcome
 where
     L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
@@ -182,6 +186,7 @@ where
     };
     let settings = parts.settings;
     let hearing = parts.hearing;
+    let (mut offers, of_road) = roads.map(|roads| (roads.offers, roads.settings)).unzip();
     let mut link = parts.link;
     let mut carry = Carry::new(settings.link(&established)).with_hearing(hearing.clone());
     if !lock(&carry.state).acknowledges() {
@@ -198,10 +203,10 @@ where
         // The steps of the watch beside the link and of the waits of the
         // link, said as they come.
         let (said, mut steps) = mpsc::unbounded_channel();
-        let watch = Watch::moving_at(if moves { settings.move_bytes } else { 0 })
-            .settled(&settings)
-            .over(road)
-            .noting(said.clone());
+        // The limits are those of the road that carries the session now.
+        let own = of_road.as_ref().map_or(settings, |of_road| of_road(settings));
+        let watch =
+            Watch::moving_at(if moves { own.move_bytes } else { 0 }).settled(&own).over(road).noting(said.clone());
         let started = Instant::now();
         // Each new link needs fresh offers. A loss keeps the cooldown.
         let mut since = eligible.map(|at: Instant| at.max(started));
@@ -218,7 +223,7 @@ where
                 moves,
                 spares: settings.spare_links,
                 heartbeat,
-                move_at: started + settings.move_age,
+                move_at: started + own.move_age,
                 closing,
                 wait: spare_wait,
                 watch: &watch,
@@ -235,7 +240,7 @@ where
                 loop {
                     tokio::select! {
                         ended = &mut pump => break 'watch (ended, None),
-                        new = &mut candidate, if !closing && !watch.app_ended.load(Ordering::SeqCst) => {
+                        (new, taken) = &mut candidate, if !closing && !watch.app_ended.load(Ordering::SeqCst) => {
                             if watch.app_ended.load(Ordering::SeqCst) {
                                 watch.moves_end();
                                 break 'watch ((&mut pump).await, None);
@@ -256,6 +261,7 @@ where
                             since = eligible;
                             match result {
                                 Ok(Ok(shaken)) => {
+                                    taken.into_iter().for_each(|taken| taken());
                                     // Retired, as at a move: a leg dropped under the node's
                                     // bytes can end the node's whole socket at a relay.
                                     watch.retire.store(true, Ordering::SeqCst);
@@ -310,9 +316,7 @@ where
             let resumed = async {
                 let shaken = match candidate {
                     Candidate::Greeted(new) => prove(new, &established, &carry.state, settings, entropy, false).await?,
-                    Candidate::Confirmed(shaken) => {
-                        Shaken { peer_received: lock(&carry.state).moved_to(shaken.peer_received), ..shaken }
-                    }
+                    Candidate::Confirmed(shaken) => shaken.moved(&carry.state),
                 };
                 resend(shaken, &mut carry).await
             };
@@ -361,7 +365,10 @@ where
         if !matches!(ended.end, End::Closing) {
             say_lost(&mut unsaid, &mut note);
         }
-        match resume_loop(&ended, &established, &mut carry, settings, &mut connect, &mut note, unsaid, entropy).await {
+        let bounds = of_road.is_none();
+        let resumed =
+            resume_loop(&ended, &established, &mut carry, settings, (&mut connect, bounds), &mut note, unsaid, entropy);
+        match resumed.await {
             Resumed::On(new, new_decoder) => {
                 road += 1;
                 hearing.heard();
@@ -446,25 +453,6 @@ where
         }
         Err(e) => Err(Failed::Again(e.to_string())),
     }
-}
-
-/// Confirm only after the peer's proof and replay offset pass.
-async fn prepare_better<L: AsyncRead + AsyncWrite + Unpin>(
-    new: Greeted<L>,
-    established: &Established,
-    state: &Arc<Mutex<Link>>,
-    settings: Settings,
-    entropy: &mut (dyn Entropy + Send),
-) -> Result<Shaken<L>, Failed> {
-    let mut shaken = prove(new, established, state, settings, entropy, true).await?;
-    {
-        let state = lock(state);
-        state.resume_range(state.moved_to(shaken.peer_received)).map_err(|e| Failed::Again(e.to_string()))?;
-    }
-    client::send(&mut shaken.link, &super::record::Record::Ping { value: 0 })
-        .await
-        .map_err(|e| Failed::Again(e.to_string()))?;
-    Ok(shaken)
 }
 
 /// The bytes from the far end's received offset on, for the new link to

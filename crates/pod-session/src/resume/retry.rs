@@ -6,14 +6,14 @@ use super::*;
 /// the deadline passes. `unsaid` is a loss not said yet: it comes before the
 /// next step said, or once the resume outlasts [`LOSS_GRACE`]; a far end that
 /// forgot a session whose application ended had its `CLOSE`, and then no
-/// loss was.
+/// loss was. Without `bounds`, `connect` bounds its own roads ([`Roads`]).
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn resume_loop<L, C, F, N>(
     ended: &Ended,
     established: &Established,
     carry: &mut Carry,
     settings: Settings,
-    connect: &mut C,
+    (connect, bounds): (&mut C, bool),
     note: &mut N,
     mut unsaid: Option<Note>,
     entropy: &mut (dyn Entropy + Send),
@@ -43,11 +43,12 @@ where
                 Next::Stop(why) => Err(Failed::Stopped(why)),
             }
         };
+        let start = Instant::now();
         let resume = async {
-            let first_until = deadline.min(Instant::now() + bound);
+            let first_until = if bounds { deadline.min(Instant::now() + bound) } else { deadline };
             let new = tokio::time::timeout_at(first_until, first)
                 .await
-                .map_err(|_| Failed::Again(format!("no first byte within {} s", bound.as_secs())))??;
+                .map_err(|_| Failed::Again(format!("no first byte within {} s", start.elapsed().as_secs())))??;
             let handshake = async {
                 let shaken = prove(new, established, &carry.state, settings, entropy, false).await?;
                 resend(shaken, carry).await

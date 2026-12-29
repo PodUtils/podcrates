@@ -24,7 +24,7 @@
 //! it back ([`SpareWait`]).
 
 pub(crate) mod better;
-pub use better::{BETTER_EVERY, Offer};
+pub use better::{BETTER_EVERY, LEAST_GAIN, Offer, faster};
 
 use std::future::Future;
 use std::sync::Mutex;

@@ -108,7 +108,8 @@ async fn transfer() {
     let (mut r, mut w) = tokio::io::split(app);
     let session = tokio::spawn(async move {
         let connect = move |_: &Ended| async move { Next::Link(dial(slow).await) };
-        resume::run_with_offers(client, end, connect, |n| notes.send(n).unwrap(), &mut OsEntropy, Some(rx)).await
+        let roads = Some(resume::Roads::new(rx));
+        resume::run_with_offers(client, end, connect, |n| notes.send(n).unwrap(), &mut OsEntropy, roads).await
     });
     let writer = tokio::spawn(async move {
         for n in 0..COUNT {
@@ -125,7 +126,7 @@ async fn transfer() {
         assert!(buf == block(n), "echo of block {n}");
         if n == 64 {
             for _ in 0..2 {
-                tx.send(Offer::answered(2, dial(fast).await, Duration::ZERO, Duration::from_millis(1))).await.unwrap();
+                tx.send(Offer::preferred(2, dial(fast).await)).await.unwrap();
             }
             assert!(matches!(events.recv().await, Some(Note::Moved { .. })));
         }
