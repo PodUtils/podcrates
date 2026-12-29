@@ -1,0 +1,183 @@
+name: CI lint
+
+on:
+  workflow_call:
+    inputs:
+      rust:
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: sh scripts/retry.sh rustup toolchain install
+      # The crates of the lock files from the cache of this job (T-355,
+      # call C152): no download of a crate that a run before took.
+      - name: The cache of the registry
+        id: registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
+      - name: Fetch the crates for both lock files
+        if: steps.registry.outputs.cache-hit != 'true'
+        run: |
+          sh scripts/retry.sh cargo fetch --locked
+          sh scripts/retry.sh cargo fetch --locked --manifest-path fuzz/Cargo.toml
+      - name: Format
+        if: inputs.rust
+        run: cargo fmt --all --check
+      - name: Clippy
+        if: inputs.rust
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: Docs
+        if: inputs.rust
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --workspace --all-features
+      # A synchronous consumer (podvm) takes pod-core and pod-tls with no
+      # default feature, so with no tokio (T-063).
+      - name: The crates with no tokio
+        if: inputs.rust
+        run: cargo clippy --locked -p pod-core -p pod-tls --no-default-features --features pod-tls/pure,pod-tls/rsa -- -D warnings
+      # The unit tests of pod-tls build under each feature set: a test module
+      # must not need a feature that the set lacks (T-3463).
+      - name: The unit tests of pod-tls build with each feature set
+        if: inputs.rust
+        run: |
+          set -eu
+          build() { cargo test --locked -p pod-tls --lib --no-run "$@"; }
+          build
+          build --no-default-features
+          build --features ech
+          build --features hybrid
+          build --no-default-features --features ech
+      # Each crate alone with its default features, as a consumer takes it
+      # (T-870): the steps above turn on each feature.
+      - name: Each crate with its default features
+        if: inputs.rust
+        run: sh scripts/ci/each-crate.sh
+      # The fuzz targets (fuzz/, a workspace of its own, which the steps
+      # above do not read) build on stable Rust; the build script of
+      # libFuzzer needs the C++ compiler of the runner. No --locked:
+      # fuzz/Cargo.lock follows the root lock file when a version of the
+      # workspace changes. fuzz.yml runs the targets.
+      - name: The fuzz targets build
+        if: inputs.rust
+        run: |
+          set -eu
+          cargo fmt --manifest-path fuzz/Cargo.toml --check
+          cargo check --manifest-path fuzz/Cargo.toml --bins
+          cargo clippy --manifest-path fuzz/Cargo.toml --all-targets -- -D warnings
+      - name: The size of the Rust files
+        run: |
+          python3 -I scripts/check-size.py
+          python3 -I scripts/check-size.py --self-test
+      - name: No size profile without the speed of the crypto crates
+        run: |
+          python3 -I scripts/check-release-profile.py
+          python3 -I scripts/check-release-profile.py --self-test
+      - name: No bind of a fixed loopback port in product code
+        run: |
+          python3 -I scripts/check-loopback.py
+          python3 -I scripts/check-loopback.py --self-test
+      - name: No git conflict marker in a tracked file
+        run: |
+          python3 -I scripts/check-markers.py
+          python3 -I scripts/check-markers.py --self-test
+      - name: One row for each call id of the decisions
+        run: |
+          python3 -I scripts/check-callids.py
+          python3 -I scripts/check-callids.py --self-test
+      - name: No narrative history in the documents
+        run: |
+          python3 -I scripts/check-history.py
+          python3 -I scripts/check-history.py --self-test
+          python3 -I scripts/check-api-fields.py --self-test
+      # The checkout has no tag: the check fetches the tag of its base alone.
+      - name: Each change of a schema has a row, and a change that needs a new id has one
+        run: python3 -I scripts/check-schemas.py
+      # The writer of the release index (T-104) gives the index that the
+      # tests of pod-release read, and refuses each bad input.
+      - name: The watchers of the sessions
+        run: |
+          python3 -I scripts/agent/watch.py --self-test
+          python3 -I scripts/agent/runs.py --self-test
+      - name: The writer of the release index
+        run: python3 -I scripts/release-index.py --self-test
+      - name: The sync of the issues
+        run: python3 -I scripts/issue-sync.py --self-test
+      # A commit made with no hook (another clone, --no-verify) has no
+      # check of its message before this step (AGENTS.md, section 3).
+      - name: No agent attribution line in the commits of the push
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          sh .githooks/commit-msg --self-test
+          git fetch -q --deepen=200 origin "$GITHUB_SHA" || true
+          if [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+            sh .githooks/commit-msg --range "$BEFORE..HEAD"
+          else
+            sh .githooks/commit-msg --range --max-count=1 HEAD
+          fi
+      - name: No new repeated work (clones, twin entries, repeated paragraphs, the deps of design.md)
+        run: |
+          python3 -I scripts/codegraph.py dups
+          python3 -I scripts/codegraph.py --self-test
+      - name: No replace of a file outside the durable helper
+        run: |
+          python3 -I scripts/check-private-replace.py
+          python3 -I scripts/check-private-replace.py --self-test
+      - name: The measured results of each crate
+        run: |
+          python3 -I scripts/check-results.py
+          python3 -I scripts/check-results.py --self-test
+      - name: The rules of check-strings.py
+        run: python3 -I scripts/check-strings.py --self-test
+      - name: The gate of a release and the look for a release
+        run: sh scripts/ci/gates-test.sh
+      - name: The rules of the workflows
+        run: python3 scripts/check-workflows.py
+      - name: The repository table and the table of crates match the tree
+        run: python3 -I scripts/check-design-paths.py
+      - name: cargo publish --workspace can order the crates
+        run: |
+          python3 -I scripts/check-publish-order.py
+          python3 -I scripts/check-publish-order.py --self-test
+      - name: The static probes cover each feature
+        run: python3 -I scripts/check-probe.py
+      # Each fork of vendor/ against its crate of crates.io (by SHA-256) plus
+      # its patches; with --self-test, a planted byte in each must be found.
+      - name: Each fork of vendor/ is its upstream crate plus its patches
+        run: |
+          python3 -I scripts/check-vendor.py
+          python3 -I scripts/check-vendor.py --self-test
+      # The second reader of the wire vectors, from docs/wire.md alone; with
+      # --plant, one changed byte of each file must be found.
+      - name: The wire vectors agree with docs/wire.md
+        run: |
+          python3 -I scripts/check-wire-vectors.py
+          python3 -I scripts/check-wire-vectors.py --plant
+      # The second reader of the index of a net, from docs/relay-nets.md
+      # alone; with --plant, a changed index must be refused.
+      - name: The vectors of the nets agree with docs/relay-nets.md
+        run: |
+          python3 -I scripts/net-index-vectors.py
+          python3 -I scripts/net-index-vectors.py --plant
+      - name: Each planted defect applies to the tree
+        run: sh scripts/plant-each.sh --apply

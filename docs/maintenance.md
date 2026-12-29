@@ -309,7 +309,7 @@ them. When a push of the session starts no run (an account with no
 Actions whose MCP tool can still dispatch), dispatch `ci.yml`,
 `adoption.yml`, `plants.yml`, `secrets.yml` and `deny.yml` of the pushed
 commit. `release.yml` runs on the head of `main` and needs a green `ci`
-of that head: dispatch it on the head whose gates passed.
+of that head with each job: dispatch it on the head whose gates passed.
 
 **The fallback.** Only when the probe fails, open a new issue titled
 exactly `[gh action] requested`: one line of why, and one `sh` block with
@@ -428,7 +428,10 @@ fourth argument of the script names the list when it is elsewhere.
    read each row of the table of the crates, and give each change of what
    an existing item does (a record that it removes, an error that it
    gives) a line in "Other changes that need a step".
-2. Push, and wait for the green `ci` run of the commit.
+2. Push, and wait for the green `ci` run of the commit. A push can leave
+   jobs out (`scripts/ci/select.py`), and a release needs a run with each
+   job (`scripts/ci/full-ci.sh`): when the run left jobs out, dispatch
+   `ci.yml` on `main` and wait for that run.
 3. Run `release.yml` with no input (a dry run), then with
    `version=X.Y.Z`. It tags `vX.Y.Z` and starts itself on the tag. The
    run on the tag signs `SHA256SUMS` with cosign (the identity of

@@ -52,11 +52,7 @@ jobs:
             have=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
             [ "$GITHUB_REF_NAME" = "v$have" ] || { echo "the tag $GITHUB_REF_NAME is not v$have"; exit 1; }
             if [ "$on" = true ]; then
-              sha=$(git rev-parse HEAD)
-              state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha" \
-                --jq '[.workflow_runs[] | select(.status == "completed")][0].conclusion // "none"')
-              echo "ci at $sha: $state"
-              [ "$state" = success ] || { echo "ci is not green at $sha"; exit 1; }
+              sh scripts/ci/full-ci.sh "$(git rev-parse HEAD)"
               publish=true
             fi
           fi

@@ -1,34 +1,13 @@
 name: ci
 
 # The checks of each push to main and each pull request (docs/design.md,
-# section 9):
+# section 9). The job plan selects the jobs that the change can touch
+# (scripts/ci/select.py): the green run of main at the base proves the
+# others. In doubt, and by hand, each job runs. A release needs a run with
+# each job (scripts/ci/full-ci.sh).
 #
-# * lint: format, clippy, docs, the build of the fuzz targets, the size of
-#   the Rust files, the rules of the workflows.
-# * test: the tests of the workspace on Linux x86_64.
-# * fuzz-test: the stable test of the fuzz targets.
-# * record: the tests of pod-todo, and `cargo todo check`.
-# * static: the probe of each crate (examples/static-probe) on each target
-#   of the consumers, and podlab of pod-lab, pod-fake-github and
-#   pod-fake-githome of pod-testkit, pod-release of pod-release and
-#   pod-trial of pod-trial on each Linux target, checked by
-#   scripts/check-static.sh; the strings of each by scripts/check-strings.py,
-#   and the man pages of podlab, pod-release and pod-trial by
-#   scripts/check-man.sh.
-# * wasm: the crates of the Worker class (scripts/wasm-class.txt) for
-#   wasm32-unknown-unknown, checked by scripts/check-wasm.sh: no import, a
-#   size budget, a run of the probe and the tests on wasm32-wasip1 under a
-#   pinned wasmtime.
-# * install: the installer core (scripts/install/test.sh) with the
-#   installer of podlab as a release stamps it, and the installers of
-#   podrelay and podportal (scripts/install/test-daemon.sh), against a mirror
-#   on the loopback, under dash, busybox sh and bash --posix, and in the labs of
-#   pod-lab that hold with no root; a skip fails.
-# * check-os: `cargo check` of the workspace (each target, each feature, no
-#   test) on macOS and Windows, so that a compile break there fails the push
-#   and not the nightly.
-# * all: the one status to require. It fails when a job failed or was
-#   skipped.
+# lint (ci-lint.yml) and record run always. The job all is the one status to
+# require: it fails when a selected job did not pass.
 #
 # Each action is pinned by its commit. No job may write to the repository.
 # The toolchain comes from rust-toolchain.toml.
@@ -42,8 +21,8 @@ on:
 # A newer push to the same ref cancels a run that waits or runs: a queue of
 # runs for old commits holds the runners that the consumers need too.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -56,345 +35,59 @@ env:
   ZIGBUILD_SHA256: 3998775f170be8a24708d75f08f6778593f5cf334a1e697dac7e82dee4e76b79
 
 jobs:
-  lint:
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      jobs: ${{ steps.select.outputs.jobs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Toolchain
-        run: sh scripts/retry.sh rustup toolchain install
-      # The crates of the lock files from the cache of this job (T-355,
-      # call C152): no download of a crate that a run before took.
-      - name: The cache of the registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
-      - name: Format
-        run: cargo fmt --all --check
-      - name: Clippy
-        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - name: Docs
-        run: RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --workspace --all-features
-      # A synchronous consumer (podvm) takes pod-core and pod-tls with no
-      # default feature, so with no tokio (T-063).
-      - name: The crates with no tokio
-        run: cargo clippy --locked -p pod-core -p pod-tls --no-default-features --features pod-tls/pure,pod-tls/rsa -- -D warnings
-      # The unit tests of pod-tls build under each feature set: a test module
-      # must not need a feature that the set lacks (T-3463).
-      - name: The unit tests of pod-tls build with each feature set
-        run: |
-          set -eu
-          for f in "" "--no-default-features" "--features ech" "--features hybrid" "--no-default-features --features ech"; do
-            cargo test --locked -p pod-tls --lib --no-run $f
-          done
-      # Each crate alone with its default features, as a consumer takes it
-      # (T-870): the steps above turn on each feature.
-      - name: Each crate with its default features
-        run: sh scripts/ci/each-crate.sh
-      # The fuzz targets (fuzz/, a workspace of its own, which the steps
-      # above do not read) build on stable Rust; the build script of
-      # libFuzzer needs the C++ compiler of the runner. No --locked:
-      # fuzz/Cargo.lock follows the root lock file when a version of the
-      # workspace changes. fuzz.yml runs the targets.
-      - name: The fuzz targets build
-        run: |
-          set -eu
-          cargo fmt --manifest-path fuzz/Cargo.toml --check
-          cargo check --manifest-path fuzz/Cargo.toml --bins
-          cargo clippy --manifest-path fuzz/Cargo.toml --all-targets -- -D warnings
-      - name: The size of the Rust files
-        run: |
-          python3 -I scripts/check-size.py
-          python3 -I scripts/check-size.py --self-test
-      - name: No size profile without the speed of the crypto crates
-        run: |
-          python3 -I scripts/check-release-profile.py
-          python3 -I scripts/check-release-profile.py --self-test
-      - name: No bind of a fixed loopback port in product code
-        run: |
-          python3 -I scripts/check-loopback.py
-          python3 -I scripts/check-loopback.py --self-test
-      - name: No git conflict marker in a tracked file
-        run: |
-          python3 -I scripts/check-markers.py
-          python3 -I scripts/check-markers.py --self-test
-      - name: One row for each call id of the decisions
-        run: |
-          python3 -I scripts/check-callids.py
-          python3 -I scripts/check-callids.py --self-test
-      - name: No narrative history in the documents
-        run: |
-          python3 -I scripts/check-history.py
-          python3 -I scripts/check-history.py --self-test
-          python3 -I scripts/check-api-fields.py --self-test
-      # The checkout has no tag: the check fetches the tag of its base alone.
-      - name: Each change of a schema has a row, and a change that needs a new id has one
-        run: python3 -I scripts/check-schemas.py
-      # The writer of the release index (T-104) gives the index that the
-      # tests of pod-release read, and refuses each bad input.
-      - name: The watchers of the sessions
-        run: |
-          python3 -I scripts/agent/watch.py --self-test
-          python3 -I scripts/agent/runs.py --self-test
-      - name: The writer of the release index
-        run: python3 -I scripts/release-index.py --self-test
-      - name: The sync of the issues
-        run: python3 -I scripts/issue-sync.py --self-test
-      # A commit made with no hook (another clone, --no-verify) has no
-      # check of its message before this step (AGENTS.md, section 3).
-      - name: No agent attribution line in the commits of the push
+      # A bot can wait for a release, and a wait would hold a machine: the run
+      # ends here, and bot-queue.yml starts it again.
+      - name: No release runs
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.type == 'Bot'
         env:
-          BEFORE: ${{ github.event.before }}
-          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/ci/release-idle.sh
+      - name: Select jobs
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          sh .githooks/commit-msg --self-test
-          git fetch -q --deepen=200 origin "$GITHUB_SHA" || true
-          if [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
-            sh .githooks/commit-msg --range "$BEFORE..HEAD"
-          else
-            sh .githooks/commit-msg --range --max-count=1 HEAD
+          set -eu
+          python3 -I scripts/ci/select.py --self-test
+          if [ -n "$BASE" ]; then
+            api="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs"
+            state=$(gh api "$api?branch=main&event=push&head_sha=$BASE&per_page=1" \
+              --jq '.workflow_runs[0].conclusion' || true)
+            if [ "$state" = success ]; then export PROVEN_BASE="$BASE"; fi
           fi
-      - name: No new repeated work (clones, twin entries, repeated paragraphs, the deps of design.md)
-        run: |
-          python3 -I scripts/codegraph.py dups
-          python3 -I scripts/codegraph.py --self-test
-      - name: No replace of a file outside the durable helper
-        run: |
-          python3 -I scripts/check-private-replace.py
-          python3 -I scripts/check-private-replace.py --self-test
-      - name: The measured results of each crate
-        run: |
-          python3 -I scripts/check-results.py
-          python3 -I scripts/check-results.py --self-test
-      - name: The rules of check-strings.py
-        run: python3 -I scripts/check-strings.py --self-test
-      - name: The rules of the workflows
-        run: python3 scripts/check-workflows.py
-      - name: The repository table and the table of crates match the tree
-        run: python3 -I scripts/check-design-paths.py
-      - name: cargo publish --workspace can order the crates
-        run: |
-          python3 -I scripts/check-publish-order.py
-          python3 -I scripts/check-publish-order.py --self-test
-      - name: The static probes cover each feature
-        run: python3 -I scripts/check-probe.py
-      # Each fork of vendor/ against its crate of crates.io (by SHA-256) plus
-      # its patches; with --self-test, a planted byte in each must be found.
-      - name: Each fork of vendor/ is its upstream crate plus its patches
-        run: |
-          python3 -I scripts/check-vendor.py
-          python3 -I scripts/check-vendor.py --self-test
-      # The second reader of the wire vectors, from docs/wire.md alone; with
-      # --plant, one changed byte of each file must be found.
-      - name: The wire vectors agree with docs/wire.md
-        run: |
-          python3 -I scripts/check-wire-vectors.py
-          python3 -I scripts/check-wire-vectors.py --plant
-      # The second reader of the index of a net, from docs/relay-nets.md
-      # alone; with --plant, a changed index must be refused.
-      - name: The vectors of the nets agree with docs/relay-nets.md
-        run: |
-          python3 -I scripts/net-index-vectors.py
-          python3 -I scripts/net-index-vectors.py --plant
-      - name: Each planted defect applies to the tree
-        run: sh scripts/plant-each.sh --apply
+          jobs=$(python3 -I scripts/ci/select.py)
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+
+  lint:
+    needs: plan
+    uses: ./.github/workflows/ci-lint.yml
+    with:
+      rust: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'test') }}
 
   test:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Toolchain
-        run: sh scripts/retry.sh rustup toolchain install
-      # The crates of the lock files from the cache of this job (T-355,
-      # call C152): no download of a crate that a run before took.
-      - name: The cache of the registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
-      - name: Test
-        run: cargo test --locked --workspace --all-features
-      # The step above turns the feature ipv4-fragmentation of pod-netstack
-      # on. With no feature, the stack refuses a datagram over the MTU and
-      # drops an inbound IPv4 fragment (T-258): its tests run here.
-      - name: pod-netstack with no feature
-        run: cargo test --locked -p pod-netstack --lib
-      # The MQTT meeting point of pod-wormhole against Eclipse Mosquitto
-      # with a listener of MQTT over a WebSocket (T-261): the image of
-      # images/mosquitto/, pinned to a digest. A skip fails the step.
-      - name: pod-wormhole against Eclipse Mosquitto
-        run: sh scripts/ci/mosquitto-tests.sh
-      # The meeting point of pod-wormhole at a WebTorrent tracker against
-      # webtorrent/bittorrent-tracker 11.2.3 on 127.0.0.1 (T-551): the
-      # packages of scripts/ci/bittorrent-tracker/package-lock.json, each
-      # by its integrity hash, from npm with no install scripts. A skip
-      # fails the step.
-      - name: pod-wormhole against webtorrent/bittorrent-tracker
-        run: sh scripts/ci/tracker-tests.sh
-      # The meeting point of pod-wormhole at an ntfy server against ntfy's
-      # own server on 127.0.0.1 (T-554): the release of ntfy 2.37.2, a
-      # static binary, checked by its SHA-256. A skip fails the step.
-      - name: pod-wormhole against ntfy
-        run: sh scripts/ci/ntfy-tests.sh
-      # The Piping Server carrier of pod-piping against nwtgck's two servers
-      # on 127.0.0.1 (T-032): piping-server 1.12.9 from the packages of
-      # scripts/ci/piping-server/package-lock.json, each by its integrity
-      # hash, and the release of piping-server-rust 0.18.0, a static binary,
-      # checked by its SHA-256. A test that did not run fails the step.
-      - name: pod-piping against nwtgck's Piping Servers
-        run: sh scripts/ci/piping-tests.sh
-      # The pairing by a code against magic-wormhole's own mailbox server and
-      # library on 127.0.0.1 (T-354): the packages of
-      # scripts/ci/wormhole-servers.txt, each with its SHA-256, from PyPI. A
-      # skip fails the step.
-      - name: The cache of pip
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/pip
-          key: pip-${{ runner.os }}-${{ hashFiles('scripts/ci/wormhole-servers.txt') }}
-      - name: pod-wormhole and pod-relay against magic-wormhole's mailbox server
-        run: sh scripts/ci/mailbox-tests.sh
-      # The DNS over HTTPS of pod-dns against CoreDNS on 127.0.0.1 (T-350):
-      # the release of CoreDNS 1.15.0, checked by its SHA-256. A skip fails
-      # the step.
-      - name: pod-dns against CoreDNS
-        run: sh scripts/ci/coredns-tests.sh
-      # The stand-in tailnet of pod-testkit against headscale and tailscaled
-      # on 127.0.0.1 (T-502): the release binary of headscale 0.29.7, checked
-      # by its SHA-256, and the programs of Tailscale's image 1.104.7, pinned
-      # to a digest. A skip fails the step.
-      - name: pod-testkit against headscale and tailscaled
-        run: sh scripts/ci/headscale-tests.sh
-      # The DNS carrier of pod-link through unbound with its default
-      # settings on 127.0.0.1 (T-1169): the package of Ubuntu 24.04, checked
-      # by its SHA-256, unpacked and not installed. A skip fails the step.
-      - name: pod-link through unbound
-        run: sh scripts/ci/unbound-tests.sh
-      # The proof of pod-tpm against swtpm and against the simulator of the
-      # reference on 127.0.0.1 (T-1222): swtpm and libtpms of Ubuntu 24.04,
-      # each pinned by its version and SHA-256 (scripts/ci/swtpm.sh), and
-      # microsoft/ms-tpm-20-ref built from the commit of its tag v1.83r1,
-      # bound to 127.0.0.1. A key file of the crate in tpm2-openssl and in a
-      # Go program of go-tpm-keyfiles against swtpm (T-1340): the packages
-      # tpm2-openssl and libtss2-tcti-swtpm0t64, pinned by version and
-      # SHA-256, and the modules of go.sum with Go 1.25.0. A skip fails the
-      # step; the step prints the time of TPM2_CreatePrimary on each.
-      - name: pod-tpm against swtpm and ms-tpm-20-ref
-        run: |
-          sh scripts/retry.sh sudo apt-get update
-          sh scripts/retry.sh sudo apt-get install -y --no-install-recommends autoconf-archive libssl-dev
-          sh scripts/ci/tpm-tests.sh
-      # The client of pod-oci against the CNCF distribution registry on
-      # 127.0.0.1 (T-353): the release of distribution 3.1.2, checked by its
-      # SHA-256; htpasswd and token auth, an index of two platforms that the
-      # test pushes. A skip fails the step.
-      - name: pod-oci against the distribution registry
-        run: sh scripts/ci/registry-tests.sh
-      # The s3 carrier of pod-link against SeaweedFS on 127.0.0.1 (T-623): the
-      # release of SeaweedFS 4.53, checked by its SHA-256; a bucket and a
-      # made-up key that the script gives the server. A skip fails the step.
-      - name: pod-link against SeaweedFS
-        run: sh scripts/ci/s3-tests.sh
-      # The Erlang/OTP and the Elixir of the .tool-versions of xturn, for the
-      # step below (T-631, call C587); mix of Elixir gets Hex and rebar3.
-      - name: Erlang/OTP 29.0.5 and Elixir 1.20.3
-        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
-        with:
-          otp-version: "29.0.5"
-          elixir-version: "1.20.3-otp-29"
-          version-type: strict
-      # Go for the step below (T-980): the version of the tool cache of the
-      # runner, so no download.
-      - name: Go 1.26.11
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.26.11"
-          cache: false
-      # The hybrid group X25519MLKEM768 of the pure provider of pod-tls
-      # against Go's crypto/tls with that group alone, as a server and as a
-      # client, on 127.0.0.1 (T-2100), with the Go of the step above. A skip
-      # fails the step.
-      - name: pod-tls against Go's crypto/tls with X25519MLKEM768
-        run: POD_TLS_TEST_GO=1 cargo test --locked -p pod-tls --all-features --test tls_hybrid -- go
-      # The clients of a job through the TLS end of pod-broker (T-973, T-980):
-      # curl, git, Python with urllib, requests and pip, Node.js 26.13.1, npm,
-      # cargo, Go, Java, Deno 2.9.8, the Google Cloud CLI of the runner and
-      # Hex of the step of Erlang/OTP above, each with the bundle of the job,
-      # against a far end on 127.0.0.1. requests from
-      # scripts/ci/broker-clients.txt with each SHA-256, and the archives of
-      # Node.js and Deno checked by their SHA-256. A skip fails the step.
-      - name: pod-broker with the clients of a job
-        run: sh scripts/ci/broker-clients-tests.sh
-      # The TURN client of pod-turn over UDP and over TLS with the options of
-      # T-381, and the STUN codec of pod-proxy, against coturn on 127.0.0.1
-      # (T-380, T-358): the image of images/coturn/, pinned to a digest, with
-      # a made-up user and a certificate that the script makes, and a second
-      # coturn that redirects to the first. The SHA-256 credentials against
-      # libjuice and xturn, each built from its source at a pinned commit
-      # (T-403, T-631). A skip fails the step.
-      - name: pod-turn and pod-proxy against coturn, libjuice and xturn
-        run: sh scripts/ci/turn-tests.sh
-      # The drop of the capabilities of a root payload (T-221) skips as
-      # another user: run that test as root, and fail on a skip.
-      - name: The tests of pod-confine as root
-        run: sh scripts/ci/root-confine-tests.sh
-      # A unit of the system on the systemd of the runner (T-1027): an
-      # install with DynamicUser=yes and a credential, its state, and its
-      # removal. The test skips as another user: run it as root, and fail on
-      # a skip.
-      - name: The install of a unit of the system of pod-unit as root
-        run: sh scripts/ci/root-unit-tests.sh
-      # A TUN in a network namespace leaves the resolver of the host (T-4570):
-      # the tests make their namespaces as root.
-      - name: The resolver of pod-warp in a network namespace as root
-        run: sh scripts/ci/root-resolver-tests.sh
-      # The confinement through the rungs with a chroot of pod-enter (the
-      # tmpfs of the namespace rung, T-227) skips as another user too. The
-      # acceptance test of the overlay root (T-486) needs a static busybox.
-      - name: The confinement tests of pod-enter as root
-        run: |
-          set -eu
-          sh scripts/retry.sh sudo apt-get update
-          sh scripts/retry.sh sudo apt-get install -y --no-install-recommends busybox-static
-          sh scripts/ci/root-enter-confine-tests.sh
-      # The namespace rung of pod-enter and its leg in pod-hostprobe for a
-      # user with no capabilities (T-670): the user of the runner, after
-      # the AppArmor sysctl of Ubuntu that keeps capabilities out of a user
-      # namespace is set to 0. A skip line fails the step.
-      - name: The namespace rung through a user namespace
-        run: sh scripts/ci/userns-tests.sh
-      # The proofs of a mode that a user keeps (the set-id bits, the
-      # S_ISGID that the kernel drops, a closed tree, a closed etc: T-614)
-      # start a worker of uid 1000 only as root, and skip the proof as the
-      # user of the runner: they run as root. GNU tar as root over a
-      # directory that a newer layer closed (T-1295) runs there too. A skip
-      # line fails the step.
-      - name: The tests of pod-extract and pod-rootfs with a worker of uid 1000
-        run: sh scripts/ci/root-uid1000-tests.sh
-      # The netns tests of pod-hold skip for a user here (no user
-      # namespace): they run as root. A line SKIP: fails the step.
-      - name: Netns tests as root
-        run: sh scripts/root-netns-tests.sh
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test')
+    uses: ./.github/workflows/ci-test.yml
 
   # Each fuzz target on its seeds and on their mutations, with no libFuzzer
-  # (fuzz/src/tests.rs). A job of its own: fuzz/ is a workspace of its own,
-  # and its build after the tests of the workspace took the test job over
-  # its limit (T-2240).
+  # (fuzz/src/tests.rs): a workspace of its own, so a job of its own (T-2240).
   fuzz-test:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'fuzz-test')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -404,18 +97,19 @@ jobs:
       - name: Toolchain
         run: sh scripts/retry.sh rustup toolchain install
       - name: The cache of the registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       - name: The stable test of the fuzz targets
         run: cargo test --manifest-path fuzz/Cargo.toml --lib
 
   record:
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -429,14 +123,14 @@ jobs:
       # The crates of the lock files from the cache of this job (T-355,
       # call C152): no download of a crate that a run before took.
       - name: The cache of the registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       - name: The tests of the checker
         run: cargo test --locked -p pod-todo
       - name: The record agrees
@@ -446,6 +140,8 @@ jobs:
         run: cargo run --locked -q -p pod-todo -- check --base HEAD~1
 
   static:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'static')
     runs-on: ${{ matrix.runner }}
     # The macOS rows take 17 to 40 minutes or more for the same build (T-1325):
     # they take 60, the other rows 40.
@@ -484,14 +180,14 @@ jobs:
       # The crates of the lock files from the cache of this job (T-355,
       # call C152): no download of a crate that a run before took.
       - name: The cache of the registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       # The archives of zig and cargo-zigbuild from the cache, each one
       # checked by its SHA-256 (T-355): no build of cargo-zigbuild.
       - name: The cache of zig and cargo-zigbuild
@@ -660,6 +356,8 @@ jobs:
   # its budget, runs its probe under wasmtime, and passes its tests on
   # wasm32-wasip1.
   wasm:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'wasm')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -671,14 +369,14 @@ jobs:
           sh scripts/retry.sh rustup toolchain install
           sh scripts/retry.sh rustup target add wasm32-unknown-unknown wasm32-wasip1
       - name: The cache of the registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       # The archive of wasmtime, checked by its SHA-256 on each run, also
       # from the cache. scripts/check-wasm.sh pins it.
       - name: The cache of wasmtime
@@ -699,6 +397,8 @@ jobs:
           done
 
   install:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'install')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -708,14 +408,14 @@ jobs:
       - name: Toolchain
         run: sh scripts/retry.sh rustup toolchain install
       - name: The cache of the registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
       - name: dash, busybox and shellcheck
         run: |
           set -eu
@@ -742,6 +442,8 @@ jobs:
   # builds on Linux alone; the nightly finds it hours later (T-4170). The
   # check builds each target of each crate and each test, and runs no test.
   check-os:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'check-os')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -758,14 +460,20 @@ jobs:
       - name: Toolchain
         run: sh scripts/retry.sh rustup toolchain install
       - name: The cache of the registry
+        id: registry
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-${{ github.job }}-
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
+      - name: Fetch the crates for both lock files
+        if: steps.registry.outputs.cache-hit != 'true'
+        run: |
+          sh scripts/retry.sh cargo fetch --locked
+          sh scripts/retry.sh cargo fetch --locked --manifest-path fuzz/Cargo.toml
       # The OpenSSL of pod-gsr builds from source: its Configure needs a
       # perl of Windows, not the perl of Git Bash.
       - name: A perl for OpenSSL
@@ -778,11 +486,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     if: always()
-    needs: [lint, test, fuzz-test, record, static, wasm, install, check-os]
+    needs: [plan, lint, test, fuzz-test, record, static, wasm, install, check-os]
     steps:
       - name: Each job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          set -eu
-          for r in "${{ needs.lint.result }}" "${{ needs.test.result }}" "${{ needs.fuzz-test.result }}" "${{ needs.record.result }}" "${{ needs.static.result }}" "${{ needs.wasm.result }}" "${{ needs.install.result }}" "${{ needs.check-os.result }}"; do
-            [ "$r" = success ] || { echo "a job ended: $r"; exit 1; }
-          done
+          python3 - <<'PYTHON'
+          import json, os
+          results = json.loads(os.environ["RESULTS"])
+          if results["plan"]["result"] != "success":
+              raise SystemExit(f"plan: {results['plan']['result']}")
+          selected = set(json.loads(results["plan"]["outputs"]["jobs"]))
+          selected.update(["plan", "lint", "record"])
+          for job, data in results.items():
+              expected = "success" if job in selected else "skipped"
+              if data["result"] != expected:
+                  raise SystemExit(f"{job}: expected {expected}, got {data['result']}")
+          PYTHON

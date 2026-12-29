@@ -35,12 +35,13 @@ import yaml
 READ_ONLY = {
     "lint", "test", "record", "static", "nightly", "deny", "secrets", "plants", "adoption", "workflows", "sources",
     "numbers", "fuzz", "dry-run", "install", "install-os", "wasm", "check-os",
+    "plan", "build", "fuzz-test",
 }
 # A file of .github that is not a workflow.
 NOT_WORKFLOWS = {"dependabot.yml"}
 NAME = re.compile(r"(?<![\w./-])([a-z][a-z0-9-]*\.ya?ml)\b")
 # The workflows of each push, which reach no host of another party.
-NO_NETWORK = {"ci.yml", "plants.yml", "adoption.yml"}
+NO_NETWORK = {"ci.yml", "ci-lint.yml", "ci-test.yml", "plants.yml", "adoption.yml"}
 # The hosts of the downloads of a job: the sources, the toolchains, the
 # packages.
 DOWNLOADS = {

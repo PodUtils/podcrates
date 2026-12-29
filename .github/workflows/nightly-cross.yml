@@ -1,0 +1,174 @@
+name: Nightly cross tests
+
+# The tests of one Linux target of nightly.yml under QEMU: one build, then
+# the test binaries in parts, each a job that takes the build as an artifact.
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      qemu:
+        type: string
+        required: true
+      parts:
+        type: string
+        required: true
+      package:
+        type: string
+        required: true
+      skip:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  ZIG_VERSION: 0.17.1
+  ZIG_SHA256: d4c9a0128044a12e7c56b8da0a81bd307c7f8cc4e0be38fc734b7af4ed9d8682
+  ZIGBUILD_VERSION: 0.24.1
+  ZIGBUILD_SHA256: 3998775f170be8a24708d75f08f6778593f5cf334a1e697dac7e82dee4e76b79
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain and target
+        run: |
+          sh scripts/retry.sh rustup toolchain install
+          sh scripts/retry.sh rustup target add ${{ inputs.target }}
+      # The crates of the lock files from the cache of this job (T-355,
+      # call C152): no download of a crate that a run before took.
+      - name: The cache of the registry
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
+      # The archives of zig and cargo-zigbuild from the cache, each one
+      # checked by its SHA-256 (T-355): no build of cargo-zigbuild.
+      - name: The cache of zig and cargo-zigbuild
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/tools/zig/*.tar.gz
+            ${{ runner.temp }}/tools/bin/*.tar.gz
+          key: zig-${{ env.ZIG_SHA256 }}-${{ env.ZIGBUILD_SHA256 }}
+      - name: zig and cargo-zigbuild
+        run: sh scripts/ci/zig-tools.sh "$RUNNER_TEMP/tools"
+      - name: QEMU for the target
+        if: inputs.parts == '[1]' && inputs.qemu != ''
+        run: sh scripts/binfmt.sh ${{ inputs.qemu }}
+      - name: Build the tests
+        env:
+          PACKAGE: ${{ inputs.package }}
+          SKIP: ${{ inputs.skip }}
+        run: |
+          set -eu
+          set -- --workspace
+          if [ -n "$PACKAGE" ]; then set -- -p "$PACKAGE"; fi
+          if [ -n "$PACKAGE" ]; then set -- "$@" --config "profile.dev.package.\"*\".opt-level=2"; fi
+          cargo zigbuild --locked "$@" --all-features --tests --target ${{ inputs.target }} \
+            --message-format=json > "$RUNNER_TEMP/build.json"
+          python3 -c 'import json,sys
+          for line in open(sys.argv[1]):
+              m = json.loads(line) if line.startswith("{") else {}
+              if m.get("reason") == "compiler-artifact" and m.get("executable") and m["profile"]["test"]:
+                  print(m["manifest_path"].rsplit("/", 1)[0], m["executable"])' "$RUNNER_TEMP/build.json" > "$RUNNER_TEMP/all.txt"
+          if [ -n "$SKIP" ]; then
+            awk -v skip="$SKIP" '{ n = split($1, p, "/"); if (p[n] != skip) print }' "$RUNNER_TEMP/all.txt" \
+              > "$RUNNER_TEMP/kept.txt"
+            mv "$RUNNER_TEMP/kept.txt" "$RUNNER_TEMP/all.txt"
+          fi
+          wc -l < "$RUNNER_TEMP/all.txt"
+      - name: Run the tests
+        if: inputs.parts == '[1]'
+        run: sh scripts/ci/cross-run.sh 1 1
+      - name: Pack the tests and their files
+        if: inputs.parts != '[1]'
+        run: |
+          set -eu
+          test -s "$RUNNER_TEMP/all.txt"
+          cp "$RUNNER_TEMP/all.txt" cross-tests.txt
+          python3 -I scripts/ci/cross-files.py < "$RUNNER_TEMP/build.json" > "$RUNNER_TEMP/files"
+          tar --zstd -cf "$RUNNER_TEMP/tests.tar.zst" cross-tests.txt --null -T "$RUNNER_TEMP/files"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        if: inputs.parts != '[1]'
+        with:
+          name: tests-${{ inputs.target }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tests.tar.zst
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  test:
+    needs: build
+    if: inputs.parts != '[1]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain and target
+        run: |
+          sh scripts/retry.sh rustup toolchain install
+          sh scripts/retry.sh rustup target add ${{ inputs.target }}
+      # The crates of the lock files from the cache of this job (T-355,
+      # call C152): no download of a crate that a run before took.
+      - name: The cache of the registry
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
+          restore-keys: registry-v1-${{ runner.os }}-
+      # The archives of zig and cargo-zigbuild from the cache, each one
+      # checked by its SHA-256 (T-355): no build of cargo-zigbuild.
+      - name: The cache of zig and cargo-zigbuild
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/tools/zig/*.tar.gz
+            ${{ runner.temp }}/tools/bin/*.tar.gz
+          key: zig-${{ env.ZIG_SHA256 }}-${{ env.ZIGBUILD_SHA256 }}
+      - name: zig and cargo-zigbuild
+        run: sh scripts/ci/zig-tools.sh "$RUNNER_TEMP/tools"
+      - name: QEMU for the target
+        if: inputs.qemu != ''
+        run: sh scripts/binfmt.sh ${{ inputs.qemu }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: ${{ runner.temp }}
+          merge-multiple: true
+      - name: Run the tests
+        env:
+          PARTS: ${{ inputs.parts }}
+          PART: ${{ matrix.part }}
+        run: |
+          set -eu
+          # One binary that does not end is a failed binary, not the end of
+          # the job (T-938).
+          tar --zstd -xf "$RUNNER_TEMP/tests.tar.zst"
+          mv cross-tests.txt "$RUNNER_TEMP/all.txt"
+          sh scripts/ci/cross-run.sh "$(jq length <<< "$PARTS")" "$PART"

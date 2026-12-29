@@ -1,7 +1,7 @@
-diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+diff --git a/.github/workflows/ci-lint.yml b/.github/workflows/ci-lint.yml
 index 66610f1..c411f76 100644
---- a/.github/workflows/ci.yml
-+++ b/.github/workflows/ci.yml
+--- a/.github/workflows/ci-lint.yml
++++ b/.github/workflows/ci-lint.yml
 @@ -35,7 +35,7 @@ jobs:
      runs-on: ubuntu-24.04
      timeout-minutes: 30
