@@ -4705,6 +4705,7 @@ name = "pod-derp"
 version = "0.99.0"
 dependencies = [
  "crypto_box",
+ "futures-util",
  "pod-core",
  "pod-identity",
  "pod-proxy",
@@ -4714,6 +4715,7 @@ dependencies = [
  "pod-testkit",
  "pod-tls",
  "pod-ws",
+ "rand 0.10.4",
  "rustls",
  "serde",
  "serde_json",

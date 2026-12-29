@@ -34,9 +34,21 @@ PodUtils/podssh@T-684, Q101). It is pure Rust: NaCl's `crypto_box` of RustCrypto
 | `conn` | `Conn` (`start(server, io, Setup)`, `server`, `key`, `server_key`, `info`, `why_ended`, `restarting`, `ended`, `close`, `links`, `open_link`, `accept`), `Restart` (`reconnect`, `try_for`: the values of DERP's restart frame), `Setup` (`secret`, `serves`, `events`, `names`), `HEALTH`; `HANDSHAKE_LIMIT`, `PING_EVERY`, `MAX_LINKS`, `MAX_PER_PEER` |
 | `link` | `Link` (`AsyncRead`, `AsyncWrite`; `opened`, `peer`, `round_trip`); `OPEN_LIMIT`, `LINGER` |
 | `client` | `Dialer` (`new(ticket, fleet, dial, events, names)`, `with_servers(ticket, servers, dial, events, names)`; with no servers, the ticket's server and, when it is of the operator's DERP relay, the rest of `servers::operator()`, `servers`, `key`, `server`, `link`, `close`), `carry`, `carry_heard` |
-| `far` | `Node` (`secret`, `server`, `dial`, `events`, `names`), `connect`, `connect_to`, `home(secret, dial, events, names, servers, probe)`, `serve(node, settings, budget, open, tell)`, `serve_kept`, `serve_from`, `serve_roaming`, `Roam` (`servers`, `moved`; `stay`), `Moved`; `MOVE_AFTER`, `MAIN_SEARCH`; `tries` (sans-IO: `Tries`, `RESTART_STEP`, `RESTART_MOST`: after DERP's restart frame a node waits the frame's time, then tries its home, and no failed try within the frame's time to try counts toward a move); the kinds of the node's events `ONLINE`, `ENDED`, `UNREACHABLE`, `RETRY`, `MOVED` |
+| `far` | `Node` (`secret`, `server`, `dial`, `events`, `names`), `connect`, `connect_to`, `home(secret, dial, events, names, servers, probe)`, `serve(node, settings, budget, open, tell)`, `serve_kept`, `serve_from`, `serve_roaming`, `Roam` (`servers`, `moved`; `stay`), `Moved`; `MOVE_AFTER`, `MAIN_SEARCH`; `tries` (sans-IO: `Tries`, `RESTART_STEP`, `RESTART_MOST`: after DERP's restart frame a node waits the frame's time, then tries its home, and no failed try within the frame's time to try counts toward a move); the kinds of the node's events `ONLINE`, `ENDED`, `UNREACHABLE`, `RETRY`, `MOVED`, `RETURNED` |
 | `standin` | (feature `standin`) `StandIn`: a DERP server in memory (`new(drop_percent)`, `server`, `connect`, `dial`, `cut`, `health`, `connected`; the counters `forwarded`, `dropped`, `overflowed`, `logins`; `refuses`) |
 | `server` | (feature `server`) the server road: `DerpServer` (`new(secret, admission, events, entropy)`, `public`, `admission`, `ready`, `connected`, `request(stream, head, pending)`, `stop(limit)`: a planned stop, DERP's restart frame then the close `1012 relay restarting`), `Admission` (`Open`, `File`, `Fetched { file, stale }`; `admits`, `ready`, `file`), `serves(path)`, the closes (`REFUSED_CODE`, `REFUSED_REASON`, ..., `RESTART_CODE`, `RESTART_REASON`) and the kinds of its events (`event`); sans-IO `hub` (`Hub`, `server_key_frame`, `client_key`, `server_info_frame`, `restarting_frame`, `asked`), `http` (`asked`, `probe`, `no_content` with the answer to the challenge of Tailscale and of iroh, `switching`, `switching_raw`) and `feed` (`Feed` with `ask`, `answer`, `health`; `Ask`, `Answer`, `Store`, `Step`, `bearer`, `read_bearer`; `EVERY`, `STALE`, `MOST`, `ASK_WAIT`, `RETRY_MOST`); `keys` (`parse_keys`, `read_keys`, `copy_age`, `fresh`, `write_whole`, `touch`); `feed_task` (`FeedTask` with `once`, `spawn`; `Fetch`, the caller's HTTP fetch) |
+
+A roaming node keeps the server of its first ticket. On a move or a
+return, `Roam::moved` gives the new server. Store that server and compare
+it with the first ticket to show whether the node is at its first home.
+The old connection serves links until they end.
+
+A dialer gives its live connection or the ticket server a one-second
+head start. It tries the rest in list order, up to four at once, and
+keeps the first link that the node answers. An explicit miss starts the
+next try at once. While other servers wait for a slot, the node has one
+second after the handshake to answer. The last four get the usual link
+timeout. The caller's bound includes all dials and handshakes.
 
 A failure of a connection is a `pod_core::Failure`: a dial keeps the stage
 and the class of the caller's dial and TLS; the upgrade is `WebSocket`

@@ -1,7 +1,7 @@
 //! The attempt of `Dialer::link` across its servers, through stand-in DERP
 //! servers in memory: a bound for the whole attempt that a silent fleet
 //! cannot pass, an event for each server that the attempt missed, and a
-//! `NOT_HERE` of the ticket's own server that ends the attempt there.
+//! `NOT_HERE` of the ticket's own server that starts the other attempts.
 
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
@@ -69,9 +69,9 @@ async fn a_bound_ends_the_attempt_across_three_silent_servers() {
         err.text().contains("a.test") && err.text().contains("did not answer") && err.text().contains("2 s"),
         "{err}"
     );
-    assert!(!err.text().contains("b.test"), "the first server alone is named: {err}");
+    assert!(err.text().contains("asked 3") && err.text().contains("b.test") && err.text().contains("c.test"), "{err}");
     let said = missed(&heard);
-    assert_eq!(said.len(), 1, "the server that the bound cut: {said:?}");
+    assert_eq!(said.len(), 3, "the servers that the bound cut: {said:?}");
     assert!(said[0].contains("a.test") && said[0].contains("bound"), "{said:?}");
     // The attempt that ran out is dropped: its link ends, and a new attempt works as the first did.
     let again = Instant::now();
@@ -127,19 +127,85 @@ async fn a_server_that_is_silent_for_its_limit_is_an_event_with_the_limit() {
     assert!(said.len() == 1 && said[0].contains("a.test") && said[0].contains(&limit), "{said:?}");
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn not_here_of_the_home_ends_the_attempt_at_once() {
+#[tokio::test(start_paused = true)]
+async fn not_here_and_silence_name_each_server() {
     let (home, rest) = (StandIn::new(0), StandIn::new(0));
     home.not_here.store(true, Ordering::SeqCst);
-    let dial = routed(&[("home.test", &home), ("b.test", &rest), ("c.test", &rest)]);
-    let (dialer, heard) = dialer(&["home.test", "b.test", "c.test"], dial, pod_derp::Key([0x42; 32]));
-    let started = Instant::now();
+    let dial = routed(&[("home.test", &home), ("b.test", &rest)]);
+    let (dialer, _) = dialer(&["home.test", "b.test"], dial, pod_derp::Key([0x42; 32]));
     let err = dialer.link().await.unwrap_err();
-    assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
-    assert_eq!((err.stage, err.class), (Stage::Relay, Class::NotFound), "{err}");
-    assert!(err.text().contains("home.test") && err.text().contains("NOT_HERE"), "{err}");
-    assert_eq!(rest.logins.load(Ordering::SeqCst), 0, "no other server was tried");
-    let said = missed(&heard);
-    assert!(said.len() == 1 && said[0].contains("NOT_HERE"), "{said:?}");
-    dialer.close().await;
+    assert_eq!(err.class, Class::Unavailable);
+    assert!(
+        err.text().contains("asked 2")
+            && err.text().contains("home.test: the node is not connected there (NOT_HERE)")
+            && err.text().contains("b.test: the node did not answer"),
+        "{err}"
+    );
+    rest.not_here.store(true, Ordering::SeqCst);
+    assert_eq!(dialer.link().await.unwrap_err().class, Class::NotFound);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_old_ticket_finds_the_ninth_and_thirtieth_servers() {
+    for n in [9, 30] {
+        let names: Vec<_> = (1..=n).map(|i| format!("s{i}.test")).collect();
+        let hosts: Vec<_> = names.iter().map(String::as_str).collect();
+        let fleet: Vec<_> = hosts.iter().map(|_| StandIn::new(0)).collect();
+        let setup = Setup {
+            secret: Arc::new(Secret::random(&mut OsEntropy).unwrap()),
+            serves: true,
+            events: Arc::new(|_: Event| {}),
+            names: Names::default(),
+        };
+        let node = Conn::start(server(hosts[n - 1]), fleet[n - 1].connect(), setup).await.unwrap();
+        // The ninth answers after an explicit miss at home. The thirtieth follows silence.
+        fleet[0].not_here.store(n == 9, Ordering::SeqCst);
+        let starts = Arc::new(Mutex::new(Vec::new()));
+        let dial: Dial = {
+            let (starts, fleet, names) = (starts.clone(), fleet.clone(), names.clone());
+            Arc::new(move |server| {
+                let index = names.iter().position(|name| *name == server.host).unwrap();
+                starts.lock().unwrap().push((index, Instant::now()));
+                let relay = fleet[index].clone();
+                Box::pin(async move {
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    Ok(relay.connect())
+                })
+            })
+        };
+
+        let (dialer, _) = dialer(&hosts, dial, node.key());
+        let start = Instant::now();
+        let link = dialer.link_within(Duration::from_secs(15)).await.unwrap();
+        let elapsed = start.elapsed();
+        eprintln!("server {n} answered after {elapsed:?}");
+        let starts = starts.lock().unwrap().clone();
+        assert_eq!(starts.iter().map(|(i, _)| *i).collect::<Vec<_>>(), (0..n).collect::<Vec<_>>());
+        let second = starts[1].1 - start;
+        if n == 9 {
+            assert!(second < Duration::from_millis(400));
+        } else {
+            assert!((Duration::from_secs(1)..Duration::from_millis(1010)).contains(&second));
+        }
+        assert!(elapsed < Duration::from_secs(15));
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        assert!(fleet[..n - 1].iter().all(|s| s.connected() == 0));
+        assert_eq!(fleet[n - 1].connected(), 2);
+        drop(link);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn four_pending_dials_fill_the_search() {
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = calls.clone();
+    let dial: Dial = Arc::new(move |_| {
+        count.fetch_add(1, Ordering::SeqCst);
+        Box::pin(std::future::pending())
+    });
+    let (dialer, _) = dialer(&["a.test", "b.test", "c.test", "d.test", "e.test"], dial, pod_derp::Key([0x42; 32]));
+    let err = dialer.link_within(Duration::from_secs(3)).await.unwrap_err();
+    assert_eq!(err.class, Class::Timeout);
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+    assert!(err.text().contains("asked 4") && !err.text().contains("e.test"), "{err}");
 }

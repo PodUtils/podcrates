@@ -5,6 +5,7 @@
 #![allow(dead_code)]
 
 use std::sync::Arc;
+use tokio::io::{AsyncWriteExt, DuplexStream};
 
 use pod_proxy::resolve::System;
 use pod_proxy::{Client, Dialer, Environment, ProxyChoice};
@@ -32,4 +33,15 @@ pub fn direct() -> (pod_ws::Way, Client) {
 /// for a live test.
 pub fn from_environment() -> (pod_ws::Way, Client) {
     way_of(ProxyChoice::FromEnvironment(Environment::read(&|name| std::env::var_os(name))))
+}
+
+/// An echo of each byte, as a node's target.
+pub async fn echo() -> Result<DuplexStream, String> {
+    let (ours, theirs) = tokio::io::duplex(256 * 1024);
+    tokio::spawn(async move {
+        let (mut reader, mut writer) = tokio::io::split(theirs);
+        let _ = tokio::io::copy(&mut reader, &mut writer).await;
+        let _ = writer.shutdown().await;
+    });
+    Ok(ours)
 }

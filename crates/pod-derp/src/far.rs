@@ -12,17 +12,16 @@
 //! frame's time to try ([`tries`]).
 //!
 //! The node's lines go to the caller's sink as events: [`ONLINE`],
-//! [`ENDED`], [`UNREACHABLE`], [`RETRY`] and [`MOVED`].
+//! [`ENDED`], [`UNREACHABLE`], [`RETRY`], [`MOVED`] and [`RETURNED`].
 
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
 use pod_core::{Event, Events, Failure};
+use pod_session::Settings;
 use pod_session::budget::Tell;
 use pod_session::keep::Keeper;
-use pod_session::record::Role;
-use pod_session::{Settings, far};
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use super::conn::{Conn, Setup};
@@ -34,6 +33,8 @@ use crate::Names;
 // The count of a node's tries and its waits, with no I/O.
 pub mod tries;
 use tries::Tries;
+mod returning;
+use returning::{Returns, Serving};
 
 /// The kind of the event of a node online at a server.
 pub const ONLINE: &str = "derp.online";
@@ -45,6 +46,8 @@ pub const UNREACHABLE: &str = "derp.unreachable";
 pub const RETRY: &str = "derp.retry";
 /// The kind of the event of a node's new home.
 pub const MOVED: &str = "derp.moved";
+/// The node returned to the server of its first ticket.
+pub const RETURNED: &str = "derp.returned";
 
 /// How often the sessions whose links are lost are checked for their
 /// deadline.
@@ -61,6 +64,7 @@ pub type Moved = Arc<dyn Fn(&Server) + Send + Sync>;
 /// tries them, and what it says of a move.
 pub struct Roam {
     pub servers: Vec<Server>,
+    /// Called on each move and return. Compare with the first ticket to identify a return.
     pub moved: Moved,
 }
 
@@ -213,8 +217,8 @@ pub async fn serve_from<A, O, F>(
 /// [`serve_from`], moving home as `roam` says when the home goes away: after
 /// [`MOVE_AFTER`] failed connections in a row, the first other server of
 /// `roam.servers` that takes a connection is the home, and `roam.moved`
-/// hears of it. The node stays there: a home that flaps would move each
-/// client again. A try within the time to try of the home's restart frame
+/// hears of it. After a stable connection to the first home, the node returns
+/// and serves the old links until they end. A try within the time to try of the home's restart frame
 /// does not count ([`Tries`]).
 pub async fn serve_roaming<A, O, F>(
     mut node: Node,
@@ -241,22 +245,36 @@ pub async fn serve_roaming<A, O, F>(
         });
     }
     let mut tries = Tries::default();
-    let mut next = first;
+    let serve = |conn| Serving::start(conn, settings, budget, open.clone(), keeper.clone());
+    let mut returns = Returns::new(node.server.clone());
+    let mut drains: Vec<Serving> = Vec::new();
+    let mut next = first.map(serve);
     loop {
         let at = tokio::time::Instant::now();
         let conn = match next.take() {
             Some(conn) => Ok(conn),
-            None => connect(&node).await,
+            None => connect(&node).await.map(serve),
         };
         match conn {
-            Ok(conn) => {
+            Ok(serving) => {
                 tries.online();
+                let conn = &serving.conn;
                 node.say(Event::info(ONLINE, format!("online at the DERP server {} as {}", node.server, conn.key())));
-                while let Some(link) = conn.accept().await {
-                    let (keeper, open) = (keeper.clone(), open.clone());
-                    tokio::spawn(async move {
-                        far::serve(link, Role::NODE, settings, &keeper, budget, open).await;
-                    });
+                if node.server == returns.home {
+                    conn.ended().await;
+                    returns.lost();
+                } else {
+                    tokio::select! {
+                        biased;
+                        home = returns.until_home(&node, &serve) => {
+                            serving.draining(true);
+                            drains.push(serving);
+                            announce(&mut node, &roam, &returns.home, true);
+                            next = Some(home);
+                            continue;
+                        }
+                        _ = conn.ended() => {}
+                    }
                 }
                 let why = conn.why_ended().unwrap_or_else(|| "it closed".to_string());
                 node.say(Event::warn(ENDED, format!("the connection to the DERP server {} ended: {why}", node.server)));
@@ -274,9 +292,14 @@ pub async fn serve_roaming<A, O, F>(
             Err(_) => {}
         }
         if tries.must_move()
-            && let Some(conn) = move_home(&mut node, &roam).await
+            && let Some(replacement) = returns.replacement(&node, &roam.servers, &mut drains, &serve).await
         {
-            next = Some(conn);
+            if node.server == returns.home {
+                returns.schedule();
+            }
+            let server = replacement.conn.server();
+            announce(&mut node, &roam, server, *server == returns.home);
+            next = Some(replacement);
             continue;
         }
         let now = tokio::time::Instant::now();
@@ -288,21 +311,13 @@ pub async fn serve_roaming<A, O, F>(
     }
 }
 
-/// The first server of `roam`, from the top of its list, other than the
-/// node's home, that takes a connection: the node's home is then that
-/// server, and `roam.moved` hears of it.
-async fn move_home(node: &mut Node, roam: &Roam) -> Option<Conn> {
-    for server in roam.servers.iter().filter(|server| **server != node.server) {
-        match connect_to(node, server).await {
-            Ok(conn) => {
-                let text = format!("the DERP server {} went away; {server} is the node's home now", node.server);
-                node.say(Event::warn(MOVED, text));
-                node.server = server.clone();
-                (roam.moved)(server);
-                return Some(conn);
-            }
-            Err(why) => node.say(Event::warn(UNREACHABLE, format!("no connection to the DERP server {server}: {why}"))),
-        }
-    }
-    None
+fn announce(node: &mut Node, roam: &Roam, server: &Server, returned: bool) {
+    let event = if returned {
+        Event::info(RETURNED, format!("the node returned to its first DERP server {server}"))
+    } else {
+        Event::warn(MOVED, format!("the DERP server {} went away; {server} is the node's home now", node.server))
+    };
+    node.server = server.clone();
+    (roam.moved)(server);
+    node.say(event);
 }

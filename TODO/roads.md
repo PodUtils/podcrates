@@ -8887,3 +8887,33 @@ sh scripts/plant-each.sh net-removed-member-keeps-its-legs net-serial-lost-after
 
 
 2026-12-29. Commits `d036c06c0`, `298a237fd`, `3f1f52a71`, `d526c99d6`, `51b053aec` and the commits before them. Tests: `a_leg_needs_both_keys_in_one_list`, `crates/pod-relay-serve/tests/nets.rs`, `crates/pod-relay-serve/tests/nets_state.rs`, `crates/pod-relay-serve/tests/nets_client.rs`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plants `net-removed-member-keeps-its-legs`, `net-serial-lost-after-a-deletion`, `net-proof-of-another-relay`, `net-serial-past-its-issue`. This run includes `scripts/net-index-vectors.py` and the `wasm` job.
+
+# T-4649: Return a DERP node to its first home and find it after a move
+
+**Source:** Owner, 2026-12-29.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+A node stays at its replacement server after its first home returns.
+A client can spend its whole bound at servers where the node is absent.
+
+## Premise
+
+The owner measured the loss after an outage of about 80 seconds.
+The node selects a replacement after three failed connections.
+The client stops at a NOT_HERE from the ticket server.
+
+## Approach
+
+Keep the first home. Test its connection before a return. Serve the links
+on the old connection until they end. Search with at most four client
+connections. Keep the connection on which the node answers.
+
+## Prove
+
+`cargo test -p pod-derp --all-features`

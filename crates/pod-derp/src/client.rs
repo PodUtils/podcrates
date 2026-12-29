@@ -6,9 +6,10 @@
 //! one home. The node's key, which the client sends to, is the ticket's; the
 //! end-to-end channel above the layer checks the node's identity.
 
+use futures_util::stream::{FuturesUnordered, StreamExt};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
+use tokio::time::Instant;
 
 use pod_core::entropy::{NoRandom, OsEntropy};
 use pod_core::{Class, Event, Events, Failure, Stage};
@@ -30,16 +31,57 @@ use crate::Names;
 /// missed: its name, and why (no answer in its limit, `NOT_HERE`, a refusal).
 pub const MISSED: &str = "derp.missed";
 
-/// Where an attempt is, for the failure of an attempt that the bound ended.
-struct Progress {
-    first: AtomicUsize,
-    /// The place of the server in the attempt, or `usize::MAX` for none.
-    trying: AtomicUsize,
+const PARALLEL: usize = 4;
+const HEAD_START: Duration = Duration::from_secs(1);
+const STAGGER: Duration = Duration::from_millis(500);
+/// Allow an OPEN retransmission while other servers wait for a slot.
+const SEARCH_OPEN: Duration = Duration::from_secs(1);
+
+/// A losing attempt must stop the wire tasks, including the link driver.
+struct Candidate(Option<Conn>);
+
+impl Drop for Candidate {
+    fn drop(&mut self) {
+        if let Some(conn) = &self.0 {
+            conn.close();
+        }
+    }
 }
 
-impl Default for Progress {
-    fn default() -> Progress {
-        Progress { first: AtomicUsize::new(0), trying: AtomicUsize::new(usize::MAX) }
+#[derive(Default)]
+struct Search {
+    asked: Vec<(usize, Option<(Class, String)>)>,
+}
+
+impl Search {
+    fn miss(&mut self, dialer: &Dialer, turn: usize, failure: (Class, String)) {
+        let (at, result) = &mut self.asked[turn];
+        dialer.events.event(Event::info(MISSED, format!("DERP server {}: {}", dialer.servers[*at], failure.1)));
+        *result = Some(failure);
+    }
+
+    fn failure(&self, servers: &[Server], bound: Option<Duration>) -> Failure {
+        let mut reasons = Vec::new();
+        let mut absent = !self.asked.is_empty();
+        for (at, result) in &self.asked {
+            let server = &servers[*at];
+            let (class, why) =
+                result.as_ref().map_or((Class::Timeout, "did not answer before the bound"), |(c, s)| (*c, s.as_str()));
+            absent &= class == Class::NotFound;
+            reasons.push(format!("{server}: {why}"));
+        }
+        let count = self.asked.len();
+        let detail = reasons.join("; ");
+        let mut text = format!("asked {count} DERP servers for the node: {detail}");
+        let class = if let Some(bound) = bound {
+            text.push_str(&format!(" (bound {})", secs(bound)));
+            Class::Timeout
+        } else if absent {
+            Class::NotFound
+        } else {
+            Class::Unavailable
+        };
+        Failure::new(Stage::Relay, class, text)
     }
 }
 
@@ -90,8 +132,11 @@ impl Dialer {
         names: Names,
     ) -> Result<Dialer, NoRandom> {
         let secret = Arc::new(Secret::random(&mut OsEntropy)?);
-        let servers =
+        let mut servers =
             if servers.is_empty() { servers::for_client_in(&ticket.server, &servers::operator()) } else { servers };
+        // Two logins with the same key on one server can evict each other.
+        let mut seen = std::collections::HashSet::new();
+        servers.retain(|server| seen.insert(server.clone()));
         let home = ticket.server.clone();
         Ok(Dialer {
             node: ticket.derp,
@@ -107,8 +152,7 @@ impl Dialer {
     }
 
     /// Bound each [`Dialer::link`] (and so each link of [`carry`]) to
-    /// `bound` across its servers. With no bound, each server has
-    /// [`OPEN_LIMIT`] and the attempt ends after the last one.
+    /// `bound` across its servers, including time spent waiting for the dialer.
     #[must_use]
     pub fn with_bound(mut self, bound: Duration) -> Dialer {
         self.bound = Some(bound);
@@ -132,106 +176,115 @@ impl Dialer {
     }
 
     /// A new link to the node, which it answered: at the server of the
-    /// connection while it lives, then at each other server in turn; else
+    /// connection while it lives, then in a staggered search; else
     /// why none answered (stage `Relay`, class `Unavailable`). Each server
     /// that is missed is an event ([`MISSED`]). With a bound
     /// ([`Dialer::with_bound`]) the whole attempt ends in it, as
-    /// [`Dialer::link_within`] does. A `NOT_HERE` of the ticket's own server
-    /// ends the attempt there: the failure has the class `NotFound`.
+    /// [`Dialer::link_within`] does. If all servers answer `NOT_HERE`, the failure has class `NotFound`.
     pub async fn link(&self) -> Result<Link, Failure> {
         match self.bound {
             Some(bound) => self.link_within(bound).await,
-            None => self.attempt(&Progress::default()).await,
+            None => self.attempt(&mut Search::default()).await,
         }
     }
 
     /// [`Dialer::link`], with `bound` for the whole attempt across the
-    /// servers. An attempt that runs out is dropped: its link ends with a
-    /// `RESET`. Its failure (stage `Relay`, class `Timeout`) names the first
-    /// server and the bound.
+    /// servers. Its timeout names the servers asked, their replies and the bound.
     pub async fn link_within(&self, bound: Duration) -> Result<Link, Failure> {
-        let progress = Progress::default();
-        if let Ok(done) = tokio::time::timeout(bound, self.attempt(&progress)).await {
+        let mut search = Search::default();
+        if let Ok(done) = tokio::time::timeout(bound, self.attempt(&mut search)).await {
             return done;
         }
-        let first = &self.servers[progress.first.load(Ordering::Relaxed).min(self.servers.len() - 1)];
-        let trying = progress.trying.load(Ordering::Relaxed);
-        if let Some(server) = self.servers.get(trying) {
-            let text = format!("DERP server {server}: the node did not answer when the bound of {} ended", secs(bound));
-            self.events.event(Event::info(MISSED, text));
-        }
-        let text = format!(
-            "the node did not answer through {first} or the servers after it in {}: it may be offline",
-            secs(bound)
-        );
-        Err(Failure::new(Stage::Relay, Class::Timeout, text))
-    }
-
-    async fn attempt(&self, progress: &Progress) -> Result<Link, Failure> {
-        let mut slot = self.conn.lock().await;
-        let first = slot.as_ref().map_or(0, |(at, _)| *at);
-        progress.first.store(first, Ordering::Relaxed);
-        let mut missed = Vec::new();
-        for turn in 0..self.servers.len() {
-            let at = (first + turn) % self.servers.len();
-            progress.trying.store(at, Ordering::Relaxed);
-            let live = slot.as_ref().filter(|(on, conn)| *on == at && conn.why_ended().is_none());
-            let conn = match live {
-                Some((_, conn)) => conn.clone(),
-                None => {
-                    if let Some((_, old)) = slot.take() {
-                        old.close();
-                    }
-                    match self.connect(at).await {
-                        Ok(conn) => {
-                            *slot = Some((at, conn.clone()));
-                            conn
-                        }
-                        Err(why) => {
-                            self.missed(&mut missed, at, &why.chain());
-                            continue;
-                        }
-                    }
-                }
-            };
-            let link = match conn.open_link(self.node, &mut OsEntropy) {
-                Ok(link) => link,
-                Err(why) => {
-                    self.missed(&mut missed, at, &why.chain());
-                    continue;
-                }
-            };
-            match link.opened().await {
-                Ok(()) => return Ok(link),
-                Err(why) => {
-                    let server = &self.servers[at];
-                    let miss = link.miss();
-                    let said = match miss {
-                        Some(Miss::Silent) => format!("the node did not answer in {}", secs(OPEN_LIMIT)),
-                        Some(Miss::NotHere) => "the node is not connected there (NOT_HERE)".to_string(),
-                        None => why.clone(),
-                    };
-                    self.events.event(Event::info(MISSED, format!("DERP server {server}: {said}")));
-                    if miss == Some(Miss::NotHere) && *server == self.home {
-                        let text = format!(
-                            "the node is not connected to its DERP server {server} (NOT_HERE): it is offline, \
-                             and the other servers cannot reach it"
-                        );
-                        return Err(Failure::new(Stage::Relay, Class::NotFound, text));
-                    }
-                    missed.push(format!("{server}: {why}"));
-                }
+        for (at, result) in &search.asked {
+            if result.is_none() {
+                self.events.event(Event::info(
+                    MISSED,
+                    format!("DERP server {}: did not answer before the bound", self.servers[*at]),
+                ));
             }
         }
-        let text = format!("no link to the node: {}", missed.join("; "));
-        Err(Failure::new(Stage::Relay, Class::Unavailable, text))
+        Err(search.failure(&self.servers, Some(bound)))
     }
 
-    /// The server at `at` is missed, for `why`.
-    fn missed(&self, missed: &mut Vec<String>, at: usize, why: &str) {
-        let server = &self.servers[at];
-        self.events.event(Event::info(MISSED, format!("DERP server {server}: no link: {why}")));
-        missed.push(why.to_string());
+    async fn attempt(&self, search: &mut Search) -> Result<Link, Failure> {
+        let mut slot = self.conn.lock().await;
+        let mut live = slot.take().filter(|(_, conn)| conn.why_ended().is_none());
+        if self.servers.len() == 1 {
+            search.asked.push((0, None));
+            let result = async {
+                let conn = self.connection(0, live.take().map(|(_, c)| c)).await?;
+                *slot = Some((0, conn.clone()));
+                self.open(&conn, OPEN_LIMIT).await
+            }
+            .await;
+            return result.map_err(|why| {
+                search.miss(self, 0, why);
+                search.failure(&self.servers, None)
+            });
+        }
+        let first =
+            live.as_ref().map(|(at, _)| *at).or_else(|| self.servers.iter().position(|s| *s == self.home)).unwrap_or(0);
+        let mut order = std::iter::once(first).chain((0..self.servers.len()).filter(|at| *at != first));
+        let mut running = FuturesUnordered::new();
+        let mut launch = Instant::now();
+        loop {
+            let more = search.asked.len() < self.servers.len();
+            if more && running.len() < PARALLEL && Instant::now() >= launch {
+                let at = order.next().expect("another server");
+                let turn = search.asked.len();
+                search.asked.push((at, None));
+                let existing = live.take().map(|(_, c)| c);
+                let limit = if self.servers.len() - turn > PARALLEL { SEARCH_OPEN } else { OPEN_LIMIT };
+                running.push(async move { (turn, at, self.ask(at, existing, limit).await) });
+                launch = Instant::now() + if turn == 0 { HEAD_START } else { STAGGER };
+            }
+            let can_launch = search.asked.len() < self.servers.len() && running.len() < PARALLEL;
+            tokio::select! {
+                biased;
+                Some((turn, at, result)) = running.next(), if !running.is_empty() => {
+                    match result {
+                        Ok((conn, link)) => {
+                            *slot = Some((at, conn));
+                            return Ok(link);
+                        }
+                        Err((class, why)) => {
+                            search.miss(self, turn, (class, why));
+                        }
+                    }
+                    launch = Instant::now();
+                    if search.asked.len() == self.servers.len() && running.is_empty() { break; }
+                }
+                _ = tokio::time::sleep_until(launch), if can_launch => {}
+            }
+        }
+        Err(search.failure(&self.servers, None))
+    }
+
+    async fn ask(&self, at: usize, existing: Option<Conn>, limit: Duration) -> Result<(Conn, Link), (Class, String)> {
+        let mut candidate = Candidate(Some(self.connection(at, existing).await?));
+        let link = self.open(candidate.0.as_ref().unwrap(), limit).await?;
+        Ok((candidate.0.take().unwrap(), link))
+    }
+
+    async fn connection(&self, at: usize, existing: Option<Conn>) -> Result<Conn, (Class, String)> {
+        match existing {
+            Some(conn) => Ok(conn),
+            None => {
+                self.connect(at).await.map_err(|why| (Class::Unavailable, format!("no connection: {}", why.chain())))
+            }
+        }
+    }
+
+    async fn open(&self, conn: &Conn, limit: Duration) -> Result<Link, (Class, String)> {
+        let link = conn.open_link(self.node, &mut OsEntropy).map_err(|why| (Class::Unavailable, why.chain()))?;
+        match tokio::time::timeout(limit, link.opened()).await {
+            Ok(Ok(())) => Ok(link),
+            Ok(Err(why)) if link.miss().is_none() => Err((Class::Unavailable, why)),
+            Ok(Err(_)) if link.miss() == Some(Miss::NotHere) => {
+                Err((Class::NotFound, "the node is not connected there (NOT_HERE)".into()))
+            }
+            _ => Err((Class::Unavailable, format!("the node did not answer in {}", secs(limit)))),
+        }
     }
 
     async fn connect(&self, at: usize) -> Result<Conn, Failure> {

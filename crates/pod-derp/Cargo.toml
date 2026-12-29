@@ -18,6 +18,8 @@ standin = []
 server = ["dep:pod-relay-core"]
 
 [dependencies]
+rand = { workspace = true }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # The failure and its stage and class, the events, the entropy, the backoff,
 # the text made safe to print, the check of a host name.
 pod-core = { workspace = true, features = ["async"] }
@@ -68,4 +70,8 @@ required-features = ["server"]
 
 [[test]]
 name = "derp_bound"
+required-features = ["standin"]
+
+[[test]]
+name = "derp_return"
 required-features = ["standin"]

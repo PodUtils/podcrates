@@ -12,6 +12,7 @@
 //! sends a node to the next server of its list.
 
 mod common;
+use common::echo;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -30,7 +31,7 @@ use pod_session::Settings;
 use pod_session::keep::Keeper;
 use pod_session::resume::Note;
 use sha2::{Digest, Sha256};
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::Instant;
 
 const MIB: usize = 1 << 20;
@@ -144,17 +145,6 @@ async fn a_client_gives_up_on_a_node_that_is_not_at_its_server_within_its_limit(
     let took = started.elapsed();
     assert!(took >= OPEN_LIMIT && took < OPEN_LIMIT + Duration::from_secs(5), "{took:?}");
     assert!(err.text().contains("did not answer"), "{err}");
-}
-
-/// An echo of each byte, as a node's target.
-async fn echo() -> Result<DuplexStream, String> {
-    let (ours, theirs) = tokio::io::duplex(256 * 1024);
-    tokio::spawn(async move {
-        let (mut reader, mut writer) = tokio::io::split(theirs);
-        let _ = tokio::io::copy(&mut reader, &mut writer).await;
-        let _ = writer.shutdown().await;
-    });
-    Ok(ours)
 }
 
 /// A session of the layer through `dial` to a node in front of an echo: 2
