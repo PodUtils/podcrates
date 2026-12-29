@@ -15,6 +15,25 @@ ROOTS = {
     "install": {"pod-lab", "pod-relay-serve", "pod-portal"},
     "fuzz-test": {"podcrates-fuzz"},
 }
+# The files that only the jobs lint and record read, which run always;
+# plants.yml runs the plants.
+TEXT = re.compile(r"docs/(decisions|design|development|maintenance|HANDOFF|hosted-sessions|session-protocol)\.md"
+                  r"|docs/(research|releases|reports)/[\w./-]+\.md"
+                  r"|TODO/[\w-]+\.(md|txt|toml)"
+                  r"|scripts/plants/[a-z0-9-]+\.(patch|plant)")
+# A path of TEXT in the code of a test.
+READER = (r"docs/(decisions|design|development|maintenance|HANDOFF|hosted-sessions|session-protocol)\.md"
+          r"|docs/(research|releases|reports)|\.\./TODO|"
+          r'"(TODO|TODO/[^"]*)"|scripts/plants')
+
+
+def readers():
+    """The lines of Rust outside pod-todo, which record tests, that name a file of TEXT."""
+    found = subprocess.run(["git", "grep", "-nE", READER, "--", "*.rs", ":!crates/pod-todo"],
+                           stdout=subprocess.PIPE, text=True, encoding="utf-8")
+    if found.returncode > 1:
+        raise SystemExit("select: git grep failed")
+    return [line for line in found.stdout.splitlines() if not line.split(":", 2)[2].lstrip().startswith("//")]
 
 
 def dependencies():
@@ -30,9 +49,7 @@ def dependencies():
 def select(paths, graph):
     changed = set()
     for path in paths:
-        if path in {"docs/design.md", "docs/development.md", "docs/maintenance.md", "docs/HANDOFF.md"}:
-            continue
-        if re.fullmatch(r"docs/(research|releases)/[\w./-]+\.md", path):
+        if TEXT.fullmatch(path):
             continue
         match = re.fullmatch(r"crates/(pod-[a-z0-9-]+)/src/[\w./-]+\.rs", path)
         if not match or match[1] not in graph:
@@ -64,13 +81,24 @@ def self_test():
         ("crates/pod-core/src/lib.rs", FULL),
         (".github/workflows/ci.yml", FULL),
         ("Cargo.lock", FULL),
-        ("scripts/plants/x.patch", FULL),
+        ("scripts/plants/x.patch", set()),
+        ("scripts/plant-each.sh", FULL),
+        ("TODO/PROGRESS.md", set()),
+        ("docs/decisions.md", set()),
         ("docs/wire.md", FULL),
+        ("docs/relay-limits.md", FULL),
+        ("vendor/smoltcp/src/lib.rs", FULL),
+        ("crates/pod-todo/build.rs", FULL),
+        ("crates/pod-todo/tests/github.rs", FULL),
+        ("crates/pod-unknown/src/lib.rs", FULL),
     ]
     for path, expected in cases:
         actual = select([path], graph)
         assert actual == expected, (path, actual)
         print(path, sorted(actual))
+    assert select([], graph) == FULL
+    assert select(["TODO/PROGRESS.md", "Cargo.lock"], graph) == FULL
+    assert not readers(), ("a test reads a file of TEXT", readers())
 
 
 if __name__ == "__main__":
