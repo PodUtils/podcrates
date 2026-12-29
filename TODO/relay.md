@@ -19663,9 +19663,9 @@ the count is right again when the sessions end.
 - Read: `Keeper::admit` counts under the lock of the slots, but a session whose target is dialed had no slot. A handler with no check
   of a key (`Handler::open_admitted`) asks it before the dial, so it did not see the others.
 - Read: under the end-to-end channel the slot exists before `admit` runs, so that road holds its budget.
-- Read: `pod-relay-serve` counts its sessions in `Admission` before the dial (`crates/pod-relay-serve/src/ssh/layer.rs`). It gives that
-  count back a moment before the keeper has the slot, with no await between the two. Another thread can count between them. Not
-  measured.
+- Read: `pod-relay-serve` counted its sessions in a counter of its own before the dial (`crates/pod-relay-serve/src/ssh/layer.rs`). It
+  gave that count back a moment before the keeper had the slot, with no await between the two.
+- Measured: with a thread stopped in that moment, a second opening got a place on a budget of 1 session.
 - The measure of podnet was not done again. The test of the Prove shows the defect with 5 openings on a budget of 2.
 
 ## Approach
@@ -19676,12 +19676,14 @@ the count is right again when the sessions end.
    while a link carries the session.
 3. A resume asks for no place. A handover moves nothing of a session whose target is dialed, and leaves its place.
 4. `Keeper::census` counts the place as a session with a link. `Keeper::kept` does not count it.
-5. Open: `pod-relay-serve` takes its place from the keeper too, in place of its own count.
+5. `pod-relay-serve` takes its place from the keeper in the handshake, and holds it until the session ended. `far::Room` gives the id
+   of the session. The keeper has the only count, so the counter of `pod-relay-core` goes.
 
 ## Prove
 
 ```sh
 cargo test -p pod-session --all-features --test session_budget_dial
 cargo test -p pod-relay --all-features --test reverse_layered a_node_dials_no_more_targets_at_once_than_its_budget_holds
-sh scripts/plant-each.sh session-t4640-a-dial-holds-no-place
+cargo test -p pod-relay-serve --all-features --lib dial_tests
+sh scripts/plant-each.sh session-t4640-a-dial-holds-no-place relay-t4640-a-place-back-before-its-link
 ```

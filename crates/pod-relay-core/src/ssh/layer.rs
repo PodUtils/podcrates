@@ -1,14 +1,8 @@
 //! The pure part of the forward road in the resumable layer
-//! (`/v1/layer/<host>/<port>`): the room of a new session within the budget
-//! of replay buffers, the words of a refusal for the budget, and the offer
-//! of the road in `forward` of `/relays.json`. The sessions, their links and
-//! their targets are the caller's (`pod-relay-serve` keeps them with
-//! `pod-session`).
-//!
-//! A new session is let in before its `ACCEPT`. The budget counts the
-//! sessions that the caller keeps, and the sessions let in whose target is
-//! not dialed yet ([`Admission`]), so that new sessions at once do not pass
-//! the budget together.
+//! (`/v1/layer/<host>/<port>`): the budget of replay buffers, the words of a
+//! refusal for the budget, and the offer of the road in `forward` of `/relays.json`. The sessions, their links and
+//! their targets are the caller's, with the count of what they hold
+//! (`pod-relay-serve` keeps them with `pod-session`).
 
 use serde_json::{Value, json};
 
@@ -19,38 +13,6 @@ pub const BUDGET: usize = 256 << 20;
 
 /// What changes the budget, at the end of each refusal.
 pub const CHANGES: &str = "--resume-budget and --resume-deadline of podrelay serve change it";
-
-/// The new sessions let in whose target is not dialed yet.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Admission {
-    waiting: usize,
-}
-
-impl Admission {
-    /// Room for one more new session of `each` bytes within `budget`, the
-    /// sessions that the caller keeps holding `held` bytes: `Ok` counts it
-    /// until [`Admission::release`]. `Err` holds the bytes that hold the
-    /// budget, the sessions let in before counted; a refused session counts
-    /// nothing.
-    pub fn reserve(&mut self, held: usize, each: usize, budget: usize) -> Result<(), usize> {
-        let held = held.saturating_add(self.waiting.saturating_mul(each));
-        if held.saturating_add(each) <= budget {
-            self.waiting += 1;
-            return Ok(());
-        }
-        Err(held)
-    }
-
-    /// A session let in is kept by the caller, or ended: it counts no more.
-    pub fn release(&mut self) {
-        self.waiting = self.waiting.saturating_sub(1);
-    }
-
-    /// The sessions let in whose target is not dialed yet.
-    pub fn waiting(&self) -> usize {
-        self.waiting
-    }
-}
 
 /// The refusal of a new session that `budget` has no room for: the
 /// `sessions` that hold it, `holders` in the words of the layer (how many
@@ -97,23 +59,6 @@ mod tests {
         assert!(one.starts_with("this relay keeps 1 resumable session (4 MiB of replay buffers): 1 with"), "{one}");
         let none = refusal(0, 0, "");
         assert!(none.starts_with("this relay keeps no resumable session (--resume-budget 0);"), "{none}");
-    }
-
-    /// Two sessions let in at once do not pass the budget together: each
-    /// counts until the caller keeps it, and a refused one counts nothing.
-    #[test]
-    fn a_new_session_counts_until_its_target_is_dialed() {
-        let mut admission = Admission::default();
-        assert_eq!(admission.reserve(0, 4 * MIB, 8 * MIB), Ok(()));
-        assert_eq!(admission.reserve(0, 4 * MIB, 8 * MIB), Ok(()));
-        assert_eq!(admission.reserve(0, 4 * MIB, 8 * MIB), Err(8 * MIB));
-        assert_eq!(admission.waiting(), 2, "the refused one counts nothing");
-        admission.release();
-        assert_eq!(admission.waiting(), 1);
-        assert_eq!(admission.reserve(0, 4 * MIB, 8 * MIB), Ok(()), "room again");
-        let mut kept = Admission::default();
-        assert_eq!(kept.reserve(8 * MIB, 4 * MIB, 8 * MIB), Err(8 * MIB), "the kept sessions hold it all");
-        assert_eq!(Admission::default().reserve(0, 4 * MIB, 0), Err(0), "a budget of none");
     }
 
     /// The process names itself in the offer, where its owner gave a name;

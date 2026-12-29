@@ -29,12 +29,13 @@ use super::keep::{Admitted, Keeper, admitted_at_once};
 use super::once;
 use super::pump::{self, Carry, Ended};
 use super::record::{Record, RefuseCode, Role, cut_reason};
-use super::secret::{Entropy, OsEntropy};
+use super::secret::{Entropy, OsEntropy, SessionId};
 use super::sessions::Sessions;
 
-/// Whether a new session has room at a far end: `Err` holds why not, the
-/// words of its `REFUSE`.
-pub type Room<'a> = &'a (dyn Fn() -> Result<(), String> + Sync);
+/// Whether the new session of this id has room at a far end: `Err` holds why
+/// not, the words of its `REFUSE`. A caller with a budget keeps the place that
+/// [`Keeper::reserve`] gives until the session ended.
+pub type Room<'a> = &'a (dyn Fn(&SessionId) -> Result<(), String> + Sync);
 
 /// How long the client may take to open or resume a session.
 pub const HANDSHAKE_LIMIT: Duration = Duration::from_secs(30);
@@ -167,7 +168,7 @@ where
                 Step::Established(accept, established) => {
                     // No room: the session goes before its `ACCEPT` does,
                     // and the client reads why before the link ends.
-                    if let Some(Err(why)) = room.filter(|_| !established.resumed).map(|room| room()) {
+                    if let Some(Err(why)) = room.filter(|_| !established.resumed).map(|room| room(&established.id)) {
                         sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(&established.id);
                         last_word(link, &Record::Refuse { code: RefuseCode::BUSY, reason: cut_reason(&why) }).await;
                         return Err(FarError::NoRoom(why));

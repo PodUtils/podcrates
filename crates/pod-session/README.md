@@ -33,7 +33,7 @@ handshake and what the layer defends against.
 | `client`, `far` | the two ends over tokio streams: `client::start`, `Client`, `Found`, `ClientError` (`NoLayer(Found)` with `Settings::require_layer`), `Outcome`, `Rewound` (`Rewound::new(first, link)`: the link with bytes that a router read given back first); `client::greeted` and `Greeted::unheard()` (`client::Unheard::Closed`, a read of 0 bytes before the first byte, of the class `Unavailable`; `Unheard::Silent`, no byte within `FIRST_BYTE_WAIT`, of the class `Timeout`); `far::accept`, `accept_with_room`, `serve`, `serve_admitted`, `serve_admitted_by` (the link named for the line of a resume), `Accepted` (`by(name)`, `link_name`), `FarError` |
 | `pump` | one link of a session: `run`, `Carry`, `Watch` (`settled(&Settings)`, `beating(Beat)`, `paced(bool)`, `over(road)`, `window_now()`), `Beat` (`ping_every`, `dead_after`, `spare_quiet`), `End`, `Ended`, `PING_EVERY`, `DEAD_AFTER`, `PING_ANSWER` (the defaults of `Beat`) (a link whose far end answers no `PING` for 30 s while the session does not move is lost, also while the far end's own records come: PodUtils/podssh#283, ask 4) |
 | `resume`, `beside`, `race` | the client's session across links (`resume::run`, `Next`, `Note`, `RESUME_DEADLINE`, `MOVE_BYTES`, `MOVE_AGE`; `after_mark(window)` and `move_under(cap, window)`: the bytes of the old leg of a move, below); the spare link (`spare_after`, `SpareWait`, `Position`, `SPARE_AFTER`, `SPARE_SOONEST`, `SPARE_QUIET`, `SPARE_EVERY`); the race of roads to one far end (`race`, `in_turn`, `each_timed`): a far end that closes the link before its first byte is "the far end closed the link before it said anything", and one that keeps silent for `client::FIRST_BYTE_WAIT` is "the far end said nothing within 30 s" |
-| `keep`, `budget`, `sessions` | `Keeper` (the far end's sessions across links: `new`, `with_tell`, `census`, `admit`, `lent`, `next_road`, `run_new`, `run_resumed`, `hand_over`, `hand_over_with`, `take_over`), `keep::RESUME` (the kind of the line of each resume); `Census`, `Told`, `Tell`, `refusal`, `filling`, `holders` |
+| `keep`, `budget`, `sessions` | `Keeper` (the far end's sessions across links: `new`, `with_tell`, `census`, `reserve`, `admit`, `lent`, `next_road`, `run_new`, `run_resumed`, `hand_over`, `hand_over_with`, `take_over`), `keep::Place` (the place of a session in the budget), `keep::RESUME` (the kind of the line of each resume); `Census`, `Told`, `Tell`, `refusal`, `filling`, `holders` |
 | `deadline`, `hearing`, `round_trip`, `once`, `half_close` | the deadline of each end, what the client heard, the round trip of a link, `once.v1`, `end.v1` |
 | `handover` | `LayerState::{encode, decode}`, `Handed`, `Moved`, `Movable` (for `tokio::net::TcpStream`), `Moving`, `scope`, `current` |
 | `shell` | `Record` (`new`, `allow_env`, `push_replay`, `check`, `encode`, `decode`), `Exit`, `Store` (`open`, `save`, `load`, `remove`, `list`, `adopt`), `Adopted`, `Restored`, `Refused`, `VERSION`, the bounds (`MAX_NAME`, `MAX_PATH`, `MAX_SOCKET`, `MAX_ENV`, `MAX_VAR_NAME`, `MAX_VAR_VALUE`, `MAX_REPLAY`, `MAX_RECORDS`, `MAX_FILE`) |
@@ -242,7 +242,9 @@ What remains:
 `far::serve`, `serve_admitted` and `serve_admitted_by` give a new session its
 place under one lock with the count, before they dial its target. The place
 goes back when the dial fails, when it takes more than `far::TARGET_LIMIT`, and
-when the caller drops the future.
+when the caller drops the future. A caller of `accept_with_room` takes the place
+itself: `far::Room` gets the id of the session, `Keeper::reserve` gives the
+`keep::Place`, and the caller holds it across `Keeper::run_new`.
 
 * `Keeper::census` counts the place of a session whose target is dialed now, as
   one that a link carries (`Census::live`). So does the count in the refusal of

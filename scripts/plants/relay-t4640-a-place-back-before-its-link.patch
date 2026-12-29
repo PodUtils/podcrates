@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay-serve/src/ssh/layer.rs b/crates/pod-relay-serve/src/ssh/layer.rs
+index f47ce28e0..a7a1c480b 100644
+--- a/crates/pod-relay-serve/src/ssh/layer.rs
++++ b/crates/pod-relay-serve/src/ssh/layer.rs
+@@ -261,6 +261,7 @@ async fn serve_link<L, O, F>(
+     // A place goes back before the `CLOSE`, which waits for the client.
+     match tokio::time::timeout(TARGET_LIMIT, open()).await {
+         Ok(Ok(target)) => {
++            drop(place);
+             keeper.run_new(accepted, target).await;
+         }
+         Ok(Err(why)) => {

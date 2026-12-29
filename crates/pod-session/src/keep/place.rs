@@ -19,7 +19,7 @@ use crate::secret::SessionId;
 /// Gives the place of a session back when its future goes before the session
 /// has an end of its own: at a dial that failed, and at each await of a caller
 /// that drops the future. The session is then forgotten.
-pub(crate) struct Place<'a, A> {
+pub struct Place<'a, A> {
     keeper: &'a Keeper<A>,
     id: SessionId,
     /// The link that carries the session; `None` while the target is dialed.
@@ -63,7 +63,9 @@ where
     /// `each` bytes, with what the others hold; else what holds the budget.
     /// The place is charged once `admitted` is set, as the session is. It
     /// takes no loan back: the session has no buffer before its first link.
-    pub(crate) fn reserve(
+    /// Hold it across [`Keeper::run_new`], whose link takes the place over;
+    /// a place dropped before that forgets the session.
+    pub fn reserve(
         &self,
         id: SessionId,
         admitted: &Admitted,

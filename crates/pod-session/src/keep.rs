@@ -31,6 +31,7 @@ mod roads;
 mod sweep;
 
 pub use admit::{Admitted, UNADMITTED_WAIT, admitted_at_once};
+pub use place::Place;
 pub use resumed::RESUME;
 use resumed::{NotTaken, Taken};
 pub use sweep::{SWEEP_EVERY, sweep};
