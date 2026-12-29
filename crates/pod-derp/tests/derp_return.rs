@@ -39,11 +39,15 @@ impl Drop for Road {
 
 impl Road {
     async fn start(pinned: bool) -> Self {
-        let (home, away) = (StandIn::new(0), StandIn::new(0));
-        let server = Server::parse("first.test").unwrap();
         let mut fleet = pod_derp::servers::fleet_with(true);
-        fleet[0] = server.clone();
-        let other = fleet[9].clone();
+        fleet[0] = Server::parse("first.test").unwrap();
+        Self::between(fleet, 0, 9, pinned).await
+    }
+
+    /// A node at the server `from` of `fleet`, where `to` alone takes it after.
+    async fn between(fleet: Vec<Server>, from: usize, to: usize, pinned: bool) -> Self {
+        let (home, away) = (StandIn::new(0), StandIn::new(0));
+        let (server, other) = (fleet[from].clone(), fleet[to].clone());
         let (probe, dials) = mpsc::unbounded_channel();
         let dial: Dial = {
             let dest = other.clone();
@@ -258,9 +262,7 @@ async fn old_ticket_finds_tenth_during_both_outages() {
             } else if *s == first {
                 home.clone()
             } else {
-                let empty = StandIn::new(0);
-                empty.not_here.store(true, Ordering::SeqCst);
-                empty
+                StandIn::new(0)
             };
             relay.dial()(s)
         });
@@ -269,7 +271,7 @@ async fn old_ticket_finds_tenth_during_both_outages() {
         let at = Instant::now();
         let _link = d.link_within(15 * SECOND).await.unwrap();
         assert_eq!(d.server().await, Some(r.other.clone()));
-        assert!((Duration::from_millis(2600)..15 * SECOND).contains(&at.elapsed()));
+        assert!((Duration::from_millis(1600)..15 * SECOND).contains(&at.elapsed()));
         eprintln!("outage {seconds} s, link {:?}", at.elapsed());
         tokio::time::sleep_until(start + seconds * SECOND).await;
         while r.dials.try_recv().is_ok() {}
@@ -278,6 +280,20 @@ async fn old_ticket_finds_tenth_during_both_outages() {
         assert_eq!(timeout(11 * SECOND, r.moved.recv()).await.unwrap(), Some(r.ticket.server.clone()));
         assert!(probe.elapsed() >= 10 * SECOND);
     }
+}
+
+/// A node moves in the order of the list, so a home of the main fleet sends
+/// it to tailcat's first server: its client looks there first.
+#[tokio::test(start_paused = true)]
+async fn one_search_with_an_old_ticket_of_the_main_fleet_finds_the_node_at_tailcat() {
+    let fleet = pod_derp::servers::fleet_with(true);
+    let mut r = Road::between(fleet.clone(), 20, 0, false).await;
+    r.leave().await;
+    let (away, tailcat) = (r.away.clone(), fleet[0].clone());
+    let dial: Dial = Arc::new(move |s| if *s == tailcat { away.clone() } else { StandIn::new(0) }.dial()(s));
+    let d = Dialer::new(&r.ticket, &fleet, dial, Arc::new(|_: Event| {}), Names::default()).unwrap();
+    let _link = d.link_within(2 * SECOND).await.unwrap();
+    assert_eq!(d.server().await, Some(fleet[0].clone()));
 }
 
 #[tokio::test(start_paused = true)]

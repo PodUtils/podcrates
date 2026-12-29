@@ -1,31 +1,29 @@
 //! Race ordered destinations. Dropping the search drops all pending attempts.
+//! A slow attempt holds back no other: the next one starts after a pause, or
+//! at once after a miss, so no attempt is cut to make room.
 use futures_util::stream::{FuturesUnordered, StreamExt};
 use std::collections::VecDeque;
 use std::future::Future;
 use std::time::Duration;
 use tokio::time::Instant;
 
-/// A priority destination starts without the stagger. One may keep running
-/// outside the parallel limit after the grace period.
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// The priority destinations start at once, side by side. The normal ones
+/// start one after another, after a head start of the priority ones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rank {
-    Extended,
     Priority,
     Normal,
 }
 
 pub struct Limits {
-    pub parallel: usize,
+    /// The most distinct destinations, the hint's among them.
     pub maximum: usize,
+    /// The wait before the first normal destination. A miss ends it. With no
+    /// priority destination there is none.
+    pub head_start: Duration,
+    /// The pause between two normal destinations. A miss ends it.
     pub stagger: Duration,
-    pub grace: Duration,
     pub deadline: Option<Instant>,
-}
-
-/// A slow attempt can keep a resource for one more try.
-pub struct Miss<E, R> {
-    pub reason: E,
-    pub retry: Option<R>,
 }
 
 pub struct Outcome<S, W, E> {
@@ -35,106 +33,80 @@ pub struct Outcome<S, W, E> {
     pub expired: bool,
 }
 
-/// Poll the hint alongside the attempts. Never wait for it alone.
-/// Give slow destinations a second pass once all destinations start.
-/// The maximum counts distinct destinations, including the hint.
-pub async fn search<S, W, E, R, F>(
+/// Ask the destinations of `order`, the priority ones first. The `hint` names
+/// one more, which is asked at once. It has a place of its own in the maximum
+/// until it speaks. It is never waited for alone: once nothing else runs, its
+/// place goes to the next of the order.
+pub async fn search<S, W, E, F>(
     order: impl IntoIterator<Item = (S, Rank)>,
     limits: Limits,
     hint: impl Future<Output = Option<S>>,
-    mut ask: impl FnMut(S, Rank, Option<R>) -> F,
+    mut ask: impl FnMut(S, Rank) -> F,
 ) -> Outcome<S, W, E>
 where
     S: Clone + Eq,
-    F: Future<Output = Result<W, Miss<E, R>>>,
+    F: Future<Output = Result<W, E>>,
 {
     let mut queue: VecDeque<_> = order.into_iter().collect();
     let mut running = FuturesUnordered::new();
-    let mut retries = VecDeque::new();
     let mut out: Outcome<S, W, E> = Outcome { winner: None, others: Vec::new(), expired: false };
-    let mut extended = None;
-    let mut launch = Instant::now();
+    let mut next = Instant::now();
+    if queue.iter().any(|(_, rank)| *rank == Rank::Priority) {
+        next += limits.head_start;
+    }
     let mut hinted = false;
-    let mut retried = Vec::new();
     tokio::pin!(hint);
     loop {
         if limits.deadline.is_some_and(|end| Instant::now() >= end) {
             out.expired = true;
             break;
         }
-        if out.others.len() >= limits.maximum {
-            queue.clear();
-        }
-        if queue.is_empty() && running.is_empty() && retries.is_empty() {
+        let kept = !hinted && !running.is_empty() && limits.maximum > 1;
+        let open = out.others.len() < limits.maximum - usize::from(kept);
+        let start = queue.front().filter(|_| open).map(|(_, rank)| match rank {
+            Rank::Priority => Instant::now(),
+            Rank::Normal => next,
+        });
+        if start.is_none() && running.is_empty() {
             break;
         }
-        // Once all destinations have started, a hung priority attempt
-        // must not prevent the other slots from doing a second pass.
-        let second = queue.is_empty();
-        let spare = extended.is_some_and(|(_, at)| Instant::now() >= at);
-        let waiting = if second { !retries.is_empty() } else { !queue.is_empty() };
-        let room = running.len() < limits.parallel.max(1) + usize::from(spare);
-        let immediate = second || queue.front().is_some_and(|(_, rank)| *rank != Rank::Normal);
-        let wake = if room {
-            Some(if immediate { Instant::now() } else { launch })
-        } else {
-            extended.filter(|_| !spare).map(|(_, at)| at)
-        };
         tokio::select! {
             biased;
-            result = &mut hint, if !hinted && out.others.len() < limits.maximum => {
+            found = &mut hint, if !hinted => {
                 hinted = true;
-                if let Some(s) = result
-                    && !queue.iter().any(|(old,r)| old == &s && *r != Rank::Normal)
-                    && !out.others.iter().any(|(old,_)| old == &s)
+                if let Some(s) = found
+                    && out.others.len() < limits.maximum
+                    && !out.others.iter().any(|(old, _)| *old == s)
                 {
-                    queue.retain(|(old,_)| old != &s);
-                    let at = queue.iter().take_while(|(_,r)| *r == Rank::Priority).count();
-                    queue.insert(at, (s, Rank::Priority));
+                    queue.retain(|(old, _)| *old != s);
+                    queue.push_front((s, Rank::Priority));
                 }
             }
-            Some((i,result)) = running.next(), if !running.is_empty() => {
-                if extended.is_some_and(|(id,_)| id == i) {
-                    extended = None;
+            Some((i, result)) = running.next(), if !running.is_empty() => match result {
+                Ok(value) => {
+                    let (server, _) = out.others.remove(i);
+                    out.winner = Some((server, value));
+                    break;
                 }
-                match result {
-                    Ok(value) => {
-                        let (server,_) = out.others.remove(i);
-                        out.winner = Some((server,value));
-                        break;
-                    }
-                    Err(Miss{reason,retry}) => {
-                        out.others[i].1 = Some(reason);
-                        if !retried.contains(&i) && let Some(r) = retry {
-                            retries.push_back((i,r));
-                        }
-                    }
+                Err(why) => {
+                    out.others[i].1 = Some(why);
+                    next = Instant::now();
                 }
-                launch = Instant::now();
+            },
+            () = wait(start), if start.is_some() => {
+                let (s, rank) = queue.pop_front().expect("a start has its destination");
+                if out.others.iter().any(|(old, _)| *old == s) {
+                    continue;
+                }
+                let i = out.others.len();
+                out.others.push((s.clone(), None));
+                let work = ask(s, rank);
+                running.push(async move { (i, work.await) });
+                if rank == Rank::Normal {
+                    next = Instant::now() + limits.stagger;
+                }
             }
-            _ = wait(wake), if waiting && wake.is_some() => {
-                let (i,server,rank,retry) = if second {
-                    let (i,r) = retries.pop_front().unwrap();
-                    retried.push(i);
-                    out.others[i].1 = None;
-                    (i, out.others[i].0.clone(), Rank::Priority, Some(r))
-                } else {
-                    let (s,rank) = queue.pop_front().unwrap();
-                    if out.others.iter().any(|(old,_)| old == &s) {
-                        continue;
-                    }
-                    let i = out.others.len();
-                    out.others.push((s.clone(),None));
-                    if rank == Rank::Extended {
-                        extended = Some((i, Instant::now() + limits.grace));
-                    }
-                    (i,s,rank,None)
-                };
-                let work = ask(server,rank,retry);
-                running.push(async move { (i,work.await) });
-                launch = Instant::now() + limits.stagger;
-            }
-            _ = wait(limits.deadline) => {
+            () = wait(limits.deadline) => {
                 out.expired = true;
                 break;
             }
@@ -144,26 +116,66 @@ where
 }
 
 async fn wait(at: Option<Instant>) {
-    if let Some(at) = at {
-        if at > Instant::now() {
-            tokio::time::sleep_until(at).await;
-        }
-    } else {
-        std::future::pending().await
+    match at {
+        Some(at) if at <= Instant::now() => {}
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending().await,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[tokio::test(start_paused = true)]
-    async fn a_second_pass_retains_results_and_reuses_the_resource() {
-        let limits = Limits { parallel: 2, maximum: 3, stagger: Duration::ZERO, grace: Duration::ZERO, deadline: None };
-        let result = search([(1, Rank::Normal), (2, Rank::Normal)], limits, async { None }, |n, _, retry| async move {
-            if let Some(r) = retry { Ok(r) } else { Err(Miss { reason: n, retry: (n == 2).then_some(42) }) }
+
+    const MS: Duration = Duration::from_millis(1);
+
+    fn limits(maximum: usize) -> Limits {
+        Limits { maximum, head_start: 1500 * MS, stagger: 350 * MS, deadline: None }
+    }
+
+    /// The start of each attempt, in ms, of a search whose destinations are
+    /// silent for 6 s; `quick` misses at once.
+    async fn starts(maximum: usize, hint: Option<Duration>, quick: Option<u32>) -> Vec<(u32, u128)> {
+        let begun = Instant::now();
+        let mut seen = Vec::new();
+        let order = (1..=9).map(|n| (n, if n < 3 { Rank::Priority } else { Rank::Normal }));
+        let hint = async {
+            match hint {
+                Some(after) => {
+                    tokio::time::sleep(after).await;
+                    Some(77)
+                }
+                None => std::future::pending().await,
+            }
+        };
+        let out: Outcome<u32, (), ()> = search(order, limits(maximum), hint, |n, _| {
+            seen.push((n, begun.elapsed().as_millis()));
+            async move {
+                if quick != Some(n) {
+                    tokio::time::sleep(6000 * MS).await;
+                }
+                Err(())
+            }
         })
         .await;
-        assert_eq!(result.winner, Some((2, 42)));
-        assert_eq!(result.others, vec![(1, Some(1))]);
+        assert_eq!(out.others.len(), seen.len());
+        seen
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_normal_one_waits_for_the_head_start_or_for_a_miss() {
+        let seen = starts(5, Some(6000 * MS), None).await;
+        assert_eq!(seen[..4], [(1, 0), (2, 0), (3, 1500), (4, 1850)]);
+        let seen = starts(5, Some(6000 * MS), Some(2)).await;
+        assert_eq!(seen[..4], [(1, 0), (2, 0), (3, 0), (4, 350)], "a priority one missed");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_hint_has_a_place_of_its_own() {
+        let seen = starts(5, Some(4000 * MS), None).await;
+        assert_eq!(seen.len(), 5);
+        assert_eq!(seen[4], (77, 4000), "the order was at its maximum before");
+        let seen = starts(5, None, None).await;
+        assert_eq!(seen.iter().map(|(n, _)| *n).collect::<Vec<_>>(), [1, 2, 3, 4, 5], "nothing waits for the hint");
     }
 }

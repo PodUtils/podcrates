@@ -5,8 +5,13 @@
 #![allow(dead_code)]
 
 use std::sync::Arc;
-use tokio::io::{AsyncWriteExt, DuplexStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream};
+use tokio::time::Instant;
+
+use pod_derp::dial::BoxIo;
 use pod_proxy::resolve::System;
 use pod_proxy::{Client, Dialer, Environment, ProxyChoice};
 use pod_tls::{Context, Words};
@@ -44,4 +49,46 @@ pub async fn echo() -> Result<DuplexStream, String> {
         let _ = writer.shutdown().await;
     });
     Ok(ours)
+}
+
+/// A pipe through `io` whose bytes take half of `trip` each way, on Tokio's
+/// clock. While `lost` is set they are gone, and neither end hears of it.
+pub fn line(io: BoxIo, trip: Duration, lost: Arc<AtomicBool>) -> BoxIo {
+    let (ours, theirs) = tokio::io::duplex(1 << 20);
+    let (near_read, near_write) = tokio::io::split(theirs);
+    let (far_read, far_write) = tokio::io::split(io);
+    tokio::spawn(carry_late(near_read, far_write, trip / 2, lost.clone()));
+    tokio::spawn(carry_late(far_read, near_write, trip / 2, lost));
+    Box::new(ours)
+}
+
+async fn carry_late<R, W>(mut from: R, mut to: W, late: Duration, lost: Arc<AtomicBool>)
+where
+    R: AsyncRead + Unpin + Send + 'static,
+    W: AsyncWrite + Unpin + Send + 'static,
+{
+    let (sender, mut waiting) = tokio::sync::mpsc::unbounded_channel::<(Instant, Vec<u8>)>();
+    let reading = async move {
+        let mut chunk = vec![0; 16 * 1024];
+        // An empty chunk is the end.
+        loop {
+            let n = from.read(&mut chunk).await.unwrap_or(0);
+            if !lost.load(Ordering::SeqCst) && sender.send((Instant::now() + late, chunk[..n].to_vec())).is_err() {
+                return;
+            }
+            if n == 0 {
+                return;
+            }
+        }
+    };
+    let writing = async move {
+        while let Some((at, bytes)) = waiting.recv().await {
+            tokio::time::sleep_until(at).await;
+            if bytes.is_empty() || to.write_all(&bytes).await.is_err() {
+                break;
+            }
+        }
+        let _ = to.shutdown().await;
+    };
+    tokio::join!(reading, writing);
 }

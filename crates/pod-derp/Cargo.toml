@@ -75,3 +75,7 @@ required-features = ["standin"]
 [[test]]
 name = "derp_return"
 required-features = ["standin"]
+
+[[test]]
+name = "derp_search"
+required-features = ["standin"]

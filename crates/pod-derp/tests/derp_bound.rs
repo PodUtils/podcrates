@@ -140,8 +140,9 @@ async fn not_here_and_silence_name_each_server() {
     assert_eq!(err.class, Class::Unavailable);
     assert!(
         err.text().contains("asked 2")
-            && err.text().contains("home.test: NOT_HERE")
-            && err.text().contains("b.test: did not answer"),
+            && err.text().contains("home.test: the node is not connected there (NOT_HERE)")
+            && err.text().contains("b.test: the node did not answer in 6 s")
+            && err.text().contains("it may be offline"),
         "{err}"
     );
     rest.not_here.store(true, Ordering::SeqCst);
@@ -161,8 +162,6 @@ async fn an_old_ticket_finds_the_ninth_and_thirtieth_servers() {
             names: Names::default(),
         };
         let node = Conn::start(server(hosts[n - 1]), fleet[n - 1].connect(), setup).await.unwrap();
-        // The ninth answers after an explicit miss at home. The thirtieth follows silence.
-        fleet[0].not_here.store(n == 9, Ordering::SeqCst);
         let starts = Arc::new(Mutex::new(Vec::new()));
         let dial: Dial = {
             let (starts, fleet, names) = (starts.clone(), fleet.clone(), names.clone());
@@ -185,33 +184,15 @@ async fn an_old_ticket_finds_the_ninth_and_thirtieth_servers() {
         eprintln!("server {n} answered after {elapsed:?}");
         let starts = starts.lock().unwrap().clone();
         assert_eq!(starts.iter().map(|(i, _)| *i).collect::<Vec<_>>(), (0..n).collect::<Vec<_>>());
-        let second = starts[1].1 - start;
-        if n == 9 {
-            assert!(second < Duration::from_millis(400));
-        } else {
-            assert!((Duration::from_millis(300)..Duration::from_millis(310)).contains(&second));
-        }
+        let (second, third) = (starts[1].1 - start, starts[2].1 - starts[1].1);
+        assert!((1500..1510).contains(&second.as_millis()), "the head start of the home: {second:?}");
+        assert!((350..360).contains(&third.as_millis()), "the pace: {third:?}");
         assert!(elapsed < Duration::from_secs(15));
         tokio::time::sleep(Duration::from_millis(5)).await;
         assert!(fleet[..n - 1].iter().all(|s| s.connected() == 0));
         assert_eq!(fleet[n - 1].connected(), 2);
         drop(link);
     }
-}
-
-#[tokio::test(start_paused = true)]
-async fn four_pending_dials_fill_the_search() {
-    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let count = calls.clone();
-    let dial: Dial = Arc::new(move |_| {
-        count.fetch_add(1, Ordering::SeqCst);
-        Box::pin(std::future::pending())
-    });
-    let (dialer, _) = dialer(&["a.test", "b.test", "c.test", "d.test", "e.test"], dial, pod_derp::Key([0x42; 32]));
-    let err = dialer.link_within(Duration::from_secs(3)).await.unwrap_err();
-    assert_eq!(err.class, Class::Timeout);
-    assert_eq!(calls.load(Ordering::SeqCst), 4);
-    assert!(err.text().contains("asked 4") && !err.text().contains("e.test"), "{err}");
 }
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -262,23 +243,24 @@ async fn interrupted_search_advances_the_tail() {
         log.lock().unwrap().push(s.clone());
         Box::pin(std::future::pending())
     });
-    let (d, _) = dialer(&["a.test", "b.test", "c.test", "d.test", "e.test", "f.test"], dial, pod_derp::Key([0; 32]));
+    let hosts = ["a.test", "b.test", "c.test", "d.test", "e.test", "f.test", "g.test"];
+    let (d, _) = dialer(&hosts, dial, pod_derp::Key([0; 32]));
     for _ in 0..2 {
-        d.link_within(3 * SECOND).await.unwrap_err();
+        let why = d.link_within(Duration::from_millis(3100)).await.unwrap_err();
+        assert!(why.text().contains("no DERP server took a connection in 3.1 s"), "no word of the node: {why}");
     }
-    let calls = calls.lock().unwrap();
-    assert_eq!(calls[4], server("a.test"));
-    assert_eq!(calls[5], server("e.test"));
+    let calls: Vec<_> = calls.lock().unwrap().iter().map(|s| s.host[..1].to_string()).collect();
+    assert_eq!(calls.concat(), "abcdefabcdeg", "the home, the four after it, one of the rest");
 }
 
 #[tokio::test(start_paused = true)]
-async fn hung_dials_make_room_in_four_seconds() {
+async fn a_hung_dial_holds_back_no_other() {
     let away = StandIn::new(0);
     let node = serving(&away, Arc::new(Secret::random(&mut OsEntropy).unwrap())).await;
     let dial: Dial =
         Arc::new(move |s| if s.host == "f.test" { away.dial()(s) } else { Box::pin(std::future::pending()) });
     let (d, _) = dialer(&["a.test", "b.test", "c.test", "d.test", "e.test", "f.test"], dial, node.key());
-    d.link_within(7 * SECOND).await.unwrap();
+    d.link_within(3 * SECOND).await.unwrap();
 }
 
 #[tokio::test(start_paused = true)]
@@ -316,15 +298,25 @@ async fn two_answers_reset_the_loser() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn deadline_closes_all_new_connections() {
+async fn a_deadline_keeps_the_logins_that_the_next_search_needs_for_two_minutes() {
     let a = StandIn::new(0);
     let node = serving(&a, Arc::new(Secret::random(&mut OsEntropy).unwrap())).await;
     a.ack_delay_ms.store(5000, Ordering::SeqCst);
     let b = StandIn::new(0);
     let (d, _) = dialer(&["a.test", "b.test"], routed(&[("a.test", &a), ("b.test", &b)]), node.key());
-    d.link_within(2 * SECOND).await.unwrap_err();
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    assert_eq!((a.connected(), b.connected(), node.links()), (1, 0, 0));
+    for closed in [false, true] {
+        d.link_within(2 * SECOND).await.unwrap_err();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!((a.connected(), b.connected(), node.links()), (2, 1, 0));
+        if closed {
+            d.close().await;
+        } else {
+            tokio::time::sleep(117 * SECOND).await;
+            assert_eq!((a.connected(), b.connected()), (2, 1));
+        }
+        tokio::time::sleep(SECOND).await;
+        assert_eq!((a.connected(), b.connected()), (1, 0), "closed by the caller: {closed}");
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -346,7 +338,7 @@ async fn hint_can_arrive_during_home_or_never() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn budget_repeats_tailcat_and_rotates_the_rest() {
+async fn budget_repeats_the_first_servers_and_rotates_the_rest() {
     let servers = pod_derp::servers::fleet_with(true);
     let ticket = Ticket { server: servers[0].clone(), node: PublicKey([0; 32]), derp: pod_derp::Key([0; 32]) };
     let log = Arc::new(Mutex::new(Vec::new()));
@@ -361,28 +353,17 @@ async fn budget_repeats_tailcat_and_rotates_the_rest() {
         let error = d.link().await.unwrap_err();
         assert!(error.text().contains("6 servers (") && error.text().len() < 180);
         let batch = std::mem::take(&mut *log.lock().unwrap());
-        assert_eq!(batch[..4], servers[..4]);
-        assert_eq!(batch[4..], servers[4 + i * 2..6 + i * 2]);
+        assert_eq!(batch[..5], servers[..5]);
+        assert_eq!(batch[5], servers[5 + i]);
     }
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_slow_handshake_extends_the_first_open() {
+async fn each_server_gets_the_full_open() {
     let away = StandIn::new(0);
     let node = serving(&away, Arc::new(Secret::random(&mut OsEntropy).unwrap())).await;
-    away.ack_delay_ms.store(1600, Ordering::SeqCst);
-    let dial = routed(&[("b.test", &away)]);
-    let (d, _) = dialer(
-        &["a.test", "b.test"],
-        Arc::new(move |s| {
-            let io = dial(s);
-            Box::pin(async move {
-                tokio::time::sleep(Duration::from_millis(600)).await;
-                io.await
-            })
-        }),
-        node.key(),
-    );
-    let _link = d.link_within(3 * SECOND).await.unwrap();
-    assert_eq!(node.links(), 1);
+    away.ack_delay_ms.store(5500, Ordering::SeqCst);
+    let (d, _) = dialer(&["a.test", "b.test"], routed(&[("b.test", &away)]), node.key());
+    let _link = d.link_within(7 * SECOND).await.unwrap();
+    assert_eq!(away.logins.load(Ordering::SeqCst), 2);
 }

@@ -335,6 +335,26 @@ impl Misses {
         out.extend(self.notes.iter().cloned());
         out
     }
+
+    /// [`Misses::grouped`] of the first `most` causes. The servers of the
+    /// other causes are counted alone.
+    pub(crate) fn grouped_first(&self, most: usize) -> Vec<String> {
+        let mut told: Vec<&str> = Vec::new();
+        for (_, why) in &self.causes {
+            if !told.contains(&why.as_str()) {
+                told.push(why);
+            }
+        }
+        told.truncate(most);
+        let (first, rest): (Vec<_>, Vec<_>) =
+            self.causes.iter().cloned().partition(|(_, why)| told.contains(&why.as_str()));
+        let mut out = pod_proxy::grouped_texts(&first, "servers");
+        if !rest.is_empty() {
+            out.push(format!("{} more for other reasons", rest.len()));
+        }
+        out.extend(self.notes.iter().cloned());
+        out
+    }
 }
 
 /// `why` with no leading name of `server`: the group names it.
