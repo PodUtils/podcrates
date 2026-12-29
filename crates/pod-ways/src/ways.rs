@@ -1,25 +1,24 @@
+//! The roads of a client and the race between them.
+
 use std::future::poll_fn;
 use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 
 use pod_core::{BoxFuture, BoxedIo, Events};
-use pod_session::{Ended, client, resume::Next};
+use pod_session::{Settings, client};
 use tokio::time::{Instant, sleep, timeout};
 
-use crate::health::{Entry, Selected};
+use crate::health::{Current, Entry, Selected};
 use crate::{Facts, Health, Miss, Road};
 
-const STAGGER: Duration = Duration::from_secs(2);
+pub(crate) const STAGGER: Duration = Duration::from_secs(2);
 const RESCUE: Duration = Duration::from_secs(5);
 
-type Greeting = client::Greeted<BoxedIo>;
+pub(crate) type Greeting = client::Greeted<BoxedIo>;
 
-async fn greet(entry: &Entry) -> Result<Greeting, Miss> {
-    let health = entry.health();
-    if let Some(miss @ Miss::Over(_)) = health.failure {
-        return Err(miss);
-    }
+pub(crate) async fn greet(entry: &Entry) -> Result<Greeting, Miss> {
+    let bound = entry.health().bound;
     let start = Instant::now();
     let attempt = async {
         let link = entry.road.link().await?;
@@ -30,24 +29,24 @@ async fn greet(entry: &Entry) -> Result<Greeting, Miss> {
             Err(Miss::Again("The road did not give a session greeting.".into()))
         }
     };
-    let timed = timeout(health.bound, attempt).await;
+    let timed = timeout(bound, attempt).await;
     let expired = timed.is_err();
     let result = timed.unwrap_or_else(|_| Err(Miss::Again("The road timed out before the greeting.".into())));
-    entry.observe(result.as_ref().map(|_| start.elapsed()), expired.then_some(health.bound))?;
+    entry.observe(result.as_ref().map(|_| start.elapsed()), expired.then_some(bound));
     result
 }
 
 /// Attempts live inside the race. Returning or cancelling it drops every loser.
 #[derive(Default)]
-struct Attempts<'a> {
-    slots: Vec<(usize, BoxFuture<'a, Result<Greeting, Miss>>)>,
+pub(crate) struct Attempts<'a> {
+    pub slots: Vec<(usize, BoxFuture<'a, Result<Greeting, Miss>>)>,
 }
 
 impl<'a> Attempts<'a> {
-    fn start(&mut self, at: usize, entry: &'a Entry) {
+    pub fn start(&mut self, at: usize, entry: &'a Entry) {
         self.slots.push((at, Box::pin(greet(entry))));
     }
-    async fn next(&mut self) -> (usize, Result<Greeting, Miss>) {
+    pub async fn next(&mut self) -> (usize, Result<Greeting, Miss>) {
         poll_fn(|cx| {
             for (slot, (_, attempt)) in self.slots.iter_mut().enumerate() {
                 if let Poll::Ready(result) = attempt.as_mut().poll(cx) {
@@ -64,13 +63,13 @@ impl<'a> Attempts<'a> {
 type Winner = (usize, Greeting);
 
 /// A lane starts its next road early if its immediate predecessor failed.
-async fn lane(roads: &[Arc<Entry>], start: usize, end: usize) -> Option<Winner> {
+async fn lane(roads: &[Arc<Entry>], order: &[usize]) -> Option<Winner> {
     let mut attempts = Attempts::default();
-    let mut next = start;
+    let mut next = 0;
     let mut launch = Instant::now();
-    while next < end || !attempts.slots.is_empty() {
-        if next < end && launch <= Instant::now() {
-            attempts.start(next, &roads[next]);
+    while next < order.len() || !attempts.slots.is_empty() {
+        if next < order.len() && launch <= Instant::now() {
+            attempts.start(order[next], &roads[order[next]]);
             next += 1;
             launch = Instant::now() + STAGGER;
         }
@@ -78,39 +77,82 @@ async fn lane(roads: &[Arc<Entry>], start: usize, end: usize) -> Option<Winner> 
             biased;
             (at, result) = attempts.next() => match result {
                 Ok(link) => return Some((at, link)),
-                Err(_) if at + 1 == next => launch = Instant::now(),
+                Err(_) if at == order[next - 1] => launch = Instant::now(),
                 Err(_) => {}
             },
-            () = tokio::time::sleep_until(launch), if next < end => {}
+            () = tokio::time::sleep_until(launch), if next < order.len() => {}
         }
     }
     None
 }
 
+/// The rank of a road: the rescue group last, then the place in the caller's
+/// order, then the cost.
+pub(crate) type Rank = (bool, usize, u32);
+
 /// Client road choice and observations for one connection.
 pub struct Ways {
-    roads: Vec<Arc<Entry>>,
-    rescue: usize,
+    pub(crate) roads: Vec<Arc<Entry>>,
+    pub(crate) ranks: Vec<Rank>,
+    pub(crate) current: Arc<Current>,
+    sealed: bool,
 }
 
 impl Ways {
     /// Named roads come first in each group. Unlisted roads follow by cost.
     pub fn new(mut roads: Vec<Arc<dyn Road>>, order: &[String], events: Arc<dyn Events>) -> Self {
-        roads.sort_by_key(|r| {
+        let rank = |r: &Arc<dyn Road>| -> Rank {
             let facts = r.facts();
             (facts.rescue_only, order.iter().position(|id| *id == facts.id).unwrap_or(usize::MAX), facts.cost)
-        });
-        let rescue = roads.partition_point(|r| !r.facts().rescue_only);
+        };
+        roads.sort_by_key(rank);
+        let ranks = roads.iter().map(rank).collect();
         let now = Instant::now();
         let roads = roads.into_iter().map(|r| Arc::new(Entry::new(r, events.clone(), now))).collect();
-        Self { roads, rescue }
+        Self { roads, ranks, current: Arc::default(), sealed: false }
+    }
+
+    /// The session of this connection is sealed end to end above the layer,
+    /// from its first byte to its last. Without it, no road with
+    /// [`Facts::sealed_only`] is dialled for the session: not at its start,
+    /// not at a resume and not for a move. The seal is part of the bytes
+    /// that the layer carries, so a move does not change it.
+    pub fn sealed(mut self) -> Self {
+        self.sealed = true;
+        self
+    }
+
+    /// Whether the session may go over road `at`.
+    pub(crate) fn takes(&self, at: usize) -> bool {
+        self.sealed || !self.roads[at].road.facts().sealed_only
+    }
+
+    /// `given` for `pod_session::client::start`: the buffer of the session
+    /// holds the largest window of its roads. The features are agreed on the
+    /// first link and stay for each later one; the window and the bytes at
+    /// which a link moves are those of the road of each link.
+    pub fn settings(&self, given: Settings) -> Settings {
+        let windows =
+            (0..self.roads.len()).filter(|at| self.takes(*at)).filter_map(|at| self.roads[at].road.limits().window);
+        Settings { replay_capacity: windows.fold(given.replay_capacity, usize::max), ..given }
     }
 
     pub fn health(&self) -> Vec<(&Facts, Health)> {
         self.roads.iter().map(|entry| (entry.road.facts(), entry.health())).collect()
     }
 
-    /// Reach the greeting on each eligible road, including rescue roads.
+    /// The road that carries the session, or the last one that did.
+    pub fn current(&self) -> Option<&Facts> {
+        self.current.on().map(|on| self.roads[on.at].road.facts())
+    }
+
+    /// The road `id` has a new pair, key or ticket: a refusal of the old one
+    /// no longer holds it back.
+    pub fn renew(&self, id: &str) {
+        self.roads.iter().filter(|entry| entry.road.facts().id == id).for_each(|entry| entry.renew());
+    }
+
+    /// Reach the greeting on each road, including rescue and refused roads.
     pub async fn test(&self) -> Vec<(&Facts, Result<(), Miss>)> {
         let mut attempts = Attempts::default();
         for (at, entry) in self.roads.iter().enumerate() {
@@ -125,10 +167,32 @@ impl Ways {
         results.into_iter().map(|(at, result)| (self.roads[at].road.facts(), result)).collect()
     }
 
-    /// Select a stream for the first handshake or for a resume.
+    /// The ordinary lane and the rescue lane of a race now. A road whose last
+    /// link did not live goes behind its group, and after two such links
+    /// behind the rescue roads: it greets, and carries nothing.
+    fn lanes(&self) -> [Vec<usize>; 2] {
+        let now = Instant::now();
+        let health: Vec<_> = self.roads.iter().map(|entry| entry.health()).collect();
+        let mut order: Vec<usize> = (0..self.roads.len()).filter(|at| self.takes(*at)).collect();
+        let last = !order.iter().any(|at| health[*at].asks(now, false));
+        order.retain(|at| health[*at].asks(now, last));
+        order.sort_by_key(|at| health[*at].short(now).min(2));
+        let rescue = |at: &usize| self.ranks[*at].0 || health[*at].short(now) >= 2;
+        let (rescue, ordinary) = order.into_iter().partition(rescue);
+        [ordinary, rescue]
+    }
+
+    /// Select a stream for the first handshake. [`Ways::carry`] then runs the
+    /// session. `Miss::Over` when each road refused for good: a first
+    /// connection can end there.
     pub async fn link(&self) -> Result<BoxedIo, Miss> {
-        let ordinary = lane(&self.roads, 0, self.rescue);
-        let rescue = lane(&self.roads, self.rescue, self.roads.len());
+        self.choose().await.map(|(_, link)| link)
+    }
+
+    pub(crate) async fn choose(&self) -> Result<(usize, BoxedIo), Miss> {
+        let [ordinary, rescue] = self.lanes();
+        let ordinary = lane(&self.roads, &ordinary);
+        let rescue = lane(&self.roads, &rescue);
         tokio::pin!(ordinary, rescue);
         let won = tokio::select! {
             biased;
@@ -140,30 +204,25 @@ impl Ways {
             }
         };
         let Some((at, greeting)) = won else {
-            let health = self.health();
-            let retired = health.iter().all(|(_, h)| matches!(h.failure, Some(Miss::Over(_))));
+            let health: Vec<_> =
+                self.health().into_iter().enumerate().filter(|(at, _)| self.takes(*at)).map(|(_, road)| road).collect();
+            if health.is_empty() && !self.roads.is_empty() {
+                return Err(Miss::Over("Each road needs a session that is sealed end to end.".into()));
+            }
+            let refused = health.iter().all(|(_, h)| matches!(h.failure, Some(Miss::Over(_))));
             let reasons: Vec<_> = health
                 .iter()
                 .filter_map(|(facts, h)| h.failure.as_ref().map(|miss| format!("{}: {miss}", facts.id)))
                 .collect();
             let reason = if reasons.is_empty() { "No road gave a greeting.".into() } else { reasons.join(". ") };
-            return Err(if retired { Miss::Over(reason) } else { Miss::Again(reason) });
+            return Err(if refused { Miss::Over(reason) } else { Miss::Again(reason) });
         };
-        let entry = self.roads[at].clone();
+        let entry = &self.roads[at];
         entry.emit("way.took", &entry.health());
-        Ok(Box::new(Selected { entry, link: greeting.rewound(), lost: false }))
+        Ok((at, self.selected(Some(at), greeting)))
     }
 
-    /// Pass this closure to `pod_session::resume::run`.
-    pub fn connect<'a>(&'a self) -> impl FnMut(&Ended) -> BoxFuture<'a, Next<BoxedIo>> {
-        move |_| {
-            Box::pin(async {
-                match self.link().await {
-                    Ok(link) => Next::Link(link),
-                    Err(Miss::Again(reason)) => Next::Retry(reason),
-                    Err(Miss::Over(reason)) => Next::Stop(reason),
-                }
-            })
-        }
+    pub(crate) fn selected(&self, at: Option<usize>, greeting: Greeting) -> BoxedIo {
+        Box::new(Selected { link: greeting.rewound(), current: self.current.clone(), at })
     }
 }

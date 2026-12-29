@@ -134,18 +134,12 @@ async fn transfer() {
     let (mut app, driver) = duplex(PIPE);
     let session = tokio::spawn(async move {
         let mut resumes = 0;
-        let outcome = resume::run(
-            client,
-            driver,
-            ways.connect(),
-            |n| {
-                if matches!(n, resume::Note::Resumed { .. }) {
-                    resumes += 1;
-                }
-            },
-            &mut OsEntropy,
-        )
-        .await;
+        let count = |n| {
+            if matches!(n, resume::Note::Resumed { .. }) {
+                resumes += 1;
+            }
+        };
+        let outcome = ways.carry(client, driver, count, &mut OsEntropy).await;
         (outcome, resumes)
     });
     let mut target = target_rx.recv().await.unwrap();
