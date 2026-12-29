@@ -1,0 +1,16 @@
+[package]
+name = "pod-ways"
+description = "Race session roads and serve their doors on one keeper."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pod-core = { workspace = true, features = ["async"] }
+pod-session.workspace = true
+tokio = { workspace = true, features = ["io-util", "time", "sync", "rt", "macros"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

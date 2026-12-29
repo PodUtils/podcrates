@@ -5776,6 +5776,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pod-ways"
+version = "0.99.0"
+dependencies = [
+ "pod-core",
+ "pod-session",
+ "tokio",
+]
+
+[[package]]
 name = "pod-wg"
 version = "0.99.0"
 dependencies = [
@@ -7558,6 +7567,7 @@ dependencies = [
  "pod-turn",
  "pod-udf",
  "pod-warp",
+ "pod-ways",
  "pod-wg",
  "pod-wormhole",
  "pod-ws",
