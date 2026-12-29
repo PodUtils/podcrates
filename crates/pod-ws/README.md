@@ -101,6 +101,11 @@ Do not hold a send of data or a Close in its middle: poll it, or drop it.
 | 60 s for one frame (the bound of a write) | the send, and the session sends no more |
 | 60 s with no byte out and no turn of a writer | each frame that waits in the line, and the session sends no more |
 | 60 s for a Pong in the same way | the read, after the messages that came before |
+
+When the write of a Pong fails, the read of the session ends once no bytes are
+ready. A far end that never stops sending keeps the read alive until the watch
+or the next send fails. With `without_pings` and no send, nothing ends it.
+
 ## The accept loop
 
 `serve::serve` accepts on the caller's listeners, with the caller's TLS

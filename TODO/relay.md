@@ -19627,6 +19627,9 @@ With the resumable layer the stream has a pause of 30 s, then a resume, and no b
 Data, texts and a Close still take the lock, as each is a write in its order. One that is held in its middle and not polled stops the
 others until the bound of point 6. Its caller must poll it or drop it.
 
+Left for the next version: `State::fail` does not take `going` when a Pong waits too, as `||` stops at the first. It does no harm: the
+next look clears it. Take both before the test.
+
 ## Prove
 
 ```sh
