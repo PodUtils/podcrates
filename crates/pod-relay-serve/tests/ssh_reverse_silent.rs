@@ -63,7 +63,8 @@ async fn the_leg_of_a_relay_that_stops_to_forward_is_dropped_and_the_stream_goes
             node(b, at_b, b_lines.clone(), stopped.clone())
         )
     };
-    let ((carried, at, dropped), a_exit, b_exit) = tokio::time::timeout(WHOLE, all).await.expect("in time");
+    let ((carried, at, dropped), a_exit, b_exit) =
+        tokio::time::timeout(pod_testkit::host::scaled(WHOLE), all).await.expect("in time");
 
     assert_ended_well(&carried);
     assert!(carried.losses() >= 1 && carried.resumes() >= 1, "a loss, then a resume: {:?}", carried.notes);

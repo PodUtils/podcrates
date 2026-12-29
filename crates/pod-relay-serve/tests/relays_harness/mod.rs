@@ -48,9 +48,13 @@ pub fn layer() -> Settings {
     Settings { require_layer: true, ..Settings::default() }
 }
 
-/// [`layer`] with a link that is dead after 3 s of silence.
+/// [`layer`] with a short silence limit for the speed of the host.
 pub fn dead_soon() -> Settings {
-    Settings { ping_every: Duration::from_secs(1), dead_after: Duration::from_secs(3), ..layer() }
+    Settings {
+        ping_every: Duration::from_secs(1),
+        dead_after: pod_testkit::host::scaled(Duration::from_secs(3)),
+        ..layer()
+    }
 }
 
 /// The node's sessions, in front of `target`.
