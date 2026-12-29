@@ -1,8 +1,8 @@
 mod support;
 
 use pod_core::{BoxFuture, BoxedIo, Event, NoEvents};
-use pod_session::{Ask, End, OsEntropy, Role, Settings, client, far, keep::Keeper, resume};
-use pod_ways::{Door, Facts, Miss, Road, Serving, Shared, Stand, Ways};
+use pod_session::{Ask, End, OsEntropy, Settings, client, keep::Keeper, resume};
+use pod_ways::{Door, Facts, Miss, Road, Seen, Serving, Shared, Stand, Ways};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, copy_bidirectional, duplex};
@@ -52,22 +52,13 @@ impl Road for Carrier {
 }
 
 async fn serve(link: DuplexStream, shared: Arc<Shared>) {
-    let Ok(accepted) = far::accept(link, Role::NODE, shared.settings, &shared.keeper.sessions, &mut OsEntropy).await
-    else {
-        return;
-    };
-    if accepted.established().resumed {
-        shared.keeper.run_resumed(accepted).await.unwrap();
-    } else {
-        let target = (shared.open)().await.unwrap();
-        shared.keeper.run_new(accepted, target).await;
-    }
+    shared.serve(link, String::new(), shared.settings).await;
 }
 impl Door for Carrier {
     fn facts(&self) -> &Facts {
         &self.facts
     }
-    fn listen(&self, shared: Arc<Shared>) -> BoxFuture<'_, Result<Serving<'_>, String>> {
+    fn listen(&self, shared: Arc<Shared>, _seen: Seen) -> BoxFuture<'_, Result<Serving<'_>, Miss>> {
         Box::pin(async move {
             let (tx, mut rx) = mpsc::unbounded_channel::<DuplexStream>();
             *self.incoming.lock().unwrap() = Some(tx);
@@ -90,6 +81,7 @@ impl Door for Carrier {
                         Some(result) = jobs.join_next() => result.unwrap(),
                     }
                 }
+                Miss::Again("The carrier ended.".into())
             };
             Ok(Box::pin(service) as Serving<'_>)
         })
@@ -109,8 +101,9 @@ async fn transfer() {
     let shared = Shared {
         keeper: Arc::new(Keeper::new(settings.resume_deadline)),
         settings,
-        budget: 0,
-        open: Arc::new(move || {
+        budget: 64 << 20,
+        open: Arc::new(move |admit| {
+            assert!(admit());
             let (app, target) = duplex(PIPE);
             targets.send(target).unwrap();
             Box::pin(async move { Ok(app) })

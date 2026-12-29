@@ -100,5 +100,5 @@ mod ways;
 
 pub use health::{Health, State};
 pub use leave::Farewell;
-pub use stand::{Door, Serving, Shared, Stand};
+pub use stand::{Admit, Door, DoorHealth, Open, Seen, Serving, Shared, Stand};
 pub use ways::Ways;
