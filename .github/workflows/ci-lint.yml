@@ -26,6 +26,7 @@ jobs:
       # The crates of the lock files from the cache of this job (T-355,
       # call C152): no download of a crate that a run before took.
       - name: The cache of the registry
+        id: registry
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -34,6 +35,11 @@ jobs:
             ~/.cargo/git/db
           key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
           restore-keys: registry-v1-${{ runner.os }}-
+      - name: Fetch the crates for both lock files
+        if: steps.registry.outputs.cache-hit != 'true'
+        run: |
+          sh scripts/retry.sh cargo fetch --locked
+          sh scripts/retry.sh cargo fetch --locked --manifest-path fuzz/Cargo.toml
       - name: Format
         if: inputs.rust
         run: cargo fmt --all --check

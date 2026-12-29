@@ -1,9 +1,9 @@
 --- a/.github/workflows/ci-lint.yml
 +++ b/.github/workflows/ci-lint.yml
-@@ -34,6 +34,8 @@
-             ~/.cargo/git/db
-           key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-           restore-keys: registry-v1-${{ runner.os }}-
+@@ -40,6 +40,8 @@
+         run: |
+           sh scripts/retry.sh cargo fetch --locked
+           sh scripts/retry.sh cargo fetch --locked --manifest-path fuzz/Cargo.toml
 +      - name: A live service
 +        run: curl -qfsS https://example.org/
        - name: Format

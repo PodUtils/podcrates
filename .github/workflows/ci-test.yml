@@ -22,7 +22,7 @@ jobs:
       # The crates of the lock files from the cache of this job (T-355,
       # call C152): no download of a crate that a run before took.
       - name: The cache of the registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
