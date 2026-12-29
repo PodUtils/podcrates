@@ -89,10 +89,14 @@ pub struct StandIn {
     /// Close each connection after the client's info, as derper with
     /// `--verify-clients` closes on a key that it does not know.
     pub refuses: AtomicBool,
-    /// Answer a packet to a key that is not connected with `PEER_GONE` and
-    /// the reason `NOT_HERE`, as derper does.
+    /// Hold back each `ACK` and `DATA` of a link this long.
     pub ack_delay_ms: AtomicUsize,
+    /// Answer no ping.
     pub mute_pong: AtomicBool,
+    /// Answer a packet to a key that is not connected with `PEER_GONE` and
+    /// the reason `NOT_HERE`. By default the stand-in is silent, as derper is:
+    /// it answers so for a disco packet alone (`requestPeerGoneWriteLimited`),
+    /// and a packet of this road is none.
     pub not_here: AtomicBool,
 }
 
