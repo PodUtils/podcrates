@@ -8,7 +8,7 @@ A public DERP relay for each tailnet, in two parts:
 - **The Cloudflare Worker** (the fallback): DERP over WebSocket only. Only a DERP client with
   WebSocket can use it.
 
-The contract has the version **2026-12-25-r1**.
+The contract has the version **2026-12-25-r2**.
 This host: the Cloudflare deployment of the relay, the fallback route.
 
 ## Exact addresses
