@@ -76,7 +76,8 @@ async fn a_derp_client_and_two_iroh_clients_pass_through_one_listener() {
     assert!(health.starts_with("HTTP/1.1 200 OK\r\n"), "{health}");
     let body = health.split("\r\n\r\n").nth(1).unwrap();
     let doc: serde_json::Value = serde_json::from_str(body).unwrap();
-    let roads = serde_json::json!({"forward": true, "derp": true, "iroh": true, "reverse": true, "mailbox": true});
+    let roads = serde_json::json!({"forward": true, "derp": true, "iroh": true, "reverse": true, "mailbox": true,
+        "stun": false, "qad": true});
     assert_eq!(doc["roads"], roads, "{doc}");
     assert_eq!(doc["reverse"]["enabled"], true, "{doc}");
     assert_eq!(doc["ok"], true);

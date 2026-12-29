@@ -19544,3 +19544,33 @@ cargo test -p pod-relay-serve --all-features --lib an_operator_that_comes_at_the
 cargo test -p pod-relay-serve --all-features --test large_buffers
 sh scripts/plant-each.sh relay-t4586-a-node-online-before-its-writer
 ```
+
+# T-4616: `podrelay`: `/health` leaves out `stun` and `qad`
+
+**Source:** a comparison of `/health` of a relay with v0.98.1 and of the program before it, 2026-12-29.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+`roads` of `/health` has no `stun` and no `qad`. A monitor that reads them takes the two roads for off.
+
+## Premise
+
+- Read: the sample of `/health` in `crates/pod-relay-core/vectors/middlewares.json` has both.
+- Read: `document` in `crates/pod-relay-serve/src/health.rs` names `forward`, `derp`, `iroh`, `reverse` and `mailbox` alone.
+- Read: `pod_relay_core::middleware::judge` looks at the road of its own relay, so no client chose another relay for it.
+
+## Approach
+
+`document` names both: true where the daemon has the UDP port. A test holds the names of `roads` against the sample.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --lib the_document_names_each_road_of_the_sample_of_the_vectors
+cargo test -p pod-relay-serve --all-features --test daemon
+```

@@ -305,7 +305,7 @@ cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- --
 
 ```json
 {"ok": true, "paused": false,
- "roads": {"forward": false, "derp": true, "iroh": true},
+ "roads": {"forward": false, "derp": true, "iroh": true, "reverse": false, "mailbox": false, "stun": true, "qad": true},
  "versions": {"ssh": "...", "ts": "...", "iroh": "..."},
  "connections": {"open": 3, "cap": 2048, "per_address": 256, "refused": 0},
  "memory": {"resident_bytes": 22794240, "ceiling_bytes": 671088640, "over": false, "refused": 0},
@@ -322,7 +322,8 @@ document is the shape that `pod_relay_core::middleware::judge` reads. A
 road is true when the daemon serves it now: DERP needs a list of keys that
 admits (a fresh copy of the feed), iroh needs its secrets. `forward`
 needs `--forward-secret`; `reverse` and `mailbox` come on with it, and
-`mint` says whom the road mints for. `ok`
+`mint` says whom the road mints for. `stun` and `qad` say that the daemon
+has the UDP port of STUN and of QUIC address discovery. `ok`
 is false while the process is over its memory ceiling. `derp` and `iroh` count what each road carried and
 dropped since the start (`null` for a road that is off). A DERP packet is
 dropped for no peer, for a full queue (512 packets or 256 KiB a client),

@@ -37,6 +37,9 @@ pub fn document(roads: &Roads, budget: &Budget) -> Value {
     let reverse = roads.ssh.as_ref().is_some_and(|ssh| ssh.reverse_on());
     named.insert("reverse".into(), json!(reverse));
     named.insert("mailbox".into(), json!(roads.ssh.is_some()));
+    // The UDP ports beside DERP and iroh, which a monitor reads here.
+    named.insert("stun".into(), json!(roads.stun_port.is_some()));
+    named.insert("qad".into(), json!(roads.qad_port.is_some()));
     let mut doc = json!({
         "ok": !over,
         "paused": false,
@@ -174,6 +177,26 @@ mod tests {
         assert_eq!(document(&roads, &budget(1))["mint"], "keys");
         let none = document(&Roads::default(), &budget(1));
         assert_eq!((&none["service"], &none["mint"]), (&Value::Null, &Value::Null), "no ssh road, no service");
+    }
+
+    /// The sample of the vectors is what a monitor and the Workers read
+    /// (T-4616).
+    #[test]
+    fn the_document_names_each_road_of_the_sample_of_the_vectors() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../pod-relay-core/vectors/middlewares.json");
+        let vectors: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let sample = vectors["judge"].as_array().unwrap().iter().find(|v| v["name"] == "the /health of a middleware");
+        let sample: Value = serde_json::from_str(sample.unwrap()["body"].as_str().unwrap()).unwrap();
+        let named = sample["roads"].as_object().unwrap();
+        assert!(named.contains_key("stun") && named.contains_key("qad"), "{sample}");
+        let on = Roads { stun_port: Some(3478), qad_port: Some(7842), ..Roads::default() };
+        for (roads, udp) in [(on, true), (Roads::default(), false)] {
+            let doc = document(&roads, &budget(1));
+            for name in named.keys() {
+                assert!(doc["roads"][name].is_boolean(), "{name} is not in {}", doc["roads"]);
+            }
+            assert_eq!((&doc["roads"]["stun"], &doc["roads"]["qad"]), (&json!(udp), &json!(udp)));
+        }
     }
 
     #[test]
