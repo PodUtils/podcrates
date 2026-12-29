@@ -304,7 +304,7 @@ async fn go_takes_the_bundle_by_ssl_cert_file() {
         );
         return;
     }
-    let Some(go) = need("POD_BROKER_TEST_GO", "go") else { return };
+    let Some(go) = clients::need_go() else { return };
     let lab = Lab::start("go", clients::echo_auth).await;
     let program = sources::build_go(&go, &lab.dir).unwrap_or_else(|why| panic!("{why}"));
     bearer_legs(&lab, &program.to_string_lossy(), script(&[]), "go", Some(&["SSL_CERT_FILE"])).await;

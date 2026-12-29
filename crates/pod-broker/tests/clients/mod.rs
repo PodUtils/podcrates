@@ -45,6 +45,36 @@ pub fn need(var: &str, tool: &str) -> Option<String> {
     }
 }
 
+/// The Go toolchain, found as [`need`] finds a client; `None` (after the
+/// skip line) when not.
+pub fn need_go() -> Option<String> {
+    let go = need("POD_BROKER_TEST_GO", "go")?;
+    match is_go(&go) {
+        Ok(()) => Some(go),
+        Err(why) => {
+            skip(&why);
+            None
+        }
+    }
+}
+
+/// `Err(reason)` when `go` is not the Go toolchain: a host can have another
+/// program with this name (T-4615).
+fn is_go(go: &str) -> Result<(), String> {
+    let version = Command::new(go).arg("version").stdin(Stdio::null()).stderr(Stdio::null()).output();
+    match version {
+        Ok(out) if out.status.success() && out.stdout.starts_with(b"go version ") => Ok(()),
+        _ => Err(format!("{go} is not the Go toolchain: it gives no `go version`")),
+    }
+}
+
+/// `echo version` answers `version`, and `false` fails.
+#[test]
+fn another_program_with_the_name_of_go_is_not_go() {
+    for program in ["echo", "false"] {
+        assert!(is_go(program).is_err(), "{program}");
+    }
+}
 /// `Err(reason)` when `python` cannot import `module`.
 pub fn python_imports(python: &str, module: &str) -> Result<(), String> {
     let status = Command::new(python)

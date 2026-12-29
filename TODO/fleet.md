@@ -13300,3 +13300,32 @@ cargo test -p pod-enter --all-features binds_host_proc
 ## Done
 
 2026-12-10, this commit. `pod_enter::binds_host_proc(e, user, caller_root, pid)` is exported; its test `binds_host_proc_is_public` calls it by the crate path. Command: the Prove line passes. podvm drops `run/proc_mount.rs` at its take (the draft line is in `docs/HANDOFF.md`).
+
+# T-4615: `pod-broker`: the test of the Go client takes each program with the name `go` for the Go toolchain
+
+**Source:** the full check of v0.99.0 on a plain machine, 2026-12-29.
+**Category:** defect
+**Milestone:** M8
+**Priority:** P3
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+`go_takes_the_bundle_by_ssl_cert_file` fails on a host whose `go` is another program: `go build: Go: Unknown option: build`.
+
+## Premise
+
+- Measured: the image of the machine has a program `/usr/bin/go` that answers `go version` with `Go: Unknown option: version`.
+- Read: `need` in `crates/pod-broker/tests/clients/mod.rs` looks for the name in `PATH` alone.
+
+## Approach
+
+`need_go` asks `go version` first. With another answer the test writes its skip line, as on a host with no `go`.
+`scripts/ci/broker-clients-tests.sh` makes a skip a failure, so `ci` still runs the client.
+
+## Prove
+
+```sh
+cargo test -p pod-broker --all-features --test tls_clients go
+```
