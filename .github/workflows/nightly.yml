@@ -24,14 +24,15 @@ env:
 jobs:
   test:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.minutes || 60 }}
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, windows-2025, windows-11-arm]
+        runner: [macos-15, macos-15-intel, windows-2025, windows-11-arm]
+        # The build takes 37 minutes there, and the tests 22. Two jobs would
+        # build two times on the runner that is the most rare.
         include:
-          - { runner: macos-15-intel, part: 1 }
-          - { runner: macos-15-intel, part: 2 }
+          - { runner: macos-15-intel, minutes: 90 }
     defaults:
       run:
         shell: bash
@@ -66,8 +67,6 @@ jobs:
       # (T-1303): a binary that does not end fails with its name, and the
       # step goes on to the next one. The log has the seconds of each binary.
       - name: Test
-        env:
-          TEST_PART: ${{ matrix.part }}
         run: |
           if [ "${{ matrix.runner }}" = windows-11-arm ]; then
             sh scripts/ci/test-limited.sh 300 600 --locked --workspace --all-features --no-fail-fast --exclude pod-gsr
@@ -115,7 +114,7 @@ jobs:
       # settings with no root of the test in them: a server that the root
       # signs is refused.
       - name: The trust settings of macOS, read
-        if: runner.os == 'macOS' && matrix.part != 2
+        if: runner.os == 'macOS'
         timeout-minutes: 15
         env:
           POD_TLS_TEST_STORE_ROOT: ${{ runner.temp }}/store-root.cer
@@ -195,6 +194,8 @@ jobs:
       - name: The gate of E2-1 (pod-link, udp)
         run: cargo test --locked --release -p pod-link --all-features --test udp_loss -- --include-ignored --nocapture --test-threads=1
 
+  # Each other Linux target: one build, and its test binaries in parts, each
+  # a job (nightly-cross.yml, scripts/ci/test-shard.py; T-938).
   cross:
     strategy:
       fail-fast: false
@@ -207,6 +208,9 @@ jobs:
           - { target: i686-unknown-linux-musl, qemu: '', parts: '[1]' }
           - { target: loongarch64-unknown-linux-musl, qemu: loong64, parts: '[1,2]' }
           - { target: powerpc64le-unknown-linux-musl, qemu: ppc64le, parts: '[1,2]' }
+          # pod-iroh on riscv64 (T-916) with the dependencies at opt-level 2:
+          # at 0 the crypto is so slow that a timer of the stack ends the
+          # session. The row above skips the package.
           - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, parts: '[1]', package: pod-iroh }
     uses: ./.github/workflows/nightly-cross.yml
     with:

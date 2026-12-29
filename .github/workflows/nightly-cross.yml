@@ -1,5 +1,8 @@
 name: Nightly cross tests
 
+# The tests of one Linux target of nightly.yml under QEMU: one build, then
+# the test binaries in parts, each a job that takes the build as an artifact.
+
 on:
   workflow_call:
     inputs:
@@ -164,6 +167,8 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           set -eu
+          # One binary that does not end is a failed binary, not the end of
+          # the job (T-938).
           tar --zstd -xf "$RUNNER_TEMP/tests.tar.zst"
           mv cross-tests.txt "$RUNNER_TEMP/all.txt"
           sh scripts/ci/cross-run.sh "$(jq length <<< "$PARTS")" "$PART"
