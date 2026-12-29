@@ -30,6 +30,7 @@ pub use path::{check_path, relay_knobs_only};
 mod refusal;
 pub use refusal::{ANSWER, ANSWER_HEADER, is_policy_refusal, markup, plain_words, relay_words};
 mod upgrade;
+pub(crate) use upgrade::upgrade_hearing;
 pub use upgrade::{upgrade, upgrade_answering, upgrade_carrying, upgrade_taking, upgrade_with};
 
 #[cfg(test)]

@@ -84,6 +84,28 @@ where
     opened(tls, request, key).await.map(|opened| (opened.stream, opened.pending, opened.protocol))
 }
 
+/// [`upgrade_answering`], with the first value of the header `wanted` of the
+/// `101`: a server says there how it serves the session.
+pub(crate) async fn upgrade_hearing<S>(
+    tls: S,
+    request: &[u8],
+    key: &str,
+    wanted: &str,
+) -> Result<(S, Vec<u8>, Option<String>, Option<String>), ConnectError>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let opened = opened(tls, request, key).await?;
+    let heard = value(&opened.headers, wanted);
+    Ok((opened.stream, opened.pending, opened.protocol, heard))
+}
+
+/// The first value of the header `wanted`.
+fn value(headers: &[(String, String)], wanted: &str) -> Option<String> {
+    let found = headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(wanted));
+    found.map(|(_, value)| value.trim().to_string())
+}
+
 /// An upgrade that the far end took.
 struct Opened<S> {
     stream: S,
@@ -95,6 +117,8 @@ struct Opened<S> {
     taken: Option<String>,
     /// The byte cap of the session ([`taken::SESSION_HEADER`]).
     session: Option<String>,
+    /// Each header of the answer.
+    headers: Vec<(String, String)>,
 }
 
 async fn opened<S>(mut tls: S, request: &[u8], key: &str) -> Result<Opened<S>, ConnectError>
@@ -124,13 +148,9 @@ where
     let (status, reason, headers) = http::parse_head(&head).map_err(ConnectError::Upgrade)?;
     if status == 101 {
         handshake::check_response(&head, key).map_err(|e| ConnectError::Upgrade(e.to_string()))?;
-        let header = |wanted: &str| {
-            let found = headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(wanted));
-            found.map(|(_, value)| value.trim().to_string())
-        };
-        let (protocol, session) = (header("sec-websocket-protocol"), header(taken::SESSION_HEADER));
-        let (taken, pending) = (header(taken::HEADER), buf.split_off(head_end));
-        return Ok(Opened { stream: tls, pending, protocol, taken, session });
+        let (protocol, session) = (value(&headers, "sec-websocket-protocol"), value(&headers, taken::SESSION_HEADER));
+        let (taken, pending) = (value(&headers, taken::HEADER), buf.split_off(head_end));
+        return Ok(Opened { stream: tls, pending, protocol, taken, session, headers });
     }
     // The relay role's mark: its own answer, no proxy's page.
     let marked = super::ANSWER_HEADER.to_ascii_lowercase();

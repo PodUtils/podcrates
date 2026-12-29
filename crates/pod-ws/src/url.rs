@@ -184,17 +184,26 @@ pub fn asking_carrying(
         }
         request.push_str(&format!("Sec-WebSocket-Protocol: {protocol}\r\n"));
     }
+    let end = format!("Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n");
+    let authorization = asking.authorization.unwrap_or_default();
+    // The whole length first: a buffer that grows leaves a copy of the
+    // credentials that nobody wipes.
+    let own = request.len() + "Authorization: \r\n".len() + authorization.len() + end.len();
+    let headers: usize = extra.iter().map(|(name, value)| name.len() + value.len() + 4).sum();
+    let mut whole = Zeroizing::new(Vec::with_capacity(own + headers));
+    whole.extend_from_slice(request.as_bytes());
     if let Some(value) = asking.authorization {
         // The value is a credential: it is not in the words of the refusal.
         if value.contains(['\r', '\n']) {
             return Err(ConnectError::Config("the Authorization value contains a line break".into()));
         }
-        request.push_str(&format!("Authorization: {value}\r\n"));
+        for part in ["Authorization: ", value, "\r\n"] {
+            whole.extend_from_slice(part.as_bytes());
+        }
     }
-    let mut request = Zeroizing::new(request.into_bytes());
-    extra.write(&mut request);
-    request.extend_from_slice(format!("Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").as_bytes());
-    Ok(request)
+    extra.write(&mut whole);
+    whole.extend_from_slice(end.as_bytes());
+    Ok(whole)
 }
 
 /// The stream under a session of this road: TLS, or a connection with no
@@ -295,6 +304,21 @@ pub async fn dial_asking(
     timeout: Duration,
     idle: Option<Duration>,
 ) -> Result<RelaySession<Stream>, ConnectError> {
+    dial_hearing(url, asking, "", way, trust, (timeout, idle)).await.map(|(session, _)| session)
+}
+
+/// [`dial_asking`], with the first value of the header `wanted` of the `101`:
+/// a server says there how it serves the session. `times` has the bound of each
+/// step and the idle bound of the session.
+pub async fn dial_hearing(
+    url: &WsUrl,
+    asking: &Asking<'_>,
+    wanted: &str,
+    way: &Way,
+    trust: &Trust,
+    times: (Duration, Option<Duration>),
+) -> Result<(RelaySession<Stream>, Option<String>), ConnectError> {
+    let (timeout, idle) = times;
     let key = handshake::generate_key().map_err(|e| ConnectError::Upgrade(e.to_string()))?;
     let extra = if url.tls { way.extra(&url.host)? } else { way.extra_in_cleartext(&url.host)? };
     let request = asking_carrying(url, &key, &way.user_agent, asking, &extra)?;
@@ -306,9 +330,9 @@ pub async fn dial_asking(
         let tcp = way.tcp(&url.host, url.port, timeout).await.map_err(ConnectError::Dial)?;
         (Stream::Plain(tcp.io), started.elapsed())
     };
-    let upgraded = tokio::time::timeout(timeout, client::upgrade_answering(stream, &request, &key)).await;
+    let upgraded = tokio::time::timeout(timeout, client::upgrade_hearing(stream, &request, &key, wanted)).await;
     let late = |_| ConnectError::Timeout { step: "the WebSocket upgrade", after: timeout };
-    let (stream, pending, chosen) = upgraded.map_err(late)?.map_err(|e| extra.masked(e))?;
+    let (stream, pending, chosen, heard) = upgraded.map_err(late)?.map_err(|e| extra.masked(e))?;
     check_chosen(asking.protocol, chosen.as_deref())?;
     tracing::debug!(
         connect_ms = tcp_tls.as_millis() as u64,
@@ -316,7 +340,8 @@ pub async fn dial_asking(
         "the WebSocket to {}",
         url.shown()
     );
-    Ok(RelaySession::new(stream, pending, idle, WRITE_TIMEOUT).naming("the server").with_limits(asking.limits))
+    let session = RelaySession::new(stream, pending, idle, WRITE_TIMEOUT).naming("the server");
+    Ok((session.with_limits(asking.limits), heard))
 }
 
 /// The subprotocol that the server chose is one that the request offered
