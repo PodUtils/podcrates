@@ -30,8 +30,8 @@ use pod_relay_core::contract::ssh::reverse::SESSION_BYTES_MAX;
 use pod_session::client::Outcome;
 use relays_harness::reverse_harness::{Role, echo, pattern};
 use relays_harness::{
-    LIMIT, LOSS, Lines, MIB, Mortal, PIPE, SHORT, WHOLE, assert_ended_well, layer, node, over, sessions, start, stream,
-    until, until_line,
+    LIMIT, LOSS, Lines, MIB, Mortal, PIPE, SHORT, Seen, WHOLE, assert_ended_well, layer, node, over, sessions, start,
+    stream, stream_seen, until, until_line,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::watch;
@@ -49,14 +49,17 @@ async fn a_stream_past_the_byte_cap_of_a_session_goes_on_with_equal_digests() {
     let several = over([OperatorPart::of(&pair)]);
     let opened = Arc::new(AtomicUsize::new(0));
     let (lines, (stop, stopped)) = (Lines::default(), watch::channel(false));
+    let seen = Seen::default();
     let test = async {
         until_line(&lines, "online").await;
-        let carried = stream(start(&several, layer()).await, LONG, async || {}).await;
+        let carried = stream_seen(start(&several, layer()).await, LONG, async || {}, |_| {}, seen.clone()).await;
         let _ = stop.send(true);
         carried
     };
     let both = async { tokio::join!(test, node(pair, sessions(echo(opened.clone())), lines.clone(), stopped)) };
-    let (carried, exit) = tokio::time::timeout(WHOLE, both).await.expect("in time");
+    let (carried, exit) = tokio::time::timeout(pod_testkit::host::scaled(WHOLE), both)
+        .await
+        .unwrap_or_else(|_| panic!("stream timed out: {seen}"));
 
     assert_ended_well(&carried);
     // 80 MiB both ways, and a move at 48 MiB of each leg.
