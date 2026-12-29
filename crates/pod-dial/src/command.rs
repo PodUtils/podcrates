@@ -237,3 +237,7 @@ impl Drop for Group {
 #[cfg(all(test, unix))]
 #[path = "command_tests.rs"]
 mod tests;
+
+#[cfg(all(test, windows))]
+#[path = "command_windows_tests.rs"]
+mod tests;

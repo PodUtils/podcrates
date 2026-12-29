@@ -41,8 +41,9 @@ async fn scripted(play: Play) -> (SocketAddr, Arc<Mutex<Vec<Vec<u8>>>>) {
                     _ if session.first_data().await.is_err() => return,
                     Play::Close(code, reason) if lazy => {
                         session.send_close(code, reason).await.unwrap();
-                        let _ = session.read_frame().await;
-                        let _ = session.read_frame().await;
+                        // A socket that closes with unread bytes is reset, and the
+                        // client could lose the Close: podportal reads them too.
+                        while session.read_frame().await.is_ok_and(|frame| frame.opcode != OPCODE_CLOSE) {}
                         return;
                     }
                     Play::Cut if lazy => return,

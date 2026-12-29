@@ -136,14 +136,16 @@ pub(crate) struct Served {
 impl Served {
     pub(crate) async fn new(settings: Settings) -> Served {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.set_nonblocking(true).unwrap();
         Served::on(listener, settings)
     }
 
     fn on(listener: std::net::TcpListener, settings: Settings) -> Served {
         let at = listener.local_addr().unwrap();
         let portal = Portal::new(settings, Arc::new(|_: &pod_portal::Note| {})).expect("good settings");
-        let ours = TcpListener::from_std(listener.try_clone().unwrap()).unwrap();
+        let ours = listener.try_clone().unwrap();
+        // On Windows a copy of a socket waits, whatever the first one does.
+        ours.set_nonblocking(true).unwrap();
+        let ours = TcpListener::from_std(ours).unwrap();
         let accepts = tokio::spawn(portal.clone().serve(ours));
         Served { at, portal, listener, accepts }
     }
