@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1739 entries: 227 open, 72 partial, 11 blocked, 1429 done.**
+**1739 entries: 227 open, 71 partial, 11 blocked, 1430 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 13 | 31 | 0 | 393 | 437 |
+| P1 | 13 | 30 | 0 | 394 | 437 |
 | P2 | 108 | 22 | 7 | 753 | 890 |
 | P3 | 106 | 17 | 4 | 277 | 404 |
-| **All** | 227 | 72 | 11 | 1429 | 1739 |
+| **All** | 227 | 71 | 11 | 1430 | 1739 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1783,6 +1783,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4646](relay.md) | P1 | S | M4 | defect | done | `podrelay`: a late frame of a closed session closes its node |
 | [T-4647](relay.md) | P1 | M | M2 | feature | done | `pod-session`: a session moves to a faster road, and a late retry stays short |
 | [T-4648](relay.md) | P1 | M | M2 | feature | done | `pod-ways`: the roads of a session and the doors of a node on one keeper |
-| [T-4649](roads.md) | P1 | M | M4 | defect | partial | Return a DERP node to its first home and find it after a move |
+| [T-4649](roads.md) | P1 | M | M4 | defect | done | Return a DERP node to its first home and find it after a move |
 | [T-4650](relay.md) | P2 | M | M5 | chore | done | CI runs the proofs that a change needs |
 | [T-4653](relay.md) | P2 | S | M5 | defect | open | `pod-relay`: the test of the published queue fails in some runs |

@@ -8895,7 +8895,7 @@ sh scripts/plant-each.sh net-removed-member-keeps-its-legs net-serial-lost-after
 **Milestone:** M4
 **Priority:** P1
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -8911,9 +8911,19 @@ The client stops at a NOT_HERE from the ticket server.
 ## Approach
 
 Keep the first home. Test its connection before a return. Serve the links
-on the old connection until they end. Search with at most four client
-connections. Keep the connection on which the node answers.
+on the old connection until they end. Search in groups of four. Give a slow home extra time outside the four
+slots. Keep the connection on which the node answers.
 
 ## Prove
 
 `cargo test -p pod-derp --all-features`
+
+## Done
+
+2026-12-29, `b4f0e8ac4`. The node confirms its return with a pong and
+keeps the alternate until the last link ends. The client keeps the last
+winner, takes a hint and rotates the rest of the list. The limit of 12
+servers covers the first four and two more groups of four.
+`cargo test -p pod-derp --all-features` passed 126 tests and ignored five.
+`old_ticket_finds_tenth_during_both_outages` covers the old ticket.
+`one_mib_in_flight_across_promotion` checks the stream at the move.
