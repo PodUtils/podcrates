@@ -73,7 +73,7 @@ pub(super) struct Said {
 /// row knows, says nothing of the next leg.
 pub(super) fn said_of(outcome: Outcome) -> Said {
     let (code, reason) = match outcome {
-        Outcome::Ended { code, reason } => (Some(code), reason),
+        Outcome::Ended { code, reason } | Outcome::Interrupted { code, reason } => (Some(code), reason),
         Outcome::NeverReady { code, reason } => (code, reason),
         Outcome::LocalEnd => return Said::default(),
     };

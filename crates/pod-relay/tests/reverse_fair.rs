@@ -286,7 +286,7 @@ async fn a_session_that_the_relay_closed_sends_nothing_more() {
     stop.notify_one();
     let (session, text) = relay.next_of().await;
     let text = String::from_utf8(text).unwrap();
-    assert!(session.is_none() && text.contains(B) && text.contains(r#""type":"close""#), "only B was live: {text}");
+    assert!(session.is_none() && text.contains(B) && text.contains(r#""type":"reject""#), "only B was live: {text}");
     assert_eq!(relay.next().await.opcode, frame::OPCODE_CLOSE, "nothing of A, then the socket's Close");
     assert!(matches!(task.await.unwrap(), End::Stopped));
     drop(a);

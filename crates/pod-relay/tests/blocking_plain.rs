@@ -78,7 +78,7 @@ fn a_node_carries_two_sessions_and_stops() {
         assert!(tcp_ended.recv_timeout(LIMIT).is_ok(), "the TCP side read the end of the session");
         stopper.stop();
         let close: serde_json::Value = serde_json::from_str(&peer.next_text()).unwrap();
-        assert_eq!(close, serde_json::json!({"type": "close", "id": ID1, "reason": "the node is stopping"}));
+        assert_eq!(close, serde_json::json!({"type": "reject", "id": ID1, "reason": "the node is stopping"}));
         let end = peer.next(LIMIT).expect("a Close of the socket");
         assert_eq!((end.opcode, &end.payload[..2]), (frame::OPCODE_CLOSE, &1000u16.to_be_bytes()[..]));
         peer.close(1000, "");
@@ -449,7 +449,7 @@ fn an_expired_pair_is_replaced_by_the_hook_and_given_back() {
         assert_eq!(peer.next_text(), ready(ID1));
         stopper.stop();
         let close: serde_json::Value = serde_json::from_str(&peer.next_text()).unwrap();
-        assert_eq!(close["type"], "close");
+        assert_eq!(close["type"], "reject");
         let end = peer.next(LIMIT).expect("a Close of the socket");
         assert_eq!(end.opcode, frame::OPCODE_CLOSE);
         peer.close(1000, "");

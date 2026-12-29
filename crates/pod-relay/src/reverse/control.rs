@@ -187,6 +187,15 @@ pub fn ready(id: &SessionId) -> Result<Vec<u8>, ControlError> {
     encode(&NodeOutbound::Ready { id: id.as_str().to_string() })
 }
 
+pub(super) const STALLED: &str = "the node's local side does not read";
+pub(super) const STOPPING: &str = "the node is stopping";
+pub(super) const UPGRADING: &str = "the node is upgrading";
+
+/// Whether an older node used this reason to interrupt a ready session.
+pub fn interrupted(reason: &str) -> bool {
+    matches!(reason, STALLED | STOPPING | UPGRADING)
+}
+
 /// A `reject`, with the node's whole reason. The relay cuts the reason of its
 /// own Close, but the `reject` text frame keeps the full reason, and that is
 /// what the operator reads; so the reason is cut only to fit the control cap.

@@ -122,6 +122,30 @@ async fn each_close_after_ready_but_1000_is_a_failure_with_its_code_and_reason()
     }
 }
 
+#[tokio::test]
+async fn legacy_node_interruptions_fail_after_ready() {
+    for reason in ["the node's local side does not read", "the node is stopping", "the node is upgrading"] {
+        let (mut relay, _local, task) = start(limits());
+        relay.send(frame::OPCODE_TEXT, ready().as_bytes()).await;
+        relay.close(1000, reason).await;
+        let end = outcome(task).await;
+        assert!(!end.is_success(), "{end:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_node_interruption_crossing_the_local_close_is_a_failure() {
+    for code in [1000, 1011] {
+        let (mut relay, mut local, task) = start(limits());
+        relay.send(frame::OPCODE_TEXT, ready().as_bytes()).await;
+        local.shutdown().await.unwrap();
+        assert_eq!(relay.next(LIMIT).await.unwrap().opcode, frame::OPCODE_CLOSE);
+        let reason = "the node is upgrading";
+        relay.close(code, reason).await;
+        assert_eq!(outcome(task).await, Outcome::Interrupted { code, reason: reason.into() });
+    }
+}
+
 /// The relay cuts the Close's reason to 123 bytes; the text `reject` before
 /// it carries the node's whole reason, and that is the one kept.
 #[tokio::test]
@@ -178,7 +202,7 @@ async fn a_text_close_after_ready_keeps_its_reason() {
     let close = format!(r#"{{"type":"close","id":"{ID}","reason":"the node is stopping"}}"#);
     relay.send(frame::OPCODE_TEXT, close.as_bytes()).await;
     relay.close(1000, "close").await;
-    assert_eq!(outcome(task).await, Outcome::Ended { code: 1000, reason: "the node is stopping".into() });
+    assert_eq!(outcome(task).await, Outcome::Interrupted { code: 1000, reason: "the node is stopping".into() });
 }
 
 /// At the end of the input: a Close 1000, then the last bytes still arrive

@@ -423,15 +423,21 @@ async fn a_nodes_close_of_a_session_comes_back_to_it() {
     let pair = role.pair();
     let node = role.socket(&format!("/v1/node/{}", pair.name), pair.node_token()).await.expect("the node's socket");
     assert_eq!(next_text(&node).await["type"], "hello");
-    let leg = role.socket(&format!("/v1/connect/{}", pair.name), pair.connect_token()).await.expect("a leg");
-    let open = next_text(&node).await;
-    assert_eq!(open["type"], "open", "{open}");
-    let id = open["id"].as_str().expect("an open with its id").to_string();
-    node.send_text(&format!(r#"{{"type":"ready","id":"{id}"}}"#)).await.unwrap();
-    let ready = reverse_harness::next(&leg).await.expect("ready in time");
-    assert_eq!(ready.0, pod_ws::frame::OPCODE_TEXT, "the operator's ready");
-    node.send_text(&format!(r#"{{"type":"close","id":"{id}"}}"#)).await.unwrap();
-    assert_eq!(reverse_harness::closed(&leg).await.0, Some(1000), "the leg's Close");
-    let told = next_text(&node).await;
-    assert_eq!((told["type"].as_str(), told["id"].as_str()), (Some("close"), Some(id.as_str())), "{told}");
+    for (kind, reason, code) in [
+        ("close", None, 1000),
+        ("close", Some("the node is upgrading"), 1011),
+        ("reject", Some("the node's local side does not read"), 1011),
+    ] {
+        let leg = role.socket(&format!("/v1/connect/{}", pair.name), pair.connect_token()).await.expect("a leg");
+        let open = next_text(&node).await;
+        assert_eq!(open["type"], "open", "{open}");
+        let id = open["id"].as_str().expect("an open with its id").to_string();
+        node.send_text(&format!(r#"{{"type":"ready","id":"{id}"}}"#)).await.unwrap();
+        let ready = reverse_harness::next(&leg).await.expect("ready in time");
+        assert_eq!(ready.0, pod_ws::frame::OPCODE_TEXT, "the operator's ready");
+        node.send_text(&serde_json::json!({"type": kind, "id": id, "reason": reason}).to_string()).await.unwrap();
+        assert_eq!(reverse_harness::closed(&leg).await, (Some(code), reason.unwrap_or(kind).into()));
+        let told = next_text(&node).await;
+        assert_eq!((told["type"].as_str(), told["id"].as_str()), (Some("close"), Some(id.as_str())), "{told}");
+    }
 }

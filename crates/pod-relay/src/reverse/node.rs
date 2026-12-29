@@ -133,7 +133,7 @@ pub struct NodeConfig<'a> {
 /// handled inside [`run`].
 #[derive(Debug)]
 pub enum Exit {
-    /// The caller stopped it: each session got `close`, the socket a Close 1000.
+    /// The caller stopped it: each session got `reject`, the socket a Close 1000.
     Stopped,
     /// `409`: another node holds the name, at the first registration; or
     /// the relay held the old socket longer than `Settings::rejoin` after a
@@ -190,15 +190,15 @@ pub fn after_close(close: &RelayClose) -> Next {
 /// podssh's relay role sends before it stops (podssh T-255).
 pub const RESTART: u16 = 1012;
 
-/// The words of a stop's `close` of each session: whether `node` stops for
+/// The words of a stop's `reject` of each session: whether `node` stops for
 /// the binary that takes its place (podssh T-668,
 /// `NodeState::set_upgrading`). Either way a client of the resumable layer
-/// resumes, as a node's `close` is no `CLOSE` of the layer; the words tell
+/// resumes, as a node's `reject` is no `CLOSE` of the layer; the words tell
 /// its user which.
 pub fn stopping_words(node: &super::state::NodeState) -> &'static str {
     match node.upgrading() {
-        true => "the node is upgrading",
-        false => "the node is stopping",
+        true => super::control::UPGRADING,
+        false => super::control::STOPPING,
     }
 }
 

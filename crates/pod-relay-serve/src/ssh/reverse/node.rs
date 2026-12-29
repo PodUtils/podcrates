@@ -406,7 +406,8 @@ fn control_frame(pair: &Pair, text: &[u8], ssh: &Ssh, of: &Of) -> Result<(), Fau
         }
         session.operator.close(1011, &shown);
     } else {
-        session.operator.close(1000, &shown);
+        let code = if control::interrupted(&reason) { 1011 } else { 1000 };
+        session.operator.close(code, &shown);
     }
     // The node hears the session's end too, as from the default relay once
     // the operator's leg closed.

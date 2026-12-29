@@ -46,7 +46,7 @@ pub enum End {
     Closed(RelayClose),
     /// The socket failed with no Close: a broken link, or unanswered pings.
     Failed(SessionError),
-    /// The caller stopped the node: each session got `close`, the socket a
+    /// The caller stopped the node: each session got `reject`, the socket a
     /// Close 1000.
     Stopped,
     /// The relay's `hello` states a dialect of the reverse road that this
@@ -173,15 +173,12 @@ pub(super) enum Out {
     Closed(SessionId, Option<String>),
     /// The local side ended: the relay is told with `close {id}`.
     LocalEnd(SessionId),
-    /// The local side reads no more: `close {id}`, with the reason.
+    /// The local side reads no more: `reject {id}`, with the reason.
     Stalled(SessionId),
     /// A text frame of the node's own: a token of one leg (podssh T-615).
     Text(String),
     Stop,
 }
-
-/// Why a node ends a session whose local side reads no more.
-const STALLED: &str = "the node's local side does not read";
 
 /// The writer's two queues. Control goes first: a `ready`, a refusal, or
 /// the relay's close of a session never waits behind megabytes of another
@@ -445,7 +442,7 @@ where
             }
             Out::Stalled(id) => {
                 if sessions.state(&id).is_some() {
-                    if let Some(text) = json(control::close(&id, Some(STALLED))) {
+                    if let Some(text) = json(control::reject(&id, control::STALLED)) {
                         session.send_text(&text).await?;
                     }
                     sessions.closed(&id);
@@ -456,7 +453,7 @@ where
             Out::Stop => {
                 let live: Vec<SessionId> = sessions.live().map(|(id, _)| *id).collect();
                 for id in live {
-                    if let Some(text) = json(control::close(&id, Some(super::node::stopping_words(&node)))) {
+                    if let Some(text) = json(control::reject(&id, super::node::stopping_words(&node))) {
                         let _ = session.send_text(&text).await;
                     }
                 }

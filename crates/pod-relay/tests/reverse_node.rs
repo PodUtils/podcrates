@@ -189,7 +189,7 @@ async fn two_sessions_carry_their_own_bytes_both_ways() {
     stop.notify_one();
     let mut closes = vec![text_of(&relay.expect().await), text_of(&relay.expect().await)];
     closes.sort();
-    assert!(closes[0].contains(A) && closes[1].contains(B) && closes[0].contains(r#""type":"close""#), "{closes:?}");
+    assert!(closes[0].contains(A) && closes[1].contains(B) && closes[0].contains(r#""type":"reject""#), "{closes:?}");
     assert_eq!(relay.expect().await.opcode, frame::OPCODE_CLOSE, "then the socket's Close");
     assert!(matches!(task.await.unwrap(), End::Stopped));
 }
@@ -225,7 +225,7 @@ async fn a_local_side_that_does_not_read_ends_its_session_and_not_the_others() {
     assert_eq!(&got, b"to b");
 
     let closed = text_of(&relay.expect().await);
-    assert!(closed.contains(A) && closed.contains(r#""type":"close""#), "{closed}");
+    assert!(closed.contains(A) && closed.contains(r#""type":"reject""#), "{closed}");
     assert!(closed.contains("local side does not read"), "the close names why: {closed}");
 
     b.write_all(b"from b").await.unwrap();

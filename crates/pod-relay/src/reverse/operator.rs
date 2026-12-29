@@ -115,11 +115,23 @@ pub enum Outcome {
     /// The relay ended the session after `ready`. `1000` is a success; each
     /// other code is a failure that names the code and the reason.
     Ended { code: u16, reason: String },
+    /// The node interrupted the session. Older relays can report code 1000.
+    Interrupted { code: u16, reason: String },
     /// The input ended, and the relay answered the Close.
     LocalEnd,
 }
 
 impl Outcome {
+    fn from_close(body: &[u8], text: Option<String>, closing: bool) -> Self {
+        let (code, reason) = close_code_and_reason(body);
+        let reason = text.unwrap_or(reason);
+        match code {
+            Some(code @ (1000 | 1011)) if control::interrupted(&reason) => Self::Interrupted { code, reason },
+            None | Some(1000) if closing => Self::LocalEnd,
+            _ => Self::Ended { code: code.unwrap_or(1005), reason },
+        }
+    }
+
     /// Whether the session did what it was opened for.
     pub fn is_success(&self) -> bool {
         matches!(self, Outcome::Ended { code: 1000, .. } | Outcome::LocalEnd)
@@ -330,13 +342,7 @@ where
                     }
                 }
                 Some(Ok(f)) if f.opcode == frame::OPCODE_CLOSE => {
-                    let (code, reason) = close_code_and_reason(&f.body);
-                    // The answer to this side's Close echoes 1000; another code
-                    // crossed it, and names a failure.
-                    if closing.is_some() && matches!(code, None | Some(1000)) {
-                        return Outcome::LocalEnd;
-                    }
-                    return Outcome::Ended { code: code.unwrap_or(1005), reason: text_reason.unwrap_or(reason) };
+                    return Outcome::from_close(&f.body, text_reason, closing.is_some());
                 }
                 Some(Ok(_)) => {}
                 Some(Err(e)) => return Outcome::Ended { code: 1006, reason: e.to_string() },
@@ -397,8 +403,7 @@ async fn broken(
                 text_reason = Some(reason);
             }
         } else if f.opcode == frame::OPCODE_CLOSE {
-            let (code, reason) = close_code_and_reason(&f.body);
-            return Outcome::Ended { code: code.unwrap_or(1005), reason: text_reason.unwrap_or(reason) };
+            return Outcome::from_close(&f.body, text_reason, false);
         }
     }
     Outcome::Ended { code: 1006, reason: "the relay connection broke".into() }
