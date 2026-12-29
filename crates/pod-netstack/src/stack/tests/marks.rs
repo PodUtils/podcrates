@@ -7,7 +7,13 @@ use std::sync::atomic::AtomicU32;
 use super::*;
 
 /// Miri runs each thread with weak memory, as ARM has it, so it needs few rounds.
-const ROUNDS: u32 = if cfg!(miri) { 60 } else { 3_000_000 };
+const ROUNDS: u32 = if cfg!(miri) { 60 } else { 1_000_000 };
+
+/// Memory that no cache holds whole (64 MiB). A store to it keeps each later
+/// store of the processor back, so the mark goes out late, and a look that does
+/// not wait for the mark comes first. With no such store some processors lose no
+/// mark in 3,000,000 rounds, also with no fence.
+const COLD: usize = if cfg!(miri) { 16 } else { 1 << 24 };
 
 /// Wait until `turn` has `round`.
 fn meet(turn: &AtomicU32, round: u32) {
@@ -21,6 +27,8 @@ fn missed(set: impl Fn(&Mark, &dyn Fn() -> bool) -> bool, take: fn(&Mark) -> boo
     let (tx, mut rx) = mpsc::channel::<u8>(1);
     let (mark, turn, done) = (Mark::default(), AtomicU32::new(0), AtomicU32::new(0));
     let kicks = AtomicBool::new(false);
+    let cold: Vec<AtomicU32> = (0..COLD).map(|_| AtomicU32::new(0)).collect();
+    let mut at = 1u64;
     std::thread::scope(|scope| {
         scope.spawn(|| {
             for round in 1..=ROUNDS {
@@ -36,6 +44,10 @@ fn missed(set: impl Fn(&Mark, &dyn Fn() -> bool) -> bool, take: fn(&Mark) -> boo
             turn.store(round, Ordering::Release);
             // The two sides meet at another place in each round.
             (0..round % 40).for_each(|_| std::hint::spin_loop());
+            for _ in 0..round % 4 {
+                at = at.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+                cold[(at >> 33) as usize % COLD].store(round, Ordering::Relaxed);
+            }
             let room = set(&mark, &|| tx.capacity() > 0);
             meet(&done, round);
             missed += u32::from(!room && !kicks.load(Ordering::Relaxed));

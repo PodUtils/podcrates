@@ -11327,6 +11327,11 @@ sh scripts/plant-each.sh netstack-write-after-a-reset-waits netstack-write-after
 MIRIFLAGS='-Zmiri-disable-isolation -Zmiri-many-seeds=0..16' cargo +nightly miri test -p pod-netstack --lib -- marks::
 ```
 
+## Correction
+
+2026-12-29: the plant `netstack-mark-has-no-fence` was not caught on two kinds of processor (EPYC 9V74 and 9V45), 0 of 6 runs, and with
+no fence on both sides 0 of 8. The test now stores to cold memory before the mark, so that the mark goes out late.
+
 ## Done
 
 2026-12-26, the commit of this entry. Tests in `crates/pod-netstack/src/stack/tests/`: `a_packet_during_the_service_does_not_wait_for_the_tick`, `a_burst_of_large_datagrams_does_not_wait_for_the_tick` and `a_pass_takes_a_bound_of_packets` in `passes.rs`; `a_write_after_a_reset_fails_with_unread_bytes`, `a_write_after_the_own_shutdown_fails` and `unread_bytes_do_not_hold_the_fin_and_are_not_lost` in `ends.rs`; `a_mark_and_the_room_do_not_miss_each_other` in `marks.rs`. Each plant is caught.
