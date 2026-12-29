@@ -115,8 +115,8 @@ of memory, measured with 1000 of them; the buffers of the kernel come on top.
 * A silent client is found in this time too. After a quarter of `--dead-after`
   with no byte of it, the server reads what it sent into memory. A client that
   then sends nothing for `--dead-after`, no pong either, is `client_dead`. Eight
-  stopped clients with 8 to 11 MB each in the buffers of the kernel gave their
-  slots back after 75 s, with `--dead-after 60s`.
+  stopped clients with 7 to 11 MB each in the buffers of the kernel gave their
+  slots back after 78 s at the latest, with `--dead-after 60s`.
 * A client that lives answers a ping, or sends more bytes once there is room. It
   keeps its slot, however slowly it reads.
 * A client whose network is gone acknowledges nothing. The kernel ends such a
@@ -124,11 +124,11 @@ of memory, measured with 1000 of them; the buffers of the kernel come on top.
   it. The server sees the end at its next ping, and the slot is free 5 s later.
 * Each client is judged by itself. The memory for the bytes of all of them is
   12 MiB, and up to 384 MiB more where the host has it: a quarter of the free
-  memory of the host and of the cgroup at most. In the 12 MiB, the server reads one
-  client after the other, each one to its end. A client that ends gives its share
-  to the next one. So with no more memory than that, many of them take some rounds
-  of `--dead-after`. With no memory left, the server still finds a client that has
-  nothing more to read.
+  memory of the host and of the cgroup at most. The server reads one client after
+  the other, each one to its end. When the memory is full, a client that ends
+  gives its share to the next one. So with 12 MiB alone, many of them take some
+  rounds of `--dead-after`. With no memory left, the server still finds a client
+  that has nothing more to read.
 * The server does not judge a client that it cannot read to its end: one that
   sent its Close or ended its stream, which owes no pong, and one that has more
   to read than the memory for it, 48 MiB for each client at most. Its slot is free

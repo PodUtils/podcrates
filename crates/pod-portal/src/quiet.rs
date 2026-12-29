@@ -5,12 +5,11 @@
 //! client with nothing more to read that sends nothing for the time of a dead
 //! client, no pong either, is dead.
 //!
-//! Each client is judged by itself. The memory for these bytes is one for all.
-//! [`MOST`] of it is there for one client at a time ([`Room::turn`]): that one is
-//! read to its end before the next one starts, so that some of them end and give
-//! their share back, and not each one holds a part. The other clients share what
-//! the host has to spare ([`MORE`]), so that all of them are read at one time
-//! there. A look at a client needs no share: with no memory left, a client with
+//! Each client is judged by itself. The memory for these bytes is one for all:
+//! [`MOST`], and what the host has to spare ([`MORE`]). One client at a time
+//! takes it ([`Room::turn`]): it is read to its end before the next one starts,
+//! so that some of them end and give their share back, and not each one holds a
+//! part. A look at a client needs no share: with no memory left, a client with
 //! nothing more to read is still found.
 //!
 //! It does not judge a client that it cannot read to the end: one whose Close
@@ -40,7 +39,8 @@ const MORE: usize = 32 * MOST;
 /// quarter.
 const PART: u64 = 4;
 
-/// The most bytes of one client past the turn: larger buffers of the kernel.
+/// The most bytes of one client: larger buffers of the kernel. One that sends
+/// with no end does not take the part of the others.
 const EACH: usize = 4 * MOST;
 
 /// How long the free memory of the host is remembered.
@@ -131,15 +131,9 @@ impl Share<'_> {
     /// Hold `bytes` in place of what it held: false, and no change, when the
     /// room has not so many.
     fn hold(&mut self, bytes: usize) -> bool {
-        self.hold_past(bytes, 0)
-    }
-
-    /// [`Share::hold`] of a client that leaves `rest` bytes for others.
-    fn hold_past(&mut self, bytes: usize, rest: usize) -> bool {
         let free = &self.room.free;
         let more = bytes.saturating_sub(self.bytes);
-        let taken = |free: usize| free.checked_sub(more).filter(|left| *left >= rest);
-        if more > 0 && free.try_update(Ordering::SeqCst, Ordering::SeqCst, taken).is_err() {
+        if free.try_update(Ordering::SeqCst, Ordering::SeqCst, |free| free.checked_sub(more)).is_err() {
             return false;
         }
         free.fetch_add(self.bytes.saturating_sub(bytes), Ordering::SeqCst);
@@ -147,14 +141,11 @@ impl Share<'_> {
         true
     }
 
-    /// Hold `bytes` to read a client: all that is free with the turn, else what
-    /// the host has to spare past the part of the turn.
-    fn hold_to_read(&mut self, bytes: usize, turn: bool) -> bool {
+    /// [`Share::hold`] for the next read of a client, within what one client and
+    /// this host can have.
+    fn hold_to_read(&mut self, bytes: usize) -> bool {
         let more = bytes.saturating_sub(self.bytes);
-        if !turn && bytes > EACH || !self.room.spares(more, host_left) {
-            return false;
-        }
-        self.hold_past(bytes, if turn { 0 } else { MOST.min(self.room.size) })
+        bytes <= EACH && self.room.spares(more, host_left) && self.hold(bytes)
     }
 }
 
@@ -225,7 +216,7 @@ where
         let (mut came, mut looked) = (false, 0);
         let end = loop {
             let kept = session.ahead();
-            let (most, look) = if share.hold_to_read(kept + READ, turn.is_some()) {
+            let (most, look) = if turn.is_some() && share.hold_to_read(kept + READ) {
                 (share.bytes, false)
             } else if looked < LOOK && kept < share.bytes + LOOKS {
                 (kept + LOOK - looked, true)

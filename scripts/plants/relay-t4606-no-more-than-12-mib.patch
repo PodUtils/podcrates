@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/quiet.rs b/crates/pod-portal/src/quiet.rs
+--- a/crates/pod-portal/src/quiet.rs
++++ b/crates/pod-portal/src/quiet.rs
+@@ -37,7 +37,7 @@
+ 
+ /// The part of the free memory of the host that they can have past [`MOST`]: a
+ /// quarter.
+-const PART: u64 = 4;
++const PART: u64 = u64::MAX;
+ 
+ /// The most bytes of one client: larger buffers of the kernel. One that sends
+ /// with no end does not take the part of the others.

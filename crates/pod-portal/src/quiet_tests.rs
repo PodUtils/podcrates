@@ -99,11 +99,11 @@ async fn stopped_clients_that_fill_the_room_together_are_all_dead() {
     }
 }
 
-/// With memory for all of them, stopped clients are read at one time, and each
-/// one is dead soon after its time, however much it sent.
+/// With memory for all of them, each stopped client is dead soon after its time,
+/// however much it sent.
 #[tokio::test(start_paused = true)]
 async fn stopped_clients_are_all_dead_in_their_time_where_memory_is_free() {
-    let (start, room) = (Instant::now(), Arc::new(Room::new(MOST + 8 * 504_000 + READ * 8)));
+    let (start, room) = (Instant::now(), Arc::new(Room::new(8 * 504_000 + READ)));
     let mut held = Vec::new();
     let mut tasks = Vec::new();
     for _ in 0..8 {
@@ -118,7 +118,7 @@ async fn stopped_clients_are_all_dead_in_their_time_where_memory_is_free() {
 }
 
 /// Past the part that is always there, the clients have a quarter of the free
-/// memory of the host at most, and the client with the turn has no more.
+/// memory of the host at most, and one client has a part of the room.
 #[test]
 fn the_room_grows_with_the_free_memory_of_the_host() {
     let room = Room::new(MOST + MORE);
@@ -130,11 +130,9 @@ fn the_room_grows_with_the_free_memory_of_the_host() {
         assert_eq!(room.spares(MOST + more, left(mib)), fits, "{mib} MiB free, {more} bytes more");
     }
     let mut share = Share { room: &room, bytes: 0 };
-    assert!(share.hold(MOST + MORE));
-    let mut other = Share { room: &room, bytes: 0 };
-    assert!(!other.hold_to_read(1, true));
-    share.hold(MORE);
-    assert!(!other.hold_past(1, MOST) && other.hold(1), "the last part is for the turn");
+    assert!(!share.hold_to_read(EACH + 1) && share.hold_to_read(MOST));
+    drop(share);
+    assert_eq!(room.free.load(Ordering::SeqCst), MOST + MORE);
 }
 
 /// While one client fills the room with no end, a stopped client that sent

@@ -19918,21 +19918,22 @@ A client that is stopped keeps its place for more than 5 minutes.
 `--dead-after` has no new flag.
 
 1. The reads start after a quarter of `--dead-after` with no byte of the client. The time counts from the last byte.
-2. Past the 12 MiB that one client at a time has, the clients share up to 384 MiB at the same time. That part is a quarter of the free
-   memory of the host and of the cgroup at most, and it is looked at again each second. One client has 48 MiB of it at most.
+2. The memory for the bytes of all such clients is 12 MiB, and up to 384 MiB more. That part is a quarter of the free memory of the host
+   and of the cgroup at most, and it is looked at again each second. One client has 48 MiB at most. One client is read after the other,
+   and none waits for the end of another one while there is memory.
 3. A client that answers a ping, or sends more, stays.
 
-Measured with 8 stopped clients of 7.6 to 11.2 MB, `--stall-after 15m` and `--dead-after 60s`: all 8 places after 75 s, with 38 MiB of
-memory at the most. With `--dead-after 8s`: 13 s. Four clients whose network was cut (`lo` down in a network namespace) with
-`--dead-after 8s --ping 2s`: 16 to 17 s, by the time of the kernel.
+Measured with 8 stopped clients of 7.3 to 10.6 MB, `--stall-after 15m` and `--dead-after 60s`: all 8 places after 77 to 78 s, with
+33 MiB of memory at the most. With `--dead-after 8s --ping 2s`: 9 to 12 s. Four clients whose network was cut (`lo` down in a network
+namespace), with the same times: 16 s, by the time of the kernel.
 
-Not proven: the time through a reverse proxy, whose buffers come on top. A host with little free memory still reads one client at a time.
+Not proven: the time through a reverse proxy, whose buffers come on top. On a host with little free memory a client still waits for the end of another one.
 
 ## Prove
 
 ```sh
 cargo test -p pod-portal --all-features --lib quiet::tests
-sh scripts/plant-each.sh relay-t4606-one-client-at-a-time relay-t4606-the-reads-start-late
+sh scripts/plant-each.sh relay-t4606-no-more-than-12-mib relay-t4606-the-reads-start-late
 ```
 
 # T-4607: `podportal`: a status socket whose path is longer than 107 bytes
