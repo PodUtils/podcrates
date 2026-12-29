@@ -1,4 +1,4 @@
-# The reader takes the free way out for its Pong and waits there for room (T-4595).
+# The reader waits for room for its Pong, though no writer has the way out (T-4595).
 ENTRY=T-4595
 GROUP=ws
 EXPECT='test a_pong_with_no_room_and_no_writer_does_not_stop_the_reader \.\.\. FAILED'

@@ -19586,34 +19586,42 @@ cargo test -p pod-relay-serve --all-features --test daemon
 
 ## Problem
 
-A session can stand still for ever, in both directions, while both ends live. It needs a full link both ways and a Ping each way at
-about the same moment. The node of the reverse road and the relay each send a Ping each 10 s from the start of their socket.
+A session can stand still for ever while both ends live. The lock of the writer has three faults:
 
-- With the resumable layer, the stream has a pause of 30 s, then a resume. No byte is lost.
-- With no such layer, the connection ends after 60 s, the bound of a write.
+- The reader waits for it to send a Pong. Two ends with a full link each way and a Ping each way then stop each other. The node of the
+  reverse road and the relay each send a Ping each 10 s from the start of their socket.
+- A Ping that its caller holds and does not poll keeps it, or a place in its line. A watch in a `select!` whose other arm sends does so.
+- The wait for it has no bound, so each such fault is a session that says nothing.
+
+With the resumable layer the stream has a pause of 30 s, then a resume, and no byte is lost. With no such layer the connection ends after
+60 s, or never.
 
 ## Premise
 
-- Read: the reader of a session wrote the Pong itself, and waited for the lock of the writer. The writer waited for the reader of the
-  far end, which waited for its own writer. Each version since `v0.13.0` has this.
+- Read: each version since `v0.13.0` has the Pong in the reader.
 - Measured on x86_64 with no emulator: two sessions over a pipe with a paused clock stop each time. With no Ping they do not.
 - Measured on x86_64 over TCP on the loopback with the buffers of the kernel, bulk both ways, and 5 ms for each message at each reader:
-  11 of 22 runs of 100 s stopped.
+  11 of 22 runs of 100 s stopped. With the repair, 0 of 24.
 - Measured: with two fast readers, 0 of 3 runs stopped. The stream past the byte cap over a link with a rate and a delay: 0 of 21. The
-  fault needs two ends that read more slowly than the network gives.
+  first fault needs two ends that read more slowly than the network gives.
+- Measured: the two tests of a Ping of the operator that waits for a full socket pass with this repair alone, 1 run, and both fail with
+  no repair.
 
 ## Approach
 
-1. A Ping leaves its Pong in the session (`crates/pod-ws/src/session/owed.rs`). The Pong goes in polls that do not wait: at the Ping,
-   before each read of the socket, beside a read that waits, and before and after each frame of a writer.
-2. The reader has the way out for one poll only. A free lock with a full socket behind it stops no read, and a read that its caller
-   holds and does not poll stops no writer.
-3. The place in a Pong that went in part is in the session, not in a future. The next writer sends the rest before its own frame.
-4. One Pong waits and one is on its way, for any number of Pings.
-5. After the Close of the far end no Pong starts. The answer to that Close waits for the writer as before: this side reads no more, and
-   the far end reads on, so no circle can form.
-6. The bound of a write holds for a Pong too. The read ends with it when no message is left. The watches of a session count the frames
-   that come, as before; the reader now goes on, so they hear a far end that lives.
+1. A Pong and a Ping wait in the session (`crates/pod-ws/src/session/owed.rs`), one of each kind, and one frame on its way. They go in
+   polls that do not wait and that take no place in the line of the writers: of the reader, of the one that sends a Ping, and of each
+   writer before and after its own frame.
+2. The place in a frame that went in part is in the session, not in a future. A drop cuts no frame.
+3. The socket wakes each one that waits, as one of them may not be polled.
+4. `send_ping` still ends when its Ping went, so the watches count as before. A caller that takes no message for a time is no silence.
+5. After the Close of the far end no Pong starts. The answer to that Close waits for the writer: this side reads no more, and the far
+   end reads on, so no circle can form.
+6. A wait for the writer fails when no byte went and no writer had its turn for the bound of a write. The session sends no more then,
+   and a Close after it does not wait. A line of writers on a slow link has no bound while bytes go. The bound of one frame stays.
+
+Data, texts and a Close still take the lock, as each is a write in its order. One that is held in its middle and not polled stops the
+others until the bound of point 6. Its caller must poll it or drop it.
 
 ## Prove
 
@@ -19621,4 +19629,5 @@ about the same moment. The node of the reverse road and the relay each send a Pi
 cargo test -p pod-ws --all-features --test pings_cross
 cargo test -p pod-ws --all-features --lib owed
 sh scripts/plant-each.sh ws-pong-waits-for-the-writer ws-pong-waits-for-room ws-pong-cut-by-the-next-frame ws-pong-forgotten-by-the-writer
+sh scripts/plant-each.sh ws-ping-waits-in-the-line ws-line-of-writers-has-no-bound
 ```

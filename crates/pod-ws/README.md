@@ -84,17 +84,23 @@ copies the payload one time into a buffer of the pool.
 A session that only sends, and that nobody reads, keeps the buffers of its
 last messages: the read is what sees the rest. `Pool::rest` gives them back.
 
-## The answer to a Ping
+## The Pong, the Ping and the line of the writers
 
 The reader of a session answers each Ping, and it never waits for the
-writer. A Pong with no room now waits in the session. It goes out while a
-read waits, or with the next frame of a writer. Only the newest Ping has its
-answer when there is no room for each one (RFC 6455, section 5.5.3). So an
-end that counts its Pongs can get fewer than its Pings on a full link.
+writer. A Pong or a Ping with no room now waits in the session. It goes out
+while a read waits, while the sender of the Ping waits, or with the next
+frame of a writer. Only the newest Ping has its answer when there is no room
+for each one (RFC 6455, section 5.5.3). So an end that counts its Pongs can
+get fewer than its Pings on a full link. `send_ping` ends when its Ping went.
 
-A Pong that finds no room for the bound of a write ends the read, after the
-messages that came before.
+A caller can hold a read or a Ping and not poll it: it stops no other frame.
+Do not hold a send of data or a Close in its middle: poll it, or drop it.
 
+| Bound | What ends |
+| --- | --- |
+| 60 s for one frame (the bound of a write) | the send, and the session sends no more |
+| 60 s with no byte out and no turn of a writer | each frame that waits in the line, and the session sends no more |
+| 60 s for a Pong in the same way | the read, after the messages that came before |
 ## The accept loop
 
 `serve::serve` accepts on the caller's listeners, with the caller's TLS

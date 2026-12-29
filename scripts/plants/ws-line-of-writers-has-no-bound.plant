@@ -1,0 +1,6 @@
+# A frame waits for ever behind a send that nobody polls (T-4595).
+ENTRY=T-4595
+GROUP=ws
+EXPECT='test a_frame_behind_a_send_that_nobody_polls_fails_at_the_bound \.\.\. FAILED'
+RUN='cargo test -p pod-ws --all-features --test pings_cross'
+LIMIT=1800

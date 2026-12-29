@@ -43,7 +43,7 @@ mod ahead;
 mod first;
 // The messages both ways, and the window of an upload.
 mod flow;
-// The Pong that this side owes.
+// The Pong and the Ping, which wait for no writer.
 mod owed;
 // The reading half: its buffers and the fragments of a message.
 mod reader;
@@ -76,7 +76,7 @@ pub struct RelaySession<S = crate::url::Stream> {
     /// The one count of what the reader keeps ahead ([`RelaySession::ahead`]).
     ahead: Arc<AtomicUsize>,
     writer: Mutex<WriteHalf<S>>,
-    /// The answer to the far end's newest Ping, for which no read waits.
+    /// The Pong and the Ping that wait for room.
     owed: Owed,
     /// The buffers of the messages both ways, used again and again.
     pool: Arc<Pool>,
@@ -286,12 +286,6 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     /// Whether this side has sent a Close.
     pub fn close_sent(&self) -> bool {
         self.close_sent.load(Ordering::SeqCst)
-    }
-
-    /// Send a Ping; its Pong is counted by [`RelaySession::read_frame`], which
-    /// must be running for liveness to be seen.
-    pub async fn send_ping(&self, payload: &[u8]) -> Result<(), SessionError> {
-        self.write(frame::OPCODE_PING, payload).await
     }
 
     /// How many Pongs have arrived.

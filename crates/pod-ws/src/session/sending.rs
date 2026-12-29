@@ -45,11 +45,20 @@ impl<S> Drop for Sending<'_, S> {
     }
 }
 
+impl<S> Sending<'_, S> {
+    fn took(&mut self, wrote: &Poll<io::Result<usize>>) {
+        if matches!(wrote, Poll::Ready(Ok(n)) if *n > 0) {
+            self.began = true;
+            self.session.owed.moves();
+        }
+    }
+}
+
 impl<S: AsyncWrite> AsyncWrite for Sending<'_, S> {
     fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, bytes: &[u8]) -> Poll<io::Result<usize>> {
         let this = self.get_mut();
         let wrote = Pin::new(&mut *this.half).poll_write(cx, bytes);
-        this.began |= matches!(wrote, Poll::Ready(Ok(n)) if n > 0);
+        this.took(&wrote);
         wrote
     }
 
@@ -60,7 +69,7 @@ impl<S: AsyncWrite> AsyncWrite for Sending<'_, S> {
     ) -> Poll<io::Result<usize>> {
         let this = self.get_mut();
         let wrote = Pin::new(&mut *this.half).poll_write_vectored(cx, parts);
-        this.began |= matches!(wrote, Poll::Ready(Ok(n)) if n > 0);
+        this.took(&wrote);
         wrote
     }
 
@@ -126,18 +135,18 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
     async fn put(&self, opcode: u8, len: usize, payload: Payload<'_>) -> Result<(), SessionError> {
         let done = self.put_in_turn(opcode, len, payload).await;
         // A Ping that came while the frame went left its Pong to this writer.
-        self.try_to_pay().await;
+        self.pay().await;
         done
     }
 
     async fn put_in_turn(&self, opcode: u8, len: usize, payload: Payload<'_>) -> Result<(), SessionError> {
         let mut turn = Turn::of(self);
-        let half = turn.half().await;
+        let half = turn.half().await?;
         if self.cut.load(Ordering::SeqCst) {
             return Err(self.was_cut());
         }
         let until = Instant::now() + self.write_timeout;
-        // A Pong that went in part is whole before this frame starts.
+        // A Pong or a Ping that went in part is whole before this frame starts.
         let paid = tokio::time::timeout_at(until, poll_fn(|cx| self.poll_owed(half, cx))).await;
         if let Err(e) = paid.unwrap_or_else(|_| Err(self.stalled())) {
             self.no_more_counts();

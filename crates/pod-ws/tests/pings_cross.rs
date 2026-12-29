@@ -165,6 +165,155 @@ async fn a_read_that_is_held_and_not_polled_stops_no_writer() {
     assert_eq!(all.len(), HOLDS - 3 + 10 + 10);
 }
 
+/// A Ping that its caller holds and does not poll, as the watch of a `select!`
+/// whose other arm sends: with a place in the line of the writers, and with a
+/// part of it on its way, it stops neither a send nor a Pong.
+#[tokio::test(start_paused = true)]
+async fn a_ping_that_is_held_and_not_polled_stops_no_writer_and_no_pong() {
+    for room in [0, 3] {
+        let (client, mut far) = client();
+        fill(&client).await;
+        far.read_exact(&mut vec![0u8; room]).await.unwrap();
+        let mut ping = std::pin::pin!(client.send_ping(b"held"));
+        assert!(poll_fn(|cx| Poll::Ready(ping.as_mut().poll(cx).is_pending())).await);
+        far.write_all(&framed(frame::OPCODE_PING, b"far")).await.unwrap();
+        let reader = client.clone();
+        let read = tokio::spawn(async move { reader.read_message().await.map(|m| m.opcode) });
+        sleep(Duration::from_millis(1)).await;
+        // The Ping is the last one that polled the socket.
+        assert!(poll_fn(|cx| Poll::Ready(ping.as_mut().poll(cx).is_pending())).await);
+        let (sender, mut all) = (client.clone(), Vec::new());
+        let sent = tokio::spawn(async move { sender.send_binary(b"sent").await });
+        let _ = timeout(Duration::from_secs(1), far.read_to_end(&mut all)).await;
+        // The rest of the first frame, the Pong, the Ping and the message.
+        assert_eq!(all.len(), HOLDS - room + 9 + 10 + 10, "{room}");
+        sent.await.unwrap().expect("the message goes");
+        ping.await.expect("the Ping went");
+        read.abort();
+    }
+}
+
+/// The reader alone sends the Pong, though a Ping that nobody polls looked at
+/// the socket after it.
+#[tokio::test(start_paused = true)]
+async fn the_socket_wakes_the_reader_behind_a_ping_that_is_held() {
+    let (client, mut far) = client();
+    fill(&client).await;
+    far.write_all(&framed(frame::OPCODE_PING, b"far")).await.unwrap();
+    let reader = client.clone();
+    let read = tokio::spawn(async move { reader.read_message().await.map(|m| m.opcode) });
+    sleep(Duration::from_millis(1)).await;
+    let mut ping = std::pin::pin!(client.send_ping(b"held"));
+    assert!(poll_fn(|cx| Poll::Ready(ping.as_mut().poll(cx).is_pending())).await);
+    let frames = wrote(&mut far).await;
+    let want = [(frame::OPCODE_BINARY, &b""[..]), (frame::OPCODE_PONG, b"far"), (frame::OPCODE_PING, b"")];
+    assert_eq!(seen(&frames), want);
+    read.abort();
+}
+
+/// A Ping with no room ends at the bound of a write, as its watch needs it.
+#[tokio::test(start_paused = true)]
+async fn a_ping_that_never_goes_fails_at_the_bound_of_a_write() {
+    let (client, _far) = client();
+    fill(&client).await;
+    let started = Instant::now();
+    let sent = timeout(WRITE_TIMEOUT + SOON, client.send_ping(b"p")).await.expect("the Ping ends");
+    assert!(matches!(sent, Err(SessionError::WriteStalled(_))), "{sent:?}");
+    assert!(started.elapsed() >= WRITE_TIMEOUT);
+    // The way out is cut: the next one ends at once.
+    let next = timeout(SOON, client.send_ping(b"q")).await.expect("at once");
+    assert!(matches!(next, Err(SessionError::WriteStalled(_))), "{next:?}");
+}
+/// A send that is held in its middle and not polled keeps the way out: the next
+/// frame fails once nothing went for the bound of a write, and a Close and a
+/// Ping after it at once.
+#[tokio::test(start_paused = true)]
+async fn a_frame_behind_a_send_that_nobody_polls_fails_at_the_bound() {
+    let (client, _far) = client();
+    let mut held = std::pin::pin!(client.send_binary(&[1; LARGE]));
+    assert!(poll_fn(|cx| Poll::Ready(held.as_mut().poll(cx).is_pending())).await);
+    sleep(SOON).await;
+    let started = Instant::now();
+    let sent = timeout(WRITE_TIMEOUT + SOON, client.send_binary(b"next")).await.expect("the send ends");
+    assert!(matches!(sent, Err(SessionError::WriteStalled(_))), "{sent:?}");
+    assert!(started.elapsed() >= WRITE_TIMEOUT, "{:?}", started.elapsed());
+    let started = Instant::now();
+    assert!(matches!(client.send_close(1000, "").await, Err(SessionError::WriteStalled(_))));
+    assert!(matches!(client.send_ping(b"p").await, Err(SessionError::WriteStalled(_))));
+    assert_eq!(started.elapsed(), Duration::ZERO, "no second wait");
+}
+
+/// Four senders in line on a slow link that lives: the last one waits for longer
+/// than the bound of one write, and each message goes. A Pong and a Ping go too.
+#[tokio::test(start_paused = true)]
+async fn a_line_of_senders_on_a_slow_link_has_no_bound() {
+    let (client, mut far) = client();
+    let sends: Vec<_> = (0..4)
+        .map(|_| {
+            let client = client.clone();
+            tokio::spawn(async move { client.send_binary(&[1; 32 * HOLDS]).await })
+        })
+        .collect();
+    sleep(Duration::from_millis(1)).await;
+    far.write_all(&framed(frame::OPCODE_PING, b"far")).await.unwrap();
+    let (reader, pinger, started) = (client.clone(), client.clone(), Instant::now());
+    let read = tokio::spawn(async move { reader.read_message().await.map(|m| m.opcode) });
+    let ping = tokio::spawn(async move { pinger.send_ping(b"near").await });
+    let drain = tokio::spawn(async move {
+        let (mut all, mut chunk) = (Vec::new(), [0u8; HOLDS]);
+        // 1 KiB each 1.5 s: about 48 s for each message.
+        while all.len() < 4 * 32 * HOLDS {
+            let n = far.read(&mut chunk).await.unwrap();
+            all.extend_from_slice(&chunk[..n]);
+            sleep(Duration::from_millis(1500)).await;
+        }
+        let _ = timeout(Duration::from_secs(1), far.read_to_end(&mut all)).await;
+        (all, far)
+    });
+    for send in sends {
+        send.await.unwrap().expect("the message goes");
+    }
+    assert!(started.elapsed() > 2 * WRITE_TIMEOUT, "{:?}", started.elapsed());
+    ping.await.unwrap().expect("the Ping goes");
+    let (mut all, _far) = drain.await.unwrap();
+    let mut opcodes = Vec::new();
+    while let Some((frame, used)) = frame::decode(&all, Role::Client).expect("whole frames alone") {
+        all.drain(..used);
+        opcodes.push(frame.opcode);
+    }
+    let (data, pong, ping) = (frame::OPCODE_BINARY, frame::OPCODE_PONG, frame::OPCODE_PING);
+    assert_eq!(opcodes, [data, pong, ping, data, data, data]);
+    assert!(!read.is_finished(), "the read waits for a message");
+    read.abort();
+}
+/// A caller that takes no message for two minutes, as its target takes no
+/// bytes: that is no silence of the link. The Pong and the Ping that waited go
+/// after it, the watch finds the link alive, and each message is there.
+#[tokio::test(start_paused = true)]
+async fn a_pause_of_the_caller_is_no_silence_of_the_link() {
+    let (client, mut far) = client();
+    // The far end answered a Ping once, so that the watch judges it.
+    client.send_ping(b"one").await.unwrap();
+    assert_eq!(seen(&wrote(&mut far).await), [(frame::OPCODE_PING, &b""[..])]);
+    far.write_all(&[framed(frame::OPCODE_PONG, b"one"), framed(frame::OPCODE_BINARY, b"a")].concat()).await.unwrap();
+    assert_eq!(&client.read_message().await.unwrap().body[..], b"a");
+    let mut watch = std::pin::pin!(client.watch_liveness(Duration::from_secs(10), 3));
+    let mut watched = async |time| timeout(time, watch.as_mut()).await.is_err();
+    assert!(watched(Duration::from_secs(5)).await);
+    fill(&client).await;
+    far.write_all(&[framed(frame::OPCODE_PING, b"far"), framed(frame::OPCODE_BINARY, b"b")].concat()).await.unwrap();
+    assert_eq!(&client.read_message().await.unwrap().body[..], b"b");
+    far.write_all(&framed(frame::OPCODE_BINARY, b"c")).await.unwrap();
+    // Nobody polls the session. The far end takes what was sent.
+    let first = wrote(&mut far).await;
+    sleep(Duration::from_secs(120)).await;
+    assert!(watched(Duration::from_secs(1)).await, "the link is alive");
+    assert_eq!(&timeout(SOON, client.read_message()).await.unwrap().unwrap().body[..], b"c");
+    client.send_binary(b"on").await.expect("the session goes on");
+    let (data, pong, ping) = (frame::OPCODE_BINARY, frame::OPCODE_PONG, frame::OPCODE_PING);
+    let frames: Vec<Frame> = first.into_iter().chain(wrote(&mut far).await).collect();
+    assert_eq!(seen(&frames), [(data, &b""[..]), (pong, b"far"), (ping, b""), (data, b"")]);
+}
 /// The writer sends the Pong of a Ping that came while its frame went, with no
 /// read after it.
 #[tokio::test(start_paused = true)]

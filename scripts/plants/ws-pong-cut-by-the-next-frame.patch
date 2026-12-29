@@ -1,11 +1,11 @@
 diff --git a/crates/pod-ws/src/session/sending.rs b/crates/pod-ws/src/session/sending.rs
-index 62db1f0d7..6b2bd187f 100644
+index 81fdac692..fd4c46200 100644
 --- a/crates/pod-ws/src/session/sending.rs
 +++ b/crates/pod-ws/src/session/sending.rs
-@@ -138,7 +138,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
+@@ -147,7 +147,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
          }
          let until = Instant::now() + self.write_timeout;
-         // A Pong that went in part is whole before this frame starts.
+         // A Pong or a Ping that went in part is whole before this frame starts.
 -        let paid = tokio::time::timeout_at(until, poll_fn(|cx| self.poll_owed(half, cx))).await;
 +        let paid = tokio::time::timeout_at(until, std::future::ready(Ok(()))).await;
          if let Err(e) = paid.unwrap_or_else(|_| Err(self.stalled())) {

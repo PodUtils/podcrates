@@ -1,0 +1,14 @@
+diff --git a/crates/pod-ws/src/session/owed.rs b/crates/pod-ws/src/session/owed.rs
+index 3f7db559b..28d9d0798 100644
+--- a/crates/pod-ws/src/session/owed.rs
++++ b/crates/pod-ws/src/session/owed.rs
+@@ -176,6 +176,9 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
+     /// a Ping whose future is dropped still goes. A newer Ping takes the place
+     /// of one that waits for room.
+     pub async fn send_ping(&self, payload: &[u8]) -> Result<(), SessionError> {
++        if payload.len() <= frame::MAX_CONTROL_PAYLOAD {
++            return self.write(frame::OPCODE_PING, payload).await;
++        }
+         let number = {
+             let mut state = self.owed.state();
+             state.asked += 1;

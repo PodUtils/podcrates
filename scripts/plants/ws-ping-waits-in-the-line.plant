@@ -1,0 +1,6 @@
+# A Ping that nobody polls has the way out, or a place in the line for it (T-4595).
+ENTRY=T-4595
+GROUP=ws
+EXPECT='test a_ping_that_is_held_and_not_polled_stops_no_writer_and_no_pong \.\.\. FAILED'
+RUN='cargo test -p pod-ws --all-features --test pings_cross'
+LIMIT=1800
