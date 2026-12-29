@@ -247,7 +247,7 @@ async fn a_renewal_by_the_stop_or_the_node_token_extends_the_pair_and_keeps_its_
     let test = async {
         role.until_said("reverse node").await;
         let (status, body) = role.http("POST", &path, Some(&connect)).await;
-        assert_eq!((status, body.trim_end()), (403, "reverse: forbidden"));
+        assert_eq!((status, body.trim_end()), (403, "reverse: forbidden"), "the connect token renews nothing");
         assert_eq!(role.http("GET", &path, Some(stop_token.as_str())).await.0, 405, "a renewal is a POST");
         let renewals = async {
             role.until_said("reverse open").await;
