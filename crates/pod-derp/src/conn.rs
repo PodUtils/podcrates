@@ -244,7 +244,7 @@ impl Conn {
     }
 
     /// A trial must get its own answer, even if a periodic ping just succeeded.
-    pub(crate) async fn confirm(&self) -> bool {
+    pub(crate) async fn confirm(&self, limit: Duration) -> bool {
         let mut heard = self.inner.pong.subscribe();
         let nonce = [0xff; 8];
         self.inner.pong.send_replace(None);
@@ -253,7 +253,7 @@ impl Conn {
             heard.wait_for(|p| *p == Some(nonce)).await.ok()?;
             Some(())
         };
-        matches!(tokio::time::timeout(Duration::from_secs(4), check).await, Ok(Some(())))
+        matches!(tokio::time::timeout(limit, check).await, Ok(Some(())))
     }
 }
 

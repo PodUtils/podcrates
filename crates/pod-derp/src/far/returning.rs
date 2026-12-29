@@ -16,6 +16,9 @@ use tokio::time::Instant;
 use super::{Conn, Node, Server, UNREACHABLE, connect_to};
 use pod_core::Event;
 
+/// A line of a round trip of 1.5 s with a lost packet still gives its pong.
+const PONG_LIMIT: Duration = Duration::from_secs(10);
+
 /// The caller owns the accept task, also during a probe or a drain.
 pub(super) struct Serving {
     pub conn: Conn,
@@ -122,7 +125,7 @@ impl Returns {
                         _=tokio::time::sleep(Duration::from_secs(10))=>{},
                     }
                 }
-                serving.conn.confirm().await
+                serving.conn.confirm(PONG_LIMIT).await
             };
             let good = tokio::select! {
                 biased;
