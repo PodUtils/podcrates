@@ -93,6 +93,8 @@ pub struct StandIn {
     pub ack_delay_ms: AtomicUsize,
     /// Answer no ping.
     pub mute_pong: AtomicBool,
+    /// Hold back the answer to a ping this long.
+    pub pong_delay_ms: AtomicUsize,
     /// Answer a packet to a key that is not connected with `PEER_GONE` and
     /// the reason `NOT_HERE`. By default the stand-in is silent, as derper is:
     /// it answers so for a disco packet alone (`requestPeerGoneWriteLimited`),
@@ -117,6 +119,7 @@ impl StandIn {
             refuses: AtomicBool::new(false),
             ack_delay_ms: AtomicUsize::new(0),
             mute_pong: AtomicBool::new(false),
+            pong_delay_ms: AtomicUsize::new(0),
             not_here: AtomicBool::new(false),
         })
     }
@@ -228,7 +231,12 @@ impl StandIn {
             match kind {
                 0x04 if body.len() >= 32 => self.forward(&key, &body),
                 0x12 if body.len() >= 8 && !self.mute_pong.load(Ordering::SeqCst) => {
-                    queue.push(derp(0x13, &body[..8]));
+                    let (queue, pong) = (queue.clone(), derp(0x13, &body[..8]));
+                    let late = std::time::Duration::from_millis(self.pong_delay_ms.load(Ordering::SeqCst) as u64);
+                    tokio::spawn(async move {
+                        tokio::time::sleep(late).await;
+                        queue.push(pong);
+                    });
                 }
                 _ => {}
             }

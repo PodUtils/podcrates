@@ -45,20 +45,36 @@ The node tests the home for ten seconds while the alternate works.
 It checks for a pong before the return. The alternate serves links
 until the last one ends.
 
-A dialer tries the last winner, a hint and the ticket server together.
-Give `with_hint` an async source of a verified server. The dialer does
-not wait for the hint alone. The caller's bound includes the wait for
-the dialer, dials, handshakes and link attempts. A miss or cancellation
-keeps the live connection. Only a link that the node answers wins.
+While no server serves the node, each dial ends after ten seconds, and
+the home is tried again after each four servers.
 
-The default limit is 12 distinct servers per search. The dialer gives
-the home fleet priority and rotates through the rest. Four attempts
-can run together. After four seconds a pending home attempt can continue
-outside these slots. Priority servers get six seconds for OPEN. Others
-get three times the connection time, between one and six seconds.
-A short timeout permits one more OPEN on the same connection.
+A dialer asks the last winner, a hint and the ticket server together.
+The first of the other servers starts 1.5 s later, or at once after a
+miss. The next ones follow each 350 ms. So a node at home costs one
+login up to a round trip of 0.4 s. Give `with_hint` an async source of
+a verified server. The dialer does not wait for the hint alone. The
+caller's bound includes the wait for the dialer, dials, handshakes and
+link attempts. Only a link that the node answers wins.
+
+The default limit is 12 distinct servers per search. Each search asks
+the first four of the list after the ticket server, because a node moves
+in that order. The rest rotates. Each server gets six seconds for OPEN,
+and a slow one delays no other. A public server says nothing of a node
+that it does not hold. All 12 fit in a bound of 15 s at a round trip of
+1.5 s, through a CONNECT proxy too.
+
+A search that finds no node keeps its connections to the ticket server,
+the last winner, the hint and those four. The next search asks on them
+with no new login. A kept connection must answer a ping, or a new one
+takes its place. The connections end when a server gives the node, with
+`close`, or two minutes after the last search. The connection that
+carries links stays until another server gives the node. A dialer with
+no search holds that one login alone, until `close` or its drop.
+
 `NotFound` means every server asked replied `NOT_HERE`. A deadline
-gives `Timeout`. Other search failures give `Unavailable`.
+gives `Timeout`. Other search failures give `Unavailable`. The line
+names each cause once, four at most. It says "it may be offline" only
+when a server took the client's question.
 
 A failure of a connection is a `pod_core::Failure`: a dial keeps the stage
 and the class of the caller's dial and TLS; the upgrade is `WebSocket`

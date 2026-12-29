@@ -280,6 +280,16 @@ async fn no_return_without_a_fresh_pong() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_slow_pong_is_still_a_home() {
+    let mut r = Road::start(false).await;
+    r.leave().await;
+    r.home.pong_delay_ms.store(8000, Ordering::SeqCst);
+    r.home.refuses.store(false, Ordering::SeqCst);
+    // The first pause, the trial and the pong.
+    assert_eq!(timeout(49 * SECOND, r.moved.recv()).await.unwrap(), Some(r.ticket.server.clone()));
+}
+
+#[tokio::test(start_paused = true)]
 async fn old_ticket_finds_tenth_during_both_outages() {
     for seconds in [80, 240] {
         let mut r = Road::start(false).await;

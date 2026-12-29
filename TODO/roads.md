@@ -8911,8 +8911,9 @@ The client stops at a NOT_HERE from the ticket server.
 ## Approach
 
 Keep the first home. Test its connection before a return. Serve the links
-on the old connection until they end. Search in groups of four. Give a slow home extra time outside the four
-slots. Keep the connection on which the node answers.
+on the old connection until they end. Ask the home first, then one more
+server each 350 ms. Cut no slow server. Keep the connection on which the
+node answers, and the logins of a search that found nothing.
 
 ## Prove
 
@@ -8920,10 +8921,13 @@ slots. Keep the connection on which the node answers.
 
 ## Done
 
-2026-12-29, `b4f0e8ac4`. The node confirms its return with a pong and
-keeps the alternate until the last link ends. The client keeps the last
-winner, takes a hint and rotates the rest of the list. The limit of 12
-servers covers the first four and two more groups of four.
-`cargo test -p pod-derp --all-features` passed 126 tests and ignored five.
-`old_ticket_finds_tenth_during_both_outages` covers the old ticket.
+2026-12-30. The node confirms its return with a pong and keeps the
+alternate until the last link ends. A node with no server tries its home
+after each four others. The client keeps the last winner, takes a hint
+and rotates the rest of the list. A search asks 12 servers at most.
+A client of a node that is off logs in once at each fixed server
+(`a_client_of_a_node_that_is_off_logs_in_once_at_each_server_of_every_search`).
+A node at home costs one login (`a_node_at_home_costs_one_login`).
+`a_moved_node_is_found_in_the_bound_at_each_place_of_the_default` covers
+the 12 places up to a round trip of 1.5 s.
 `one_mib_in_flight_across_promotion` checks the stream at the move.
