@@ -67,12 +67,7 @@ and do not use `git push --mirror`.
 
 | Branch | State |
 | --- | --- |
-| `door-again` | Done and reviewed. Merge it first. |
-| `list-100` | New options and repairs of `podportal`, for the list of open points of a consumer. It needs a review. |
 | `dial-100` | The library `pod-dial`, the client of `podportal`. It needs a security review. |
-| `budget-100` | A session of a node holds its place in the budget before the dial. It breaks an API of `pod-relay-serve`. It needs a review. |
-| `reset-100` | `Connected::reset` of `pod_core`: a reset after the last byte. It adds a field. It needs a review. |
-| `stall-night` | The tests and the plant of T-4595. |
 
 ## Unfinished work on older wip branches
 
@@ -109,6 +104,8 @@ and keep one row of a schema at `next` (`check-schemas`). Then run `cargo todo c
 
 ## Open follow-ups
 
+- After the push of the CI changes (T-4650): run `bot-queue.yml` by hand one time. Then push a change of
+  `docs/releases/` alone and run `release.yml` as a dry run on it: it must refuse.
 - Dispatch `plants.yml`, `nightly.yml` and `services.yml` on the head of `main`.
 - `upstream.yml` is red (run 52526113349): sources of podssh changed (`pod-cover`, `pod-derp` and more). Find whether a
   fix must be ported.

@@ -20539,3 +20539,69 @@ session, and a local side that stands still does not.
 cargo test -p pod-relay --all-features --test reverse_ping_full
 sh scripts/plant-each.sh relay-t4641-a-ping-waits-for-the-writer
 ```
+
+# T-4653: `pod-relay`: the test of the published queue fails in some runs
+
+**Source:** the full check of a guest, 2026-12-30.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`a_published_queue_is_used_past_the_buffer_and_never_passed` of `crates/pod-relay/tests/reverse_window.rs` fails in some
+runs: less than 4 MiB waited for one side, where the test wants more than 4 MiB.
+
+## Premise
+
+- Measured on a guest with 4 processors, the four tests of the file together, 60 runs each: `v0.99.0` failed 4 times, and
+  `main` after it 5 times. The amounts were 3.4 to 4.2 MiB.
+- Measured: the test alone failed 0 of 24 times on each of the two.
+- Not known: whether the window or the pace of the stand-in is the cause.
+
+## Approach
+
+Measure the window and the pace of a run that fails. Repair the window when it does not follow the queue, else make the
+stand-in the slow part with no doubt. Keep the bound of 4 MiB as the sign that the window followed the queue.
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test reverse_window
+```
+
+# T-4650: CI runs the proofs that a change needs
+
+**Source:** the ask to reduce the time of the GitHub runners, 2026-12-29.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+A push ran each job again, also for a change of documents alone, and jobs with the same downloads had different cache
+keys.
+
+## Premise
+
+- Read: the job times of one run of `ci`, `plants`, `nightly`, `adoption` and `release`. `ci` took 337 minutes of the
+  machines, and `plants` 407.
+- Not measured: the times after the change.
+
+## Approach
+
+Select the jobs by the difference to a green run of the base and by the graph of the crates. A run by hand has each job,
+and a release needs such a run. Share the keys of the registry. Build the cross tests one time for each target. A bot ends
+while a release runs, and `bot-queue.yml` starts it again.
+
+## Prove
+
+```sh
+python3 -I scripts/check-workflows.py
+sh scripts/ci/gates-test.sh
+```
+

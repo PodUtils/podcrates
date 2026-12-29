@@ -1,11 +1,11 @@
 # Progress
 
-`TODO/INDEX.md` holds 1734 entries: 227 open, 79 partial, 11 blocked, 1417 done.
+`TODO/INDEX.md` holds 1736 entries: 228 open, 80 partial, 11 blocked, 1417 done.
 
 ## State
 
-- `v0.100.0` is the next release (`docs/releases/v0.100.0.md`, a draft): the reverse road keeps its sessions, a
-  Close of a forward session arrives, and the kernels of podos move.
+- `v0.100.0` is the next release (`docs/releases/v0.100.0.md`, a draft): the reverse road keeps its sessions, new
+  options of `podportal`, a reset after the last byte, and CI that runs the proofs that a change needs.
 - `v0.99.0` is out (tag at `33fb09fc`; `docs/releases/v0.99.0.md`): less memory for each session, one allocator, and
   the waits of `pod-netstack`. Its known limits are in its notes (among them T-4642 and T-4643).
 - The runs of GitHub Actions start on a push and on a schedule, and the
@@ -59,10 +59,10 @@
 
 First, in this order. The branches are in `docs/HANDOFF.md`, "Local branches that wait".
 
-1. Merge `door-again`.
-2. Review and merge `list-100`, `budget-100`, `reset-100`, `stall-night`, then `dial-100` with its security review.
-3. The red run of `upstream.yml` (T-4592), the runs on the head of `main`, and the pull requests of Dependabot.
-4. The split of the jobs at their time limit (T-4591), then T-4590 and T-4589.
+1. The push of `main` with each run that it starts, then the follow-ups of T-4650 (`docs/HANDOFF.md`).
+2. Review and merge `dial-100` with its security review.
+3. The red run of `upstream.yml` (T-4592) and the pull requests of Dependabot.
+4. The split of the jobs at their time limit (T-4591), then T-4653, T-4590 and T-4589.
 
 Then the order below.
 

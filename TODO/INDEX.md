@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1734 entries: 227 open, 79 partial, 11 blocked, 1417 done.**
+**1736 entries: 228 open, 80 partial, 11 blocked, 1417 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 13 | 33 | 0 | 388 | 434 |
-| P2 | 108 | 26 | 7 | 747 | 888 |
+| P2 | 109 | 27 | 7 | 747 | 890 |
 | P3 | 106 | 18 | 4 | 276 | 404 |
-| **All** | 227 | 79 | 11 | 1417 | 1734 |
+| **All** | 228 | 80 | 11 | 1417 | 1736 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1781,3 +1781,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4644](relay.md) | P3 | S | M4 | defect | done | `podrelay`: a renewal of a pair with no token gives no hint of the place of the token |
 | [T-4645](services.md) | P2 | S | M5 | chore | done | `pod-services`: `ajam-relay` at the version 2026-12-29-r1 |
 | [T-4646](relay.md) | P1 | S | M4 | defect | done | `podrelay`: a late frame of a closed session closes its node |
+| [T-4650](relay.md) | P2 | M | M5 | chore | partial | CI runs the proofs that a change needs |
+| [T-4653](relay.md) | P2 | S | M5 | defect | open | `pod-relay`: the test of the published queue fails in some runs |
