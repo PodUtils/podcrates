@@ -359,7 +359,10 @@
 352 pull closed
 353 pull closed
 354 issue open
-355 pull open
+355 pull closed
 356 pull open
-357 pull open
+357 pull closed
 358 pull open
+359 pull closed
+360 pull closed
+361 pull open
