@@ -45,6 +45,7 @@ pub struct Begun {
 /// The listener at `--listen`.
 pub async fn begin(flags: &Flags, log: &Log) -> Result<Begun, Stopped> {
     // The end of the tries after the end of a server that hung.
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut hung: Option<(u32, Instant)> = None;
     loop {
         let pid = hung.map(|(pid, _)| pid);

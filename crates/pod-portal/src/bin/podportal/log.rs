@@ -44,6 +44,7 @@ pub struct Log {
     to: SyncSender<Item>,
     /// Open the file again before the next line. It is no [`Item`], as a full
     /// queue drops one.
+    #[cfg_attr(not(unix), allow(dead_code))]
     again: Arc<AtomicBool>,
     /// Whether the log goes to a file.
     #[cfg_attr(not(unix), allow(dead_code))]

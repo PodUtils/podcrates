@@ -77,7 +77,7 @@ async fn until_stopped(
         begun = begin => begun?,
         () = signals.next() => return Ok(()),
     };
-    let supervised_by = supervisor.map(|_| std::os::unix::process::parent_id());
+    let supervised_by = supervisor.map(Supervisor::pid);
     portal.started(Started { hung_ended: hung, supervisor: supervised_by, starts_before });
     let at = listener.local_addr().unwrap_or(flags.listen);
     let targets: Vec<String> = portal.status().targets.into_iter().map(|target| target.name).collect();

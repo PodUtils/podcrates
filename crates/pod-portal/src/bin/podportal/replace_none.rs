@@ -48,7 +48,7 @@ pub fn method() -> pod_control::Extra {
 
 /// The old servers, which are never there.
 #[derive(Default)]
-pub struct Old;
+pub struct Old(());
 
 impl Old {
     pub fn is_empty(&self) -> bool {

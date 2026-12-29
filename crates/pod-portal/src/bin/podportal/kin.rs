@@ -105,6 +105,11 @@ impl Supervisor {
         Ok(Supervisor(stream))
     }
 
+    /// Its process id.
+    pub fn pid(&self) -> u32 {
+        std::os::unix::process::parent_id()
+    }
+
     /// The count of the starts before this one, and what the supervisor holds:
     /// the listener and the old servers that stand by.
     pub fn start(&self) -> Result<(u32, Option<(TcpListener, Old)>), Failure> {

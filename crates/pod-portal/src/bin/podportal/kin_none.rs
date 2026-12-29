@@ -13,6 +13,10 @@ impl Supervisor {
         Err(unsupported())
     }
 
+    pub fn pid(&self) -> u32 {
+        match *self {}
+    }
+
     pub fn start(&self) -> Result<(u32, Option<(std::net::TcpListener, Old)>), Failure> {
         match *self {}
     }
