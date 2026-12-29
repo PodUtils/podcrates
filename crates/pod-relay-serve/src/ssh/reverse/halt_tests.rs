@@ -76,15 +76,15 @@ async fn a_halt_is_idempotent_and_its_ids_stay_in_flight() {
     let made = pairs.make(1_000).unwrap();
     let pair = pairs.find(&made.name, Role::Node, Some(&made.node), 2_000).unwrap();
     let ((node, node_end), (operator, operator_end)) = (socket(&pairs), socket(&pairs));
-    pair.lock().sockets.node = Some(NodeLink { serial: 1, outbox: Some(node), since: std::time::Instant::now() });
-    let id = SessionId::parse(b"0123456789abcdef0123456789abcdef").unwrap();
+    pair.lock().sockets.node = Some(NodeLink::new(1, Some(node)));
+    let id = pair.lock().sockets.new_id().unwrap();
     pair.lock().sockets.sessions.insert(id, Session { operator, ready: true, answer: None, bytes: 0, by: None });
 
     let first = pairs.halt(&made.name, Some("a new disk".into()), 5_000).expect("a halt");
     assert_eq!((first.sessions, first.already, first.halt.since_ms), (1, false, 5_000));
     assert!(pair.lock().sockets.sessions.is_empty(), "each session ended");
     assert!(pair.lock().sockets.node.is_some(), "the node keeps its socket");
-    assert_eq!(pair.lock().sockets.in_flight(&id), Some(true), "a frame that crosses the halt is dropped");
+    assert_eq!(pair.lock().sockets.late_frame(&id, 32, 1024), Ok(true), "a frame that crosses the halt is dropped");
     let again = pairs.halt(&made.name, None, 9_000).expect("a second halt");
     assert_eq!((again.sessions, again.already, &again.halt), (0, true, &first.halt), "a second halt changes nothing");
 

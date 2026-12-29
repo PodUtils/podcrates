@@ -25,7 +25,7 @@ use tokio::time::Instant;
 
 use super::link::Pair;
 use super::outbox::{Outbox, frames_of};
-use super::{CLOSE_WAIT, OPEN_WAIT, PING_EVERY, PINGS_ALLOWED, close, new_id, open};
+use super::{CLOSE_WAIT, OPEN_WAIT, PING_EVERY, PINGS_ALLOWED, close, open};
 use crate::ssh::request::answer;
 use crate::ssh::{Ssh, now_ms};
 
@@ -87,13 +87,9 @@ where
     // Until the operator answered a Close: a planned stop waits for it.
     let _live = ssh.pairs.live.counted();
     let outbox = Outbox::to_operator(session.clone(), ssh.pairs.writers.clone(), ssh.pairs.queues.clone());
-    let Some(id) = new_id() else {
-        outbox.close(1011, "socket error");
-        return;
-    };
     let (told, answered) = oneshot::channel();
     // A session that the node readied ahead, else a new one.
-    let (id, node, spare) = match super::spares::admit(&pair, &outbox, id, told, super::limits_of(&ssh, &pair)) {
+    let (id, node, spare) = match super::spares::admit(&pair, &outbox, told, super::limits_of(&ssh, &pair)) {
         Ok(admitted) => admitted,
         // No node, or no room on it: the `open` could not be queued.
         Err(why) => {

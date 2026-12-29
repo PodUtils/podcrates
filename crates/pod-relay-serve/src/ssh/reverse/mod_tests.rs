@@ -77,7 +77,9 @@ fn podssh_s_node_reads_each_frame_that_the_role_sends_it() {
     let digest = [7u8; 32];
     let told = control::parse_inbound(spent(&digest).as_bytes()).unwrap();
     assert!(matches!(&told, NodeInbound::Spent { digest: d } if *d == pairs::hex(&digest)), "{told:?}");
-    let id = new_id().unwrap();
+    let mut link = link::Link::default();
+    link.claim(1, false);
+    let id = link.new_id().unwrap();
     assert!(
         matches!(control::parse_inbound(open(&id).as_bytes()).unwrap(), NodeInbound::Open { id: i } if i == id.as_str())
     );
@@ -87,7 +89,7 @@ fn podssh_s_node_reads_each_frame_that_the_role_sends_it() {
         control::parse_inbound(close(&id, None).as_bytes()).unwrap(),
         NodeInbound::Close { reason: None, .. }
     ));
-    assert_ne!(new_id().unwrap(), id, "each id is drawn");
+    assert_ne!(link.new_id().unwrap(), id, "each id is drawn");
 }
 
 /// A road that mints for anyone, with no listener: its requests come on
@@ -254,7 +256,7 @@ async fn an_operator_that_comes_at_the_node_s_101_finds_the_node() {
     let ssh = config();
     let made = ssh.pairs.make(now_ms()).unwrap();
     let pair = ssh.pairs.named(&made.name).expect("the pair");
-    let id = new_id().unwrap();
+    let id = SessionId::parse(&[b'1'; 32]).unwrap();
     let (mut near, far) = tokio::io::duplex(1 << 16);
     let far = AtTheAnswer { stream: far, pair, open: Some(open(&id)) };
     let head = upgrade(&format!("/v1/node/{}", made.name), &made.node);

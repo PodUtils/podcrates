@@ -32,9 +32,9 @@ use pod_ws::Body;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
-use super::link::{Answer, IN_FLIGHT, Pair, Session, State};
+use super::link::{Answer, Pair, Session, State};
 use super::outbox::Outbox;
-use super::{MAX_SESSIONS, close, new_id};
+use super::{MAX_SESSIONS, close};
 
 pub use pod_relay::reverse::spares::{ASK, MOST, OFFER};
 
@@ -157,7 +157,6 @@ pub(super) fn asked(pair: &Pair, message: &Value) -> Result<usize, Fault> {
 pub(super) fn admit(
     pair: &Pair,
     operator: &Outbox,
-    id: SessionId,
     told: oneshot::Sender<Answer>,
     limits: Said,
 ) -> Result<(SessionId, Outbox, bool), &'static str> {
@@ -196,6 +195,7 @@ pub(super) fn admit(
     if state.sockets.sessions.len() >= MAX_SESSIONS {
         return Err("node unavailable");
     }
+    let id = state.sockets.new_id().ok_or("session IDs exhausted")?;
     state
         .sockets
         .sessions
@@ -222,7 +222,7 @@ pub(super) fn fill(state: &mut State, node: Option<&Outbox>) {
     let room = MAX_SESSIONS.saturating_sub(state.sockets.sessions.len() + state.sockets.spares.len());
     let short = state.sockets.spares.level.saturating_sub(state.sockets.spares.len()).min(room);
     for _ in 0..short {
-        let Some(id) = new_id() else { return };
+        let Some(id) = state.sockets.new_id() else { return };
         state.sockets.spares.each.insert(id, Spare::new());
         node.text(json!({ "type": "open", "id": id.as_str(), "spare": true }).to_string());
     }
@@ -290,9 +290,6 @@ fn retire(state: &mut State, node: Option<&Outbox>, id: SessionId, why: &str) {
     if state.sockets.spares.each.remove(&id).is_none() {
         return;
     }
-    let now = Instant::now();
-    state.sockets.closed.retain(|_, (at, _)| now.saturating_duration_since(*at) < IN_FLIGHT);
-    state.sockets.closed.insert(id, (now, false));
     if let Some(node) = node {
         node.text(close(&id, Some(why)));
     }

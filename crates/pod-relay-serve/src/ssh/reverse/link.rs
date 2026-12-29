@@ -1,9 +1,8 @@
 //! The sockets of the reverse road's pairs. The table of the pairs, their
 //! tokens and their file are `pod_relay_core::ssh::pairs`; this module gives
 //! it the daemon's sockets ([`Link`], its `Sockets`): the node's writer, the
-//! sessions of its operators with their writers, the ids closed in the last
-//! seconds, the owner's halt and the spares. [`Pairs`] adds the counts of the
-//! writers and of the sockets for a planned stop, the times of the spares and
+//! sessions of its operators with their writers, the issued IDs, the owner's halt
+//! and the spares. [`Pairs`] adds the counts of the writers and of the sockets for a planned stop, the times of the spares and
 //! the mailbox of the pairing by a code.
 
 use std::collections::HashMap;
@@ -22,11 +21,6 @@ use super::outbox::{Outbox, Writers};
 use super::queues::Queues;
 use super::spares::{Spacing, Spares};
 
-/// How long after a session's close a frame of the node for it is one that
-/// was on its way: dropped, where an id never given closes the node's socket
-/// with `1003`.
-pub const IN_FLIGHT: Duration = Duration::from_secs(2);
-
 /// One pair of the daemon.
 pub type Pair = pairs::Pair<Link>;
 /// A pair's state under its lock.
@@ -39,6 +33,27 @@ pub struct NodeLink {
     pub outbox: Option<Outbox>,
     /// When it took the name, for the age in a `409`.
     pub since: Instant,
+    last_id: u64,
+    late_bytes: u64,
+    late_since: tokio::time::Instant,
+}
+
+impl NodeLink {
+    pub fn new(serial: u64, outbox: Option<Outbox>) -> Self {
+        Self {
+            serial,
+            outbox,
+            since: Instant::now(),
+            last_id: 0,
+            late_bytes: 0,
+            late_since: tokio::time::Instant::now(),
+        }
+    }
+
+    /// The socket serial keeps sessions apart across a replacement.
+    fn id(&self, number: u64) -> u128 {
+        (u128::from(self.serial) << 64) | u128::from(number)
+    }
 }
 
 /// A name takes one replacement of its node in this time.
@@ -82,9 +97,6 @@ pub struct Session {
 pub struct Link {
     pub node: Option<NodeLink>,
     pub sessions: HashMap<SessionId, Session>,
-    /// Sessions closed in the last [`IN_FLIGHT`], with when, and whether a
-    /// frame of theirs was said to be dropped.
-    pub closed: HashMap<SessionId, (Instant, bool)>,
     /// Its owner keeps its operators out, in memory alone.
     pub halted: Option<Halt>,
     /// The sessions readied ahead, which its node's socket asked for.
@@ -106,7 +118,7 @@ impl Link {
                 return Claim::TooSoon(wait);
             }
         }
-        match self.node.replace(NodeLink { serial, outbox: None, since: Instant::now() }) {
+        match self.node.replace(NodeLink::new(serial, None)) {
             None => Claim::Taken,
             Some(older) => {
                 self.replaced = Some(tokio::time::Instant::now());
@@ -124,29 +136,39 @@ impl Link {
     /// next socket asks for its own spares.
     pub fn orphans(&mut self) -> Vec<Session> {
         self.spares = Default::default();
-        let ids: Vec<SessionId> = self.sessions.keys().copied().collect();
-        ids.iter().filter_map(|id| self.forget(id)).collect()
+        self.sessions.drain().map(|(_, session)| session).collect()
     }
 
-    /// Forget `id`, and keep it for the grace of a frame in flight.
     pub fn forget(&mut self, id: &SessionId) -> Option<Session> {
-        let now = Instant::now();
-        self.closed.retain(|_, (at, _)| now.duration_since(*at) < IN_FLIGHT);
-        let session = self.sessions.remove(id);
-        if session.is_some() {
-            self.closed.insert(*id, (now, false));
-        }
-        session
+        self.sessions.remove(id)
     }
 
-    /// Whether `id` closed within [`IN_FLIGHT`]; `Some(true)` the first time,
-    /// for a line that says so once.
-    pub fn in_flight(&mut self, id: &SessionId) -> Option<bool> {
-        let (at, said) = self.closed.get_mut(id)?;
-        if at.elapsed() >= IN_FLIGHT {
-            return None;
+    /// Issue IDs without gaps while the caller holds the admission lock.
+    pub(super) fn new_id(&mut self) -> Option<SessionId> {
+        let node = self.node.as_mut()?;
+        node.last_id = node.last_id.checked_add(1)?;
+        SessionId::parse(format!("{:032x}", node.id(node.last_id)).as_bytes()).ok()
+    }
+
+    /// For an absent session, charge its frame and report the first drop in each window.
+    pub(super) fn late_frame(&mut self, id: &SessionId, bytes: usize, limit: u64) -> Result<bool, (u16, &'static str)> {
+        let unknown = (1003, "unknown session id");
+        let node = self.node.as_mut().ok_or(unknown)?;
+        let value = u128::from_str_radix(id.as_str(), 16).expect("a checked session ID");
+        if !(node.id(1)..=node.id(node.last_id)).contains(&value) {
+            return Err(unknown);
         }
-        Some(!std::mem::replace(said, true))
+        let now = tokio::time::Instant::now();
+        if now.duration_since(node.late_since) >= Duration::from_secs(60) {
+            node.late_since = now;
+            node.late_bytes = 0;
+        }
+        let first = node.late_bytes == 0;
+        node.late_bytes += bytes as u64;
+        if node.late_bytes > limit.min(contract::SESSION_BYTES_MAX) {
+            return Err((1013, "reverse message rate cap"));
+        }
+        Ok(first)
     }
 
     /// The node's writer, when a node is joined.

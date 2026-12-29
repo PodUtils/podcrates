@@ -145,7 +145,7 @@ where
         if state.ended || state.sockets.node.is_some() {
             return Err("a node holds the carrier's role".into());
         }
-        state.sockets.node = Some(NodeLink { serial, outbox: None, since: std::time::Instant::now() });
+        state.sockets.node = Some(NodeLink::new(serial, None));
     }
     let outbox = Outbox::start(session.clone(), ssh.pairs.writers.clone());
     if !joined(&pair, serial, &outbox, greeting(&ssh, &pair, Came::Carried)) {
@@ -232,8 +232,8 @@ async fn socket<S>(
                         // A newer socket has the name: this one's frames are
                         // for nobody.
                         _ if !pair.lock().sockets.holds(serial) => Ok(()),
-                        frame::OPCODE_TEXT => control_frame(&pair, &f.body, &ssh, &of),
-                        frame::OPCODE_BINARY => data(&pair, &outbox, f.body, &ssh, &of),
+                        frame::OPCODE_TEXT => control_frame(&pair, serial, &f.body, &ssh, &of),
+                        frame::OPCODE_BINARY => data(&pair, serial, &outbox, f.body, &ssh, &of),
                         _ => Ok(()),
                     };
                     if let Err((code, why)) = fault {
@@ -337,7 +337,7 @@ fn let_go(sessions: Vec<Session>, (code, why): Fault) {
 
 /// A text frame of the node: `ready`, `reject` or `close`, each with a
 /// session's id.
-fn control_frame(pair: &Pair, text: &[u8], ssh: &Ssh, of: &Of) -> Result<(), Fault> {
+fn control_frame(pair: &Pair, serial: u64, text: &[u8], ssh: &Ssh, of: &Of) -> Result<(), Fault> {
     if text.len() > CONTROL_FRAME_MAX {
         return Err((1009, "control frame byte cap"));
     }
@@ -361,23 +361,18 @@ fn control_frame(pair: &Pair, text: &[u8], ssh: &Ssh, of: &Of) -> Result<(), Fau
     // The node's own words; the literal type when it sent none.
     let reason = message.get("reason").and_then(Value::as_str).filter(|r| !r.is_empty()).unwrap_or(kind).to_string();
     let mut state = pair.lock();
+    if !state.sockets.holds(serial) {
+        return Ok(());
+    }
     // A session readied ahead, which no leg took.
     if state.sockets.spares.holds(&id) {
         super::spares::answered(&mut state, &id, kind);
         return Ok(());
     }
+    let Some(session) = state.sockets.sessions.get_mut(&id) else {
+        return in_flight(&mut state.sockets, &id, text.len(), pair.session_bytes, ssh, of);
+    };
     if kind == "ready" {
-        if !state.sockets.sessions.contains_key(&id) {
-            // A `ready` that crossed the relay's close of its session.
-            return match state.sockets.in_flight(&id) {
-                Some(first) => {
-                    in_flight(first, 0, ssh, of);
-                    Ok(())
-                }
-                None => Err((1003, "unknown session id")),
-            };
-        }
-        let Some(session) = state.sockets.sessions.get_mut(&id) else { return Ok(()) };
         if !session.ready {
             session.ready = true;
             // On the operator's socket before any byte of the session.
@@ -388,8 +383,6 @@ fn control_frame(pair: &Pair, text: &[u8], ssh: &Ssh, of: &Of) -> Result<(), Fau
         }
         return Ok(());
     }
-    // A `reject` or a `close` of an id that the relay forgot is the race of
-    // a teardown, and only that.
     let Some(session) = state.sockets.forget(&id) else { return Ok(()) };
     let node = state.sockets.node_outbox();
     drop(state);
@@ -431,28 +424,23 @@ fn register(pair: &Pair, message: &Value) -> Result<(), Fault> {
 
 /// A binary frame of the node: the session's id, then its payload, for the
 /// session's operator, in the buffer in which it came.
-fn data(pair: &Pair, node: &Outbox, mut payload: Body, ssh: &Ssh, of: &Of) -> Result<(), Fault> {
+fn data(pair: &Pair, serial: u64, node: &Outbox, mut payload: Body, ssh: &Ssh, of: &Of) -> Result<(), Fault> {
     let (id, _) = decode_node_frame(&payload).map_err(|e| match e {
         CodecError::FrameTooShort { .. } | CodecError::FrameTooLong { .. } => (1009, "bad multiplex frame"),
         _ => (1003, "bad multiplex id"),
     })?;
     payload.skip(SESSION_ID_LEN);
     let mut state = pair.lock();
+    if !state.sockets.holds(serial) {
+        return Ok(());
+    }
     // A spare's bytes before a leg took it, which that leg reads.
     if state.sockets.spares.holds(&id) {
         return super::spares::data(&mut state, node, &id, payload);
     }
-    if !state.sockets.sessions.contains_key(&id) {
-        return match state.sockets.in_flight(&id) {
-            // On its way before the node heard of the close.
-            Some(first) => {
-                in_flight(first, payload.len(), ssh, of);
-                Ok(())
-            }
-            None => Err((1003, "unknown session id")),
-        };
-    }
-    let Some(session) = state.sockets.sessions.get_mut(&id) else { return Ok(()) };
+    let Some(session) = state.sockets.sessions.get_mut(&id) else {
+        return in_flight(&mut state.sockets, &id, SESSION_ID_LEN + payload.len(), pair.session_bytes, ssh, of);
+    };
     if !session.ready {
         return Err((1003, "data before ready"));
     }
@@ -484,9 +472,21 @@ fn data(pair: &Pair, node: &Outbox, mut payload: Body, ssh: &Ssh, of: &Of) -> Re
     Ok(())
 }
 
-/// A frame of a session closed in the last seconds: said once.
-fn in_flight(first: bool, bytes: usize, ssh: &Ssh, of: &Of) {
-    if first {
+/// Log the first drop in each accounting window.
+fn in_flight(
+    link: &mut super::link::Link,
+    id: &SessionId,
+    bytes: usize,
+    limit: u64,
+    ssh: &Ssh,
+    of: &Of,
+) -> Result<(), Fault> {
+    if link.late_frame(id, bytes, limit)? {
         ssh.event_of(of, &format!("reverse in flight: a frame of a closed session dropped ({bytes} bytes)"));
     }
+    Ok(())
 }
+
+#[cfg(test)]
+#[path = "node_tests.rs"]
+mod tests;

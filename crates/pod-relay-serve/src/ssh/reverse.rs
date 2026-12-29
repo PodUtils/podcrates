@@ -9,8 +9,7 @@
 //! * a bound of 1 MiB for a node, whose senders wait for room ([`outbox`]), and
 //!   a larger one for each slow operator, under one bound for all
 //!   ([`queues`]);
-//! * a frame in flight for a session just closed is dropped, not the node's
-//!   socket ([`link::IN_FLIGHT`]);
+//! * a closed session keeps its ID for the life of the node socket;
 //! * `1012` to each socket before a planned stop, after the frames that wait
 //!   for it, with no socket joining meanwhile ([`link::Pairs::restart`]);
 //! * a node's socket that answers nothing is let go in 30 to 40 s
@@ -417,12 +416,6 @@ fn owner_line(ssh: &Ssh, kind: &str, name: &str, token: Option<&str>) -> String 
             .to_string();
     }
     format!("refused 403 reverse: forbidden ({})", forbidden(ssh, kind, name, token))
-}
-
-/// A new session's id: 32 lowercase hex characters, as the contract gives.
-fn new_id() -> Option<SessionId> {
-    let bytes = pairs::random(&link::system(), 16).ok()?;
-    SessionId::parse(pairs::hex(&bytes).as_bytes()).ok()
 }
 
 /// The node's first frame, as the default relay sends it, its version the

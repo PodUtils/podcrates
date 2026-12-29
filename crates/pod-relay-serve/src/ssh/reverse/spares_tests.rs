@@ -32,7 +32,7 @@ fn joined() -> (Pairs, Arc<Pair>, String, RelaySession<DuplexStream>) {
     let made = pairs.make(1_000).unwrap();
     let pair = pairs.find(&made.name, Role::Node, Some(&made.node), 2_000).unwrap();
     let (node, node_end) = socket(&pairs);
-    pair.lock().sockets.node = Some(NodeLink { serial: 1, outbox: Some(node), since: std::time::Instant::now() });
+    pair.lock().sockets.node = Some(NodeLink::new(1, Some(node)));
     (pairs, pair, made.name, node_end)
 }
 
@@ -66,10 +66,10 @@ fn ask(want: u64) -> Value {
     json!({ "type": "spares", "want": want })
 }
 
-/// A leg of `operator` with the new id `id`: what `admit` found.
-fn leg(pair: &Pair, operator: &Outbox, id: SessionId) -> Result<(SessionId, bool), &'static str> {
+/// Admit one operator and return its ID and spare flag.
+fn leg(pair: &Pair, operator: &Outbox) -> Result<(SessionId, bool), &'static str> {
     let (told, _answered) = oneshot::channel();
-    admit(pair, operator, id, told, Said::default()).map(|(id, _, spare)| (id, spare))
+    admit(pair, operator, told, Said::default()).map(|(id, _, spare)| (id, spare))
 }
 
 fn ready(pair: &Pair, id: &SessionId) {
@@ -123,13 +123,13 @@ async fn a_leg_takes_the_youngest_readied_spare_and_never_one_still_opening() {
     }
     ready(&pair, &ids[0]);
     ready(&pair, &ids[1]);
-    assert_eq!(leg(&pair, &operator, numbered(1)), Ok((ids[1], true)), "the youngest readied one");
+    assert_eq!(leg(&pair, &operator), Ok((ids[1], true)), "the youngest readied one");
     let heard = texts(&operator_end, 1).await;
     assert_eq!((heard[0]["type"].as_str(), id_of(&heard[0])), (Some("ready"), ids[1]));
     assert!(pair.lock().sockets.sessions.get(&ids[1]).is_some_and(|s| s.ready), "a session of its own, readied");
-    assert_eq!(leg(&pair, &operator, numbered(2)), Ok((ids[0], true)));
+    assert_eq!(leg(&pair, &operator), Ok((ids[0], true)));
     // The third is still opening: the leg goes the way of before.
-    assert_eq!(leg(&pair, &operator, numbered(3)), Ok((numbered(3), false)));
+    assert!(matches!(leg(&pair, &operator), Ok((_, false))));
     assert!(pair.lock().sockets.spares.holds(&ids[2]), "a spare still opening is left as it is");
 }
 
@@ -145,15 +145,15 @@ async fn the_spares_stay_inside_the_nodes_sessions_and_give_a_leg_their_place() 
     }
     assert_eq!(asked(&pair, &ask(4)), Ok(4));
     assert_eq!(pair.lock().sockets.spares.len(), 2, "64 in all");
-    for n in 0..2 {
-        assert_eq!(leg(&pair, &operator, numbered(n)), Ok((numbered(n), false)));
+    for _ in 0..2 {
+        assert!(matches!(leg(&pair, &operator), Ok((_, false))));
         refill(&pair);
     }
     {
         let state = pair.lock();
         assert_eq!((state.sockets.sessions.len(), state.sockets.spares.len()), (MAX_SESSIONS, 0));
     }
-    assert_eq!(leg(&pair, &operator, numbered(9)).err(), Some("node unavailable"));
+    assert_eq!(leg(&pair, &operator).err(), Some("node unavailable"));
     let told = texts(&node_end, 4).await;
     let kinds: Vec<&str> = told.iter().map(|t| t["type"].as_str().unwrap_or_default()).collect();
     assert_eq!(kinds, ["open", "open", "close", "close"], "{told:?}");
@@ -174,8 +174,8 @@ async fn a_tick_with_no_take_falls_to_the_floor_and_each_miss_asks_for_one_more(
         let state = pair.lock();
         assert_eq!((state.sockets.spares.level, state.sockets.spares.len()), (FLOOR, 1), "the floor");
     }
-    for n in 0..2 {
-        assert_eq!(leg(&pair, &operator, numbered(n)), Ok((numbered(n), false)), "the one left is still opening");
+    for _ in 0..2 {
+        assert!(matches!(leg(&pair, &operator), Ok((_, false))), "the one left is still opening");
         refill(&pair);
     }
     {
@@ -184,7 +184,7 @@ async fn a_tick_with_no_take_falls_to_the_floor_and_each_miss_asks_for_one_more(
     }
     let one = *pair.lock().sockets.spares.each.keys().next().unwrap();
     ready(&pair, &one);
-    assert_eq!(leg(&pair, &operator, numbered(5)), Ok((one, true)));
+    assert_eq!(leg(&pair, &operator), Ok((one, true)));
     refill(&pair);
     keep(&pair, tick);
     assert_eq!(pair.lock().sockets.spares.level, 3, "a tick with a take keeps the number");
@@ -207,7 +207,7 @@ async fn a_spare_that_waited_its_age_closes_and_another_is_drawn() {
     assert_eq!((told[1]["type"].as_str(), told[1]["spare"].as_bool()), (Some("open"), Some(true)));
     let mut state = pair.lock();
     assert!(!state.sockets.spares.holds(&first) && state.sockets.spares.holds(&id_of(&told[1])));
-    assert_eq!(state.sockets.in_flight(&first), Some(true), "a ready that crossed the close is dropped");
+    assert_eq!(state.sockets.late_frame(&first, 32, 1024), Ok(true), "a ready that crossed the close is dropped");
 }
 
 /// A spare that the node refused stops the drawing until the next tick; one
@@ -246,7 +246,7 @@ async fn a_spares_bytes_wait_for_its_leg_and_too_many_close_it() {
     let flood = vec![0u8; HELD + 1];
     assert_eq!(data(&mut pair.lock(), &node, &ids[1], flood.into()), Ok(()));
     assert!(!pair.lock().sockets.spares.holds(&ids[1]), "past 64 KiB it closed");
-    assert_eq!(leg(&pair, &operator, numbered(1)), Ok((ids[0], true)));
+    assert_eq!(leg(&pair, &operator), Ok((ids[0], true)));
     assert_eq!(id_of(&texts(&operator_end, 1).await[0]), ids[0], "ready first");
     let banner = frame_of(&operator_end).await;
     assert_eq!((banner.opcode, banner.payload.as_slice()), (frame::OPCODE_BINARY, &b"SSH-2.0-banner\r\n"[..]));
@@ -268,7 +268,7 @@ async fn a_halt_closes_the_spares_and_a_resume_draws_them_again() {
     assert_eq!(pair.lock().sockets.spares.len(), 2);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_retired_id_still_belongs_to_its_socket_after_five_seconds() {
     let (_pairs, pair, _name, node_end) = joined();
     asked(&pair, &ask(2)).unwrap();
@@ -279,8 +279,8 @@ async fn a_retired_id_still_belongs_to_its_socket_after_five_seconds() {
         let mut state = pair.lock();
         retire(&mut state, None, retired, UNUSED);
     }
-    tokio::time::sleep(Duration::from_secs(5)).await;
+    tokio::time::advance(Duration::from_secs(5)).await;
     let mut state = pair.lock();
     assert!(state.sockets.spares.holds(&neighbour));
-    assert_eq!(state.sockets.in_flight(&retired), Some(true));
+    assert_eq!(state.sockets.late_frame(&retired, 32, 1024), Ok(true));
 }

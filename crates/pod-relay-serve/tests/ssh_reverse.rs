@@ -441,3 +441,26 @@ async fn a_nodes_close_of_a_session_comes_back_to_it() {
         assert_eq!((told["type"].as_str(), told["id"].as_str()), (Some("close"), Some(id.as_str())), "{told}");
     }
 }
+
+#[tokio::test]
+async fn a_live_operator_keeps_its_socket_when_its_neighbour_closes() {
+    pod_testkit::need_loopback!();
+    let role = Role::start().await;
+    let pair = role.pair();
+    let path = format!("/v1/connect/{}", pair.name);
+    let token = pair.connect_token().to_owned();
+    let (stop, stopped) = oneshot::channel();
+    let task = tokio::spawn(node(pair, Local { opened: 0.into(), flood: None }, stopped));
+    role.until_said("reverse node").await;
+    let first = role.socket(&path, &token).await.unwrap();
+    let neighbour = role.socket(&path, &token).await.unwrap();
+    assert_eq!(next_text(&first).await["type"], "ready");
+    assert_eq!(next_text(&neighbour).await["type"], "ready");
+    first.send_close(1000, "").await.unwrap();
+    assert_eq!(reverse_harness::closed(&first).await.0, Some(1000));
+    neighbour.send_binary(b"after close").await.unwrap();
+    assert_eq!(reverse_harness::next(&neighbour).await, Some((pod_ws::frame::OPCODE_BINARY, b"after close".to_vec())));
+    stop.send(()).unwrap();
+    let (exit, _) = tokio::time::timeout(LIMIT, task).await.unwrap().unwrap();
+    assert!(matches!(exit, Exit::Stopped));
+}
