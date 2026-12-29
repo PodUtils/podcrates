@@ -1,0 +1,6 @@
+# podportal ends each process that passes the checks after the wait, also a
+# second new server that took the place of the old one during it.
+ENTRY=T-4601
+GROUP=relay
+EXPECT='test hung::tests::a_new_server_that_took_the_place_during_the_wait_is_not_ended \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- hung::tests::a_new_server_that_took_the_place_during_the_wait_is_not_ended'

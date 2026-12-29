@@ -6,6 +6,9 @@
 //! * it is the process that the kernel names for the status socket, or, when
 //!   that socket takes no more connections, the only one that passes the rest;
 //! * it had the same start time before the wait for its answer;
+//! * the status socket and the sockets that listen at the address are those of
+//!   before the wait: a new server that took the place in the meantime passes
+//!   each other check;
 //! * each of its user ids is the one of this process;
 //! * it holds each socket that listens at the address;
 //! * its command line is one of `serve` whose `--status-socket` leads to the
@@ -100,9 +103,32 @@ fn serves(process: &Process, status: &Path) -> bool {
     server && want.0 && file(&path) == Some(want)
 }
 
+/// What a server has: its status socket, by its file and the last change of it,
+/// and the sockets that listen at the address.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Place {
+    socket: Option<(u64, u64, i64, i64)>,
+    listening: Vec<u64>,
+}
+
+impl Place {
+    fn now(status: &Path, listen: SocketAddr) -> Result<Place, String> {
+        let rows = on_port(Path::new("/"), listen.port(), Order::of_host(), &Six::default())
+            .map_err(|_| "the sockets of this host cannot be read".to_string())?;
+        let mut listening: Vec<u64> =
+            rows.iter().filter(|(ip, _)| *ip == listen.ip()).map(|(_, inode)| *inode).collect();
+        listening.sort_unstable();
+        let socket = std::fs::metadata(status).ok().map(|m| (m.dev(), m.ino(), m.ctime(), m.ctime_nsec()));
+        Ok(Place { socket, listening })
+    }
+}
+
 /// The old server at a status socket, from before the wait for its answer.
 pub struct OldServer {
     status: PathBuf,
+    listen: SocketAddr,
+    /// What it had before the wait.
+    had: Result<Place, String>,
     /// None when the status socket takes no connection: the kernel names no
     /// process then.
     named: Option<Result<Suspect, String>>,
@@ -115,23 +141,37 @@ pub struct HungEnded {
 }
 
 impl OldServer {
-    /// The server at the status socket `status`, whose process is `pid` where
-    /// the kernel names it.
-    pub fn at(status: &Path, pid: Option<u32>) -> OldServer {
-        OldServer { status: status.to_path_buf(), named: pid.map(Suspect::of) }
+    /// The server at the status socket `status` that listens at `listen`. Call it
+    /// before the wait for its answer.
+    pub fn at(status: &Path, listen: SocketAddr) -> OldServer {
+        OldServer { status: status.to_path_buf(), listen, had: Place::now(status, listen), named: None }
+    }
+
+    /// The same server, whose process is `pid` where the kernel names it.
+    pub fn named(self, pid: Option<u32>) -> OldServer {
+        OldServer { named: pid.map(Suspect::of), ..self }
+    }
+
+    /// Whether another server took the place since [`OldServer::at`], as a
+    /// second new server that ended the old one first: ask that one.
+    pub fn replaced(&self) -> bool {
+        Place::now(&self.status, self.listen)
+            .is_ok_and(|now| !now.listening.is_empty() && self.had.as_ref() != Ok(&now))
     }
 
     /// End the server, which gave no answer, with SIGKILL, and wait for its end
-    /// for `limit`. None when nothing listens at `listen`: the port is free
+    /// for `limit`. None when nothing listens at its address: the port is free
     /// without it. The failure says why the process is not proven to be the old
     /// server, or that it does not end.
-    pub fn end(self, listen: SocketAddr, limit: Duration) -> Result<Option<HungEnded>, String> {
-        let rows = on_port(Path::new("/"), listen.port(), Order::of_host(), &Six::default())
-            .map_err(|_| "the sockets of this host cannot be read".to_string())?;
-        let listening: Vec<u64> = rows.iter().filter(|(ip, _)| *ip == listen.ip()).map(|(_, inode)| *inode).collect();
-        if listening.is_empty() {
+    pub fn end(self, limit: Duration) -> Result<Option<HungEnded>, String> {
+        let now = Place::now(&self.status, self.listen)?;
+        if now.listening.is_empty() {
             return Ok(None);
         }
+        if self.had? != now {
+            return Err("another server has the port or the status socket now".to_string());
+        }
+        let listening = now.listening;
         let old = match self.named {
             Some(named) => {
                 let named = named?;
@@ -198,6 +238,58 @@ mod tests {
         assert!(not(&suspect, &status, &[]).is_some(), "it ended, and nobody reaped it");
         child.wait().unwrap();
         assert!(sys::pidfd_send_signal(suspect.handle.0, 0).is_err(), "the handle names no later process");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A second new server ended the old one and took its place during the wait. It
+    /// passes each check of a process, and it lives: its status socket, or its
+    /// listener, is not the one of before.
+    #[test]
+    fn a_new_server_that_took_the_place_during_the_wait_is_not_ended() {
+        pod_testkit::need_tool!("sh");
+        pod_testkit::need_loopback!();
+        let dir = pod_testkit::host::socket_dir("portal-second");
+        std::fs::create_dir_all(&dir).unwrap();
+        let status = dir.join("s");
+        let limit = pod_testkit::host::scaled(Duration::from_secs(20));
+        let old = UnixListener::bind(&status).unwrap();
+        std::fs::write(dir.join("serve"), "read line\n").unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = listener.local_addr().unwrap();
+        // The process holds the listener as its standard output.
+        let mut command = Command::new("sh");
+        command.args(["serve", "--status-socket", "s"]).current_dir(&dir).stdin(Stdio::piped());
+        let held = std::os::fd::OwnedFd::from(listener.try_clone().unwrap());
+        let mut child = command.stdout(Stdio::from(held)).spawn().unwrap();
+        let before = OldServer::at(&status, at);
+        assert!(!before.replaced());
+        std::fs::remove_file(&status).unwrap();
+        let _new = UnixListener::bind(&status).unwrap();
+        drop(old);
+        let end = std::time::Instant::now() + limit;
+        let suspect = Suspect::of(child.id()).unwrap();
+        let listening = Place::now(&status, at).unwrap().listening;
+        while let Some(why) = suspect.is_not(&status, &listening) {
+            assert!(std::time::Instant::now() < end, "{why}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(before.replaced());
+        assert!(before.end(limit).unwrap_err().contains("another server"));
+        let mut other = OldServer::at(&status, at);
+        other.had.as_mut().unwrap().listening[0] += 1;
+        assert!(other.replaced(), "another listener");
+        assert!(other.end(limit).unwrap_err().contains("another server"));
+        assert!(child.try_wait().unwrap().is_none(), "the new server lives");
+        // It is ended when it hangs itself: nothing changed during the wait.
+        assert_eq!(OldServer::at(&status, at).end(limit), Ok(Some(HungEnded { pid: child.id() })));
+        child.wait().unwrap();
+        // The command has a descriptor too, and so has a child of another test
+        // until its exec.
+        drop((listener, command));
+        while OldServer::at(&status, at).end(limit) != Ok(None) {
+            assert!(std::time::Instant::now() < end, "somebody listens");
+            std::thread::sleep(Duration::from_millis(5));
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 

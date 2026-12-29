@@ -53,6 +53,9 @@ pub async fn begin(flags: &Flags, log: &Log) -> Result<Begun, Stopped> {
             Some(Taken::From(listener, old)) => {
                 return Ok(Begun { listener: super::run::from_std(listener)?, old, hung: pid });
             }
+            // Two new servers can start at one time: the other one was first.
+            #[cfg(target_os = "linux")]
+            Some(Taken::Hangs(there)) if there.replaced() => continue,
             #[cfg(target_os = "linux")]
             Some(Taken::Hangs(there)) => hung = ended(there, flags, log).await?.or(hung),
             Some(Taken::Nobody) | None => {}
@@ -88,9 +91,8 @@ async fn asked(flags: &Flags, log: &Log, told: bool) -> Option<Taken> {
 /// End the old server `there`, which hangs: its process id, and the end of the
 /// tries of its port. None when nobody listens at the address.
 #[cfg(target_os = "linux")]
-async fn ended(there: pod_portal::OldServer, flags: &Flags, log: &Log) -> Result<Option<(u32, Instant)>, Stopped> {
-    let at = flags.listen;
-    let ended = tokio::task::spawn_blocking(move || there.end(at, ENDS)).await;
+async fn ended(there: Box<pod_portal::OldServer>, flags: &Flags, log: &Log) -> Result<Option<(u32, Instant)>, Stopped> {
+    let ended = tokio::task::spawn_blocking(move || there.end(ENDS)).await;
     match ended.unwrap_or_else(|e| Err(e.to_string())) {
         Ok(ended) => Ok(ended.map(|old| {
             let seconds = flags.kill_hung.unwrap_or_default().as_secs();

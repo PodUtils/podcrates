@@ -372,7 +372,7 @@ pub enum Taken {
     Nobody,
     From(TcpListener, Old),
     /// The server gave no answer in the time of `--kill-hung`.
-    Hangs(OldServer),
+    Hangs(Box<OldServer>),
 }
 
 /// The listener at `at` of the server that answers at `status`. With `hangs`, a
@@ -381,17 +381,18 @@ pub fn take(status: &Path, at: SocketAddr, hangs: Option<Duration>) -> Result<Ta
     let failed =
         |what: &'static str| move |e: std::io::Error| Failure::caused(Stage::Host, Class::Unavailable, what, e);
     let limit = hangs.unwrap_or(STEP * 2);
+    // Before the wait: what is there now is of the server that hangs.
+    let there = hangs.map(|_| OldServer::at(status, at));
     let end = Instant::now() + limit;
     let stream = match files::connect_unix(status, Some(limit)) {
         Ok(stream) => stream,
-        // Its line of connects is full.
-        Err(e) if e.kind() == ErrorKind::TimedOut && hangs.is_some() => {
-            return Ok(Taken::Hangs(OldServer::at(status, None)));
-        }
-        Err(_) => return Ok(Taken::Nobody),
+        Err(e) => match there {
+            // Its line of connects is full.
+            Some(there) if e.kind() == ErrorKind::TimedOut => return Ok(Taken::Hangs(Box::new(there))),
+            _ => return Ok(Taken::Nobody),
+        },
     };
-    // Before the wait: the process that is named now is the one that hangs.
-    let there = hangs.and_then(|_| files::peer_ids(&stream).ok()).map(|ids| OldServer::at(status, ids.pid));
+    let there = there.and_then(|there| Some(there.named(files::peer_ids(&stream).ok()?.pid)));
     let read_timeout = end.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
     let settings = pod_control::ClientSettings { read_timeout, ..pod_control::ClientSettings::default() };
     let mut client = pod_control::Client::new(stream, settings).map_err(failed("the old server"))?;
@@ -412,7 +413,7 @@ pub fn take(status: &Path, at: SocketAddr, hangs: Option<Duration>) -> Result<Ta
         answer => answer,
     };
     if let (Err(pod_control::Error::Timeout), Some(there)) = (&answer, there) {
-        return Ok(Taken::Hangs(there));
+        return Ok(Taken::Hangs(Box::new(there)));
     }
     let answer =
         answer.map_err(|e| Failure::caused(Stage::Host, Class::Unavailable, "the old server kept its listener", e))?;

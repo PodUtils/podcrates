@@ -190,9 +190,13 @@ podportal serve ... --listen 0.0.0.0:8080 --status-socket /run/portal/status.soc
   it for the status socket (or it is the only one that passes the rest, when that
   socket takes no connection), it has the same start time before and after the
   wait, each of its user ids is the one of the new server, it holds each socket
-  that listens at the address, and its command line is `serve` with a
-  `--status-socket` that leads to the same socket. Else the start ends with
+  that listens at the address, its command line is `serve` with a
+  `--status-socket` that leads to the same socket, and this socket and the
+  listeners are the ones of before the wait. Else the start ends with
   `old_hangs` and the exit code 81, and no process ends. Linux 5.3 or newer.
+* Two new servers can start at one time. The first one ends the old server, and
+  the second one ends nobody: it asks the first one for the listener, or it ends
+  with `port_in_use` or `old_hangs`.
 * A machine that stands still for longer than TIME makes a good server look like
   one that hangs.
 * `--wait-port TIME` (1 hour at most) waits for a port that another program
@@ -454,7 +458,7 @@ lines, and drops lines when 1024 wait.
 | `Code::{name, status, sentence, class}` | the answers |
 | `Status`, `TargetStatus`, `ConnectionStatus` | the state, with serde |
 | `Portal::started(Started)` | what the status shows of the start of the process |
-| `OldServer::at(status, pid)`, `end(listen, limit)`, `HungEnded` | the end of an old server that hangs, with its proof (Linux) |
+| `OldServer::at(status, listen)` before the wait, `named(pid)`, `replaced()`, `end(limit)`, `HungEnded` | the end of an old server that hangs, with its proof (Linux) |
 | `Note`, `Notes` | one line of the log for the sink of the caller |
 
 The library reads no variable, prints nothing and starts no thread of its

@@ -1,12 +1,13 @@
 diff --git a/crates/pod-portal/src/bin/podportal/replace.rs b/crates/pod-portal/src/bin/podportal/replace.rs
+index 598f760f1..833790ab8 100644
 --- a/crates/pod-portal/src/bin/podportal/replace.rs
 +++ b/crates/pod-portal/src/bin/podportal/replace.rs
-@@ -389,7 +389,7 @@
+@@ -417,7 +417,7 @@ pub fn take(status: &Path, at: SocketAddr, hangs: Option<Duration>) -> Result<Ta
          Err(pod_control::Error::Remote(fault)) if fault.code == Code::BadParams => asked(false)?,
          answer => answer,
      };
 -    if let (Err(pod_control::Error::Timeout), Some(there)) = (&answer, there) {
 +    if let (Err(pod_control::Error::Closed), Some(there)) = (&answer, there) {
-         return Ok(Taken::Hangs(there));
+         return Ok(Taken::Hangs(Box::new(there)));
      }
      let answer =
