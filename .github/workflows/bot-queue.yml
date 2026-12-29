@@ -1,0 +1,35 @@
+name: bot-queue
+
+# A ci run of a bot ends at once when a release of a project of the owner
+# runs (ci.yml, the job plan). This job starts such a run again when no
+# release runs, so that no machine waits. It runs the code of main only, and
+# takes no text of a pull request but the SHA of its head.
+
+on:
+  schedule:
+    - cron: "37 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bot-queue
+
+jobs:
+  queue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      # The start of a run again.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The runs that a release put off
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/ci/bot-queue.sh

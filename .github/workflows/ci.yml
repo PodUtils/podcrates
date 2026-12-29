@@ -1,6 +1,16 @@
 name: ci
 
-# The required status checks the result of each selected job.
+# The checks of each push to main and each pull request (docs/design.md,
+# section 9). The job plan selects the jobs that the change can touch
+# (scripts/ci/select.py): the green run of main at the base proves the
+# others. In doubt, and by hand, each job runs. A release needs a run with
+# each job (scripts/ci/full-ci.sh).
+#
+# lint (ci-lint.yml) and record run always. The job all is the one status to
+# require: it fails when a selected job did not pass.
+#
+# Each action is pinned by its commit. No job may write to the repository.
+# The toolchain comes from rust-toolchain.toml.
 
 on:
   push:
@@ -27,7 +37,7 @@ env:
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
@@ -38,7 +48,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Wait for release jobs
+      # A bot can wait for a release, and a wait would hold a machine: the run
+      # ends here, and bot-queue.yml starts it again.
+      - name: No release runs
         if: github.event_name == 'pull_request' && github.event.pull_request.user.type == 'Bot'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -71,6 +83,8 @@ jobs:
     if: contains(fromJSON(needs.plan.outputs.jobs), 'test')
     uses: ./.github/workflows/ci-test.yml
 
+  # Each fuzz target on its seeds and on their mutations, with no libFuzzer
+  # (fuzz/src/tests.rs): a workspace of its own, so a job of its own (T-2240).
   fuzz-test:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs), 'fuzz-test')
@@ -481,6 +495,8 @@ jobs:
           python3 - <<'PYTHON'
           import json, os
           results = json.loads(os.environ["RESULTS"])
+          if results["plan"]["result"] != "success":
+              raise SystemExit(f"plan: {results['plan']['result']}")
           selected = set(json.loads(results["plan"]["outputs"]["jobs"]))
           selected.update(["plan", "lint", "record"])
           for job, data in results.items():
