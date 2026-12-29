@@ -87,7 +87,7 @@ impl Dial for Moved {
             let tcp = tokio::net::TcpStream::connect(to)
                 .await
                 .map_err(|e| Failure::io(Stage::Connect, "the connection", e))?;
-            Ok(Connected { io: Box::new(tcp), peer: Some(to), local: None })
+            Ok(Connected { peer: Some(to), ..Connected::new(Box::new(tcp)) })
         })
     }
 }

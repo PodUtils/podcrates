@@ -188,6 +188,7 @@ with that code (call C201, call C203).
 | The TCP timeout, the keepalive, the linger and no Nagle (T-393) | `net::settings::tests::the_stack_has_the_tcp_timeout_the_keepalive_and_no_nagle_of_podnet`; in `pod-netstack`: the tests of `stack/tests/timeout.rs` (`a_tcp_socket_has_a_timeout_and_a_keepalive`, `the_tcp_sockets_have_no_nagle`, a connect and a stream to a peer that is gone) |
 | UDP to a family that the device lacks is refused (T-395) | `net::datagrams::tests::a_family_that_the_device_lacks_is_refused`; `tests/net.rs`: `udp_to_ipv6_on_an_ipv4_tunnel_is_refused` (the check with a server of each family asks no IPv6 server), `udp_on_a_dual_stack_tunnel_takes_the_source_of_each_family`, `udp_to_ipv4_on_an_ipv6_tunnel_is_refused` |
 | The flows of a closed session fail at once (T-394) | `tests/net.rs`: `the_flows_of_a_session_that_the_edge_ends_fail_at_once` (`Edge::end_sessions`), `a_close_by_the_caller_fails_the_flows_of_the_session`; in `pod-netstack`: the tests of `reset.rs` (a panic of the reactor) |
+| A stream of the dial ends with a reset after its bytes: `Connected::reset` (T-4594) | `tests/stack.rs`: `a_stream_of_a_session_ends_with_a_reset_after_its_bytes`; in `pod-netstack`: the tests of `sent.rs` |
 
 | Approach of T-336 | Test |
 | --- | --- |

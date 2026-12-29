@@ -31,6 +31,11 @@ impl<T: AsyncRead + AsyncWrite + Send + Unpin + ?Sized> Io for T {}
 /// A boxed stream.
 pub type BoxedIo = Box<dyn Io>;
 
+/// The call that ends a stream with a reset, not with a clean end, after the
+/// far end acknowledged each byte that was written ([`Connected::reset`]). It
+/// does not wait.
+pub type ResetWhenSent = Arc<dyn Fn() + Send + Sync>;
+
 /// The far end of a flow: a name that a resolver (or the far end) resolves,
 /// or an address.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -97,11 +102,16 @@ pub struct Connected {
     /// dial through a proxy).
     pub peer: Option<SocketAddr>,
     pub local: Option<SocketAddr>,
+    /// The reset of the stream after its bytes, for a relay whose other side was
+    /// cut. Call it after the last write and before the drop of `io`. A wrapper
+    /// that puts another stream in `io` keeps it only when it holds no byte
+    /// itself. None: the way has no such call.
+    pub reset: Option<ResetWhenSent>,
 }
 
 impl Connected {
     pub fn new(io: BoxedIo) -> Connected {
-        Connected { io, peer: None, local: None }
+        Connected { io, peer: None, local: None, reset: None }
     }
 }
 

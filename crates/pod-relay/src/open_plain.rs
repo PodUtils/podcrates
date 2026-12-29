@@ -40,7 +40,7 @@ pub(crate) async fn connect(config: &WsClientConfig, token: &str) -> Result<Rela
         tokio::time::timeout(config.timeout, upgrade_taking(tcp, &host_header, &at.path, token, &extra))
             .await
             .map_err(|_| ConnectError::Timeout { step: "the WebSocket upgrade", after: config.timeout })??;
-    let connected = pod_core::Connected { io: Box::new(tcp), peer, local };
+    let connected = pod_core::Connected { peer, local, ..pod_core::Connected::new(Box::new(tcp)) };
     let session = RelaySession::over_cleartext(connected, pending, config.idle_timeout, WRITE_TIMEOUT);
     Ok(session.with_limits(config.limits).with_taken(offer))
 }

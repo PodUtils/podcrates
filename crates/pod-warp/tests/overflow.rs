@@ -108,7 +108,7 @@ impl Dial for CappedDial {
                 .map_err(|e| Failure::io(Stage::Connect, "connecting capped relay", e))?;
             let (tx, rx) = watch::channel(false);
             self.triggers.lock().unwrap().push(tx);
-            Ok(Connected { io: Box::new(CappedStream { inner: tcp, cut: rx }), peer: Some(self.edge), local: None })
+            Ok(Connected { peer: Some(self.edge), ..Connected::new(Box::new(CappedStream { inner: tcp, cut: rx })) })
         })
     }
 }
