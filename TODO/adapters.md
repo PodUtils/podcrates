@@ -92,7 +92,7 @@ crates" of 2026-11-05.
 **Milestone:** M3
 **Priority:** P1
 **Effort:** L
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -213,6 +213,8 @@ step of `live.yml`, the adoption trials and the hand-off of the freeze).
   endpoint; T-339 adds its step), the CI of the push, the adoption trials.
 - Before the release: the main session reserves the name `pod-warp` on
   crates.io if it is not reserved.
+
+2026-12-29. Commits `601571e0b`, `133f97a48`, `1f184f3f3`, `c732690e3`. T-335 to T-339 have the other parts. Tests: `a_varint_and_a_capsule_read_back`, `the_api_bases`, `live_register_connect_and_trace`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `live.yml` run 47252651682 passed the live test of `pod-warp`.
 
 # T-029: `pod-cloudflare`: the edge client, the tunnel and the quick tunnels (the base of podnet)
 
@@ -1001,7 +1003,7 @@ needs the HTTP/3 of T-337).
 **Milestone:** M3
 **Priority:** P1
 **Effort:** L
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -1066,6 +1068,8 @@ C217.
   at `e046560`, 30 files, 0 changes.
 - What remains: the adoption trials, T-412 (podnet) and T-413 (podssh),
   then the COORD issue of the freeze to podnet and podssh.
+
+2026-12-29. Commits `086d27824`, `dfd0c0f7d`, `ca4ad46b3`. T-412 and T-413 did the adoption trials. COORD-075 (#135) is the freeze. Tests: `a_closed_session_is_replaced`, `the_lookup_order_of_the_warp_socket`, `live_register_connect_and_trace`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plant `warp-live-drain-closes-at-once`. The `live.yml` run 47252651682 passed `live_register_connect_and_trace`.
 
 # T-393: `pod-netstack`: the TCP timeout, the keepalive and no Nagle of each socket as settings, for `WarpNet` (podnet issue 125, podssh)
 
@@ -3708,7 +3712,7 @@ cargo test -p pod-relay --lib rank_list
 **Milestone:** M3
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -3747,6 +3751,11 @@ cargo test -p pod-testkit --all-features
 sh scripts/plant-each.sh warp-odd-field-costs-the-device
 ```
 
+## Done
+
+
+2026-12-29. Commit `10b8fc235`. Tests: `a_field_of_an_unknown_form_is_left_out_alone`, `a_team_device_registers_with_the_form_of_a_real_answer`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plant `warp-odd-field-costs-the-device`.
+
 # T-4524: `pod-warp`: a new TUN session sends TCP at once, and the caller filters its packets (PodUtils/podnet#1075)
 
 **Source:** PodUtils/podnet#1075, the last section; the ask of podnet for item N5 of the needs of dot-bridge (Azathothas/ToolKit).
@@ -3754,7 +3763,7 @@ sh scripts/plant-each.sh warp-odd-field-costs-the-device
 **Milestone:** M3
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -3783,6 +3792,11 @@ sh scripts/plant-each.sh warp-odd-field-costs-the-device
 cargo test -p pod-warp --lib -- tun::
 sh scripts/plant-each.sh warp-tun-first-syn-late
 ```
+
+## Done
+
+
+2026-12-29. Commits `10b8fc235`, `0ad65643d`. Tests: `a_new_session_sends_a_syn_at_once_and_until_an_answer`, `the_filter_decides_on_each_packet_of_the_two_ways`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plant `warp-tun-first-syn-late`.
 
 # T-4531: `pod-cloudflare`: cloudflared 2026.12.2: the edge gets TLS 1.3 alone, and the pin moves
 

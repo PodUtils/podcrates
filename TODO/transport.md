@@ -11376,7 +11376,7 @@ sh scripts/plant-each.sh netstack-address-of-a-reset-goes-first
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -11407,6 +11407,11 @@ cargo test -p pod-netstack --all-features --test tail
 sh scripts/plant-each.sh netstack-time-wait-drops-unread-bytes
 python3 -I scripts/check-vendor.py
 ```
+
+## Done
+
+
+2026-12-29. Commit `c2f720fdb`. Tests: `a_reader_that_stands_still_past_time_wait_loses_no_byte`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plant `netstack-time-wait-drops-unread-bytes`. This run includes `scripts/check-vendor.py`.
 
 # T-4583: `pod-netstack`: a bound on the packets of a pass makes several streams fall to 1 % of their rate
 
@@ -11489,7 +11494,7 @@ sh scripts/plant-each.sh netstack-packet-larger-than-asked netstack-packet-buffe
 **Milestone:** M1
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -11515,3 +11520,8 @@ cargo test -p pod-netstack --all-features --lib fin_reset::
 sh scripts/plant-each.sh netstack-reset-after-the-end-is-an-error
 python3 -I scripts/check-vendor.py
 ```
+
+## Done
+
+
+2026-12-29. Commit `8467a3edf`. Tests: `a_reset_after_the_fin_of_the_peer_is_an_end_for_the_reader`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plant `netstack-reset-after-the-end-is-an-error`. This run includes `scripts/check-vendor.py`.

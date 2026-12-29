@@ -6143,7 +6143,7 @@ poll_lanes`: 9 passed; the crate: 190 passed.
 **Milestone:** M2
 **Priority:** P3
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -6169,6 +6169,8 @@ cargo test --manifest-path fuzz/Cargo.toml --lib
 
 - Part, 2026-11-13: `Cargo.toml` sets `[profile.dev.package.kcp] overflow-checks = false`. The test `a_panic_of_the_task_ends_the_stream_with_an_error` uses a carrier that panics in `recv`; the plant `link-udp-panic-hangs-the-stream` moved to it and fails it. `fuzz/Cargo.toml` keeps the checks. Open: #139 (COORD-079) asks podnet to set the same profile; podnet sets it with its take of the udp carrier (PodUtils/podnet#527).
 - Part, 2026-11-14: `docs/upstream/kcp-0.6.0-wrapping.patch` holds the fix for `kcp` 0.6.0 (`timediff` with `wrapping_sub`; `update_ack` in 64 bits with saturation; `peeksize` with `usize::from(frg) + 1`); it applies to the source of the crate with `patch -p1`. The patch stays in `docs/upstream/` as a record of the fix. No session sends it to another project (the ruling "Vendoring", 2026-11-25).
+
+2026-12-29. Commits `94612901c`, `602c6d351`. `kcp` has no overflow checks in the dev profile. The fix is in `docs/upstream/kcp-0.6.0-wrapping.patch`. COORD-079 (#139) asked podnet for the same profile. Tests: `a_panic_of_the_task_ends_the_stream_with_an_error`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plant `link-udp-panic-hangs-the-stream`. This run includes the test of the fuzz targets.
 
 # T-531: `pod-netstack`: tests of a far end that closed first and of the packets held while the queue out is full (PodUtils/podssh#231)
 
@@ -18072,7 +18074,7 @@ cargo test -p pod-rdcleanpath --all-features
 **Milestone:** M2
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -18110,6 +18112,11 @@ cargo test -p pod-relay --all-features --test pair_layered --test pair_code --te
 cargo test -p pod-relay-serve --all-features --test ssh_reverse_sign
 sh scripts/plant-each.sh relay-layer-mark-unknown-taken relay-t1407-once-not-stored
 ```
+
+## Done
+
+
+2026-12-29. Commits `61c2b41f6`, `0452befde`, `e04a81cee`, `4f7f257af`. Tests: `an_unknown_mark_is_refused_and_no_error_holds_the_token`, `an_operator_that_does_not_read_the_mark_is_refused_and_opens_no_session`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plants `relay-layer-mark-unknown-taken`, `relay-t1407-once-not-stored`.
 
 # T-4523: `pod-relay`: one stream past the limits of a relay's session and past the loss of a relay, and the limits as a document
 
@@ -18651,7 +18658,7 @@ sh scripts/plant-each.sh portal-stalled-target-kept
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -18702,6 +18709,11 @@ cargo test -p pod-relay-serve --all-features conform
 cargo test -p pod-relay-serve --all-features --test relay_limits
 sh scripts/plant-each.sh relay-serve-conform-newer-fails relay-serve-conform-closes-any
 ```
+
+## Done
+
+
+2026-12-29. Commits `ead47fb03`, `471b04870`, `a94532a2c`, `1b30b21f7`, `5c1fb3e0f`. Tests: `a_newer_contract_passes_with_a_remark_while_its_parts_hold`, `an_older_contract_names_the_part_that_it_lacks`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plants `relay-serve-conform-newer-fails`, `relay-serve-conform-closes-any`.
 
 # T-4535: `pod-portal`: each login refused on a host with many sockets, memory that grows with the logins, and four small faults of the second trial
 
@@ -18843,7 +18855,7 @@ sh scripts/plant-each.sh relay-mailbox-message-unbounded
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -18864,6 +18876,11 @@ The text frames to a reverse socket wait in a queue with no bound. A node that s
 cargo test -p pod-relay-serve --all-features --lib ssh::reverse::outbox
 sh scripts/plant-each.sh relay-text-of-a-node-unbounded
 ```
+
+## Done
+
+
+2026-12-29. Commits `727d90bb7`, `281145c87`. Tests: `text_that_a_node_does_not_read_ends_its_socket_at_a_bound`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plant `relay-text-of-a-node-unbounded`.
 
 # T-4554: `pod-link`, `pod-portal`, `pod-relay-core`, `pod-relay-serve`: the smaller places where memory or a file only grows
 
@@ -19233,7 +19250,7 @@ sh scripts/plant-each.sh relay-split-road-lost relay-serve-conform-split-unserve
 **Milestone:** M4
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -19266,6 +19283,11 @@ A byte cap still makes the client forget the old cap. A test counts the requests
 cargo test -p pod-relay --all-features --test reads
 sh scripts/plant-each.sh relay-reads-setting-ignored
 ```
+
+## Done
+
+
+2026-12-29. Commits `573374e11`, `de2e02e35`. Tests: `each_setting_reads_as_often_as_it_says`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plant `relay-reads-setting-ignored`.
 
 # T-4576: `pod-relay`, `podrelay`: a relay says its queue and its byte cap in the frames that a client reads
 

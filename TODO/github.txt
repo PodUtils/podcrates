@@ -127,7 +127,7 @@
 120 issue open
 121 issue open
 122 issue open
-123 issue open
+123 issue closed
 124 issue closed
 125 issue closed
 126 issue closed

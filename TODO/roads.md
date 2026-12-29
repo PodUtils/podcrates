@@ -8822,7 +8822,7 @@ T-039 is done.
 **Milestone:** M4
 **Priority:** P1
 **Effort:** L
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -8882,3 +8882,8 @@ cargo test -p pod-relay-serve --all-features --test nets --test nets_state --tes
 sh scripts/plant-each.sh net-removed-member-keeps-its-legs net-serial-lost-after-a-deletion \
   net-proof-of-another-relay net-serial-past-its-issue
 ```
+
+## Done
+
+
+2026-12-29. Commits `d036c06c0`, `298a237fd`, `3f1f52a71`, `d526c99d6`, `51b053aec` and the commits before them. Tests: `a_leg_needs_both_keys_in_one_list`, `crates/pod-relay-serve/tests/nets.rs`, `crates/pod-relay-serve/tests/nets_state.rs`, `crates/pod-relay-serve/tests/nets_client.rs`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. The `plants` run 51953414259 caught the plants `net-removed-member-keeps-its-legs`, `net-serial-lost-after-a-deletion`, `net-proof-of-another-relay`, `net-serial-past-its-issue`. This run includes `scripts/net-index-vectors.py` and the `wasm` job.

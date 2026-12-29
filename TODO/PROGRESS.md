@@ -1,42 +1,15 @@
 # Progress
 
-`TODO/INDEX.md` holds 1715 entries: 222 open, 97 partial, 11 blocked, 1385 done.
+`TODO/INDEX.md` holds 1715 entries: 222 open, 81 partial, 11 blocked, 1401 done.
 
 ## State
 
-- `v0.99.0` is the next release (`docs/releases/v0.99.0.md`): less memory for each session, one allocator, and the waits of `pod-netstack`.
-- `v0.98.1` (`docs/releases/v0.98.1.md`): the faults of `pod-netstack` that a hostile TCP peer reached, a loss of bytes, and `podportal`.
-- `v0.98.0` is out (tag at `06dd66fc`; `docs/releases/v0.98.0.md`): the relay road and `podportal`.
-- `v0.97.0` (`docs/releases/v0.97.0.md`): T-4521 and T-4524, at `ca4ad46b`.
-- `v0.96.0` is out (tag at `cc4a4220`; `docs/releases/v0.96.0.md`), with the hand-off COORD-187 (#354).
-- An earlier release: `v0.93.0` at `08684365` (`docs/releases/v0.93.0.md`): the
-  GitHub release, the signed `SHA256SUMS`, 20 assets and the images of
-  `ghcr.io/podutils` (release run 48491341938). Its hand-off is COORD-185
-  (#335); it replaces COORD-183 (#328, closed). The hand-off of the test
-  machines is COORD-161 (#287). The dry run of `publish.yml` on the tag
-  passes (run 48491894330): T-4350 is proven.
+- `v0.99.0` is out (tag at `33fb09fc`; `docs/releases/v0.99.0.md`): less memory for each session, one allocator, and
+  the waits of `pod-netstack`. Its known limits are in its notes (among them T-4642 and T-4643).
 - The runs of GitHub Actions start on a push and on a schedule, and the
   dispatch probe passes (T-2411 done): dispatch each workflow directly.
-- Red runs, each with its entry: the scheduled `record-issues.yml` is red
-  on `main` for the maps of #326 and #327 (the record of round4 and round5
-  maps them: T-3980, T-4190, T-4191). `upstream.yml`: one changed block of
-  `pod-relay-serve` (T-3369). `guest.yml`: T-4320 (fixed on round5).
-  `services.yml`: T-4175 (fixed on round5); T-1096 (the timeout of
-  `freedos-image`); T-1415 opens again on a second 5xx of
-  `magic-wormhole-mailbox`. `plants.yml`: round5 regenerated the plants.
-  `nightly.yml`: the qemu-user cross jobs (`pod-dns` `doh_json`: T-3890; the
-  time bounds of `pod-iroh`: T-916, T-938; the riscv64 shards: T-4165,
-  partial), macOS (`ssh_mint`: T-3891, partial), Windows (`pod-relay-serve` and macOS `pod-testkit` builds: T-4160, partial;
-  `pod-proxy` `fetch`: T-3892; `pod-link` `irc` on ARM64: T-3893); each waits for its
-  next nightly.
-- Fixed on `main`, each waiting for its next run: `fuzz.yml` (T-2371);
-  `plants.yml` (T-2373, T-3626); `nightly.yml` on Windows and macOS
-  (T-2372). `deny.yml` is green at `1be947c`; its ignore of
-  RUSTSEC-2026-0620 for 4.1.3 waits for T-1720. `services.yml`: the TLS
-  failure of the two Least Authority services is T-1741. The record maps
-  the test machines #322 and #324 to T-3895.
-- `ci` was red at `1be947c9` and `24fd12e8` by the userns tests `ids` and
-  `reap` of `pod-enter` (T-4005, fixed on `main`).
+- On `33fb09fc`, `ci`, `plants`, `deny`, `adoption`, `secrets` and `release` are green. Red: `upstream.yml` (run
+  52526113349). `plants.yml`, `nightly.yml` and `services.yml` wait for a run on the head of `main`.
 - The owner's ruling "Relays" (GitHub #312, 2026-12-08): podcrates owns the
   ssh, DERP and iroh relays end to end. The answer is on #312; the plan is
   T-3100 to T-3114 (call C1687).
@@ -82,6 +55,17 @@
 
 ## Work order
 
+First, in this order. The branches are in `docs/HANDOFF.md`, "Local branches that wait".
+
+1. Merge `door-again`.
+2. Review and merge `fix-closes` (T-4642, T-4643) and `manifest-2` (T-4588, T-4644).
+3. Review and merge `list-100`, `budget-100`, `reset-100`, `stall-night`, then `dial-100` with its security review, then
+   `night-100` (T-4591).
+4. The red run of `upstream.yml` (T-4592), the runs on the head of `main`, and the pull requests of Dependabot.
+5. T-4589 and T-4590.
+
+Then the order below.
+
 Finish each entry, close it in place, change this page in the same commit,
 then take the next one. Inside a milestone, take the entries in this
 order. A crate is released on the day that its entry is done
@@ -103,7 +87,7 @@ T-3891, T-3892 and T-3893 (both wait for the next nightly on Windows). Then the 
 (and T-2048, T-2049, T-3016, T-3018), T-4398 and T-4399 (the faults of the deployments that the first live run of
 `podrelay conform` found; they wait for the operator), T-3111, T-4480, T-3112. Beside it: the rest of the daemon:
 T-3348; the documents: T-3355, T-3356; then
-T-3014, T-3151 (partial: the pins moved; the run of `ci` on GitHub is open). Then the sibling asks of the triage of 2026-12-09: T-3854, T-3980 (`pod-dns`,
+T-3014. Then the sibling asks of the triage of 2026-12-09: T-3854, T-3980 (`pod-dns`,
 PodUtils/podssh#415; it asks podnet first by a COORD issue).
 Then the sibling asks of the triage of 2026-12-08:
 T-3352 (a job of CI as root in a
@@ -157,8 +141,7 @@ Then the ruling "Discipline": T-692 (`pod-lab`, part 2), T-700
 (`pod-manual`: the take of each consumer; its findings T-704 and T-705),
 T-768 (a late spare of `pod-session`), T-703 (the issues against the
 record) and T-702 (the installer). Then the move of podssh
-(PodUtils/podssh#248): T-030, T-039; T-036. Then the link carriers of M2
-for podnet: T-526. Then the items below, in order.
+(PodUtils/podssh#248): T-030, T-039; T-036. Then the items below, in order.
 
 1. **The two studies** (`docs/research/dig-study.md` and
    `docs/research/ingest-study.md`): T-812 (a measurement of the
@@ -181,15 +164,14 @@ for podnet: T-526. Then the items below, in order.
    (a stream-aware ARQ, when podnet asks), T-214 and T-215 (`pod-transit`,
    `pod-wormhole`). Then: T-030 (`pod-cloudflare`), T-302 (`pod-egress`),
    T-039 (`pod-ts`). The rest of `pod-warp`:
-   T-339 (the trial patches and the live run), T-482, T-481, T-470, T-410,
+   T-482, T-481, T-470, T-410,
    T-409; T-407 (the fuzz targets of the server face of `pod-proxy`).
    T-121 and T-124 (the asks of podnet).
 5. **M6, the crates of podvm:** T-207 (`pod-netlab`, partial): T-345 (the
    probes) and T-346 (the world), which podvm's lab guest takes; T-347
    after both, then T-348; `exec_attached` of `pod-incus` when
    PodUtils/podvm@T-1722 asks for it. T-649 (a FAT image writer,
-   PodUtils/podvm#386) is not urgent. T-448 (partial: the text of FUSE in
-   `pod-enter` is right; its Prove waits for a green `ci`); T-444 (the probe rows of the namespace and FUSE rungs;
+   PodUtils/podvm#386) is not urgent. T-444 (the probe rows of the namespace and FUSE rungs;
    the rows of podswarm alone wait). T-040 (the trials of podvm) goes
    with each import. T-190 (a large blob as parallel ranges,
    PodUtils/podnet#437) after podvm asks for it.
@@ -203,7 +185,7 @@ for podnet: T-526. Then the items below, in order.
    `a_session_moves_before_each_cap` under load); then T-124 (the failover of the reverse road across the
    relays of several operators, the ruling "Open questions"), T-121 (the
    asks of podnet); then T-197 (`pod-netstack`).
-8. **M3, the adapters:** T-028, T-030.
+8. **M3, the adapters:** T-030.
 9. **M4, the roads:** T-131 (a defect of `pod-gsr` on Windows ARM64)
    first; then T-036, T-039.
 10. **M5, the upkeep:** T-1343 (partial: the moves of step 2 in the other
@@ -214,7 +196,7 @@ for podnet: T-526. Then the items below, in order.
     the tests copy), T-1044 (the doc tests that the checks for Windows and
     macOS do not compile), T-1146 (the comments of `pod-natprobe` in
     ASD-STE100), T-1463 (a check that stops a `to_string()` of a failure),
-    T-1460, T-1453; T-789, T-766, T-780 (a test that
+    T-1460, T-1453; T-780 (a test that
     reads the pipes of its child after the child ends), T-781 (the findings
     of the study of zmux for the consumers); T-312 (a code fence
     that is not closed in the record). A "port" entry for each change that
@@ -224,7 +206,7 @@ for podnet: T-526. Then the items below, in order.
     facts of RFC 5780 of a STUN server), T-351 (a host that gives no answer
     to one runner reddens `services.yml`), T-371 (the same class for the DNS
     watches, `stun-binding` and the HTTP client), T-356 (sish and sandhole),
-    T-357 (gs-netcat). T-359 and T-360 go with T-028 (item 4); T-361 goes
+    T-357 (gs-netcat). T-359 and T-360 go with `pod-warp` (item 4); T-361 goes
     with T-036 (item 9). T-1651 (a pinned actionlint for the workflows).
 11. **M7, the widened scope of podvm:** T-062 after M6, with T-447 (the
     direct boot of a Linux guest for `pod-microvm`); T-241 (the

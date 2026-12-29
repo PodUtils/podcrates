@@ -5437,7 +5437,7 @@ variant waits until the podswarm session starts.
 **Milestone:** M6
 **Priority:** P3
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -5478,6 +5478,11 @@ with the first green `ci` run of `pod-enter`.
 cargo test -p pod-enter --all-features
 cargo todo remap crates/pod-enter/src/fuse.rs
 ```
+
+## Done
+
+
+2026-12-29. Commit `96bd3efe9`. The text of `crates/pod-enter/src/fuse.rs` gives the condition of `mount(2)`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. This run includes the tests of `pod-enter`.
 
 # T-485: `pod-hostprobe`: a reader of the report beside its writer, so that `podvm run` reads its probe cache (PodUtils/podvm#291)
 

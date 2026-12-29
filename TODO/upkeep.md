@@ -2474,7 +2474,7 @@ The next nightly proves macOS.
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -2540,6 +2540,8 @@ cargo test -p pod-relay --all-features --test http_road_one_h2
 ## Done
 
 2026-11-25 (partial): `nightly.yml` run 45504345202 at `6f5f4951`: the job `cross (riscv64gc-unknown-linux-musl, riscv64)` passed `pod-guest`, `pod-egress` (`vless`) and `pod-link` (`poll`), the tests of this entry, in each of the last two nightlies (45452272145, 45504345202). In this run `pod_guest` took 58 s, `vless` 147 s and `poll` 44 s. Set to `partial`; set to `done` when a third nightly passes.
+
+2026-12-29. Commit `b78d6b9ad` scales the bounds under an emulator. Tests: `a_black_screen_or_the_first_screen_again_is_not_ready`, `http1_alone_carries_packet_up_and_stream_up_on_two_connections`, `crates/pod-link/tests/poll.rs`, `crates/pod-relay/tests/http_road_one_h2.rs`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. In the `nightly.yml` run 52269904666 the riscv64 jobs ran `pod_guest`, `vless`, `poll` and `http_road_one_h2` with exit 0. This is the third nightly that passed them. Other binaries of that run failed.
 
 # T-779: `pod-identity`: one stack of curve25519 and of SHA-2: take `ed25519-dalek` 3
 
@@ -2795,7 +2797,7 @@ pass_clear` (3 passed). The next nightly checks ppc64le.
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -2838,6 +2840,8 @@ cargo test -p pod-wormhole --all-features --test board
 ## Done
 
 2026-11-25 (partial): `nightly.yml` run 45504345202 at `6f5f4951`: the job `cross (armv7-unknown-linux-musleabihf, arm)` passed `pod-wormhole` (`board`), the two tests of this entry, in each of the last two nightlies (45452272145, 45504345202). Set to `partial`; set to `done` when a third nightly passes.
+
+2026-12-29. No commit changes the two tests. The cause of the one failure is not known. Tests: `a_board_puts_takes_and_clears_a_note`, `a_bad_topic_or_payload_is_refused_before_a_connection`. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. In the `nightly.yml` run 52269904666 the armv7 jobs ran `board` with exit 0. This is the third nightly that passed it. Other binaries of that run failed.
 
 # T-790: `pod-services`: the Syncthing relay of the device DVWOU27 moved to 1.168.112.83
 
@@ -9697,7 +9701,7 @@ Skip the `/` and `/proc` half with one line when `pod_testkit::host::emulated()`
 **Milestone:** M5
 **Priority:** P3
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -9723,6 +9727,10 @@ cargo todo check
 
 The proof of the move is a green `ci` run (`.github/workflows/ci.yml`) with the new pins.
 
+## Correction
+
+2026-12-29: `ci.yml` has eight musl targets, not nine. The `static` matrix of the `ci` run 51953414186 shows them.
+
 ## Done
 
 2026-12-10, commit `3d56f6e3`. Read on 2026-12-10: static-pkgs publishes the releases `zig-0.17.1` and `cargo-zigbuild-0.24.1`, each with `SHA256SUMS` and `SHA256SUMS.sigstore.json`; the sums of the entry match. It does not publish zig 0.16.0, so the move needs the trial of step 1.
@@ -9733,6 +9741,8 @@ The proof of the move is a green `ci` run (`.github/workflows/ci.yml`) with the 
 - `scripts/fetch-zig.sh` and `zig-mirrors.txt` stay for podnet and podssh until they move.
 - Proved here: `zig-tools.sh` and `cloud-setup.sh x86_64-unknown-linux-musl` fetch both archives with the pins (a second run uses the files), `zig version` prints `0.17.1`, `cargo-zigbuild --version` prints `0.24.1`, and `check-workflows.py` passes. `cargo zigbuild --release --target x86_64-unknown-linux-musl` of `static-probe` and `static-probe-lean` passes with zig 0.17.1 and cargo-zigbuild 0.24.1; `static-probe-lean` is a statically linked ELF and runs.
 - Open: the nine musl targets of `ci.yml` with zig 0.17.1 and the static proof, in a run of `ci` on GitHub. When it fails and the code cannot be fixed, step 3 applies (a COORD issue `(to static-pkgs)` for zig 0.16.0 as a mirror package); then restore the pins `0.16.0` and `0.23.4` of the revision before this commit. The release `SHA256SUMS.sigstore.json` is not checked in CI.
+
+2026-12-29. Commit `3d56f6e3c`. The pins are zig 0.17.1 and cargo-zigbuild 0.24.1. The `ci` run 51953414186 on `94f32ef08` (v0.98.1) passed. Each `static` job of a musl target passed with these pins.
 
 # T-3231: `pod-tls`: `crypto::ring_hybrid()` and `crypto::ring_classical()`, so no consumer calls the deprecated ring provider (PodUtils/podnet#975)
 
