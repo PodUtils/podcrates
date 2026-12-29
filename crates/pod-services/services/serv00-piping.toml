@@ -1,5 +1,5 @@
-# A third public Piping Server, on the free hosting of serv00: a consumer
-# asks it when ppng.io and piping.onrender.com failed (PodUtils/podssh#238).
+# A public Piping Server on the free hosting of serv00: a consumer asks it
+# when ppng.io failed (PodUtils/podssh#238).
 id = "serv00-piping"
 kind = "piping"
 party = "a user of serv00 (kokoro), on the free hosting of serv00"

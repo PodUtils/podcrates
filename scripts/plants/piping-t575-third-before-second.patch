@@ -8,7 +8,7 @@ diff --git a/crates/pod-piping/src/server.rs b/crates/pod-piping/src/server.rs
 -    servers.map(|e| Server { host: e.host().to_ascii_lowercase(), port: e.port(), prefix: String::new() }).collect()
 +    let mut all: Vec<Server> =
 +        servers.map(|e| Server { host: e.host().to_ascii_lowercase(), port: e.port(), prefix: String::new() }).collect();
-+    all.swap(1, 2);
++    all.swap(0, 1);
 +    all
  }
  
