@@ -27,12 +27,18 @@ host=$(rustc -vV | sed -n 's/^host: //p')
 [ -n "$host" ] || { echo "test-limited.sh: no host triple from rustc" >&2; exit 1; }
 var=CARGO_TARGET_$(printf %s "$host" | tr 'a-z.-' 'A-Z__')_RUNNER
 
+runner=limit.sh
+case ${TEST_PART:-} in
+    1|2) runner=test-part.sh ;;
+    "") ;;
+    *) exit 64 ;;
+esac
 failed=0
 echo "== test binaries, limit $binary s each"
-env "$var=sh $here/limit.sh $binary" cargo test "$@" --tests || failed=$((failed + 1))
+env "$var=sh $here/$runner $binary" cargo test "$@" --tests || failed=$((failed + 1))
 echo "== doc tests, limit $doc s"
 # --doc ignores doctest = false of the library: the doc tests of pod-h2 name h2, not pod_h2;
 # those of pod-smoltcp need features that no crate turns on.
-sh "$here/limit.sh" "$doc" cargo test "$@" --exclude pod-h2 --exclude pod-smoltcp --doc || failed=$((failed + 1))
+[ "${TEST_PART:-}" = 2 ] || sh "$here/limit.sh" "$doc" cargo test "$@" --exclude pod-h2 --exclude pod-smoltcp --doc || failed=$((failed + 1))
 echo "test runs that failed: $failed"
 test "$failed" -eq 0

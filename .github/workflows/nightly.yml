@@ -20,10 +20,6 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: never
-  ZIG_VERSION: 0.17.1
-  ZIG_SHA256: d4c9a0128044a12e7c56b8da0a81bd307c7f8cc4e0be38fc734b7af4ed9d8682
-  ZIGBUILD_VERSION: 0.24.1
-  ZIGBUILD_SHA256: 3998775f170be8a24708d75f08f6778593f5cf334a1e697dac7e82dee4e76b79
 
 jobs:
   test:
@@ -32,7 +28,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel, windows-2025, windows-11-arm]
+        runner: [macos-15, windows-2025, windows-11-arm]
+        include:
+          - { runner: macos-15-intel, part: 1 }
+          - { runner: macos-15-intel, part: 2 }
     defaults:
       run:
         shell: bash
@@ -67,6 +66,8 @@ jobs:
       # (T-1303): a binary that does not end fails with its name, and the
       # step goes on to the next one. The log has the seconds of each binary.
       - name: Test
+        env:
+          TEST_PART: ${{ matrix.part }}
         run: |
           if [ "${{ matrix.runner }}" = windows-11-arm ]; then
             sh scripts/ci/test-limited.sh 300 600 --locked --workspace --all-features --no-fail-fast --exclude pod-gsr
@@ -114,7 +115,7 @@ jobs:
       # settings with no root of the test in them: a server that the root
       # signs is refused.
       - name: The trust settings of macOS, read
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.part != 2
         timeout-minutes: 15
         env:
           POD_TLS_TEST_STORE_ROOT: ${{ runner.temp }}/store-root.cer
@@ -194,110 +195,23 @@ jobs:
       - name: The gate of E2-1 (pod-link, udp)
         run: cargo test --locked --release -p pod-link --all-features --test udp_loss -- --include-ignored --nocapture --test-threads=1
 
-  # A slow target runs its test binaries in shards, each a job that builds
-  # all and runs its share (scripts/ci/test-shard.py). One job of riscv64
-  # needed 127 to more than 150 minutes, and the jobs of arm, armv7 and
-  # powerpc64le 75 to 85 of their 90 (T-938): a shard of riscv64 needs
-  # about 52 minutes, a shard of the others about 58.
   cross:
-    name: >-
-      cross (${{ matrix.target }}${{ matrix.shards && format(', {0} of {1}', matrix.shard, matrix.shards) || '' }}${{
-      matrix.package && format(', {0} with the dependencies at opt-level {1}', matrix.package, matrix.opt) || '' }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { target: aarch64-unknown-linux-musl, qemu: arm64 }
-          - { target: armv7-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 1 }
-          - { target: armv7-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 2 }
-          - { target: arm-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 1 }
-          - { target: arm-unknown-linux-musleabihf, qemu: arm, shards: 2, shard: 2 }
-          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 1, skip: pod-iroh }
-          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 2, skip: pod-iroh }
-          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 3, skip: pod-iroh }
-          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, shards: 4, shard: 4, skip: pod-iroh }
-          - { target: i686-unknown-linux-musl, qemu: "" }
-          - { target: loongarch64-unknown-linux-musl, qemu: loong64 }
-          - { target: powerpc64le-unknown-linux-musl, qemu: ppc64le, shards: 2, shard: 1 }
-          - { target: powerpc64le-unknown-linux-musl, qemu: ppc64le, shards: 2, shard: 2 }
-          # The tests of pod-iroh on riscv64 (T-916, step 2 of T-978): the
-          # dependencies at opt-level 2 pass them in 4 minutes; at opt-level
-          # 0 the crypto is so slow that a timer of the stack ends the
-          # session. The shards above skip the package.
-          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, package: pod-iroh, opt: 2 }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Toolchain and target
-        run: |
-          sh scripts/retry.sh rustup toolchain install
-          sh scripts/retry.sh rustup target add ${{ matrix.target }}
-      # The crates of the lock files from the cache of this job (T-355,
-      # call C152): no download of a crate that a run before took.
-      - name: The cache of the registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: registry-v1-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'fuzz/Cargo.lock') }}
-          restore-keys: registry-v1-${{ runner.os }}-
-      # The archives of zig and cargo-zigbuild from the cache, each one
-      # checked by its SHA-256 (T-355): no build of cargo-zigbuild.
-      - name: The cache of zig and cargo-zigbuild
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ runner.temp }}/tools/zig/*.tar.gz
-            ${{ runner.temp }}/tools/bin/*.tar.gz
-          key: zig-${{ env.ZIG_SHA256 }}-${{ env.ZIGBUILD_SHA256 }}
-      - name: zig and cargo-zigbuild
-        run: sh scripts/ci/zig-tools.sh "$RUNNER_TEMP/tools"
-      - name: QEMU for the target
-        if: matrix.qemu != ''
-        run: sh scripts/binfmt.sh ${{ matrix.qemu }}
-      - name: Build the tests
-        env:
-          PACKAGE: ${{ matrix.package }}
-          OPT: ${{ matrix.opt }}
-          SKIP: ${{ matrix.skip }}
-        run: |
-          set -eu
-          set -- --workspace
-          if [ -n "$PACKAGE" ]; then set -- -p "$PACKAGE"; fi
-          if [ -n "$OPT" ]; then set -- "$@" --config "profile.dev.package.\"*\".opt-level=$OPT"; fi
-          cargo zigbuild --locked "$@" --all-features --tests --target ${{ matrix.target }} \
-            --message-format=json > "$RUNNER_TEMP/build.json"
-          python3 -c 'import json,sys
-          for line in open(sys.argv[1]):
-              m = json.loads(line) if line.startswith("{") else {}
-              if m.get("reason") == "compiler-artifact" and m.get("executable") and m["profile"]["test"]:
-                  print(m["manifest_path"].rsplit("/", 1)[0], m["executable"])' "$RUNNER_TEMP/build.json" > "$RUNNER_TEMP/all.txt"
-          if [ -n "$SKIP" ]; then
-            awk -v skip="$SKIP" '{ n = split($1, p, "/"); if (p[n] != skip) print }' "$RUNNER_TEMP/all.txt" \
-              > "$RUNNER_TEMP/kept.txt"
-            mv "$RUNNER_TEMP/kept.txt" "$RUNNER_TEMP/all.txt"
-          fi
-          wc -l < "$RUNNER_TEMP/all.txt"
-          python3 -I scripts/ci/test-shard.py --self-test
-          python3 -I scripts/ci/test-shard.py "${{ matrix.shards || 1 }}" "${{ matrix.shard || 1 }}" \
-            "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/tests.txt"
-      # One binary that does not end is a failed binary, not the end of the
-      # job: the longest binary needs 1500 to 2700 s under riscv64 (T-938).
-      # Each line names the package, so that scripts/ci/emulated-seconds.txt
-      # can come from the log.
-      - name: Run the tests
-        run: |
-          set -u
-          failed=0
-          root=$PWD
-          while read -r dir exe; do
-            echo "== ${dir##*/} $exe"
-            (cd "$dir" && sh "$root/scripts/ci/limit.sh" 2700 "$exe") || failed=$((failed + 1))
-          done < "$RUNNER_TEMP/tests.txt"
-          echo "test binaries that failed: $failed"
-          test "$failed" -eq 0
+          - { target: aarch64-unknown-linux-musl, qemu: arm64, parts: '[1,2]' }
+          - { target: armv7-unknown-linux-musleabihf, qemu: arm, parts: '[1,2]' }
+          - { target: arm-unknown-linux-musleabihf, qemu: arm, parts: '[1,2]' }
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, parts: '[1,2,3,4]', skip: pod-iroh }
+          - { target: i686-unknown-linux-musl, qemu: '', parts: '[1]' }
+          - { target: loongarch64-unknown-linux-musl, qemu: loong64, parts: '[1,2]' }
+          - { target: powerpc64le-unknown-linux-musl, qemu: ppc64le, parts: '[1,2]' }
+          - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, parts: '[1]', package: pod-iroh }
+    uses: ./.github/workflows/nightly-cross.yml
+    with:
+      target: ${{ matrix.target }}
+      qemu: ${{ matrix.qemu }}
+      parts: ${{ matrix.parts }}
+      package: ${{ matrix.package || '' }}
+      skip: ${{ matrix.skip || '' }}
