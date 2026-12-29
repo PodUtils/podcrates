@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1715 entries: 222 open, 72 partial, 11 blocked, 1410 done.**
+**1715 entries: 222 open, 71 partial, 11 blocked, 1411 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 12 | 31 | 0 | 385 | 428 |
-| P2 | 107 | 22 | 7 | 744 | 880 |
+| P2 | 107 | 21 | 7 | 745 | 880 |
 | P3 | 103 | 17 | 4 | 275 | 399 |
-| **All** | 222 | 72 | 11 | 1410 | 1715 |
+| **All** | 222 | 71 | 11 | 1411 | 1715 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1761,4 +1761,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4642](relay.md) | P2 | S | M4 | defect | partial | `podrelay`: a planned stop can miss its Close `1012` to a slow client of the forward road |
 | [T-4643](relay.md) | P1 | S | M4 | defect | partial | `pod-relay`: an interrupted upload of a plain reverse session ends with a clean close |
 | [T-4644](relay.md) | P3 | S | M4 | defect | partial | `podrelay`: a renewal of a pair with no token gives no hint of the place of the token |
-| [T-4645](services.md) | P2 | S | M5 | chore | partial | `pod-services`: `ajam-relay` at the version 2026-12-29-r1 |
+| [T-4645](services.md) | P2 | S | M5 | chore | done | `pod-services`: `ajam-relay` at the version 2026-12-29-r1 |

@@ -1380,7 +1380,7 @@ The hand-off line (draft), to podvm (PodUtils/podvm): "podcrates vTAG: `pod-serv
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -1404,3 +1404,7 @@ version.
 cargo test -p pod-services -p pod-relay-core --all-features
 cargo run -q -p pod-services-watch -- --service ajam-relay
 ```
+
+## Done
+
+2026-12-29, commit `dc2bddf78`. `cargo test -p pod-services -p pod-relay-core --all-features` passes, with `the_version_of_each_own_relay_is_the_contract_version`. The local run of `pod-services-watch` for `ajam-relay`: 8 hold, 0 moved or failed.
