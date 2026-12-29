@@ -1,16 +1,19 @@
 diff --git a/crates/pod-relay-serve/src/ssh/reverse/node.rs b/crates/pod-relay-serve/src/ssh/reverse/node.rs
 --- a/crates/pod-relay-serve/src/ssh/reverse/node.rs
 +++ b/crates/pod-relay-serve/src/ssh/reverse/node.rs
-@@ -104,11 +104,11 @@ where
+@@ -104,7 +104,6 @@ where
      // its `101`, and an operator that comes at that moment finds it. What the pair
      // sends it meanwhile waits behind the `hello`.
      let (outbox, writer) = Outbox::unstarted(&ssh.pairs.writers);
 -    let joined = joined(&pair, serial, &outbox, greeting(&ssh, &pair, Came::Upgraded));
-     if stream.write_all(&server::switching(&key)).await.is_err() {
+     // A client that takes no `101` holds its name, its operators and a planned stop
+     // no longer than this.
+     let answered = tokio::time::timeout(CLOSE_WAIT, stream.write_all(&server::switching(&key))).await;
+@@ -112,6 +111,7 @@ where
          detach(&pair, serial, None);
          return;
      }
 +    let joined = joined(&pair, serial, &outbox, greeting(&ssh, &pair, Came::Upgraded));
      let session = Arc::new(super::outbox::session(stream, pending));
-     writer.write(session.clone());
-     if !joined {
+     // Until the node answered a Close, and before the writer can end: a planned stop
+     // waits for it.

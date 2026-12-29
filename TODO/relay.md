@@ -19535,6 +19535,7 @@ under load.
 2. The `hello` goes into the queue under the lock of the pair, so it stays the first frame. The word that a pair is halted goes
    after it, one time.
 3. A queue that no writer took ends as a socket that is gone.
+4. The write of the `101` has a limit of 5 s, so a client that takes nothing frees its name.
 
 ## Prove
 

@@ -35,7 +35,7 @@ pub type State = pairs::State<Link>;
 /// The node's socket, while one is joined.
 pub struct NodeLink {
     pub serial: u64,
-    /// `None` while its upgrade is answered: a second node meets `409`.
+    /// `None` until it is made, a moment after the claim: a second node meets `409`.
     pub outbox: Option<Outbox>,
     /// When it took the name, for the age in a `409`.
     pub since: Instant,

@@ -105,11 +105,17 @@ where
     // sends it meanwhile waits behind the `hello`.
     let (outbox, writer) = Outbox::unstarted(&ssh.pairs.writers);
     let joined = joined(&pair, serial, &outbox, greeting(&ssh, &pair, Came::Upgraded));
-    if stream.write_all(&server::switching(&key)).await.is_err() {
+    // A client that takes no `101` holds its name, its operators and a planned stop
+    // no longer than this.
+    let answered = tokio::time::timeout(CLOSE_WAIT, stream.write_all(&server::switching(&key))).await;
+    if !matches!(answered, Ok(Ok(()))) {
         detach(&pair, serial, None);
         return;
     }
     let session = Arc::new(super::outbox::session(stream, pending));
+    // Until the node answered a Close, and before the writer can end: a planned stop
+    // waits for it.
+    let _live = ssh.pairs.live.counted();
     writer.write(session.clone());
     if !joined {
         // Stopped, expired or replaced before the upgrade was answered.
@@ -148,7 +154,11 @@ where
     }
     // A carrier's legs take no token: its `hello` offers none.
     let of = Of::client(None).with_pair(&pair.name);
-    Ok(tokio::spawn(socket(session, outbox, pair, ssh, serial, Came::Carried, of)))
+    let live = ssh.pairs.live.counted();
+    Ok(tokio::spawn(async move {
+        let _live = live;
+        socket(session, outbox, pair, ssh, serial, Came::Carried, of).await
+    }))
 }
 
 /// The `hello` to the node of `pair`, which came as `came` says.
@@ -191,8 +201,6 @@ async fn socket<S>(
 ) where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
-    // Until the node answered a Close: a planned stop waits for it.
-    let _live = ssh.pairs.live.counted();
     ssh.event_of(&of, "reverse node");
 
     let (mut frames, reader) = frames_of(session.clone());
