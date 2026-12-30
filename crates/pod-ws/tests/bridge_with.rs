@@ -58,6 +58,27 @@ async fn the_chunk_is_the_size_of_a_message() {
     }
 }
 
+/// An empty target needs no pages of the large read buffer.
+#[tokio::test(start_paused = true)]
+async fn an_empty_target_gets_uninitialized_room() {
+    use std::pin::Pin;
+    use std::task::{Context, Poll};
+    use tokio::io::{AsyncRead, ReadBuf};
+
+    struct Empty;
+    impl AsyncRead for Empty {
+        fn poll_read(self: Pin<&mut Self>, _: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
+            assert_eq!(buf.initialized().len(), 0);
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    let (near, _peer) = tokio::io::duplex(128);
+    let session = server::session(near, Vec::new(), None);
+    let how = Copying { chunk: 256 << 10, linger: Some(LINGER) };
+    bridge_with(&session, tokio::io::join(Empty, tokio::io::sink()), how, &NoTally, |_| {}).await.unwrap();
+}
+
 /// The bytes that the raw stream still gives after the Close of the far end
 /// go to a far end that waits, before the answer to its Close.
 #[tokio::test(start_paused = true)]

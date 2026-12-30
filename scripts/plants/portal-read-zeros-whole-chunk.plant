@@ -1,0 +1,5 @@
+# An empty target gets a fully initialized read buffer.
+ENTRY=T-4535
+GROUP=relay
+EXPECT='test an_empty_target_gets_uninitialized_room \.\.\. FAILED'
+RUN='cargo test -p pod-ws --test bridge_with -- an_empty_target_gets_uninitialized_room --exact'

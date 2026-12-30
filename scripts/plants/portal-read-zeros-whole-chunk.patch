@@ -1,0 +1,57 @@
+diff --git a/crates/pod-ws/src/bridge.rs b/crates/pod-ws/src/bridge.rs
+index d792a47d0..dfd18cc1b 100644
+--- a/crates/pod-ws/src/bridge.rs
++++ b/crates/pod-ws/src/bridge.rs
+@@ -10,12 +10,11 @@
+ //! A Close of the far end other than 1000 goes to `tracing` with its code,
+ //! its reason and [`close_hint`].
+
+-use std::future::poll_fn;
+ use std::time::Duration;
+
+ use pod_core::{Failure, Stage};
+ use pod_tls::Trust;
+-use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
++use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+ use tokio::sync::Notify;
+
+ use crate::client::{ConnectError, DEFAULT_TIMEOUT};
+@@ -219,31 +218,27 @@ where
+     };
+
+     let io_to_ws = async {
+-        let chunk = how.chunk.max(1);
+-        // A short greeting must not dirty a whole chunk.
+-        let mut storage = Vec::with_capacity(chunk);
+-        let mut buf = ReadBuf::uninit(&mut storage.spare_capacity_mut()[..chunk]);
++        let mut buf = vec![0u8; how.chunk.max(1)];
+         let mut over = std::pin::pin!(overdue(&ws_ended, Some(how.linger.unwrap_or(Duration::ZERO))));
+         // The session took no more: the bytes of `io` go nowhere from here.
+         let mut lost: Option<SessionError> = None;
+         // A message was cut in its middle.
+         let mut cut = false;
+         let ended = loop {
+-            buf.clear();
+             let read = tokio::select! {
+-                read = poll_fn(|cx| std::pin::Pin::new(&mut io_r).poll_read(cx, &mut buf)) => read,
++                read = io_r.read(&mut buf) => read,
+                 () = &mut over => break Ok(()),
+             };
+-            let bytes = match read {
+-                Ok(()) if buf.filled().is_empty() => break Ok(()),
+-                Ok(()) => buf.filled(),
++            let n = match read {
++                Ok(0) => break Ok(()),
++                Ok(n) => n,
+                 Err(e) => break Err(Failure::io(Stage::Connect, "reading the local stream", e)),
+             };
+             if lost.is_some() {
+                 continue;
+             }
+-            tally.add_out(bytes.len() as u64);
+-            let send = session.send_binary(bytes);
++            tally.add_out(n as u64);
++            let send = session.send_binary(&buf[..n]);
+             let sent = if how.linger.is_none() {
+                 send.await
+             } else {
