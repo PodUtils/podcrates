@@ -191,14 +191,15 @@ the guest has no network.
   ranges of the process (a kernel counts the maps), and when the kernel gives
   no range. The tests run the streams in both forms
   (`a_large_buffer_carries_a_stream_in_both_forms`).
-* A closed connection leaves its ranges, with their pages, for the next one:
+* A closed connection leaves its ranges and its heap buffers from 64 KiB
+  to less than 128 KiB for the next connection:
   at most 16 MiB, and at most 3 s with no use
   (`the_free_ranges_have_a_bound_and_go_with_no_use`; the plant
   `netstack-ranges-have-no-bound`). They hold the bytes of the closed
   connection. smoltcp gives an app only the bytes that a segment of its own
   connection wrote, also behind a gap
   (`a_connection_never_sees_the_bytes_of_the_one_before_it`).
-  `NetStats::buffers_reused` counts the sockets that took such ranges.
+  `NetStats::buffers_reused` counts the sockets that took a returned buffer.
 * The buffer of a socket owns its range (`RingBuffer::with_owner` of the fork),
   and each slice borrows it: no code of the reactor can use a range after its
   end, or give one range to two sockets. The unsafe code is the private module

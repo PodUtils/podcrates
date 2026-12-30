@@ -81,7 +81,7 @@ async fn a_connection_never_sees_the_bytes_of_the_one_before_it() {
 fn the_free_ranges_have_a_bound_and_go_with_no_use() {
     let rings = Rings::default();
     let size = 1024 * 1024;
-    drop(rings.take(64 * 1024));
+    drop(rings.take(32 * 1024));
     assert_eq!(rings.free_bytes(), 0, "a small buffer has a range");
     let taken: Vec<_> = (0..40).map(|_| rings.take(size)).collect();
     assert_eq!(rings.free_bytes(), 0);
@@ -100,6 +100,19 @@ fn the_free_ranges_have_a_bound_and_go_with_no_use() {
     assert!(rings.free_bytes() <= 2 * size, "{} free bytes with no use", rings.free_bytes());
     rings.trim();
     assert_eq!(rings.free_bytes(), 0, "an idle stack keeps ranges");
+}
+
+#[test]
+fn a_closed_default_socket_returns_its_heap_buffers() {
+    let rings = Rings::default();
+    let size = StackConfig::default().tcp_buffer;
+    drop(rings.take(size));
+    assert_eq!(rings.free_bytes(), 2 * size);
+    let buffers = rings.take(size);
+    assert_eq!(rings.reused(), 1);
+    rings.discard(true);
+    drop(buffers);
+    assert_eq!(rings.free_bytes(), 0);
 }
 
 /// The buffers of a socket own their memory: it stays while one lives, also

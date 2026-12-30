@@ -40,17 +40,46 @@ pub(super) struct Rings(Arc<Home>);
 #[derive(Default)]
 struct Home {
     /// Each with the number of the trims since it came.
-    free: Mutex<Vec<(map::Map, u32)>>,
+    free: Mutex<Vec<(Storage, u32)>>,
     /// The sockets that took the memory of a closed one.
     reused: AtomicU64,
     /// Set while a socket goes that a panic left (`Rings::discard`).
     discard: AtomicBool,
 }
 
+/// Closed sockets return both forms of storage to the same bounded pool.
+enum Storage {
+    Heap(Vec<u8>),
+    #[cfg(target_os = "linux")]
+    Mapped(map::Map),
+}
+
+impl Deref for Storage {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        match self {
+            Self::Heap(bytes) => bytes,
+            #[cfg(target_os = "linux")]
+            Self::Mapped(map) => map.bytes(),
+        }
+    }
+}
+
+impl DerefMut for Storage {
+    fn deref_mut(&mut self) -> &mut [u8] {
+        match self {
+            Self::Heap(bytes) => bytes,
+            #[cfg(target_os = "linux")]
+            Self::Mapped(map) => map.bytes_mut(),
+        }
+    }
+}
+
 /// The memory of one buffer of one socket.
 struct Range {
     /// None only during the drop.
-    map: Option<map::Map>,
+    map: Option<Storage>,
     home: Arc<Home>,
 }
 
@@ -58,13 +87,13 @@ impl Deref for Range {
     type Target = [u8];
 
     fn deref(&self) -> &[u8] {
-        self.map.as_ref().map_or(&[], map::Map::bytes)
+        self.map.as_ref().map_or(&[], Deref::deref)
     }
 }
 
 impl DerefMut for Range {
     fn deref_mut(&mut self) -> &mut [u8] {
-        self.map.as_mut().map_or(&mut [], map::Map::bytes_mut)
+        self.map.as_mut().map_or(&mut [], DerefMut::deref_mut)
     }
 }
 
@@ -85,15 +114,14 @@ impl Drop for Range {
 }
 
 impl Home {
-    fn free(&self) -> MutexGuard<'_, Vec<(map::Map, u32)>> {
+    fn free(&self) -> MutexGuard<'_, Vec<(Storage, u32)>> {
         self.free.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// A range of `size` bytes, and true for one of a closed socket. None: the
     /// heap holds the buffer (a small one, no range left, or a system with no
     /// ranges).
-    #[cfg_attr(not(target_os = "linux"), expect(unreachable_code))]
-    fn take(&self, size: usize) -> Option<(map::Map, bool)> {
+    fn take(&self, size: usize) -> Option<(Storage, bool)> {
         let mut free = self.free();
         if let Some(at) = free.iter().rposition(|(map, _)| map.len() == size) {
             return Some((free.swap_remove(at).0, true));
@@ -103,11 +131,18 @@ impl Home {
         if PLAIN.get() {
             return None;
         }
-        (size >= LEAST).then(|| map::Map::new(size)).flatten().map(|map| (map, false))
+        if (64 * 1024..LEAST).contains(&size) {
+            return Some((Storage::Heap(vec![0; size]), false));
+        }
+        #[cfg(target_os = "linux")]
+        if size >= LEAST {
+            return map::Map::new(size).map(|map| (Storage::Mapped(map), false));
+        }
+        None
     }
 }
 
-fn bytes(free: &[(map::Map, u32)]) -> usize {
+fn bytes(free: &[(Storage, u32)]) -> usize {
     free.iter().map(|(map, _)| map.len()).sum()
 }
 
@@ -203,10 +238,6 @@ mod map {
             Some(Map { start, size })
         }
 
-        pub(super) fn len(&self) -> usize {
-            self.size
-        }
-
         pub(super) fn bytes(&self) -> &[u8] {
             // SAFETY: `size` mapped bytes, each a zero or a byte that a slice
             // wrote. They stay until the drop of the map, which the slice
@@ -226,30 +257,6 @@ mod map {
             // borrowed this map.
             let _ = unsafe { munmap(self.start.as_ptr().cast(), self.size) };
             RANGES.fetch_sub(1, Ordering::Relaxed);
-        }
-    }
-}
-
-/// A system with no ranges: the heap holds each buffer.
-#[cfg(not(target_os = "linux"))]
-mod map {
-    pub(super) enum Map {}
-
-    impl Map {
-        pub(super) fn new(_size: usize) -> Option<Map> {
-            None
-        }
-
-        pub(super) fn len(&self) -> usize {
-            match *self {}
-        }
-
-        pub(super) fn bytes(&self) -> &[u8] {
-            match *self {}
-        }
-
-        pub(super) fn bytes_mut(&mut self) -> &mut [u8] {
-            match *self {}
         }
     }
 }
