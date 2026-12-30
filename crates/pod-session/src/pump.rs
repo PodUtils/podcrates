@@ -408,7 +408,8 @@ where
     if retired || matches!(end, End::Retired) {
         tokio::spawn(linger(link_r, link_w, watch.ends_links));
     }
-    let state = lock(state);
+    let mut state = lock(state);
+    state.rest();
     Ended { end, received: state.received(), sent: state.sent() }
 }
 
