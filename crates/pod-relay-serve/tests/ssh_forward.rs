@@ -59,6 +59,9 @@ async fn a_page_of_each_origin_opens_the_road_with_its_token_and_not_without() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_bad_target_by_its_form_is_400_before_any_resolver() {
     let role = Role::start(|_| {}).await;
+    let (status, body) = role.http("GET", "/trace?target=target.invalid:25", Some(&token())).await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(body.trim_end(), "trace: port 25 is blocked");
     let table = [
         ("/connect/10.255.255.1/22", "private, loopback and link-local addresses are refused"),
         ("/connect/127.0.0.1/22", "private, loopback and link-local addresses are refused"),

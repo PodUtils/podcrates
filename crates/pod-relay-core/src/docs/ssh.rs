@@ -170,7 +170,7 @@ fn forward(out: &mut String, h: &str, kind: Kind) {
          `{TOKEN_HEADER}`. A web page cannot set a header: it sends the token as `?token=`. Each origin\n\
          can use the road, as the token is the credential. The relay writes the binary frames to the TCP socket of the target in order; the\n\
          bytes of the target come back as binary frames. A target can use any TCP protocol. The relay\n\
-         refuses the port {} on each road.\n",
+         answers `400` with `port {} is blocked` on each road before it resolves the name.\n",
         flow::DENIED_PORT
     );
     if offers(options::END) {

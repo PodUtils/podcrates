@@ -152,3 +152,13 @@ fn the_leg_of_a_trace_names_its_road() {
     assert_eq!((&silent["road"], &silent["verdict"]), (&json!("direct"), &json!("silent-or-unreachable")));
     assert_eq!((&silent["dialed_literal"], &silent["address_family"]), (&json!(false), &json!(null)));
 }
+
+#[test]
+fn the_document_offers_no_link_to_a_blocked_port() {
+    let policy = Policy { denied_ports: vec![2525], ..Policy::default() };
+    let doc = relays(&offer(&policy, "/relays.json?host=target.invalid&port=2525", LIMITS));
+    assert!(doc["connect"].is_null());
+    assert!(doc["policy"]["note"].as_str().unwrap().contains("port 2525 is blocked"));
+    let allowed = relays(&offer(&policy, "/relays.json?host=target.invalid&port=25", LIMITS));
+    assert!(allowed["connect"].is_string());
+}

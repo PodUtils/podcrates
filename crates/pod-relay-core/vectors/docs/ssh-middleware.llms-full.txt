@@ -24,7 +24,7 @@ Open a WebSocket to `wss://mw-lax-1.ssh.relay.ajam.dev/connect/<public-host>/<po
 `X-Relay-Token`. A web page cannot set a header: it sends the token as `?token=`. Each origin
 can use the road, as the token is the credential. The relay writes the binary frames to the TCP socket of the target in order; the
 bytes of the target come back as binary frames. A target can use any TCP protocol. The relay
-refuses the port 25 on each road.
+answers `400` with `port 25 is blocked` on each road before it resolves the name.
 
 The end of one side: after the Close of a client the bytes of the target still come. A web page
 can read nothing after its own Close, so it asks for `?end=frame`. This host then sends the text

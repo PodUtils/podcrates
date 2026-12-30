@@ -102,11 +102,11 @@ impl Policy {
             (false, true) => "public TCP targets".to_string(),
             (false, false) => format!("public TCP targets and {} range(s) of --routes", self.ranges.len()),
         };
-        let ports: Vec<String> = self.denied_ports.iter().map(u16::to_string).collect();
-        match ports.is_empty() {
-            true => format!("{program}: {targets}"),
-            false => format!("{program}: {targets}, port {} refused", ports.join(", ")),
+        let mut note = format!("{program}: {targets}");
+        for port in &self.denied_ports {
+            note.push_str(&format!(", port {port} is blocked"));
         }
+        note
     }
 
     /// The address of a host that is an IP literal: what the resolver would

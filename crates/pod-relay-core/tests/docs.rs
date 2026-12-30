@@ -122,6 +122,7 @@ fn each_fact_of_the_contract_is_in_the_full_document() {
         files.iter().find(|(n, _)| *n == name).map(|(_, t)| t.clone()).expect("a file")
     };
     let ssh_doc = full(Relay::Ssh);
+    assert!(ssh_doc.contains("port 25 is blocked"));
     for c in ssh::FORWARD_CLOSES.iter().chain(ssh::REVERSE_CLOSES) {
         assert!(ssh_doc.contains(&format!("| {} | {} |", c.code, c.reason)), "{} {}", c.code, c.reason);
     }

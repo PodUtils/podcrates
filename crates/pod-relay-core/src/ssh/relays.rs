@@ -78,7 +78,11 @@ pub fn relays(offer: &Offer<'_>) -> Value {
     let (target, connect) = match (query(offer.target, "host"), port) {
         (Some(host), Some(port)) => (
             json!({ "host": host, "port": port, "bucket": null, "source": "explicit" }),
-            json!(format!("wss://{authority}/connect/{host}/{port}")),
+            if offer.policy.blocked_port(port).is_some() {
+                Value::Null
+            } else {
+                json!(format!("wss://{authority}/connect/{host}/{port}"))
+            },
         ),
         _ => (Value::Null, Value::Null),
     };

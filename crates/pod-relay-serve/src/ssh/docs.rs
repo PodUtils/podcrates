@@ -79,6 +79,9 @@ pub async fn trace(ssh: &Ssh, head: &Request) -> Vec<u8> {
         Ok(Trace::Plain) => return json(&relays::trace_doc(PROGRAM, crate::SERVER)),
         Ok(Trace::Dial { host, port }) => (host, port),
     };
+    if let Some(why) = ssh.policy.blocked_port(port) {
+        return refusal(400, &format!("trace: {why}"), &[]);
+    }
     let mut doc = relays::trace_doc(PROGRAM, crate::SERVER);
     doc["target"] = match plan(&ssh.policy, &ssh.ipv6, &ssh.egress, &host, port, None).await {
         Err(refused) => {
@@ -171,7 +174,7 @@ mod tests {
         assert!(doc["version"].as_str().is_some_and(|v| v.starts_with("podrelay ")), "{doc}");
         let body = doc.to_string();
         assert!(pod_relay::forward_layer::offer::offered(body.as_bytes()), "the resumable layer is offered: {body}");
-        assert_eq!(doc["policy"]["note"], "podrelay: public TCP targets, port 25 refused");
+        assert_eq!(doc["policy"]["note"], "podrelay: public TCP targets, port 25 is blocked");
         // Whether the host routes IPv6 out, as the road knows it.
         let mut none = ssh();
         none.ipv6 = Ipv6Out::none();

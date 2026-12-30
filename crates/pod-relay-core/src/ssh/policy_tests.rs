@@ -30,7 +30,7 @@ fn with(words: &[&str]) -> Policy {
 #[test]
 fn the_note_says_what_the_role_dials() {
     let program = "podssh relay serve";
-    assert_eq!(Policy::default().note(program), "podssh relay serve: public TCP targets, port 25 refused");
+    assert_eq!(Policy::default().note(program), "podssh relay serve: public TCP targets, port 25 is blocked");
     let private = Policy { private: true, ..Policy::default() };
     assert!(private.note(program).contains("private addresses too"), "{}", private.note(program));
     let routed = with(&["10.0.0.0/8"]);
