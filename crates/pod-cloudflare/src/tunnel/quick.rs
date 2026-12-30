@@ -127,7 +127,7 @@ pub async fn start_quick(host: Arc<Host>, config: QuickConfig) -> Result<QuickHa
     let (states, state) = watch::channel(vec![QuickState::Connecting { cause: None }; usize::from(config.connections)]);
     let node_options = Some(rpc::ConnectionOptions::default_for_quick_tunnel(&host.settings.client_version));
     let node = Node {
-        dial: EdgeDial { runtime, ingress: Arc::new(config.ingress), auth, tunnel_id, node_options },
+        dial: EdgeDial { runtime, ingress: Arc::new(config.ingress), auth: Arc::new(auth), tunnel_id, node_options },
         plan,
         states,
         preferred: std::sync::Mutex::new(None),
@@ -181,16 +181,8 @@ impl Node {
 
     fn online(&self, slot: usize, (leg, (first, _)): &Winner) {
         *self.preferred.lock().unwrap() = Some(*leg);
-        let location = match first {
-            First::Quic(_, _, _, _, location) => location,
-            First::H2(_, conn, _) => &conn.location,
-        };
         self.dial.runtime.metrics().connection_opened();
-        self.state(slot, QuickState::Online { leg: *leg, location: location.clone() });
-        self.dial
-            .runtime
-            .host()
-            .event(Event::info("tunnel.registered", format!("registered at Cloudflare's {location}, over {leg}")));
+        self.state(slot, QuickState::Online { leg: *leg, location: first.location().into() });
     }
 
     async fn register(&self, slot: &mut Slot) -> Result<Winner> {

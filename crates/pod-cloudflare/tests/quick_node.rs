@@ -78,7 +78,7 @@ fn a_final_refusal_ends_the_node_with_the_edge_cause() {
 fn the_second_connection_and_a_handoff_use_the_issued_tunnel() {
     pod_testkit::need_loopback!();
     let standin = Standin::start();
-    let (host, _) = standin.host(true, None);
+    let (host, events) = standin.host(true, None);
     let host = Arc::new(host);
     let mut first = config(&standin);
     first.connections = 2;
@@ -95,6 +95,11 @@ fn the_second_connection_and_a_handoff_use_the_issued_tunnel() {
             assert_eq!(registrations[0].client_id.len(), 16);
             assert!(registrations[0].client_id == registrations[1].client_id);
         }
+        assert!(pod_cloudflare::standin::said(
+            &events,
+            "connection 1: registered at Cloudflare's standin1, over HTTP/2 (its race took"
+        ));
+        assert!(pod_cloudflare::standin::said(&events, " s to find the edge)"));
         let mut resume = config(&standin);
         resume.issued = Some(handle.issued().clone());
         handle.shutdown().await;
@@ -107,12 +112,7 @@ fn the_second_connection_and_a_handoff_use_the_issued_tunnel() {
 
 #[test]
 fn the_start_future_fits_a_node_session() {
-    pod_testkit::need_loopback!();
-    let standin = Standin::start();
-    let (host, _) = standin.host(true, None);
-    let future = start_quick(Arc::new(host), config(&standin));
-    let size = std::mem::size_of_val(&future);
-    assert!(size <= 10 << 10, "{size} bytes");
+    pod_testkit::check_future(10 << 10, |(host, config)| start_quick(host, config));
 }
 
 #[test]
@@ -129,4 +129,21 @@ fn a_retryable_registration_does_not_request_another_name() {
         assert_eq!(standin.edge.registrations.lock().unwrap().len(), 2);
         handle.shutdown().await;
     });
+}
+
+#[test]
+fn a_permanent_refusal_stops_the_race_before_another_leg_starts() {
+    pod_testkit::need_loopback!();
+    let standin = Standin::start_quic().unwrap();
+    for udp in [Choice::On, Choice::Off] {
+        let (mut host, _) = standin.host(true, None);
+        host.settings.udp = udp;
+        host.settings.edge = Some(vec![standin.edge_addr; 2]);
+        let before = standin.edge.registrations.lock().unwrap().len();
+        standin.edge.script([Reply::Refuse("tunnel revoked".into())]);
+        let err = standin.block_on(start_quick(Arc::new(host), config(&standin))).err().expect("a terminal refusal");
+        assert_eq!(err.class, pod_core::Class::Refused);
+        assert!(err.chain().contains("tunnel revoked"));
+        assert_eq!(standin.edge.registrations.lock().unwrap().len(), before + 1);
+    }
 }

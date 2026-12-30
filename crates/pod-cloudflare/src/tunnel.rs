@@ -239,7 +239,7 @@ impl Tunnel {
         let dial = EdgeDial {
             runtime: runtime.clone(),
             ingress: ingress.clone(),
-            auth: auth.clone(),
+            auth: Arc::new(auth.clone()),
             tunnel_id,
             node_options: None,
         };

@@ -18,6 +18,22 @@ pub async fn connect(
     ingress: Arc<Ingress>,
     relay: Option<&EdgeRelay>,
 ) -> Result<H2Leg> {
+    connect_addresses(edges, auth, tunnel_id, conn_index, options, runtime, ingress, relay, false).await
+}
+
+/// A node hands an edge refusal to its race before trying another address.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn connect_addresses(
+    edges: &[EdgeAddr],
+    auth: &rpc::TunnelAuth,
+    tunnel_id: Uuid,
+    conn_index: u8,
+    options: &rpc::ConnectionOptions,
+    runtime: Arc<Runtime>,
+    ingress: Arc<Ingress>,
+    relay: Option<&EdgeRelay>,
+    stop_at_refusal: bool,
+) -> Result<H2Leg> {
     if edges.is_empty() {
         bail!(Stage::Connect, Class::Config, "no edge addresses to dial");
     }
@@ -38,6 +54,7 @@ pub async fn connect(
         match connect_one(addr, io, auth, tunnel_id, conn_index, options, runtime.clone(), ingress.clone(), relay).await
         {
             Ok(leg) => return Ok(leg),
+            Err(err) if stop_at_refusal && crate::fail::find::<rpc::Refused>(&err).is_some() => return Err(err),
             Err(err) => {
                 debug!(%addr, error = %err.chain(), "HTTP/2 edge attempt failed");
                 last = Some(err);
