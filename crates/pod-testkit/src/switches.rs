@@ -3,7 +3,7 @@
 //! a write to a full pipe) gives up the processor: the kernel counts a
 //! voluntary switch of context for the thread. [`count`] gives the
 //! voluntary switches of this thread while a closure runs, so that a test
-//! holds a seal, an open or one turn of a state machine to none. A switch
+//! holds one turn of a state machine to none. A switch
 //! that the scheduler forces (the time slice ended) is involuntary and does
 //! not count.
 //!
@@ -17,10 +17,13 @@
 //! a page that the kernel migrates (compaction under load) or locks. A
 //! gate warms its path first, so that the closure makes no fault of its
 //! own. [`count`] subtracts the faults of the thread (major and minor) from
-//! its voluntary switches. A call that blocks makes no fault, so a blocking
-//! path still counts.
+//! its voluntary switches. A fault in the same sample can hide a wait.
+//! A read from the page cache can complete without a switch.
 //!
-//! Put each gate in a test binary of its own, with no other test. The
+//! For a computation that needs only the allocator, [`assert_computes`]
+//! checks the calls themselves on native Linux.
+//!
+//! Put each switch-count gate in a test binary of its own, with no other test. The
 //! threads of one process share the lock of the address space and the lock
 //! of the allocator: musl's allocator unmaps and maps its groups while the
 //! closure runs, and when another test thread holds the lock of the address
@@ -83,4 +86,20 @@ mod tests {
         assert_eq!(sum, 199_999 * 200_000 / 2);
         assert_eq!(computed, Some(0), "a computation blocks on nothing");
     }
+}
+
+#[cfg(target_os = "linux")]
+mod calls;
+
+/// Check a computation after its setup. On native Linux a child permits
+/// only memory management and exit in the computation. A sleep, a lock
+/// wait and a file read fail even when the file is in the page cache.
+/// If the host refuses the filter, the child uses [`count`]. Other targets
+/// and emulators check the return value alone.
+pub fn assert_computes<F: FnOnce() -> bool>(prepare: impl FnOnce() -> F) {
+    #[cfg(target_os = "linux")]
+    if !crate::host::emulated() {
+        return calls::check(prepare);
+    }
+    assert!(prepare()(), "the computation failed");
 }

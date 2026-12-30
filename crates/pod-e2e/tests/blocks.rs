@@ -1,8 +1,4 @@
-//! The gate of no blocking call on a seal and an open of the record layer,
-//! in a test binary of its own (T-1082): the other test threads of a
-//! binary share the lock of the address space and of the allocator, and a
-//! wait of this thread on one of them counts as a voluntary switch that
-//! the layer did not make. This binary has one test.
+//! The warm record path must make no blocking system call.
 
 use std::time::Instant;
 
@@ -13,9 +9,13 @@ use pod_identity::Identity;
 const RECORDS: u64 = 1000;
 
 /// A seal and an open block on nothing (T-838, VF-3): 1000 of each make no
-/// voluntary switch of context of the thread.
+/// blocking call on the test thread.
 #[test]
 fn a_seal_and_an_open_block_on_nothing() {
+    pod_testkit::switches::assert_computes(warmed_records);
+}
+
+fn warmed_records() -> impl FnOnce() -> bool {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let (mut mine, mut theirs) = runtime.block_on(async {
         let (a, b) = tokio::io::duplex(64 * 1024);
@@ -33,21 +33,18 @@ fn a_seal_and_an_open_block_on_nothing() {
     });
     let (now, payload) = (Instant::now(), vec![7u8; 1200]);
     // A warm-up round: the first use of the cipher (the detection of the CPU
-    // features) and the first growth of the allocator happen outside the count.
+    // features) and the first growth of the allocator happen before the check.
     for i in 0..64u32 {
         let sealed = mine.seal(now, 1, 0, RECORDS as u32 + i, &payload).unwrap();
         assert!(matches!(theirs.open(now, &sealed), Ok(Opened::Record(_))));
     }
-    let (opened, switches) = pod_testkit::switches::count(|| {
+    move || {
         (0..RECORDS as u32)
             .filter(|i| {
                 let sealed = mine.seal(now, 1, 0, *i, &payload).unwrap();
                 matches!(theirs.open(now, &sealed), Ok(Opened::Record(_)))
             })
             .count()
-    });
-    assert_eq!(opened as u64, RECORDS);
-    if let Some(switches) = switches {
-        assert_eq!(switches, 0, "{switches} voluntary switches in {RECORDS} seals and opens");
+            == RECORDS as usize
     }
 }
