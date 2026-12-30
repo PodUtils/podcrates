@@ -46,6 +46,7 @@ struct Held {
 pub(super) struct Relays {
     held: Mutex<Vec<Held>>,
     with: With,
+    replaced: tokio::sync::watch::Sender<()>,
 }
 
 /// One leg that opened.
@@ -66,7 +67,11 @@ impl Relays {
             limits: super::Said::default(),
         });
         let held = held.collect();
-        Relays { held: Mutex::new(held), with: With { trust, ctx, timeout, limits, wire } }
+        Relays {
+            replaced: tokio::sync::watch::channel(()).0,
+            held: Mutex::new(held),
+            with: With { trust, ctx, timeout, limits, wire },
+        }
     }
 
     pub(super) fn count(&self) -> usize {
@@ -102,6 +107,7 @@ impl Relays {
         }
         // The relay is the same one, and so are its limits.
         *place = Held { part: Arc::new(part), over: None, limits: place.limits };
+        self.replaced.send_replace(());
         Ok(())
     }
 
@@ -129,10 +135,26 @@ impl Relays {
     /// How `leg` ended, within `within`; `None` when it goes on.
     async fn said(&self, leg: &mut Leg, within: Duration) -> Option<Ended> {
         let said = tokio::time::timeout(within, leg.task.ended()).await.ok()?;
+        if let Some(words) = &said.words {
+            self.limit(&leg.part, words);
+        }
         if said.over.is_some() {
             self.ended(leg.at, &leg.part, said.words.as_deref().unwrap_or_default());
         }
         Some(said)
+    }
+
+    fn limit(&self, part: &OperatorPart, reason: &str) {
+        let limit = match reason {
+            "relay close 1009: session byte cap" => "the byte limit for this session",
+            "relay close 1001: session time cap" => "the time limit for this session",
+            "relay close 1011: node session cap" | "node session cap" => {
+                "the limit on concurrent sessions for this node"
+            }
+            _ => return,
+        };
+        let line = format!("Relay {} reached {limit}, so the client tries a new leg.", part.relay.name());
+        self.with.ctx.events.event(pod_core::Event::info("relay.limit", line));
     }
 
     /// One leg to the relay `at`, once the node behind it greets.
@@ -146,6 +168,15 @@ impl Relays {
                 Ok((link, Leg { at, part, task }))
             }
             Err(miss) => {
+                match &miss {
+                    Miss::Connect(pod_ws::ConnectError::Refused { status: 503, body, .. })
+                        if body.trim() == "node session cap" =>
+                    {
+                        self.limit(&part, "node session cap")
+                    }
+                    Miss::Unheard { why, .. } => self.limit(&part, why),
+                    _ => {}
+                }
                 if let Miss::Unheard { why, over: Some(_) } = &miss {
                     self.ended(at, &part, why);
                 }
@@ -187,6 +218,7 @@ impl Soon {
 pub struct Legs {
     relays: Arc<Relays>,
     state: Mutex<State>,
+    replacement_wait: Duration,
 }
 
 struct State {
@@ -197,13 +229,18 @@ struct State {
     /// The newest leg, while it did not take the session.
     beside: Option<Leg>,
     soon: Soon,
+    replacement_until: Option<Instant>,
 }
 
 impl Legs {
-    pub(super) fn new(relays: Arc<Relays>) -> Legs {
+    pub(super) fn new(relays: Arc<Relays>, replacement_wait: Duration) -> Legs {
         // The first leg asks the relay after the last one: the first.
         let at = relays.count().saturating_sub(1);
-        Legs { relays, state: Mutex::new(State { at, leg: None, beside: None, soon: Soon::default() }) }
+        Legs {
+            relays,
+            replacement_wait,
+            state: Mutex::new(State { at, leg: None, beside: None, soon: Soon::default(), replacement_until: None }),
+        }
     }
 
     /// The place in [`Config::places`] of the relay that carries the session,
@@ -250,12 +287,32 @@ impl Legs {
             };
             tokio::join!(self.learn(), pause);
         }
-        match self.open(moving).await {
-            Ok(Some(link)) if moving && self.stays() => Next::SameRelay(link),
-            Ok(Some(link)) => Next::Link(link),
-            Ok(None) => Next::Stop(self.relays.over()),
-            Err(missed) if missed.is_final() => Next::Stop(missed.to_string()),
-            Err(missed) => Next::Retry(missed.to_string()),
+        let mut replaced = self.relays.replaced.subscribe();
+        loop {
+            let why = match self.open(moving).await {
+                Ok(Some(link)) if moving && self.stays() => return Next::SameRelay(link),
+                Ok(Some(link)) => return Next::Link(link),
+                Ok(None) => self.relays.over(),
+                Err(missed)
+                    if missed.0.iter().all(|(_, miss)| match miss {
+                        Miss::Connect(pod_ws::ConnectError::Refused { status: 401 | 403, .. }) => true,
+                        Miss::Unheard { over, .. } => over.is_some(),
+                        _ => false,
+                    }) =>
+                {
+                    missed.to_string()
+                }
+                Err(missed) if missed.is_final() => return Next::Stop(missed.to_string()),
+                Err(missed) => return Next::Retry(missed.to_string()),
+            };
+            if self.replacement_wait.is_zero() {
+                return Next::Stop(why);
+            }
+            let until =
+                *lock(&self.state).replacement_until.get_or_insert_with(|| Instant::now() + self.replacement_wait);
+            if tokio::time::timeout_at(until, replaced.changed()).await.is_err() {
+                return Next::Stop(why);
+            }
         }
     }
 
@@ -274,6 +331,7 @@ impl Legs {
             state.at = leg.at;
             state.leg = Some(leg);
         }
+        state.replacement_until = None;
         state.soon.took(after_loss, Instant::now());
     }
 

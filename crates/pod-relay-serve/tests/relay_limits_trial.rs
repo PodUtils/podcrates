@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use pod_relay::pair::{self, OperatorPart, Pair};
 use pod_relay::relay::Relay;
 use pod_relay::reverse;
-use relays_harness::{Lines, MIB, PIPE, layer, node, over, sessions, start, until_line};
+use relays_harness::{Lines, MIB, PIPE, layer, node, over_in, sessions, start, until_line};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::sync::{Barrier, watch};
 
@@ -103,7 +103,14 @@ async fn trial(restart: bool) {
     pod_testkit::need_loopback!();
     let mut roads = Roads::new();
     let (a, b) = (roads.pair(), roads.pair());
-    let several = over([OperatorPart::of(&a), OperatorPart::of(&b)]);
+    let heard = Arc::new(std::sync::Mutex::new(std::collections::HashSet::new()));
+    let messages = heard.clone();
+    let ctx = relays_harness::reverse_harness::context().with_events(Arc::new(move |event: pod_core::Event| {
+        if event.kind == "relay.limit" {
+            messages.lock().unwrap().insert(event.text);
+        }
+    }));
+    let several = over_in([OperatorPart::of(&a), OperatorPart::of(&b)], ctx);
     let (target, mut accepted) = reverse::channel(2);
     let handler = sessions(target);
     let beside = handler.beside();
@@ -135,6 +142,9 @@ async fn trial(restart: bool) {
     let counts: serde_json::Value = serde_json::from_str(&roads.command("end")).unwrap();
     for cap in ["bytes", "age", "sessions"] {
         assert!(counts[cap].as_u64().unwrap() >= 3, "{counts}");
+    }
+    for limit in ["the byte limit", "the time limit", "the limit on concurrent sessions"] {
+        assert!(heard.lock().unwrap().iter().any(|line| line.contains(limit)), "no client message for {limit}");
     }
     assert!(accepted.try_recv().is_err(), "a second target connection");
     println!(

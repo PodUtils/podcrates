@@ -50,6 +50,7 @@ use crate::relay::reverse_move_bytes;
 
 pub mod leg;
 mod legs;
+pub mod node;
 pub use leg::Link;
 use leg::asked_once;
 use legs::Relays;
@@ -108,6 +109,7 @@ pub struct Several {
     known: Vec<(Said, Said)>,
     /// How many sessions share the window ([`Several::sharing`]).
     streams: usize,
+    replacement_wait: Duration,
 }
 
 /// The window of a session over relays that hold `queues` for a slow
@@ -272,7 +274,7 @@ impl Several {
             (given, Said::kept(&config.ctx, &place.part.relay))
         };
         let known = config.places.iter().map(known).collect();
-        Ok(Several { relays: Arc::new(Relays::new(config)), known, streams: 1 })
+        Ok(Several { relays: Arc::new(Relays::new(config)), known, streams: 1, replacement_wait: Duration::ZERO })
     }
 
     /// `given` for a session that starts now, with what each relay said on its
@@ -303,6 +305,13 @@ impl Several {
         self
     }
 
+    /// How long a running stream waits for a replacement after all pairs end
+    /// or are refused. The resume deadline also bounds this wait.
+    pub fn wait_for_replacement(mut self, wait: Duration) -> Self {
+        self.replacement_wait = wait.min(resume::RESUME_DEADLINE);
+        self
+    }
+
     /// Start a new session of the layer, on the first relay that reaches the
     /// node: one for each stream. A relay that takes the leg and has no node
     /// gives way to the next one, as one that is down does. The relays are
@@ -321,7 +330,7 @@ impl Several {
     /// when it goes on at another relay, so a relay that said nothing yet counts
     /// as before.
     pub async fn start(&self, settings: Settings) -> Result<Session, NotStarted> {
-        let legs = Arc::new(Legs::new(self.relays.clone()));
+        let legs = Arc::new(Legs::new(self.relays.clone(), self.replacement_wait));
         let mut last = None;
         for _ in 0..self.relays.count() {
             let link = match legs.open(false).await {

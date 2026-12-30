@@ -274,10 +274,14 @@ pub async fn until(limit: Duration, true_now: impl Fn() -> bool) -> bool {
 
 /// The operator's relays that hold `places`.
 pub fn over<P: Into<Place>>(places: impl IntoIterator<Item = P>) -> Several {
+    over_in(places, context())
+}
+
+pub fn over_in<P: Into<Place>>(places: impl IntoIterator<Item = P>, ctx: pod_relay::Context) -> Several {
     let config = Config {
         places: places.into_iter().map(Into::into).collect(),
         trust: Trust::Default,
-        ctx: context(),
+        ctx,
         timeout: LIMIT,
         limits: OperatorLimits::default(),
         wire: Wire::PlainLoopback,

@@ -82,7 +82,7 @@ class Road:
             if operator:
                 if self.active:
                     self.counts["sessions"] += 1
-                    client.write(b"HTTP/1.1 503 Busy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    client.write(b"HTTP/1.1 503 Busy\r\nContent-Length: 16\r\nConnection: close\r\n\r\nnode session cap")
                     await client.drain()
                     return
                 self.active = holds = True
