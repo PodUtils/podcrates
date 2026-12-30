@@ -50,6 +50,10 @@ async fn a_403_never_retires_a_road_and_an_ended_pair_rests() {
     let refused = set[0].link().await.err().expect("a refusal");
     assert!(matches!(&refused, Miss::Again(Cause::Refused, why) if why.contains("403")), "{refused:?}");
     let ways = Ways::new(vec![set[0].clone()], &[], Arc::new(NoEvents)).sealed();
+    let row = ways.measure(Default::default()).await.remove(0);
+    let failure = row.failure.expect("the relay refused");
+    assert_eq!(failure.cause, Cause::Refused);
+    assert!(failure.words.contains("403") && row.connected.is_none());
     for _ in 0..3 {
         assert!(matches!(ways.link().await, Err(Miss::Again(..))));
         assert_eq!(ways.health()[0].1.asks_again, None, "no rest after an HTTP status");

@@ -65,3 +65,33 @@ async fn a_session_outlives_real_cuts_by_iptables() {
         drop(net);
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn checks_reach_both_peers_without_an_application_or_a_kept_session() {
+    pod_testkit::need_loopback!();
+    use pod_core::NoEvents;
+    use pod_ways::{Ways, measure::Bounds};
+    use ways_harness::{NodeEnd, relays_harness::until, roads};
+
+    let rig = loopback(|_| {}).await;
+    let node = NodeEnd::start(rig.pair, rig.paths.clone(), |_| async { panic!("probe opened an application") });
+    assert!(until(ways_harness::LIMIT, || node.stand.providers() == 2).await);
+    let [part, _, _] = rig.parts;
+    let ways = Ways::new(roads(part, &rig.paths, Arc::new(NoEvents)), &[], Arc::new(NoEvents)).sealed();
+    let rows = ways.measure(Bounds { rate_bytes: 8192, ..Bounds::default() }).await;
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        assert!(row.failure.is_none(), "{row}");
+        assert!(row.connected.is_some() && row.median.is_some() && row.worst >= row.median, "{row}");
+        assert!(row.upload_bytes_per_sec.is_some() && row.download_bytes_per_sec.is_some(), "{row}");
+    }
+    (rig.silent)(Way::Derp, true);
+    let rows = ways.measure(Bounds { per_road: Duration::from_secs(3), ..Bounds::default() }).await;
+    let relay = rows.iter().find(|row| row.kind == "relay").unwrap();
+    assert!(relay.failure.is_none() && relay.median.is_some(), "{relay}");
+    let derp = rows.iter().find(|row| row.kind == "derp").unwrap();
+    assert!(derp.failure.is_some() && derp.median.is_none(), "{derp}");
+    assert_eq!(node.opened.load(std::sync::atomic::Ordering::SeqCst), 0);
+    assert!(node.keeper.sessions.lock().unwrap().is_empty());
+    node.stand.stop().await;
+}
