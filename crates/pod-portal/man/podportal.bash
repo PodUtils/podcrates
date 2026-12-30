@@ -21,7 +21,7 @@ _pod_manual_70_6f_64_70_6f_72_74_61_6c() {
     else
         case $node in
             0) choices=('serve' 'status' 'check-owner' 'man' '-V' '--version' '-h' '--help') ;;
-            1) choices=('--listen' '--wait-port' '--replace' '--kill-hung' '--supervise' '--path' '--target' '--allow-remote-target' '--target-header' '--token-header' '--token-file' '--token-sha256-file' '--token-form' '--origin' '--max-connections' '--queue' '--max-ahead' '--ahead-life' '--ping' '--dead-after' '--stall-after' '--max-message' '--status-socket' '--log' '--log-file' '--drain' '-h' '--help') ;;
+            1) choices=('--listen' '--wait-port' '--replace' '--kill-hung' '--supervise' '--supervised' '--path' '--target' '--allow-remote-target' '--target-header' '--token-header' '--token-file' '--token-sha256-file' '--token-form' '--origin' '--max-connections' '--queue' '--max-ahead' '--ahead-life' '--ping' '--dead-after' '--stall-after' '--max-message' '--status-socket' '--log' '--log-file' '--drain' '-h' '--help') ;;
             2) choices=('--socket' '--json' '-h' '--help') ;;
             3) choices=('-h' '--help') ;;
             4) choices=('--no-pager' '--roff' '--json' '-h' '--help') ;;

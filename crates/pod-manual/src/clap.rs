@@ -163,7 +163,17 @@ pub fn read(mut cmd: ::clap::Command) -> Manual {
 /// The binary answers `-h` and `--help` of each command itself, from the
 /// model, so each command of the parser takes them.
 pub fn flags_agree(manual: &Manual, cmd: ::clap::Command) -> Vec<Finding> {
-    let parser = parser(cmd);
+    agree(manual, cmd, false)
+}
+
+/// Check every spelling, including hidden flags and aliases. Use this
+/// check for programs that document the whole parser.
+pub fn all_flags_agree(manual: &Manual, cmd: ::clap::Command) -> Vec<Finding> {
+    agree(manual, cmd, true)
+}
+
+fn agree(manual: &Manual, cmd: ::clap::Command, all: bool) -> Vec<Finding> {
+    let parser = parser_rows(cmd, all);
     crate::check::flags(manual, |path: &[String]| {
         let mut c = parser(path)?;
         c.flags.push(ParserFlag { spellings: vec!["-h".into(), "--help".into()], takes_value: false });
@@ -181,25 +191,33 @@ pub fn examples_parse(manual: &Manual, cmd: ::clap::Command) -> Vec<Finding> {
 }
 
 /// The rows of the parser of `cmd`, for `check::flags`.
-pub fn parser(mut cmd: ::clap::Command) -> impl Fn(&[String]) -> Option<ParserCommand> {
+pub fn parser(cmd: ::clap::Command) -> impl Fn(&[String]) -> Option<ParserCommand> {
+    parser_rows(cmd, false)
+}
+
+fn parser_rows(mut cmd: ::clap::Command, all: bool) -> impl Fn(&[String]) -> Option<ParserCommand> {
     cmd.build();
     let mut rows: Vec<(Vec<String>, ParserCommand)> = Vec::new();
-    fn rows_of(cmd: &::clap::Command, path: Vec<String>, out: &mut Vec<(Vec<String>, ParserCommand)>) {
-        let flags = cmd.get_arguments().filter(|a| !a.is_positional() && !a.is_hide_set()).map(|a| {
+    fn rows_of(all: bool, cmd: &::clap::Command, path: Vec<String>, out: &mut Vec<(Vec<String>, ParserCommand)>) {
+        let flags = cmd.get_arguments().filter(|a| !a.is_positional() && (all || !a.is_hide_set())).map(|a| {
             let mut spellings: Vec<String> = a.get_short().map(|s| format!("-{s}")).into_iter().collect();
             spellings.extend(a.get_long().map(|l| format!("--{l}")));
+            if all {
+                spellings.extend(a.get_all_short_aliases().into_iter().flatten().map(|s| format!("-{s}")));
+                spellings.extend(a.get_all_aliases().into_iter().flatten().map(|s| format!("--{s}")));
+            }
             ParserFlag { spellings, takes_value: takes_value(a) }
         });
         let subs: Vec<&::clap::Command> =
-            cmd.get_subcommands().filter(|c| !c.is_hide_set() && c.get_name() != "help").collect();
+            cmd.get_subcommands().filter(|c| all || (!c.is_hide_set() && c.get_name() != "help")).collect();
         let subcommands = subs.iter().map(|c| c.get_name().to_string()).collect();
         out.push((path.clone(), ParserCommand { flags: flags.collect(), subcommands }));
         for sub in subs {
             let mut p = path.clone();
             p.push(sub.get_name().to_string());
-            rows_of(sub, p, out);
+            rows_of(all, sub, p, out);
         }
     }
-    rows_of(&cmd, Vec::new(), &mut rows);
+    rows_of(all, &cmd, Vec::new(), &mut rows);
     move |path: &[String]| rows.iter().find(|(p, _)| p == path).map(|(_, c)| c.clone())
 }

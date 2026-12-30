@@ -241,6 +241,9 @@ Start a parent that starts the server again when it dies. The parent holds the
 port, so no connection is refused until the next server accepts. A signal to
 stop ends both.
 .TP
+\fB\-\-supervised\fR
+The supervisor sets this flag when it starts a server.
+.TP
 \fB\-\-path\fR \fIPATH\fR
 The path of the upgrade. PATH/NAME selects the target NAME. Default: /ws.
 .TP
@@ -326,6 +329,8 @@ Default: 0s.
 Print the help of this command.
 .PP
 \fBRules:\fR
+.PP
+Give only one of \-\-supervise, \-\-supervised.
 .PP
 \-\-replace needs \-\-status\-socket.
 .PP

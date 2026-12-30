@@ -331,3 +331,18 @@ fn a_need_with_no_field_one_is_a_need_of_each() {
     assert_eq!(r, needs("--user", None, &["--a", "--b"]));
     assert_eq!(r.sentence(), "--user needs --a and --b.");
 }
+
+#[test]
+fn the_full_check_finds_hidden_flags_aliases_and_extra_model_rows() {
+    use pod_manual::clap::{all_flags_agree, read};
+    let cmd = clap::Command::new("sample")
+        .disable_help_flag(true)
+        .arg(clap::Arg::new("fast").long("fast").alias("quick").action(clap::ArgAction::SetTrue))
+        .arg(clap::Arg::new("internal").long("internal").hide(true));
+    let mut manual = read(cmd.clone()).with_help_flags();
+    manual.commands[0].flags.push(pod_manual::Flag::long("absent", ""));
+    let errors = all_flags_agree(&manual, cmd);
+    for name in ["--quick", "--internal", "--absent"] {
+        assert!(errors.iter().any(|e| e.what.contains(name)), "{name}: {errors:?}");
+    }
+}

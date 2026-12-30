@@ -113,8 +113,8 @@ pub struct Flags {
     /// signal to stop ends both.
     #[arg(long)]
     pub supervise: bool,
-    /// The mark of the server that a supervisor starts.
-    #[arg(long, hide = true, conflicts_with = "supervise")]
+    /// The supervisor sets this flag when it starts a server.
+    #[arg(long, conflicts_with = "supervise")]
     pub supervised: bool,
     /// The path of the upgrade. PATH/NAME selects the target NAME.
     #[arg(long, value_name = "PATH", default_value = "/ws")]
