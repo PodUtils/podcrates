@@ -171,14 +171,23 @@ impl Resolvers {
 
     /// One DNS message to `resolver` through `net`.
     pub async fn exchange_with(&self, net: &dyn Dial, resolver: &Resolver, query: &[u8]) -> Result<Vec<u8>, String> {
+        self.exchange_checked(net, resolver, query).await.map_err(|e| e.reason)
+    }
+
+    pub(crate) async fn exchange_checked(
+        &self,
+        net: &dyn Dial,
+        resolver: &Resolver,
+        query: &[u8],
+    ) -> Result<Vec<u8>, ExchangeError> {
         if query.len() < DNS_HEADER || query.len() > usize::from(u16::MAX) {
-            return Err("not a DNS message".into());
+            return Err("not a DNS message".to_string().into());
         }
         match resolver {
-            Resolver::Udp(addr) => udp_exchange(net, *addr, query, self.limit, self.resend).await,
+            Resolver::Udp(addr) => udp_checked(net, *addr, query, self.limit, self.resend).await.map(|v| v.0),
             Resolver::Tls { addr, name } => {
                 let Some(config) = &self.tls else {
-                    return Err("DNS over TLS needs the TLS settings of the caller".into());
+                    return Err("DNS over TLS needs the TLS settings of the caller".to_string().into());
                 };
                 tls_exchange(net, *addr, name, config.clone(), query, self.connect_timeout, self.limit).await
             }
@@ -232,8 +241,31 @@ pub async fn udp_exchange_timed(
     limit: Duration,
     resend: Duration,
 ) -> Result<(Vec<u8>, Option<Duration>), String> {
+    udp_checked(net, server, query, limit, resend).await.map_err(|e| e.reason)
+}
+
+/// Only a timeout with no packet from the server can indicate a silent path.
+pub(crate) struct ExchangeError {
+    pub reason: String,
+    pub silent: bool,
+}
+
+impl From<String> for ExchangeError {
+    fn from(reason: String) -> Self {
+        Self { reason, silent: false }
+    }
+}
+
+pub(crate) async fn udp_checked(
+    net: &dyn Dial,
+    server: SocketAddr,
+    query: &[u8],
+    limit: Duration,
+    resend: Duration,
+) -> Result<(Vec<u8>, Option<Duration>), ExchangeError> {
+    let mut silent = true;
     if query.len() < DNS_HEADER || query.len() > usize::from(u16::MAX) {
-        return Err("not a DNS message".into());
+        return Err("not a DNS message".to_string().into());
     }
     let socket = net.datagrams().await.map_err(|e| e.chain())?;
     let deadline = tokio::time::Instant::now() + limit;
@@ -251,13 +283,13 @@ pub async fn udp_exchange_timed(
                     let took = first.filter(|_| sends == 1).map(|at| at.elapsed());
                     return Ok((buf[..n].to_vec(), took));
                 }
-                Ok(Ok(_)) => {}
-                Ok(Err(e)) => return Err(e.to_string()),
+                Ok(Ok((_, from))) => silent &= from != server,
+                Ok(Err(e)) => return Err(e.to_string().into()),
                 Err(_) => break,
             }
         }
         if tokio::time::Instant::now() >= deadline {
-            return Err(format!("no answer in {} ms", limit.as_millis()));
+            return Err(ExchangeError { reason: format!("no answer in {} ms", limit.as_millis()), silent });
         }
     }
 }
@@ -278,9 +310,13 @@ async fn tls_exchange(
     query: &[u8],
     connect_timeout: Duration,
     limit: Duration,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, ExchangeError> {
     let deadline = tokio::time::Instant::now() + connect_timeout;
-    let stream = net.dial(&Target::Addr(addr), deadline).await.map_err(|e| e.chain())?.io;
+    let stream = net
+        .dial(&Target::Addr(addr), deadline)
+        .await
+        .map_err(|e| ExchangeError { silent: e.class == Class::Timeout, reason: e.chain() })?
+        .io;
     let server =
         rustls_pki_types::ServerName::try_from(name.to_string()).map_err(|_| format!("{name:?} is not a TLS name"))?;
     let connect = tokio_rustls::TlsConnector::from(config).connect(server, stream);
@@ -291,7 +327,7 @@ async fn tls_exchange(
     tokio::time::timeout(limit, dot_exchange(tls, query))
         .await
         .map_err(|_| format!("no DNS over TLS answer from {addr}"))?
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string().into())
 }
 
 /// One DNS message on a stream of RFC 7858 (a length of 2 bytes before

@@ -14,7 +14,7 @@ use common::edge::{self, Edge, Route};
 use pod_core::{Class, Dial, Target};
 use pod_testkit::stand;
 use pod_warp::net::{CongestionControl, DeviceStats};
-use pod_warp::{DataPathCheck, Settings, Warp, WarpNet};
+use pod_warp::{DataPathCheck, Door, Settings, Warp, WarpNet};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
 /// The bound of each wait: a guard of a hang, five times longer under an
@@ -102,11 +102,11 @@ async fn a_door_that_carries_nothing_goes_last() {
     let warp = device(settings).await;
     edge.seen.silent.store(true, Ordering::SeqCst);
     assert!(warp.connect().await.is_err());
-    assert_eq!(moved.dials.load(Ordering::SeqCst), 1, "the IPv4 door opened, and carried nothing");
+    assert_eq!(moved.dials.load(Ordering::SeqCst), 3, "each session used one door");
     assert_eq!(warp.won_door(), None);
     edge.seen.silent.store(false, Ordering::SeqCst);
     warp.connect().await.unwrap();
-    assert_eq!(moved.dials.load(Ordering::SeqCst), 2, "the IPv6 door first, and alone");
+    assert_eq!(moved.dials.load(Ordering::SeqCst), 4, "the IPv6 door first, and alone");
     assert_eq!(warp.won_door(), Some(edge::door_v6()));
 }
 
@@ -135,6 +135,7 @@ async fn no_check_takes_a_session_that_carries_nothing() {
     settings.net.check = None;
     edge.seen.silent.store(true, Ordering::SeqCst);
     let net = device(settings).await.connect().await.unwrap();
+    assert_eq!(edge.tunnels(), 1);
     assert_eq!(net.checked(), None);
     assert_eq!(edge.watch.dns_questions.load(Ordering::SeqCst), 0);
 }
@@ -274,4 +275,106 @@ async fn the_edge_gets_the_end_of_the_request() {
         .unwrap();
         assert_eq!(edge.seen.ended.load(Ordering::SeqCst), 1, "close = {close}");
     }
+}
+
+/// One or two silent sessions. Only a single door needs the pause.
+#[tokio::test]
+async fn a_new_session_carries_the_question() {
+    pod_testkit::need_loopback!();
+    for (silent, pinned, last) in [(1, false, edge::door_v6()), (2, false, edge::door_v4()), (1, true, edge::door_v4())]
+    {
+        let (_api, served, edge, moved) = world().await;
+        let (mut settings, _) = common::settings(&format!("http://{}", served.addr()), moved);
+        if pinned {
+            settings.door = Door::Pinned(Target::Addr(last));
+        }
+        edge.watch.silent_first.store(silent, Ordering::SeqCst);
+        settings.net.check = Some(quick_check());
+        let warp = device(settings).await;
+        let start = tokio::time::Instant::now();
+        let net = warp.connect().await.unwrap();
+        if pinned {
+            assert!(start.elapsed() >= quick_check().limit + Duration::from_secs(1));
+        }
+        assert!(net.checked().is_some());
+        assert_eq!(warp.won_door(), Some(last));
+        assert_eq!(edge.tunnels(), silent + 1);
+        assert_eq!(edge.watch.peak.load(Ordering::SeqCst), 1);
+        assert_eq!(edge.seen.ended.load(Ordering::SeqCst), silent);
+    }
+}
+
+/// Advance time only when the edge has the question. A loopback handshake
+/// needs real I/O, so keep the runtime from advancing time on its own.
+#[tokio::test]
+async fn silent_sessions_share_one_deadline() {
+    pod_testkit::need_loopback!();
+    for (budget, waits, class) in
+        [(20_000, &[2500, 2500, 5000][..], Class::Unavailable), (3000, &[2500, 500][..], Class::Timeout)]
+    {
+        let (_api, served, edge, moved) = world().await;
+        let (mut settings, _) = common::settings(&format!("http://{}", served.addr()), moved);
+        assert_eq!(settings.connect_limit, Duration::from_secs(20));
+        settings.connect_limit = Duration::from_millis(budget);
+        settings.net.check.as_mut().unwrap().resend = Duration::from_secs(10);
+        edge.watch.dns_drop.store(3, Ordering::SeqCst);
+        let warp = device(settings).await;
+        tokio::time::pause();
+        let start = std::time::Instant::now();
+        let mut questions = 0;
+        let connect = warp.connect();
+        tokio::pin!(connect);
+        let err = loop {
+            tokio::select! {
+                result = &mut connect => break result.err().unwrap(),
+                () = tokio::task::yield_now() => {
+                    assert!(start.elapsed() < limit(), "no progress after {questions} questions");
+                    if edge.watch.dns_questions.load(Ordering::SeqCst) > questions {
+                        tokio::time::advance(Duration::from_millis(waits[questions] + 1)).await;
+                        questions += 1;
+                    }
+                }
+            }
+        };
+        tokio::time::resume();
+        assert_eq!(err.class, class, "{}", err.chain());
+        assert_eq!(edge.tunnels(), waits.len());
+        assert_eq!(edge.watch.peak.load(Ordering::SeqCst), 1);
+        if class == Class::Timeout {
+            assert!(err.chain().contains("1 WARP session was silent"), "{}", err.chain());
+        } else {
+            assert!(err.chain().contains("3 WARP sessions were silent"), "{}", err.chain());
+            assert!(err.chain().contains("5000 ms"), "{}", err.chain());
+            assert_eq!(edge.seen.ended.load(Ordering::SeqCst), 3);
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_refusal_or_a_bad_answer_ends_the_attempt() {
+    pod_testkit::need_loopback!();
+    for refuse in [true, false] {
+        let (_api, served, edge, moved) = world().await;
+        let (mut settings, _) = common::settings(&format!("http://{}", served.addr()), moved.clone());
+        settings.door = Door::Pinned(Target::Addr(edge::door_v4()));
+        settings.net.check = Some(quick_check());
+        edge.seen.refuse.store(refuse, Ordering::SeqCst);
+        edge.watch.dns_wrong_id.store(!refuse, Ordering::SeqCst);
+        let err = device(settings).await.connect().await.err().unwrap();
+        assert_eq!(err.class, if refuse { Class::Refused } else { Class::Unavailable }, "{}", err.chain());
+        assert_eq!(moved.dials.load(Ordering::SeqCst), 1);
+    }
+}
+
+#[tokio::test]
+async fn the_close_waits_at_most_one_second_for_the_response() {
+    pod_testkit::need_loopback!();
+    let (_api, served, edge, moved) = world().await;
+    let (settings, _) = common::settings(&format!("http://{}", served.addr()), moved);
+    let net = device(settings).await.connect().await.unwrap();
+    edge.watch.slow_end.store(true, Ordering::SeqCst);
+    tokio::time::pause();
+    let start = tokio::time::Instant::now();
+    net.shutdown("end of the test").await;
+    assert!((1000..=1002).contains(&start.elapsed().as_millis()), "{:?}", start.elapsed());
 }

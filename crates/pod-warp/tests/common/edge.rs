@@ -53,6 +53,7 @@ pub struct Route {
 pub struct Watch {
     /// The number of sessions to start without a data path.
     pub silent_first: AtomicUsize,
+    pub slow_end: AtomicBool,
     pub open: AtomicUsize,
     pub peak: AtomicUsize,
     /// The DNS questions on UDP port 53.
@@ -415,6 +416,9 @@ async fn far_end(ends: Ends, routes: Arc<(Vec<Route>, Vec<Route>)>, watch: Arc<W
     while let Some(packet) = from_client.recv().await {
         watch.note(&packet);
         link_in.push(packet);
+    }
+    if watch.slow_end.load(Ordering::SeqCst) {
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
     }
     for task in tasks {
         task.abort();

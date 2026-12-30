@@ -60,6 +60,8 @@ pub struct Settings {
     /// The stack over a session: the MTU, the TCP settings, the counters,
     /// the check of the data path and the budget of a relay.
     pub net: NetSettings,
+    /// The total time for [`Warp::connect`], including each check and retry.
+    pub connect_limit: std::time::Duration,
 }
 
 impl Settings {
@@ -79,6 +81,7 @@ impl Settings {
             hints: DeviceHints::default(),
             report: Report::default(),
             net: NetSettings::default(),
+            connect_limit: std::time::Duration::from_secs(20),
         }
     }
 }

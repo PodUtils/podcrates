@@ -33,6 +33,8 @@ pub struct Seen {
     pub ended: AtomicUsize,
     /// The CONNECTs that it refused.
     pub refused: AtomicUsize,
+    /// Refuse each CONNECT with status 403.
+    pub refuse: AtomicBool,
     /// The headers of the last CONNECT, names in lower case, and its
     /// authority.
     pub headers: Mutex<Vec<(String, String)>>,
@@ -102,9 +104,9 @@ where
         *seen.authority.lock().unwrap_or_else(PoisonError::into_inner) =
             request.uri().authority().map(|a| a.to_string());
     }
-    if !connect_ip {
+    if !connect_ip || seen.refuse.load(Ordering::SeqCst) {
         seen.refused.fetch_add(1, Ordering::SeqCst);
-        let answer = http::Response::builder().status(400).body(()).unwrap_or_default();
+        let answer = http::Response::builder().status(if connect_ip { 403 } else { 400 }).body(()).unwrap_or_default();
         let _ = respond.send_response(answer, true);
         return;
     }

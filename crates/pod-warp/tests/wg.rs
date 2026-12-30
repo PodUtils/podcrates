@@ -139,7 +139,19 @@ async fn warp_connect_over_wireguard_gives_a_network() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_carried_device_gives_a_network_inside_the_session() {
     pod_testkit::need_loopback!();
-    let peer = front_door([0; 3], DataPath::All).await;
+    let (mut settings, kept, edge, _served) = carried(DataPath::All).await;
+    settings.net.check = None;
+    let warp = Warp::register(settings).await.unwrap();
+    let net = warp.connect().await.unwrap();
+    assert_eq!(net.addresses(), vec![std::net::IpAddr::V4(DEVICE)]);
+    opens(&net).await;
+    assert_eq!(edge.tunnels(), 1);
+    let decisions = kept.decisions.lock().unwrap().clone();
+    assert!(decisions.contains(&("warp.carry".into(), "carried".into())), "{decisions:?}");
+}
+
+async fn carried(path: DataPath) -> (Settings, Arc<common::Kept>, Edge, stand::Stand) {
+    let peer = front_door([0; 3], path).await;
     let door: SocketAddr = CARRIED_DOOR.parse().unwrap();
     let api = stand::warp::Api::new("", "192.0.2.1", "2001:db8::1");
     let udp = vec![Route { port: door.port(), outside: peer.endpoint }];
@@ -148,13 +160,24 @@ async fn a_carried_device_gives_a_network_inside_the_session() {
     let served = stand::http(api.handler()).unwrap();
     let moved = common::Moved::new(vec![(edge::door_v4(), edge.addr), (edge::door_v6(), edge.addr)]);
     let (mut settings, kept) = common::settings(&format!("http://{}", served.addr()), moved);
-    settings.net.check = None;
     settings.carry = Some(Peer { endpoint: door, ..peer });
+    (settings, kept, edge, served)
+}
+
+/// The first outer session is silent. Each subsequent outer check passes,
+/// but the carried device answers only the WireGuard handshake.
+#[tokio::test]
+async fn both_devices_share_three_sessions() {
+    use std::sync::atomic::Ordering::SeqCst;
+    pod_testkit::need_loopback!();
+    let (mut settings, _, edge, _served) = carried(DataPath::Dead).await;
+    edge.watch.silent_first.store(1, SeqCst);
+    settings.net.check.as_mut().unwrap().limit = Duration::from_millis(600);
     let warp = Warp::register(settings).await.unwrap();
-    let net = warp.connect().await.unwrap();
-    assert_eq!(net.addresses(), vec![std::net::IpAddr::V4(DEVICE)]);
-    opens(&net).await;
-    assert_eq!(edge.tunnels(), 1);
-    let decisions = kept.decisions.lock().unwrap().clone();
-    assert!(decisions.contains(&("warp.carry".into(), "carried".into())), "{decisions:?}");
+    let err = warp.connect().await.err().unwrap();
+    assert!(err.chain().contains("the carried tunnel"), "{}", err.chain());
+    assert!(err.chain().contains("3 WARP sessions were silent"), "{}", err.chain());
+    assert_eq!(edge.tunnels(), 3);
+    assert_eq!(edge.watch.peak.load(SeqCst), 1);
+    assert_eq!(edge.seen.ended.load(SeqCst), 3);
 }

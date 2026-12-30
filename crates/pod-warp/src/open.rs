@@ -160,6 +160,16 @@ impl Warp {
         Err(each_door_failed(failures))
     }
 
+    /// A relay can also use doors of the other address family.
+    pub(crate) fn only_door(&self) -> bool {
+        let settings = &self.settings;
+        if settings.wireguard.is_some() || matches!(settings.door, Door::Pinned(_)) {
+            return true;
+        }
+        let routes = if settings.relay.is_some() && !settings.way.h3 { Routes::default() } else { settings.routes };
+        self.doors().iter().filter(|door| door::reachable(door, routes)).take(2).count() < 2
+    }
+
     /// The doors that a session tries, in order, without a door of a family
     /// that the host has no route to (PodUtils/podnet#366): each dropped
     /// door is a line of the report, and a set with no reachable door is a

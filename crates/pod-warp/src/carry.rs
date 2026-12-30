@@ -27,27 +27,18 @@ impl Warp {
     /// outer packet; it has IPv4 only, as IPv6 needs an MTU of 1280. The
     /// carried session holds `outer`, and its budget is the budget of
     /// `outer`: the relay of `outer` ends both.
-    pub(crate) async fn connect_carried(&self, outer: WarpNet, peer: &Peer) -> Result<WarpNet, Failure> {
+    pub(crate) async fn connect_carried(&self, outer: &WarpNet, peer: &Peer) -> Result<WarpNet, Failure> {
         let settings = &self.settings;
         let v4 = peer
             .v4
             .ok_or_else(|| Failure::new(Stage::Warp, Class::Config, "the carried device has no IPv4 address"))?;
-        let session = MasqueSession::connect_wg_inside(peer, &outer)
+        let session = MasqueSession::connect_wg_inside(peer, outer)
             .await
             .map_err(|e| Failure::caused(e.stage, e.class, "the carried WireGuard tunnel", e))?;
         let mut net = settings.net.clone();
         net.mtu = CARRY_MTU;
         let budget = outer.clone();
         net.renew = Some(Arc::new(move || budget.renew_due()));
-        let inner = WarpNet::start(session, Some(v4), None, &net, settings.report.clone())?;
-        if let Some(check) = &settings.net.check {
-            let took = inner
-                .check_data_path(check)
-                .await
-                .map_err(|e| Failure::caused(e.stage, e.class, "the carried tunnel carries no packet", e))?;
-            tracing::info!(ms = took.as_millis() as u64, "a packet crossed the carried WireGuard tunnel");
-        }
-        settings.report.decision("warp.carry", "carried");
-        Ok(inner)
+        WarpNet::start(session, Some(v4), None, &net, settings.report.clone())
     }
 }
