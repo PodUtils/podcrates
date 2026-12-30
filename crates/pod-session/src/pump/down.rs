@@ -34,10 +34,6 @@ use super::{ACK_DELAY, End, Watch, lock};
 /// window (once more after a resume, whose offset covers the bytes held) is
 /// never met; a peer with no replay buffer meets it, and waits.
 const HOLD_MAX: usize = 2 * MAX_CAPACITY + (1 << 20);
-/// The memory that the bytes held keep once the application took them all: a
-/// slow application held a window, and a fast one holds a read or two.
-const HOLD_KEPT: usize = 1 << 20;
-
 /// The bytes of one read of the link while they come, and of the read that waits
 /// with none before it.
 const READ: usize = 64 * 1024;
@@ -46,7 +42,7 @@ const FIRST_READ: usize = 4 * 1024;
 /// `n` bytes from the front reached the application.
 fn taken(undelivered: &mut VecDeque<u8>, n: usize) {
     undelivered.drain(..n);
-    if undelivered.is_empty() && undelivered.capacity() > HOLD_KEPT {
+    if undelivered.is_empty() && undelivered.capacity() > MAX_CAPACITY {
         *undelivered = VecDeque::new();
     }
 }
@@ -273,5 +269,19 @@ async fn sleep_until_some(at: Option<Instant>) {
     match at {
         Some(at) => tokio::time::sleep_until(at).await,
         None => std::future::pending().await,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drained_window_has_room_for_the_next_one() {
+        let window = 8 << 20;
+        let mut bytes = VecDeque::from(vec![7; window]);
+        taken(&mut bytes, window);
+        assert!(bytes.is_empty());
+        assert_eq!(bytes.capacity(), window);
     }
 }

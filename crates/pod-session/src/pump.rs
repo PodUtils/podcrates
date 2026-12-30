@@ -408,6 +408,9 @@ where
     if retired || matches!(end, End::Retired) {
         tokio::spawn(linger(link_r, link_w, watch.ends_links));
     }
+    if undelivered.is_empty() {
+        *undelivered = VecDeque::new();
+    }
     let mut state = lock(state);
     state.rest();
     Ended { end, received: state.received(), sent: state.sent() }
