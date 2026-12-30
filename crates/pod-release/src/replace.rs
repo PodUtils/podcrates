@@ -122,31 +122,64 @@ impl Written {
         Ok(Written {})
     }
 
-    /// `path` is still the file of the trial: a regular file (not a
-    /// symlink) of this user that other users cannot write. A check by the
+    /// `path` is still the file of the trial, and [`only_ours`]. A check by the
     /// path leaves a short window before the rename; a process that can
     /// write the directory can also rename its own file over the binary, so
     /// the check is for a file of this user in a shared directory.
-    #[cfg(unix)]
     pub(crate) fn still(&self, path: &Path) -> Result<(), String> {
-        use std::os::unix::fs::MetadataExt;
-        let meta = fs::symlink_metadata(path).map_err(|e| format!("{}: {e}", shown(path)))?;
-        // SAFETY: geteuid takes no argument and cannot fail.
-        let uid = unsafe { libc::geteuid() };
-        if !meta.file_type().is_file()
-            || (meta.dev(), meta.ino()) != self.id
-            || meta.uid() != uid
-            || meta.mode() & 0o022 != 0
-        {
+        if Written::at(path)? != *self {
             return Err(format!("{} changed after its trial run", shown(path)));
         }
-        Ok(())
+        only_ours(path)
     }
+}
 
-    #[cfg(not(unix))]
-    pub(crate) fn still(&self, _path: &Path) -> Result<(), String> {
-        Ok(())
+/// `path` is a regular file (not a symlink) of this user that no other user can
+/// write; else why not.
+#[cfg(unix)]
+pub(crate) fn only_ours(path: &Path) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt;
+    let name = shown(path);
+    let meta = fs::symlink_metadata(path).map_err(|e| format!("{name}: {e}"))?;
+    // SAFETY: geteuid takes no argument and cannot fail.
+    let uid = unsafe { libc::geteuid() };
+    if !meta.file_type().is_file() {
+        return Err(format!("{name} is not a regular file"));
     }
+    if meta.uid() != uid {
+        return Err(format!("{name} is a file of another user (uid {})", meta.uid()));
+    }
+    if meta.mode() & OTHERS_WRITE != 0 {
+        let mode = meta.mode() & 0o777;
+        return Err(format!("other users can write {name} (mode {mode:o}); if you trust it, run: chmod go-w {name}"));
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+pub(crate) fn only_ours(_path: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+/// The write bits of the group and of others.
+#[cfg(unix)]
+const OTHERS_WRITE: u32 = 0o022;
+
+/// A second file at `to` with the bytes of `file`, for the kept binary: a hard
+/// link, which costs no space and no write, else a copy with its mode. A file that others can write,
+/// as each one that a user makes with the umask 0002, gets a copy with no such
+/// write: [`only_ours`] refuses the other one, and a link has the mode of `file`.
+pub(crate) fn second(file: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(file)?.permissions().mode();
+        if mode & OTHERS_WRITE != 0 {
+            write_new(to, &fs::read(file)?)?;
+            return fs::set_permissions(to, fs::Permissions::from_mode(mode & 0o755));
+        }
+    }
+    fs::hard_link(file, to).or_else(|_| fs::copy(file, to).map(|_| ()))
 }
 
 /// What a replacement did.

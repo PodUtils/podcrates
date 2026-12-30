@@ -1,0 +1,12 @@
+diff --git a/crates/pod-release/src/keep.rs b/crates/pod-release/src/keep.rs
+index 73fabd80b..a474c6d8f 100644
+--- a/crates/pod-release/src/keep.rs
++++ b/crates/pod-release/src/keep.rs
+@@ -70,7 +70,6 @@ pub fn rollback(exe: &Path, expect: &Expect<'_>) -> Result<RolledBack, Error> {
+         return Err(Error::NotFound(format!("there is no {}: no update kept a binary before this one", shown(&prev))));
+     }
+     let refused = |why: String| Error::Refused(format!("{why}; nothing was changed"));
+-    only_ours(&prev).map_err(refused)?;
+     let id = Written::at(&prev).map_err(refused)?;
+     let said =
+         trial::check(&prev, expect).map_err(|why| refused(format!("{} does not run here: {why}", shown(&prev))))?;

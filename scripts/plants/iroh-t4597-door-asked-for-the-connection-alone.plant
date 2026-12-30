@@ -1,0 +1,6 @@
+# The far end of the iroh road asks its admission for a connection alone, and
+# not for each session on it; the test of a session after a removal must fail.
+ENTRY=T-4597
+GROUP=link
+EXPECT='test a_removed_key_opens_no_session_on_a_connection_that_is_open \.\.\. FAILED'
+RUN='cargo test -p pod-iroh --test live_door -- a_removed_key_opens_no_session_on_a_connection_that_is_open'

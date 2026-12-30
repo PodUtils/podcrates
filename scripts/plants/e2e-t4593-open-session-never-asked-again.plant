@@ -1,0 +1,7 @@
+# No open session asks the admission of its node again when the door changes:
+# the owner removes a member, and its open sessions go on; the test of the
+# open session of a removed key must fail.
+ENTRY=T-4593
+GROUP=e2e
+EXPECT='test a_removed_key_ends_its_open_session_and_its_target_closes \.\.\. FAILED'
+RUN='cargo test -p pod-e2e --test live_door -- a_removed_key_ends_its_open_session_and_its_target_closes'

@@ -30,24 +30,38 @@ use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, DuplexStream};
 use tokio::sync::{Notify, oneshot};
 
-use crate::Error;
-use crate::channel::{Carried, Channel, Held};
+use crate::channel::{Carried, Channel, Held, Start};
+use crate::ends::door::{self, Seat};
 use crate::legs::Lease;
 use pod_identity::PublicKey;
 use pod_session::SessionId;
 use pod_session::handover::{Moved, Moving};
 pub use resume::resume;
 pub use socket::{Socket, Taker, tcp, unprefixed};
-pub use state::ChannelState;
+pub use state::{ChannelState, Stay};
 
 /// How long a channel has to stop between two messages: its write to the
 /// target ends first, which a target that reads nothing holds.
 pub const HOLD_LIMIT: Duration = Duration::from_secs(10);
 
-/// What a held channel gives the handover: its state, and its target.
+/// What a held channel gives the handover: its state, its target, and the
+/// lease of its tokens, which goes into the state once the target moved: a
+/// session that does not move withdraws them.
 struct Taken {
     state: ChannelState,
     target: Box<dyn Any + Send>,
+    lease: Option<Lease>,
+}
+
+/// The way of a held channel to the handover that asked.
+#[derive(Default)]
+enum Reply {
+    /// No handover asked, or it has its answer.
+    #[default]
+    None,
+    Waits(oneshot::Sender<Taken>),
+    /// The channel's task ended: a handover that asks now hears so at once.
+    Gone,
 }
 
 /// The meeting of a channel's task and a handover.
@@ -55,14 +69,27 @@ struct Taken {
 pub struct Hold {
     asked: AtomicBool,
     wake: Notify,
-    reply: Mutex<Option<oneshot::Sender<Taken>>>,
+    reply: Mutex<Reply>,
 }
 
 impl Hold {
     fn ask(&self, reply: oneshot::Sender<Taken>) {
-        *lock(&self.reply) = Some(reply);
+        {
+            let mut held = lock(&self.reply);
+            if !matches!(*held, Reply::Gone) {
+                *held = Reply::Waits(reply);
+            }
+        }
         self.asked.store(true, Ordering::SeqCst);
         self.wake.notify_waiters();
+    }
+
+    /// The reply that a handover waits for, taken once.
+    fn reply(&self) -> Option<oneshot::Sender<Taken>> {
+        match std::mem::take(&mut *lock(&self.reply)) {
+            Reply::Waits(reply) => Some(reply),
+            Reply::None | Reply::Gone => None,
+        }
     }
 
     /// Whether a handover asked.
@@ -196,13 +223,20 @@ impl Holds {
                 }
             })
             .await;
-            let Ok(Some(Taken { mut state, target })) = waited else {
-                return Err(format!("its channel did not stop between two messages within {} s", HOLD_LIMIT.as_secs()));
+            let Taken { mut state, target, lease } = match waited {
+                Ok(Some(taken)) => taken,
+                // Its own end, or the node's door, came first.
+                Ok(None) => return Err("its channel ended before it could move".to_string()),
+                Err(_) => {
+                    let limit = HOLD_LIMIT.as_secs();
+                    return Err(format!("its channel did not stop between two messages within {limit} s"));
+                }
             };
             // What the channel wrote before its answer came.
             drain(&mut pipe, &mut to_layer).await;
             state.to_layer = to_layer;
             let socket = holds.socket_of(target)?;
+            state.lease = lease.map(Lease::hand_over);
             Ok(Moved { socket, channel: Some(state.encode()) })
         })
     }
@@ -233,7 +267,7 @@ impl Drop for Gone {
             by_id.remove(&self.id);
         }
         drop(by_id);
-        lock(&self.hold.reply).take();
+        *lock(&self.hold.reply) = Reply::Gone;
     }
 }
 
@@ -243,20 +277,22 @@ async fn scoped<F: Future<Output = ()>>(holds: Arc<Holds>, id: SessionId, hold: 
     HOLD.scope(hold, task).await
 }
 
-/// After `serve_asked`'s carry stopped for a handover: the bytes that the
+/// After a node's carry stopped for a handover: the bytes that the
 /// layer had written and the channel not read go with the bytes cut short,
 /// and the state and the target to the handover that asked. Nothing is
-/// closed: the target is the next binary's.
-pub(crate) async fn give<L, A>(hold: &Hold, held: Held<L, A>, peer: PublicKey, lease: Option<Lease>)
+/// closed: the target is the next binary's. A change of the door from here on
+/// is not lost: the next binary asks its admission as it takes the session.
+async fn give<L, A>(hold: &Hold, held: Held<L, A>, session: Session)
 where
     L: AsyncRead + Unpin,
     A: Send + 'static,
 {
+    let Session { peer, lease, seat, .. } = session;
     let Held { mut transport, app, sent, received, mut start, keys, net } = held;
     // A channel with no keys of its own (an operator's) cannot move: the
     // handover learns so at once.
     let Some(keys) = keys else {
-        lock(&hold.reply).take();
+        drop(hold.reply());
         return;
     };
     drain(&mut transport, &mut start.unread).await;
@@ -270,10 +306,11 @@ where
         to_layer: Vec::new(),
         peer: peer.0,
         net: net.is_some(),
-        lease: lease.map(Lease::hand_over),
+        lease: None,
+        stay: seat.stay,
     };
-    let taken = Taken { state, target: Box::new(app) };
-    if let Some(reply) = lock(&hold.reply).take() {
+    let taken = Taken { state, target: Box::new(app), lease };
+    if let Some(reply) = hold.reply() {
         let _ = reply.send(taken);
     }
 }
@@ -289,22 +326,41 @@ async fn drain<R: AsyncRead + Unpin>(pipe: &mut R, out: &mut Vec<u8>) {
     }
 }
 
-/// The end of a node's carry of a session's channel: an event for an
-/// error, and for a hold, the state to the handover.
-pub(crate) async fn after<L, A>(
-    carried: Result<Carried<L, A>, Error>,
-    hold: Option<&Hold>,
-    peer: PublicKey,
-    lease: Option<Lease>,
-    events: &dyn pod_core::Events,
-) where
-    L: AsyncRead + AsyncWrite + Unpin,
-    A: Send + 'static,
-{
-    match (carried, hold) {
-        (Ok(Carried::Held(held)), Some(hold)) => give(hold, held, peer, lease).await,
-        (Ok(_), _) => {}
-        (Err(e), _) => events.event(crate::ends::ended(format!("the session of {peer} ended: {e}"))),
+/// A session of a node past its verdict, beside its channel and its target.
+pub(crate) struct Session {
+    pub peer: PublicKey,
+    pub lease: Option<Lease>,
+    pub seat: Seat,
+    pub events: Arc<dyn pod_core::Events>,
+}
+
+impl Session {
+    /// Carry `channel` above `target` to its end, until the node's door lets
+    /// the session in no more, or until `hold` is asked: an event for an
+    /// error and for the door's no, and for a hold, the state to the
+    /// handover.
+    pub(crate) async fn carry<L, A>(mut self, channel: Channel<L>, target: A, hold: Option<&Hold>, start: Start)
+    where
+        L: AsyncRead + AsyncWrite + Unpin,
+        A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+    {
+        let carried = tokio::select! {
+            // The door first, so that a session that a handover and a no
+            // reach together ends here.
+            biased;
+            why = self.seat.lost() => Err(why),
+            carried = channel.carry_held(target, hold, start) => Ok(carried),
+        };
+        // The carry is gone here, and with it the target and the pipe to the
+        // layer, unless a hold gave them back.
+        match (carried, hold) {
+            (Err(why), _) => self.events.event(door::shut(self.peer, &why)),
+            (Ok(Ok(Carried::Held(held))), Some(hold)) => give(hold, held, self).await,
+            (Ok(Ok(_)), _) => {}
+            (Ok(Err(e)), _) => {
+                self.events.event(crate::ends::ended(format!("the session of {} ended: {e}", self.peer)));
+            }
+        }
     }
 }
 
@@ -315,4 +371,23 @@ pub(crate) fn again<L: AsyncRead + AsyncWrite + Unpin>(
 ) -> Result<Channel<L>, String> {
     let transport_state = state::transport_of(&state.keys)?;
     Ok(Channel::restored(transport, transport_state, (state.sent, state.received), state.keys.clone()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A handover that found the hold just before the channel's task ended
+    /// asks after it: nobody can answer, so it must not wait.
+    #[tokio::test(start_paused = true)]
+    async fn a_handover_that_asks_a_channel_that_ended_hears_so_at_once() {
+        let (holds, id) = (Arc::new(Holds::default()), SessionId([1; 16]));
+        let hold = holds.register(id);
+        scoped(holds.clone(), id, hold.clone(), async {}).await;
+        let (reply, taken) = oneshot::channel();
+        hold.ask(reply);
+        let heard = tokio::time::timeout(HOLD_LIMIT, taken).await;
+        assert!(matches!(heard, Ok(Err(_))), "the handover waits for a task that ended");
+        assert!(holds.is_empty());
+    }
 }

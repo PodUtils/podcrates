@@ -468,6 +468,7 @@ SHA-256, an index, a trial run), `CantWrite` (the binary is as it was),
 | No write of others and no set-user-ID on the new file | copies the mode | 0755 | the old mode, masked by 0755 |
 | A random temporary name, Windows `.exe`, the rename aside on Windows | yes | no | yes (podssh) |
 | The kept binary checked by a trial before a rollback | yes | yes | yes, and checked again after it (podnet) |
+| The kept binary has no write of others | no | no | yes: a copy in place of the hard link, when others can write the file; a kept file that others can write is refused before it runs, with the way out |
 | A tag form for URLs (no `/`, `%`, `..`) | semver only | yes (issue 227) | both |
 | The list of releases: the API, else the feed | yes | yes | yes |
 | A plan of a pinned tag and of `--force` | in its command | `plan` | `update::plan` (podnet) |

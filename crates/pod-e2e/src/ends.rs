@@ -10,7 +10,10 @@
 //! operator's end gives it to the legs of its session ([`legs`]). A node's
 //! person, where the node has one, is asked after its door and after a
 //! grant alike ([`person`]), and the node's event says by what each
-//! operator came in. The binding of the channel ([`Binding`]) reaches the
+//! operator came in. An open session asks again when the caller says that the
+//! node's door changed ([`Door`]): the admission, or for a session of a
+//! credential [`Node::vouched`]. A no ends it.
+//! The binding of the channel ([`Binding`]) reaches the
 //! node's check of a grant ([`binding`]) and the operator's maker of one
 //! ([`operator_bound`]), so that a grant can be for one channel alone.
 //!
@@ -27,14 +30,17 @@ use std::time::Duration;
 use pod_core::{Event, Events};
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use crate::hold::Holds;
+use crate::hold::{Holds, Stay};
 use crate::legs::{self, Leases};
 use crate::net::Docs;
 use crate::person::{self, Pass};
-pub use crate::redeem::{BEARER_REFUSED, Credential, GRANT_REFUSED, Redeem, Redemption};
+pub use crate::redeem::{BEARER_REFUSED, Credential, GRANT_REFUSED, Issued, Redeem, Redemption, Vouch, Vouched};
 use crate::{Ask, Binding, MAX_DATA, Refusal, respond_with};
 
+pub(crate) mod door;
 mod operator;
+pub use door::Door;
+use door::Seat;
 pub use operator::{NO_NET, Operator, operator, operator_bound, operator_granted, operator_to, operator_told};
 use pod_identity::{Identity, PublicKey};
 
@@ -100,7 +106,8 @@ pub const EVENT_GRANT: &str = "e2e.grant";
 pub const EVENT_TARGET: &str = "e2e.target";
 /// The event of an operator that came in, and by what.
 pub const EVENT_IN: &str = "e2e.in";
-/// The event of a session that ended with an error, after the handshake.
+/// The event of a session that ended with an error, after the handshake, or
+/// that the node's door lets in no more ([`Door`]).
 pub const EVENT_ENDED: &str = "e2e.ended";
 /// The operator's event of a node that gave no document of the net.
 pub const EVENT_NO_NET: &str = "e2e.no-net";
@@ -126,24 +133,41 @@ pub(crate) fn of_session(events: &Arc<dyn Events>, peer: PublicKey) -> Arc<dyn E
 }
 
 /// Who can reach a node, for what it asked: `Err` is why not, for the
-/// node's event; the operator learns only that it is not let in.
+/// node's event; the operator learns only that it is not let in. It is asked
+/// as a session opens, and again for each open session at each change of the
+/// node's [`Door`] and as a handover gives the session to the next binary. It
+/// runs on the runtime, once for each session, so it must be quick; and an
+/// error is a no, so it keeps its last good list while a new one cannot be
+/// read. [`Node::vouched`] is under the same rules.
 pub type Admit = dyn Fn(&PublicKey, &Ask) -> Result<(), String> + Send + Sync;
 
 /// The refusal of an exit's target by a node that is no exit.
 pub const NO_EXIT: &str = "this node is no exit: it lends no egress";
 
-/// A node's end: its key, who can come in, where its events go, its door
-/// for grants, its tokens of one leg, its person, its documents of the net
-/// and the holds of its channels.
+/// A node's end: its key, who can come in, the changes of its door, where its
+/// events go, its door for grants, its tokens of one leg, its person, its
+/// documents of the net and the holds of its channels.
 #[derive(Clone)]
 pub struct Node {
     pub identity: Arc<Identity>,
     pub admit: Arc<Admit>,
+    /// The word that the answers of the admission changed: each open session
+    /// then asks it again. All nodes of a process share one, as a node with
+    /// a door of its own is never asked; with no call of [`Door::changed`],
+    /// nothing is asked.
+    pub door: Arc<Door>,
     /// Where the node's lines go, as events of the kinds `e2e.*`.
     pub events: Arc<dyn Events>,
     /// The check of a credential (a grant or a bearer) used once; with none,
     /// a credential is set aside and the admission decides.
     pub redeem: Option<Arc<Redeem>>,
+    /// Whether a session of a credential comes in and stays, asked once after
+    /// [`Node::redeem`] took the credential, at each change of [`Node::door`]
+    /// and after a handover, for each issuer, the node's own key too. With
+    /// none, `redeem` alone lets a session in, a credential of the node's own
+    /// key stays, and each other one stays while the admission lets its issuer
+    /// in for the ask.
+    pub vouched: Option<Arc<Vouched>>,
     /// The tokens of one leg of each session let in, which the node's
     /// socket to its role registers; each clone shares them.
     pub leases: Arc<Leases>,
@@ -165,14 +189,17 @@ pub struct Node {
 
 impl Node {
     /// A node that lets in each operator whose key proves itself: the relay's
-    /// connect token decided who reaches it.
+    /// connect token decided who reaches it. Its door is its own: give it the
+    /// door of the process with an admission that can change.
     pub fn open_to_all(identity: Arc<Identity>, events: Arc<dyn Events>) -> Node {
         let admit: Arc<Admit> = Arc::new(|_: &PublicKey, _: &Ask| Ok(()));
         Node {
             identity,
             admit,
+            door: Door::new(),
             events,
             redeem: None,
+            vouched: None,
             leases: Arc::default(),
             gate: None,
             docs: None,
@@ -236,7 +263,10 @@ where
 
 /// [`serve_routed`] for each ask, an exit's target too: `open` gets the
 /// operator's key, once the admission let it in for what it asked, and the
-/// ask, and gives the target or the refusal.
+/// ask, and gives the target or the refusal. The session asks the admission
+/// again at each change of [`Node::door`]: a no while the target opens
+/// refuses the operator, and a later one ends the session and closes its
+/// target.
 pub async fn serve_asked<L, A, O, F>(link: L, node: &Node, open: O)
 where
     L: AsyncRead + AsyncWrite + Unpin,
@@ -262,6 +292,7 @@ where
         asked.refuse(Refusal::NotAllowed).await;
         return;
     }
+    let mut seat = Seat::new(node, peer, Stay::Admitted { ask: ask.clone() });
     // A grant decides alone: a key that the admission lets in, but that
     // brings a grant that fails, is refused, as it asked by the grant.
     let verdict = match (asked.grant(), &node.redeem) {
@@ -270,7 +301,18 @@ where
             let Redemption { credential, result } =
                 BINDING.sync_scope(asked.binding().clone(), || redeem(&peer, &ask, grant));
             match result {
-                Ok(line) => Ok((Some(credential), Some(format!("the operator key {peer} came with {line}")))),
+                Ok(Issued { by, serial, line }) => {
+                    seat.stay = Stay::Credential { issuer: by, serial, ask: ask.clone() };
+                    // With no function of the caller, the check judged the
+                    // issuer already, by the issuers of its own.
+                    match node.vouched.as_ref().map_or(Ok(()), |_| seat.ask()) {
+                        Ok(()) => Ok((Some(credential), Some(format!("the operator key {peer} came with {line}")))),
+                        Err(why) => Err((
+                            format!("refused {} of the operator key {peer}: {}", credential.words(), seat.words(&why)),
+                            Refusal::Other(credential.refused().into()),
+                        )),
+                    }
+                }
                 Err(why) => Err((
                     format!("refused {} of the operator key {peer}: {why}", credential.words()),
                     Refusal::Other(credential.refused().into()),
@@ -279,7 +321,8 @@ where
         }
         (grant, _) => {
             let aside = grant.map(|_| format!("set aside the grant of the operator key {peer}: this end reads none"));
-            match (node.admit)(&peer, &ask) {
+
+            match seat.ask() {
                 Ok(()) => Ok((None, aside)),
                 Err(why) => Err((format!("refused the operator key {peer}: {why}"), Refusal::NotAllowed)),
             }
@@ -314,7 +357,20 @@ where
     // The call of `open` is inside the scopes too: a closure that reads
     // them before its first await sees them.
     let opened = OPENING.scope(opening, GRANTED.scope(by_grant, async move { open(peer, ask).await }));
-    let target = match tokio::time::timeout(TARGET_WAIT, opened).await {
+    let opened = tokio::select! {
+        // The door first: a change since the admission, as while the node's
+        // person was asked, opens no target.
+        biased;
+        why = seat.lost() => {
+            let line = format!("refused the operator key {peer}{to}: the door changed before its target opened: {why}");
+            node.say(EVENT_REFUSED, line);
+            let refusal = credential.map_or(Refusal::NotAllowed, |by| Refusal::Other(by.refused().into()));
+            asked.refuse(refusal).await;
+            return;
+        }
+        opened = tokio::time::timeout(TARGET_WAIT, opened) => opened,
+    };
+    let target = match opened {
         Ok(Ok(target)) => target,
         Ok(Err(refusal)) => {
             node.say(EVENT_TARGET, format!("the operator key {peer} came in{to}; refused: {refusal}"));
@@ -346,8 +402,8 @@ where
     // channel and its target to the next binary.
     let hold = crate::hold::current();
     let channel = channel.with_events(of_session(&node.events, peer)).at_node().chunked(node.chunk);
-    let carried = channel.carry_held(target, hold.as_deref(), crate::Start::default()).await;
-    crate::hold::after(carried, hold.as_deref(), peer, lease, &*node.events).await;
+    let session = crate::hold::Session { peer, lease, seat, events: node.events.clone() };
+    session.carry(channel, target, hold.as_deref(), crate::Start::default()).await;
 }
 
 /// The gate of the node's person: by what the session came in, for the

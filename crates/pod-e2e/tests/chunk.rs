@@ -220,6 +220,7 @@ async fn a_handover_keeps_the_chunk_of_the_node() {
         peer: [8u8; 32],
         net: false,
         lease: None,
+        stay: hold::Stay::UntilChange,
     };
     let (target, mut sshd) = tokio::io::duplex(256 * KIB);
     let node = node_of(SLOW_CHUNK);

@@ -114,6 +114,9 @@ struct Inner {
     windows: HashMap<u64, Window>,
     /// Each token registered, by its digest: its session and its leg.
     by_digest: HashMap<[u8; 32], (u64, u64)>,
+    /// The tokens of the sessions that ended with no socket: the next one
+    /// withdraws them.
+    owed: Vec<[u8; 32]>,
 }
 
 /// A session's seed, and the first leg of its window: the tokens of the legs
@@ -166,11 +169,15 @@ impl Drop for Lease {
 impl Leases {
     /// The node's socket to a role that registers tokens, or `None` once it
     /// ended: each session's window is registered again on a new one, with
-    /// a new end, as a role that restarted holds none.
+    /// a new end, as a role that restarted holds none; and the tokens of the
+    /// sessions that ended meanwhile are withdrawn there.
     pub fn attach(&self, frames: Option<Frames>) {
         let mut inner = lock(&self.inner);
         inner.frames = frames;
         let Some(frames) = inner.frames.clone() else { return };
+        for digest in std::mem::take(&mut inner.owed) {
+            frames(frame(&digest, 0));
+        }
         let ends = now_ms() + LIFE_MS;
         for window in inner.windows.values() {
             for (digest, _) in window.digests() {
@@ -247,15 +254,17 @@ impl Leases {
         }
     }
 
-    /// The session ended: its tokens go, at the role too.
+    /// The session ended: its tokens go, at the role too, now or with the
+    /// next socket.
     fn withdraw(&self, session: u64) {
         let mut guard = lock(&self.inner);
         let inner = &mut *guard;
         let Some(window) = inner.windows.remove(&session) else { return };
         for (digest, _) in window.digests() {
             inner.by_digest.remove(&digest);
-            if let Some(frames) = &inner.frames {
-                frames(frame(&digest, 0));
+            match &inner.frames {
+                Some(frames) => frames(frame(&digest, 0)),
+                None => inner.owed.push(digest),
             }
         }
     }

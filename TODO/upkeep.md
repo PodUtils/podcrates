@@ -12021,3 +12021,43 @@ The first test takes the table as bytes. The second one allows one tick.
 cargo test -p pod-portal --all-features --test replace
 cargo test -p pod-qga --all-features --test faults
 ```
+
+# T-4655: `pod-release`: a rollback refuses the binary that an update of the umask 0002 kept
+
+**Source:** podnet, the check of its published `v0.4.0-beta.31`, 2026-12-29. The record of podnet has it as its entry 1054.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A user with the umask 0002 has a binary of mode 775. An update keeps it with that mode, and the rollback refuses it: "changed after its trial
+run". Nobody changed it. The words name a wrong cause and no way out, and the way back fails when it is needed.
+
+## Premise
+
+- Measured by podnet on two hosts: mode 775 is refused, 755 and 700 work, and `chmod go-w` on the kept file helps.
+- Read: `keep` made a hard link, which has the mode of the binary. `Written::still` had one text for four causes, and looked only after the run.
+
+## Approach
+
+1. `keep` and `rollback` keep a file with no write of the group and of others. When the binary has such a write, the kept file is a copy: a
+   link has the mode of the binary in place, which must stay when the update stops.
+2. `rollback` refuses a kept file that others can write before it runs, with the mode and `chmod go-w PATH`. A symlink and a file of another
+   user have their own words. "changed after its trial run" is for another file at the path only.
+3. `fallback` gives a supervisor no kept file that `rollback` refuses.
+
+## Prove
+
+```sh
+cargo test -p pod-release --lib keep::
+sh scripts/plant-each.sh release-t4655-a-kept-file-that-others-write
+```
+
+## Done
+
+2026-12-30, in the commit that names T-4655. `a_binary_of_the_umask_0002_goes_back_and_forward`, `a_rollback_keeps_a_binary_that_only_this_user_can_write`,
+`a_kept_binary_that_others_can_write_is_refused_with_the_way_out` and `a_kept_symlink_is_refused_with_its_cause` fail with the code of v0.99.0. A binary that v0.99.0 kept has the old mode: the first
+rollback after the take is refused with the new words.

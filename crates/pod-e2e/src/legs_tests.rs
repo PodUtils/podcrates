@@ -111,6 +111,24 @@ fn an_ended_session_withdraws_its_window_and_a_new_socket_registers_each_again()
     assert_eq!(kept.lock().unwrap().len(), 2 * WINDOW as usize, "the old socket got nothing after it ended");
 }
 
+/// A session that ends while the node has no socket, as one that a handover
+/// brought and the door refused: the next socket withdraws its tokens, once.
+#[test]
+fn a_session_that_ended_with_no_socket_withdraws_its_window_on_the_next_one() {
+    let leases = Arc::new(Leases::default());
+    let (stays, seed) = ([5u8; 32], [6u8; 32]);
+    let _stays = leases.restore(stays, 1);
+    drop(leases.restore(seed, 3));
+    let (frames, kept) = sink();
+    leases.attach(Some(frames));
+    let (registered, withdrawn) = split(&kept.lock().unwrap());
+    assert_eq!(withdrawn, digests(&seed, 3..=2 + WINDOW));
+    assert_eq!(registered, digests(&stays, 1..=WINDOW));
+    let (frames, kept) = sink();
+    leases.attach(Some(frames));
+    assert!(split(&kept.lock().unwrap()).1.is_empty(), "withdrawn on each socket");
+}
+
 #[test]
 fn a_taker_goes_leg_by_leg_and_after_its_refusals_takes_the_pair_s() {
     let taker = Taker::default();

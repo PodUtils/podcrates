@@ -25,7 +25,7 @@ the pure-Rust provider of `pod-tls`.
 | --- | --- |
 | `endpoint` | `Options { relays, tls, resolve, proxy, trust, udp, secret, accepts, relay_tls, qad_port, quic }`, `Options::new(tls, resolve)`; `bind(&options)`, `open(&options)` (the endpoint, the answer of the probe of UDP, the arm of QUIC: `Opened { endpoint, udp, quic, kept }`, `quic_lines`); `Udp` (`Probe`, `On`, `Off`, `from_value`); `BindError` (`Proxy`, `Trust`, `Iroh`); `default_relays()`; `UDP_ENV` |
 | `client` | `Dialer::new(endpoint, addr)`, `finding(finder)`, `link`, `link_as(lane)`, `moved`, `path`, `connection_id`, `refused`, `close`; `carry`, `carry_heard`; `Failure` (`Refused`, `Failed`); `CONNECT_LIMIT`, `FIND_AFTER`, `RELAY_ONLY`, `WENT_DIRECT` |
-| `far` | `serve(endpoint, settings, budget, open, admit)`, `serve_kept(.., keeper)` (a keeper that another road shares, and that says its budget's lines) |
+| `far` | `serve(endpoint, settings, budget, open, admit)`, `serve_kept(.., keeper, door)` (a keeper that another road shares, and that says its budget's lines; the `pod_session::Door` that the nodes of the process share). `admit` is asked for each connection and for each session stream on it, and at each `Door::changed()` for each open connection and for the key that opened each session: a no closes the connection with `allow::REFUSED`, ends each session of that key and shuts its target. A session that a handover brought, and one that another road opened, is not asked here |
 | `stream`, `share` | `open_session`, `open_lane`, `accept_session`, `Lane`, `Stream`; `share::lease`, `Lease`: one connection to a node for the sessions of a process |
 | `ticket` | `parse` (`iroh:TICKET` or iroh's ticket alone), `format`, `of`, `home_relay`, `follow` |
 | `keys` | `load(places, place, entropy)`, `load_in`, `Key`, `identity_key`, `fingerprint`, `name`; the places of `pod_identity::file` |
@@ -138,7 +138,7 @@ both, PodUtils/podssh@T-280).
 | podssh | `relays::from_environment(flag)` | `relays::select(flag, var("PODSSH_IROH_RELAY"))` |
 | podssh | `pkarr::choose(relays)`, `pkarr::choice_from_environment()` | `pkarr::server_for(&pkarr::choice(var("PODSSH_IROH_PKARR").as_deref())?, relays)` |
 | podssh | the variables, read in podssh-iroh | read by name in podssh-cli, as the test of the manual's facts finds a variable by its quoted name; a unit test compares each name with `relays::ENV`, `pkarr::ENV`, `endpoint::UDP_ENV`, `tuning::QUIC_ENV`. The scan of the facts reads that file only in a build with the feature `iroh` |
-| podssh | `far::serve(..)` with podssh's `budget::told()` | `far::serve_kept(.., Arc::new(Keeper::new(deadline).with_tell(told())))` |
+| podssh | `far::serve(..)` with podssh's `budget::told()` | `far::serve_kept(.., Arc::new(Keeper::new(deadline).with_tell(told())), door)`, with the door of the process (`ends::Node::door`). `admit` is asked for each session too, and at each change: say the line of a key that connected outside of it |
 | podssh | `record.pinggy: podssh_relay::pinggy::Address` | `pod_iroh::pinggy::Address`: podssh's `Address::parse(&address.to_string())` |
 | podssh | `resolve::Podssh` | `resolve::Chain::new(resolver)` |
 | podssh | `iroh` with `tls-aws-lc-rs` in podssh-cli's dependencies (the types) | no TLS feature: this crate takes `tls-ring`, and the endpoint takes podssh's provider. podssh-cli takes `pod-ws` too, for the type of the way |

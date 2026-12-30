@@ -3,28 +3,37 @@
 //! sessions kept across links by one keeper (PodUtils/podssh@T-153). A new
 //! session reaches its target only after its handshake, as on the reverse road;
 //! a client whose key is not admitted gets no session at all
-//! (PodUtils/podssh@T-163).
+//! (PodUtils/podssh@T-163). The admission is asked for each connection and for
+//! each session stream on it, and again for each open one when the caller says
+//! that its door changed ([`Door`]).
 
+use std::collections::HashMap;
 use std::future::Future;
-use std::sync::Arc;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use iroh::endpoint::Connection;
 use iroh::{Endpoint, PublicKey};
 use pod_session::keep::Keeper;
 use pod_session::record::Role;
-use pod_session::{Settings, far};
+use pod_session::{Door, SessionId, Settings, far, handover};
 use tokio::io::{AsyncRead, AsyncWrite};
 
 /// How often the sessions whose links are lost are checked for their
 /// deadline.
 const SWEEP_EVERY: Duration = Duration::from_secs(10);
+/// What a client hears of a session that its key lost.
+const SHUT: &str = "the node lets this client's key in no more";
 
 /// Serve the sessions of each connection to `endpoint` until it closes. A
 /// new session's target comes from `open`; the replay buffers of all
 /// sessions stay within `budget` bytes. A connection whose key `admit`
-/// refuses is closed with [`crate::allow::REFUSED`] before any stream. The
-/// keeper says nothing of its budget: a caller that shows those lines gives
-/// a keeper with its `pod_session::budget::Tell` to [`serve_kept`].
+/// refuses is closed with [`crate::allow::REFUSED`] before any stream, and so
+/// is one whose key it refuses at a later stream. The keeper says nothing of
+/// its budget, and no change of the admission ends an open session: a caller
+/// that shows those lines, or whose admission changes, gives a keeper with its
+/// `pod_session::budget::Tell` and the door of its process to [`serve_kept`].
 pub async fn serve<A, O, F, G>(endpoint: Endpoint, settings: Settings, budget: usize, open: O, admit: G)
 where
     A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
@@ -33,11 +42,19 @@ where
     G: Fn(&PublicKey) -> bool + Clone + Send + Sync + 'static,
 {
     let keeper = Arc::new(Keeper::new(settings.resume_deadline));
-    serve_kept(endpoint, settings, budget, open, admit, keeper).await
+    serve_kept(endpoint, settings, budget, open, admit, keeper, Door::new()).await
 }
 
 /// [`serve`] with `keeper`, which the reverse road's far end may share, so
-/// that a session resumes on either road (PodUtils/podssh@T-164).
+/// that a session resumes on either road (PodUtils/podssh@T-164), and with
+/// `door`, which the nodes of the process share. At each change of it, `admit`
+/// is asked for the key of each open connection, and for the key that opened
+/// each session of this road. A no closes the connection, ends each such
+/// session, also one that waits for a resume or that goes on over another
+/// road, and shuts its target. A session that a handover brought has no key
+/// here: its end-to-end channel asks for it. `admit` runs on the runtime, so
+/// it must be quick.
+#[allow(clippy::too_many_arguments)]
 pub async fn serve_kept<A, O, F, G>(
     endpoint: Endpoint,
     settings: Settings,
@@ -45,12 +62,15 @@ pub async fn serve_kept<A, O, F, G>(
     open: O,
     admit: G,
     keeper: Arc<Keeper<A>>,
+    door: Arc<Door>,
 ) where
     A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     O: Fn() -> F + Clone + Send + Sync + 'static,
     F: Future<Output = Result<A, String>> + Send + 'static,
     G: Fn(&PublicKey) -> bool + Clone + Send + Sync + 'static,
 {
+    // A panic of the caller's function is a no, and ends no task of the road.
+    let admit = move |key: &PublicKey| catch_unwind(AssertUnwindSafe(|| admit(key))).unwrap_or(false);
     let sweeping = {
         let keeper = Arc::downgrade(&keeper);
         tokio::spawn(async move {
@@ -61,24 +81,111 @@ pub async fn serve_kept<A, O, F, G>(
             }
         })
     };
+    let opened = Arc::new(Opened::default());
+    let shutting = {
+        let (keeper, opened, admit) = (Arc::downgrade(&keeper), opened.clone(), admit.clone());
+        let mut changes = door.changes();
+        tokio::spawn(async move {
+            loop {
+                changes.next().await;
+                let Some(keeper) = keeper.upgrade() else { return };
+                for id in opened.refused(&keeper, &admit) {
+                    // On its own task: one link that does not stop holds no
+                    // other session open.
+                    let keeper = keeper.clone();
+                    tokio::spawn(async move { keeper.end(&id, SHUT).await });
+                }
+            }
+        })
+    };
     while let Some(incoming) = endpoint.accept().await {
         let (keeper, open, admit) = (keeper.clone(), open.clone(), admit.clone());
+        let (door, opened) = (door.clone(), opened.clone());
         tokio::spawn(async move {
             // A connection that fails its own handshake carries nothing.
             let Ok(connection) = incoming.await else { return };
+            let (key, mut changes) = (connection.remote_id(), door.changes());
             // The handshake proved the client's key; the allowlist decides.
-            if !admit(&connection.remote_id()) {
-                let reason = crate::allow::REFUSED_REASON.as_bytes();
-                connection.close(crate::allow::REFUSED.into(), reason);
-                return;
+            if !admit(&key) {
+                return refuse(&connection);
             }
-            while let Ok(stream) = crate::stream::accept_session(&connection).await {
-                let (keeper, open) = (keeper.clone(), open.clone());
+            loop {
+                let accepting = crate::stream::accept_session(&connection);
+                tokio::pin!(accepting);
+                let stream = loop {
+                    tokio::select! {
+                        biased;
+                        () = changes.next() => if !admit(&key) {
+                            return refuse(&connection);
+                        },
+                        stream = &mut accepting => break stream,
+                    }
+                };
+                let Ok(stream) = stream else { return };
+                // From before the question, for the open of the target.
+                let since = door.changes();
+                if !admit(&key) {
+                    return refuse(&connection);
+                }
+                let (keeper, open, admit, opened) = (keeper.clone(), open.clone(), admit.clone(), opened.clone());
                 tokio::spawn(async move {
+                    let sessions = keeper.clone();
+                    let open = move || async move {
+                        // First, so that each change from here on finds it.
+                        opened.insert(key, &sessions);
+                        let lost = || since.came() && !admit(&key);
+                        if lost() {
+                            return Err(SHUT.to_string());
+                        }
+                        let target = open().await?;
+                        if lost() { Err(SHUT.to_string()) } else { Ok(target) }
+                    };
                     far::serve(stream, Role::NODE, settings, &keeper, budget, open).await;
                 });
             }
         });
     }
     sweeping.abort();
+    shutting.abort();
+}
+
+/// Close the connection of a key that the admission refuses.
+fn refuse(connection: &Connection) {
+    connection.close(crate::allow::REFUSED.into(), crate::allow::REFUSED_REASON.as_bytes());
+}
+
+/// The key that opened each session of this road.
+#[derive(Default)]
+struct Opened(Mutex<HashMap<SessionId, PublicKey>>);
+
+impl Opened {
+    /// The session whose target opens now is one of `key`. The sessions that
+    /// `keeper` forgot go.
+    fn insert<A>(&self, key: PublicKey, keeper: &Keeper<A>) {
+        let Some(id) = handover::current() else { return };
+        let mut by_id = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        forget_gone(&mut by_id, keeper);
+        by_id.insert(id, key);
+    }
+
+    /// The sessions of each key that `admit` refuses now, one question for
+    /// each key.
+    fn refused<A>(&self, keeper: &Keeper<A>, admit: &impl Fn(&PublicKey) -> bool) -> Vec<SessionId> {
+        let by_id = {
+            let mut by_id = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            forget_gone(&mut by_id, keeper);
+            by_id.clone()
+        };
+        let mut answers = HashMap::new();
+        by_id
+            .into_iter()
+            .filter(|(_, key)| !*answers.entry(*key).or_insert_with(|| admit(key)))
+            .map(|(id, _)| id)
+            .collect()
+    }
+}
+
+fn forget_gone<A>(by_id: &mut HashMap<SessionId, PublicKey>, keeper: &Keeper<A>) {
+    let sessions = keeper.sessions.lock().unwrap_or_else(PoisonError::into_inner);
+    by_id.retain(|id, _| sessions.contains(id));
 }

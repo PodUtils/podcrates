@@ -48,6 +48,7 @@ impl<A> Drop for Place<'_, A> {
         if left.is_some() {
             lock(&self.keeper.sessions).remove(&self.id);
             lock(&self.keeper.newest).remove(&self.id);
+            lock(&self.keeper.ending).remove(&self.id);
             if let Some(link) = &self.link {
                 link.notify_waiters();
             }

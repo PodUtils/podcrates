@@ -35,10 +35,11 @@ mod rsa;
 mod spent;
 
 use std::path::Path;
+use std::time::Duration;
 
 pub use bearer::{Bearer, Bearers, Refused, Unsigned, Verified, is_bearer};
 pub use cert::{CERT_TYPE, Cert, HOST, Mint, USER, parse_public};
-pub use door::{Door, Issuers, Redeemed};
+pub use door::{Door, Issuers, Redeemed, Revoked};
 pub use extension::Extension;
 pub use foreign::{ForeignCert, ToSign};
 #[cfg(feature = "grant-ecdsa")]
@@ -52,6 +53,10 @@ use pod_identity::PublicKey;
 pub const ONCE: &str = "once@podssh";
 /// The skew of the clocks that a window allows at each of its ends.
 pub const SKEW_SECS: u64 = 5 * 60;
+/// The longest window of a grant that a node takes by default, and the longest
+/// time from now to its end ([`Door::longest`]): 30 days, as the longest window of the tool
+/// that makes one.
+pub const LONGEST: Duration = Duration::from_secs(30 * 86_400);
 /// The largest grant that the channel carries; an Ed25519 certificate with a
 /// few principals is about 300 bytes.
 pub const MAX_GRANT: usize = pod_e2e::MAX_GRANT;

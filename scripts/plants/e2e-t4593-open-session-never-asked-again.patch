@@ -1,0 +1,13 @@
+diff --git a/crates/pod-e2e/src/ends/door.rs b/crates/pod-e2e/src/ends/door.rs
+index 76814ef29..8a6fd17eb 100644
+--- a/crates/pod-e2e/src/ends/door.rs
++++ b/crates/pod-e2e/src/ends/door.rs
+@@ -69,7 +69,7 @@ impl Seat {
+     /// of the door ends it. A change that came before the call counts too.
+     pub(crate) async fn lost(&mut self) -> String {
+         loop {
+-            self.changes.next().await;
++            std::future::pending::<()>().await;
+             if self.stay == Stay::UntilChange {
+                 return "the door changed, and the binary before this one did not say what let the session in".into();
+             }

@@ -1,0 +1,6 @@
+# T-4593: the question for a session of a credential does not say its serial, so
+# a revoked one keeps its session; the test of a revoked serial must fail.
+ENTRY=T-4593
+GROUP=e2e
+EXPECT='test a_revoked_serial_ends_its_open_session \.\.\. FAILED'
+RUN='cargo test -p pod-e2e --test live_door -- a_revoked_serial_ends_its_open_session'

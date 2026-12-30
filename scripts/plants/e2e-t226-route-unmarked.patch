@@ -1,13 +1,13 @@
 diff --git a/crates/pod-e2e/src/ends.rs b/crates/pod-e2e/src/ends.rs
-index 87669718..0b55a6b0 100644
+index 2c693cb09..eed42a3bb 100644
 --- a/crates/pod-e2e/src/ends.rs
 +++ b/crates/pod-e2e/src/ends.rs
-@@ -313,7 +313,7 @@ where
+@@ -333,7 +333,7 @@ where
      let opening = Opening { peer, node: node.identity.public() };
      // The call of `open` is inside the scopes too: a closure that reads
      // them before its first await sees them.
 -    let opened = OPENING.scope(opening, GRANTED.scope(by_grant, async move { open(peer, ask).await }));
 +    let opened = OPENING.scope(opening, GRANTED.scope(false && by_grant, async move { open(peer, ask).await }));
-     let target = match tokio::time::timeout(TARGET_WAIT, opened).await {
-         Ok(Ok(target)) => target,
-         Ok(Err(refusal)) => {
+     let opened = tokio::select! {
+         // The door first: a change since the admission, as while the node's
+         // person was asked, opens no target.

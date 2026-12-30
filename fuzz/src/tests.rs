@@ -106,7 +106,7 @@ fn the_seeds_of_the_e2e_targets_read() {
         read(name).unwrap_or_else(|e| panic!("{name}: {e}"));
     }
     assert!(read("other_key").is_err(), "a key that does not sign the Noise key");
-    for name in ["held", "fresh"] {
+    for name in ["held", "fresh", "version_1"] {
         let bytes = std::fs::read(dir.join("e2e_handover").join(name)).expect("a seed");
         ChannelState::decode(&bytes).unwrap_or_else(|e| panic!("{name}: {e}"));
     }

@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use e2e_harness::{PIPE, echo, echo_back, identity, node};
-use pod_e2e::ends::{self, BEARER_REFUSED, Credential, GRANT_REFUSED, Redeem, Redemption};
+use pod_e2e::ends::{self, BEARER_REFUSED, Credential, GRANT_REFUSED, Issued, Redeem, Redemption};
 use pod_e2e::legs::{self, Frames};
 use pod_e2e::person::{Answer, Asker, Gate, Question};
 use pod_e2e::{Ask, Error, Refusal};
@@ -30,7 +30,7 @@ fn redeem(credential: Credential) -> Arc<Redeem> {
     Arc::new(move |_: &PublicKey, _: &Ask, grant: &[u8]| Redemption {
         credential,
         result: (grant == GRANT)
-            .then(|| "the grant of the tests".to_string())
+            .then(|| Issued { by: identity(2).public(), serial: Some(1), line: "the grant of the tests".into() })
             .ok_or_else(|| "not the test's grant".into()),
     })
 }
@@ -172,10 +172,11 @@ async fn bound_session() -> Bound {
     let checked: Arc<Mutex<Option<pod_e2e::Binding>>> = Arc::default();
     let seen = checked.clone();
     node_end.redeem = Some(Arc::new(move |_: &PublicKey, _: &Ask, grant: &[u8]| {
-        Redemption::grant((|| -> Result<String, String> {
+        Redemption::grant((|| -> Result<Issued, String> {
             let binding = ends::binding().ok_or("no binding")?;
             *seen.lock().unwrap() = Some(binding.clone());
-            (grant == binding.bytes()).then(|| "a bound grant".to_string()).ok_or_else(|| "another binding".into())
+            let issued = Issued { by: identity(2).public(), serial: Some(1), line: "a bound grant".into() };
+            (grant == binding.bytes()).then_some(issued).ok_or_else(|| "another binding".into())
         })())
     }));
     let minted: Arc<Mutex<Option<pod_e2e::Binding>>> = Arc::default();

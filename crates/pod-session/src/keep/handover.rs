@@ -80,6 +80,7 @@ where
                 sessions.remove(&id);
                 (secret, received)
             };
+            let ending = lock(&self.ending).remove(&id);
             let Some(secret) = secret else { continue };
             match slot {
                 Slot::Idle { app, carry, until, admitted } => {
@@ -88,6 +89,11 @@ where
                     }
                     let left = until.saturating_duration_since(now);
                     let (link, parts) = carry.parts();
+                    // [`Keeper::end`] ends it: its target goes to nobody.
+                    if let Some(reason) = ending {
+                        out.push(closed(id, secret, left, link.received, reason));
+                        continue;
+                    }
                     match move_out(app, id).await {
                         Ok(moved) => out.push(Handed {
                             state: LayerState { id, secret, left, kept: Kept::Carried { link, carry: parts } },
@@ -159,5 +165,34 @@ where
             lock(&self.slots).insert(id, Slot::Closed { until, reason });
         }
         said
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Ask, OsEntropy, Role, Settings, client, far};
+
+    /// The link of a session stopped, and its end did not take the target yet:
+    /// the handover ends it, and moves no target.
+    #[tokio::test(start_paused = true)]
+    async fn a_session_with_no_link_whose_end_came_does_not_move() {
+        let (settings, keeper) = (Settings::default(), Keeper::new(Duration::from_secs(30)));
+        let (client_link, far_link) = tokio::io::duplex(1 << 16);
+        let (mut far_entropy, mut client_entropy) = (OsEntropy, OsEntropy);
+        let (accepted, opened) = tokio::join!(
+            far::accept(far_link, Role::NODE, settings, &keeper.sessions, &mut far_entropy),
+            client::start(client_link, Ask::New, settings, &mut client_entropy),
+        );
+        let accepted = accepted.unwrap();
+        let id = accepted.established().id;
+        drop(opened);
+        let (target, _app) = tokio::io::duplex(1 << 16);
+        keeper.run_new(accepted, target).await;
+        assert!(matches!(lock(&keeper.slots).get(&id), Some(Slot::Idle { .. })), "the session waits");
+        lock(&keeper.ending).insert(id, "no more".into());
+        let handed = keeper.hand_over_with(|_, _| -> Moving { panic!("its target moved") }).await;
+        assert!(matches!(&handed[..], [Handed { target: Err(why), .. }] if why == "no more"));
+        assert!(lock(&keeper.ending).is_empty());
     }
 }

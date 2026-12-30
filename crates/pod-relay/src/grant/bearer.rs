@@ -18,6 +18,7 @@ use std::fmt;
 
 use hmac::{Hmac, KeyInit, Mac};
 use pod_e2e::Binding;
+use pod_e2e::ends::Issued;
 use pod_identity::{Identity, PublicKey};
 use sha2::Sha256;
 
@@ -255,6 +256,13 @@ pub struct Verified {
 impl fmt::Display for Verified {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "the bearer of {} made at {}, used now", self.signer, self.iat)
+    }
+}
+
+/// The signer of a bearer is what its session stays by: a bearer has no serial.
+impl From<Verified> for Issued {
+    fn from(verified: Verified) -> Issued {
+        Issued { by: verified.signer, serial: None, line: verified.to_string() }
     }
 }
 

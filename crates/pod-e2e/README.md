@@ -42,11 +42,11 @@ channel defends against.
 | `envelope` | `Destination` (`seal`, `open`, `host`, `port`, `service`, `authority`), `Sealed` (`id`, `bytes`, `prelude`), `Prelude` (`of`, `take`, `pass`, `id`, `bytes`), `Forwarder` (`new`, `route`, `forward`), `EnvelopeError`; `VERSION`, `ID`, `NONCE`, `BODY`, `SIZE` |
 | `knowledge` | `Hop` (`ALL`, `name`), `Knowledge` (`table`, `line`, `render`) |
 | `inspect` | `Inspect` (`new`, `observe`, `hop`, `fields`, `relay`, `render`), `Field`, `id_of` |
-| `ends` | `Node` (`identity`, `admit`, `events`, `redeem`, `leases`, `gate`, `docs`, `holds`, `chunk`; `open_to_all`), `Admit`, `Redeem` (gives a `Redemption`: the `Credential`, a grant or a bearer, and the result); `serve_node`, `serve_routed`, `serve_asked`, `granted`, `opening` (gives an `Opening`: the operator's key that the handshake proved, and the node's key, while the node opens a target), `binding`, `TARGET_WAIT`, `NO_EXIT`, `GRANT_REFUSED`, `BEARER_REFUSED` (the words that the operator hears for each credential that the node refuses; the node's line says "refused a grant" or "refused a bearer", and "by a grant" or "by a bearer"); `operator`, `operator_to`, `operator_granted`, `operator_told`, `operator_bound`, `NO_NET`; `Operator` (`identity`, `route`, `docs`, `chunk`; `new`, `chunked`, `bound(app, check, mint, told)`, which is `operator_bound` with a chunk); the kinds of the events `EVENT_*` |
+| `ends` | `Node` (`identity`, `admit`, `door`, `events`, `redeem`, `vouched`, `leases`, `gate`, `docs`, `holds`, `chunk`; `open_to_all`), `Admit`, `Door` (`new`, `changed`; [The door of an open session](#the-door-of-an-open-session)), `Redeem` (gives a `Redemption`: the `Credential`, a grant or a bearer, and the result, an `Issued`: `by`, the issuer, `serial`, and `line`), `Vouched` (gets a `Vouch`: `issuer`, `serial`, `holder`, `ask`); `serve_node`, `serve_routed`, `serve_asked`, `granted`, `opening` (gives an `Opening`: the operator's key that the handshake proved, and the node's key, while the node opens a target), `binding`, `TARGET_WAIT`, `NO_EXIT`, `GRANT_REFUSED`, `BEARER_REFUSED` (the words that the operator hears for each credential that the node refuses; the node's line says "refused a grant" or "refused a bearer", and "by a grant" or "by a bearer"); `operator`, `operator_to`, `operator_granted`, `operator_told`, `operator_bound`, `NO_NET`; `Operator` (`identity`, `route`, `docs`, `chunk`; `new`, `chunked`, `bound(app, check, mint, told)`, which is `operator_bound` with a chunk); the kinds of the events `EVENT_*` |
 | `person` | `Gate` (`new`, `with_times`, `times`, `standing`, `cross`), `Times` (`DEFAULT`), `Question`, `Answer`, `Asker`, `Pass`, `By` |
 | `net` | `Docs` (`held`, `shares_with`, `take`), `Held` (`newer_than`), `OFFER` |
 | `legs` | `token`, `digest`, `hex`, `unhex`, `offered`, `frame`, `Frames`, `WINDOW`, `LIFE_MS`, `OFFER`; `Leases` (`attach`, `issue`, `restore`, `spent`, `held`), `Lease` (`seed`, `hand_over`); `during`, `current`, `Taker` (`give`, `holds`, `pick`, `upgraded`, `refused`, `token_at`), `Pick` |
-| `hold` | `Holds` (`holding`, `move_out`, `take_with`, `len`, `is_empty`), `Hold` (`is_asked`), `held`, `current`, `resume`, `HOLD_LIMIT`; `Socket`, `Taker`, `tcp`, `unprefixed` (the socket of a target at a move); `ChannelState` (`encode`, `decode`), `state::{split, transport_of, VERSION}` |
+| `hold` | `Holds` (`holding`, `move_out`, `take_with`, `len`, `is_empty`), `Hold` (`is_asked`), `held`, `current`, `resume`, `HOLD_LIMIT`; `Socket`, `Taker`, `tcp`, `unprefixed` (the socket of a target at a move); `ChannelState` (`encode`, `decode`), `Stay` (`Admitted`, `Credential`, `UntilChange`), `state::{split, transport_of, VERSION, NO_STAY}` |
 | `fuzzing` | feature `fuzzing`: `take_frames`, `verdict`, `verdict_body`, `net_part`, `net_bytes`, `proof`, `Proof`, `Answer`, `records` (the records of one end of an exporter of fixed keys) |
 
 Each `Error` converts to a `pod_core::Failure` of the stage `Session`,
@@ -89,6 +89,69 @@ name the operator's key: the bearer of `pod-relay`'s `grant::bearer` does
 both. `Binding` compares in constant time, prints no byte in its `Debug`
 output, and zeroes its bytes on drop. No byte of the wire changes.
 
+## The door of an open session
+
+`Node::admit` answers as a session opens. When its answers change (the owner
+removes a member of the net), the caller calls `Node::door.changed()`. Each
+open session then asks again, for what it asked as it opened:
+
+| What let the session in | Who answers |
+| --- | --- |
+| The admission | `Node::admit`, for the operator's key |
+| A grant or a bearer, and `Node::vouched` is set | `Node::vouched`, which gets a `Vouch`: the issuer, the serial, the holder and the ask, for a credential of the node's own key too |
+| A grant or a bearer, and `Node::vouched` is `None` | the node's own key as the issuer: a yes. Another issuer: `Node::admit`, for the issuer's key |
+
+`Node::redeem` names the issuer (`Issued::by`) of each credential that it
+takes, and its serial (`Issued::serial`): `Some` for a grant, `None` for a
+bearer, which has none. With `vouched`, the caller can also end the session of
+a removed holder whose issuer stays, and the session of a revoked serial. With
+no `vouched`, a revoked serial ends no open session. `pod-relay` reads the file
+of revoked serials for it (`grant::Revoked`: `read` and `check`): keep the last
+one that was read, and call `changed()` after a new one. A credential is not passed on: the issuer signs it
+for one holder, and `redeem` judges the issuer itself.
+
+| When | A no gives |
+| --- | --- |
+| Before the target opened (the node's person answers, or the target opens) | the operator hears `Refused(NotAllowed)`, or the words of its credential; the open is dropped; one event `e2e.refused` |
+| While the session is open | the carry stops, the target closes, the operator's end is `Error::Cut`; one event `e2e.ended` with the key, the issuer of a credential, and the reason. The tokens of one leg go |
+| As the next binary takes the session (`hold::resume`) | `resume` gives an error, whose words do not name the reason, as the operator can hear them; the target closes; one event `e2e.ended` |
+
+A yes changes nothing. The rules for the caller:
+
+* Give each `Node` of a process the same door (`Door::new()`, one time). A
+  node with a door of its own is never asked. So `Door` has no default, and a
+  literal of a `Node` must name it; only `Node::open_to_all` makes its own.
+  `changed()` gives the count of the listeners: the open sessions of the
+  nodes, and the connections, the openings and the road of `pod_iroh::far`. A
+  count below your open sessions shows a node with another door. A higher
+  count does not prove that each node shares the door.
+* `admit` and `vouched` run one time for each open session at a change, on
+  the runtime. So they must be quick, and must not wait.
+* Each error is a no, also the error for a list that cannot be read, and so is
+  a panic. So keep the last good list, and call `changed()` only when the new list passed its
+  check and answers.
+* `changed()` waits for nothing. Do not call it from inside `admit` or
+  `vouched`.
+* `vouched` is asked as a session opens too, after `redeem` took the
+  credential: a no refuses the operator, and the credential is used.
+* `Node::gate` and `Node::redeem` are not asked again. A session outlives the
+  window of the grant that opened it, as with a certificate of SSH. The check of a route by `pod-relay`
+  (`Routes::grant`) is not asked again either: an admission that must end the
+  session of a route refuses its `Ask::Route`.
+
+What stays after a no, in the layer under the channel: a session that waits
+for a resume keeps its slot, and its charge of the budget, until its resume
+deadline. A resume before that deadline gives the operator the bytes that the
+target sent before the removal, and then the end. No byte goes to the target.
+
+The state of a handover (`ChannelState`, version 2) holds in `stay` the ask,
+and the issuer and the serial of a credential. The next binary asks as it takes the session,
+so make `admit` and `vouched` ready before `resume`. A state of version 1
+says neither what let the session in nor what it asked. Such a session is not
+asked, goes on, and ends at the first `changed()` after the handover. One
+window stays, for version 1 alone: a key that was removed before or during
+that handover keeps its session until that first `changed()`. A caller that
+cannot accept the window calls `changed()` directly after the handover.
 ## Records
 
 `Channel::agree(offer)` sends one message `SUITES` (type 5: one byte for
@@ -202,11 +265,11 @@ for each step; the text is the line of podssh.
 | Kind | Level | When |
 | --- | --- | --- |
 | `e2e.handshake` | warn | a session ended in the channel's handshake |
-| `e2e.refused` | warn | the node refused an operator: a no of its person that stands, its admission, a grant that failed, its person |
+| `e2e.refused` | warn | the node refused an operator: a no of its person that stands, its admission (also a change of it before the target opened), a grant that failed, its person |
 | `e2e.grant` | info | a grant let a key in, or the node set a grant aside |
 | `e2e.target` | warn | the target refused the operator, or did not answer within `TARGET_WAIT` |
 | `e2e.in` | info | an operator came in, and by what (the door, a grant, a yes of the person, its cover) |
-| `e2e.ended` | warn | a session ended with an error after the handshake |
+| `e2e.ended` | warn | a session ended with an error after the handshake, or the door lets its key in no more |
 | `e2e.no-net` | info | at the operator's end (`operator_told`): the node gave no document of the net |
 | `e2e.wait` | info | at each end: a write of the carry took no byte for 20 s ([Waits](#waits)) |
 
@@ -261,6 +324,8 @@ task, the mark of a granted target, the taker of an operator's tokens).
 | Value | Where |
 | --- | --- |
 | The node's key, who can come in, the check of a grant or a bearer | `Node::identity`, `Node::admit`, `Node::redeem` |
+| The word that the answers of the admission changed | `Node::door`: `Door::changed`, one door for each process |
+| Whether an open session of a credential stays | `Node::vouched`; with none, by its issuer |
 | Where a node's lines go | `Node::events` |
 | Where the lines of the carry's waits go | `Node::events`; the operator: `told` of `operator_told`; a channel of the caller's own: `Channel::with_events` |
 | The node's person: who answers, and the times | `Node::gate`: `Gate::new(asker)` or `Gate::with_times(asker, Times)` |
@@ -322,6 +387,9 @@ Differences, with the choice:
 | --- | --- |
 | `podssh-relay/src/e2e/` | `src/e2e/mod.rs`: `pub use pod_e2e::*` and `pod_core::{Event, Events, NoEvents}`; `events(say)` (a node's events as podssh's lines) and `say(&node)` (podssh's own lines of a node through its events); `src/e2e/net.rs` (podssh's process documents: `install`, `installed`, and `process()`, a `Docs` that reads them at each call); `src/e2e/hold.rs` (podssh's process `Holds`: `holds()`, `holding(task)`, and podssh's `Movable` of the pipe, `holds().move_out`) |
 | each `ends::Node { .., say, .. }` | `events: e2e::events(say)`, `docs: e2e::net::process()`, `holds: e2e::hold::holds()` |
+| `Redemption::grant(..)` and `Redemption::bearer(..)` with a line | give the `grant::Redeemed` or the `grant::bearer::Verified` itself, not its text: `pod-relay` makes the `Issued` of each |
+| each `ends::Node { .. }` of one process | `door: e2e::door()`, one process `Arc<ends::Door>` for all roads, beside `e2e::hold::holds()` |
+| the watch of the net's list for the open sessions (PodUtils/podssh@T-1319: `net/live.rs`, its `Seat` in `channel.rs`) | keep the watch of the list's file; when a new list passed its check, call `e2e::door().changed()`. The session, its end and its line are the crate's |
 | `(channel.say)(line)`, `channel.say.clone()` of a node | `e2e::say(&channel)` |
 | `ends::operator_told(app, identity, check, route, grant, tell)` | `.., grant, e2e::net::installed(), tell)`, with `tell` of an `Event`; `tell` is `FnMut` and hears `e2e.no-net` once and each `e2e.wait`, so a `oneshot` sender does not fit: show each at `-v` |
 | `ends::operator(..)` of the blocking facade | `ends::operator_told(.., None, None, e2e::net::installed(), \|_\| {})` |
@@ -364,7 +432,9 @@ plain text at the relay, each fault of a relay an end of the session, the
 half-close, a peer with no channel, a replayed proof, the net's
 documents, a node's routes and an exit's target, a node's person, a grant
 at the door, the operator's seed of its tokens, and a session across a
-handover with a TCP target on the loopback; the exporter (the same key
+handover with a TCP target on the loopback; the door of an open session
+(`tests/live_door.rs`, `tests/live_door_handover.rs`, and in `pod-relay`
+`tests/live_door.rs`); the exporter (the same key
 at both ends, another for another label, another hash or other keys) and
 the records (`tests/record.rs` and `record::tests`: each suite, a changed
 byte, a repeat and a stale counter, a rekey by count, by bytes and by age,

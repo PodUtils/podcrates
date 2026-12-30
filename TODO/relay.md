@@ -17365,7 +17365,7 @@ reverse is on. Tests: `reverse_dialect.rs`, a stand-in relay for each case.
 
 ## Problem
 
-`crates/pod-e2e/src/ends.rs:292`, `serve_asked`, knows the operator's key that the handshake proved (`peer`) and sets the task-local `GRANTED` while the target opens. Nothing gives that key, or the node's key, to the code that opens the target. podssh cannot grant a login by the key of a member of the net, and the key must not come from what the client says.
+`crates/pod-e2e/src/ends.rs:335`, `serve_asked`, knows the operator's key that the handshake proved (`peer`) and sets the task-local `GRANTED` while the target opens. Nothing gives that key, or the node's key, to the code that opens the target. podssh cannot grant a login by the key of a member of the net, and the key must not come from what the client says.
 
 ## Premise
 
@@ -18177,7 +18177,7 @@ To do:
 2. The pairs of a `podrelay` across a restart: T-2048.
 3. A driver of the node: it holds a pair at each relay of a list, renews each one before its end, makes a new pair after `Exit::Forbidden`, and gives each new part to the operators inside a session, which call `Several::replace`. Put it beside `several.rs`.
 4. A session whose relays all refuse its pairs ends at once, so a new pair comes too late when the node has one relay alone. Let the caller give a time that such a session waits for `Several::replace`, `layer-wait` at most.
-5. The tokens of one leg at more than one relay: `Leases::attach` (`crates/pod-e2e/src/legs.rs:170`) holds one socket, so the last relay that joined gets the registrations. The legs of `Several` use the connect token of the pair, and need no such token. Hold a socket for each relay, and register each window at each one.
+5. The tokens of one leg at more than one relay: `Leases::attach` (`crates/pod-e2e/src/legs.rs:174`) holds one socket, so the last relay that joined gets the registrations. The legs of `Several` use the connect token of the pair, and need no such token. Hold a socket for each relay, and register each window at each one.
 6. A text frame on the forward road: the relay closes `1003 text frames are not accepted` (`crates/pod-relay-serve/src/ssh/pump.rs:117`), and the contract gives `1003 unsupported frame type` (`crates/pod-relay-core/src/contract/ssh.rs:171`). Take the words of the contract, in the code and in the test of `crates/pod-relay-serve/tests/ssh_forward.rs`.
 7. A measurement with two relays on two hosts: the pause of a stream when one of them stops, and the rate of a copy of 1 GiB.
 
@@ -20783,3 +20783,130 @@ cargo test -p pod-piping -p pod-derp -p pod-iroh -p pod-relay --all-features --t
 a dial, of a session over a road and of a node stay below 16 KiB, and those of `pod-session` below 10 KiB. Not measured:
 Windows and macOS, and a whole program. Tests: `a_session_carries_1_mib_each_way_over_http_1_1_through_piping_server_rust`,
 `the_client_futures_are_small`, `the_node_future_is_small`, `the_handshake_and_the_far_end_are_small`.
+
+# T-4593: `pod-e2e`: an open session goes on when the owner removes its key from the net
+
+**Source:** PodUtils/podssh@T-1319
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+A node asks its admission (`Node::admit`) as a session opens. When the owner removes a member from the net, the open sessions of that
+member go on. podssh cannot end each of them from outside: `pod-relay` serves the channel of its own road
+(`crates/pod-relay/src/reverse/e2e.rs`, `crates/pod-relay/src/reverse/routes.rs`).
+
+## Premise
+
+- Read: each road calls `serve_asked` in `crates/pod-e2e/src/ends.rs`, and no road looks at the admission after the verdict.
+- Read: `hold::resume` carries a moved session on and asks nothing. The state of version 1 holds the key, but not the ask, and not
+  whether a grant let the session in.
+- Read: podssh `0e8509018`, `net/live.rs`: a wrap of `serve_node` that looks at the list each 2 s.
+- Read: `Holds::move_out` took the hold of a session, and asked it, in two steps. When the task of the channel ended between them, the
+  handover waited 10 s for nobody.
+
+## Approach
+
+1. `ends::Door`, in `Node::door`, over `tokio::sync::watch`: `Door::changed()` wakes each open session. One that the admission let in
+   asks the admission. One of a credential asks `Node::vouched`, or by default the admission for the issuer.
+2. `serve_asked` subscribes before it asks the admission, so no change is lost. A no before the target opened refuses the operator. A
+   later no drops the carry, and with it the target and the pipe to the layer.
+3. `ChannelState` of version 2 holds by what the session stays (`Stay`): the ask, and the issuer and the serial of a credential. `hold::resume` asks
+   as the next binary takes the session. `Node::vouched` gets the serial, so a revoked one ends its session at the change.
+4. The carry looks at the door before the hold. A handover that comes with a no hears at once that the channel ended.
+5. A session that ends while its node has no socket to the role leaves its tokens of one leg in `Leases`. The next `attach` withdraws
+   them. A session whose target does not move withdraws them too.
+
+## Decision
+
+- Call C2436 (`docs/decisions.md`): a credential lives by its issuer, and a session of a state of version 1 ends at the first change.
+- A no before the target opened gives `e2e.refused`, not `e2e.ended`, as the operator did not come in.
+- The operator's end is `Error::Cut`. The wire has no message for a reason after the verdict.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e --all-features --lib hold::
+cargo test -p pod-e2e --all-features --test live_door
+cargo test -p pod-e2e --all-features --test live_door_handover
+cargo test -p pod-relay --all-features --test live_door
+sh scripts/plant-each.sh e2e-t4593-open-session-never-asked-again e2e-t4593-credential-never-asked-again e2e-t4593-serial-not-said
+```
+
+What stays: a run in podssh with a real net and its upgrade.
+
+# T-4596: `pod-relay`: the door of a node bounds the life of a grant
+
+**Source:** a finding of podssh, 2026-12-29
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The check of the window of a grant had no upper bound. Only the tool that makes a grant had one.
+
+## Premise
+
+- Read: `crates/pod-relay/src/grant/door.rs`, `window`: it refused a grant with no end, and compared the two ends of the window with
+  the clock of the node.
+- Read: `Bearers::verify` takes `iat` up to 10 s after now, and `exp` up to 30 s after `iat`. So the end of a bearer is 40 s from now
+  at most.
+
+## Approach
+
+`Door::longest`, with the default `grant::LONGEST` (30 days): the longest time from the start of a grant to its end, and from now to
+its end, and the skew of the clocks. The operator hears the words of each other refusal, and the event of the node says why (call C2437).
+
+## Prove
+
+```sh
+cargo test -p pod-relay --all-features --test grant
+sh scripts/plant-each.sh relay-t4596-grant-of-any-life
+```
+
+What stays: podssh gives the new field of its `Door`.
+
+# T-4597: `pod-iroh`: the far end asks its admission for each session
+
+**Source:** a finding of podssh, 2026-12-29
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+The far end of the iroh road asked its admission one time for each connection. A change of the admission did not reach a connection
+that was open.
+
+## Premise
+
+- Measured: `a_removed_key_opens_no_session_on_a_connection_that_is_open` failed on the code before the repair.
+- Read: with the end-to-end channel above this road, the channel asks its own admission for each session.
+
+## Approach
+
+1. `far::serve_kept` asks `admit` for each session stream. A no closes the connection.
+2. `Door` goes to `pod-session`, where this road and the channel find it. `pod_e2e::ends::Door` is the same type.
+3. At a change, the road asks for each open connection, and for the key that opened each session. `Keeper::end` ends a session: its
+   link stops, its target is shut, and a resume hears the `CLOSE`. The end holds from the call on: no resume takes the session, and a
+   link or a target that comes late ends too.
+
+What stays: a session that a handover brought has no key at this road. With the channel, the channel asks for it. With no channel, a
+node of this road moves no session.
+
+## Prove
+
+```sh
+cargo test -p pod-session --all-features --lib door
+cargo test -p pod-session --all-features --test session_newest
+cargo test -p pod-iroh --all-features --test live_door
+sh scripts/plant-each.sh iroh-t4597-door-asked-for-the-connection-alone session-t4597-a-resume-takes-an-ended-session
+```

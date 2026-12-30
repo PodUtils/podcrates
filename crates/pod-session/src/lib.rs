@@ -42,6 +42,7 @@
 //! - [`shell`]: the record of a shell session that a reboot keeps, and the
 //!   store of the records;
 //! - [`sessions`]: the secrets and offsets that a far end keeps, by id;
+//! - [`door`]: the word that the answers of a node's admission changed;
 //! - [`handover`]: a far end's sessions, with their targets, handed to the
 //!   binary that takes its place, and taken there;
 //! - [`held`]: one session held to a server that is not a relay, with its
@@ -61,6 +62,7 @@ pub mod cause;
 pub mod client;
 pub mod deadline;
 pub mod decode;
+pub mod door;
 mod failure;
 pub mod far;
 pub mod half_close;
@@ -87,6 +89,7 @@ pub mod udp;
 pub mod ws_link;
 
 pub use decode::{DecodeError, Decoder};
+pub use door::Door;
 pub use handshake::{Ask, ClientHandshake, Established, FarHandshake, HandshakeError, Step};
 pub use hearing::Hearing;
 pub use link::{Event, Link, LinkError};

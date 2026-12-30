@@ -60,7 +60,8 @@ async fn exchange(stream: DuplexStream, out: Vec<u8>) -> Vec<u8> {
 /// and hands each target to the test.
 struct Far {
     endpoint: Endpoint,
-    connections: Arc<AtomicUsize>,
+    /// The questions to the admission.
+    asked: Arc<AtomicUsize>,
     sessions: Arc<AtomicUsize>,
     targets: mpsc::UnboundedReceiver<DuplexStream>,
 }
@@ -80,14 +81,14 @@ async fn far(relay: &RelayUrl, proxy: SocketAddr, client: PublicKey) -> Far {
             Ok::<_, String>(target)
         }
     };
-    let connections = Arc::new(AtomicUsize::new(0));
-    let asked = connections.clone();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
     let admit = move |key: &PublicKey| {
-        asked.fetch_add(1, Ordering::SeqCst);
+        counted.fetch_add(1, Ordering::SeqCst);
         *key == client
     };
     tokio::spawn(pod_iroh::far::serve(endpoint.clone(), Settings::default(), 64 * MIB, open, admit));
-    Far { endpoint, connections, sessions, targets }
+    Far { endpoint, asked, sessions, targets }
 }
 
 /// The dialer of the client of `secret` to `node`, on an endpoint of its own.
@@ -161,8 +162,9 @@ async fn two_sessions_of_one_process_share_one_connection_on_two_streams() {
     }
 
     // One connection, two sessions: the second login opened no connection.
-    assert_eq!(far.connections.load(Ordering::SeqCst), 1, "the far end saw one connection");
-    assert_eq!(far.sessions.load(Ordering::SeqCst), 2, "and two sessions on it");
+    // The far end asks its admission for each connection and each session.
+    assert_eq!(far.sessions.load(Ordering::SeqCst), 2, "the far end saw two sessions");
+    assert_eq!(far.asked.load(Ordering::SeqCst), 1 + 2, "on one connection");
     assert_eq!(copy.dialer().connection_id().await, Some(id), "the same connection, still open");
 
     // Another key of this client is another endpoint, which nothing shares.

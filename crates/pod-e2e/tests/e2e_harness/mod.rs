@@ -54,8 +54,10 @@ pub fn node(
     let node = Node {
         identity: me,
         admit,
+        door: ends::Door::new(),
         events,
         redeem: None,
+        vouched: None,
         leases: Default::default(),
         gate: None,
         docs: None,

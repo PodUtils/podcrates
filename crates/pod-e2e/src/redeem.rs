@@ -36,24 +36,36 @@ impl Credential {
     }
 }
 
+/// A credential that a node's [`Redeem`] took.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Issued {
+    /// The key that signed it, which the check proved: the issuer of the
+    /// [`Vouch`] of the session.
+    pub by: PublicKey,
+    /// The serial that the issuer gave it, as a grant has one; `None` for a
+    /// credential with no serial, as a bearer.
+    pub serial: Option<u64>,
+    /// The words of the node's event.
+    pub line: String,
+}
+
 /// What a node's [`Redeem`] found: the form of the credential, and `Ok`
-/// with the words of the node's event, or `Err` with why not, for the
-/// node's event.
+/// with who issued it, or `Err` with why not, for the node's event.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Redemption {
     pub credential: Credential,
-    pub result: Result<String, String>,
+    pub result: Result<Issued, String>,
 }
 
 impl Redemption {
     /// The check of a grant.
-    pub fn grant(result: Result<String, String>) -> Redemption {
-        Redemption { credential: Credential::Grant, result }
+    pub fn grant(result: Result<impl Into<Issued>, String>) -> Redemption {
+        Redemption { credential: Credential::Grant, result: result.map(Into::into) }
     }
 
     /// The check of a bearer.
-    pub fn bearer(result: Result<String, String>) -> Redemption {
-        Redemption { credential: Credential::Bearer, result }
+    pub fn bearer(result: Result<impl Into<Issued>, String>) -> Redemption {
+        Redemption { credential: Credential::Bearer, result: result.map(Into::into) }
     }
 }
 
@@ -61,6 +73,26 @@ impl Redemption {
 /// the channel proved, what it asked, and the credential's bytes. A result
 /// of `Ok` lets it in, once.
 pub type Redeem = dyn Fn(&PublicKey, &Ask, &[u8]) -> Redemption + Send + Sync;
+
+/// What lets a session of a credential come in and stay.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Vouch {
+    /// The key that signed the credential ([`Issued::by`]).
+    pub issuer: PublicKey,
+    /// The serial of the credential ([`Issued::serial`]): a no for a revoked
+    /// one ends its session. `None` when it has none: the issuer, the holder
+    /// and the ask are then all that names it.
+    pub serial: Option<u64>,
+    /// The operator's key, which the credential is for.
+    pub holder: PublicKey,
+    /// What the session asked as it opened.
+    pub ask: Ask,
+}
+
+/// Whether a session of a credential comes in, after the [`Redeem`] took the
+/// credential, and stays when the node's door changed
+/// ([`crate::ends::Door`]): `Err` is why not, for the node's event.
+pub type Vouched = dyn Fn(&Vouch) -> Result<(), String> + Send + Sync;
 
 /// What an operator whose grant the node refused hears: the reasons stay in
 /// the node's events, as they can name its files.

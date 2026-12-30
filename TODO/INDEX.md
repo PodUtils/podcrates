@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1740 entries: 226 open, 71 partial, 11 blocked, 1432 done.**
+**1744 entries: 226 open, 74 partial, 11 blocked, 1433 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 13 | 30 | 0 | 395 | 438 |
-| P2 | 107 | 22 | 7 | 754 | 890 |
+| P1 | 13 | 33 | 0 | 395 | 441 |
+| P2 | 107 | 22 | 7 | 755 | 891 |
 | P3 | 106 | 17 | 4 | 277 | 404 |
-| **All** | 226 | 71 | 11 | 1432 | 1740 |
+| **All** | 226 | 74 | 11 | 1433 | 1744 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1754,8 +1754,11 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4590](upkeep.md) | P3 | S | M1 | feature | open | `pod-devtunnel`: upstream opens `forwarded-tcpip` for a port that the host announces |
 | [T-4591](upkeep.md) | P2 | M | M5 | defect | partial | `nightly.yml`: tests of the reverse road and of `pod-offline` that an emulator makes red, and three jobs at their time limit |
 | [T-4592](upkeep.md) | P2 | M | M5 | chore | open | `upstream.yml`: nine crates whose source has new commits |
+| [T-4593](relay.md) | P1 | M | M2 | feature | partial | `pod-e2e`: an open session goes on when the owner removes its key from the net |
 | [T-4594](transport.md) | P2 | S | M1 | feature | done | `pod-netstack`: a reset that goes after the last byte is acknowledged |
 | [T-4595](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`: two ends whose Pings cross on a full link stop each other |
+| [T-4596](relay.md) | P1 | S | M2 | defect | partial | `pod-relay`: the door of a node bounds the life of a grant |
+| [T-4597](relay.md) | P1 | M | M2 | defect | partial | `pod-iroh`: the far end asks its admission for each session |
 | [T-4600](relay.md) | P1 | M | M2 | feature | open | `podportal`: a session that goes on after a broken WebSocket |
 | [T-4601](relay.md) | P1 | S | M2 | feature | done | `podportal`: a new server takes the port from one that hangs |
 | [T-4602](relay.md) | P1 | M | M2 | feature | done | `podportal`: a parent that starts the server again |
@@ -1787,3 +1790,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4650](relay.md) | P2 | M | M5 | chore | done | CI runs the proofs that a change needs |
 | [T-4653](relay.md) | P2 | S | M5 | defect | done | `pod-relay`: the test of the published queue fails in some runs |
 | [T-4654](relay.md) | P1 | S | M2 | defect | done | `pod-session`: a dial does not make the stack of a session large |
+| [T-4655](upkeep.md) | P2 | S | M5 | defect | done | `pod-release`: a rollback refuses the binary that an update of the umask 0002 kept |

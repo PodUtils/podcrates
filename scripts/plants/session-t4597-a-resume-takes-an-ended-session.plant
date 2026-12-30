@@ -1,0 +1,6 @@
+# T-4597: a resume takes a session that the caller of the far end ends, so the
+# session goes on; the test of a client that resumes again and again must fail.
+ENTRY=T-4597
+GROUP=session
+EXPECT='test a_session_ends_by_the_word_of_the_caller_while_its_client_resumes_it \.\.\. FAILED'
+RUN='cargo test -p pod-session --test session_newest a_session_ends_by_the_word_of_the_caller_while_its_client_resumes_it'

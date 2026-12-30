@@ -1,0 +1,6 @@
+# T-4655: a rollback does not look at who can write the kept file before its
+# trial run; the test of the refusal must fail.
+ENTRY=T-4655
+GROUP=release
+EXPECT='test keep::tests::a_kept_binary_that_others_can_write_is_refused_with_the_way_out \.\.\. FAILED'
+RUN='cargo test -p pod-release --lib keep::tests::a_kept_binary_that_others_can_write_is_refused_with_the_way_out'

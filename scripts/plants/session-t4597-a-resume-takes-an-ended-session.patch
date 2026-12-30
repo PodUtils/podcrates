@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/keep/end.rs b/crates/pod-session/src/keep/end.rs
+index f9e2c1ca2..0999328dc 100644
+--- a/crates/pod-session/src/keep/end.rs
++++ b/crates/pod-session/src/keep/end.rs
+@@ -35,7 +35,7 @@ where
+                         return stopping;
+                     }
+                     other => {
+-                        lock(&self.ending).insert(*id, reason.to_string());
++                        lock(&self.ending).remove(id);
+                         if let Some(slot) = other {
+                             if let Slot::Live { watch, .. } = &slot {
+                                 watch.stop.notify_one();

@@ -36,7 +36,7 @@ fn redeem_of(bearers: Arc<Bearers>) -> Arc<Redeem> {
         let binding = ends::binding();
         let taken = |key: &PublicKey| *key == signer;
         let verified = bearers.verify(blob, binding.as_ref(), peer, taken, now());
-        Redemption::bearer(verified.map(|v| v.to_string()).map_err(|e| e.to_string()))
+        Redemption::bearer(verified.map_err(|e| e.to_string()))
     })
 }
 

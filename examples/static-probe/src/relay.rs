@@ -74,6 +74,7 @@ pub fn e2e() -> String {
         peer: [7; 32],
         net: false,
         lease: None,
+        stay: pod_e2e::hold::Stay::UntilChange,
     };
     let node = pod_e2e::ends::Node::open_to_all(
         Arc::new(pod_identity::Identity::from_seed(&[9; 32])),

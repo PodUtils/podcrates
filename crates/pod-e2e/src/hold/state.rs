@@ -1,7 +1,8 @@
 //! The state of a session's channel at a node, as the next binary takes it:
 //! the keys that the handshake split, the nonces of the next
 //! message each way, where each direction stands, the bytes cut short each
-//! way, the operator's key, and the seed of its tokens of one leg. Its
+//! way, the operator's key, the seed of its tokens of one leg, and by what
+//! the session stays when the node's door changes. Its
 //! transport comes back from the keys: snow builds none from keys, so a
 //! handshake between two keys of this process makes one of the node's side,
 //! which then takes the session's keys.
@@ -10,14 +11,34 @@ use snow::params::NoiseParams;
 use snow::{Builder, HandshakeState, StatelessTransportState};
 use zeroize::{Zeroize, Zeroizing};
 
-use crate::{PATTERN, PROLOGUE};
+use crate::{Ask, MAX_WORD, PATTERN, PROLOGUE};
+use pod_identity::PublicKey;
 use pod_session::handover::wire::{Get, Put, Unreadable};
 
-/// The version of the bytes of a channel that this build writes, and the
-/// only one that it reads.
-pub const VERSION: u8 = 1;
+/// The version of the bytes of a channel that this build writes. It reads
+/// [`NO_STAY`] too.
+pub const VERSION: u8 = 2;
+/// The version whose bytes end before the [`Stay`]: they do not say what let
+/// the session in or what it asked, so no question fits it, and it reads as
+/// [`Stay::UntilChange`].
+pub const NO_STAY: u8 = 1;
 /// The most bytes cut short each way: a pipe's room, and a message.
 const MAX_CUT: usize = 64 << 20;
+
+/// By what an open session stays when the node's door changes
+/// ([`crate::ends::Door`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Stay {
+    /// While the admission lets the operator's key in for `ask`, which the
+    /// session asked.
+    Admitted { ask: Ask },
+    /// While the node takes the credential that `issuer` signed for the
+    /// operator's key, with its serial where it has one
+    /// ([`crate::ends::Node::vouched`]).
+    Credential { issuer: PublicKey, serial: Option<u64>, ask: Ask },
+    /// Nobody knows what let it in: the first change ends it.
+    UntilChange,
+}
 
 /// A session's channel at a node, between two binaries.
 #[derive(Clone, PartialEq, Eq)]
@@ -41,6 +62,8 @@ pub struct ChannelState {
     /// The seed of the session's tokens of one leg, and the first leg of
     /// its window.
     pub lease: Option<([u8; 32], u64)>,
+    /// By what the session stays: the next binary asks its own admission.
+    pub stay: Stay,
 }
 
 impl std::fmt::Debug for ChannelState {
@@ -79,14 +102,32 @@ impl ChannelState {
             }
             None => put.bool(false),
         }
+        match &self.stay {
+            Stay::Admitted { ask } => {
+                put.u8(ADMITTED);
+                put_ask(&mut put, ask);
+            }
+            Stay::Credential { issuer, serial, ask } => {
+                put.u8(CREDENTIAL);
+                put.fixed(&issuer.0);
+                put.bool(serial.is_some());
+                if let Some(serial) = serial {
+                    put.u64(*serial);
+                }
+                put_ask(&mut put, ask);
+            }
+            Stay::UntilChange => put.u8(UNTIL_CHANGE),
+        }
         put.into_bytes()
     }
 
     pub fn decode(bytes: &[u8]) -> Result<ChannelState, Unreadable> {
         let mut get = Get::new(bytes);
         let version = get.u8("the channel's version")?;
-        if version != VERSION {
-            return Err(Unreadable(format!("a channel of version {version}, where this binary reads {VERSION}")));
+        if ![NO_STAY, VERSION].contains(&version) {
+            return Err(Unreadable(format!(
+                "a channel of version {version}, where this binary reads {NO_STAY} and {VERSION}"
+            )));
         }
         let keys = Zeroizing::new(get.fixed::<64>("the channel's keys")?);
         let (sent, received) = (get.u64("the nonce out")?, get.u64("the nonce in")?);
@@ -99,8 +140,47 @@ impl ChannelState {
             true => Some((get.fixed("the seed")?, get.u64("the window")?)),
             false => None,
         };
+        let stay = match version {
+            NO_STAY => Stay::UntilChange,
+            _ => stay_of(&mut get)?,
+        };
         get.end("the channel")?;
-        Ok(ChannelState { keys, sent, received, out_ended, in_ended, unread, to_layer, peer, net, lease })
+        Ok(ChannelState { keys, sent, received, out_ended, in_ended, unread, to_layer, peer, net, lease, stay })
+    }
+}
+
+/// The first byte of each [`Stay`].
+const UNTIL_CHANGE: u8 = 0;
+const ADMITTED: u8 = 1;
+const CREDENTIAL: u8 = 2;
+
+/// An ask, in the word of its proof.
+fn put_ask(put: &mut Put, ask: &Ask) {
+    let word = ask.word();
+    put.bool(word.is_some());
+    put.text(word.as_deref().unwrap_or_default());
+}
+
+fn ask_of(get: &mut Get<'_>) -> Result<Ask, Unreadable> {
+    let named = get.bool("the word of the ask")?;
+    let word = get.text("the word of the ask", MAX_WORD)?;
+    let ask = Ask::read(named.then_some(word.as_str())).filter(|_| named || word.is_empty());
+    ask.ok_or_else(|| Unreadable("the word of the ask names no route and no target".into()))
+}
+
+fn stay_of(get: &mut Get<'_>) -> Result<Stay, Unreadable> {
+    match get.u8("what the session stays by")? {
+        UNTIL_CHANGE => Ok(Stay::UntilChange),
+        ADMITTED => Ok(Stay::Admitted { ask: ask_of(get)? }),
+        CREDENTIAL => {
+            let issuer = PublicKey(get.fixed("the issuer of the credential")?);
+            let serial = match get.bool("whether the credential has a serial")? {
+                true => Some(get.u64("the serial of the credential")?),
+                false => None,
+            };
+            Ok(Stay::Credential { issuer, serial, ask: ask_of(get)? })
+        }
+        other => Err(Unreadable(format!("a session that stays by {other}, which this binary does not know"))),
     }
 }
 
@@ -155,6 +235,10 @@ fn throwaway(params: &NoiseParams, initiator: bool) -> Result<HandshakeState, sn
 mod tests {
     use super::*;
 
+    fn issued(ask: Ask) -> Stay {
+        Stay::Credential { issuer: PublicKey([6; 32]), serial: Some(7), ask }
+    }
+
     fn state() -> ChannelState {
         ChannelState {
             keys: Zeroizing::new([5u8; 64]),
@@ -167,6 +251,7 @@ mod tests {
             peer: [8u8; 32],
             net: true,
             lease: Some(([4u8; 32], 6)),
+            stay: issued(Ask::Route("web".into())),
         }
     }
 
@@ -178,6 +263,38 @@ mod tests {
         other[0] = VERSION + 1;
         assert!(ChannelState::decode(&other).unwrap_err().0.contains("version"));
         assert!(ChannelState::decode(&bytes[..bytes.len() - 2]).is_err());
+    }
+
+    #[test]
+    fn a_channel_keeps_by_what_its_session_stays() {
+        let exit = Ask::Exit { host: "2606:4700::1111".into(), port: 443 };
+        let asks = [Ask::Target, Ask::Route("db.main".into()), exit];
+        let stays = asks.into_iter().flat_map(|ask| [issued(ask.clone()), Stay::Admitted { ask }]);
+        let bearer = Stay::Credential { issuer: PublicKey([6; 32]), serial: None, ask: Ask::Target };
+        for stay in stays.chain([bearer, Stay::UntilChange]) {
+            let kept = ChannelState { stay, ..state() };
+            assert_eq!(ChannelState::decode(&kept.encode()).unwrap().stay, kept.stay);
+        }
+        // A word of no form, as long as the route that it replaces.
+        let mut bytes = state().encode().to_vec();
+        let at = bytes.len() - 3;
+        bytes[at..].copy_from_slice(b"a/b");
+        assert!(ChannelState::decode(&bytes).unwrap_err().0.contains("the ask"));
+        let mut bytes = ChannelState { stay: Stay::UntilChange, ..state() }.encode().to_vec();
+        *bytes.last_mut().unwrap() = CREDENTIAL + 1;
+        assert!(ChannelState::decode(&bytes).unwrap_err().0.contains("stays by 3"));
+    }
+
+    /// The bytes of version 1 are those of version 2 up to the [`Stay`].
+    #[test]
+    fn a_channel_of_version_1_stays_until_a_change() {
+        let mut bytes = ChannelState { stay: Stay::UntilChange, ..state() }.encode().to_vec();
+        bytes[0] = NO_STAY;
+        assert_eq!(bytes.pop(), Some(UNTIL_CHANGE), "the stay comes last");
+        let read = ChannelState::decode(&bytes).unwrap();
+        assert_eq!(read, ChannelState { stay: Stay::UntilChange, ..state() });
+        bytes.push(0);
+        assert!(ChannelState::decode(&bytes).is_err(), "bytes past the end of version 1");
     }
 
     /// A message that the session's handshake sealed opens with the

@@ -105,3 +105,94 @@ fn rollback_needs_a_kept_binary_that_runs() {
     assert_eq!(fallback(&path, &any), None);
     assert_eq!(version_of(&path), "podnet 0.3.0-beta.5 (new)");
 }
+
+fn mode_of(path: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path).unwrap().permissions().mode() & 0o7777
+}
+
+/// A binary that a user made with the umask 0002 has the mode 775. An update of
+/// it, the way back and the way forward again work, and no other user can write
+/// the kept file. The binary in place keeps its mode when the update stops.
+#[test]
+fn a_binary_of_the_umask_0002_goes_back_and_forward() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("podnet");
+    let script = String::from_utf8(fake("podnet 0.3.0-beta.4 (old)", "")).unwrap();
+    let made = std::process::Command::new("sh")
+        .args(["-c", "umask 0002; printf %s \"$1\" > \"$2\"; chmod +x \"$2\"", "sh", &script])
+        .arg(&path)
+        .status();
+    assert!(made.unwrap().success());
+    assert_eq!(mode_of(&path), 0o775);
+    let any = expect(None, trial::LIMIT);
+    let stops = |_: &Path| -> Result<String, String> { Err("no".into()) };
+    assert!(replace(&path, b"x", &stops).is_err());
+    assert_eq!(mode_of(&path), 0o775);
+    let new = Version::parse("0.3.0-beta.5").unwrap();
+    replace(&path, &fake("podnet 0.3.0-beta.5 (new)", ""), &tried(&new, trial::LIMIT)).unwrap();
+    for (said, kept) in [("beta.4 (old)", "beta.5 (new)"), ("beta.5 (new)", "beta.4 (old)")] {
+        assert_eq!((mode_of(&path), mode_of(&prev_of(&path))), (0o755, 0o755));
+        let back = rollback(&path, &any).unwrap();
+        assert!(back.said.ends_with(said), "{}", back.said);
+        assert!(version_of(&prev_of(&path)).ends_with(kept));
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2, "no temporary file stays");
+}
+
+/// A binary in place that others can write is kept with no such write by a
+/// rollback too.
+#[test]
+fn a_rollback_keeps_a_binary_that_only_this_user_can_write() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("podnet");
+    put(&path, &fake("podnet 0.3.0-beta.5 (new)", ""));
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o777)).unwrap();
+    put(&prev_of(&path), &fake("podnet 0.3.0-beta.4 (old)", ""));
+    rollback(&path, &expect(None, trial::LIMIT)).unwrap();
+    assert_eq!(mode_of(&prev_of(&path)), 0o755);
+}
+
+/// A kept binary that other users can write, as an older version kept it, does
+/// not run and is not put back. The words name the mode and the way out, and the
+/// way out works.
+#[test]
+fn a_kept_binary_that_others_can_write_is_refused_with_the_way_out() {
+    use std::os::unix::fs::PermissionsExt;
+    let any = expect(None, trial::LIMIT);
+    for mode in [0o775, 0o757, 0o777] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("podnet");
+        let prev = prev_of(&path);
+        put(&path, &fake("podnet 0.3.0-beta.5 (new)", ""));
+        put(&prev, &fake("podnet 0.3.0-beta.4 (old)", &format!("echo x >> {}/ran", dir.path().display())));
+        fs::set_permissions(&prev, fs::Permissions::from_mode(mode)).unwrap();
+        match rollback(&path, &any) {
+            Err(Error::Refused(why)) => {
+                let way = format!("chmod go-w {}", prev.display());
+                assert!(why.contains(&format!("(mode {mode:o})")) && why.contains(&way), "{why}");
+                assert!(!why.contains("changed after") && !why.contains("does not run"), "{why}");
+            }
+            other => panic!("{mode:o}: {other:?}"),
+        }
+        assert_eq!(fallback(&path, &any), None, "{mode:o}: a supervisor does not start it");
+        assert!(!dir.path().join("ran").exists(), "{mode:o}: a file that others can write ran");
+        assert_eq!(version_of(&path), "podnet 0.3.0-beta.5 (new)");
+        fs::set_permissions(&prev, fs::Permissions::from_mode(mode & !0o022)).unwrap();
+        assert_eq!(rollback(&path, &any).unwrap().said, "podnet 0.3.0-beta.4 (old)");
+    }
+}
+
+/// A symlink in the place of the kept binary says what it is.
+#[test]
+fn a_kept_symlink_is_refused_with_its_cause() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("podnet");
+    put(&path, &fake("podnet 0.3.0-beta.5 (new)", ""));
+    std::os::unix::fs::symlink(&path, prev_of(&path)).unwrap();
+    match rollback(&path, &expect(None, trial::LIMIT)) {
+        Err(Error::Refused(why)) => assert!(why.contains("is not a regular file"), "{why}"),
+        other => panic!("{other:?}"),
+    }
+}

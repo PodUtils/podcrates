@@ -23,6 +23,7 @@
 //! the one before, in [`crate::handover`].
 
 mod admit;
+mod end;
 mod handover;
 mod lend;
 mod place;
@@ -120,6 +121,9 @@ pub struct Keeper<A> {
     slots: Mutex<HashMap<SessionId, Slot<A>>>,
     /// The newest resume of each session, by its number.
     newest: Mutex<HashMap<SessionId, u64>>,
+    /// The sessions that [`Keeper::end`] ends, with why: no resume takes one,
+    /// and its link stops. Taken under the lock of the slots, or alone.
+    ending: Mutex<HashMap<SessionId, String>>,
     deadline: Duration,
     /// When the budget's lines were last said.
     told: Mutex<Told>,
@@ -138,6 +142,7 @@ where
             sessions: Mutex::new(Sessions::new()),
             slots: Mutex::new(HashMap::new()),
             newest: Mutex::new(HashMap::new()),
+            ending: Mutex::new(HashMap::new()),
             deadline,
             told: Mutex::new(Told::default()),
             tell: Tell::default(),
@@ -302,6 +307,9 @@ where
                     Some(newest) => return Err(NotTaken::Newer(*newest)),
                     None => return Err(NotTaken::Ended(String::new())),
                 }
+                if let Some(reason) = lock(&self.ending).get(id) {
+                    return Err(NotTaken::Ended(reason.clone()));
+                }
                 match slots.remove(id) {
                     Some(Slot::Idle { app, carry, admitted, .. }) => {
                         let (watch, done, state) = (watch.clone(), done.clone(), carry.state.clone());
@@ -371,11 +379,16 @@ where
         L: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
         let _place = place::Place::carried(self, id, done.clone());
+        // An end that came while the target opened saw no link to stop.
+        if lock(&self.ending).contains_key(&id) {
+            watch.stop.notify_one();
+        }
         let ended = pump::run(&mut app, link, decoder, &mut carry, watch).await;
         // Its client asked for no resume: nothing waits for one.
         let kept = ended.end.resumable() && !lock(&carry.state).once();
-        if kept && closed_but_unanswered(&ended.end, &carry) {
-            self.keep_id_alone(id, app, admitted).await;
+        let ending = lock(&self.ending).get(&id).cloned();
+        if kept && (ending.is_some() || closed_but_unanswered(&ended.end, &carry)) {
+            self.keep_id_alone(id, app, admitted, ending.unwrap_or_default()).await;
         } else if kept {
             self.idle(id, app, carry, admitted);
         } else {
@@ -400,6 +413,7 @@ where
     fn forget(&self, id: &SessionId) {
         lock(&self.sessions).remove(id);
         lock(&self.newest).remove(id);
+        lock(&self.ending).remove(id);
     }
 
     /// How long a session with no link waits for a resume: the deadline, or
@@ -417,12 +431,12 @@ where
     /// The session ended, and only its id waits, as long as a lost session
     /// would: the target is shut, the buffer and the state go, and
     /// the secret and the offset stay for the handshake of a resume, which
-    /// then hears the `CLOSE`. The slot comes first, so that a resume that
+    /// then hears the `CLOSE` with `reason`. The slot comes first, so that a resume that
     /// waits for this link finds it.
-    async fn keep_id_alone(&self, id: SessionId, mut app: A, admitted: Admitted) {
+    async fn keep_id_alone(&self, id: SessionId, mut app: A, admitted: Admitted, reason: String) {
         lock(&self.sessions).detach(&id);
         let until = Instant::now() + self.wait(&admitted);
-        lock(&self.slots).insert(id, Slot::Closed { until, reason: String::new() });
+        lock(&self.slots).insert(id, Slot::Closed { until, reason });
         let _ = app.shutdown().await;
     }
 

@@ -14,7 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
-use crate::replace::{Written, beside, name_parts, shown};
+use crate::replace::{Written, beside, name_parts, only_ours, second, shown};
 use crate::trial::{self, Expect};
 
 /// Where the binary before an update is kept, beside `exe`: its name and
@@ -25,12 +25,11 @@ pub fn prev_of(exe: &Path) -> PathBuf {
 }
 
 /// The file at `exe` kept as `prev`, in one rename over an older one: a
-/// hard link to the same file, which costs no space and no write, else a
-/// copy, with its mode. Windows moves the running file aside instead.
+/// hard link to the same file, or a copy that no other user can write.
+/// Windows moves the running file aside instead.
 pub fn keep(exe: &Path, prev: &Path) -> Result<PathBuf, String> {
     let temp = beside(exe, "prev")?;
-    let made = fs::hard_link(exe, &temp).or_else(|_| fs::copy(exe, &temp).map(|_| ()));
-    if let Err(e) = made {
+    if let Err(e) = second(exe, &temp) {
         let _ = fs::remove_file(&temp);
         return Err(format!("{}: {e}", shown(&temp)));
     }
@@ -42,12 +41,13 @@ pub fn keep(exe: &Path, prev: &Path) -> Result<PathBuf, String> {
 }
 
 /// The binary that the last update kept beside `exe`, when it is there and
-/// answers `--version` as `expect` asks: what the supervisor of a detached
+/// answers `--version` as `expect` asks; not one that other users can write,
+/// which does not run ([`rollback`] says why). It is what the supervisor of a detached
 /// run starts after the new binary failed to start again and again. It
 /// changes no file: [`rollback`] does, when a person asks.
 pub fn fallback(exe: &Path, expect: &Expect<'_>) -> Option<PathBuf> {
     let prev = prev_of(exe);
-    (prev.is_file() && trial::check(&prev, expect).is_ok()).then_some(prev)
+    (only_ours(&prev).is_ok() && trial::check(&prev, expect).is_ok()).then_some(prev)
 }
 
 /// What a rollback did.
@@ -62,16 +62,18 @@ pub struct RolledBack {
 
 /// The kept binary back at `exe`, once it ran here as `expect` asks and
 /// did not change after its run, and the one that it replaces kept in its
-/// place. No network.
+/// place. A kept binary that other users can write is refused before it
+/// runs. No network.
 pub fn rollback(exe: &Path, expect: &Expect<'_>) -> Result<RolledBack, Error> {
     let prev = prev_of(exe);
     if !prev.is_file() {
         return Err(Error::NotFound(format!("there is no {}: no update kept a binary before this one", shown(&prev))));
     }
-    let refused =
-        |why: String| Error::Refused(format!("{} does not run here: {why}; nothing was changed", shown(&prev)));
+    let refused = |why: String| Error::Refused(format!("{why}; nothing was changed"));
+    only_ours(&prev).map_err(refused)?;
     let id = Written::at(&prev).map_err(refused)?;
-    let said = trial::check(&prev, expect).map_err(refused)?;
+    let said =
+        trial::check(&prev, expect).map_err(|why| refused(format!("{} does not run here: {why}", shown(&prev))))?;
     id.still(&prev).map_err(refused)?;
     let kept = swap(exe, &prev)?;
     Ok(RolledBack { said, kept })
@@ -90,8 +92,7 @@ fn swap(exe: &Path, prev: &Path) -> Result<Result<PathBuf, String>, Error> {
             return Err(cant(format!("{}: {e}", shown(prev))));
         }
     } else {
-        let made = fs::hard_link(exe, &aside).or_else(|_| fs::copy(exe, &aside).map(|_| ()));
-        if let Err(e) = made {
+        if let Err(e) = second(exe, &aside) {
             let _ = fs::remove_file(&aside);
             return Err(cant(format!("{}: {e}", shown(&aside))));
         }

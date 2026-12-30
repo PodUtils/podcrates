@@ -16,6 +16,7 @@ use tokio::task::JoinHandle;
 
 use pod_session::client::{self, Client, ClientError, Found, Outcome};
 use pod_session::far::{self, Accepted};
+use pod_session::handover::{Kept, Moving};
 use pod_session::keep::Keeper;
 use pod_session::resume::{self, Next};
 use pod_session::{Ask, End, Ended, HandshakeError, OsEntropy, RefuseCode, Role, Secret, SessionId, Settings, once};
@@ -324,4 +325,100 @@ async fn a_resume_without_confirmation_leaves_the_first_link_live() {
 
     target.write_u8(2).await.unwrap();
     assert_eq!(tokio::time::timeout(LIMIT, app.read_u8()).await.unwrap().unwrap(), 2);
+}
+
+/// The keeper, a session on its first link with the far end of its target, and
+/// what a resume of it needs.
+async fn first_link(
+    settings: Settings,
+) -> (Arc<Keeper<DuplexStream>>, Accepted<DuplexStream>, Client<DuplexStream>, SessionId, [u8; 32]) {
+    let keeper: Arc<Keeper<DuplexStream>> = Arc::new(Keeper::new(DEADLINE));
+    let (client_link, far_link) = tokio::io::duplex(PIPE);
+    let (mut far_entropy, mut client_entropy) = (OsEntropy, OsEntropy);
+    let (accepted, opened) = tokio::join!(
+        far::accept(far_link, Role::NODE, settings, &keeper.sessions, &mut far_entropy),
+        client::start(client_link, Ask::New, settings, &mut client_entropy),
+    );
+    let (accepted, opened) = (accepted.expect("the first link's handshake"), opened.expect("the session opens"));
+    let established = opened.established().expect("the far end speaks the layer");
+    let (id, secret) = (established.id, *established.secret.bytes());
+    (keeper, accepted, opened, id, secret)
+}
+
+/// The caller of the far end ends a session whose client resumes it again and
+/// again: the target closes, and no resume takes the session.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_ends_by_the_word_of_the_caller_while_its_client_resumes_it() {
+    let settings = Settings::default();
+    let (keeper, accepted, opened, id, secret) = first_link(settings).await;
+    let (target, mut app) = tokio::io::duplex(PIPE);
+    let first = keeper.clone();
+    tokio::spawn(async move { first.run_new(accepted, target).await });
+    // Each link that stops is followed at once by the next resume.
+    let again = {
+        let keeper = keeper.clone();
+        tokio::spawn(async move {
+            loop {
+                let (accepted, _client) = resume(&keeper, id, secret, settings).await;
+                if keeper.run_resumed(accepted).await.is_err() {
+                    return;
+                }
+            }
+        })
+    };
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let ended = tokio::time::timeout(LIMIT, keeper.end(&id, "no more")).await;
+    assert_eq!(ended, Ok(true), "the resumes kept the session");
+    let mut rest = Vec::new();
+    tokio::time::timeout(LIMIT, app.read_to_end(&mut rest)).await.expect("the target closes").unwrap();
+    assert_eq!((keeper.kept(), keeper.closed()), (0, 1));
+    again.abort();
+    drop(opened);
+}
+
+/// The caller ends a session while the next binary takes the sessions, in each
+/// order: the session goes as one that ended, with the words of the end, and its
+/// target goes to nobody.
+#[tokio::test(start_paused = true)]
+async fn a_session_that_ends_during_a_handover_goes_as_an_ended_one() {
+    for handover_first in [false, true] {
+        let (keeper, accepted, opened, id, _) = first_link(Settings::default()).await;
+        let (target, mut app) = tokio::io::duplex(PIPE);
+        let first = keeper.clone();
+        let carried = tokio::spawn(async move { first.run_new(accepted, target).await });
+        while keeper.kept() == 0 {
+            tokio::task::yield_now().await;
+        }
+        let end = keeper.end(&id, "no more");
+        let moves = keeper.hand_over_with(|_, _| -> Moving { panic!("the target of an ended session moved") });
+        // One thread: the link stops only once both came.
+        let handed = if handover_first {
+            let (handed, _) = tokio::join!(biased; moves, end);
+            handed
+        } else {
+            let (_, handed) = tokio::join!(biased; end, moves);
+            handed
+        };
+        assert_eq!(handed.len(), 1, "handover first: {handover_first}");
+        assert!(matches!(&handed[0].state.kept, Kept::Closed { reason, .. } if reason == "no more"));
+        assert!(matches!(&handed[0].target, Err(why) if why == "no more"));
+        assert_eq!(app.read(&mut [0; 1]).await.unwrap(), 0, "the target closes");
+        assert_eq!((keeper.kept(), keeper.closed()), (0, 0));
+        carried.await.unwrap();
+        drop(opened);
+    }
+}
+
+/// A session whose target opens later than the end waits for it ends as its
+/// first link starts.
+#[tokio::test(start_paused = true)]
+async fn a_session_that_the_caller_ended_while_its_target_opened_ends_with_its_first_link() {
+    let (keeper, accepted, opened, id, _) = first_link(Settings::default()).await;
+    assert!(!keeper.end(&id, "no more").await, "nothing to stop yet");
+    let (target, mut app) = tokio::io::duplex(PIPE);
+    let ended = tokio::time::timeout(LIMIT, keeper.run_new(accepted, target)).await;
+    assert!(matches!(ended.expect("the link stops").end, End::Stopped));
+    assert_eq!(app.read(&mut [0; 1]).await.unwrap(), 0, "the target closes");
+    assert_eq!((keeper.kept(), keeper.closed()), (0, 1));
+    drop(opened);
 }

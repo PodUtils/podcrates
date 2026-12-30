@@ -56,7 +56,7 @@ and prints nothing.
 | `pair` (feature `pair`) | `PairContext`, `create`, `create_near` (with a `LocationHint`, "The place of a pair"), `status`, `stop`, `revoke`, `halt`, `rotate`, the stores of a pair and of an operator's part, `newest` (the stored pair with the most time left, or the next one), `Pair::for_node` (a node's part of the name and the node token that its user gives, call C130); `Pair::once` and `OperatorPart::once` (the relay said that the connect token takes one upgrade; the stores and the operator's file keep the mark, and a `403` of such a token names a spent token); `Pair::layered`, `OperatorPart::layered`, `OperatorPart::token_text`, `read_token_text` and `LAYER_MARK` ("The sign of the resumable layer") |
 | `reverse` (feature `pair`) | `run` (the node), `NodeConfig`, `NodeState`, `Handler`, `TcpHandler`, `UdpHandler`, `local::{Target, LocalHandler}`, `channel` and `ChannelHandler` (each session to a service of the process, T-150), `Layered` (`beside`: the same far end for a node socket at one relay more), `several::{Several, Config, Place, Session, Legs}` (an operator's sessions over the node's pairs at several relays; `Several::replace`, a new pair for the sessions that run), `E2e`, `routes::Routes`, `operator` (`OperatorLimits::eof_idle`, `EOF_IDLE`; a drop of the future of `exchange`, as an abort of its task, closes the socket and the local stream at once), `serve`, `Settings` (`half_close`, `drain`, `lost_hold`), `HALF_CLOSE_IDLE`, `DRAIN`, `FIRST_CONFLICT`, `LOST_HOLD`, `held_line`, `wire::{Wire, Door, Carrier}`, the codecs; `closes::pending` (the relay's Close behind a failed ping, read for `closes::LOOK_WAIT`, 1 s, and `closes::LOOK_BYTES`, 4 MiB of payload, at most) |
 | `cover` (feature `cover`) | `request_and_verify`: `POST /v1/delegate` on an authenticated TLS connection to a covered relay, and the credential of its answer checked by `pod_cover::delegate`; `exporter`, the TLS exporter that the credential binds; `connect`, the session of a covered relay: the credential of the caller's subject key, then the upgrade on the same connection with the credential in `X-Cover-Credential`, and `CoverError` |
-| `grant` (feature `grant`) | `Cert`, `Door`, `Extension`, `Mint` (`sign`, `sign_with` for a stock sshd; `sign_by` and `unsigned` with a CA of any type), `Issuer`, `Detached`, `ForeignCert`, `ToSign`, `EcdsaP256` (feature `grant-ecdsa`), `Spent`, `parse_public`; `bearer` (`Bearer` with `read` and `to_bytes`, `Bearers`, `Unsigned`, `Refused`, `Verified`, `mint`, `jti`, `is_bearer`, `MAGIC`, `LEN`, `LIFE`, `SKEW`, `SEEN`) |
+| `grant` (feature `grant`) | `Cert`, `Door`, `Revoked` (`read`, `check`), `Extension`, `Mint` (`sign`, `sign_with` for a stock sshd; `sign_by` and `unsigned` with a CA of any type), `Issuer`, `Detached`, `ForeignCert`, `ToSign`, `EcdsaP256` (feature `grant-ecdsa`), `Spent`, `parse_public`; `bearer` (`Bearer` with `read` and `to_bytes`, `Bearers`, `Unsigned`, `Refused`, `Verified`, `mint`, `jti`, `is_bearer`, `MAGIC`, `LEN`, `LIFE`, `SKEW`, `SEEN`) |
 | (lines) | a line that shows an `io::Error` has its words by `pod_core::text::io_words`, with no ` (os error N)`; the source chain of a `Failure` is not changed (T-1421, T-1422) |
 | `code` (feature `code`) | `exchange` (what the ends say), `run` (`give`, `take`, `give_with`, `take_with`, `Ends`, `Waits`; where no mailbox answers, the ntfy servers of `Ends::ntfy` (at `Ends::pace`) after the event `relay.code.ntfy` (`NTFY_WORDS`, T-554; first, before the mailboxes, where `Ends::upgrade_refused` says that the caller's probe found the WebSocket upgrade refused, after the words `UPGRADE_REFUSED`), the Nostr relays of `Ends::relays` after the event `relay.code.nostr` (`NOSTR_WORDS`, T-550), the WebTorrent trackers of `Ends::trackers` after the event `relay.code.tracker` (`TRACKER_WORDS`, T-551), then the MQTT brokers of `Ends::brokers` after the event `relay.code.broker` (`BROKER_WORDS`, T-277), the last three in the order of podssh's ruling Q77), `LIFETIME` |
 | `blocking` (feature `blocking`) | `Client`, `Config`, `NodeOptions` (`say`: the node's lines, call C131), `Say`, `Operator`, `Forward` (a write waits for the window of an upload, `pod_ws::taken`, also on one thread with no reader; where a proxy takes the header `X-Relay-Taken` away, the window starts at the first read), `Local`, `BlockingHandler`, `NodeChannel`, `OperatorChannel`, `Stopper` |
@@ -360,6 +360,18 @@ as OpenSSH refuses it). A grant stays a `Cert`: its issuer is Ed25519.
 ECDSA and an RSA CA, compares the bytes that the CA signs with those of a
 second writer, and runs `ssh-keygen -L` on a certificate of the ECDSA CA.
 
+## The life of a grant
+
+`Door::longest` is the longest window of a grant that the node takes:
+`grant::LONGEST` (30 days), or a value of the caller. It bounds the time from
+the start of the window to its end, and also the time from now to its end, as
+the issuer writes the start. Each has the skew of the other checks
+(`SKEW_SECS`), for an issuer whose clock is ahead. A grant past it is refused in the words of each other refusal, and the
+node's event says why. A bearer has its own bound: `LIFE` (30 s) and `SKEW`
+(10 s), so its end is 40 s from now at most. Each check of a time uses the
+clock of the node: a clock that is set back gives life again to grants and
+bearers that had ended. Keep the clock of a node right.
+
 ## Bearers
 
 `grant::bearer` (feature `grant`, PodUtils/podssh#355) is the other form of
@@ -373,7 +385,7 @@ proof as a grant does, and it names the binding of its channel
 | --- | --- |
 | The operator makes one | `pod_e2e::ends::operator_bound`, whose `mint` calls `bearer::mint(signer, holder, &binding, now, nonce)` with a key file, or `Unsigned::new(..)`, `Unsigned::message()` to the agent, then `Unsigned::signed(signature)`; `holder` is the operator's own key, the nonce is fresh |
 | The node tells it from a certificate | `is_bearer(blob)`: a certificate starts with a zero byte |
-| The node checks it | one `Bearers` for each node; in its `Redeem`: `bearers.verify(blob, ends::binding().as_ref(), peer, signers, now)`, `signers` the keys that the user's identity file lists |
+| The node checks it | one `Bearers` for each node; in its `Redeem`: `bearers.verify(blob, ends::binding().as_ref(), peer, signers, now)`, `signers` the keys that the user's identity file lists; give the `Verified` to `ends::Redemption::bearer` (the `Redeemed` of a grant to `ends::Redemption::grant`), so that the node knows the issuer by which the open session stays |
 
 `Bearers::verify` checks, in this order, and refuses with one class of
 `Refused` (its `name()` in parentheses) at the first that fails: a binding

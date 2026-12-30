@@ -27,7 +27,7 @@ use pod_e2e::ends::{self, GRANT_REFUSED, Node, Redeem, Redemption};
 use pod_e2e::person::{Answer, Asker, Gate, Question};
 use pod_e2e::{Ask, Error, Refusal};
 use pod_identity::PublicKey;
-use pod_relay::grant::{self, Cert, Door, Mint, Spent};
+use pod_relay::grant::{self, Cert, Door, LONGEST, Mint, SKEW_SECS, Spent};
 
 /// 2026-11-15, inside the fixtures' window.
 const NOW: u64 = 1_794_700_800;
@@ -62,7 +62,13 @@ fn door(dir: &Path, trusted: bool) -> Door {
             false => Err("not an issuer of this test's".into()),
         }
     });
-    Door { node: identity(0x22).public(), issuers, spent: Spent::at(dir.join("grants-lab")), revoked: None }
+    Door {
+        node: identity(0x22).public(),
+        issuers,
+        spent: Spent::at(dir.join("grants-lab")),
+        revoked: None,
+        longest: LONGEST,
+    }
 }
 
 /// A node's end and the lines that it said.
@@ -70,9 +76,7 @@ type Served = (Node, Arc<Mutex<Vec<String>>>);
 
 /// The check of `door` at `now`, as a node's end runs it.
 fn redeem_of(door: Door, now: u64) -> Arc<Redeem> {
-    Arc::new(move |peer: &PublicKey, ask: &Ask, blob: &[u8]| {
-        Redemption::grant(door.redeem(peer, ask, blob, now).map(|redeemed| redeemed.to_string()))
-    })
+    Arc::new(move |peer: &PublicKey, ask: &Ask, blob: &[u8]| Redemption::grant(door.redeem(peer, ask, blob, now)))
 }
 
 /// The node of seed 0x22 with `door` at `now`, whose allowlist names nobody.
@@ -346,4 +350,52 @@ fn a_grant_in_a_url_is_refused_before_a_request_exists() {
         let refused = grant::read_file(Path::new(url)).unwrap_err();
         assert!(refused.contains("never a URL"), "{url}: {refused}");
     }
+}
+
+/// A grant of the node's own key for the operator, from `after` to `before`.
+fn minted(serial: u64, after: u64, before: u64) -> Vec<u8> {
+    Mint {
+        nonce: [serial as u8; 32],
+        key: identity(0x11).public(),
+        serial,
+        key_id: "a life",
+        principals: &[grant::principal(&identity(0x22).public(), None)],
+        valid_after: after,
+        valid_before: before,
+        critical: &[(grant::ONCE, &[])],
+    }
+    .sign(&identity(0x22))
+    .blob()
+}
+
+/// The window of a grant is within the longest life, from its start and from
+/// now, so a long one does not come in near its end, and a wrong start helps
+/// nobody. A door of the caller has its own bound. The operator hears the
+/// words of each other refusal.
+#[tokio::test]
+async fn a_grant_that_ends_past_the_longest_life_is_refused() {
+    let dir = scratch(line!());
+    let life = LONGEST.as_secs();
+    let year = 365 * 86_400;
+    let taken = [(1, NOW, NOW + life), (2, NOW - life, NOW + SKEW_SECS)];
+    let refused = [(3, NOW, NOW + life + SKEW_SECS + 1), (4, NOW + life, NOW + life + 60), (5, NOW, NOW + 100 * year)];
+    for (serial, after, before) in taken {
+        let ran = session(0x11, Some(minted(serial, after, before)), None, node(door(&dir, false), NOW)).await;
+        assert!(ran.result.is_ok() && ran.echoed, "{serial}: {:?} {:?}", ran.result, ran.lines);
+    }
+    for (serial, after, before) in refused {
+        let ran = session(0x11, Some(minted(serial, after, before)), None, node(door(&dir, false), NOW)).await;
+        assert!(refused_as_a_grant(&ran) && ran.opened == 0, "{serial}: {:?}", ran.result);
+        let why = if serial == 4 { "starts in" } else { "takes 2592000 s at most" };
+        assert!(ran.lines.iter().any(|line| line.contains(why)), "{serial}: {:?}", ran.lines);
+    }
+    let late = session(0x11, Some(minted(8, NOW - year, NOW + 60)), None, node(door(&dir, false), NOW)).await;
+    assert!(refused_as_a_grant(&late), "a grant of a year near its end: {:?}", late.result);
+    let short = Door { longest: std::time::Duration::from_secs(3600), ..door(&dir, false) };
+    let ran = session(0x11, Some(minted(6, NOW, NOW + 2 * 3600)), None, node(short, NOW)).await;
+    assert!(refused_as_a_grant(&ran), "{:?}", ran.result);
+    let long = Door { longest: std::time::Duration::from_secs(year), ..door(&dir, false) };
+    let ran = session(0x11, Some(minted(7, NOW, NOW + year)), None, node(long, NOW)).await;
+    assert!(ran.result.is_ok(), "{:?} {:?}", ran.result, ran.lines);
+    let _ = std::fs::remove_dir_all(&dir);
 }
