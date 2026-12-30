@@ -29,6 +29,9 @@ use super::secret::{
 };
 use super::sessions::Sessions;
 
+/// A read of handshake records. The decoder joins records that span reads.
+pub(crate) const READ: usize = 4096;
+
 /// Why a handshake failed at this end.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HandshakeError {

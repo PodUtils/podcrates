@@ -415,7 +415,7 @@ pub(super) async fn greeted<L>(mut link: L) -> Result<Greeted<L>, Failed>
 where
     L: AsyncRead + Unpin,
 {
-    let mut buf = vec![0u8; 64 * 1024];
+    let mut buf = vec![0u8; crate::handshake::READ];
     let n = link.read(&mut buf).await.map_err(|e| Failed::Again(format!("the new link failed: {e}")))?;
     if n == 0 {
         return Err(Failed::Again("the new link ended before the far end greeted".into()));
@@ -441,7 +441,7 @@ async fn prove<L>(
 where
     L: AsyncRead + AsyncWrite + Unpin,
 {
-    let Greeted { mut link, first, .. } = greeted;
+    let Greeted { mut link, mut first, .. } = greeted;
     let received = lock(state).received();
     let ask = Ask::Resume { id: established.id, secret: Secret::from_bytes(*established.secret.bytes()), received };
     let mut names = settings.names();
@@ -453,8 +453,8 @@ where
         .map_err(|e| Failed::Final(format!("the resume could not start: {e}")))?;
     let mut decoder = Decoder::new();
     decoder.push(&first);
-    let mut buf = vec![0u8; 64 * 1024];
-    match client::shake(&mut link, &mut decoder, handshake, open, &mut buf).await {
+    first.resize(crate::handshake::READ, 0);
+    match client::shake(&mut link, &mut decoder, handshake, open, &mut first).await {
         Ok(resumed) => Ok(Shaken { link, decoder, peer_received: resumed.peer_received }),
         Err(ClientError::Handshake(e @ HandshakeError::Refused { code: RefuseCode::UNKNOWN_SESSION, .. })) => {
             Err(Failed::Forgotten(format!("the far end did not resume the session: {e}")))

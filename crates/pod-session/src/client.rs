@@ -239,7 +239,7 @@ pub async fn greeted<L>(mut link: L) -> Result<Greeted<L>, ClientError>
 where
     L: AsyncRead + Unpin,
 {
-    let mut buf = vec![0u8; 64 * 1024];
+    let mut buf = vec![0u8; crate::handshake::READ];
     let (first, closed) = match tokio::time::timeout(FIRST_BYTE_WAIT, link.read(&mut buf)).await {
         Err(_) => (0, false),
         // A read of 0 bytes into a buffer with room: the end of the link.
@@ -263,7 +263,7 @@ where
         settings: Settings,
         entropy: &mut (dyn Entropy + Send),
     ) -> Result<Client<L>, ClientError> {
-        let Greeted { mut link, first, .. } = self;
+        let Greeted { mut link, mut first, .. } = self;
         if !first.first().is_some_and(|b| *b == kind::GREETING) {
             let found = Found::Plain { first: first.first().copied() };
             if settings.require_layer {
@@ -278,10 +278,10 @@ where
         half_close::ask(&settings, &mut named);
         let named: Vec<&str> = named.iter().map(String::as_str).collect();
         let (handshake, open) = ClientHandshake::start(ask, &named, entropy).map_err(ClientError::Handshake)?;
-        let mut buf = vec![0u8; 64 * 1024];
         let mut decoder = Decoder::new();
         decoder.push(&first);
-        let shaking = shake(&mut link, &mut decoder, handshake, open, &mut buf);
+        first.resize(crate::handshake::READ, 0);
+        let shaking = shake(&mut link, &mut decoder, handshake, open, &mut first);
         let established = match tokio::time::timeout(HANDSHAKE_LIMIT, shaking).await {
             Ok(result) => result?,
             Err(_) => return Err(ClientError::Timeout),
@@ -440,5 +440,17 @@ where
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_short_greeting_uses_a_small_buffer() {
+        let greeting = greeted(&b"hello"[..]).await.unwrap();
+        assert_eq!(greeting.first, b"hello");
+        assert!(greeting.first.capacity() <= 4096);
     }
 }

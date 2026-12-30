@@ -160,7 +160,7 @@ where
     L: AsyncRead + AsyncWrite + Unpin,
 {
     let mut first = true;
-    let mut buf = vec![0u8; 64 * 1024];
+    let mut buf = vec![0u8; crate::handshake::READ];
     loop {
         while let Some(record) = decoder.next().map_err(FarError::Decode)? {
             if std::mem::take(&mut first) && record == (Record::Ping { value: 1 }) {
