@@ -223,7 +223,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
                 }
                 buf.drain(..std::mem::take(&mut at));
                 let awake = !plain.is_empty();
-                buf.reserve(if awake { CHUNK } else { FIRST_READ });
+                buf.reserve(if plain.len() >= FIRST_READ { CHUNK } else { FIRST_READ });
                 let n = tokio::select! {
                     biased;
                     () = held(hold) => return Ok((false, buf)),
