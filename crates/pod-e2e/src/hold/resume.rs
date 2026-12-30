@@ -7,7 +7,8 @@
 //! asked again as the session comes, since a change of the door between the
 //! two binaries reached neither, and at each change after.
 
-use tokio::io::{AsyncRead, AsyncWrite, DuplexStream};
+use pod_session::pipe::Pipe;
+use tokio::io::{AsyncRead, AsyncWrite};
 
 use super::{ChannelState, Session, again, scoped};
 use crate::channel::Start;
@@ -32,14 +33,14 @@ const SHUT: &str = "the node lets its key in no more";
 /// So is a session whose key, or whose credential's issuer, `node`'s
 /// admission lets in no more: its target closes, and an event says why. Make
 /// the admission ready before the call.
-pub fn resume<T>(id: SessionId, bytes: &[u8], target: T, node: &Node) -> Result<DuplexStream, String>
+pub fn resume<T>(id: SessionId, bytes: &[u8], target: T, node: &Node) -> Result<Pipe, String>
 where
     T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let mut state = ChannelState::decode(bytes).map_err(|e| e.to_string())?;
     // First, so that a session that ends here withdraws its tokens.
     let lease = state.lease.take().map(|(seed, low)| node.leases.restore(seed, low));
-    let (ours, theirs) = tokio::io::duplex(PIPE);
+    let (ours, theirs) = pod_session::pipe::pair(PIPE);
     let mut channel = again(theirs, &state)?;
     let peer = PublicKey(state.peer);
     if state.net {

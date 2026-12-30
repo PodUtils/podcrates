@@ -96,23 +96,23 @@ const PIPE_BYTES: usize = 64 * 1024;
 /// within the node's limit for opening it; a closed channel refuses it.
 #[derive(Clone)]
 pub struct ChannelHandler {
-    sessions: tokio::sync::mpsc::Sender<(SessionId, tokio::io::DuplexStream)>,
+    sessions: tokio::sync::mpsc::Sender<(SessionId, pod_session::pipe::Pipe)>,
 }
 
 /// A [`ChannelHandler`] and the receiver of its sessions, which holds at most
 /// `depth` sessions that the service did not take yet.
-pub fn channel(depth: usize) -> (ChannelHandler, tokio::sync::mpsc::Receiver<(SessionId, tokio::io::DuplexStream)>) {
+pub fn channel(depth: usize) -> (ChannelHandler, tokio::sync::mpsc::Receiver<(SessionId, pod_session::pipe::Pipe)>) {
     let (sessions, taken) = tokio::sync::mpsc::channel(depth.max(1));
     (ChannelHandler { sessions }, taken)
 }
 
 impl Handler for ChannelHandler {
-    type Stream = tokio::io::DuplexStream;
+    type Stream = pod_session::pipe::Pipe;
 
-    fn open(&self, id: SessionId) -> Opening<tokio::io::DuplexStream> {
+    fn open(&self, id: SessionId) -> Opening<pod_session::pipe::Pipe> {
         let sessions = self.sessions.clone();
         Box::pin(async move {
-            let (node_end, service_end) = tokio::io::duplex(PIPE_BYTES);
+            let (node_end, service_end) = pod_session::pipe::pair(PIPE_BYTES);
             sessions.send((id, service_end)).await.map_err(|_| "the service of the process is gone".to_string())?;
             Ok(node_end)
         })

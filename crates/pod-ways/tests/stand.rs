@@ -1,13 +1,13 @@
 mod support;
 
 use pod_core::{BoxFuture, Event, NoEvents};
+use pod_session::pipe::{self, Pipe};
 use pod_session::{Ask, OsEntropy, Settings, client, keep::Keeper};
 use pod_ways::{Admit, Cause, Door, Facts, Miss, Open, Seen, Serving, Shared, Stand, State};
 use std::future::pending;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::io::DuplexStream;
 use tokio::sync::{Notify, mpsc};
 use tokio::time::{Instant, sleep, timeout};
 
@@ -186,9 +186,9 @@ async fn a_door_that_panics_is_tried_again() {
 #[tokio::test(start_paused = true)]
 async fn a_session_counts_once_it_is_let_in_and_goes_at_its_deadline() {
     let each = Settings::default().replay_capacity;
-    let (admits, mut opened) = mpsc::unbounded_channel::<(Admit, DuplexStream)>();
+    let (admits, mut opened) = mpsc::unbounded_channel::<(Admit, Pipe)>();
     let open: Open = Arc::new(move |admit| {
-        let (app, target) = tokio::io::duplex(1024);
+        let (app, target) = pipe::pair(1024);
         admits.send((admit, target)).ok().unwrap();
         Box::pin(async move { Ok(app) })
     });
@@ -210,7 +210,7 @@ async fn a_session_counts_once_it_is_let_in_and_goes_at_its_deadline() {
     assert!(stand.ready().await);
     let shared = taken.lock().unwrap().clone().unwrap();
     let visit = async || {
-        let (link, far) = tokio::io::duplex(1 << 16);
+        let (link, far) = pipe::pair(1 << 16);
         let served = shared.clone();
         let settings = Settings { features: &["replay.v1"], ..shared.settings };
         tokio::spawn(async move { served.serve(far, "a link".into(), settings).await });

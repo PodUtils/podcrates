@@ -126,7 +126,10 @@ fn messages(stream: &[u8], magic: bool) -> Vec<usize> {
 }
 
 /// Each byte that goes from `from` to `to`, kept as it passes.
-fn tap(from: ReadHalf<DuplexStream>, to: WriteHalf<DuplexStream>) -> Arc<Mutex<Vec<u8>>> {
+fn tap(
+    from: impl tokio::io::AsyncRead + Unpin + Send + 'static,
+    to: impl tokio::io::AsyncWrite + Unpin + Send + 'static,
+) -> Arc<Mutex<Vec<u8>>> {
     let kept = Arc::new(Mutex::new(Vec::new()));
     let keep = kept.clone();
     let (mut from, mut to) = (from, to);

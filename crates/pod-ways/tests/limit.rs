@@ -14,9 +14,10 @@ use std::time::Duration;
 
 use carrier::{Carrier, PIPE};
 use pod_core::{BoxFuture, BoxedIo, NoEvents};
+use pod_session::pipe;
 use pod_session::{Ask, End, OsEntropy, Settings, client, keep::Keeper};
 use pod_ways::{Door, Facts, Miss, Road, Shared, Stand, Ways};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf, duplex, split};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf, split};
 use tokio::sync::mpsc;
 use tokio::time::{sleep, timeout};
 
@@ -134,7 +135,7 @@ async fn run(seed: u64) {
         budget: 64 << 20,
         open: Arc::new(move |admit| {
             assert!(admit());
-            let (app, target) = duplex(PIPE);
+            let (app, target) = pipe::pair(PIPE);
             tx.send(target).unwrap();
             Box::pin(async move { Ok(app) })
         }),
@@ -146,7 +147,7 @@ async fn run(seed: u64) {
     }
     let ways = Ways::new(roads.iter().map(|r| r.clone() as Arc<dyn Road>).collect(), &[], Arc::new(NoEvents));
     let client = client::start(ways.link().await.unwrap(), Ask::New, settings, &mut OsEntropy).await.unwrap();
-    let (app, driver) = duplex(PIPE);
+    let (app, driver) = pipe::pair(PIPE);
     let mut entropy = OsEntropy;
     let session = ways.carry(client, driver, |_| {}, &mut entropy);
     let target = targets.recv().await.unwrap();

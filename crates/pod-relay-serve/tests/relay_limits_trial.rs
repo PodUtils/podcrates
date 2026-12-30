@@ -11,8 +11,9 @@ use std::time::{Duration, Instant};
 use pod_relay::pair::{self, OperatorPart, Pair};
 use pod_relay::relay::Relay;
 use pod_relay::reverse;
+use pod_session::pipe::{self, Pipe};
 use relays_harness::{Lines, MIB, PIPE, layer, node, over_in, sessions, start, until_line};
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{Barrier, watch};
 
 struct Roads {
@@ -60,7 +61,7 @@ impl Drop for Roads {
 const BLOCK: usize = 64 * 1024;
 const TOTAL: usize = 2048 * MIB;
 
-async fn exchange(stream: DuplexStream, side: u8, done: Arc<Barrier>, mut halfway: impl FnMut()) -> Duration {
+async fn exchange(stream: Pipe, side: u8, done: Arc<Barrier>, mut halfway: impl FnMut()) -> Duration {
     let (mut read, mut write) = tokio::io::split(stream);
     let send = async {
         let mut block = vec![side; BLOCK];
@@ -125,7 +126,7 @@ async fn trial(restart: bool) {
     }
     let session = start(&several, layer()).await;
     let legs = session.legs();
-    let (app, pipe) = tokio::io::duplex(PIPE);
+    let (app, pipe) = pipe::pair(PIPE);
     let pump = tokio::spawn(async move { session.carry(pipe, |_| {}).await });
     let (_, target) = accepted.recv().await.unwrap();
     let done = Arc::new(Barrier::new(4));

@@ -20,10 +20,11 @@ use pod_identity::PublicKey;
 use pod_relay::reverse::routes::{Grant, Route, Routed, Routes};
 use pod_relay::reverse::{E2e, Handler, Layered, Opening, SessionId as RelayId};
 use pod_session::client::{self, Outcome};
+use pod_session::pipe::{self, Pipe};
 use pod_session::resume::{self, Next};
 use pod_session::{Ask, End, Ended, OsEntropy, Settings};
 use pod_testkit::host::scaled;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -42,13 +43,13 @@ fn listed() -> (Node, Arc<AtomicBool>, Lines) {
 }
 
 /// A handler whose targets are pipes; their far ends go to the test.
-struct Pipes(mpsc::UnboundedSender<DuplexStream>);
+struct Pipes(mpsc::UnboundedSender<Pipe>);
 
 impl Handler for Pipes {
-    type Stream = DuplexStream;
+    type Stream = Pipe;
 
-    fn open(&self, _id: RelayId) -> Opening<DuplexStream> {
-        let (ours, far) = tokio::io::duplex(PIPE);
+    fn open(&self, _id: RelayId) -> Opening<Pipe> {
+        let (ours, far) = pipe::pair(PIPE);
         let _ = self.0.send(far);
         Box::pin(std::future::ready(Ok(ours)))
     }
@@ -63,7 +64,7 @@ async fn in_time<F: Future>(what: &str, wait: F) -> F::Output {
 }
 
 /// One byte each way between the operator's application and the target.
-async fn one_byte(app: &mut DuplexStream, target: &mut (impl AsyncRead + AsyncWrite + Unpin)) {
+async fn one_byte(app: &mut Pipe, target: &mut (impl AsyncRead + AsyncWrite + Unpin)) {
     let turn = async {
         app.write_u8(1).await.unwrap();
         assert_eq!(target.read_u8().await.unwrap(), 1);
@@ -74,8 +75,8 @@ async fn one_byte(app: &mut DuplexStream, target: &mut (impl AsyncRead + AsyncWr
 }
 
 /// The operator of the key 1 over `pipe`, the node's side of a session.
-fn operator_over(mut pipe: DuplexStream, route: Option<&str>) -> (DuplexStream, JoinHandle<Result<PublicKey, Error>>) {
-    let (app, app_end) = tokio::io::duplex(PIPE);
+fn operator_over(mut pipe: Pipe, route: Option<&str>) -> (Pipe, JoinHandle<Result<PublicKey, Error>>) {
+    let (app, app_end) = pipe::pair(PIPE);
     let (mut cipher, session) = ends::operator_to(app_end, identity(1), |_| Ok(()), route.map(String::from));
     tokio::spawn(async move {
         let _ = tokio::io::copy_bidirectional(&mut cipher, &mut pipe).await;
@@ -170,7 +171,7 @@ async fn a_bearer_of_a_removed_member_keeps_no_session() {
         let session = |n: u8| {
             let pipe = handler.open(relay_id(n));
             async move {
-                let (app, app_end) = tokio::io::duplex(PIPE);
+                let (app, app_end) = pipe::pair(PIPE);
                 let mint = move |_: PublicKey, binding: Binding| {
                     let blob = bearer::mint(&identity(1), identity(holder).public(), &binding, now(), [n; 32]);
                     std::future::ready(Some(blob))
@@ -196,9 +197,9 @@ async fn a_bearer_of_a_removed_member_keeps_no_session() {
 }
 
 /// A link of the layer to `handler`, until the test cuts it.
-async fn link<H: Handler<Stream = DuplexStream>>(handler: &H, n: u8) -> (DuplexStream, oneshot::Sender<()>) {
+async fn link<H: Handler<Stream = Pipe>>(handler: &H, n: u8) -> (Pipe, oneshot::Sender<()>) {
     let mut node_side = handler.open(relay_id(n)).await.unwrap();
-    let (client, mut relay_side) = tokio::io::duplex(PIPE);
+    let (client, mut relay_side) = pipe::pair(PIPE);
     let (cut, cuts) = oneshot::channel();
     tokio::spawn(async move {
         tokio::select! {
@@ -238,7 +239,7 @@ async fn a_removed_key_leaves_nothing_for_a_resume_of_the_layer() {
                 }
             }
         };
-        let (mut app, app_end) = tokio::io::duplex(PIPE);
+        let (mut app, app_end) = pipe::pair(PIPE);
         let (cipher, session) = ends::operator(app_end, identity(1), |_| Ok(()));
         let operator = tokio::spawn(session);
         let layer = tokio::spawn(async move { resume::run(client, cipher, connect, |_| {}, &mut OsEntropy).await });

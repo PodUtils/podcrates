@@ -1,11 +1,12 @@
 mod support;
 
 use pod_core::{Event, NoEvents};
+use pod_session::pipe;
 use pod_session::{Ask, End, OsEntropy, Settings, client, keep::Keeper, resume};
 use pod_ways::{Door, Miss, Road, Shared, Stand, Ways};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{mpsc, watch};
 
 use tokio::time::{MissedTickBehavior, interval, sleep, timeout};
@@ -32,7 +33,7 @@ async fn transfer() {
         budget: 64 << 20,
         open: Arc::new(move |admit| {
             assert!(admit());
-            let (app, target) = duplex(PIPE);
+            let (app, target) = pipe::pair(PIPE);
             targets.send(target).unwrap();
             Box::pin(async move { Ok(app) })
         }),
@@ -52,7 +53,7 @@ async fn transfer() {
     );
     let first = ways.link().await.unwrap();
     let client = client::start(first, Ask::New, settings, &mut OsEntropy).await.unwrap();
-    let (mut app, driver) = duplex(PIPE);
+    let (mut app, driver) = pipe::pair(PIPE);
     let session = tokio::spawn(async move {
         let mut resumes = 0;
         let count = |n| {

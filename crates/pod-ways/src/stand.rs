@@ -10,8 +10,9 @@ use std::time::Duration;
 use pod_core::backoff::backoff;
 use pod_core::{BoxFuture, Event, Events};
 use pod_session::keep::{Keeper, sweep};
+use pod_session::pipe::Pipe;
 use pod_session::{Role, Settings, far};
-use tokio::io::{AsyncRead, AsyncWrite, DuplexStream};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{Notify, watch};
 use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep, timeout};
@@ -29,11 +30,11 @@ const LISTEN: Duration = Duration::from_secs(24);
 pub type Admit = Box<dyn FnOnce() -> bool + Send>;
 
 /// Opens the application of a new session.
-pub type Open = Arc<dyn Fn(Admit) -> BoxFuture<'static, Result<DuplexStream, String>> + Send + Sync>;
+pub type Open = Arc<dyn Fn(Admit) -> BoxFuture<'static, Result<Pipe, String>> + Send + Sync>;
 
 /// Each door receives the same application, keeper and admission settings.
 pub struct Shared {
-    pub keeper: Arc<Keeper<DuplexStream>>,
+    pub keeper: Arc<Keeper<Pipe>>,
     pub open: Open,
     pub settings: Settings,
     pub budget: usize,

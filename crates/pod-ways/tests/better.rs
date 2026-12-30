@@ -3,13 +3,14 @@
 mod support;
 
 use pod_core::{BoxFuture, BoxedIo, Event};
+use pod_session::pipe::{self, Pipe};
 use pod_session::{Ask, OsEntropy, Settings, client, keep::Keeper, resume::Note};
 use pod_ways::{Cause, Door, Facts, Farewell, Limits, Miss, Road, Seen, Serving, Shared, Stand, Ways};
 use std::future::pending;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, copy_bidirectional, duplex};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional};
 use tokio::sync::{mpsc, watch};
 use tokio::time::{Instant, sleep, timeout};
 
@@ -55,8 +56,8 @@ impl Road for Way {
                 });
             }
             let shared = self.shared.lock().unwrap().clone().ok_or(Miss::Again(Cause::Away, "no door".into()))?;
-            let (client, mut near) = duplex(PIPE);
-            let (mut bridge, far) = duplex(PIPE);
+            let (client, mut near) = pipe::pair(PIPE);
+            let (mut bridge, far) = pipe::pair(PIPE);
             let (mut up, hollow) = (self.up.subscribe(), *self.hollow.lock().unwrap());
             tokio::spawn(async move {
                 if hollow {
@@ -91,11 +92,11 @@ impl Door for Only {
 
 struct Run {
     ways: Vec<Arc<Way>>,
-    app: DuplexStream,
-    target: DuplexStream,
+    app: Pipe,
+    target: Pipe,
     notes: mpsc::UnboundedReceiver<Note>,
     set: Arc<Ways>,
-    keeper: Arc<Keeper<DuplexStream>>,
+    keeper: Arc<Keeper<Pipe>>,
     farewell: Farewell,
     session: tokio::task::JoinHandle<client::Outcome>,
     took: Arc<Mutex<Vec<String>>>,
@@ -131,7 +132,7 @@ async fn run(roads: &[(&str, u32, bool, u64)], down: &[usize], limits: Limits) -
         settings,
         budget: usize::MAX,
         open: Arc::new(move |admit| {
-            let (app, target) = duplex(PIPE);
+            let (app, target) = pipe::pair(PIPE);
             assert!(admit());
             targets.send(target).unwrap();
             Box::pin(async move { Ok(app) })
@@ -153,7 +154,7 @@ async fn run(roads: &[(&str, u32, bool, u64)], down: &[usize], limits: Limits) -
     let set = Arc::new(set);
     let link = set.link().await.unwrap();
     let client = client::start(link, Ask::New, settings, &mut OsEntropy).await.unwrap();
-    let (app, end) = duplex(PIPE);
+    let (app, end) = pipe::pair(PIPE);
     let (tx, notes) = mpsc::unbounded_channel();
     let farewell = Farewell::of(&client).unwrap();
     let carrier = set.clone();

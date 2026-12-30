@@ -29,6 +29,7 @@ use pod_relay::reverse::several::leg::With;
 use pod_relay::reverse::{self, OperatorLimits, Wire};
 use pod_session::client::{self, Outcome};
 use pod_session::keep::Keeper;
+use pod_session::pipe::{self, Pipe};
 use pod_session::resume::Note;
 use pod_session::{Ask, OsEntropy, Settings};
 use pod_ways::derp::{self, DerpDoor, DerpRoad};
@@ -36,7 +37,7 @@ use pod_ways::relay::{self, NodeWith, RelayDoor, RelayRoad};
 use pod_ways::{Door, Road, Shared, Stand, Ways};
 use pod_ws::Trust;
 use relays_harness::reverse_harness::context;
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -116,14 +117,14 @@ fn client_identity() -> Arc<Identity> {
 pub struct NodeEnd {
     pub stand: Stand,
     pub relay: Arc<RelayDoor>,
-    pub keeper: Arc<Keeper<DuplexStream>>,
+    pub keeper: Arc<Keeper<Pipe>>,
     /// The applications of the sessions, one for each session that opened.
     pub opened: Arc<AtomicUsize>,
     pub said: Said,
 }
 
 /// The sessions of a node whose application `serve` is behind the channel.
-pub fn shared<F>(opened: Arc<AtomicUsize>, serve: impl Fn(DuplexStream) -> F + Send + Sync + 'static) -> Shared
+pub fn shared<F>(opened: Arc<AtomicUsize>, serve: impl Fn(Pipe) -> F + Send + Sync + 'static) -> Shared
 where
     F: Future<Output = ()> + Send + 'static,
 {
@@ -135,7 +136,7 @@ where
         settings,
         budget: reverse::layered::NODE_BUDGET,
         open: Arc::new(move |admit| {
-            let (ours, theirs) = tokio::io::duplex(PIPE);
+            let (ours, theirs) = pipe::pair(PIPE);
             let (node, opened, serve) = (node.clone(), opened.clone(), serve.clone());
             tokio::spawn(async move {
                 let target = || async move {
@@ -143,7 +144,7 @@ where
                         return Err("no room".to_string());
                     }
                     opened.fetch_add(1, Ordering::SeqCst);
-                    let (app, target) = tokio::io::duplex(PIPE);
+                    let (app, target) = pipe::pair(PIPE);
                     tokio::spawn(serve(target));
                     Ok(app)
                 };
@@ -155,7 +156,7 @@ where
 }
 
 impl NodeEnd {
-    pub fn start<F>(pair: Pair, paths: Paths, serve: impl Fn(DuplexStream) -> F + Send + Sync + 'static) -> NodeEnd
+    pub fn start<F>(pair: Pair, paths: Paths, serve: impl Fn(Pipe) -> F + Send + Sync + 'static) -> NodeEnd
     where
         F: Future<Output = ()> + Send + 'static,
     {
@@ -200,13 +201,13 @@ pub struct Session {
 
 impl Session {
     /// A session that carries the application at the other end of the pipe.
-    pub async fn start(who: &'static str, part: OperatorPart, paths: Paths) -> (Session, DuplexStream) {
+    pub async fn start(who: &'static str, part: OperatorPart, paths: Paths) -> (Session, Pipe) {
         let events = Said::default().sink(who);
         let ways = Arc::new(Ways::new(roads(part, &paths, events.clone()), &[], events).sealed());
         let settings = ways.settings(Settings { spare_links: true, ..Settings::default() });
         let link = tokio::time::timeout(LIMIT, ways.link()).await.expect("in time").expect("a road");
         let client = client::start(link, Ask::New, settings, &mut OsEntropy).await.expect("a session");
-        let (app, plain) = tokio::io::duplex(PIPE);
+        let (app, plain) = pipe::pair(PIPE);
         let node = node_identity().public();
         let check = move |key: &_| if *key == node { Ok(()) } else { Err("another node".to_string()) };
         let (sealed, channel) = ends::operator(plain, client_identity(), check);
@@ -230,7 +231,7 @@ impl Session {
 }
 
 /// An application that gives back each byte.
-pub async fn echo(mut app: DuplexStream) {
+pub async fn echo(mut app: Pipe) {
     let mut buf = vec![0; 16 * 1024];
     while let Ok(n) = app.read(&mut buf).await {
         if n == 0 || app.write_all(&buf[..n]).await.is_err() {

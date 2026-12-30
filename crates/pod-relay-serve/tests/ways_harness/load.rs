@@ -4,8 +4,9 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use pod_session::pipe::Pipe;
 use sha2::{Digest, Sha256};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::watch;
 use tokio::time::{Instant, sleep};
 
@@ -45,7 +46,7 @@ impl Default for Load {
 
 impl Load {
     /// The node's application of either kind.
-    pub async fn serve(self, mut app: DuplexStream) {
+    pub async fn serve(self, mut app: Pipe) {
         match app.read_u8().await.expect("the kind of the session") {
             LINE => self.lines(app, 1).await,
             _ => self.bulk(app, 1).await,
@@ -54,7 +55,7 @@ impl Load {
 
     /// Lines both ways, as the end `to`: each one once, in its order, and
     /// nothing after the last one.
-    pub async fn lines(self, app: DuplexStream, to: usize) {
+    pub async fn lines(self, app: Pipe, to: usize) {
         let (mut read, mut write) = tokio::io::split(app);
         let send = async {
             for n in 0..LINES {
@@ -81,7 +82,7 @@ impl Load {
     }
 
     /// The bulk both ways, as the end `to`, equal by its SHA-256.
-    pub async fn bulk(self, app: DuplexStream, to: usize) {
+    pub async fn bulk(self, app: Pipe, to: usize) {
         let (mut read, mut write) = tokio::io::split(app);
         let ((), ()) = tokio::join!(self.send(&mut write, to as u32), self.take(&mut read, to));
     }

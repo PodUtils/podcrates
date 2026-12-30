@@ -3,10 +3,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pod_core::{BoxFuture, BoxedIo, Event, NoEvents};
+use pod_session::pipe::{self, Pipe};
 use pod_session::{Settings, record::kind};
 use pod_ways::{Cause, Facts, Limits, Miss, Road, State, Ways};
 use support::facts;
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::{Instant, sleep};
 
 #[derive(Clone)]
@@ -20,7 +21,7 @@ struct Fake {
     facts: Facts,
     reply: Mutex<Reply>,
     starts: Mutex<Vec<Instant>>,
-    peers: Mutex<Vec<DuplexStream>>,
+    peers: Mutex<Vec<Pipe>>,
 }
 
 impl Fake {
@@ -44,7 +45,7 @@ impl Road for Fake {
     fn link(&self) -> BoxFuture<'_, Result<BoxedIo, Miss>> {
         Box::pin(async {
             self.starts.lock().unwrap().push(Instant::now());
-            let (stream, mut peer) = tokio::io::duplex(16);
+            let (stream, mut peer) = pipe::pair(16);
             let reply = self.reply.lock().unwrap().clone();
             match reply {
                 Reply::Byte(b, delay) => {

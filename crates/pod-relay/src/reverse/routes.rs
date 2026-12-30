@@ -17,7 +17,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::io::DuplexStream;
+use pod_session::pipe::Pipe;
 
 use super::framing::SessionId;
 use super::node::{Admit, Handler, NO_ROOM, Opening};
@@ -144,10 +144,10 @@ impl Routed {
 }
 
 impl Handler for Routed {
-    type Stream = DuplexStream;
+    type Stream = Pipe;
 
-    fn open(&self, _id: SessionId) -> Opening<DuplexStream> {
-        let (ours, theirs) = tokio::io::duplex(PIPE);
+    fn open(&self, _id: SessionId) -> Opening<Pipe> {
+        let (ours, theirs) = pod_session::pipe::pair(PIPE);
         let (routes, node) = (self.routes.clone(), self.node.clone());
         // A handover finds the channel by the layer's id of its session (podssh T-668).
         let holds = node.holds.clone();
@@ -162,8 +162,8 @@ impl Handler for Routed {
     /// with no key, or a route refused, never takes the room of a session,
     /// now that each node of the channel serves its shares through routes
     /// (podssh T-433).
-    fn open_admitted(&self, _id: SessionId, admit: Admit) -> Opening<DuplexStream> {
-        let (ours, theirs) = tokio::io::duplex(PIPE);
+    fn open_admitted(&self, _id: SessionId, admit: Admit) -> Opening<Pipe> {
+        let (ours, theirs) = pod_session::pipe::pair(PIPE);
         let (routes, node) = (self.routes.clone(), self.node.clone());
         // A handover finds the channel by the layer's id of its session (podssh T-668).
         let holds = node.holds.clone();

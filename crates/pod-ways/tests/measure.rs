@@ -4,15 +4,16 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pod_core::{BoxFuture, BoxedIo, NoEvents};
+use pod_session::pipe::{self, Pipe};
 use pod_session::{Hello, Nonce, Record, Role, probe};
 use pod_ways::file::Rules;
 use pod_ways::measure::{Bounds, Measurement, Permission};
 use pod_ways::{Cause, Facts, Miss, Road, Ways};
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::{Instant, sleep};
 
 const MS: Duration = Duration::from_millis(1);
-type Peers = Arc<Mutex<Vec<DuplexStream>>>;
+type Peers = Arc<Mutex<Vec<Pipe>>>;
 
 struct Fake {
     facts: Facts,
@@ -30,14 +31,14 @@ fn hello(supports: bool) -> Vec<u8> {
     .unwrap()
 }
 
-async fn expect(peer: &mut DuplexStream, record: Record) {
+async fn expect(peer: &mut Pipe, record: Record) {
     let expected = record.to_bytes().unwrap();
     let mut got = vec![0; expected.len()];
     peer.read_exact(&mut got).await.unwrap();
     assert_eq!(got, expected);
 }
 
-async fn reply(mut peer: DuplexStream) {
+async fn reply(mut peer: Pipe) {
     peer.write_all(&hello(true)).await.unwrap();
     for (value, delay) in [(1, 8), (2, 2), (3, 4)] {
         expect(&mut peer, Record::Ping { value }).await;
@@ -59,7 +60,7 @@ impl Road for Fake {
 
     fn link(&self) -> BoxFuture<'_, Result<BoxedIo, Miss>> {
         Box::pin(async {
-            let (link, mut peer) = duplex(4096);
+            let (link, mut peer) = pipe::pair(4096);
             match self.facts.id.as_str() {
                 "silent" | "queued" => self.silent.lock().unwrap().push(peer),
                 "refused" => return Err(Miss::Again(Cause::Refused, "operator\nrefused".into())),

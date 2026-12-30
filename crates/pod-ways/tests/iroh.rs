@@ -11,14 +11,15 @@ use std::time::Duration;
 use carrier::{Carrier, PIPE};
 use pod_core::NoEvents;
 use pod_iroh::{Dialer, Options, Udp, keys, test_relay, ticket};
+use pod_session::pipe::{self, Pipe};
 use pod_session::{Ask, OsEntropy, Settings, client, keep::Keeper, resume::Note};
 use pod_ways::iroh::{IrohDoor, IrohRoad, facts};
 use pod_ways::{Cause, Miss, Road, Shared, Stand, State, Ways};
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
-fn shared() -> (Shared, mpsc::UnboundedReceiver<DuplexStream>) {
+fn shared() -> (Shared, mpsc::UnboundedReceiver<Pipe>) {
     let (tx, rx) = mpsc::unbounded_channel();
     let settings = Settings::default();
     let shared = Shared {
@@ -27,7 +28,7 @@ fn shared() -> (Shared, mpsc::UnboundedReceiver<DuplexStream>) {
         budget: settings.replay_capacity,
         open: Arc::new(move |admit| {
             assert!(admit());
-            let (app, target) = duplex(PIPE);
+            let (app, target) = pipe::pair(PIPE);
             tx.send(target).unwrap();
             Box::pin(async move { Ok(app) })
         }),
@@ -99,7 +100,7 @@ async fn transfer(dir: &std::path::Path) {
     let ways = Arc::new(Ways::new(vec![fake.clone(), iroh], &[], Arc::new(NoEvents)));
     let client =
         client::start(ways.link().await.unwrap(), Ask::New, ways.settings(settings), &mut OsEntropy).await.unwrap();
-    let (mut app, driver) = duplex(PIPE);
+    let (mut app, driver) = pipe::pair(PIPE);
     let (tx, mut resumed) = mpsc::unbounded_channel();
     let runner = ways.clone();
     let task = tokio::spawn(async move {

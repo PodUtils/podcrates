@@ -144,7 +144,7 @@ where
 
 /// The stand-in relay between `a` and `b`, each direction on its own task.
 pub fn stand_in(
-    a: DuplexStream,
+    a: impl AsyncRead + AsyncWrite + Unpin + Send + 'static,
     b: DuplexStream,
     up: (Fault, Arc<AtomicUsize>),
     down: Fault,

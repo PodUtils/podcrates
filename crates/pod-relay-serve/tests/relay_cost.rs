@@ -167,7 +167,7 @@ async fn next() {
 }
 
 /// Send the whole stream, and keep it open: the parts rest with a session.
-async fn send(mut to: DuplexStream) -> DuplexStream {
+async fn send<T: tokio::io::AsyncWrite + Unpin>(mut to: T) -> T {
     let piece = vec![0x5a_u8; 64 * 1024];
     let mut left = WARM + COUNTED;
     while left > 0 {
@@ -179,7 +179,7 @@ async fn send(mut to: DuplexStream) -> DuplexStream {
 }
 
 /// Take the whole stream, and say when its count starts and ends.
-async fn count(mut from: DuplexStream) -> DuplexStream {
+async fn count<T: tokio::io::AsyncRead + Unpin>(mut from: T) -> T {
     let mut buf = vec![0; 64 * 1024];
     take(&mut from, WARM, &mut buf).await;
     say("warm", "");

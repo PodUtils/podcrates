@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, DuplexStream};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite};
 use tokio::sync::{Notify, oneshot};
 
 use crate::channel::{Carried, Channel, Held, Start};
@@ -198,10 +198,9 @@ impl Holds {
     /// channel stops between two messages, and moves with the socket of its
     /// target, which a taker gives ([`Holds::take_with`]). One that runs no
     /// channel of these holds (a pipe that copies a target as it is), and
-    /// one whose target has no socket that can move, do not. The orphan rule keeps pod-session's `Movable`
-    /// from tokio's `DuplexStream`: the caller gives this function to
+    /// one whose target has no socket that can move, do not. The caller gives this function to
     /// `Keeper::hand_over_with`, or to a `Movable` of its own.
-    pub fn move_out(self: &Arc<Self>, pipe: DuplexStream, id: SessionId) -> Moving {
+    pub fn move_out(self: &Arc<Self>, pipe: impl AsyncRead + Unpin + Send + 'static, id: SessionId) -> Moving {
         let holds = self.clone();
         Box::pin(async move {
             let hold = lock(&holds.by_id).remove(&id).ok_or("no channel above its target can stop in this process")?;

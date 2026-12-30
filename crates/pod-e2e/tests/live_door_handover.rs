@@ -14,8 +14,9 @@ use pod_e2e::legs::{Frames, Leases, WINDOW};
 use pod_e2e::{Ask, Error};
 use pod_identity::PublicKey;
 use pod_session::SessionId;
+use pod_session::pipe::{self, Pipe};
 use std::sync::{Arc, Mutex};
-use tokio::io::{AsyncReadExt, DuplexStream};
+use tokio::io::AsyncReadExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -26,11 +27,11 @@ const ID: SessionId = SessionId([7; 16]);
 /// pipe, which gives both back when the test stops it.
 struct Layer {
     stop: oneshot::Sender<()>,
-    copy: JoinHandle<(DuplexStream, DuplexStream)>,
+    copy: JoinHandle<(Pipe, Pipe)>,
 }
 
 impl Layer {
-    fn between(mut cipher: DuplexStream, mut pipe: DuplexStream) -> Layer {
+    fn between(mut cipher: Pipe, mut pipe: Pipe) -> Layer {
         let (stop, mut stopped) = oneshot::channel();
         let copy = tokio::spawn(async move {
             tokio::select! {
@@ -42,7 +43,7 @@ impl Layer {
         Layer { stop, copy }
     }
 
-    async fn stop(self) -> (DuplexStream, DuplexStream) {
+    async fn stop(self) -> (Pipe, Pipe) {
         let _ = self.stop.send(());
         in_time("the stop of the layer", self.copy).await.unwrap()
     }
@@ -50,7 +51,7 @@ impl Layer {
 
 /// A session of the key 1 to the route `web`, with bytes carried both ways.
 struct Open {
-    app: DuplexStream,
+    app: Pipe,
     operator: JoinHandle<Result<PublicKey, Error>>,
     target: TcpStream,
     layer: Layer,
@@ -59,10 +60,10 @@ struct Open {
 async fn open(node: &Node, grant: Option<Vec<u8>>) -> Open {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let at = listener.local_addr().unwrap();
-    let (mut app, app_end) = tokio::io::duplex(PIPE);
+    let (mut app, app_end) = pipe::pair(PIPE);
     let (cipher, session) = ends::operator_granted(app_end, identity(1), |_| Ok(()), Some("web".into()), grant);
     let operator = tokio::spawn(session);
-    let (pipe, theirs) = tokio::io::duplex(PIPE);
+    let (pipe, theirs) = pipe::pair(PIPE);
     let serving = node.clone();
     let served = async move {
         let dial = |_, _| async move { Ok(TcpStream::connect(at).await.unwrap()) };
@@ -78,10 +79,10 @@ async fn open(node: &Node, grant: Option<Vec<u8>>) -> Open {
 
 /// A session between two binaries: what the first one gave.
 struct Moved {
-    app: DuplexStream,
+    app: Pipe,
     operator: JoinHandle<Result<PublicKey, Error>>,
     target: TcpStream,
-    cipher: DuplexStream,
+    cipher: Pipe,
     socket: TcpStream,
     channel: Vec<u8>,
 }
@@ -298,12 +299,12 @@ async fn a_session_that_a_handover_ends_withdraws_its_tokens() {
 
     // A pipe has no socket that can move.
     let (_, node, _) = List::node();
-    let (target, mut far) = tokio::io::duplex(PIPE);
+    let (target, mut far) = pipe::pair(PIPE);
     let _lease = withdrawn(&node.leases);
-    let (mut app, app_end) = tokio::io::duplex(PIPE);
+    let (mut app, app_end) = pipe::pair(PIPE);
     let (cipher, session) = ends::operator(app_end, identity(1), |_| Ok(()));
     let _operator = tokio::spawn(session);
-    let (pipe, theirs) = tokio::io::duplex(PIPE);
+    let (pipe, theirs) = pipe::pair(PIPE);
     let serving = node.clone();
     let served = async move { ends::serve_node(theirs, &serving, || std::future::ready(Ok(target))).await };
     pod_session::handover::scope(ID, async { drop(tokio::spawn(node.holds.holding(served))) }).await;

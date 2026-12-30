@@ -12,8 +12,8 @@ use pod_relay::reverse::node::Admit;
 use pod_relay::reverse::{
     self, By, Exit, Handler, Layered, NodeConfig, Opening, PairEnd, Said, Settings, Step, Steps, Wire,
 };
+use pod_session::pipe::Pipe;
 use pod_ws::Trust;
-use tokio::io::DuplexStream;
 use tokio::sync::{mpsc, watch};
 
 use super::{cause_of, cause_of_end, same_relay};
@@ -254,9 +254,9 @@ impl Sessions {
 }
 
 impl Handler for Sessions {
-    type Stream = DuplexStream;
+    type Stream = Pipe;
 
-    fn open(&self, id: SessionId) -> Opening<DuplexStream> {
+    fn open(&self, id: SessionId) -> Opening<Pipe> {
         self.0.open(id)
     }
     fn queue_bytes(&self) -> usize {
@@ -279,12 +279,12 @@ impl Handler for Sessions {
 struct Target(Open);
 
 impl Handler for Target {
-    type Stream = DuplexStream;
+    type Stream = Pipe;
 
-    fn open(&self, _id: SessionId) -> Opening<DuplexStream> {
+    fn open(&self, _id: SessionId) -> Opening<Pipe> {
         (self.0)(Box::new(|| true))
     }
-    fn open_admitted(&self, _id: SessionId, admit: Admit) -> Opening<DuplexStream> {
+    fn open_admitted(&self, _id: SessionId, admit: Admit) -> Opening<Pipe> {
         (self.0)(admit)
     }
 }

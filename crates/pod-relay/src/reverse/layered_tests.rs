@@ -5,6 +5,7 @@
 use pod_session::replay::{DEFAULT_CAPACITY, PAIR_WINDOW, PAIR_WINDOW_MAX};
 
 use super::*;
+use tokio::io::DuplexStream;
 
 /// A target that nothing opens.
 struct Nothing;

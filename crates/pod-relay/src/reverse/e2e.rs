@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use tokio::io::DuplexStream;
+use pod_session::pipe::Pipe;
 
 use super::framing::SessionId;
 use super::node::{Admit, Handler, NO_ROOM, Opening};
@@ -32,10 +32,10 @@ impl<H: Handler> E2e<H> {
 }
 
 impl<H: Handler> Handler for E2e<H> {
-    type Stream = DuplexStream;
+    type Stream = Pipe;
 
-    fn open(&self, id: SessionId) -> Opening<DuplexStream> {
-        let (ours, theirs) = tokio::io::duplex(PIPE);
+    fn open(&self, id: SessionId) -> Opening<Pipe> {
+        let (ours, theirs) = pod_session::pipe::pair(PIPE);
         let (inner, node) = (self.inner.clone(), self.node.clone());
         let holds = node.holds.clone();
         tokio::spawn(holds.holding(async move {
@@ -46,8 +46,8 @@ impl<H: Handler> Handler for E2e<H> {
 
     /// The client is let in once the channel let its key in, before the
     /// target opens: a visitor with no key never is.
-    fn open_admitted(&self, id: SessionId, admit: Admit) -> Opening<DuplexStream> {
-        let (ours, theirs) = tokio::io::duplex(PIPE);
+    fn open_admitted(&self, id: SessionId, admit: Admit) -> Opening<Pipe> {
+        let (ours, theirs) = pod_session::pipe::pair(PIPE);
         let (inner, node) = (self.inner.clone(), self.node.clone());
         // A handover finds the channel by the layer's id of its session (podssh T-668).
         let holds = node.holds.clone();

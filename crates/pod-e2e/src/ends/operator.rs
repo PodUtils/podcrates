@@ -6,7 +6,8 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use pod_core::{Event, Events};
-use tokio::io::{AsyncRead, AsyncWrite, DuplexStream};
+use pod_session::pipe::Pipe;
+use tokio::io::{AsyncRead, AsyncWrite};
 
 use super::{EVENT_NO_NET, PIPE};
 use crate::legs;
@@ -23,7 +24,7 @@ pub fn operator<A, C>(
     app: A,
     identity: Arc<Identity>,
     check: C,
-) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
+) -> (Pipe, impl Future<Output = Result<PublicKey, Error>> + Send)
 where
     A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
@@ -38,7 +39,7 @@ pub fn operator_to<A, C>(
     identity: Arc<Identity>,
     check: C,
     route: Option<String>,
-) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
+) -> (Pipe, impl Future<Output = Result<PublicKey, Error>> + Send)
 where
     A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
@@ -54,7 +55,7 @@ pub fn operator_granted<A, C>(
     check: C,
     route: Option<String>,
     grant: Option<Vec<u8>>,
-) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
+) -> (Pipe, impl Future<Output = Result<PublicKey, Error>> + Send)
 where
     A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
@@ -82,7 +83,7 @@ pub fn operator_told<A, C, T>(
     grant: Option<Vec<u8>>,
     docs: Option<Arc<dyn Docs>>,
     told: T,
-) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
+) -> (Pipe, impl Future<Output = Result<PublicKey, Error>> + Send)
 where
     A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
@@ -103,7 +104,7 @@ pub fn operator_bound<A, C, M, G, T>(
     mint: M,
     docs: Option<Arc<dyn Docs>>,
     told: T,
-) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
+) -> (Pipe, impl Future<Output = Result<PublicKey, Error>> + Send)
 where
     A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
@@ -151,7 +152,7 @@ impl Operator {
         check: C,
         mint: M,
         told: T,
-    ) -> (DuplexStream, impl Future<Output = Result<PublicKey, Error>> + Send)
+    ) -> (Pipe, impl Future<Output = Result<PublicKey, Error>> + Send)
     where
         A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
         C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
@@ -160,7 +161,7 @@ impl Operator {
         T: FnMut(Event) + Send + 'static,
     {
         let Operator { identity, route, docs, chunk } = self;
-        let (ours, theirs) = tokio::io::duplex(PIPE);
+        let (ours, theirs) = pod_session::pipe::pair(PIPE);
         // Both ways of the carry share `told`, which can change its own state.
         let told = Mutex::new(told);
         let events: Arc<dyn Events> =

@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, ReadHalf, WriteHalf};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::sync::{Notify, mpsc};
 
 use pod_relay::relay::reverse_window;
@@ -99,7 +99,12 @@ impl Held {
 
 /// One direction of the stand-in: `from` read at once into a queue with no
 /// bound. Each receiver has its own queue.
-async fn slow(mut from: ReadHalf<DuplexStream>, mut to: WriteHalf<DuplexStream>, held: Arc<Held>, drain: Drain) {
+async fn slow(
+    mut from: impl tokio::io::AsyncRead + Unpin + Send + 'static,
+    mut to: impl tokio::io::AsyncWrite + Unpin,
+    held: Arc<Held>,
+    drain: Drain,
+) {
     let (tx, mut rx) = mpsc::unbounded_channel::<Vec<u8>>();
     let reader = {
         let held = held.clone();

@@ -89,10 +89,10 @@ fn routed(port: u16) -> (Routed, Node, Arc<Mutex<Vec<String>>>) {
 /// Both ways between `a` and `b` until `stop`, which comes between two
 /// writes: then both, whole, with no byte read and not written.
 fn bridge(
-    a: DuplexStream,
-    b: DuplexStream,
+    a: pod_session::pipe::Pipe,
+    b: pod_session::pipe::Pipe,
     stop: oneshot::Receiver<()>,
-) -> tokio::task::JoinHandle<(DuplexStream, DuplexStream)> {
+) -> tokio::task::JoinHandle<(pod_session::pipe::Pipe, pod_session::pipe::Pipe)> {
     tokio::spawn(async move {
         let ((mut ar, mut aw), (mut br, mut bw)) = (tokio::io::split(a), tokio::io::split(b));
         let (mut from_a, mut from_b) = (vec![0u8; 64 * 1024], vec![0u8; 64 * 1024]);

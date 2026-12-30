@@ -161,7 +161,7 @@ fn settings() -> Settings {
 /// The client's session over links that `links_tx` gives the far end.
 async fn client_session(
     links_tx: mpsc::UnboundedSender<DuplexStream>,
-    app_end: DuplexStream,
+    app_end: pod_session::pipe::Pipe,
 ) -> tokio::task::JoinHandle<Outcome> {
     let (client_link, far_link) = relayed();
     links_tx.send(far_link).unwrap();
@@ -184,8 +184,8 @@ async fn a_session_of_the_channel_goes_on_across_a_handover_with_its_keys_and_no
         Arc::new(move |event: Event| lines.lock().unwrap().push(event.text))
     };
     let node = Node::open_to_all(Arc::new(Identity::from_seed(&[2; 32])), events);
-    let first: Arc<Keeper<DuplexStream>> = Arc::new(Keeper::new(Duration::from_secs(60)));
-    let current: Current<DuplexStream> = Arc::new(Mutex::new(Some(first.clone())));
+    let first: Arc<Keeper<pod_session::pipe::Pipe>> = Arc::new(Keeper::new(Duration::from_secs(60)));
+    let current: Current<pod_session::pipe::Pipe> = Arc::new(Mutex::new(Some(first.clone())));
     let (links_tx, links_rx) = mpsc::unbounded_channel();
     let open = {
         let node = node.clone();
@@ -194,7 +194,7 @@ async fn a_session_of_the_channel_goes_on_across_a_handover_with_its_keys_and_no
             async move {
                 // As a node's handler: the channel's task takes a hold by the
                 // layer's id of the session, which the far end set.
-                let (ours, theirs) = tokio::io::duplex(PIPE);
+                let (ours, theirs) = pod_session::pipe::pair(PIPE);
                 let dial = move || async move { TcpStream::connect(at).await.map_err(|e| e.to_string()) };
                 let holds = node.holds.clone();
                 tokio::spawn(holds.holding(async move { ends::serve_node(theirs, &node, dial).await }));
@@ -212,7 +212,7 @@ async fn a_session_of_the_channel_goes_on_across_a_handover_with_its_keys_and_no
     let at_client = tokio::spawn(exchange(app, up.clone(), BYTES / 4, half_tx));
 
     tokio::time::timeout(LIMIT, half_rx).await.unwrap().unwrap();
-    let second: Arc<Keeper<DuplexStream>> = Arc::new(Keeper::new(Duration::from_secs(60)));
+    let second: Arc<Keeper<pod_session::pipe::Pipe>> = Arc::new(Keeper::new(Duration::from_secs(60)));
     *current.lock().unwrap() = None;
     let handed = through_bytes(first.hand_over_with(|pipe, id| node.holds.move_out(pipe, id)).await);
     assert_eq!(handed.len(), 1, "one session handed over");

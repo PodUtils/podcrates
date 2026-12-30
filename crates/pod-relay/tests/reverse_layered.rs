@@ -157,7 +157,7 @@ where
 
 /// One session of the relay: the handler's stream on one side, the
 /// client's end returned, cut after `cut` bytes both ways together.
-async fn session_of<H: Handler<Stream = DuplexStream>>(handler: &H, id: RelayId, cut: Option<usize>) -> DuplexStream {
+async fn session_of<H: Handler>(handler: &H, id: RelayId, cut: Option<usize>) -> DuplexStream {
     let node_side = handler.open(id).await.unwrap();
     let (client, relay_client) = tokio::io::duplex(PIPE);
     tokio::spawn(async move {
@@ -210,7 +210,7 @@ where
 
 /// One session of the relay whose link ends, with no word to either end,
 /// where the `CLOSE` that `lost` names would pass.
-async fn session_losing<H: Handler<Stream = DuplexStream>>(handler: &H, id: RelayId, lost: Lost) -> DuplexStream {
+async fn session_losing<H: Handler>(handler: &H, id: RelayId, lost: Lost) -> DuplexStream {
     let node_side = handler.open(id).await.unwrap();
     let (client, relay_client) = tokio::io::duplex(PIPE);
     tokio::spawn(async move {

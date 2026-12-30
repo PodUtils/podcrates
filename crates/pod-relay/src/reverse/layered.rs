@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tokio::io::DuplexStream;
+use pod_session::pipe::Pipe;
 use tokio::time::Instant;
 
 use super::framing::SessionId as RelayId;
@@ -174,11 +174,11 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl<H: Handler> Handler for Layered<H> {
-    type Stream = DuplexStream;
+    type Stream = Pipe;
 
-    fn open(&self, id: RelayId) -> Opening<DuplexStream> {
+    fn open(&self, id: RelayId) -> Opening<Pipe> {
         self.sweep();
-        let (ours, theirs) = tokio::io::duplex(PIPE);
+        let (ours, theirs) = pod_session::pipe::pair(PIPE);
         let settings = self.now();
         let (inner, keeper, budget) = (self.inner.clone(), self.keeper.clone(), self.budget);
         tokio::spawn(async move {

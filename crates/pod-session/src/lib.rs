@@ -75,6 +75,7 @@ pub mod link;
 pub mod offset;
 pub mod once;
 pub mod pace;
+pub mod pipe;
 pub mod probe;
 pub mod profile;
 pub mod pump;

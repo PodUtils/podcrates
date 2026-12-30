@@ -41,6 +41,7 @@ async fn blocks(sealed: bool, from_node: bool) -> f64 {
     is_online.await.expect("the node joins");
     let near = stream(&several, sealed).await;
     let (_, far) = opened.recv().await.expect("a session at the node");
+    let (far, near): (pod_core::BoxedIo, pod_core::BoxedIo) = (Box::new(far), Box::new(near));
     let (from, to) = if from_node { (far, near) } else { (near, far) };
     let poured = tokio::spawn(pour(from));
     let (mut to, mut buf) = (to, vec![0; 64 * 1024]);

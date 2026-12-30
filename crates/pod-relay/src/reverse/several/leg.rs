@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use pod_session::client::{self, Rewound};
+use pod_session::pipe::Pipe;
 use pod_ws::Trust;
-use tokio::io::DuplexStream;
 use tokio::task::JoinHandle;
 
 use super::super::closes::{self, PairEnd, RelayClose};
@@ -18,7 +18,7 @@ use crate::context::Context;
 use crate::pair::OperatorPart;
 
 /// A leg's end of the layer, with the node's greeting still to read.
-pub type Link = Rewound<DuplexStream>;
+pub type Link = Rewound<Pipe>;
 
 /// Each direction of the pipe between a leg and the layer.
 const PIPE: usize = 256 * 1024;
@@ -108,7 +108,7 @@ pub async fn open(part: &OperatorPart, with: &With) -> Result<(Link, Leg, Option
         limits,
         wire: with.wire,
     };
-    let (link, end) = tokio::io::duplex(PIPE);
+    let (link, end) = pod_session::pipe::pair(PIPE);
     let (task, mut heard) = operator::start_hearing(&config, end).await.map_err(Miss::Connect)?;
     let mut leg = Leg(task);
     let why = match client::greeted(link).await {
