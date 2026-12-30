@@ -189,9 +189,9 @@ mod cli {
         let settings = Settings::default();
         pod_lab::dispatch(&settings);
         let args: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
-        let manual = manual(args.first().map(String::as_str).unwrap_or("podlab"));
-        if let Some(help) = pod_manual::help::request(&manual, args.get(1..).unwrap_or(&[])) {
-            return match pod_manual::help::answer(&manual, &help) {
+        let manual = || manual(args.first().map(String::as_str).unwrap_or("podlab"));
+        if let Some(answer) = pod_manual::help::on_request(args.get(1..).unwrap_or(&[]), manual) {
+            return match answer {
                 Ok(text) => {
                     let _ = std::io::stdout().write_all(text.as_bytes());
                     EXIT_HOLDS
@@ -215,7 +215,7 @@ mod cli {
                 let req = pod_manual::Request { section, no_pager, roff, json };
                 let (mut out, mut err) = (std::io::stdout().lock(), std::io::stderr());
                 let tty = pod_manual::pager::Tty::probed();
-                match pod_manual::run(&manual, &req, tty, &mut std::io::stdin().lock(), &mut out, &mut err) {
+                match pod_manual::run(&manual(), &req, tty, &mut std::io::stdin().lock(), &mut out, &mut err) {
                     Ok(()) => EXIT_HOLDS,
                     Err(e) => {
                         eprintln!("{e}");

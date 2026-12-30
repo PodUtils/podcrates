@@ -15,19 +15,40 @@ pub struct Help {
     pub json: bool,
 }
 
+/// Answer a help request. Build the manual only if the words can ask for help.
+pub fn on_request(args: &[String], manual: impl FnOnce() -> Manual) -> Option<Result<String, String>> {
+    let words = before_separator(args);
+    if !has_flag(words) && !has_word(words) {
+        return None;
+    }
+    let manual = manual();
+    request(&manual, words).map(|help| answer(&manual, &help))
+}
+
+fn before_separator(args: &[String]) -> &[String] {
+    args.split(|arg| arg == "--").next().unwrap_or_default()
+}
+
+fn has_flag(words: &[String]) -> bool {
+    words.iter().any(|w| matches!(w.as_str(), "-h" | "--help"))
+}
+
+fn has_word(words: &[String]) -> bool {
+    words.first().is_some_and(|w| w == "help")
+}
+
 /// The help request of `args` (the command line without `argv[0]`), or
 /// `None` when it asks for no help. The words up to `--` count: `-h` or
 /// `--help` anywhere, or `help` as the first word when the program has no
 /// command of that name. The path is each word that names a command under
 /// the path before it (an alias gives the canonical path).
 pub fn request(manual: &Manual, args: &[String]) -> Option<Help> {
-    let words: Vec<&str> = args.iter().map(String::as_str).take_while(|a| *a != "--").collect();
-    let help_word = words.first() == Some(&"help") && manual.command("help").is_none();
-    let help_flag = words.iter().any(|a| matches!(*a, "-h" | "--help"));
-    if !help_word && !help_flag {
+    let words = before_separator(args);
+    let help_word = has_word(words) && manual.command("help").is_none();
+    if !help_word && !has_flag(words) {
         return None;
     }
-    let json = words.contains(&"--json");
+    let json = words.iter().any(|arg| arg == "--json");
     let mut path: Vec<String> = Vec::new();
     for word in words.iter().skip(usize::from(help_word)).filter(|w| !w.starts_with('-')) {
         let mut next = path.join(" ");
@@ -78,4 +99,19 @@ pub fn answer(manual: &Manual, help: &Help) -> Result<String, String> {
         return Ok(crate::json::text(&crate::json::section(manual, &s)));
     }
     render(manual, &help.path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_help_builds_the_manual() {
+        for args in [vec!["--version".into()], vec!["--".into(), "--help".into()]] {
+            assert!(on_request(&args, || panic!("built the manual")).is_none());
+        }
+        let m = crate::sample::manual();
+        let args = ["help".into(), "tunnel".into()];
+        assert_eq!(on_request(&args, || m.clone()).unwrap(), render(&m, &args[1..]));
+    }
 }
