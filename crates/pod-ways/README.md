@@ -77,6 +77,9 @@ Give `Stand::start` the doors and one `Shared` value. Each door gets
 the same keeper, target opener, session settings and byte budget. The
 opener gets an `Admit`. It must call it once it knows the client, or at
 once when it checks no key. A session counts against the budget from then.
+The opener does not learn the door or the key that a door checked. So check
+the key of the client in the opener for each session: the function of the
+iroh door is for that door alone, and a relay and DERP check no client key.
 
 Implement `Door::listen` in two steps. Register the door, then return
 a future that serves the registered door until it ends. A service that
