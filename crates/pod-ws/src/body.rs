@@ -288,7 +288,8 @@ impl Reads {
                 return Ok(small);
             }
             // Not back to the pool: nothing says when the next byte comes.
-            drop(body.into_vec());
+            self.pool.rest();
+            drop(body);
             self.large = false;
         }
         let mut body = self.pool.take(most.min(SMALL));
@@ -392,6 +393,9 @@ mod tests {
         let key = reads.next(&mut far).await.unwrap();
         assert_eq!((&key[..], key.bytes.len()), (&b"key"[..], ROOM + 3));
         assert!(pool.kept() >= LARGE);
+        let burst: Vec<_> = (0..8).map(|_| pool.take(LARGE)).collect();
+        drop(burst);
+        let late = pool.take(LARGE);
         for text in [&b"late"[..], b"later"] {
             {
                 let waits = reads.next(&mut far);
@@ -403,6 +407,8 @@ mod tests {
             }
             assert!(!reads.large);
         }
+        drop(late);
+        assert_eq!(pool.kept(), 0);
         drop(near);
         assert!(reads.next(&mut far).await.unwrap().is_empty(), "the end");
     }
