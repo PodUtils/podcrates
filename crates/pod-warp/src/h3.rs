@@ -100,7 +100,7 @@ pub struct H3Tx {
     /// The control stream: it must stay open for the life of the session.
     _control: noq::SendStream,
     /// The endpoint over the datagrams of the caller.
-    _endpoint: noq::Endpoint,
+    pub(crate) endpoint: noq::Endpoint,
     /// The Quarter Stream ID and the Context ID 0 of each datagram.
     prefix: Vec<u8>,
     /// The Context ID of each payload; `None` for a stream with no
@@ -260,7 +260,7 @@ pub async fn connect_mode(
         "the MASQUE session over HTTP/3 is open"
     );
     let context = mode.datagrams().then_some(0);
-    let tx = H3Tx { conn: conn.clone(), send, _control: control, _endpoint: endpoint, prefix, context };
+    let tx = H3Tx { conn: conn.clone(), send, _control: control, endpoint, prefix, context };
     Ok((tx, H3Rx { conn, recv, frames, quarter }))
 }
 

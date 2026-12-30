@@ -172,3 +172,18 @@ async fn a_session_over_http3_takes_no_relay() {
     assert!(decisions.contains(&("warp.leg".into(), "no-relay".into())), "{decisions:?}");
     server.abort();
 }
+
+/// The runtime can stop as soon as shutdown returns. The QUIC driver
+/// needs time to send the close before that point.
+#[tokio::test]
+async fn shutdown_sends_the_http3_close_before_the_runtime_stops() {
+    pod_testkit::need_loopback!();
+    let (addr, pin, server) = h3_front_door().await;
+    let identity = Identity::generate().unwrap();
+    let session = MasqueSession::connect(&Target::Addr(addr), &identity, pin, &h3_way()).await.unwrap();
+    let v4 = Some("172.16.0.2".parse().unwrap());
+    let net = pod_warp::WarpNet::start(session, v4, None, &Default::default(), Default::default()).unwrap();
+    net.shutdown("end of the test").await;
+    assert!(server.is_finished(), "the edge still has an open stream");
+    server.await.unwrap();
+}

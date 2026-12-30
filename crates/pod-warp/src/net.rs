@@ -89,6 +89,7 @@ struct Inner {
 struct Pumps {
     tasks: Vec<JoinHandle<()>>,
     closing: tokio::sync::watch::Sender<()>,
+    endpoint: Option<pod_quic::noq::Endpoint>,
 }
 
 impl Pumps {
@@ -201,11 +202,18 @@ impl WarpNet {
         self.inner.pumps.stop();
     }
 
-    /// End the request. Give the HTTP/2 peer up to one second to end its
-    /// response. Call this before the runtime stops.
+    /// Give the HTTP/2 peer up to one second to end its response, or the
+    /// QUIC endpoint to send the close. Call this before the runtime stops.
     pub async fn shutdown(&self, why: &str) {
         self.close(why);
-        let _ = tokio::time::timeout(Duration::from_secs(1), self.inner.pumps.closing.closed()).await;
+        let pumps = &self.inner.pumps;
+        let finish = async {
+            pumps.closing.closed().await;
+            if let Some(endpoint) = &pumps.endpoint {
+                endpoint.wait_idle().await;
+            }
+        };
+        let _ = tokio::time::timeout(Duration::from_secs(1), finish).await;
     }
 
     /// The failure of a new operation on a closed session.
@@ -460,7 +468,8 @@ fn pumps(
     let send_closed = closed.clone();
     // WireGuard has no close message. HTTP/3 closes the connection locally.
     let (closing, sending) = tokio::sync::watch::channel(());
-    let wait = !tx.is_h3() && !tx.is_wg();
+    let endpoint = tx.h3_endpoint();
+    let wait = endpoint.is_none() && !tx.is_wg();
     let mut receiving = sending.clone();
     let mut sender = Sender { tx, _sending: sending };
     tasks.push(tokio::spawn(async move {
@@ -517,7 +526,7 @@ fn pumps(
             }
         }
     });
-    Pumps { tasks, closing }
+    Pumps { tasks, closing, endpoint }
 }
 
 /// An event for an ADDRESS_ASSIGN: a warning when the front door assigned an

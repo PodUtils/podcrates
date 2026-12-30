@@ -65,8 +65,16 @@ impl MasqueTx {
     }
 
     /// True for a session over HTTP/3.
-    pub(crate) fn is_h3(&self) -> bool {
+    pub(super) fn is_h3(&self) -> bool {
         matches!(self.inner, TxInner::H3 { .. })
+    }
+
+    /// The endpoint that must send the close before the runtime stops.
+    pub(crate) fn h3_endpoint(&self) -> Option<pod_quic::noq::Endpoint> {
+        match &self.inner {
+            TxInner::H3 { tx, .. } => Some(tx.endpoint.clone()),
+            _ => None,
+        }
     }
 
     /// True for a session over WireGuard.
