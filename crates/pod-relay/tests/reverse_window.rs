@@ -11,7 +11,8 @@
 //! both pass it.
 //!
 //! At a relay that publishes a larger queue, each end keeps three quarters of
-//! it in flight, and no queue passes what the relay published. The window is
+//! it in flight. Each receiver waits for 5 MiB in its queue after the
+//! handshake. No queue passes what the relay published. The window is
 //! of the sender alone, so an end that knows no published queue keeps 768 KiB
 //! beside one that does. Sixteen sessions that share one queue of 1 MiB for
 //! the node stay under it together when each has its part of the window.
@@ -23,7 +24,7 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, ReadHalf, WriteHalf};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 
 use pod_relay::relay::reverse_window;
 use pod_relay::reverse::{Handler, Layered, Opening, SessionId as RelayId};
@@ -38,9 +39,18 @@ const BOUND: usize = MIB;
 /// What a relay that publishes its queue holds here.
 const PUBLISHED: usize = 8 * MIB;
 /// How fast the stand-in gives each side its bytes, a slice at a time.
-const RATE: usize = 4 * MIB;
+const RATE: Drain = Drain::Paced(4 * MIB);
 /// The rate of a stand-in that holds [`PUBLISHED`].
-const FAST: usize = 24 * MIB;
+const FAST: Drain = Drain::Paced(24 * MIB);
+/// Above the replay buffer, with room for the first pipe in the 6 MiB window.
+const FILL: usize = 5 * MIB;
+
+#[derive(Clone, Copy)]
+enum Drain {
+    Paced(usize),
+    AfterFill,
+}
+
 /// The slices of a second.
 const SLICES: usize = 256;
 /// Each way: twice the replay buffer, so that the window fills again and
@@ -66,12 +76,16 @@ fn pseudo_random(len: usize, seed: u32) -> Vec<u8> {
 struct Held {
     now: AtomicUsize,
     most: AtomicUsize,
+    filled: Notify,
 }
 
 impl Held {
     fn add(&self, n: usize) {
         let now = self.now.fetch_add(n, Ordering::SeqCst) + n;
-        self.most.fetch_max(now, Ordering::SeqCst);
+        let old = self.most.fetch_max(now, Ordering::SeqCst);
+        if old < FILL && now >= FILL {
+            self.filled.notify_one();
+        }
     }
 
     fn take(&self, n: usize) {
@@ -84,8 +98,8 @@ impl Held {
 }
 
 /// One direction of the stand-in: `from` read at once into a queue with no
-/// bound, and given to `to` at `rate` bytes a second.
-async fn slow(mut from: ReadHalf<DuplexStream>, mut to: WriteHalf<DuplexStream>, held: Arc<Held>, rate: usize) {
+/// bound. Each receiver has its own queue.
+async fn slow(mut from: ReadHalf<DuplexStream>, mut to: WriteHalf<DuplexStream>, held: Arc<Held>, drain: Drain) {
     let (tx, mut rx) = mpsc::unbounded_channel::<Vec<u8>>();
     let reader = {
         let held = held.clone();
@@ -104,14 +118,25 @@ async fn slow(mut from: ReadHalf<DuplexStream>, mut to: WriteHalf<DuplexStream>,
             }
         })
     };
-    let slice = rate / SLICES;
+    let slice = match drain {
+        Drain::Paced(rate) => rate / SLICES,
+        Drain::AfterFill => PIPE,
+    };
+    let mut sent = 0;
     while let Some(bytes) = rx.recv().await {
         for slice in bytes.chunks(slice) {
-            tokio::time::sleep(Duration::from_secs(1) / SLICES as u32).await;
+            match drain {
+                Drain::Paced(_) => tokio::time::sleep(Duration::from_secs(1) / SLICES as u32).await,
+                // Pass the handshake before we hold back the data. The reader
+                // keeps counting while the receiver waits for the first peak.
+                Drain::AfterFill if sent >= PIPE && held.most() < FILL => held.filled.notified().await,
+                Drain::AfterFill => {}
+            }
             if to.write_all(slice).await.is_err() {
                 reader.abort();
                 return;
             }
+            sent += slice.len();
             held.take(slice.len());
         }
     }
@@ -164,16 +189,16 @@ impl Handler for Both {
 
 /// The relay's session `n` between the node and the client's link, through
 /// the stand-in: the link, its bytes for the operator and for the node
-/// counted in `held`, at `rate` each way.
-async fn relayed(node: &Layered<Both>, n: usize, held: &[Arc<Held>; 2], rate: usize) -> DuplexStream {
+/// counted in `held`.
+async fn relayed(node: &Layered<Both>, n: usize, held: &[Arc<Held>; 2], drain: Drain) -> DuplexStream {
     let id = RelayId::parse(format!("{n:032x}").as_bytes()).unwrap();
     let node_side = node.open(id).await.expect("the node takes the session");
     let (link, relay_client) = tokio::io::duplex(PIPE);
     let [to_operator, to_node] = held.clone();
     let (cr, cw) = tokio::io::split(relay_client);
     let (nr, nw) = tokio::io::split(node_side);
-    tokio::spawn(slow(nr, cw, to_operator, rate));
-    tokio::spawn(slow(cr, nw, to_node, rate));
+    tokio::spawn(slow(nr, cw, to_operator, drain));
+    tokio::spawn(slow(cr, nw, to_node, drain));
     link
 }
 
@@ -212,10 +237,10 @@ async fn carried(link: DuplexStream, settings: Settings, len: usize) -> Vec<u8> 
 }
 
 /// One session between a node and a client with a window each (`None` is an
-/// end that knows no published queue), `len` bytes each way at `rate`: the
+/// end that knows no published queue), `len` bytes each way: the
 /// most that waited for the operator, and for the node. The whole window is in
 /// flight, whatever the path takes.
-async fn one_session(node: Option<usize>, client: Option<usize>, len: usize, rate: usize) -> [usize; 2] {
+async fn one_session(node: Option<usize>, client: Option<usize>, len: usize, drain: Drain) -> [usize; 2] {
     let settings = Settings { paced: false, ..Settings::default() }.on_the_pair();
     let took = Arc::new(Mutex::new(Vec::new()));
     let far = Layered::new(Both { took: took.clone(), len }, settings, 64 * MIB);
@@ -225,7 +250,7 @@ async fn one_session(node: Option<usize>, client: Option<usize>, len: usize, rat
     };
     let near = client.map_or(settings, |window| settings.with_pair_window(window));
     let held: [Arc<Held>; 2] = Default::default();
-    let link = relayed(&far, 1, &held, rate).await;
+    let link = relayed(&far, 1, &held, drain).await;
     let sent = carried(link, near, len).await;
     let took = took.lock().unwrap().clone();
     assert_eq!(Sha256::digest(&took), Sha256::digest(&sent), "the operator's bytes whole");
@@ -251,9 +276,10 @@ async fn a_slow_operator_and_a_slow_node_never_wait_past_the_relays_bound() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_published_queue_is_used_past_the_buffer_and_never_passed() {
     let window = reverse_window(Some(PUBLISHED as u64), None);
-    // The stand-in must be the slow part, also beside an end in an emulator.
-    let rate = if pod_testkit::host::emulated() { FAST / 12 } else { FAST };
-    let most = one_session(Some(window), Some(window), 3 * PUBLISHED, rate).await;
+    let session = one_session(Some(window), Some(window), 3 * PUBLISHED, Drain::AfterFill);
+    let most = tokio::time::timeout(pod_testkit::host::scaled(LIMIT), session)
+        .await
+        .expect("both queues fill and the session ends");
     for (way, most) in ["for the operator", "for the node"].into_iter().zip(most) {
         assert!(most <= PUBLISHED, "{most} bytes waited {way}, past what the relay holds");
         assert!(most > 4 * MIB, "only {most} bytes waited {way}: the window did not follow the queue");
