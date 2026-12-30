@@ -104,15 +104,16 @@ fn the_free_ranges_have_a_bound_and_go_with_no_use() {
 
 #[test]
 fn a_closed_default_socket_returns_its_heap_buffers() {
-    let rings = Rings::default();
-    let size = StackConfig::default().tcp_buffer;
-    drop(rings.take(size));
-    assert_eq!(rings.free_bytes(), 2 * size);
-    let buffers = rings.take(size);
-    assert_eq!(rings.reused(), 1);
-    rings.discard(true);
-    drop(buffers);
-    assert_eq!(rings.free_bytes(), 0);
+    for size in [StackConfig::default().tcp_buffer, usize::from(u16::MAX)] {
+        let rings = Rings::default();
+        drop(rings.take(size));
+        assert_eq!(rings.free_bytes(), 2 * size);
+        let buffers = rings.take(size);
+        assert_eq!(rings.reused(), 1);
+        rings.discard(true);
+        drop(buffers);
+        assert_eq!(rings.free_bytes(), 0);
+    }
 }
 
 /// The buffers of a socket own their memory: it stays while one lives, also

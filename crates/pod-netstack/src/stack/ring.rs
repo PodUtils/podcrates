@@ -10,7 +10,7 @@ use super::*;
 //
 // The buffer of a socket owns its range (`smoltcp::storage::RingOwner`), so
 // the range lives as long as each use of it. The drop of the socket leaves the
-// range for the next one, with its pages. Heap buffers from 64 KiB to less
+// range for the next one, with its pages. Heap buffers from 65,535 bytes to less
 // than 128 KiB return to the same pool. Both share its byte and time limits.
 
 /// The smallest buffer that gets a range. From 32 KiB a range costs no more
@@ -132,7 +132,8 @@ impl Home {
         if PLAIN.get() {
             return None;
         }
-        if (64 * 1024..LEAST).contains(&size) {
+        // A TCP window without scaling holds at most 65,535 bytes.
+        if (usize::from(u16::MAX)..LEAST).contains(&size) {
             return Some((Storage::Heap(vec![0; size]), false));
         }
         #[cfg(target_os = "linux")]
