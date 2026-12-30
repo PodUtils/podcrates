@@ -35,8 +35,9 @@ pub const IMAP_STARTTLS: u16 = 143;
 /// The IMAP port with TLS from the first byte.
 pub const IMAP_IMPLICIT: u16 = 993;
 
-/// The name that the client of a mail service gives in its greeting. It
+/// The name that the SMTP client gives in its greeting. It
 /// reads no environment and names no host of this machine.
+#[cfg(feature = "smtp")]
 pub const CLIENT_NAME: &str = "podlink.local";
 
 /// The longest line of a mail service that the reader takes: an SMTP reply
