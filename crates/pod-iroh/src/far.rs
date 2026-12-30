@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use iroh::endpoint::Connection;
 use iroh::{Endpoint, PublicKey};
+use pod_session::door::Changes;
 use pod_session::keep::Keeper;
 use pod_session::record::Role;
 use pod_session::{Door, SessionId, Settings, far, handover};
@@ -98,15 +99,9 @@ pub async fn serve_kept<A, O, F, G>(
             }
         })
     };
-    let questions = door.clone();
-    serve_links(endpoint, admit.clone(), door, move |key, stream| {
-        // From before the question, for the open of the target.
-        let since = questions.changes();
+    each_stream(endpoint, admit.clone(), door, move |key, since, stream| {
         let (keeper, open, admit, opened) = (keeper.clone(), open.clone(), admit.clone(), opened.clone());
         async move {
-            if !admit(&key) {
-                return;
-            }
             let sessions = keeper.clone();
             let open = move || async move {
                 // First, so that each change from here on finds it.
@@ -140,6 +135,17 @@ where
 {
     // A panic of the caller's function is a no, and ends no task of the road.
     let admit = move |key: &PublicKey| catch_unwind(AssertUnwindSafe(|| admit(key))).unwrap_or(false);
+    each_stream(endpoint, admit, door, move |key, _, stream| serve(key, stream)).await;
+}
+
+/// [`serve_links`], and `serve` also gets what the door says from before the
+/// question for its stream on.
+async fn each_stream<G, S, F>(endpoint: Endpoint, admit: G, door: Arc<Door>, serve: S)
+where
+    G: Fn(&PublicKey) -> bool + Clone + Send + Sync + 'static,
+    S: Fn(PublicKey, Changes, crate::Stream) -> F + Clone + Send + Sync + 'static,
+    F: Future<Output = ()> + Send + 'static,
+{
     let mut connections = tokio::task::JoinSet::new();
     while let Some(incoming) = endpoint.accept().await {
         while connections.try_join_next().is_some() {}
@@ -165,10 +171,12 @@ where
                     }
                 };
                 let Ok(stream) = stream else { return };
+                // From before the question, for the open of the target.
+                let since = door.changes();
                 if !admit(&key) {
                     return refuse(&connection);
                 }
-                tokio::spawn(serve(key, stream));
+                tokio::spawn(serve(key, since, stream));
             }
         });
     }
