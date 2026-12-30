@@ -45,7 +45,7 @@ use crate::exporter::Exporter;
 use crate::frame::{self, END, LENGTH, NET, SUITES, VERDICT};
 use crate::net::Docs;
 use crate::record::Suite;
-use crate::{Error, HANDSHAKE_LIMIT, MAX_DATA, MAX_MESSAGE, Refusal, TAG};
+use crate::{Error, HANDSHAKE_LIMIT, MAX_DATA, Refusal, TAG};
 use pod_identity::PublicKey;
 
 /// The pair that a relay advertises to the two ends of a session: the id of
@@ -248,7 +248,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
 
     /// The peer's document of the net, which its proof said would follow.
     pub(crate) async fn read_net(&mut self) -> Result<Vec<u8>, Error> {
-        let (mut cipher, mut plain) = (Vec::new(), vec![0u8; MAX_MESSAGE]);
+        let (mut cipher, mut plain) = (Vec::new(), Vec::new());
         match receive(&self.state, &mut self.received, &mut self.transport, &mut cipher, &mut plain).await? {
             None => Err(Error::Cut),
             Some((NET, n)) => Ok(plain[1..n].to_vec()),
@@ -272,7 +272,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
 
     /// The node's verdict, the first message after the handshake.
     pub(crate) async fn read_verdict(&mut self) -> Result<(), Error> {
-        let (mut cipher, mut plain) = (Vec::new(), vec![0u8; MAX_MESSAGE]);
+        let (mut cipher, mut plain) = (Vec::new(), Vec::new());
         match receive(&self.state, &mut self.received, &mut self.transport, &mut cipher, &mut plain).await? {
             None => Err(Error::Cut),
             Some((VERDICT, n)) => {
@@ -322,7 +322,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
     /// The peer's offer of suites; an id that this build does not have is
     /// set aside, as a later release can add a suite.
     async fn read_suites(&mut self) -> Result<Vec<Suite>, Error> {
-        let (mut cipher, mut plain) = (Vec::new(), vec![0u8; MAX_MESSAGE]);
+        let (mut cipher, mut plain) = (Vec::new(), Vec::new());
         loop {
             match receive(&self.state, &mut self.received, &mut self.transport, &mut cipher, &mut plain).await? {
                 None => return Err(Error::Cut),
@@ -415,7 +415,7 @@ async fn receive<R: AsyncRead + Unpin>(
     nonce: &mut u64,
     r: &mut R,
     cipher: &mut Vec<u8>,
-    plain: &mut [u8],
+    plain: &mut Vec<u8>,
 ) -> Result<Option<(u8, usize)>, Error> {
     if !frame::read_frame(r, cipher).await? {
         return Ok(None);
@@ -425,6 +425,7 @@ async fn receive<R: AsyncRead + Unpin>(
     }
     // A failed check is all that the channel knows: the relay can have
     // changed, dropped, repeated or moved the message. No part of it is used.
+    plain.resize(cipher.len() - TAG, 0);
     let n = state.read_message(*nonce, cipher, plain).map_err(|_| Error::Tampered)?;
     *nonce += 1;
     Ok(Some((plain[0], n)))

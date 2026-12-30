@@ -46,6 +46,11 @@ const GRANT_PROOF: u8 = 4;
 /// of the sender's Noise static key.
 const PROOF_LEN: usize = 1 + 32 + 64;
 
+/// Two public keys and two tags cover the largest Noise XX message header.
+fn output(payload: &[u8]) -> Vec<u8> {
+    vec![0; MAX_MESSAGE.min(payload.len() + 2 * (32 + crate::TAG))]
+}
+
 /// What the two ends of a handshake said of the net: this end's documents,
 /// and what the peer holds.
 pub(crate) struct Talk {
@@ -113,8 +118,8 @@ pub async fn initiate_with<T: AsyncRead + AsyncWrite + Unpin>(
     // Only an end that holds a document offers: the offer goes in clear.
     let docs = docs.filter(|docs| docs.held().is_some());
     let mut state = builder(me)?.build_initiator().map_err(noise)?;
-    let mut out = vec![0u8; MAX_MESSAGE];
     let first = if docs.is_some() { net::OFFER } else { &[][..] };
+    let mut out = output(first);
     let n = state.write_message(first, &mut out).map_err(noise)?;
     transport.write_all(MAGIC).await.map_err(Error::Io)?;
     write_frame(&mut transport, &out[..n]).await?;
@@ -124,7 +129,7 @@ pub async fn initiate_with<T: AsyncRead + AsyncWrite + Unpin>(
         whole(read_frame(&mut transport, &mut message).await?)
     })
     .await?;
-    let mut payload = vec![0u8; MAX_MESSAGE];
+    let mut payload = vec![0u8; message.len()];
     let k = state.read_message(&message, &mut payload).map_err(not_noise("the node's message"))?;
     let read = proof_of(&payload[..k], state.get_remote_static(), docs.is_some())?;
     // Such a node lets the operator in by its own door; the caller says it
@@ -180,7 +185,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Offered<T> {
             None => routed(&proof, route)?,
         };
         let payload = granted(payload, grant)?;
-        let mut out = vec![0u8; MAX_MESSAGE];
+        let mut out = output(&payload);
         let n = state.write_message(&payload, &mut out).map_err(noise)?;
         write_frame(&mut transport, &out[..n]).await?;
         let exporter = exporter_of(&mut state, None);
@@ -228,7 +233,7 @@ pub async fn respond_with<T: AsyncRead + AsyncWrite + Unpin>(
         whole(read_frame(&mut transport, &mut message).await?)
     })
     .await?;
-    let mut payload = vec![0u8; MAX_MESSAGE];
+    let mut payload = vec![0u8; message.len()];
     // The first message carries the net's offer, or nothing; what else a
     // later release puts in it is read, and set aside.
     let k = state.read_message(&message, &mut payload).map_err(not_noise("the operator's first message"))?;
@@ -238,13 +243,14 @@ pub async fn respond_with<T: AsyncRead + AsyncWrite + Unpin>(
         Some(docs) => in_net_form(&proof(me), None, docs.held().map(|(held, _)| held), false)?,
         None => proof(me).to_vec(),
     };
-    let mut out = vec![0u8; MAX_MESSAGE];
+    let mut out = output(&mine);
     let n = state.write_message(&mine, &mut out).map_err(noise)?;
     // The hash after this node's message, before the operator's proof: the
     // operator makes its grant with it.
     let binding = Binding::of_hash(state.get_handshake_hash());
     write_frame(&mut transport, &out[..n]).await?;
     within("the operator's proof of its key", async { whole(read_frame(&mut transport, &mut message).await?) }).await?;
+    payload.resize(message.len(), 0);
     let k = state.read_message(&message, &mut payload).map_err(not_noise("the operator's proof"))?;
     let read = proof_of(&payload[..k], state.get_remote_static(), docs.is_some())?;
     // The node keeps the keys, which the binary after it takes.
