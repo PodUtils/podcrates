@@ -5,7 +5,11 @@
 //! `check::flags`, so that a test proves the model and the parser agree;
 //! [`flags_agree`] and [`examples_parse`] are those tests.
 
+#[cfg(feature = "parser")]
+mod build;
 mod needs;
+#[cfg(feature = "parser")]
+pub use build::from_model;
 
 use crate::check::{Finding, ParserCommand, ParserFlag};
 use crate::model::{Arg, Command, Flag, Manual, Rule};

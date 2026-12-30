@@ -1,0 +1,46 @@
+//! Parse the same tables that the writers use.
+#![cfg(feature = "parser")]
+
+use pod_manual::{Arg, Command, Flag, Manual, Rule};
+
+#[test]
+fn the_model_drives_values_aliases_and_rules() {
+    let child = Command {
+        path: vec!["send".into()],
+        aliases: vec!["put".into()],
+        args: vec![Arg { name: "FILE".into(), required: true, many: true, ..Arg::default() }],
+        flags: vec![
+            Flag {
+                short: Some('m'),
+                value: Some("MODE".into()),
+                values: vec!["one".into(), "two".into()],
+                default: Some("one".into()),
+                ..Flag::long("mode", "")
+            },
+            Flag { value: Some("VALUE".into()), repeatable: true, ..Flag::long("tag", "") },
+            Flag::long("left", ""),
+            Flag::long("right", ""),
+        ],
+        rules: vec![
+            Rule::Needs {
+                flag: "-m".into(),
+                value: Some("two".into()),
+                one: true,
+                needs: vec!["--left".into(), "--right".into()],
+            },
+            Rule::Excludes { flags: vec!["--left".into(), "--right".into()] },
+        ],
+        ..Command::default()
+    };
+    let manual = Manual { name: "sample".into(), commands: vec![Command::default(), child], ..Manual::default() };
+    let cmd = pod_manual::clap::from_model(&manual).unwrap();
+    let parse = |words: &str| cmd.clone().try_get_matches_from(words.split_whitespace());
+    let m = parse("sample put -m two --right --tag a --tag b -- f g").unwrap();
+    let sub = m.subcommand_matches("send").unwrap();
+    assert_eq!(sub.get_many::<String>("--tag").unwrap().collect::<Vec<_>>(), ["a", "b"]);
+    assert_eq!(sub.get_many::<String>("FILE").unwrap().collect::<Vec<_>>(), ["f", "g"]);
+    assert!(parse("sample send f").is_ok());
+    for words in ["send", "send -m two f", "send -m bad f", "send --left --right f", "send --missing f"] {
+        assert!(parse(&format!("sample {words}")).is_err(), "{words}");
+    }
+}
