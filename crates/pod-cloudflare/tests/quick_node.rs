@@ -98,3 +98,13 @@ fn the_second_connection_and_a_handoff_use_the_issued_tunnel() {
         next.shutdown().await;
     });
 }
+
+#[test]
+fn the_start_future_fits_a_node_session() {
+    pod_testkit::need_loopback!();
+    let standin = Standin::start();
+    let (host, _) = standin.host(true, None);
+    let future = start_quick(Arc::new(host), config(&standin));
+    let size = std::mem::size_of_val(&future);
+    assert!(size <= 10 << 10, "{size} bytes");
+}

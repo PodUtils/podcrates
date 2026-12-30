@@ -33,7 +33,7 @@ mod tests;
 pub(crate) use copy::MAX_TRAILER_LINE;
 #[cfg(test)]
 use copy::*;
-pub use forward::{forward_http, forward_tcp, tcp_http_body};
+pub use forward::{forward_connected, forward_http, forward_tcp, tcp_http_body};
 pub use head::{
     build_request_head, content_length, header_value, is_websocket, write_response_meta, write_simple_response,
     write_simple_response_with,

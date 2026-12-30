@@ -46,17 +46,27 @@ pub(crate) async fn forward_ruled(
     if let Some(route) = route {
         tap.route(|| route);
     }
-    let done = exchange(origins, service, options, request, reader, writer, metrics, &tap).await;
+    let done = exchange(origins.dial(service, options), options, request, reader, writer, metrics, &tap).await;
     if done.is_ok() {
         tap.complete();
     }
     done
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Forward a request to an HTTP/1 origin that runs in the consumer.
+pub async fn forward_connected(
+    io: BoxedIo,
+    options: &OriginOptions,
+    request: &cqstream::ConnectRequest,
+    reader: EdgeReader,
+    writer: EdgeWriter,
+    metrics: &Metrics,
+) -> Result<()> {
+    exchange(std::future::ready(Ok(io)), options, request, reader, writer, metrics, &Tap::new(None, 0)).await
+}
+
 async fn exchange(
-    origins: &Origins,
-    service: &Service,
+    connect: impl std::future::Future<Output = Result<BoxedIo>>,
     options: &OriginOptions,
     request: &cqstream::ConnectRequest,
     mut reader: EdgeReader,
@@ -80,7 +90,7 @@ async fn exchange(
             return Err(err);
         }
     };
-    let mut io = origins.dial(service, options).await?;
+    let mut io = connect.await?;
     tokio::io::AsyncWriteExt::write_all(&mut io, head.as_bytes())
         .await
         .io_fail(Stage::Origin, "writing the request head")?;
