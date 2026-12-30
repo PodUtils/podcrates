@@ -70,7 +70,7 @@ serde_json = { workspace = true }
 # The clients of `podrelay conform` (`conform`): iroh-relay's own client of
 # the relay protocol and of QUIC address discovery, as the tests of the iroh
 # road take them; the versions that pod-iroh builds.
-iroh = { version = ">=1.6.0, <1.7", default-features = false, features = ["tls-ring"] }
+iroh = { version = ">=1.6.0, <1.8", default-features = false, features = ["tls-ring"] }
 iroh-relay = { version = "1.6.0", default-features = false }
 n0-future = "0.3"
 noq = { workspace = true }
