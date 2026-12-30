@@ -456,3 +456,32 @@ fn standin_quic() -> Option<Standin> {
         Err(e) => panic!("the stand-in with the QUIC leg: {e}"),
     }
 }
+
+#[test]
+fn node_asks_again_through_five_refusals() {
+    pod_testkit::need_loopback!();
+    let standin = Standin::start();
+    standin.api.script(std::iter::repeat_n(Answer::TooMany { retry_after: Some(0) }, 5));
+    let (host, _) = standin.host(true, None);
+    let started = Instant::now();
+    let result = standin.block_on(pod_cloudflare::quicktunnel::provision_node(&host, &standin.api_url, "test"));
+    assert!(result.is_ok());
+    assert_eq!(standin.api.hits(), 6);
+    assert!(started.elapsed() >= Duration::from_secs(5));
+}
+
+#[test]
+fn node_reports_the_service_limit_and_the_time_to_try_again() {
+    pod_testkit::need_loopback!();
+    let standin = Standin::start();
+    standin.api.always(Answer::TooMany { retry_after: Some(1542) });
+    let (mut host, _) = standin.host(true, None);
+    host.settings.words.name = "podssh".into();
+    let err =
+        standin.block_on(pod_cloudflare::quicktunnel::provision_node(&host, &standin.api_url, "test")).unwrap_err();
+    assert_eq!(standin.api.hits(), 1);
+    assert_eq!(err.class, Class::TempFail);
+    assert!(err.to_string().contains("answered 429: error code: 1015; it asks to wait 1542 s, until "));
+    assert!(err.to_string().ends_with("GMT, past the 300 s that podssh asks again for: run again then"));
+    assert_eq!(pod_cloudflare::quicktunnel::retry_of(&err).unwrap().retry_after_s, Some(1542));
+}
