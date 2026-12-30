@@ -10,7 +10,8 @@ use super::*;
 //
 // The buffer of a socket owns its range (`smoltcp::storage::RingOwner`), so
 // the range lives as long as each use of it. The drop of the socket leaves the
-// range for the next one, with its pages.
+// range for the next one, with its pages. Heap buffers from 64 KiB to less
+// than 128 KiB return to the same pool. Both share its byte and time limits.
 
 /// The smallest buffer that gets a range. From 32 KiB a range costs no more
 /// than a block of the allocator of musl; the default buffer of 64 KiB stays
