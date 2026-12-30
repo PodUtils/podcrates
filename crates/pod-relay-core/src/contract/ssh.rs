@@ -238,9 +238,6 @@ pub mod reverse {
     pub const BACKPRESSURE_BYTES: u64 = 1024 * 1024;
     /// The queue that the Worker publishes.
     pub const WORKER_QUEUE_BYTES: u64 = 8 * 1024 * 1024;
-    /// The bytes that a client counts on for one session of the reverse
-    /// road at a relay that does not publish its cap.
-    pub const SESSION_BYTES_MAX: u64 = super::UNPUBLISHED_SESSION_BYTES;
     /// The life of a pair, from its make and from each renewal.
     pub const PAIR_LIFE_MS: u64 = crate::token::LIFE_MAX_MS;
     /// The query of a node's upgrade that asks the relay to close the older

@@ -26,7 +26,7 @@ use std::time::Duration;
 
 use pod_relay::pair::OperatorPart;
 use pod_relay::reverse::{self, Exit};
-use pod_relay_core::contract::ssh::reverse::SESSION_BYTES_MAX;
+use pod_relay_core::contract::ssh::UNPUBLISHED_SESSION_BYTES;
 use pod_session::client::Outcome;
 use relays_harness::reverse_harness::{Role, echo, pattern};
 use relays_harness::{
@@ -40,11 +40,11 @@ use tokio::sync::watch;
 /// relay carries.
 const LONG: usize = 40 * MIB;
 
-const _: () = assert!(2 * LONG as u64 > SESSION_BYTES_MAX);
+const _: () = assert!(2 * LONG as u64 > UNPUBLISHED_SESSION_BYTES);
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_stream_past_the_byte_cap_of_a_session_goes_on_with_equal_digests() {
-    let relay = Role::capped(SESSION_BYTES_MAX).await;
+    let relay = Role::capped(UNPUBLISHED_SESSION_BYTES).await;
     let pair = relay.pair();
     let several = over([OperatorPart::of(&pair)]);
     let opened = Arc::new(AtomicUsize::new(0));
