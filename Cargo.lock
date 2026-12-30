@@ -4520,7 +4520,7 @@ dependencies = [
 
 [[package]]
 name = "pod-acme"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "p256 0.14.0",
@@ -4542,11 +4542,11 @@ dependencies = [
 
 [[package]]
 name = "pod-actions-expr"
-version = "0.99.0"
+version = "0.100.0"
 
 [[package]]
 name = "pod-actions-results"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "pod-core",
@@ -4556,7 +4556,7 @@ dependencies = [
 
 [[package]]
 name = "pod-actions-store"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "flate2",
  "pod-actions-workflow",
@@ -4568,7 +4568,7 @@ dependencies = [
 
 [[package]]
 name = "pod-actions-workflow"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-actions-expr",
  "saphyr-parser",
@@ -4576,7 +4576,7 @@ dependencies = [
 
 [[package]]
 name = "pod-alloc"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "libc",
  "mimalloc",
@@ -4585,14 +4585,14 @@ dependencies = [
 
 [[package]]
 name = "pod-beneath"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "linux-raw-sys",
 ]
 
 [[package]]
 name = "pod-broker"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "boon",
@@ -4619,7 +4619,7 @@ dependencies = [
 
 [[package]]
 name = "pod-cloudflare"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -4653,7 +4653,7 @@ dependencies = [
 
 [[package]]
 name = "pod-confine"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-core",
  "pod-hostprobe",
@@ -4662,7 +4662,7 @@ dependencies = [
 
 [[package]]
 name = "pod-control"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "boon",
  "pod-core",
@@ -4675,7 +4675,7 @@ dependencies = [
 
 [[package]]
 name = "pod-core"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "libc",
  "pod-testkit",
@@ -4687,7 +4687,7 @@ dependencies = [
 
 [[package]]
 name = "pod-cover"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "ed25519-dalek",
  "hex",
@@ -4702,7 +4702,7 @@ dependencies = [
 
 [[package]]
 name = "pod-derp"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "crypto_box",
  "futures-util",
@@ -4726,7 +4726,7 @@ dependencies = [
 
 [[package]]
 name = "pod-devtunnel"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-core",
  "pod-proxy",
@@ -4745,7 +4745,7 @@ dependencies = [
 
 [[package]]
 name = "pod-dns"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -4769,7 +4769,7 @@ dependencies = [
 
 [[package]]
 name = "pod-e2e"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "aes-gcm",
  "chacha20poly1305",
@@ -4788,7 +4788,7 @@ dependencies = [
 
 [[package]]
 name = "pod-egress"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -4823,7 +4823,7 @@ dependencies = [
 
 [[package]]
 name = "pod-enter"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-beneath",
  "pod-confine",
@@ -4834,7 +4834,7 @@ dependencies = [
 
 [[package]]
 name = "pod-extract"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -4849,7 +4849,7 @@ dependencies = [
 
 [[package]]
 name = "pod-gotmpl"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-core",
  "serde_json",
@@ -4857,7 +4857,7 @@ dependencies = [
 
 [[package]]
 name = "pod-gsr"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "foreign-types",
  "openssl",
@@ -4874,7 +4874,7 @@ dependencies = [
 
 [[package]]
 name = "pod-guest"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "flate2",
  "pod-core",
@@ -4890,7 +4890,7 @@ dependencies = [
 
 [[package]]
 name = "pod-gzip"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "flate2",
  "sha2 0.11.3",
@@ -4920,7 +4920,7 @@ dependencies = [
 
 [[package]]
 name = "pod-harness"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "crc32fast",
  "md5",
@@ -4931,7 +4931,7 @@ dependencies = [
 
 [[package]]
 name = "pod-hold"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "libc",
  "pod-core",
@@ -4942,7 +4942,7 @@ dependencies = [
 
 [[package]]
 name = "pod-hostprobe"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "boon",
  "linux-raw-sys",
@@ -4957,7 +4957,7 @@ dependencies = [
 
 [[package]]
 name = "pod-identity"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -4974,7 +4974,7 @@ dependencies = [
 
 [[package]]
 name = "pod-incus"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-core",
  "pod-proxy",
@@ -4988,7 +4988,7 @@ dependencies = [
 
 [[package]]
 name = "pod-iroh"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -5026,7 +5026,7 @@ dependencies = [
 
 [[package]]
 name = "pod-job"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "boon",
  "schemars 1.2.3",
@@ -5037,7 +5037,7 @@ dependencies = [
 
 [[package]]
 name = "pod-lab"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -5059,7 +5059,7 @@ dependencies = [
 
 [[package]]
 name = "pod-link"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -5087,7 +5087,7 @@ dependencies = [
 
 [[package]]
 name = "pod-manual"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "clap",
  "libc",
@@ -5098,7 +5098,7 @@ dependencies = [
 
 [[package]]
 name = "pod-natprobe"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-core",
  "pod-proxy",
@@ -5113,7 +5113,7 @@ dependencies = [
 
 [[package]]
 name = "pod-netlab"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-core",
  "serde_json",
@@ -5121,7 +5121,7 @@ dependencies = [
 
 [[package]]
 name = "pod-netstack"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "atomic-waker",
  "pod-core",
@@ -5135,7 +5135,7 @@ dependencies = [
 
 [[package]]
 name = "pod-oci"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -5157,7 +5157,7 @@ dependencies = [
 
 [[package]]
 name = "pod-offline"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "libc",
  "pod-core",
@@ -5168,7 +5168,7 @@ dependencies = [
 
 [[package]]
 name = "pod-opentunnel"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "p256 0.14.0",
@@ -5190,7 +5190,7 @@ dependencies = [
 
 [[package]]
 name = "pod-piping"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "bytes",
  "hmac 0.13.0",
@@ -5214,7 +5214,7 @@ dependencies = [
 
 [[package]]
 name = "pod-portal"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "clap",
  "libc",
@@ -5238,7 +5238,7 @@ dependencies = [
 
 [[package]]
 name = "pod-proxy"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "libc",
@@ -5258,7 +5258,7 @@ dependencies = [
 
 [[package]]
 name = "pod-qga"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "pod-core",
@@ -5268,7 +5268,7 @@ dependencies = [
 
 [[package]]
 name = "pod-quic"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "atomic-waker",
  "hmac 0.13.0",
@@ -5288,7 +5288,7 @@ dependencies = [
 
 [[package]]
 name = "pod-rdcleanpath"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "futures-util",
  "ironrdp-rdcleanpath",
@@ -5302,7 +5302,7 @@ dependencies = [
 
 [[package]]
 name = "pod-relay"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -5343,7 +5343,7 @@ dependencies = [
 
 [[package]]
 name = "pod-relay-core"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -5357,7 +5357,7 @@ dependencies = [
 
 [[package]]
 name = "pod-relay-serve"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -5403,7 +5403,7 @@ dependencies = [
 
 [[package]]
 name = "pod-release"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "boon",
@@ -5432,7 +5432,7 @@ dependencies = [
 
 [[package]]
 name = "pod-rootfs"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-core",
  "pod-extract",
@@ -5442,7 +5442,7 @@ dependencies = [
 
 [[package]]
 name = "pod-services"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-core",
  "pod-relay-core",
@@ -5457,7 +5457,7 @@ dependencies = [
 
 [[package]]
 name = "pod-services-watch"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -5485,7 +5485,7 @@ dependencies = [
 
 [[package]]
 name = "pod-session"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "hkdf 0.13.0",
  "hmac 0.13.0",
@@ -5505,7 +5505,7 @@ dependencies = [
 
 [[package]]
 name = "pod-shape"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "serde",
  "toml 1.2.3+spec-1.1.0",
@@ -5513,7 +5513,7 @@ dependencies = [
 
 [[package]]
 name = "pod-sidecar"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "libc",
  "toml 1.2.3+spec-1.1.0",
@@ -5533,7 +5533,7 @@ dependencies = [
 
 [[package]]
 name = "pod-supervise"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "libc",
  "pod-core",
@@ -5546,7 +5546,7 @@ dependencies = [
 
 [[package]]
 name = "pod-term"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "anstyle-parse",
  "base64 0.23.1",
@@ -5560,7 +5560,7 @@ dependencies = [
 
 [[package]]
 name = "pod-testkit"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "boon",
@@ -5581,11 +5581,11 @@ dependencies = [
 
 [[package]]
 name = "pod-time"
-version = "0.99.0"
+version = "0.100.0"
 
 [[package]]
 name = "pod-tls"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -5619,11 +5619,11 @@ dependencies = [
 
 [[package]]
 name = "pod-todo"
-version = "0.99.0"
+version = "0.100.0"
 
 [[package]]
 name = "pod-tor"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "arti-client",
  "async-trait",
@@ -5654,7 +5654,7 @@ dependencies = [
 
 [[package]]
 name = "pod-tpm"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "libc",
@@ -5668,7 +5668,7 @@ dependencies = [
 
 [[package]]
 name = "pod-transit"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "hkdf 0.13.0",
  "hmac 0.13.0",
@@ -5688,7 +5688,7 @@ dependencies = [
 
 [[package]]
 name = "pod-trial"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "clap",
  "libc",
@@ -5704,7 +5704,7 @@ dependencies = [
 
 [[package]]
 name = "pod-turn"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "crc32fast",
  "hmac 0.13.0",
@@ -5724,7 +5724,7 @@ dependencies = [
 
 [[package]]
 name = "pod-udf"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "flate2",
  "pod-proxy",
@@ -5736,7 +5736,7 @@ dependencies = [
 
 [[package]]
 name = "pod-unit"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "plist",
@@ -5749,7 +5749,7 @@ dependencies = [
 
 [[package]]
 name = "pod-warp"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -5779,7 +5779,7 @@ dependencies = [
 
 [[package]]
 name = "pod-ways"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-core",
  "pod-session",
@@ -5788,7 +5788,7 @@ dependencies = [
 
 [[package]]
 name = "pod-wg"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
@@ -5801,7 +5801,7 @@ dependencies = [
 
 [[package]]
 name = "pod-wormhole"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "bytes",
  "crypto_secretbox",
@@ -5829,7 +5829,7 @@ dependencies = [
 
 [[package]]
 name = "pod-ws"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -7501,7 +7501,7 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "static-probe"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "bytes",
  "clap",
@@ -7581,7 +7581,7 @@ dependencies = [
 
 [[package]]
 name = "static-probe-lean"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-beneath",
  "pod-confine",
@@ -9635,7 +9635,7 @@ dependencies = [
 
 [[package]]
 name = "wasm-probe"
-version = "0.99.0"
+version = "0.100.0"
 dependencies = [
  "pod-relay-core",
  "serde_json",
