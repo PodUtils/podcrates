@@ -298,7 +298,7 @@ pub(crate) fn parse_quick_tunnel_response(status: u16, body: &str) -> Result<Qui
     let parsed: QuickTunnelResponse =
         serde_json::from_str(body).map_err(|e| ProvisionError::Decode(format!("{e}; body was: {}", redact(body))))?;
 
-    if !parsed.success {
+    if !parsed.success || !parsed.errors.is_empty() {
         return Err(ProvisionError::Service(parsed.errors));
     }
 
@@ -318,41 +318,21 @@ fn redact(body: &str) -> String {
     pod_core::text::body_line(body, &["secret", "account_tag", "tunnel_secret", "id"], 200)
 }
 
-/// A minimal decoder of standard base64 for the tunnel secret.
-///
-/// The crate has its own decoder, not a dependency: the secret is standard
-/// base64 with padding, and the list of dependencies stays small.
+/// Accept whitespace and omitted padding from existing credential files.
 fn decode_base64(input: &str) -> Option<Vec<u8>> {
-    fn value(c: u8) -> Option<u8> {
-        match c {
-            b'A'..=b'Z' => Some(c - b'A'),
-            b'a'..=b'z' => Some(c - b'a' + 26),
-            b'0'..=b'9' => Some(c - b'0' + 52),
-            b'+' => Some(62),
-            b'/' => Some(63),
-            _ => None,
-        }
-    }
-
-    let bytes: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
-    let mut out = Vec::with_capacity(bytes.len() * 3 / 4);
-    let mut acc: u32 = 0;
-    let mut bits: u32 = 0;
-
-    for &b in &bytes {
-        if b == b'=' {
-            break;
-        }
-        let v = value(b)?;
-        acc = (acc << 6) | u32::from(v);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push(((acc >> bits) & 0xFF) as u8);
-        }
-    }
-
-    if out.is_empty() { None } else { Some(out) }
+    use base64::Engine;
+    use base64::alphabet::STANDARD;
+    use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+    // Older replies omit padding and can set unused bits in the last symbol.
+    const ENGINE: GeneralPurpose = GeneralPurpose::new(
+        &STANDARD,
+        GeneralPurposeConfig::new()
+            .with_decode_padding_mode(DecodePaddingMode::Indifferent)
+            .with_decode_allow_trailing_bits(true),
+    );
+    let text: Vec<_> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    let bytes = ENGINE.decode(&text).ok()?;
+    (!bytes.is_empty()).then_some(bytes)
 }
 
 #[cfg(test)]

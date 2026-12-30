@@ -353,3 +353,25 @@ fn quick_hosts() {
     assert!(validate_quick_hostname("https://a.b.trycloudflare.com").is_err());
     assert!(validate_quick_hostname("http://abc.trycloudflare.com").is_err());
 }
+
+#[tokio::test]
+async fn the_node_quotes_a_service_error_on_one_line() {
+    pod_testkit::need_loopback!();
+    let (url, requests) =
+        scripted(vec![(200, "", r#"{"success":true,"errors":[{"code":1003,"message":"too\nmany tunnels"}]}"#)]);
+    let error = provision_node(&crate::testing::host(), &url, "test").await.unwrap_err();
+    assert!(error.chain().ends_with("made no tunnel: [1003] too many tunnels"));
+    assert_eq!(hits(&requests), 1);
+}
+
+#[test]
+fn a_decimal_retry_after_that_overflows_is_past_any_node_budget() {
+    assert_eq!(parse_retry_after("99999999999999999999999"), Some(std::time::Duration::from_secs(u64::MAX)));
+}
+
+#[test]
+fn a_secret_with_bytes_after_padding_is_refused() {
+    let mut tunnel = parse_quick_tunnel_response(200, OK_BODY).unwrap();
+    tunnel.secret.push('!');
+    assert!(tunnel.secret_bytes().is_err());
+}

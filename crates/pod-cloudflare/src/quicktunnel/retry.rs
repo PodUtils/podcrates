@@ -4,6 +4,10 @@
 /// of seconds, or an HTTP date (IMF-fixdate), by
 /// [`pod_core::clock::retry_after`].
 pub fn parse_retry_after(value: &str) -> Option<std::time::Duration> {
+    let value = value.trim();
+    if !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()) {
+        return Some(std::time::Duration::from_secs(value.parse().unwrap_or(u64::MAX)));
+    }
     pod_core::clock::retry_after(value, std::time::SystemTime::now())
 }
 

@@ -8,22 +8,49 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub async fn provision_node(host: &Host, endpoint: &str, user_agent: &str) -> Result<QuickTunnel, Failure> {
     let budget = host.settings.provision_budget;
     let start = tokio::time::Instant::now();
-    for attempt in 1u32.. {
+    let mut attempt = 0u32;
+    loop {
+        attempt = attempt.saturating_add(1);
         let result = request_once(host, endpoint, AuthMode::Public, user_agent, Duration::from_secs(15), None).await;
         let err = match result {
             Ok(tunnel) => return Ok(tunnel),
             Err(err) => err,
         };
-        let ProvisionError::Status { code, body, retry_after } = &err else { return Err(err.into()) };
-        if *code != 429 && !(500..600).contains(code) {
-            return Err(err.into());
-        }
-        let service = endpoint.trim_end_matches('/').split_once("://").map_or(endpoint, |(_, host)| host);
+        let service = endpoint
+            .split_once("://")
+            .map_or(endpoint, |(_, rest)| rest)
+            .split(['/', '?', '#'])
+            .next()
+            .unwrap_or_default();
+        let ProvisionError::Status { code, body, retry_after } = &err else {
+            return Err(match &err {
+                ProvisionError::Service(errors) => {
+                    let why =
+                        errors.iter().map(|e| format!("[{}] {}", e.code, e.message)).collect::<Vec<_>>().join("; ");
+                    let detail: String = pod_core::text::one_line(&why).chars().take(200).collect();
+                    Failure::said(
+                        Stage::EdgeRegister,
+                        Class::Unavailable,
+                        format!("{service} made no tunnel: {detail}"),
+                        err,
+                    )
+                }
+                ProvisionError::Decode(_) => Failure::new(
+                    Stage::EdgeRegister,
+                    Class::Protocol,
+                    format!("{service} gave a reply that is not a tunnel: not the expected JSON"),
+                ),
+                _ => err.into(),
+            });
+        };
         let detail: String = body.chars().take(200).collect();
         let mut line = format!("{service} answered {code}");
         if !detail.is_empty() {
             line.push_str(": ");
             line.push_str(&detail);
+        }
+        if *code != 429 && !(500..600).contains(code) {
+            return Err(Failure::said(Stage::EdgeRegister, Class::Refused, line, err));
         }
         let left = budget.saturating_sub(start.elapsed());
         if let Some(wait) = retry_after.filter(|wait| *wait > left) {
@@ -48,5 +75,4 @@ pub async fn provision_node(host: &Host, endpoint: &str, user_agent: &str) -> Re
         }
         return Err(Failure::said(Stage::EdgeRegister, Class::TempFail, line, err));
     }
-    unreachable!("at least one second elapses between two attempts")
 }
