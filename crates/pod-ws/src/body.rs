@@ -31,6 +31,8 @@ pub const REST: Duration = Duration::from_secs(1);
 /// A payload of this size or less has a buffer of its own: a small block costs
 /// little, and a key press must not hold a large one while it waits.
 const SMALL: usize = 4 << 10;
+/// A quiet application usually sends only a key or a short greeting.
+const FIRST_READ: usize = 512;
 /// A new buffer has a multiple of this size.
 const STEP: usize = 1 << 10;
 /// The bytes and the buffers that a pool keeps, and the largest one that it
@@ -297,9 +299,9 @@ impl Reads {
             drop(body);
             self.large = false;
         }
-        let mut body = self.pool.take(most.min(SMALL));
+        let mut body = self.pool.take(most.min(FIRST_READ));
         let read = from.read(&mut body).await?;
-        self.large = read == SMALL;
+        self.large = read == FIRST_READ;
         body.truncate(read);
         Ok(body)
     }
@@ -407,8 +409,8 @@ mod tests {
         let pool = Arc::new(Pool::default());
         let mut reads = Reads::new(pool.clone(), LARGE);
         let (mut near, mut far) = tokio::io::duplex(1 << 20);
-        near.write_all(&vec![1; SMALL + LARGE]).await.unwrap();
-        assert_eq!(reads.next(&mut far).await.unwrap().len(), SMALL, "the first read is small");
+        near.write_all(&vec![1; FIRST_READ + LARGE]).await.unwrap();
+        assert_eq!(reads.next(&mut far).await.unwrap().len(), FIRST_READ, "the first read is small");
         assert_eq!(reads.next(&mut far).await.unwrap().len(), LARGE);
         near.write_all(b"key").await.unwrap();
         let key = reads.next(&mut far).await.unwrap();
