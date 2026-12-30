@@ -71,6 +71,41 @@ clock. A failed door can register again while the other doors serve. The
 wait between two tries grows from one second to 30 s and has a random
 part. The events way.up and way.down report each door too, with the reason.
 A door whose pair or key ended is tried again after about one minute, then
-less often, up to fifteen minutes. It is not dropped. The event way.few
+less often, up to fifteen minutes. It is not dropped. The event way.few reports
 fewer than three distinct providers with a ready door and names them. The event way.enough reports that three stand
 again. Two doors with one provider count as one provider.
+
+## Set the roads in ways.json
+
+Keep this file private. On Unix, give only the owner read and write access
+(mode 0600). Use one JSON object. All keys are optional.
+
+```json
+{
+  "order": ["iroh", "derp"],
+  "forbid": ["mail"],
+  "rescue_only": ["derp"],
+  "servers": {"derp": ["my-server"]},
+  "limits": {"derp": {"bytes": 1048576, "greeting_ms": 3000}},
+  "public": false
+}
+```
+
+Use road ids in the three lists and in limits. Use road kinds in servers.
+Give the names of your own servers in order. The program adds servers of
+other parties by default. Set public to false to use only your own.
+Do not put a forbidden road in order, rescue_only or limits.
+A rescue_only list replaces the default rescue group. Order applies
+within each group. Other roads keep their costs.
+
+The greeting_ms value caps each attempt in milliseconds. Use a positive
+integer. The bytes value counts reads and writes on all selected links of
+this road for one session. It includes the session handshake and replay.
+It excludes probes that the client discards and carrier overhead.
+Zero disables the road. At the limit, way.limit identifies the road.
+The session resumes on another road. A carrier can also have a separate
+limit on each link.
+
+Command line options take precedence. A list replaces the corresponding
+list. Server lists replace those of the same kind. A limit replaces the
+same field for the same road. An explicit choice overrides a file ban.

@@ -5788,6 +5788,7 @@ dependencies = [
  "pod-session",
  "pod-tls",
  "pod-ws",
+ "serde_json",
  "tokio",
 ]
 

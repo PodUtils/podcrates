@@ -79,6 +79,7 @@ pub(crate) struct Entry {
     pub road: Arc<dyn Road>,
     pub events: Arc<dyn Events>,
     health: Mutex<Health>,
+    pub budget: Option<crate::limit::Budget>,
     origin: Instant,
 }
 
@@ -97,7 +98,15 @@ impl Entry {
             short: 0,
             short_at: None,
         };
-        Self { road, events, health: Mutex::new(health), origin }
+        let budget = road.facts().session_bytes.map(crate::limit::Budget::new);
+        let entry = Self { road, events, health: Mutex::new(health), origin, budget };
+        if entry.spent() {
+            crate::limit::retire(&entry);
+        }
+        entry
+    }
+    pub fn spent(&self) -> bool {
+        self.budget.as_ref().is_some_and(crate::limit::Budget::spent)
     }
     pub fn health(&self) -> Health {
         lock(&self.health).clone()

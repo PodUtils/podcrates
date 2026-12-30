@@ -161,3 +161,17 @@ variables or Cargo configuration lines to move.
 The paused-clock tests cover the client race, the way back to a better
 road, the provider count and one session across three link losses. Run
 `cargo test -p pod-ways --all-features`.
+
+## Use ways.json
+
+Pass the path and the inventory of possible roads to `file::Rules::read`.
+Use `Rules::default()` for an absent optional file. Pass command line
+options as one object to `Rules::parse` with the same inventory. Apply
+them with `file.with_flags(flags)`.
+
+Build each kind from `Rules::servers(kind)` and, only if `Rules::public()`,
+its third-party list. Mark a road `Facts::public = false` only when all
+its servers, including fallback servers, are private. Give the candidate
+facts to `Rules::facts`. Build the roads and doors from the returned facts.
+Pass `Rules::order()` to `Ways::new`. Use one Ways per session. Each entry
+keeps the remaining `Facts::session_bytes` across races, moves and renewals.

@@ -23,7 +23,12 @@ const REDIAL: Duration = Duration::from_secs(5);
 pub(crate) type Greeting = client::Greeted<BoxedIo>;
 
 pub(crate) async fn greet(entry: &Entry) -> Result<Greeting, Miss> {
-    let bound = entry.health().bound;
+    let available = || {
+        if entry.spent() { Err(Miss::Over(Cause::Config, "The road reached its byte limit.".into())) } else { Ok(()) }
+    };
+    available()?;
+    let adaptive = entry.health().bound;
+    let bound = entry.road.facts().greeting_limit.map_or(adaptive, |limit| limit.min(adaptive));
     let start = Instant::now();
     // A road that gave a link reaches its server: the node is what is silent.
     let opened = AtomicBool::new(false);
@@ -41,6 +46,7 @@ pub(crate) async fn greet(entry: &Entry) -> Result<Greeting, Miss> {
     let expired = timed.is_err();
     let cause = if opened.into_inner() { Cause::Offline } else { Cause::Away };
     let result = timed.unwrap_or_else(|_| Err(Miss::Again(cause, "The road timed out before the greeting.".into())));
+    available()?;
     entry.observe(result.as_ref().map(|_| start.elapsed()), expired.then_some(bound));
     result
 }
@@ -130,6 +136,12 @@ async fn again(roads: &[Arc<Entry>], mut failed: UnboundedReceiver<usize>) -> Wi
 /// order, then the cost.
 pub(crate) type Rank = (bool, usize, u32);
 
+impl Facts {
+    pub(crate) fn rank(&self, order: &[String]) -> Rank {
+        (self.rescue_only, order.iter().position(|id| *id == self.id).unwrap_or(usize::MAX), self.cost)
+    }
+}
+
 /// Client road choice and observations for one connection.
 pub struct Ways {
     pub(crate) roads: Vec<Arc<Entry>>,
@@ -141,10 +153,7 @@ pub struct Ways {
 impl Ways {
     /// Named roads come first in each group. Unlisted roads follow by cost.
     pub fn new(mut roads: Vec<Arc<dyn Road>>, order: &[String], events: Arc<dyn Events>) -> Self {
-        let rank = |r: &Arc<dyn Road>| -> Rank {
-            let facts = r.facts();
-            (facts.rescue_only, order.iter().position(|id| *id == facts.id).unwrap_or(usize::MAX), facts.cost)
-        };
+        let rank = |road: &Arc<dyn Road>| road.facts().rank(order);
         roads.sort_by_key(rank);
         let ranks = roads.iter().map(rank).collect();
         let now = Instant::now();
@@ -164,7 +173,7 @@ impl Ways {
 
     /// Whether the session may go over road `at`.
     pub(crate) fn takes(&self, at: usize) -> bool {
-        self.sealed || !self.roads[at].road.facts().sealed_only
+        !self.roads[at].spent() && (self.sealed || !self.roads[at].road.facts().sealed_only)
     }
 
     /// `given` for `pod_session::client::start`: the buffer of the session
@@ -255,6 +264,9 @@ impl Ways {
         let Some((at, greeting)) = won else {
             let health: Vec<_> =
                 self.health().into_iter().enumerate().filter(|(at, _)| self.takes(*at)).map(|(_, road)| road).collect();
+            if health.is_empty() && self.roads.iter().any(|entry| entry.spent()) {
+                return Err(Miss::Over(Cause::Config, "No eligible road has any bytes left.".into()));
+            }
             if health.is_empty() && !self.roads.is_empty() {
                 return Err(Miss::Over(Cause::Config, "Each road needs a session that is sealed end to end.".into()));
             }
@@ -270,10 +282,12 @@ impl Ways {
         };
         let entry = &self.roads[at];
         entry.emit("way.took", &entry.health());
-        Ok((at, self.selected(Some(at), greeting)))
+        Ok((at, self.selected(at, false, greeting)))
     }
 
-    pub(crate) fn selected(&self, at: Option<usize>, greeting: Greeting) -> BoxedIo {
-        Box::new(Selected { link: greeting.rewound(), current: self.current.clone(), at })
+    pub(crate) fn selected(&self, index: usize, probe: bool, greeting: Greeting) -> BoxedIo {
+        let at = (!probe).then_some(index);
+        let link = Box::new(Selected { link: greeting.rewound(), current: self.current.clone(), at });
+        crate::limit::wrap(link, self.roads[index].clone())
     }
 }

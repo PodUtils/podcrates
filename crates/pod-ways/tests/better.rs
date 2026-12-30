@@ -110,7 +110,10 @@ async fn run(roads: &[(&str, u32, bool, u64)], down: &[usize], limits: Limits) -
         .enumerate()
         .map(|(at, (id, cost, rescue, ms))| {
             Arc::new(Way {
-                facts: support::facts(id, *cost, *rescue),
+                facts: Facts {
+                    session_bytes: (*id == "limited").then_some(8192),
+                    ..support::facts(id, *cost, *rescue)
+                },
                 limits,
                 ms: AtomicU64::new(*ms),
                 up: watch::channel(!down.contains(&at)).0,
@@ -324,4 +327,17 @@ async fn the_last_word_goes_over_the_first_road_that_answers() {
     let at = Instant::now();
     assert!(!run.set.leave(&run.farewell, Duration::from_secs(5)).await);
     assert_eq!(at.elapsed(), Duration::from_secs(5));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_running_session_leaves_a_spent_rescue_road() {
+    let mut run = run(&[("limited", 1, true, 1), ("other", 2, true, 1)], &[], Limits::default()).await;
+    let block = vec![45; PIPE];
+    run.app.write_all(&block).await.unwrap();
+    let mut got = vec![0; PIPE];
+    timeout(MIN, run.target.read_exact(&mut got)).await.unwrap().unwrap();
+    assert_eq!(got, block);
+    run.echo(7).await;
+    assert_eq!(run.took(), ["limited", "other"]);
+    assert_eq!(run.ways[0].dials.lock().unwrap().len(), 1);
 }

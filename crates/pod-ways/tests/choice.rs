@@ -341,3 +341,51 @@ fn the_limits_of_a_road_give_the_settings_of_its_link() {
     assert_eq!(tight.settings(own).window, Some(1 << 18), "the user's smaller window stays");
     assert_eq!(tight.settings(Settings { window: Some(1 << 20), ..given }).window, Some(1 << 19));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_spent_rescue_road_gives_the_session_another_link() {
+    let mut rescue = Fake::new("rescue", 1, true, good(0));
+    Arc::get_mut(&mut rescue).unwrap().facts.session_bytes = Some(3);
+    let backup = Fake::new("backup", 2, true, good(0));
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let sink = log.clone();
+    let ways = Ways::new(
+        vec![rescue.clone(), backup.clone()],
+        &[],
+        Arc::new(move |e: Event| sink.lock().unwrap().push(e.kind)),
+    );
+    let mut link = ways.link().await.unwrap();
+    let mut greeting = [0];
+    link.read_exact(&mut greeting).await.unwrap();
+    assert_eq!(link.write(&[1; 8]).await.unwrap(), 2);
+    assert!(link.write_all(&[1]).await.is_err());
+    drop(ways.link().await.unwrap());
+    assert_eq!(rescue.calls().len(), 1);
+    assert_eq!(backup.calls().len(), 1);
+    assert_eq!(log.lock().unwrap().iter().filter(|e| **e == "way.limit").count(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn file_caps_each_greeting_and_all_links_together() {
+    let mut road = Fake::new("one", 0, false, Reply::Silent);
+    let known = [road.facts.clone()];
+    let rules = pod_ways::file::Rules::parse(r#"{"limits":{"one":{"greeting_ms":200,"bytes":4}}}"#, &known).unwrap();
+    Arc::get_mut(&mut road).unwrap().facts = rules.facts(&known).remove(0);
+    let ways = Ways::new(vec![road.clone()], rules.order(), Arc::new(NoEvents));
+    let start = Instant::now();
+    assert!(ways.link().await.is_err());
+    assert_eq!(start.elapsed(), Duration::from_millis(200));
+    *road.reply.lock().unwrap() = good(0);
+    let mut first = ways.link().await.unwrap();
+    assert_eq!(first.write(&[1; 3]).await.unwrap(), 3);
+    let mut second = ways.link().await.unwrap();
+    assert_eq!(second.read(&mut [0; 4]).await.unwrap(), 1);
+    for _ in 0..2 {
+        assert!(first.write(&[1]).await.is_err());
+        assert!(second.read(&mut [0]).await.is_err());
+    }
+    ways.renew("one");
+    assert!(ways.link().await.is_err());
+    assert!(ways.test().await[0].1.is_err());
+    assert_eq!(road.calls().len(), 3);
+}

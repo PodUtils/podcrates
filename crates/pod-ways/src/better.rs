@@ -109,7 +109,7 @@ impl Ways {
                     *moves = Moves { count: moves.count + 1, last: Some(Instant::now()) };
                     entry.emit("way.took", &entry.health());
                 };
-                let link = self.selected(None, link);
+                let link = self.selected(at, true, link);
                 let _ = offers.send(Offer::preferred(at as u64, link).on_move(taken)).await;
             }
         }

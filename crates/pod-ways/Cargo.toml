@@ -16,6 +16,7 @@ relay = ["dep:pod-relay", "dep:pod-tls", "dep:pod-ws"]
 derp = ["dep:pod-derp", "dep:pod-tls"]
 
 [dependencies]
+serde_json.workspace = true
 pod-core = { workspace = true, features = ["async"] }
 pod-session.workspace = true
 pod-relay = { workspace = true, features = ["pair"], optional = true }

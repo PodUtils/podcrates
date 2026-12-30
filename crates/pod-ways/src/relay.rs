@@ -39,6 +39,9 @@ pub fn facts(relay: &Relay) -> Facts {
         rescue_only: false,
         sealed_only: true,
         data_limit: None,
+        session_bytes: None,
+        greeting_limit: None,
+        public: true,
     }
 }
 

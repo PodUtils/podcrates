@@ -9,5 +9,8 @@ pub fn facts(id: &str, cost: u32, rescue_only: bool) -> Facts {
         rescue_only,
         sealed_only: false,
         data_limit: None,
+        session_bytes: None,
+        greeting_limit: None,
+        public: false,
     }
 }

@@ -12,6 +12,12 @@ pub struct Facts {
     /// with the same provider fall together.
     pub provider: String,
     pub cost: u32,
+    /// The road can use a server of another party.
+    pub public: bool,
+    /// Total session stream bytes on this road, across links in both directions.
+    pub session_bytes: Option<u64>,
+    /// Upper bound on a dial through the greeting.
+    pub greeting_limit: Option<std::time::Duration>,
     pub rescue_only: bool,
     /// The road takes only a session that is sealed end to end above the
     /// layer ([`Ways::sealed`]): a third party reads what it carries.
@@ -130,8 +136,10 @@ mod better;
 mod carry;
 #[cfg(feature = "derp")]
 pub mod derp;
+pub mod file;
 mod health;
 mod leave;
+mod limit;
 #[cfg(feature = "relay")]
 pub mod relay;
 mod stand;
