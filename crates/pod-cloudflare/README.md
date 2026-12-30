@@ -10,10 +10,9 @@ rules of cloudflared, the dial of the origins, the quick tunnels of
 The base is podnet's tunnel (`PodUtils/podnet:src/cloudflare`,
 `src/tunnel.rs`, `src/edge_h2.rs`, `src/quicktunnel.rs`, `src/config.rs`,
 `src/proxy.rs` and the edge side of `src/ws.rs`; `SOURCES` names each
-file). podssh's quick tunnels (`podssh-relay` `quick/`) move onto it with
-T-030. This is T-029: the import, the edition, the adaptation, the tests,
-the fuzz targets, the plants, this README and the static probe. The
-adoption trial in podnet is open.
+file). The quick node in `tunnel::start_quick` uses the same edge and origin
+code. It races the transports again after a loss and keeps the issued name.
+See the podssh adoption map for the calls, timing and consumer settings.
 
 The crate reads no environment variable and no file that the caller does
 not name, prints nothing and keeps no process state. Each failure is a
@@ -52,6 +51,13 @@ WARP are the caller's: the `Host`.
 | `udp` | `Choice` (`Off`, `On`, `Probe`), `Egress`, `probe(target, deadline)`, `packet`, `default_probe_target`, `START_DEADLINE`, `DOCTOR_DEADLINE`. |
 | `fail` | `Result`, `Context`, `OrFail`, `IoFail`, `wrap`, `caused`, `find`, `stage_of`, `class_of`, `Refused`, `tls_text`, `tls_stage`. |
 | `yaml`, `services`, `text` | The reader of the YAML of a configuration file; the facts of the edge and of the quick tunnels of `pod-services`; `clean` (text of a peer for a log line). |
+
+For a quick node, call `tunnel::start_quick(host, config).await` with
+`tunnel::QuickConfig::new(ingress)`. The result gives the hostname, the
+credentials for a handoff, a watch receiver for the state of each
+connection and an asynchronous shutdown. The integration tests
+`quick_node` and `quick_transfer` exercise this entry point.
+[Podssh adoption](PODSSH.md)
 
 ## Features
 
@@ -141,7 +147,7 @@ Each variable of a consumer is a field (`docs/design.md`, section 1, rule
 | The header oracle of cloudflared | yes | [x] (`tools/`) |
 | The pin of cloudflared and its watch | yes | [ ] the pin is here; its watch (podnet `tools/check-upstream.py`, `upstream.yml`, removed by the adoption) is open |
 | The fuzz targets | yes | [x] (`fuzz/`) |
-| podssh's quick tunnels | | [ ] T-030 |
+| podssh's quick tunnels | T-030 | Node lifecycle and in-process visitor dispatch. See [Podssh adoption](PODSSH.md). |
 
 ## The adoption map
 
