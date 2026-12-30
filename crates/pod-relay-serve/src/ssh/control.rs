@@ -133,8 +133,7 @@ mod tests {
     use super::unix::{fits, room};
 
     fn top(tag: &str) -> PathBuf {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
-        std::env::temp_dir().join(format!("pod-relay-serve-{tag}-{}-{nanos:08x}", std::process::id()))
+        pod_testkit::scratch::dir(&format!("pod-relay-serve-{tag}"))
     }
 
     /// One rule for each system: a path fits when its bytes and its NUL do.

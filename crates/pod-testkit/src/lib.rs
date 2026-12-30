@@ -88,6 +88,7 @@ pub mod pty;
 pub mod refused;
 #[cfg(feature = "schema")]
 pub mod schema;
+pub mod scratch;
 #[cfg(feature = "screen")]
 pub mod screen;
 #[cfg(feature = "stand")]

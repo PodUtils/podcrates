@@ -6,7 +6,6 @@
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use pod_tls::server::{ACME_TLS_1, HTTP1, Served};
@@ -44,12 +43,7 @@ pub async fn listener(served: Arc<Served>) -> SocketAddr {
 
 /// A new empty directory for the state of one test.
 pub fn places(test: &str) -> Vec<PathBuf> {
-    static N: AtomicUsize = AtomicUsize::new(0);
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let n = N.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("pod-acme-{test}-{}-{nanos}-{n}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    vec![dir]
+    vec![pod_testkit::scratch::dir(&format!("pod-acme-{test}"))]
 }
 
 /// The events of a client, kept.

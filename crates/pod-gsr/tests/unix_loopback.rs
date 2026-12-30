@@ -14,7 +14,7 @@
 #![cfg(unix)]
 
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use pod_core::{BoxFuture, Class, Connected, Dial, Failure, Stage, Target};
 use sha2::{Digest, Sha256};
@@ -52,17 +52,9 @@ struct Hello {
     stream: UnixStream,
 }
 
-/// A path in the scratch directory, unique to this process and this call.
-fn socket_path(tag: &str) -> PathBuf {
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).expect("a clock").as_nanos();
-    pod_testkit::host::socket_path(&format!("pod-gsr-{tag}-{}-{nanos}.sock", std::process::id()))
-}
-
 /// Start the stand-in and give its path.
 async fn serve(tag: &str, policy: Policy) -> (PathBuf, JoinHandle<()>) {
-    let path = socket_path(tag);
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).expect("a socket path");
+    let (path, listener) = pod_testkit::scratch::socket(&format!("pod-gsr-{tag}"), |p| UnixListener::bind(p));
     let (sent, mut received) = mpsc::unbounded_channel::<Hello>();
     let task = tokio::spawn(async move {
         let mut waiting: Vec<Hello> = Vec::new();

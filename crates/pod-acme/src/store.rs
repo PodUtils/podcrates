@@ -126,9 +126,7 @@ mod tests {
     }
 
     fn scratch(tag: &str) -> Scratch {
-        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
-        let name = format!("pod-acme-{tag}-{}-{at:x}", std::process::id());
-        let dir = std::env::temp_dir().join(name);
+        let dir = pod_testkit::scratch::dir(&format!("pod-acme-{tag}"));
         cache::private_dir(&dir).unwrap();
         Scratch(dir)
     }

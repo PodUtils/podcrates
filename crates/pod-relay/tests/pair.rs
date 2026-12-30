@@ -39,8 +39,7 @@ fn no_token(text: &str) {
 }
 
 fn scratch(tag: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos();
-    let dir = std::env::temp_dir().join(format!("podssh-pair-{tag}-{}-{nanos}", std::process::id()));
+    let dir = pod_testkit::scratch::dir(&format!("podssh-pair-{tag}"));
     pod_relay::cache::private_dir(&dir).unwrap();
     dir
 }

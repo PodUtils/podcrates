@@ -8,7 +8,7 @@
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use pod_core::{BoxFuture, Class, Connected, Dial, Failure, Stage, Target};
 use pod_gsr::{End, Role, Settings, blocking};
@@ -21,22 +21,15 @@ const START: u8 = 0x05;
 const MESSAGE: usize = 32;
 const HELLO: usize = 128;
 
-/// A path in the temporary directory, unique to this process and this call.
-fn socket_path(tag: &str) -> PathBuf {
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).expect("a clock").as_nanos();
-    pod_testkit::host::socket_path(&format!("pod-gsr-b-{tag}-{}-{nanos}.sock", std::process::id()))
-}
-
 /// The stand-in relay: it pairs the first listener with the first connector,
 /// gives each its `START`, reads each `ACCEPT`, and carries the bytes. It
 /// runs on a thread with a runtime of its own, and ends with its runtime.
 fn serve(tag: &str) -> (PathBuf, tokio::runtime::Runtime) {
-    let path = socket_path(tag);
     let runtime =
         tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("a runtime");
-    let listener = {
+    let (path, listener) = {
         let _in = runtime.enter();
-        UnixListener::bind(&path).expect("a socket path")
+        pod_testkit::scratch::socket(&format!("pod-gsr-b-{tag}"), |p| UnixListener::bind(p))
     };
     runtime.spawn(async move {
         let (mut first, mut second) = (accept(&listener).await, accept(&listener).await);

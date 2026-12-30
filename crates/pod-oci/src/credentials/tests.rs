@@ -22,13 +22,7 @@ impl Drop for ScratchDir {
     }
 }
 fn scratch_dir() -> ScratchDir {
-    let d = std::env::temp_dir().join(format!(
-        "pod-oci-cred-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("clock").subsec_nanos()
-    ));
-    std::fs::create_dir_all(&d).expect("scratch dir");
-    ScratchDir(d)
+    ScratchDir(pod_testkit::scratch::dir("pod-oci-cred"))
 }
 
 /// An `auths` document with one base64 `auth` entry, the docker spelling.
