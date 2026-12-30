@@ -11,6 +11,11 @@ const TICKET: &str =
     "endpointacxfr74igmsbvsbnn73wcecg5vt3kbzncqwfrdiampuufwnhkublmaqacbuhi5dqhixs6zdfojyc43lffyxqcad7aaaadaai";
 
 pub fn iroh() -> String {
+    use pod_ways::iroh::{IrohDoor, IrohRoad};
+    use pod_ways::{Door, Road};
+    // Keep both adapters in the binary without a network call.
+    std::hint::black_box(IrohRoad::link as *const ());
+    std::hint::black_box(IrohDoor::listen as *const ());
     let ticket = match pod_iroh::ticket::parse(TICKET) {
         Ok(addr) => format!("the ticket of {}", pod_iroh::keys::fingerprint(&addr.id)),
         Err(e) => e,

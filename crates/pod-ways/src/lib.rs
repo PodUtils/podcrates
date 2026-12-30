@@ -138,12 +138,14 @@ mod carry;
 pub mod derp;
 pub mod file;
 mod health;
+#[cfg(feature = "iroh")]
+pub mod iroh;
 mod leave;
 mod limit;
 #[cfg(feature = "relay")]
 pub mod relay;
 mod stand;
-#[cfg(any(feature = "relay", feature = "derp"))]
+#[cfg(any(feature = "relay", feature = "derp", feature = "iroh"))]
 mod tail;
 mod ways;
 

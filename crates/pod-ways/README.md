@@ -98,15 +98,31 @@ a random part. `Stand::doors` shows the reason and the next try.
 `Stand::renew` ends the rest once there is a new pair. Use `Stand::stop` to cancel
 and join the workers. `Stand` forgets the sessions past their deadline.
 
-## The relay and DERP
+## Carriers
 
-Two features give roads and doors that are ready. Both are off by default,
+Three features give roads and doors. All are off by default,
 and the crate without them takes no carrier.
 
 | Feature | Road | Door | Over |
 | --- | --- | --- | --- |
 | `relay` | `relay::RelayRoad` | `relay::RelayDoor` | A pair of the reverse road at one relay (`pod-relay`) |
 | `derp` | `derp::DerpRoad` | `derp::DerpDoor` | A DERP server and its list (`pod-derp`) |
+| `iroh` | `iroh::IrohRoad` | `iroh::IrohDoor` | A QUIC stream between endpoints of `pod-iroh` |
+
+### iroh
+
+Use `iroh::facts(provider)` for the relay operator. The default cost of 15
+puts iroh between the relay and DERP. QUIC seals the stream. Set the node
+key in `pod_iroh::Options`. Give the door a function that checks the peer
+key before any stream opens. Read `IrohDoor::ticket()` for the ticket at
+the current home relay. Give the client road a shared `pod_iroh::Dialer`.
+
+The door binds in its own worker and waits for a connected home relay.
+A registration timeout starts the retry clock of that door. If the relay
+disconnects later, the endpoint retries while direct streams stay up.
+Each admitted stream uses `Shared::serve` and the keeper of all doors.
+
+### The relay and DERP
 
 `relay::facts` and `derp::facts` give the facts. The relay costs less than
 DERP, so a session prefers it. The provider is the host of the relay, or

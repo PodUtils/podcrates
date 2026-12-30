@@ -14,8 +14,10 @@ default = []
 relay = ["dep:pod-relay", "dep:pod-tls", "dep:pod-ws"]
 # A DERP server as a road and a door (`derp`), over pod-derp.
 derp = ["dep:pod-derp", "dep:pod-tls"]
+iroh = ["dep:pod-iroh"]
 
 [dependencies]
+pod-iroh = { workspace = true, optional = true }
 serde_json.workspace = true
 pod-core = { workspace = true, features = ["async"] }
 pod-session.workspace = true
@@ -28,4 +30,7 @@ pod-ws = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["io-util", "time", "sync", "rt", "macros"] }
 
 [dev-dependencies]
+pod-iroh = { workspace = true, features = ["test-relay"] }
+pod-tls.workspace = true
+pod-testkit.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

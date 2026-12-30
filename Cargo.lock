@@ -5784,8 +5784,10 @@ version = "0.100.0"
 dependencies = [
  "pod-core",
  "pod-derp",
+ "pod-iroh",
  "pod-relay",
  "pod-session",
+ "pod-testkit",
  "pod-tls",
  "pod-ws",
  "serde_json",

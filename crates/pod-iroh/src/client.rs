@@ -184,6 +184,15 @@ impl Dialer {
         refused(&reason)
     }
 
+    /// A caller that retries after a refusal needs a new key check. Keep a
+    /// live connection that another session can share.
+    pub async fn forget_refusal(&self) {
+        let mut slot = self.connection.lock().await;
+        if slot.as_ref().and_then(Connection::close_reason).as_ref().is_some_and(refused) {
+            *slot = None;
+        }
+    }
+
     /// Close the connection, if there is one.
     pub async fn close(&self) {
         if let Some(connection) = self.connection.lock().await.take() {

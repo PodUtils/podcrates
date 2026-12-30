@@ -109,3 +109,11 @@ limit on each link.
 Command line options take precedence. A list replaces the corresponding
 list. Server lists replace those of the same kind. A limit replaces the
 same field for the same road. An explicit choice overrides a file ban.
+
+## Use iroh
+
+A node needs a key and a list of permitted client keys. The node gives
+a ticket when it connects to a home relay. Use that ticket at the client.
+The peers can use a direct path when UDP works. The relay carries the
+traffic otherwise. If no relay answers, the other doors continue to serve.
+The iroh door tries again until the node stops.

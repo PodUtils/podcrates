@@ -32,6 +32,7 @@
 //! [`endpoint::UDP_ENV`], [`tuning::QUIC_ENV`], [`pkarr::ENV`],
 //! [`relays::ENV`]) and fills the settings.
 
+pub use iroh::{PublicKey, Watcher};
 pub mod allow;
 pub mod client;
 pub mod endpoint;

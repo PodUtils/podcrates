@@ -98,10 +98,53 @@ pub async fn serve_kept<A, O, F, G>(
             }
         })
     };
+    let questions = door.clone();
+    serve_links(endpoint, admit.clone(), door, move |key, stream| {
+        // From before the question, for the open of the target.
+        let since = questions.changes();
+        let (keeper, open, admit, opened) = (keeper.clone(), open.clone(), admit.clone(), opened.clone());
+        async move {
+            if !admit(&key) {
+                return;
+            }
+            let sessions = keeper.clone();
+            let open = move || async move {
+                // First, so that each change from here on finds it.
+                opened.insert(key, &sessions);
+                let lost = || since.came() && !admit(&key);
+                if lost() {
+                    return Err(SHUT.to_string());
+                }
+                let target = open().await?;
+                if lost() { Err(SHUT.to_string()) } else { Ok(target) }
+            };
+            far::serve(stream, Role::NODE, settings, &keeper, budget, open).await;
+        }
+    })
+    .await;
+    sweeping.abort();
+    shutting.abort();
+}
+
+/// Give each admitted stream, with the key of its client, to a caller that
+/// owns the keeper and its sweep. `admit` is asked for each connection, for
+/// each stream on it, and for each open connection at a change of `door`; a no
+/// closes the connection. A session that waits for a resume, or that goes on
+/// over another road, is for the caller to end. Dropping the listener also
+/// stops new streams on old connections.
+pub async fn serve_links<G, S, F>(endpoint: Endpoint, admit: G, door: Arc<Door>, serve: S)
+where
+    G: Fn(&PublicKey) -> bool + Clone + Send + Sync + 'static,
+    S: Fn(PublicKey, crate::Stream) -> F + Clone + Send + Sync + 'static,
+    F: Future<Output = ()> + Send + 'static,
+{
+    // A panic of the caller's function is a no, and ends no task of the road.
+    let admit = move |key: &PublicKey| catch_unwind(AssertUnwindSafe(|| admit(key))).unwrap_or(false);
+    let mut connections = tokio::task::JoinSet::new();
     while let Some(incoming) = endpoint.accept().await {
-        let (keeper, open, admit) = (keeper.clone(), open.clone(), admit.clone());
-        let (door, opened) = (door.clone(), opened.clone());
-        tokio::spawn(async move {
+        while connections.try_join_next().is_some() {}
+        let (serve, admit, door) = (serve.clone(), admit.clone(), door.clone());
+        connections.spawn(async move {
             // A connection that fails its own handshake carries nothing.
             let Ok(connection) = incoming.await else { return };
             let (key, mut changes) = (connection.remote_id(), door.changes());
@@ -122,33 +165,14 @@ pub async fn serve_kept<A, O, F, G>(
                     }
                 };
                 let Ok(stream) = stream else { return };
-                // From before the question, for the open of the target.
-                let since = door.changes();
                 if !admit(&key) {
                     return refuse(&connection);
                 }
-                let (keeper, open, admit, opened) = (keeper.clone(), open.clone(), admit.clone(), opened.clone());
-                tokio::spawn(async move {
-                    let sessions = keeper.clone();
-                    let open = move || async move {
-                        // First, so that each change from here on finds it.
-                        opened.insert(key, &sessions);
-                        let lost = || since.came() && !admit(&key);
-                        if lost() {
-                            return Err(SHUT.to_string());
-                        }
-                        let target = open().await?;
-                        if lost() { Err(SHUT.to_string()) } else { Ok(target) }
-                    };
-                    far::serve(stream, Role::NODE, settings, &keeper, budget, open).await;
-                });
+                tokio::spawn(serve(key, stream));
             }
         });
     }
-    sweeping.abort();
-    shutting.abort();
 }
-
 /// Close the connection of a key that the admission refuses.
 fn refuse(connection: &Connection) {
     connection.close(crate::allow::REFUSED.into(), crate::allow::REFUSED_REASON.as_bytes());
