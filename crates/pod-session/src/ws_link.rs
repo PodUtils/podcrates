@@ -19,9 +19,10 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
+use crate::pipe::{self, Pipe};
 use pod_ws::session::close_code_and_reason;
 use pod_ws::{Body, Reads, RelaySession, SessionError, frame};
-use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, watch};
 
 /// Each direction of the pipe between the link and its pumps.
@@ -35,7 +36,7 @@ pub const CHUNK: usize = 32 * 1024;
 
 /// A link to the far end, through the transit relay.
 pub struct Link {
-    pipe: DuplexStream,
+    pipe: Pipe,
     /// Why the link failed, once it did; none for a clean end.
     why: Arc<Mutex<Option<String>>>,
 }
@@ -61,7 +62,7 @@ impl Link {
         // Set once either pump ends: the other one stops too.
         let (ended, end) = watch::channel(false);
         let ended = Arc::new(ended);
-        let (ours, theirs) = tokio::io::duplex(PIPE);
+        let (ours, theirs) = pipe::pair(PIPE);
         let (from_pipe, to_pipe) = tokio::io::split(theirs);
         tokio::spawn(up(session.clone(), from_pipe, why.clone(), ended.clone(), end.clone(), who));
         tokio::spawn(down(session, to_pipe, first, why.clone(), ended, end, who));
@@ -77,7 +78,7 @@ impl Link {
 /// This side's bytes, out in binary messages; at their end, the Close.
 async fn up<S>(
     session: Arc<RelaySession<S>>,
-    mut from_pipe: tokio::io::ReadHalf<DuplexStream>,
+    mut from_pipe: tokio::io::ReadHalf<Pipe>,
     why: Arc<Mutex<Option<String>>>,
     ended: Arc<watch::Sender<bool>>,
     mut end: watch::Receiver<bool>,
@@ -112,7 +113,7 @@ async fn up<S>(
 /// the bytes that a slow reader of the link has not taken yet.
 async fn down<S>(
     session: Arc<RelaySession<S>>,
-    to_pipe: tokio::io::WriteHalf<DuplexStream>,
+    to_pipe: tokio::io::WriteHalf<Pipe>,
     first: Vec<u8>,
     why: Arc<Mutex<Option<String>>>,
     ended: Arc<watch::Sender<bool>>,
@@ -191,14 +192,12 @@ async fn push(room: &Arc<Semaphore>, queue: &mpsc::UnboundedSender<Queued>, byte
 }
 
 /// The queued bytes into the pipe, then the end of the pipe.
-async fn deliver(
-    mut to_pipe: tokio::io::WriteHalf<DuplexStream>,
-    first: Vec<u8>,
-    mut taken: mpsc::UnboundedReceiver<Queued>,
-) {
+async fn deliver(mut to_pipe: tokio::io::WriteHalf<Pipe>, first: Vec<u8>, mut taken: mpsc::UnboundedReceiver<Queued>) {
     if !first.is_empty() && to_pipe.write_all(&first).await.is_err() {
         return;
     }
+    // The link can stay open long after the first bytes went.
+    drop(first);
     while let Some((bytes, permit)) = taken.recv().await {
         if to_pipe.write_all(&bytes).await.is_err() {
             return;
