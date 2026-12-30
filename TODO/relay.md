@@ -20910,3 +20910,79 @@ cargo test -p pod-session --all-features --test session_newest
 cargo test -p pod-iroh --all-features --test live_door
 sh scripts/plant-each.sh iroh-t4597-door-asked-for-the-connection-alone session-t4597-a-resume-takes-an-ended-session
 ```
+
+# T-4651: `pod-ways`: the roads of the relay and of DERP, with one session over both
+
+**Source:** Owner, 2026-12-29: a session must have three ways that do not depend on each other.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** L
+**Status:** done
+
+## Problem
+
+`pod-ways` (T-4648) chooses between roads that its caller builds. podssh and podnet each need the same roads.
+
+## Premise
+
+- Read: the reverse road, DERP and the resumable layer are in `pod-relay`, `pod-derp` and `pod-session`.
+- Measured on podssh 1.1.0-beta.4: the third road was never dialed, and a session stood still for 7.5 minutes.
+
+## Approach
+
+A road and a door for each kind, behind a feature. One keeper for all doors of a node. A cause for each miss. The test is a
+session with numbered lines and 64 MiB each way while iptables cuts the relay, then DERP, then both.
+
+## Prove
+
+```sh
+cargo test -p pod-ways --all-features
+cargo test -p pod-relay-serve --all-features --test ways_doors --test ways_roads
+cargo test -p pod-relay-serve --all-features --test ways_roads -- --ignored
+```
+
+## Done
+
+2026-12-30. `a_session_outlives_the_loss_of_each_way_and_of_both` took 345 s and `a_session_outlives_real_cuts_by_iptables`
+565 s, over IPv4 and IPv6: no byte lost and none twice.
+`a_failed_connection_says_whether_the_node_or_the_way_is_away` holds the causes.
+
+# T-4652: `pod-ways`: the file `ways.json`, limits of bytes, and iroh as a road
+
+**Source:** Owner, 2026-12-29: one file for podssh and podnet; the servers of other parties are on by default.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+Each program would read its own settings of the roads, and a slow road for an emergency could carry any amount.
+
+## Premise
+
+- Read: `pod_iroh::far::serve_kept` owns the keeper, so another road could not share it.
+- Measured: the iroh road adds 13 MB to a static binary, so it is off by default.
+
+## Approach
+
+`file::Rules` reads the file and takes the flags of a program over it. The limit counts both ways of a session, with the
+handshake and the replay. `far::serve_links` gives each admitted stream to the shared keeper.
+
+## Prove
+
+```sh
+cargo test -p pod-ways --all-features
+cargo test -p pod-iroh --all-features --test live_door --test share
+```
+
+## Done
+
+2026-12-30. `errors_name_the_key_and_line` cuts the file at each byte.
+`a_session_uses_one_keeper_from_a_fake_road_to_iroh_and_back` moves a session, and a removed key opens nothing on the
+connection that it has. `a_spoiled_stream_ends_no_watch_of_its_connection` failed before its repair.
+
+Still open: a session whose roads are all at their limit tries on for 600 s. The DERP door does not go back to its first server while
+the other one lives.
