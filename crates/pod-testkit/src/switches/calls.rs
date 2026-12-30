@@ -50,6 +50,7 @@ fn filter() -> Result<(), sys::Errno> {
         libc::SYS_brk,
         libc::SYS_munmap,
         libc::SYS_mremap,
+        libc::SYS_mprotect,
         libc::SYS_madvise,
         #[cfg(not(any(target_arch = "x86", target_arch = "arm")))]
         libc::SYS_mmap,
@@ -71,4 +72,14 @@ fn a_second_computation_must_pass_its_own_check() {
     super::assert_computes(|| || true);
     let second = std::panic::catch_unwind(|| super::assert_computes(|| || false));
     assert!(second.is_err(), "the second computation returned false");
+}
+
+#[test]
+fn the_allocator_can_grow_its_arena() {
+    super::assert_computes(|| {
+        // After a large free, glibc can serve the next request from its arena.
+        let allocate = || std::hint::black_box(Vec::<u8>::with_capacity(1 << 20));
+        drop(allocate());
+        move || allocate().capacity() >= 1 << 20
+    });
 }
