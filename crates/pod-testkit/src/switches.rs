@@ -91,7 +91,9 @@ mod tests {
 #[cfg(target_os = "linux")]
 mod calls;
 
-/// Check a computation after its setup. On native Linux a child permits
+/// Call from a named test thread. Each native Linux child runs the test
+/// from the start. Keep the order of calls the same in each run.
+/// After setup the child permits
 /// only memory management and exit in the computation. A sleep, a lock
 /// wait and a file read fail even when the file is in the page cache.
 /// If the host refuses the filter, the child uses [`count`]. Other targets

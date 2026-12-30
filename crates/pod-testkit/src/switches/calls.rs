@@ -10,10 +10,20 @@ const PASSED: i32 = 42;
 pub(super) fn check<F: FnOnce() -> bool>(prepare: impl FnOnce() -> F) {
     let thread = std::thread::current();
     let name = thread.name().expect("the name of the test");
-    if std::env::var(CHILD).as_deref() != Ok(name) {
+    // Each child starts the test from the first call.
+    thread_local! { static NEXT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+    let index = NEXT.with(|next| next.replace(next.get() + 1));
+    let selector = format!("{name}/{index}");
+    if let Ok(selected) = std::env::var(CHILD)
+        && selected.starts_with(&format!("{name}/"))
+    {
+        if selected != selector {
+            return;
+        }
+    } else {
         let exe = std::env::current_exe().unwrap();
         let args = ["--exact", name, "--nocapture"];
-        let status = crate::nobody::leg(Command::new(exe).args(args).env(CHILD, name), &args).unwrap();
+        let status = crate::nobody::leg(Command::new(exe).args(args).env(CHILD, selector), &args).unwrap();
         assert_eq!(status.code(), Some(PASSED), "the computation failed ({status})");
         return;
     }
@@ -54,4 +64,11 @@ fn filter() -> Result<(), sys::Errno> {
     sys::set_no_new_privs()?;
     sys::seccomp_set_filter(&code, 0)?;
     Ok(())
+}
+
+#[test]
+fn a_second_computation_must_pass_its_own_check() {
+    super::assert_computes(|| || true);
+    let second = std::panic::catch_unwind(|| super::assert_computes(|| || false));
+    assert!(second.is_err(), "the second computation returned false");
 }
