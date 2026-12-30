@@ -21,10 +21,14 @@ fn man() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("man")
 }
 
-fn generated_files() -> [(PathBuf, String); 2] {
+fn generated_files() -> [(PathBuf, String); 3] {
     let model = manual().for_repository();
     let index = llms::index(&model, &super::manual::docs(), super::manual::DOCS_BASE);
-    [(man().join("podportal.1"), roff::render(&model)), (man().join("llms.txt"), index)]
+    [
+        (man().join("podportal.bash"), pod_manual::completion::bash(&model)),
+        (man().join("podportal.1"), roff::render(&model)),
+        (man().join("llms.txt"), index),
+    ]
 }
 
 const WRITE: &str = "run cargo test -p pod-portal --features cli -- --ignored write_the_generated_files";

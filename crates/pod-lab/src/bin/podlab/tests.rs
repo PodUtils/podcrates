@@ -19,6 +19,7 @@ fn generated_files() -> Vec<(PathBuf, String)> {
     let m = manual().for_repository();
     vec![
         (dir().join("man/podlab.1"), roff::render(&m)),
+        (dir().join("man/podlab.bash"), pod_manual::completion::bash(&m)),
         (dir().join("man/llms.txt"), llms::index(&m, &pod_lab::manual::docs(), pod_lab::manual::DOCS_BASE)),
     ]
 }

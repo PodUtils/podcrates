@@ -27,6 +27,7 @@
 pub mod check;
 #[cfg(feature = "clap")]
 pub mod clap;
+pub mod completion;
 pub mod error;
 pub mod facts;
 pub mod help;

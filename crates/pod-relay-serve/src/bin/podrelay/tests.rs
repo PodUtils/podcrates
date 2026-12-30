@@ -20,6 +20,7 @@ fn generated_files() -> Vec<(PathBuf, String)> {
     let m = manual().for_repository();
     vec![
         (dir().join("man/podrelay.1"), roff::render(&m)),
+        (dir().join("man/podrelay.bash"), pod_manual::completion::bash(&m)),
         (dir().join("man/llms.txt"), llms::index(&m, &super::manual::docs(), super::manual::DOCS_BASE)),
     ]
 }
