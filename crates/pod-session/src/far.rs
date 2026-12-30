@@ -135,6 +135,7 @@ where
     if offered.len() < crate::record::MAX_FEATURES && !offered.iter().any(|f| f == crate::beside::better::FEATURE) {
         offered.push(crate::beside::better::FEATURE.to_string());
     }
+    crate::probe::offer(&mut offered);
     let named: Vec<&str> = offered.iter().map(String::as_str).collect();
     let (handshake, greeting) = FarHandshake::start(role, &named, entropy).map_err(FarError::Handshake)?;
     send(&mut link, &greeting).await?;
@@ -158,9 +159,13 @@ async fn shake<L>(
 where
     L: AsyncRead + AsyncWrite + Unpin,
 {
+    let mut first = true;
     let mut buf = vec![0u8; 64 * 1024];
     loop {
         while let Some(record) = decoder.next().map_err(FarError::Decode)? {
+            if std::mem::take(&mut first) && record == (Record::Ping { value: 1 }) {
+                return Err(FarError::Io(crate::probe::respond(link, decoder).await));
+            }
             let step = {
                 let mut sessions = sessions.lock().unwrap_or_else(|e| e.into_inner());
                 handshake.handle(record, &mut sessions, entropy).map_err(FarError::Handshake)?
