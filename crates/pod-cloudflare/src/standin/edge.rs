@@ -49,6 +49,7 @@ pub struct Registration {
     pub secret: Vec<u8>,
     pub tunnel_id: Uuid,
     pub features: Vec<String>,
+    pub client_id: Vec<u8>,
     pub accepted: bool,
     /// The leg of the connection: `http2` or `quic`.
     pub leg: &'static str,

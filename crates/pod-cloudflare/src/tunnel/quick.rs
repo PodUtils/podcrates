@@ -125,8 +125,9 @@ pub async fn start_quick(host: Arc<Host>, config: QuickConfig) -> Result<QuickHa
         host.event(Event::info("tunnel.plan", note));
     }
     let (states, state) = watch::channel(vec![QuickState::Connecting { cause: None }; usize::from(config.connections)]);
+    let node_options = Some(rpc::ConnectionOptions::default_for_quick_tunnel(&host.settings.client_version));
     let node = Node {
-        dial: EdgeDial { runtime, ingress: Arc::new(config.ingress), auth, tunnel_id },
+        dial: EdgeDial { runtime, ingress: Arc::new(config.ingress), auth, tunnel_id, node_options },
         plan,
         states,
         preferred: std::sync::Mutex::new(None),
@@ -201,7 +202,7 @@ impl Node {
                 plan[..=i].rotate_right(1);
             }
             let failover = Failover::Staggered(LEG_STAGGER);
-            let failed = match self.dial.race(&plan, failover, slot.index, slot.registered, false).await {
+            let failed = match self.dial.race(&plan, failover, slot.index, slot.registered).await {
                 Ok(won) => return Ok((plan[won.index], won.value)),
                 Err(failed) => failed,
             };

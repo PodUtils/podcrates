@@ -7,6 +7,7 @@ pub(super) struct EdgeDial {
     pub ingress: Arc<Ingress>,
     pub auth: rpc::TunnelAuth,
     pub tunnel_id: Uuid,
+    pub node_options: Option<rpc::ConnectionOptions>,
 }
 
 pub(super) type Registered = (First, Option<Arc<WarpLink>>);
@@ -19,7 +20,6 @@ impl EdgeDial {
         failover: Failover,
         index: u8,
         replace: bool,
-        retry: bool,
     ) -> std::result::Result<Won<Registered>, Failures> {
         let runtime = &self.runtime;
         let ingress = &self.ingress;
@@ -30,7 +30,13 @@ impl EdgeDial {
         let limit = |kind: LegKind| attempt_limit(kind).filter(|_| limited);
         let mut attempts: Vec<futures::future::BoxFuture<'_, Result<(First, Kept)>>> = Vec::new();
         let discovery = Discovery::default();
+        let retry = self.node_options.is_none();
         for kind in plan {
+            let mut options = self
+                .node_options
+                .clone()
+                .unwrap_or_else(|| rpc::ConnectionOptions::default_for_quick_tunnel(&host.settings.client_version));
+            options.replace_existing = replace;
             let auth = &self.auth;
             let runtime = runtime.clone();
             let ingress = ingress.clone();
@@ -46,9 +52,8 @@ impl EdgeDial {
                         pod_quic::probe::probe(&addrs, pod_quic::probe::WAIT).await?;
                     }
                     let endpoint = quic_dial::build_endpoint(&host.tls, &host.settings.words.protocol)?;
-                    let version = &host.settings.client_version;
                     let (conn, control, location) = register(&host.report, retry, || {
-                        connect_once(&endpoint, auth, tunnel_id, index, replace, &edges, version)
+                        connect_once(&endpoint, auth, tunnel_id, index, &edges, &options)
                     })
                     .await?;
                     Ok((First::Quic(edges, endpoint, conn, control, location), None))
@@ -58,8 +63,6 @@ impl EdgeDial {
                     let edges = direct_targets(&host, &discovery).await?;
                     let through = relay.as_ref().map(|r| format!(" through the relay {}", r.dial.label()));
                     leg_waits(&host, *kind, &edges, through.as_deref().unwrap_or(""));
-                    let mut options = rpc::ConnectionOptions::default_for_quick_tunnel(&host.settings.client_version);
-                    options.replace_existing = replace;
                     let leg = register(&host.report, retry, || {
                         let (runtime, ingress) = (runtime.clone(), ingress.clone());
                         crate::edge_h2::connect(
@@ -79,9 +82,8 @@ impl EdgeDial {
                 LegKind::QuicWarp => Box::pin(async move {
                     let (edges, link, endpoint) = warp_targets(&host, &discovery).await?;
                     leg_waits(&host, *kind, &edges, " through WARP");
-                    let version = &host.settings.client_version;
                     let (conn, control, location) = register(&host.report, retry, || {
-                        connect_once(&endpoint, auth, tunnel_id, index, replace, &edges, version)
+                        connect_once(&endpoint, auth, tunnel_id, index, &edges, &options)
                     })
                     .await?;
                     let kept = Some(link);

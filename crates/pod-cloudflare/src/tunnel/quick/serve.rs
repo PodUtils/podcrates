@@ -26,11 +26,19 @@ pub(super) async fn until_loss(
                     biased;
                     _ = stopping(stop) => {
                         control.shutdown_graceful(SHUTDOWN_GRACE).await;
+                        let _ = tokio::time::timeout(Duration::from_secs(2), conn.closed()).await;
                         conn.close(0u32.into(), b"shutdown");
                         return None;
                     }
-                    _ = control.closed() => return Some(("the QUIC registration stream closed".into(), None)),
-                    _ = source.closed() => return Some(("the WARP session closed".into(), None)),
+                    _ = control.closed() => {
+                        let reason = conn.close_reason().map_or_else(|| "the QUIC registration stream closed".into(), |err| err.to_string());
+                        conn.close(0u32.into(), b"registration closed");
+                        return Some((reason, None));
+                    }
+                    _ = source.closed() => {
+                        conn.close(0u32.into(), b"session closed");
+                        return Some(("the WARP session closed".into(), None));
+                    }
                     accepted = conn.accept_bi() => match accepted {
                         Ok((send, recv)) => {
                             tokio::spawn(proxy::serve_quic_stream(dial.runtime.clone(), dial.ingress.clone(), send, recv, true));
@@ -44,9 +52,7 @@ pub(super) async fn until_loss(
             let reason = tokio::select! {
                 biased;
                 _ = stopping(stop) => {
-                    leg.control.shutdown_graceful(SHUTDOWN_GRACE).await;
-                    leg.serve.abort();
-                    let _ = leg.serve.await;
+                    close_h2(leg).await;
                     return None;
                 }
                 _ = leg.control.closed() => {
@@ -66,11 +72,17 @@ pub(super) async fn until_loss(
                     _ = done => {}
                     _ = tokio::time::sleep(crate::edge_h2::DRAIN_LIMIT) => {}
                 }
-                leg.control.shutdown_graceful(SHUTDOWN_GRACE).await;
-                leg.serve.abort();
-                let _ = leg.serve.await;
+                close_h2(leg).await;
             });
             Some((reason, Some(Drain { stop, task })))
         }
+    }
+}
+
+async fn close_h2(mut leg: crate::edge_h2::H2Leg) {
+    leg.control.shutdown_graceful(SHUTDOWN_GRACE).await;
+    if tokio::time::timeout(Duration::from_secs(2), &mut leg.serve).await.is_err() {
+        leg.serve.abort();
+        let _ = leg.serve.await;
     }
 }

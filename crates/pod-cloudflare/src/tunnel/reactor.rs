@@ -16,9 +16,8 @@ pub(super) async fn connect_once(
     auth: &rpc::TunnelAuth,
     tunnel_id: Uuid,
     conn_index: u8,
-    replace_existing: bool,
     edges: &[edge::EdgeAddr],
-    client_version: &str,
+    options: &rpc::ConnectionOptions,
 ) -> Result<(noq::Connection, rpc::ControlSession, String)> {
     if edges.is_empty() {
         bail!(Stage::Connect, Class::Config, "no edge addresses to dial");
@@ -28,11 +27,8 @@ pub(super) async fn connect_once(
     let conn =
         quic_dial::dial_any(endpoint, &edges[..candidates]).await.context("QUIC handshake with the Cloudflare edge")?;
 
-    let mut options = rpc::ConnectionOptions::default_for_quick_tunnel(client_version);
-    options.replace_existing = replace_existing;
-
     let (details, control) =
-        tokio::time::timeout(REGISTER_TIMEOUT, rpc::register_connection(&conn, auth, tunnel_id, conn_index, &options))
+        tokio::time::timeout(REGISTER_TIMEOUT, rpc::register_connection(&conn, auth, tunnel_id, conn_index, options))
             .await
             .map_err(|_| crate::fail::new(Stage::EdgeRegister, Class::Timeout, "register_connection timed out"))??;
     Ok((conn, control, details.location))
@@ -128,7 +124,9 @@ pub(super) async fn reactor(
             let result = async {
                 let endpoint = source.endpoint(attempt).await?;
                 let version = &runtime.host().settings.client_version;
-                connect_once(&endpoint, &auth, tunnel_id, conn_index, true, &edges, version).await
+                let mut options = rpc::ConnectionOptions::default_for_quick_tunnel(version);
+                options.replace_existing = true;
+                connect_once(&endpoint, &auth, tunnel_id, conn_index, &edges, &options).await
             }
             .await;
             match result {

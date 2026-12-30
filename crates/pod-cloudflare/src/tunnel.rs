@@ -236,8 +236,14 @@ impl Tunnel {
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
         let (legs, stopped) = Legs::new();
         let mut tasks = Vec::new();
-        let dial = EdgeDial { runtime: runtime.clone(), ingress: ingress.clone(), auth: auth.clone(), tunnel_id };
-        let won = match dial.race(&plan, failover, 0, false, true).await {
+        let dial = EdgeDial {
+            runtime: runtime.clone(),
+            ingress: ingress.clone(),
+            auth: auth.clone(),
+            tunnel_id,
+            node_options: None,
+        };
+        let won = match dial.race(&plan, failover, 0, false).await {
             Ok(won) => won,
             Err(failed) => return Err(no_leg_worked(&plan, failed)),
         };
@@ -300,7 +306,8 @@ impl Tunnel {
                             }
                         };
                         let version = &runtime.host().settings.client_version;
-                        match connect_once(&endpoint, &auth, tunnel_id, index, false, &edges, version).await {
+                        let options = rpc::ConnectionOptions::default_for_quick_tunnel(version);
+                        match connect_once(&endpoint, &auth, tunnel_id, index, &edges, &options).await {
                             Ok((conn, control, location)) => {
                                 metrics.connection_opened();
                                 let text = format!("the edge connection {index} registered at {location}");

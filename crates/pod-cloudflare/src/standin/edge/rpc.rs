@@ -132,6 +132,7 @@ fn register(
         secret,
         tunnel_id: Uuid::from_slice(&tunnel_id).unwrap_or_default(),
         features: client.get_text_list(1)?,
+        client_id: client.get_data(0)?,
         accepted,
         leg: leg.name(),
     });

@@ -89,6 +89,12 @@ fn the_second_connection_and_a_handoff_use_the_issued_tunnel() {
             .await
             .unwrap()
             .unwrap();
+        {
+            let registrations = standin.edge.registrations.lock().unwrap();
+            assert_eq!(registrations.len(), 2);
+            assert_eq!(registrations[0].client_id.len(), 16);
+            assert!(registrations[0].client_id == registrations[1].client_id);
+        }
         let mut resume = config(&standin);
         resume.issued = Some(handle.issued().clone());
         handle.shutdown().await;
@@ -107,4 +113,20 @@ fn the_start_future_fits_a_node_session() {
     let future = start_quick(Arc::new(host), config(&standin));
     let size = std::mem::size_of_val(&future);
     assert!(size <= 10 << 10, "{size} bytes");
+}
+
+#[test]
+fn a_retryable_registration_does_not_request_another_name() {
+    pod_testkit::need_loopback!();
+    let standin = Standin::start();
+    standin.edge.script([Reply::RefuseRetry { cause: "name still pending".into(), after: Duration::ZERO }]);
+    let (host, _) = standin.host(true, None);
+    standin.block_on(async {
+        let began = std::time::Instant::now();
+        let handle = start_quick(Arc::new(host), config(&standin)).await.unwrap();
+        assert!(began.elapsed() >= Duration::from_secs(1));
+        assert_eq!(standin.api.hits(), 1);
+        assert_eq!(standin.edge.registrations.lock().unwrap().len(), 2);
+        handle.shutdown().await;
+    });
 }
