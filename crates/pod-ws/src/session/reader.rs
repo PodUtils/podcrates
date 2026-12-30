@@ -49,8 +49,8 @@ pub(super) struct Reader<S> {
     pub(super) read_buf: Vec<u8>,
     /// The most bytes of one read ([`super::RelaySession::with_read_chunk`]).
     pub(super) read_chunk: usize,
-    /// Bytes came since the last rest, so `pending` can hold a large buffer.
-    pub(super) awake: bool,
+    /// The largest socket read since the last rest. Short frames need little space.
+    pub(super) largest_read: usize,
     pub(super) close_received: bool,
     /// A fragmented message being reassembled: its opcode and payload so far.
     pub(super) partial: Option<(u8, Body)>,
@@ -63,10 +63,14 @@ impl<S: AsyncRead> Reader<S> {
     /// One read of the socket into `pending`: the count of its bytes, 0 at the
     /// end. A drop of the future loses no byte.
     pub(super) async fn read(&mut self) -> std::io::Result<usize> {
-        let most = if self.awake { self.read_chunk } else { self.read_chunk.min(FIRST_READ) };
+        let most = if self.largest_read.max(self.pending.len()) >= FIRST_READ {
+            self.read_chunk
+        } else {
+            self.read_chunk.min(FIRST_READ)
+        };
         self.pending.reserve(most);
         let read = self.half.read_buf(&mut (&mut self.pending).limit(most)).await?;
-        self.awake |= read > 0;
+        self.largest_read = self.largest_read.max(read);
         Ok(read)
     }
 }
@@ -74,7 +78,7 @@ impl<S: AsyncRead> Reader<S> {
 impl<S> Reader<S> {
     /// Nothing came for a time: the buffers go, but for a part of a frame.
     pub(super) fn rest(&mut self) {
-        self.awake = false;
+        self.largest_read = 0;
         self.read_buf = Vec::new();
         if self.pending.is_empty() {
             self.pending = BytesMut::new();
@@ -112,6 +116,26 @@ impl<S> Reader<S> {
                 Ok(None)
             }
             (opcode, None) => Ok(Some(Message { opcode, body })),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::session::RelaySession;
+    use tokio::io::AsyncWriteExt;
+
+    #[tokio::test]
+    async fn short_frames_keep_socket_reads_small() {
+        let (socket, mut peer) = tokio::io::duplex(8192);
+        let session = RelaySession::new(socket, Vec::new(), None, Duration::from_secs(1));
+        let mut reader = session.reader.lock().await;
+        for _ in 0..3 {
+            peer.write_all(b"key").await.unwrap();
+            assert_eq!(reader.read().await.unwrap(), 3);
+            assert!(reader.pending.capacity() <= FIRST_READ * 2);
+            reader.pending.clear();
         }
     }
 }

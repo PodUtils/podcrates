@@ -9,7 +9,7 @@ impl<S> RelaySession<S> {
     /// again with a small read.
     pub fn with_read_chunk(mut self, bytes: usize) -> Self {
         let reader = self.reader.get_mut();
-        (reader.read_chunk, reader.read_buf, reader.awake) = (bytes.max(1), Vec::new(), false);
+        (reader.read_chunk, reader.read_buf, reader.largest_read) = (bytes.max(1), Vec::new(), 0);
         self
     }
 

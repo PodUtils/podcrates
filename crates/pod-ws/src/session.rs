@@ -154,7 +154,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
                 pending: buf,
                 read_buf: Vec::new(),
                 read_chunk: READ_CHUNK,
-                awake: false,
+                largest_read: 0,
                 close_received: false,
                 partial: None,
                 ahead: Ahead::counted_by(ahead.clone()),
@@ -431,7 +431,7 @@ impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
         };
         let started = tokio::time::Instant::now();
         let mut read = None;
-        if reader.idle.is_none_or(|limit| limit > REST) && (reader.awake || self.pool.kept() > 0) {
+        if reader.idle.is_none_or(|limit| limit > REST) && (reader.largest_read > 0 || self.pool.kept() > 0) {
             read = tokio::time::timeout(REST, reader.read()).await.ok();
             if read.is_none() {
                 reader.rest();
