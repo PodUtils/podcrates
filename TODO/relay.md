@@ -20588,7 +20588,7 @@ sh scripts/plant-each.sh relay-t4641-a-ping-waits-for-the-writer
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -20612,6 +20612,15 @@ stand-in the slow part with no doubt. Keep the bound of 4 MiB as the sign that t
 ```sh
 cargo test -p pod-relay --all-features --test reverse_window
 ```
+
+## Done
+
+2026-12-30, commit `e8d254e0e`. The window is right and the test was wrong: a receiver that is fast enough drains its
+queue, so a small backlog is no sign of a small window. The same window of 6 MiB gave peaks of 4,065,039 and 1,114,554
+bytes with a stand-in that does not sleep. Now each receiver waits until its queue has held 5 MiB, inside a time limit of
+the whole session. The bounds of 4 MiB and 8 MiB stay. The test passed 30 of 30 times alone and 30 of 30 times beside a
+load of all processors. With a window of 4 MiB at both ends it fails.
+Test: `a_published_queue_is_used_past_the_buffer_and_never_passed`.
 
 # T-4650: CI runs the proofs that a change needs
 
@@ -20732,3 +20741,45 @@ cargo test -p pod-ways --all-features
 `a_session_returns_from_a_rescue_road_and_stays`, `doors_of_a_dead_relay_come_back_spread_and_seldom`. Not proven: real
 roads; the tests use made-up ones.
 
+# T-4654: `pod-session`: a dial does not make the stack of a session large
+
+**Source:** the `ci` run 52663310313 on `f21b90e5e`, 2026-12-30.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A session over HTTP/1.1 through piping-server-rust overflowed the stack of 2 MiB of its thread in a debug build:
+`a_session_carries_1_mib_each_way_over_http_1_1_through_piping_server_rust`.
+
+## Premise
+
+- Measured, the smallest stack on which the test passes: 1,768 KiB on `v0.99.0`, 2,764 KiB on `05dbf6526`, 2,092 KiB on
+  `ed5032c0f`. In a release build `ed5032c0f` needs 376 KiB.
+- `05dbf6526` puts the first dial and greeting inside the step that tries again. The dial is in two futures, each of
+  about 140 KB. There is no recursion.
+- The reader of HTTP/1.1 kept an array of 16 KiB across an await.
+- A host with no `POD_PIPING_TEST_RUST` passes the test and does not run it.
+
+## Approach
+
+Put each dial on the heap where the session takes the connector of the caller. Read into the buffer of the body. Hold the
+size of the public futures under a limit in tests that need no server.
+
+## Prove
+
+```sh
+POD_PIPING_TEST_JS=... POD_PIPING_TEST_RUST=... cargo test -p pod-piping --test piping
+cargo test -p pod-session --all-features --test session_size
+cargo test -p pod-piping -p pod-derp -p pod-iroh -p pod-relay --all-features --test road_size
+```
+
+## Done
+
+2026-12-30, commit `92650e900`. The smallest stack is 472 KiB in a debug build and 96 KiB in a release build. The future of
+a dial, of a session over a road and of a node stay below 16 KiB, and those of `pod-session` below 10 KiB. Not measured:
+Windows and macOS, and a whole program. Tests: `a_session_carries_1_mib_each_way_over_http_1_1_through_piping_server_rust`,
+`the_client_futures_are_small`, `the_node_future_is_small`, `the_handshake_and_the_far_end_are_small`.
