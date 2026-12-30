@@ -67,4 +67,15 @@ fn errors_name_the_key_and_line() {
         assert!(why.contains(key) && why.contains("line 2"), "{why}");
     }
     assert!(Rules::parse("{} {}", &roads()).is_err());
+    // No key of a file can write to the terminal.
+    for body in [r#"{"\u001b[2Jorder":[]}"#, r#"{"limits":{"\u0007\u202eiroh":{}}}"#, r#"{"a\nb":0,"a\nb":0}"#] {
+        let why = Rules::parse(body, &roads()).unwrap_err();
+        assert!(!why.chars().any(|c| c.is_control() || c == '\u{202e}'), "{why:?}");
+    }
+    // A file that was cut anywhere gives an error, never the rules of a part.
+    let whole = r#"{"forbid":["mail"],"limits":{"derp":{"bytes":8}},"public":false}"#;
+    assert!(Rules::parse(whole, &roads()).is_ok());
+    for end in 0..whole.len() {
+        assert!(Rules::parse(&whole[..end], &roads()).is_err(), "{end}");
+    }
 }

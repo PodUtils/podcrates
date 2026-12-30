@@ -172,7 +172,8 @@ struct Input<'a> {
 
 impl Input<'_> {
     fn error(&self, key: &str, why: &str) -> String {
-        format!("line {}, {key}: {why}", self.line)
+        // The file can come from another place: its words must not move the cursor.
+        pod_core::text::one_line(&format!("line {}, {key}: {why}", self.line))
     }
 
     fn space(&mut self) {
