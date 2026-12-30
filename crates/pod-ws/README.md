@@ -76,7 +76,7 @@ copies the payload one time into a buffer of the pool.
 
 | Bound | Value |
 | --- | --- |
-| The bytes that a pool keeps | 2 MiB, in 64 buffers |
+| The bytes that a pool keeps | 4 MiB, in 128 buffers |
 | The largest buffer that it keeps | 128 KiB |
 | A payload that has a buffer of its own | 4 KiB or less |
 | A buffer that no message needed | goes after one second, at the next message or when nothing comes |

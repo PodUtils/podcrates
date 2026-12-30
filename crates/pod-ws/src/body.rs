@@ -38,8 +38,8 @@ const STEP: usize = 1 << 10;
 /// The bytes and the buffers that a pool keeps, and the largest one that it
 /// keeps. A fast stream has a queue of messages in flight, whose length moves:
 /// the pool holds the buffers between two peaks of it.
-const KEPT: usize = 2 << 20;
-const COUNT: usize = 64;
+const KEPT: usize = 4 << 20;
+const COUNT: usize = 128;
 const LARGEST: usize = 128 << 10;
 
 /// The buffers of a session that no message uses now.
@@ -409,6 +409,14 @@ mod tests {
         assert!(pool.kept() >= LARGE, "the next message ends the rest");
         drop(pool.take(LARGEST + 1));
         assert!(pool.kept() < 2 * LARGEST, "a very large one is not kept");
+    }
+
+    #[test]
+    fn small_pooled_bodies_obey_the_count_limit() {
+        let pool = Arc::new(Pool::default());
+        let burst: Vec<_> = (0..=COUNT).map(|_| pool.take(SMALL + 1)).collect();
+        drop(burst);
+        assert_eq!(pool.lock().free.len(), COUNT);
     }
 
     #[test]
