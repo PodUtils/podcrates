@@ -5792,6 +5792,7 @@ dependencies = [
  "pod-testkit",
  "pod-tls",
  "pod-ws",
+ "serde",
  "serde_json",
  "tokio",
 ]

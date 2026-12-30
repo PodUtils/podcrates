@@ -194,3 +194,30 @@ its servers, including fallback servers, are private. Give the candidate
 facts to `Rules::facts`. Build the roads and doors from the returned facts.
 Pass `Rules::order()` to `Ways::new`. Use one Ways per session. Each entry
 keeps the remaining `Facts::session_bytes` across races, moves and renewals.
+
+## Measure the roads
+
+Call `Ways::measure` on the Ways that owns the session's byte allowances.
+To include excluded roads, build it with `Rules::ways`. Give that method the
+whole inventory. Its callback takes the configured facts and returns a road
+with those facts, or `None` for a disabled carrier. A file ban or a missing
+seal gives `Forbidden`. A disabled public list or carrier gives `Off`.
+Only allowed roads and rescue roads get a link.
+
+Connection time runs from the dial through the complete session greeting.
+A peer that offers `probe.v1` answers three PINGs before OPEN. Each PONG
+must match its PING. A rate check uploads one block and waits for its ACK.
+It then requests the same block and checks it. The rates include the time
+for the request or acknowledgement. They describe the transfer of that
+block. An older peer gives its usual greeting. The client closes the link
+and reports the connection time with `echo_supported` false.
+
+The default bounds are 10 s per road, 30 s in all, four active links and
+1 MiB of stream reads and writes in all. The caller can lower each.
+Set `rate_bytes` to the payload size in each direction, up to 65528 bytes.
+Zero skips both transfers. Carrier framing is outside the stream count.
+A missing result field means that the check has no measurement for it.
+Dropping the future cancels all active checks.
+
+Run `cargo run -p pod-ways --features serde --example measure` for a
+local peer, one line per road and the same report as JSON.

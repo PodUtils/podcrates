@@ -147,6 +147,7 @@ pub struct Ways {
     pub(crate) roads: Vec<Arc<Entry>>,
     pub(crate) ranks: Vec<Rank>,
     pub(crate) current: Arc<Current>,
+    pub(crate) skipped: Vec<(Facts, crate::measure::Permission)>,
     sealed: bool,
 }
 
@@ -158,7 +159,7 @@ impl Ways {
         let ranks = roads.iter().map(rank).collect();
         let now = Instant::now();
         let roads = roads.into_iter().map(|r| Arc::new(Entry::new(r, events.clone(), now))).collect();
-        Self { roads, ranks, current: Arc::default(), sealed: false }
+        Self { roads, ranks, current: Arc::default(), skipped: Vec::new(), sealed: false }
     }
 
     /// The session of this connection is sealed end to end above the layer,

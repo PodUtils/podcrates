@@ -19,6 +19,7 @@ derp = ["dep:pod-derp", "dep:pod-tls"]
 iroh = ["dep:pod-iroh"]
 
 [dependencies]
+serde = { workspace = true, optional = true }
 pod-iroh = { workspace = true, optional = true }
 serde_json.workspace = true
 pod-core = { workspace = true, features = ["async"] }
@@ -36,3 +37,7 @@ pod-iroh = { workspace = true, features = ["test-relay"] }
 pod-tls.workspace = true
 pod-testkit.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+
+[[example]]
+name = "measure"
+required-features = ["serde"]

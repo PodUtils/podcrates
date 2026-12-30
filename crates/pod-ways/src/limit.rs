@@ -14,8 +14,23 @@ use crate::health::{Entry, lock};
 /// Why a road with no bytes left carries nothing.
 pub(crate) const REACHED: &str = "The road reached its byte limit.";
 
+#[derive(Debug)]
+struct Reached;
+
+impl std::fmt::Display for Reached {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(REACHED)
+    }
+}
+
+impl std::error::Error for Reached {}
+
+pub(crate) fn is_reached(error: &io::Error) -> bool {
+    error.get_ref().is_some_and(|inner| inner.is::<Reached>())
+}
+
 fn reached() -> io::Error {
-    io::Error::new(io::ErrorKind::ConnectionAborted, REACHED)
+    io::Error::new(io::ErrorKind::ConnectionAborted, Reached)
 }
 
 pub(crate) struct Budget {
@@ -42,18 +57,44 @@ impl Budget {
 
 struct Limited {
     io: BoxedIo,
-    entry: Arc<Entry>,
+    allowance: Allowance,
     read_notice: BoxFuture<'static, ()>,
     write_notice: BoxFuture<'static, ()>,
 }
 
+enum Allowance {
+    Session(Arc<Entry>),
+    Check(Arc<Budget>),
+}
+
+impl Allowance {
+    fn budget(&self) -> &Budget {
+        match self {
+            Self::Session(entry) => entry.budget.as_ref().unwrap(),
+            Self::Check(budget) => budget,
+        }
+    }
+
+    fn wrap(self, io: BoxedIo) -> BoxedIo {
+        let budget = self.budget();
+        Box::new(Limited { read_notice: budget.notice(), write_notice: budget.notice(), io, allowance: self })
+    }
+}
+
 pub(crate) fn wrap(io: BoxedIo, entry: Arc<Entry>) -> BoxedIo {
-    let Some(budget) = &entry.budget else { return io };
-    Box::new(Limited { read_notice: budget.notice(), write_notice: budget.notice(), io, entry })
+    if entry.budget.is_some() { Allowance::Session(entry).wrap(io) } else { io }
+}
+
+pub(crate) fn check(io: BoxedIo, budget: Arc<Budget>) -> BoxedIo {
+    Allowance::Check(budget).wrap(io)
 }
 
 impl Budget {
-    fn transfer(&self, entry: &Entry, poll: impl FnOnce(usize) -> Poll<io::Result<usize>>) -> Poll<io::Result<usize>> {
+    fn transfer(
+        &self,
+        allowance: &Allowance,
+        poll: impl FnOnce(usize) -> Poll<io::Result<usize>>,
+    ) -> Poll<io::Result<usize>> {
         // Hold the allowance only for one nonblocking poll. Concurrent links share it.
         let mut left = lock(&self.left);
         if *left == 0 {
@@ -64,7 +105,9 @@ impl Budget {
         if *left == 0 {
             self.spent.send_replace(true);
             drop(left);
-            entry.retire();
+            if let Allowance::Session(entry) = allowance {
+                entry.retire();
+            }
         }
         Poll::Ready(Ok(n))
     }
@@ -76,10 +119,10 @@ impl AsyncRead for Limited {
             return Poll::Ready(Ok(()));
         }
         let this = self.get_mut();
-        if this.entry.spent() || this.read_notice.as_mut().poll(cx).is_ready() {
+        if this.allowance.budget().spent() || this.read_notice.as_mut().poll(cx).is_ready() {
             return Poll::Ready(Err(reached()));
         }
-        let n = ready!(this.entry.budget.as_ref().unwrap().transfer(&this.entry, |left| {
+        let n = ready!(this.allowance.budget().transfer(&this.allowance, |left| {
             let room = buf.remaining().min(left);
             let mut chunk = ReadBuf::new(buf.initialize_unfilled_to(room));
             ready!(Pin::new(&mut this.io).poll_read(cx, &mut chunk))?;
@@ -96,14 +139,12 @@ impl AsyncWrite for Limited {
             return Poll::Ready(Ok(0));
         }
         let this = self.get_mut();
-        if this.entry.spent() || this.write_notice.as_mut().poll(cx).is_ready() {
+        if this.allowance.budget().spent() || this.write_notice.as_mut().poll(cx).is_ready() {
             return Poll::Ready(Err(reached()));
         }
-        this.entry
-            .budget
-            .as_ref()
-            .unwrap()
-            .transfer(&this.entry, |left| Pin::new(&mut this.io).poll_write(cx, &bytes[..left.min(bytes.len())]))
+        this.allowance
+            .budget()
+            .transfer(&this.allowance, |left| Pin::new(&mut this.io).poll_write(cx, &bytes[..left.min(bytes.len())]))
     }
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.io).poll_flush(cx)

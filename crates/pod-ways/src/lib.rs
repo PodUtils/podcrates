@@ -59,6 +59,7 @@ impl Limits {
 /// the last one goes first ([`Ways::link`]), as a refusal by one server says
 /// more than the silence of the others, and a server that has no node for a
 /// good credential says more than a refusal, which a filter can give too.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Cause {
     /// The road does not answer: a dial, a name, a timeout, a server that is
@@ -142,6 +143,7 @@ mod health;
 pub mod iroh;
 mod leave;
 mod limit;
+pub mod measure;
 #[cfg(feature = "relay")]
 pub mod relay;
 mod stand;

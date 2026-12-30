@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use serde_json::{Deserializer, Value};
 
-use crate::Facts;
+use crate::measure::Permission;
+use crate::{Facts, Road, Ways};
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Default)]
 struct Limit {
@@ -142,11 +144,41 @@ impl Rules {
         self.order.as_deref().unwrap_or_default()
     }
 
+    fn excluded(&self, road: &Facts) -> Option<Permission> {
+        if self.forbid.iter().flatten().any(|id| id == &road.id) {
+            Some(Permission::Forbidden)
+        } else {
+            (road.public && !self.public()).then_some(Permission::Off)
+        }
+    }
+
+    /// Build roads from the configured facts. Return None for a disabled carrier.
+    /// Excluded roads keep a place in the measurement report.
+    pub fn ways(
+        &self,
+        inventory: &[Facts],
+        mut build: impl FnMut(Facts) -> Option<Arc<dyn Road>>,
+        events: Arc<dyn pod_core::Events>,
+    ) -> Ways {
+        let mut skipped: Vec<_> = inventory.iter().filter_map(|f| Some((f.clone(), self.excluded(f)?))).collect();
+        let mut roads = Vec::new();
+        for facts in self.facts(inventory) {
+            if let Some(road) = build(facts.clone()) {
+                roads.push(road);
+            } else {
+                skipped.push((facts, Permission::Off));
+            }
+        }
+        let mut ways = Ways::new(roads, self.order(), events);
+        ways.skipped = skipped;
+        ways
+    }
+
     /// The roads in race order, with the carrier's cost and link cap intact.
     pub fn facts(&self, roads: &[Facts]) -> Vec<Facts> {
         let mut result = Vec::new();
         for mut road in roads.iter().cloned() {
-            if road.public && !self.public() || self.forbid.iter().flatten().any(|id| id == &road.id) {
+            if self.excluded(&road).is_some() {
                 continue;
             }
             if let Some(rescue) = &self.rescue {
