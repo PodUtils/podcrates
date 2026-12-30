@@ -51,6 +51,10 @@ pub struct Route {
 /// What the far end of each tunnel saw, and the questions that it drops.
 #[derive(Debug, Default)]
 pub struct Watch {
+    /// The number of sessions to start without a data path.
+    pub silent_first: AtomicUsize,
+    pub open: AtomicUsize,
+    pub peak: AtomicUsize,
     /// The DNS questions on UDP port 53.
     pub dns_questions: AtomicUsize,
     /// The DNS questions on UDP to drop first, with no answer.
@@ -262,10 +266,17 @@ impl Edge {
                 let Ok(tcp) = tokio::net::TcpStream::from_std(tcp) else { continue };
                 tokio::spawn(async move {
                     let Ok(tls) = acceptor.accept(tcp).await else { return };
+                    let open = watch.open.fetch_add(1, Ordering::SeqCst) + 1;
+                    watch.peak.fetch_max(open, Ordering::SeqCst);
+                    let first = watch.silent_first.load(Ordering::SeqCst);
+                    if first > 0 {
+                        seen.silent.store(seen.tunnels.load(Ordering::SeqCst) < first, Ordering::SeqCst);
+                    }
                     let (to_far, from_client) = mpsc::channel(256);
                     let (to_client, from_far) = mpsc::channel(256);
-                    let far = tokio::spawn(far_end(Ends { from_client, to_client }, routes, watch));
+                    let far = tokio::spawn(far_end(Ends { from_client, to_client }, routes, watch.clone()));
                     pod_testkit::masque::serve(tls, Far { to_far, from_far }, seen).await;
+                    watch.open.fetch_sub(1, Ordering::SeqCst);
                     far.abort();
                 });
             }

@@ -72,7 +72,7 @@ struct Inner {
     v4: Option<Ipv4Addr>,
     v6: Option<Ipv6Addr>,
     closed: Closed,
-    pumps: Vec<JoinHandle<()>>,
+    pumps: Pumps,
     next_port: AtomicU16,
     resolvers: Vec<IpAddr>,
     dns_cache: Arc<crate::dns::DnsCache>,
@@ -86,11 +86,35 @@ struct Inner {
     note: OnceLock<Arc<dyn std::any::Any + Send + Sync>>,
 }
 
-impl Drop for Inner {
-    fn drop(&mut self) {
-        for pump in &self.pumps {
+struct Pumps {
+    tasks: Vec<JoinHandle<()>>,
+    closing: tokio::sync::watch::Sender<()>,
+}
+
+impl Pumps {
+    fn stop(&self) {
+        let _ = self.closing.send(());
+        for pump in &self.tasks {
             pump.abort();
         }
+    }
+}
+
+impl Drop for Pumps {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// An abort can interrupt a send. The stream then needs a reset.
+struct Sender {
+    tx: MasqueTx,
+    _sending: tokio::sync::watch::Receiver<()>,
+}
+
+impl Drop for Sender {
+    fn drop(&mut self) {
+        let _ = self.tx.close();
     }
 }
 
@@ -174,9 +198,14 @@ impl WarpNet {
     /// the session stop. A second close keeps the first cause.
     pub fn close(&self, why: &str) {
         self.inner.closed.mark(why.to_string());
-        for pump in &self.inner.pumps {
-            pump.abort();
-        }
+        self.inner.pumps.stop();
+    }
+
+    /// End the request. Give the HTTP/2 peer up to one second to end its
+    /// response. Call this before the runtime stops.
+    pub async fn shutdown(&self, why: &str) {
+        self.close(why);
+        let _ = tokio::time::timeout(Duration::from_secs(1), self.inner.pumps.closing.closed()).await;
     }
 
     /// The failure of a new operation on a closed session.
@@ -406,7 +435,7 @@ fn pumps(
     report: Report,
     ours: Vec<IpAddr>,
     every: Duration,
-) -> Vec<JoinHandle<()>> {
+) -> Pumps {
     let mut tasks = Vec::new();
     // PodUtils/podnet issue 112: a stack whose reactor stopped, also by a
     // panic, carries nothing: the session is closed.
@@ -429,7 +458,13 @@ fn pumps(
     let (receive_done, received) = tokio::sync::oneshot::channel::<()>();
     let outbound = stack.link_out();
     let send_closed = closed.clone();
+    // WireGuard has no close message. HTTP/3 closes the connection locally.
+    let (closing, sending) = tokio::sync::watch::channel(());
+    let wait = !tx.is_h3() && !tx.is_wg();
+    let mut receiving = sending.clone();
+    let mut sender = Sender { tx, _sending: sending };
     tasks.push(tokio::spawn(async move {
+        let tx = &mut sender.tx;
         // One vector for each batch of the session, not one for each.
         let mut batch: Vec<Vec<u8>> = Vec::new();
         let why = loop {
@@ -451,7 +486,7 @@ fn pumps(
     }));
     let inbound = stack.link_in();
     let recv_closed = closed.clone();
-    tasks.push(tokio::spawn(async move {
+    let receive = async move {
         let why = loop {
             let packet = rx.recv_packet().await;
             // PodUtils/podnet issue 121: the addresses that the front door
@@ -469,8 +504,20 @@ fn pumps(
         };
         recv_closed.mark(why);
         drop(receive_done);
-    }));
-    tasks
+    };
+    // A drop of the HTTP/2 response before the request ends can reset the stream.
+    tokio::spawn(async move {
+        tokio::pin!(receive);
+        tokio::select! {
+            () = &mut receive => {}
+            _ = receiving.changed() => {
+                if wait {
+                    let _ = tokio::time::timeout(Duration::from_secs(1), receive).await;
+                }
+            }
+        }
+    });
+    Pumps { tasks, closing }
 }
 
 /// An event for an ADDRESS_ASSIGN: a warning when the front door assigned an

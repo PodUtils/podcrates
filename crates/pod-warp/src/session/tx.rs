@@ -65,12 +65,12 @@ impl MasqueTx {
     }
 
     /// True for a session over HTTP/3.
-    pub(super) fn is_h3(&self) -> bool {
+    pub(crate) fn is_h3(&self) -> bool {
         matches!(self.inner, TxInner::H3 { .. })
     }
 
     /// True for a session over WireGuard.
-    pub(super) fn is_wg(&self) -> bool {
+    pub(crate) fn is_wg(&self) -> bool {
         matches!(self.inner, TxInner::Wg { .. })
     }
 

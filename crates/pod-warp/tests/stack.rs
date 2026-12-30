@@ -250,3 +250,28 @@ async fn a_stream_of_a_session_ends_with_a_reset_after_its_bytes() {
     assert_eq!(syn.0, 2, "{ends:?}");
     assert_eq!(rst.1.wrapping_sub(syn.1), SIZE + 1, "the RST came before the last byte");
 }
+
+/// The edge gets the end of the request on a close and on the last drop.
+#[tokio::test]
+async fn the_edge_gets_the_end_of_the_request() {
+    pod_testkit::need_loopback!();
+    for close in [false, true] {
+        let (_api, served, edge, moved) = world().await;
+        let (settings, _) = common::settings(&format!("http://{}", served.addr()), moved);
+        let net = device(settings).await.connect().await.unwrap();
+        let mut net = Some(net);
+        if close {
+            net.as_ref().unwrap().close("end of the test");
+        } else {
+            drop(net.take());
+        }
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while edge.watch.open.load(Ordering::SeqCst) != 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(edge.seen.ended.load(Ordering::SeqCst), 1, "close = {close}");
+    }
+}

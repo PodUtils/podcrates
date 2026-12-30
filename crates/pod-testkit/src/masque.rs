@@ -29,6 +29,8 @@ pub struct Far {
 pub struct Seen {
     /// The CONNECTs that it answered with 200.
     pub tunnels: AtomicUsize,
+    /// The request bodies that ended without a reset.
+    pub ended: AtomicUsize,
     /// The CONNECTs that it refused.
     pub refused: AtomicUsize,
     /// The headers of the last CONNECT, names in lower case, and its
@@ -111,10 +113,11 @@ where
     seen.tunnels.fetch_add(1, Ordering::SeqCst);
     let silent = seen.silent.load(Ordering::SeqCst);
     let mut body = request.into_body();
-    let to_far = far.to_far.clone();
+    let to_far = far.to_far;
     let inbound = tokio::spawn(async move {
         let mut buf = Vec::new();
-        while let Some(Ok(data)) = body.data().await {
+        while let Some(data) = body.data().await {
+            let Ok(data) = data else { return };
             let _ = body.flow_control().release_capacity(data.len());
             buf.extend_from_slice(&data);
             while let Some((kind, value, used)) = next_capsule(&buf) {
@@ -124,6 +127,7 @@ where
                 buf.drain(..used);
             }
         }
+        seen.ended.fetch_add(1, Ordering::SeqCst);
     });
     while let Some(packet) = far.from_far.recv().await {
         if silent {
@@ -141,6 +145,7 @@ where
             break;
         }
     }
+    let _ = send.send_data(Bytes::new(), true);
     inbound.abort();
 }
 
