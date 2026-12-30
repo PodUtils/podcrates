@@ -18,13 +18,17 @@ pub struct RuleInputs<'a> {
 
 type Given = BTreeMap<String, String>;
 
-fn holds(rule: &Rule, given: &Given) -> bool {
-    let count = |names: &[String]| names.iter().filter(|s| given.contains_key(*s)).count();
+fn key(c: &Command, name: &str) -> String {
+    c.flag(name).map_or_else(|| name.to_owned(), crate::Flag::spelling)
+}
+
+fn holds(c: &Command, rule: &Rule, given: &Given) -> bool {
+    let count = |names: &[String]| names.iter().filter(|s| given.contains_key(&key(c, s))).count();
     match rule {
         Rule::Excludes { flags } => count(flags) <= 1,
         Rule::OneOf { flags, required } => count(flags) == 1 || (!required && count(flags) == 0),
         Rule::Needs { flag, needs, one, value } => {
-            let active = given.get(flag).is_some_and(|v| value.as_ref().is_none_or(|when| v == when));
+            let active = given.get(&key(c, flag)).is_some_and(|v| value.as_ref().is_none_or(|when| v == when));
             !active || if *one { count(needs) > 0 } else { count(needs) == needs.len() }
         }
     }
@@ -60,10 +64,10 @@ fn cases(c: &Command, inputs: &RuleInputs<'_>) -> BTreeSet<Given> {
     for rule in &c.rules {
         for names in subsets(&rule.names()) {
             for context in std::iter::once(&[][..]).chain(inputs.contexts.iter().copied()) {
-                let mut given: Given = context.iter().chain(&names).map(|n| (n.to_string(), sample(n))).collect();
+                let mut given: Given = context.iter().chain(&names).map(|n| (key(c, n), sample(n))).collect();
                 cases.insert(given.clone());
                 if let Rule::Needs { flag, value: Some(value), .. } = rule
-                    && let Some(v) = given.get_mut(flag)
+                    && let Some(v) = given.get_mut(&key(c, flag))
                 {
                     v.clone_from(value);
                     cases.insert(given);
@@ -78,9 +82,14 @@ fn cases(c: &Command, inputs: &RuleInputs<'_>) -> BTreeSet<Given> {
 /// supplies valid sample values. The check only parses arguments.
 pub fn rule_contracts<'a>(
     manual: &Manual,
-    mut parser: ::clap::Command,
+    parser: ::clap::Command,
     inputs: impl Fn(&Command) -> RuleInputs<'a>,
 ) -> Vec<Finding> {
+    // An environment value must not satisfy a requirement in an argv trial.
+    fn without_env(cmd: ::clap::Command) -> ::clap::Command {
+        cmd.mut_args(|arg| arg.env(None)).mut_subcommands(without_env)
+    }
+    let mut parser = without_env(parser);
     let mut findings = Vec::new();
     for c in manual.commands.iter().filter(|c| !c.rules.is_empty()) {
         let inputs = inputs(c);
@@ -98,7 +107,7 @@ pub fn rule_contracts<'a>(
             }
             argv.extend(inputs.args.iter().map(|a| a.to_string()));
             argv.extend(c.args.iter().filter_map(|a| given.get(&a.name).cloned()));
-            let want = c.rules.iter().all(|rule| holds(rule, &given));
+            let want = c.rules.iter().all(|rule| holds(c, rule, &given));
             positive |= want;
             let parsed = parser.try_get_matches_from_mut(&argv);
             if want != parsed.is_ok() {
