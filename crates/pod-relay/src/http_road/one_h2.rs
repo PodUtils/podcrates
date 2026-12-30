@@ -125,6 +125,7 @@ async fn heard(response: ResponseFuture) -> Heard {
         }
     };
     let status = response.status();
+    let relay = response.headers().contains_key(super::REFUSE);
     let mut recv = response.into_body();
     if status != http::StatusCode::OK {
         let mut body = Vec::new();
@@ -135,7 +136,7 @@ async fn heard(response: ResponseFuture) -> Heard {
         }
         body.truncate(REFUSAL_MAX);
         let words = words(&body, status.canonical_reason().unwrap_or_default());
-        return Heard::Failed(refused(status.as_u16(), words));
+        return Heard::Failed(refused(status.as_u16(), words, relay));
     }
     let mut first = Vec::new();
     while first.len() < MARK.len() {

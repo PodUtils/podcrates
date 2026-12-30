@@ -73,7 +73,7 @@ pub(super) enum Failed {
 /// What the answer's head and its first bytes said.
 enum Heard {
     Mark,
-    Refused { status: u16, body: String },
+    Refused(Failed),
     NotCarried(String),
 }
 
@@ -97,11 +97,11 @@ pub(super) fn words(body: &[u8], reason: &str) -> String {
 
 /// A refusal of the form: one that the split form may pass, or the role's
 /// refusal, which another form gets too.
-pub(super) fn refused(status: u16, body: String) -> Failed {
-    if not_served(status) {
+pub(super) fn refused(status: u16, body: String, relay: bool) -> Failed {
+    if !relay && not_served(status) {
         Failed::NotCarried(format!("HTTP {status} {body}"))
     } else {
-        Failed::Stop(ConnectError::Refused { status, body, relay: false })
+        Failed::Stop(ConnectError::Refused { status, body, relay })
     }
 }
 
@@ -164,9 +164,9 @@ async fn on_http1(road: &Road, path: &str, token: &str, extra: &Extra, mut io: B
             tokio::spawn(up(write, from_app, ended.clone()));
             Ok(Opened { stream: app, ended, form: Form::One })
         }
-        Heard::Refused { status, body } => {
+        Heard::Refused(error) => {
             down.abort();
-            Err(refused(status, body))
+            Err(error)
         }
         Heard::NotCarried(why) => {
             down.abort();
@@ -195,7 +195,8 @@ async fn down(
     if head.status != 200 {
         let read = tokio::time::timeout(LIMIT, body.all(REFUSAL_MAX)).await;
         let body = words(&read.ok().and_then(Result::ok).unwrap_or_default(), &head.reason);
-        let _ = tell.send(Heard::Refused { status: head.status, body });
+        let relay = head.header(super::REFUSE).is_some();
+        let _ = tell.send(Heard::Refused(refused(head.status, body, relay)));
         return;
     }
     if head.framing != Framing::Chunked {

@@ -234,3 +234,31 @@ async fn a_planned_stop_ends_a_session_with_1012_and_waits_until_its_client_was_
         assert_eq!(ended.get(), Some(End::Closed { code: 1012, reason: "relay restarting".into() }), "{form:?}");
     }
 }
+
+#[tokio::test]
+async fn a_blocked_port_does_not_disable_the_one_form() {
+    pod_testkit::need_loopback!();
+    use pod_relay::http_road::Tuning;
+    use pod_relay::http_road::client::{self, Target};
+    use pod_ws::ConnectError;
+
+    let (role, token) = role().await;
+    let road = road(role.port, "relay.test");
+    let to = Target { host: "target.invalid", port: 25, family: None };
+    for form in [None, Some(Form::One), Some(Form::Split), Some(Form::Serial)] {
+        for layer in [false, true] {
+            let (who, result) = if layer {
+                ("layer", client::open_layer(&road, &to, &token, form, Tuning::default()).await)
+            } else {
+                ("http", client::open(&road, &to, &token, form, Tuning::default()).await)
+            };
+            assert_eq!(road.learned.held("relay.test"), None);
+            let error = result.err().expect("a blocked port");
+            assert!(
+                matches!(&error, ConnectError::Refused { status: 400, relay: true, body }
+                if body == &format!("{who}: port 25 is blocked")),
+                "{error:?}"
+            );
+        }
+    }
+}

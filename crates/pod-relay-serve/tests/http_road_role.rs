@@ -163,4 +163,6 @@ async fn an_exchange_names_its_batch_and_each_refusal_its_reason() {
     let (status, text) = raw(role.port, &ask("POST", "/v1/http/open/127.0.0.1/25", &minted, "")).await;
     assert_eq!(status, 400);
     assert!(body(&text).contains("http: port 25 is blocked"));
+    assert_eq!(header(&text, "X-Refuse"), Some("not allowed"));
+    assert_eq!(header(&text, pod_ws::client::ANSWER_HEADER), Some(pod_ws::client::ANSWER));
 }

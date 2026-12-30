@@ -74,10 +74,21 @@ pub fn refuse(status: u16, words: &str, headers: &[(&str, String)], keep: bool) 
 /// that the client tells it from a hop's trouble: `full` asks for the same
 /// request later, the others stop the session.
 pub fn refusal(reason: Refusal, words: &str, headers: &[(&str, String)], keep: bool) -> Vec<u8> {
+    refusal_with_status(reason.status(), reason, words, headers, keep)
+}
+
+/// A bad target takes 400 and still carries the policy refusal.
+pub(super) fn refusal_with_status(
+    status: u16,
+    reason: Refusal,
+    words: &str,
+    headers: &[(&str, String)],
+    keep: bool,
+) -> Vec<u8> {
     let mut all = headers.to_vec();
     all.push((REFUSE, reason.word().to_string()));
     all.push((pod_ws::client::ANSWER_HEADER, pod_ws::client::ANSWER.to_string()));
-    refuse(reason.status(), words, &all, keep)
+    refuse(status, words, &all, keep)
 }
 
 /// `410` for a session that ended, with its code and reason in `X-Close`;
