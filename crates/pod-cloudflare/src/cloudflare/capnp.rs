@@ -304,6 +304,13 @@ impl Message {
     where
         R: tokio::io::AsyncRead + Unpin,
     {
+        Self::read_limited(reader, MAX_MESSAGE_BYTES).await
+    }
+
+    pub(crate) async fn read_limited<R: tokio::io::AsyncRead + Unpin>(
+        reader: &mut R,
+        limit: usize,
+    ) -> Result<Option<Self>> {
         use tokio::io::AsyncReadExt;
         let mut first = [0u8; 4];
         match reader.read_exact(&mut first).await {
@@ -313,15 +320,15 @@ impl Message {
                 return Err(crate::fail::caused(Stage::EdgeStream, Class::of_io(err.kind()), "reading a message", err));
             }
         }
-        Self::read_after(first, reader).await.map(Some)
+        Self::read_after(first, reader, limit).await.map(Some)
     }
 
-    async fn read_after<R>(first: [u8; 4], reader: &mut R) -> Result<Self>
+    async fn read_after<R>(first: [u8; 4], reader: &mut R, limit: usize) -> Result<Self>
     where
         R: tokio::io::AsyncRead + Unpin,
     {
         use tokio::io::AsyncReadExt;
-        let count = u32::from_le_bytes(first) as usize + 1;
+        let count = (u32::from_le_bytes(first) as usize).saturating_add(1);
         if count > MAX_SEGMENTS {
             bail!(Stage::EdgeStream, Class::Protocol, "the message has {count} segments");
         }
@@ -336,7 +343,7 @@ impl Message {
             let size = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
             total = total.saturating_add(size.saturating_mul(8));
         }
-        if total > MAX_MESSAGE_BYTES {
+        if total > limit {
             bail!(Stage::EdgeStream, Class::Protocol, "the message is {total} bytes");
         }
         let start = bytes.len();
@@ -356,7 +363,7 @@ impl Message {
         tokio::io::AsyncReadExt::read_exact(&mut compat, &mut first)
             .await
             .io_fail(Stage::EdgeStream, "segment count")?;
-        Self::read_after(first, &mut compat).await
+        Self::read_after(first, &mut compat, MAX_MESSAGE_BYTES).await
     }
 
     /// The root struct.

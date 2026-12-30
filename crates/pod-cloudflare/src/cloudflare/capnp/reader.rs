@@ -117,6 +117,15 @@ impl<'a> StructReader<'a> {
         String::from_utf8(bytes).or_fail(Stage::EdgeStream, Class::Protocol, "Text is not UTF-8")
     }
 
+    /// A promise with a transform does not name the whole bootstrap capability.
+    pub(crate) fn empty_transform(&self) -> Result<bool> {
+        Ok(match self.pointer(0)? {
+            Target::Null => true,
+            Target::List { elem: ELEM_COMPOSITE, count: 0, tag, .. } => tag as u32 == 0,
+            _ => false,
+        })
+    }
+
     /// The `List(Struct)` in pointer `index` (empty for a null pointer).
     pub fn get_struct_list(&self, index: u16) -> Result<Vec<StructReader<'a>>> {
         match self.pointer(index)? {

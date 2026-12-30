@@ -33,7 +33,7 @@ pub(super) async fn until_loss(
                     _ = source.closed() => return Some(("the WARP session closed".into(), None)),
                     accepted = conn.accept_bi() => match accepted {
                         Ok((send, recv)) => {
-                            tokio::spawn(proxy::serve_stream(dial.runtime.clone(), dial.ingress.clone(), send, recv));
+                            tokio::spawn(proxy::serve_quic_stream(dial.runtime.clone(), dial.ingress.clone(), send, recv, true));
                         }
                         Err(err) => return Some((format!("the QUIC edge connection closed: {err}"), None)),
                     }

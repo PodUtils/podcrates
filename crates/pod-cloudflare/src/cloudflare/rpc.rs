@@ -12,6 +12,8 @@
 //! The edge uses the bootstrap of the client as a liveness check. Without an answer,
 //! the edge marks the tunnel as down.
 
+mod push;
+pub(crate) use push::serve_push;
 mod message;
 pub(crate) use message::*;
 

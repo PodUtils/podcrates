@@ -81,3 +81,9 @@ file 9fb1ffa897a3f949edb19ff8a787b13307526b6f tests/standin/proxy.rs -> crates/p
 file e86cd81e0e8058b472db5963a0aa77dc617242d7 tools/check-upstream.py -> crates/pod-cloudflare/tools/check-upstream.py
 file 22aab50dcdff5d8e7952adcbdd7e5c80b3c41902 tools/check-header-oracle.sh -> crates/pod-cloudflare/tools/check-header-oracle.sh
 file 6ebf852fc9d6242ad6424b87ca1215c2cc027120 tools/header-oracle.txt -> crates/pod-cloudflare/tools/header-oracle.txt
+
+repo PodUtils/podssh 394e1cee6f986f5779c47a20da8b0d80032c2c63
+file 60a65f0dfbe7aa4258eb515e93746d5acb01df8b crates/podssh-relay/tests/fixtures/quick/rpc-bootstrap.bin -> crates/pod-cloudflare/tests/fixtures/push/rpc-bootstrap.bin
+file 858dc1f4b60b133a072630ad05d791232f4a0a13 crates/podssh-relay/tests/fixtures/quick/rpc-call-update-configuration-imported.bin -> crates/pod-cloudflare/tests/fixtures/push/rpc-call-update-configuration-imported.bin
+file 845c3b49bfa553fcb614f2ccba9acbdb1a93135c crates/podssh-relay/tests/fixtures/quick/rpc-call-update-configuration.bin -> crates/pod-cloudflare/tests/fixtures/push/rpc-call-update-configuration.bin
+file a9c71e6590f3f2d8af22320185739467b4961488 crates/podssh-relay/tests/fixtures/quick/rpc-return-update-configuration.bin -> crates/pod-cloudflare/tests/fixtures/push/rpc-return-update-configuration.bin

@@ -85,11 +85,16 @@ impl Runtime {
 }
 
 /// Handle one inbound stream. An error goes to the log, never to the edge.
-pub async fn serve_stream(
+pub async fn serve_stream(runtime: Arc<Runtime>, ingress: Arc<Ingress>, send: noq::SendStream, recv: noq::RecvStream) {
+    serve_quic_stream(runtime, ingress, send, recv, false).await;
+}
+
+pub(crate) async fn serve_quic_stream(
     runtime: Arc<Runtime>,
     ingress: Arc<Ingress>,
     mut send: noq::SendStream,
     mut recv: noq::RecvStream,
+    node: bool,
 ) {
     let mut signature = [0u8; 6];
     if let Err(err) = recv.read_exact(&mut signature).await {
@@ -97,6 +102,12 @@ pub async fn serve_stream(
         return;
     }
     if signature == crate::cloudflare::RPC_STREAM_SIGNATURE {
+        if node {
+            if let Err(err) = crate::cloudflare::rpc::serve_push(&mut recv, &mut send).await {
+                tracing::debug!(error = %err.chain(), "the configuration stream ended");
+            }
+            return;
+        }
         // The edge calls the connector (a configuration push). The client serves
         // no RPC on such a stream: reset it, so the edge gets an answer at
         // once.
