@@ -60,9 +60,6 @@ pub fn scaled(d: Duration) -> Duration {
 /// path holds at most 107 bytes (`sun_path`), and the longest leaf is 27.
 const SOCKET_DIR_MAX: usize = 80;
 
-/// The longest socket path (`sun_path` holds 108 bytes with the NUL).
-const SOCKET_PATH_MAX: usize = 107;
-
 /// A directory path for the Unix sockets of a test: `name` and the process
 /// id under the temporary directory, or under `/tmp` when that path is too
 /// long for a socket path. The caller makes the directory.
@@ -75,11 +72,23 @@ pub fn socket_dir(name: &str) -> std::path::PathBuf {
 /// A socket path that fits `sun_path`: `leaf` under the temporary
 /// directory, or under `/tmp` when the temporary directory is long.
 pub fn socket_path(leaf: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir();
-    if dir.as_os_str().len() + 1 + leaf.len() > SOCKET_PATH_MAX {
-        std::path::Path::new("/tmp").join(leaf)
-    } else {
-        dir.join(leaf)
+    socket_path_in(&std::env::temp_dir(), leaf, if cfg!(target_vendor = "apple") { 104 } else { 108 })
+}
+
+fn socket_path_in(dir: &std::path::Path, leaf: &str, room: usize) -> std::path::PathBuf {
+    let path = dir.join(leaf);
+    if path.as_os_str().len() >= room { std::path::Path::new("/tmp").join(leaf) } else { path }
+}
+
+#[test]
+fn a_socket_name_leaves_room_for_the_nul() {
+    use std::path::Path;
+    let dir = Path::new("/long");
+    for room in [104, 108] {
+        let leaf = "a".repeat(room - 1 - dir.as_os_str().len() - 1);
+        assert_eq!(socket_path_in(dir, &leaf, room), dir.join(&leaf));
+        let longer = format!("{leaf}b");
+        assert_eq!(socket_path_in(dir, &longer, room), Path::new("/tmp").join(&longer));
     }
 }
 
