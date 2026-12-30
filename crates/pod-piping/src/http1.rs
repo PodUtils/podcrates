@@ -206,8 +206,8 @@ fn size(line: &[u8]) -> Result<u64, String> {
 
 /// Read once more into `buf`; `false` at the end of the stream.
 async fn fill<R: AsyncRead + Unpin>(io: &mut R, buf: &mut Vec<u8>) -> Result<bool, String> {
-    let mut chunk = [0u8; READ];
-    let n = io.read(&mut chunk).await.map_err(|e| e.to_string())?;
-    buf.extend_from_slice(&chunk[..n]);
+    // Read into the body's buffer. A local array stays in each dial future.
+    buf.reserve(READ);
+    let n = io.take(READ as u64).read_buf(buf).await.map_err(|e| e.to_string())?;
     Ok(n > 0)
 }

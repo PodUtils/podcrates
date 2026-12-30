@@ -96,3 +96,14 @@ pub mod switches;
 pub mod tamper;
 pub mod vectors;
 pub mod watchdog;
+
+/// Check the future without a server or a runtime. The caller can nest
+/// several futures, and a debug build can copy each one many times.
+/// The roads allow 16 KiB each, 1/64 of a 1 MiB stack. The session
+/// inside a road has a smaller limit of 10 KiB.
+#[track_caller]
+pub fn check_future<A, F: Future>(limit: usize, _: impl FnOnce(A) -> F) {
+    let bytes = size_of::<F>();
+    eprintln!("{}: {bytes} bytes", std::any::type_name::<F>());
+    assert!(bytes < limit, "{bytes} bytes, limit {limit}");
+}

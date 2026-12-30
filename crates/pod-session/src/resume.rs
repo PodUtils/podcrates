@@ -178,6 +178,9 @@ where
     F: Future<Output = Next<L>>,
     N: FnMut(Note),
 {
+    // A dial can be large. Keep it out of the spare and retry futures
+    // even while the caller builds them on the stack.
+    let mut connect = |ended: &Ended| Box::pin(connect(ended));
     let mut parts = client.into_parts();
     // `--no-resume`: no resume, no move and no spare link.
     let layer = if parts.settings.resumes { parts.layer.take() } else { None };
