@@ -294,11 +294,14 @@ impl Legs {
                 Ok(Some(link)) => return Next::Link(link),
                 Ok(None) => self.relays.over(),
                 Err(missed)
-                    if missed.0.iter().all(|(_, miss)| match miss {
-                        Miss::Connect(pod_ws::ConnectError::Refused { status: 401 | 403, .. }) => true,
-                        Miss::Unheard { over, .. } => over.is_some(),
-                        _ => false,
-                    }) =>
+                    if !self.replacement_wait.is_zero()
+                        && missed.0.iter().all(|(_, miss)| {
+                            matches!(
+                                miss,
+                                Miss::Connect(pod_ws::ConnectError::Refused { status: 401 | 403, .. })
+                                    | Miss::Unheard { over: Some(_), .. }
+                            )
+                        }) =>
                 {
                     missed.to_string()
                 }
