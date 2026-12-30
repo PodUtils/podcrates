@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use pod_core::BoxFuture;
 use pod_session::probe::{ECHOES, MAX_BYTES, Probe};
-use tokio::time::{Instant, timeout_at};
+use tokio::time::{Instant, sleep_until};
 
 use crate::health::Entry;
 use crate::limit::{self, Budget};
@@ -141,6 +141,15 @@ fn rate(bytes: usize, elapsed: Duration) -> Option<f64> {
     (!elapsed.is_zero()).then(|| bytes as f64 / elapsed.as_secs_f64())
 }
 
+// On a late poll the reply and the timer can both be ready.
+async fn before<T>(end: Instant, work: impl Future<Output = T>) -> Result<T, ()> {
+    tokio::select! {
+        biased;
+        () = sleep_until(end) => Err(()),
+        result = work => (Instant::now() < end).then_some(result).ok_or(()),
+    }
+}
+
 async fn attempt(entry: &Arc<Entry>, row: &mut Measurement, bounds: Bounds, end: Instant, budget: Arc<Budget>) {
     let start = Instant::now();
     if budget.spent() || entry.spent() {
@@ -155,17 +164,17 @@ async fn attempt(entry: &Arc<Entry>, row: &mut Measurement, bounds: Bounds, end:
     let greeting_end = entry.road.facts().greeting_limit.map_or(end, |d| start + d.min(end - start));
     let work = async {
         let late = |cause| Miss::Again(cause, "The road timed out before the greeting.".into());
-        let io = timeout_at(greeting_end, entry.road.link()).await.map_err(|_| late(Cause::Away))??;
+        let io = before(greeting_end, entry.road.link()).await.map_err(|_| late(Cause::Away))??;
         let io = limit::check(limit::wrap(io, entry.clone()), budget);
-        let probe =
-            timeout_at(greeting_end, Probe::greet(io)).await.map_err(|_| late(Cause::Offline))?.map_err(failed)?;
+        let probe = before(greeting_end, Probe::greet(io)).await.map_err(|_| late(Cause::Offline))?.map_err(failed)?;
         row.connected = Some(start.elapsed());
         row.echo_supported = Some(probe.is_some());
         let Some(mut probe) = probe else { return Ok(()) };
+        let late = |_| Miss::Again(Cause::Offline, "The check reached its time limit.".into());
         let mut times = [Duration::ZERO; ECHOES];
         for (i, sample) in times.iter_mut().enumerate() {
             let sent = Instant::now();
-            probe.echo(1 + i as u64).await.map_err(failed)?;
+            before(end, probe.echo(1 + i as u64)).await.map_err(late)?.map_err(failed)?;
             *sample = sent.elapsed();
         }
         times.sort_unstable();
@@ -174,18 +183,16 @@ async fn attempt(entry: &Arc<Entry>, row: &mut Measurement, bounds: Bounds, end:
         let bytes = bounds.rate_bytes.min(MAX_BYTES);
         if bytes > 0 {
             let sent = Instant::now();
-            probe.upload(bytes).await.map_err(failed)?;
+            before(end, probe.upload(bytes)).await.map_err(late)?.map_err(failed)?;
             row.upload_bytes_per_sec = rate(bytes, sent.elapsed());
             let sent = Instant::now();
-            probe.download(bytes).await.map_err(failed)?;
+            before(end, probe.download(bytes)).await.map_err(late)?.map_err(failed)?;
             row.download_bytes_per_sec = rate(bytes, sent.elapsed());
         }
         Ok::<_, Miss>(())
     };
-    match timeout_at(end, work).await {
-        Ok(Ok(())) => {}
-        Ok(Err(miss)) => row.fail(miss.cause(), miss.to_string()),
-        Err(_) => row.fail(Cause::Offline, "The check reached its time limit."),
+    if let Err(miss) = work.await {
+        row.fail(miss.cause(), miss.to_string());
     }
 }
 

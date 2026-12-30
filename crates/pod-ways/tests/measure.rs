@@ -198,3 +198,25 @@ async fn a_greeting_limit_covers_the_dial_and_a_later_timeout_keeps_the_greeting
     expect(&mut peer, Record::Ping { value: 1 }).await;
     assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_late_poll_cannot_turn_an_expired_greeting_into_success() {
+    for file in [false, true] {
+        let peers = Peers::default();
+        let rules = if file { r#"{"limits":{"silent":{"greeting_ms":7}}}"# } else { "{}" };
+        let ways = build(rules, &["silent"], &peers);
+        let total = if file { MS * 100 } else { MS * 7 };
+        let mut check = Box::pin(ways.measure(Bounds { total, ..Bounds::default() }));
+        tokio::select! {
+            biased;
+            _ = &mut check => panic!("the silent link completed"),
+            () = std::future::ready(()) => {}
+        }
+        tokio::time::advance(MS * 15).await;
+        let mut peer = peers.lock().unwrap().pop().unwrap();
+        peer.write_all(&hello(false)).await.unwrap();
+        let rows = check.await;
+        assert!(rows[0].connected.is_none(), "{:?}", rows[0]);
+        assert_eq!(rows[0].failure.as_ref().unwrap().cause, Cause::Offline);
+    }
+}
