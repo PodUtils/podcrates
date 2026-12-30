@@ -1,11 +1,5 @@
-//! `pod-relay`'s own node and operator against the reverse road of the
-//! daemon, as podssh's tests of its relay role run them: two sessions at
-//! once carry their bytes whole; a slow operator meets the contract's bound,
-//! `1011 relay backpressure` at 8 MiB, while the node's other session goes
-//! on; a renewal by the node token or the stop token keeps the pair past its
-//! old end; a node renews its pair by itself; a
-//! planned stop's `1012` sends the node back to its pair; a node's `close`
-//! of a session comes back to it.
+//! The reverse road carries concurrent sessions through backpressure, pair
+//! renewals and planned stops. These tests run both the node and the operator.
 
 mod reverse_harness;
 
@@ -261,6 +255,10 @@ async fn a_renewal_by_the_stop_or_the_node_token_extends_the_pair_and_keeps_its_
             assert!(expires(&by_stop.1) >= expires(&by_node.1), "never earlier: {by_node:?} {by_stop:?}");
             // Past the old end.
             tokio::time::sleep(Duration::from_secs(4)).await;
+            // The node can renew again before the status request.
+            let (status, body) = role.http("POST", &path, Some(node_token.as_str())).await;
+            assert_eq!(status, 200);
+            assert!(expires(&body) > expires(&by_stop.1));
             by_stop
         };
         let (held, held_end) = tokio::io::duplex(64 * 1024);
@@ -283,7 +281,8 @@ async fn a_renewal_by_the_stop_or_the_node_token_extends_the_pair_and_keeps_its_
     assert!(!role.said("reverse expired"), "the role ended the renewed pair at its old end");
     assert_eq!(status, 200, "the connect token past the old end: {body}");
     let presence: serde_json::Value = serde_json::from_str(&body).unwrap();
-    assert_eq!((presence["online"].as_bool(), presence["expires"].as_u64()), (Some(true), Some(until)), "{body}");
+    assert_eq!(presence["online"].as_bool(), Some(true), "{body}");
+    assert!(presence["expires"].as_u64().is_some_and(|end| end >= until), "{body}");
     assert_eq!(Sha256::digest(&got), Sha256::digest(pattern(64 * 1024, 5)), "{outcome:?}");
     assert!(outcome.is_success(), "{outcome:?}");
     assert!(matches!(exit, Exit::Stopped), "{exit:?}");
