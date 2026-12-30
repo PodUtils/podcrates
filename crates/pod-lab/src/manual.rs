@@ -3,7 +3,7 @@
 //! table of the profiles and the examples. The help of each command and
 //! `podlab man` come from it.
 
-use pod_manual::{Example, Group, Manual, Table};
+use pod_manual::{Example, Flag, Group, Manual, Table};
 
 use crate::PROFILES;
 
@@ -65,6 +65,15 @@ pub fn manual(cmd: clap::Command) -> Manual {
     m.see_also =
         vec![s("pod-hostprobe: the probe rows that a profile names."), s("https://github.com/PodUtils/podcrates")];
     if let Some(root) = m.commands.iter_mut().find(|c| c.path.is_empty()) {
+        // Child dispatch reads the first argument before clap runs.
+        let settings = crate::Settings::default();
+        let [probe, lab] = settings.child_flags();
+        for (flag, value, help) in [
+            (probe, "ROW", "The parent uses this option to run one probe row."),
+            (lab, "ARGS...", "The parent uses this option to start a lab with its private arguments."),
+        ] {
+            root.flags.push(Flag { value: Some(value.into()), ..Flag::long(flag.trim_start_matches("--"), help) });
+        }
         root.lead = vec![
             example("podlab list", "List each profile."),
             example("podlab check PROFILE", "Check a profile on this host."),

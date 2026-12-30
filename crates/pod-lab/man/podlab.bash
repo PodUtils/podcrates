@@ -11,6 +11,7 @@ _pod_manual_70_6f_64_6c_61_62() {
             '0:check') node=2 ;;
             '0:run') node=3 ;;
             '0:man') node=4 ;;
+            '0:--podlab-probe-child'|'0:--podlab-lab') pending=$word ;;
             '2:--report'|'2:--network'|'2:--network-other'|'2:--network-literal'|'2:--network-closed') pending=$word ;;
             '3:--allow-connect'|'3:--serve'|'3:--serve-ca'|'3:--expect-exit'|'3:--expect-stderr') pending=$word ;;
         esac
@@ -20,7 +21,7 @@ _pod_manual_70_6f_64_6c_61_62() {
         esac
     else
         case $node in
-            0) choices=('list' 'check' 'run' 'man' '-V' '--version' '-h' '--help') ;;
+            0) choices=('list' 'check' 'run' 'man' '-V' '--version' '-h' '--help' '--podlab-probe-child' '--podlab-lab') ;;
             1) choices=('-h' '--help') ;;
             2) choices=('--report' '--network' '--network-other' '--network-literal' '--network-closed' '-h' '--help') ;;
             3) choices=('--partial' '--allow-connect' '--way-out' '--serve' '--serve-ca' '--expect-exit' '--expect-stderr' '-h' '--help') ;;

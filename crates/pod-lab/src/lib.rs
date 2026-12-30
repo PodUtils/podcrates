@@ -96,6 +96,14 @@ impl Default for Settings {
     }
 }
 
+#[cfg(target_os = "linux")]
+impl Settings {
+    /// The first argument of a probe child and of a lab child, in that order.
+    pub fn child_flags(&self) -> [&str; 2] {
+        [&self.hostprobe.child_flag, &self.lab_flag]
+    }
+}
+
 /// The start of a binary that runs a lab: where the first argument is the
 /// flag of a probe child or of the lab process, do that work and exit; else
 /// return. Call it first in `main`, before a thread starts.
@@ -103,11 +111,12 @@ impl Default for Settings {
 pub fn dispatch(settings: &Settings) {
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let first = args.get(1).and_then(|a| a.to_str());
-    if first == Some(settings.hostprobe.child_flag.as_str()) {
+    let [probe, lab] = settings.child_flags();
+    if first == Some(probe) {
         let name = args.get(2).and_then(|a| a.to_str()).unwrap_or("");
         std::process::exit(pod_hostprobe::run_child(name, &mut std::io::stdout()));
     }
-    if first == Some(settings.lab_flag.as_str()) {
+    if first == Some(lab) {
         lab_main(settings, &args[2..]);
     }
 }

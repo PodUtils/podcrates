@@ -38,18 +38,25 @@ fn each_text_of_the_manual_keeps_the_rules() {
 /// `--help` of each command itself, from the model.
 #[test]
 fn the_manual_agrees_with_the_parser() {
-    assert_none(pod_manual::clap::all_flags_agree(&manual(), super::cli::command()));
+    let settings = pod_lab::Settings::default();
+    assert_none(pod_manual::clap::all_flags_agree_with(&manual(), super::cli::command(), |path, parser| {
+        if path.is_empty() {
+            for flag in settings.child_flags() {
+                parser
+                    .flags
+                    .push(pod_manual::check::ParserFlag { spellings: vec![flag.to_owned()], takes_value: true });
+            }
+        }
+    }));
 }
 
 #[test]
 fn the_parser_enforces_the_rules() {
     use pod_manual::clap::{RuleInputs, rule_contracts};
+    let ip = std::net::Ipv6Addr::LOCALHOST.to_string();
+    let networks = [("--network", "example:80"), ("--network-literal", ip.as_str())];
     assert_none(rule_contracts(&manual(), super::cli::command(), |c| match c.name().as_str() {
-        "check" => RuleInputs {
-            args: &["sample"],
-            values: &[("--network", "example:80"), ("--network-literal", "::1")],
-            ..RuleInputs::default()
-        },
+        "check" => RuleInputs { args: &["sample"], values: &networks, ..RuleInputs::default() },
         "run" => {
             RuleInputs { args: &["sample", "--", "sample"], values: &[("--serve", "12345")], ..RuleInputs::default() }
         }

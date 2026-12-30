@@ -165,20 +165,36 @@ pub fn read(mut cmd: ::clap::Command) -> Manual {
 /// The binary answers `-h` and `--help` of each command itself, from the
 /// model, so each command of the parser takes them.
 pub fn flags_agree(manual: &Manual, cmd: ::clap::Command) -> Vec<Finding> {
-    agree(manual, cmd, false)
+    agree(manual, cmd, false, |_, _| {})
 }
 
 /// Check every spelling, including hidden flags and aliases. Use this
 /// check for programs that document the whole parser.
 pub fn all_flags_agree(manual: &Manual, cmd: ::clap::Command) -> Vec<Finding> {
-    agree(manual, cmd, true)
+    all_flags_agree_with(manual, cmd, |_, _| {})
 }
 
-fn agree(manual: &Manual, cmd: ::clap::Command, all: bool) -> Vec<Finding> {
+/// Include options that the program handles before clap. The callback
+/// adds those parser rows at the command path where they are accepted.
+pub fn all_flags_agree_with(
+    manual: &Manual,
+    cmd: ::clap::Command,
+    add: impl Fn(&[String], &mut ParserCommand),
+) -> Vec<Finding> {
+    agree(manual, cmd, true, add)
+}
+
+fn agree(
+    manual: &Manual,
+    cmd: ::clap::Command,
+    all: bool,
+    add: impl Fn(&[String], &mut ParserCommand),
+) -> Vec<Finding> {
     let parser = parser_rows(cmd, all);
     crate::check::flags(manual, |path: &[String]| {
         let mut c = parser(path)?;
         c.flags.push(ParserFlag { spellings: vec!["-h".into(), "--help".into()], takes_value: false });
+        add(path, &mut c);
         Some(c)
     })
 }
