@@ -292,7 +292,7 @@ async fn the_end_frame_is_for_a_client_that_asked_and_for_the_end_alone() {
     assert_eq!(next(&client).await.map(|f| f.0), Some(OPCODE_BINARY), "no hello");
     client.send_text(end_frame::END).await.unwrap();
     let (_, close) = until_close(&client, Duration::from_secs(15)).await;
-    assert_eq!(close, (Some(1003), "text frames are not accepted".to_string()));
+    assert_eq!(close, (Some(1003), "unsupported frame type".to_string()));
     for query in ["?end=frame", "?end=frame&dial=lazy"] {
         let port = late(Duration::from_secs(5), true).await;
         let client = role.socket(&format!("/connect/127.0.0.1/{port}{query}"), &token()).await.expect("a session");
@@ -318,7 +318,7 @@ async fn a_frame_past_262144_bytes_gets_1009_and_a_text_frame_1003() {
     let text = role.socket(&path, &token()).await.expect("a forward session");
     text.send_text("hello").await.unwrap();
     let (_, close) = until_close(&text, Duration::from_secs(15)).await;
-    assert_eq!(close, (Some(1003), "text frames are not accepted".to_string()));
+    assert_eq!(close, (Some(1003), "unsupported frame type".to_string()));
     // `?dial=lazy` reads the first frame before the dial: the same 1009.
     let lazy = role.socket(&format!("{path}?dial=lazy"), &token()).await.expect("a lazy session");
     lazy.send_binary(&vec![1u8; 262_145]).await.unwrap();

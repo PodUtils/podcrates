@@ -151,7 +151,7 @@ pub(super) async fn pump<S, R, W>(
                             ended = true;
                         }
                     }
-                    _ => return End::Close(1003, "text frames are not accepted".into()),
+                    _ => return End::Close(1003, "unsupported frame type".into()),
                 }
             }
         }
