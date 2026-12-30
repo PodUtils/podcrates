@@ -79,9 +79,8 @@ impl Buffers {
     }
 
     /// The zeroed buffer of a packet of `size` bytes that goes to the pump.
-    pub(crate) fn packet(&self, size: usize) -> Vec<u8> {
-        let returned = self.lock().returned;
-        if !returned {
+    pub(crate) fn packet(&self, size: usize, loopback: bool) -> Vec<u8> {
+        if !loopback && !self.lock().returned {
             // A buffer of the class would cost the size of the class each time.
             return vec![0; size];
         }
@@ -184,10 +183,10 @@ mod tests {
     fn a_packet_has_its_own_size_until_the_pump_gives_one_back() {
         let pool = Buffers::default();
         pool.keep(pool.take(1280));
-        let first = pool.packet(1280);
+        let first = pool.packet(1280, false);
         assert_eq!((first.capacity(), first.len()), (1280, 1280));
         pool.give(first);
-        let next = pool.packet(1280);
+        let next = pool.packet(1280, false);
         assert_eq!((next.capacity(), next.len(), pool.free_bytes()), (2048, 1280, 0));
         assert!(next.iter().all(|byte| *byte == 0));
     }

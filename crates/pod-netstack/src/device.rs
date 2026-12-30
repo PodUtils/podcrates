@@ -344,7 +344,7 @@ impl TxToken for LinkTx {
     where
         F: FnOnce(&mut [u8]) -> R,
     {
-        let mut buffer = self.buffers.packet(len);
+        let mut buffer = self.buffers.packet(len, self.rx.is_some());
         let result = f(&mut buffer);
         #[cfg(test)]
         crate::stack::planted::outbound(&buffer);

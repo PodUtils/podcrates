@@ -22,6 +22,18 @@ fn loopback_device_feeds_itself() {
 }
 
 #[test]
+fn loopback_uses_its_packet_buffer_again() {
+    let mut device = LinkDevice::loopback(1500);
+    for _ in 0..2 {
+        device.transmit(Instant::ZERO).unwrap().consume(1500, |bytes| bytes.fill(7));
+        let (rx, _) = device.receive(Instant::ZERO).unwrap();
+        rx.consume(|bytes| assert_eq!(bytes, [7; 1500]));
+    }
+    assert_eq!(device.buffers().made(), 1);
+    assert_eq!(device.buffers().free_bytes(), 2048);
+}
+
+#[test]
 fn tunnel_device_queues_outbound() {
     let mut device = LinkDevice::tunnel(1280);
     let outbound = device.outbound();
