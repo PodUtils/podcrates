@@ -41,7 +41,7 @@ pub use crate::services::default_quick_service;
 /// The anonymous provisioning response, with only the fields that the crate
 /// uses. The `QuickTunnel` of cloudflared also has `name`; the crate does not
 /// use it.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct QuickTunnel {
     /// The tunnel UUID.
     pub id: String,
@@ -52,6 +52,12 @@ pub struct QuickTunnel {
     /// The 32-byte tunnel secret in base64. cloudflared sends it to the edge
     /// as it is (`connection.Credentials.TunnelSecret`), with no hash.
     pub secret: String,
+}
+
+impl std::fmt::Debug for QuickTunnel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("QuickTunnel").field("hostname", &self.hostname).finish_non_exhaustive()
+    }
 }
 
 impl QuickTunnel {

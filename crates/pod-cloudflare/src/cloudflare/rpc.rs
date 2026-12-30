@@ -100,13 +100,20 @@ pub struct ControlSession {
 }
 
 impl ControlSession {
+    pub(crate) async fn closed(&mut self) {
+        let _ = (&mut self.task).await;
+    }
+
     /// Send `unregisterConnection`, wait for the answer up to `grace`, then
     /// close the control stream.
     pub async fn shutdown_graceful(mut self, grace: Duration) {
         if let Some(tx) = self.shutdown.take() {
             let _ = tx.send(grace);
         }
-        let _ = tokio::time::timeout(grace + Duration::from_secs(1), &mut self.task).await;
+        if tokio::time::timeout(grace + Duration::from_secs(1), &mut self.task).await.is_err() {
+            self.task.abort();
+            let _ = (&mut self.task).await;
+        }
     }
 }
 
@@ -151,10 +158,12 @@ where
     let (shutdown_tx, shutdown_rx) = oneshot::channel();
     let mut session = Session { writer, incoming, answers: HashMap::new(), next_question: 0 };
     let register = encode_register(auth, tunnel_id, conn_index, options);
+    let reader = pod_core::abort::AbortOnDrop::new(reader_task);
     let task = tokio::spawn(async move {
+        let _reader = reader;
         session.run(register, result_tx, shutdown_rx).await;
-        reader_task.abort();
     });
+    let control = ControlSession { shutdown: Some(shutdown_tx), task };
     let details = tokio::time::timeout(DEFAULT_RPC_TIMEOUT, result_rx)
         .await
         .map_err(|_| crate::fail::new(Stage::EdgeRegister, Class::Timeout, "registerConnection timed out"))?
@@ -166,7 +175,7 @@ where
             )
         })??;
     info!(uuid = %details.uuid, location = %details.location, conn_index, "registered with the edge");
-    Ok((details, ControlSession { shutdown: Some(shutdown_tx), task }))
+    Ok((details, control))
 }
 
 async fn read_loop<R>(mut reader: R, tx: mpsc::Sender<Message>)

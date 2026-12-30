@@ -1,6 +1,10 @@
 //! The tunnel engine: credentials, edge registration, HA reactors, reconnect
 //! and dispatch to the service runtime.
 
+mod dial;
+mod quick;
+use dial::EdgeDial;
+pub use quick::{QuickConfig, QuickHandle, QuickState, start_quick};
 mod handle;
 mod plan;
 mod reactor;
@@ -232,72 +236,8 @@ impl Tunnel {
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
         let (legs, stopped) = Legs::new();
         let mut tasks = Vec::new();
-        type Kept = Option<Arc<WarpLink>>;
-        let limited = plan.len() > 1 && failover == crate::race::Failover::Serial;
-        let limit = |kind: LegKind| attempt_limit(kind).filter(|_| limited);
-        let mut attempts: Vec<futures::future::BoxFuture<'_, Result<(First, Kept)>>> = Vec::new();
-        let discovery = Discovery::default();
-        for kind in &plan {
-            let auth = &auth;
-            let runtime = runtime.clone();
-            let ingress = ingress.clone();
-            let (host, discovery) = (host.clone(), discovery.clone());
-            let attempt: futures::future::BoxFuture<'_, Result<(First, Kept)>> = match kind {
-                LegKind::QuicDirect => Box::pin(bounded(limit(*kind), async move {
-                    let edges = direct_targets(&host, &discovery).await?;
-                    leg_waits(&host, *kind, &edges, "");
-                    let endpoint = quic_dial::build_endpoint(&host.tls, &host.settings.words.protocol)?;
-                    let version = &host.settings.client_version;
-                    let (conn, control, location) = register_retrying_with(&host.report, || {
-                        connect_once(&endpoint, auth, tunnel_id, 0, false, &edges, version)
-                    })
-                    .await?;
-                    Ok((First::Quic(edges, endpoint, conn, control, location), None))
-                })),
-                LegKind::H2Direct | LegKind::H2Relay => Box::pin(bounded(limit(*kind), async move {
-                    let relay = relay_for(*kind, &host)?;
-                    let edges = direct_targets(&host, &discovery).await?;
-                    let through = relay.as_ref().map(|r| format!(" through the relay {}", r.dial.label()));
-                    leg_waits(&host, *kind, &edges, through.as_deref().unwrap_or(""));
-                    let options = rpc::ConnectionOptions::default_for_quick_tunnel(&host.settings.client_version);
-                    let leg = register_retrying_with(&host.report, || {
-                        let (runtime, ingress) = (runtime.clone(), ingress.clone());
-                        crate::edge_h2::connect(&edges, auth, tunnel_id, 0, &options, runtime, ingress, relay.as_ref())
-                    })
-                    .await?;
-                    Ok((First::H2(edges, leg, relay), None))
-                })),
-                LegKind::QuicWarp => Box::pin(async move {
-                    let (edges, link, endpoint) = warp_targets(&host, &discovery).await?;
-                    leg_waits(&host, *kind, &edges, " through WARP");
-                    let version = &host.settings.client_version;
-                    let (conn, control, location) = register_retrying_with(&host.report, || {
-                        connect_once(&endpoint, auth, tunnel_id, 0, false, &edges, version)
-                    })
-                    .await?;
-                    let kept = Some(link);
-                    Ok((First::Quic(edges, endpoint, conn, control, location), kept))
-                }),
-            };
-            attempts.push(attempt);
-        }
-        // A loser that also registered: unregister it, then close it.
-        let close = |index: usize, (first, _kept): (First, Kept)| -> futures::future::BoxFuture<'static, ()> {
-            Box::pin(async move {
-                info!(attempt = index, "closing a second registered leg");
-                match first {
-                    First::Quic(_, _, conn, control, _) => {
-                        control.shutdown_graceful(Duration::from_secs(2)).await;
-                        conn.close(0u32.into(), b"another leg won");
-                    }
-                    First::H2(_, leg, _) => {
-                        leg.control.shutdown_graceful(Duration::from_secs(2)).await;
-                        leg.serve.abort();
-                    }
-                }
-            })
-        };
-        let won = match crate::race::race(attempts, failover, close).await {
+        let dial = EdgeDial { runtime: runtime.clone(), ingress: ingress.clone(), auth: auth.clone(), tunnel_id };
+        let won = match dial.race(&plan, failover, 0, false, true).await {
             Ok(won) => won,
             Err(failed) => return Err(no_leg_worked(&plan, failed)),
         };

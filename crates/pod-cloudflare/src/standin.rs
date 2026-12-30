@@ -50,6 +50,7 @@ pub struct Standin {
     pub api_url: String,
     pub edge: Arc<edge::Edge>,
     pub edge_addr: SocketAddr,
+    quic_endpoint: Option<noq::Endpoint>,
     pub front_addr: SocketAddr,
     pub dir: tempfile::TempDir,
     pub ca_file: PathBuf,
@@ -118,11 +119,14 @@ impl Standin {
         let (listener, edge_addr) = edge::listen_at(edge_at).await?;
         let names = [crate::cloudflare::h2_sni(), crate::cloudflare::quic_sni()];
         edge::serve(edge.clone(), listener, ca.server_config(&names));
-        if let Some(udp) = udp {
+        let quic_endpoint = if let Some(udp) = udp {
             let config = edge::quic_server_config(ca.server_config_alpn(&names, &[crate::cloudflare::quic_alpn()]));
             let endpoint = pod_quic::endpoint::on_socket(udp, Some(config)).map_err(std::io::Error::other)?;
-            edge::serve_quic(edge.clone(), endpoint);
-        }
+            edge::serve_quic(edge.clone(), endpoint.clone());
+            Some(endpoint)
+        } else {
+            None
+        };
         let front_addr = front::serve(edge.clone()).await;
         Ok(Standin {
             runtime: None,
@@ -131,9 +135,17 @@ impl Standin {
             edge,
             edge_addr,
             front_addr,
+            quic_endpoint,
             dir,
             ca_file,
         })
+    }
+
+    /// Close the UDP edge and its registrations. TCP keeps serving.
+    pub fn stop_quic(&self) {
+        if let Some(endpoint) = &self.quic_endpoint {
+            endpoint.close(0u32.into(), b"edge stopped");
+        }
     }
 
     /// Run a future of the stand-in to its end.
