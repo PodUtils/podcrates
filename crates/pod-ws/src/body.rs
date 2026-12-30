@@ -114,9 +114,14 @@ impl Pool {
         Body { bytes, start: ROOM, end: need, pool: Some(self.clone()) }
     }
 
-    fn give(&self, bytes: Vec<u8>) {
+    fn give(&self, mut bytes: Vec<u8>) {
+        if bytes.capacity() > LARGEST {
+            return;
+        }
+        // A fragment can grow the allocation past its length. Reuse and count all of it.
+        bytes.resize(bytes.capacity(), 0);
         let mut kept = self.lock();
-        if kept.rests || bytes.len() > LARGEST {
+        if kept.rests {
             return;
         }
         kept.bytes += bytes.len();
@@ -355,6 +360,22 @@ mod tests {
         assert!(pool.kept() >= LARGE, "the next message ends the rest");
         drop(pool.take(LARGEST + 1));
         assert!(pool.kept() < 2 * LARGEST, "a very large one is not kept");
+    }
+
+    #[test]
+    fn a_fragmented_message_charges_its_capacity_to_the_pool() {
+        let pool = Arc::new(Pool::default());
+        for size in [32 << 10, 96 << 10] {
+            let mut body = pool.take(size);
+            body.append(&[0; 2 << 10]);
+            let capacity = body.bytes.capacity();
+            drop(body);
+            let expected = if capacity <= LARGEST { capacity } else { 0 };
+            assert_eq!(pool.kept(), expected);
+            let _read = pool.take(capacity - ROOM);
+            assert_eq!(pool.kept(), 0);
+            pool.rest();
+        }
     }
 
     /// The buffers of a burst go once the messages after it need fewer, also
