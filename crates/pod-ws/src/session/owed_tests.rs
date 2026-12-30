@@ -177,3 +177,18 @@ async fn bulk_with_pings_goes_both_ways_on_each_stream() {
     let (a, tls, h2) = (ends(a, b), ends(tls.0, tls.1), ends(h2.0, h2.1));
     tokio::join!(bulk_goes_both_ways(a.0, a.1), bulk_goes_both_ways(tls.0, tls.1), bulk_goes_both_ways(h2.0, h2.1));
 }
+
+#[test]
+fn failure_clears_a_partial_frame_and_a_waiting_pong() {
+    let mut state = State {
+        going: Some(Going { frame: vec![0; 7], sent: 1, ping: Some(1) }),
+        pong: Some(vec![5]),
+        asked: 1,
+        ..State::default()
+    };
+    state.fail(SessionError::WriteStalled("full".into()));
+    assert!(state.failed.is_some());
+    assert_eq!(state.lost.as_ref().map(|(number, _)| *number), Some(1));
+    assert_eq!(state.going.map_or(0, |frame| frame.frame.len() - frame.sent), 0);
+    assert!(state.pong.is_none());
+}
