@@ -65,3 +65,11 @@ required-features = ["standin"]
 [[test]]
 name = "writes"
 required-features = ["standin"]
+
+[[test]]
+name = "login"
+required-features = ["standin"]
+
+[[test]]
+name = "store"
+required-features = ["standin"]

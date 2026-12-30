@@ -20,10 +20,10 @@ fn sockmark_refuses_a_bad_mark_or_device_and_keeps_none() {
 }
 
 /// The env variable of the run in a namespace.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "async"))]
 const INNER: &str = "POD_CORE_SOCKMARK_INNER";
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "async"))]
 fn read_opt(fd: i32, opt: i32) -> Vec<u8> {
     let mut buf = [0u8; 32];
     let mut len = buf.len() as libc::socklen_t;

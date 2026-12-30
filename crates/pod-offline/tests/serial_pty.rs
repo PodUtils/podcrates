@@ -3,7 +3,7 @@
 //! A host with no `/dev/ptmx` skips each test with the reason that the
 //! helper prints. A skip is not a failure.
 
-#![cfg(unix)]
+#![cfg(all(unix, feature = "serial"))]
 
 mod common;
 
