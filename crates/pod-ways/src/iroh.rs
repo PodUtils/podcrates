@@ -100,8 +100,10 @@ impl IrohDoor {
     /// Set the node key once so that a retry keeps the ticket valid. `admit` is
     /// asked for each connection, for each stream on it, and for each open
     /// connection when the caller calls `changed` of `changes`, the door that
-    /// the nodes of the process share. A no closes the connection. The session
-    /// can go on over another road: its end-to-end channel ends it.
+    /// the nodes of the process share. A no closes the connection, not the
+    /// session: that waits for a resume until its deadline, or goes on over
+    /// another road with no limit. Only an end-to-end channel above the session
+    /// (`pod_e2e::ends::Node` with the same door) ends it.
     pub fn new(
         facts: Facts,
         mut options: Options,

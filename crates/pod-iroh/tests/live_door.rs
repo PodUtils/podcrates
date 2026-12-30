@@ -96,6 +96,31 @@ async fn a_removed_key_opens_no_session_on_a_connection_that_is_open() {
     road.refused(0).await;
 }
 
+/// A stream that the client spoils before its first byte, or with an unknown
+/// one, does not end the watch of its connection: it takes more sessions, and
+/// a change of the door still closes it. The far end that several roads share
+/// has nothing else that would.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_spoiled_stream_ends_no_watch_of_its_connection() {
+    let (mut road, _relay) = road().await;
+    let _first = road.session(0).await.expect("a session");
+    let _target = road.target().await;
+    for first in [None, Some(0xEE)] {
+        let (mut send, _recv) = road.clients[0].1.open_bi().await.expect("a stream");
+        if let Some(byte) = first {
+            send.write_all(&[byte]).await.expect("a byte");
+            send.finish().expect("the end of the stream");
+        } else {
+            send.reset(0u32.into()).expect("a reset");
+        }
+    }
+    let _second = road.session(0).await.expect("the connection takes one more session");
+    let _other = road.target().await;
+    road.remove(0);
+    road.door.changed();
+    road.refused(0).await;
+}
+
 /// The far end of a target reads its end, and no byte.
 async fn closes(mut target: DuplexStream) {
     let mut rest = Vec::new();

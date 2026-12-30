@@ -54,7 +54,8 @@ where
 /// session, also one that waits for a resume or that goes on over another
 /// road, and shuts its target. A session that a handover brought has no key
 /// here: its end-to-end channel asks for it. `admit` runs on the runtime, so
-/// it must be quick.
+/// it must be quick. When the future is dropped, the open sessions go on, but
+/// their connections take no new stream and hear no change any more.
 #[allow(clippy::too_many_arguments)]
 pub async fn serve_kept<A, O, F, G>(
     endpoint: Endpoint,
@@ -124,8 +125,8 @@ pub async fn serve_kept<A, O, F, G>(
 /// Give each admitted stream, with the key of its client, to a caller that
 /// owns the keeper and its sweep. `admit` is asked for each connection, for
 /// each stream on it, and for each open connection at a change of `door`; a no
-/// closes the connection. A session that waits for a resume, or that goes on
-/// over another road, is for the caller to end. Dropping the listener also
+/// closes the connection. The session itself stays: it waits for a resume until
+/// its deadline, or goes on over another road, so the caller ends it. Dropping the listener also
 /// stops new streams on old connections.
 pub async fn serve_links<G, S, F>(endpoint: Endpoint, admit: G, door: Arc<Door>, serve: S)
 where
@@ -170,7 +171,13 @@ where
                         stream = &mut accepting => break stream,
                     }
                 };
-                let Ok(stream) = stream else { return };
+                let stream = match stream {
+                    Ok(stream) => stream,
+                    Err(_) if connection.close_reason().is_some() => return,
+                    // A stream that the client spoiled: the connection can
+                    // hold others, so its watch goes on.
+                    Err(_) => continue,
+                };
                 // From before the question, for the open of the target.
                 let since = door.changes();
                 if !admit(&key) {

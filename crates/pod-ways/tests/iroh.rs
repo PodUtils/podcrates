@@ -91,8 +91,10 @@ async fn transfer(dir: &std::path::Path) {
     let mut open = iroh.link().await.expect("the node admits this client again");
     listed.store(false, Ordering::Release);
     assert!(changes.changed() > 0, "a connection hears the change");
-    // The change closes the connection that is open.
-    while open.read(&mut [0; 64]).await.is_ok_and(|n| n > 0) {}
+    // The change closes the connection that is open, long before the limit of
+    // a handshake would.
+    let closed = async { while open.read(&mut [0; 64]).await.is_ok_and(|n| n > 0) {} };
+    timeout(Duration::from_secs(5), closed).await.expect("the change closes the connection");
     listed.store(true, Ordering::Release);
     let ways = Arc::new(Ways::new(vec![fake.clone(), iroh], &[], Arc::new(NoEvents)));
     let client =
