@@ -112,3 +112,17 @@ fn a_list_is_written_whole_over_the_copy_and_a_touch_makes_it_fresh() {
     assert!(touch(&dir.join("none")).is_err(), "a touch makes no copy");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_file_of_node_keys_has_a_size_limit() {
+    let dir = dir();
+    let path = dir.join("keys");
+    let mut text = vec![b'#'; 4 << 20];
+    std::fs::write(&path, &text).unwrap();
+    assert!(read_keys(&path).unwrap().is_empty());
+    text.push(b'#');
+    std::fs::write(&path, text).unwrap();
+    let result = read_keys(&path);
+    std::fs::remove_dir_all(dir).unwrap();
+    assert!(result.is_err());
+}

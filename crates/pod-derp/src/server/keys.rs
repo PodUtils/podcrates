@@ -119,9 +119,10 @@ fn key_of(hex: &str) -> Option<Key> {
     Some(Key(raw))
 }
 
-/// The keys of the file at `path`, read now.
+/// Read a regular file of node keys up to 4 MiB.
 pub fn read_keys(path: &Path) -> Result<Vec<Key>, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = pod_core::files::read_public_text(path, 4 << 20)
+        .map_err(|e| format!("{}: {}", path.display(), pod_core::text::file_words(path, &e)))?;
     parse_keys(&text).map_err(|why| format!("{}: {why}", path.display()))
 }
 
