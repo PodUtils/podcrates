@@ -22,6 +22,7 @@ use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use super::doh::Https;
 use super::settings::DnsSettings;
+use super::waiting::Waiting;
 use super::wire;
 use crate::datagram::{DatagramFuture, Datagrams};
 
@@ -34,7 +35,7 @@ type Pending = Arc<Mutex<HashMap<u16, oneshot::Sender<Vec<u8>>>>>;
 /// The dialer's datagram carrier over DNS.
 pub(super) struct DnsClient {
     mtu: usize,
-    up: mpsc::Sender<Vec<u8>>,
+    up: Arc<Waiting>,
     down: AsyncMutex<mpsc::Receiver<Vec<u8>>>,
     /// Its drop ends the reader task.
     _stop: oneshot::Sender<()>,
@@ -59,7 +60,7 @@ impl DnsClient {
     /// `session`.
     pub(super) fn new(path: Path, zone: String, session: u32, settings: DnsSettings) -> Result<DnsClient, String> {
         let mtu = wire::payload_mtu(&zone)?;
-        let (up_tx, up_rx) = mpsc::channel(settings.depth);
+        let up = Arc::new(Waiting::new(settings.depth));
         let (down_tx, down_rx) = mpsc::channel(settings.depth);
         let (stop_tx, stop_rx) = oneshot::channel();
         let route = match path {
@@ -70,8 +71,14 @@ impl DnsClient {
             }
             Path::Https(https) => Route::Https(https),
         };
-        tokio::spawn(drive(Driver { route, zone, session, settings }, up_rx, down_tx));
-        Ok(DnsClient { mtu, up: up_tx, down: AsyncMutex::new(down_rx), _stop: stop_tx })
+        tokio::spawn(drive(Driver { route, zone, session, settings }, up.clone(), down_tx));
+        Ok(DnsClient { mtu, up, down: AsyncMutex::new(down_rx), _stop: stop_tx })
+    }
+}
+
+impl Drop for DnsClient {
+    fn drop(&mut self) {
+        self.up.close();
     }
 }
 
@@ -82,8 +89,7 @@ impl Datagrams for DnsClient {
 
     fn send<'a>(&'a self, datagram: &'a [u8]) -> DatagramFuture<'a, ()> {
         Box::pin(async move {
-            // A full queue loses the datagram, as a lossy carrier does.
-            let _ = self.up.try_send(datagram.to_vec());
+            self.up.push(datagram);
             Ok(())
         })
     }
@@ -152,7 +158,7 @@ async fn idle_wait(last: &mut Option<oneshot::Receiver<()>>, idle: Duration) {
 }
 
 /// Start a query for each datagram up, or a poll when none waits.
-async fn drive(driver: Driver, mut up: mpsc::Receiver<Vec<u8>>, down: mpsc::Sender<Vec<u8>>) {
+async fn drive(driver: Driver, up: Arc<Waiting>, down: mpsc::Sender<Vec<u8>>) {
     let limit = Arc::new(tokio::sync::Semaphore::new(driver.settings.in_flight));
     let period = driver.settings.period();
     let held = !driver.settings.hold.is_zero();
@@ -172,7 +178,7 @@ async fn drive(driver: Driver, mut up: mpsc::Receiver<Vec<u8>>, down: mpsc::Send
         }
         next_at = Instant::now() + period;
         let payload = tokio::select! {
-            d = up.recv() => match d {
+            d = up.next() => match d {
                 Some(d) => {
                     idle = driver.settings.poll_min;
                     d

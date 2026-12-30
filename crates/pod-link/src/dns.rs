@@ -40,6 +40,7 @@ mod doh;
 mod hello;
 mod reply;
 mod server;
+mod waiting;
 mod wire;
 
 pub mod settings;

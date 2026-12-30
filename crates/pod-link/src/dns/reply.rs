@@ -17,6 +17,7 @@ use pod_dns::txt;
 use tokio::sync::{Mutex as AsyncMutex, mpsc};
 use tokio::time::Instant;
 
+use super::waiting::is_ack;
 use crate::datagram::{DatagramFuture, Datagrams};
 
 /// The most polls that one session holds. A further poll answers the oldest
@@ -91,7 +92,16 @@ impl Down {
     /// A datagram down waits.
     pub(super) fn has_data(&mut self) -> bool {
         while let Ok(datagram) = self.rx.try_recv() {
-            self.held.push_back(datagram);
+            // The newest `ACK` says all that an older one does, and it goes
+            // first (`super::waiting`).
+            if is_ack(&datagram) {
+                if self.held.front().is_some_and(|first| is_ack(first)) {
+                    self.held.pop_front();
+                }
+                self.held.push_front(datagram);
+            } else {
+                self.held.push_back(datagram);
+            }
         }
         !self.held.is_empty()
     }
