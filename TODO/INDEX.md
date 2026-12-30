@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1744 entries: 226 open, 74 partial, 11 blocked, 1433 done.**
+**1746 entries: 226 open, 75 partial, 11 blocked, 1434 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 13 | 33 | 0 | 395 | 441 |
+| P1 | 13 | 34 | 0 | 396 | 443 |
 | P2 | 107 | 22 | 7 | 755 | 891 |
 | P3 | 106 | 17 | 4 | 277 | 404 |
-| **All** | 226 | 74 | 11 | 1433 | 1744 |
+| **All** | 226 | 75 | 11 | 1434 | 1746 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1788,6 +1788,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4648](relay.md) | P1 | M | M2 | feature | done | `pod-ways`: the roads of a session and the doors of a node on one keeper |
 | [T-4649](roads.md) | P1 | M | M4 | defect | done | Return a DERP node to its first home and find it after a move |
 | [T-4650](relay.md) | P2 | M | M5 | chore | done | CI runs the proofs that a change needs |
+| [T-4651](relay.md) | P1 | L | M2 | feature | done | `pod-ways`: the roads of the relay and of DERP, with one session over both |
+| [T-4652](relay.md) | P1 | M | M2 | feature | partial | `pod-ways`: the file `ways.json`, limits of bytes, and iroh as a road |
 | [T-4653](relay.md) | P2 | S | M5 | defect | done | `pod-relay`: the test of the published queue fails in some runs |
 | [T-4654](relay.md) | P1 | S | M2 | defect | done | `pod-session`: a dial does not make the stack of a session large |
 | [T-4655](upkeep.md) | P2 | S | M5 | defect | done | `pod-release`: a rollback refuses the binary that an update of the umask 0002 kept |
