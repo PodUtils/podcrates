@@ -42,14 +42,14 @@ enum Cmd {
         #[arg(long, value_name = "OWNER/REPO", requires = "at")]
         repo: Option<String>,
         /// The tag of the release, as v0.77.0.
-        #[arg(long, value_name = "TAG", requires = "repo")]
+        #[arg(long, value_name = "TAG", requires = "repo", conflicts_with = "identity")]
         tag: Option<String>,
         /// The branch of the release workflow, as main, when the workflow
         /// signs on a branch and not on a tag. Each release of the branch
         /// has the same signer: give --commit, or make sure that the files
         /// are of the release that you want. The release index of a branch
         /// signer needs --commit.
-        #[arg(long, value_name = "BRANCH", requires = "repo")]
+        #[arg(long, value_name = "BRANCH", requires = "repo", conflicts_with = "identity")]
         branch: Option<String>,
         /// The start of the commit of the release, 7 to 40 lowercase hex
         /// digits. The certificate of the signer must name a commit that

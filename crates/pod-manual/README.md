@@ -22,6 +22,10 @@ the code, the parser and the files of the repository fails a test.
 | `Manual::named(argv0)`, `Manual::for_repository()`, `Manual::with_help_flags()`, `model::date_of(secs)` | the name of `argv[0]` (podvm as `docker`); no version and no date for a file of a repository; `-h, --help` on each command; the date of a man page from `SOURCE_DATE_EPOCH` |
 | `clap::read(cmd)`, `clap::parser(cmd)` (feature `clap`) | the model of a clap tree, with the variable of each flag and argument (`env`) and its rules (a positional argument by its value name): its groups, its conflicts, and its `requires` and `requires_if` as `Needs` (a `requires` of a group as a need of one of its arguments), found by a parse of each argument alone in a copy of the tree (clap has no getter of them); the rows of its parser for `check::flags` |
 | `text::render`, `roff::render`, `json::document`, `json::read`, `llms::index`, `llms::full`, `llms::from_json` | the writers: plain text, man(7), JSON and its reader, `llms.txt` and `llms-full.txt` |
+| `clap::from_model` (feature `parser`) | build a clap parser from command and argument tables |
+| `clap::all_flags_agree`, `clap::rule_contracts` | check every flag spelling and parse the cases for each option rule |
+| `completion::bash` | write a Bash completion script from the model |
+| `help::on_request` | build the manual only when the arguments can ask for help |
 | `sections::sections`, `sections::find` | the sections of the page: each command, topic and table of facts |
 | `help::request(manual, args)`, `help::render`, `help::answer` | `CLI --help`, `CLI COMMAND --help`, `CLI help COMMAND`, and `--json` |
 | `Request`, `body`, `run` | `CLI man [SECTION...] [--no-pager \| --roff \| --json]`, through the pager |

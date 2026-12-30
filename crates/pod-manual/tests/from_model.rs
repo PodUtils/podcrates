@@ -44,3 +44,15 @@ fn the_model_drives_values_aliases_and_rules() {
         assert!(parse(&format!("sample {words}")).is_err(), "{words}");
     }
 }
+
+#[test]
+fn contracts_detect_a_rule_on_only_one_side() {
+    let cmd = clap::Command::new("sample")
+        .arg(clap::Arg::new("a").long("a").action(clap::ArgAction::SetTrue))
+        .arg(clap::Arg::new("b").long("b").action(clap::ArgAction::SetTrue));
+    let strict = cmd.clone().mut_arg("a", |a| a.conflicts_with("b"));
+    let m = pod_manual::clap::read(strict.clone());
+    let probe = |c| pod_manual::clap::rule_contracts(&m, c, |_| Default::default());
+    assert!(probe(strict).is_empty());
+    assert_eq!(probe(cmd)[0].at, "sample --a --b");
+}

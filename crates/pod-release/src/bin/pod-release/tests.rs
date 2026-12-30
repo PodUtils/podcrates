@@ -45,6 +45,18 @@ fn the_manual_agrees_with_the_parser() {
 }
 
 #[test]
+fn the_parser_enforces_the_rules() {
+    use pod_manual::clap::{RuleInputs, rule_contracts};
+    assert_none(rule_contracts(&manual(), super::Cli::command(), |c| match c.name().as_str() {
+        "verify" => {
+            RuleInputs { args: &["dir"], contexts: &[&["--identity"], &["--repo", "--tag"]], ..RuleInputs::default() }
+        }
+        "sums" => RuleInputs { args: &["dir"], ..RuleInputs::default() },
+        _ => RuleInputs::default(),
+    }));
+}
+
+#[test]
 fn the_generated_files_equal_the_model() {
     for (path, want) in generated_files() {
         assert_none(generated(&path, &want, WRITE));
@@ -113,12 +125,14 @@ fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
         Rule::Needs { flag: "--repo".into(), value: None, needs: vec!["--tag".into(), "--branch".into()], one: true },
         needs("--tag", "--repo"),
         needs("--branch", "--repo"),
+        Rule::Excludes { flags: vec!["--branch".into(), "--identity".into()] },
+        Rule::Excludes { flags: vec!["--identity".into(), "--tag".into()] },
         Rule::Excludes { flags: vec!["--identity".into(), "--workflow".into()] },
         Rule::Excludes { flags: vec!["--issuer".into(), "--repo".into()] },
         Rule::Excludes { flags: vec!["--all".into(), "FILE".into()] },
     ] {
         assert!(verify.contains(&rule), "no {rule:?} in {verify:?}");
     }
-    assert_eq!(verify.len(), 8, "{verify:?}");
+    assert_eq!(verify.len(), 10, "{verify:?}");
     assert!(rules("sums").contains(&Rule::Excludes { flags: vec!["--all".into(), "FILE".into()] }));
 }

@@ -7,9 +7,11 @@
 
 #[cfg(feature = "parser")]
 mod build;
+mod contracts;
 mod needs;
 #[cfg(feature = "parser")]
 pub use build::from_model;
+pub use contracts::{RuleInputs, rule_contracts};
 
 use crate::check::{Finding, ParserCommand, ParserFlag};
 use crate::model::{Arg, Command, Flag, Manual, Rule};

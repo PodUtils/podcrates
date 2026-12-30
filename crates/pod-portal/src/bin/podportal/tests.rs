@@ -52,6 +52,19 @@ fn the_manual_agrees_with_the_parser() {
 }
 
 #[test]
+fn the_parser_enforces_the_rules() {
+    use pod_manual::clap::{RuleInputs, rule_contracts};
+    assert_none(rule_contracts(&manual(), super::Cli::command(), |c| match c.name().as_str() {
+        "serve" => RuleInputs {
+            args: &["--target", "test=@file"],
+            values: &[("--kill-hung", "2s")],
+            contexts: &[&["--status-socket"]],
+        },
+        _ => RuleInputs::default(),
+    }));
+}
+
+#[test]
 fn the_generated_files_equal_the_model() {
     for (path, want) in generated_files() {
         assert_none(generated(&path, &want, WRITE));

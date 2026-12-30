@@ -42,6 +42,22 @@ fn the_manual_agrees_with_the_parser() {
 }
 
 #[test]
+fn the_parser_enforces_the_rules() {
+    use pod_manual::clap::{RuleInputs, rule_contracts};
+    assert_none(rule_contracts(&manual(), super::cli::command(), |c| match c.name().as_str() {
+        "check" => RuleInputs {
+            args: &["sample"],
+            values: &[("--network", "example:80"), ("--network-literal", "::1")],
+            ..RuleInputs::default()
+        },
+        "run" => {
+            RuleInputs { args: &["sample", "--", "sample"], values: &[("--serve", "12345")], ..RuleInputs::default() }
+        }
+        _ => RuleInputs::default(),
+    }));
+}
+
+#[test]
 fn the_generated_files_equal_the_model() {
     for (path, want) in generated_files() {
         assert_none(generated(&path, &want, WRITE));
