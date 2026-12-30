@@ -81,8 +81,8 @@ copies the payload one time into a buffer of the pool.
 | A payload that has a buffer of its own | 4 KiB or less |
 | A buffer that no message needed | goes after one second, at the next message or when nothing comes |
 
-A session that only sends, and that nobody reads, keeps the buffers of its
-last messages: the read is what sees the rest. `Pool::rest` gives them back.
+In a Tokio runtime the pool also releases its buffers after a second with
+no return, even if no reader waits. `Pool::rest` releases them at once.
 
 ## The Pong, the Ping and the line of the writers
 

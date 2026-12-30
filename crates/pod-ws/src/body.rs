@@ -16,7 +16,7 @@ use std::collections::VecDeque;
 use std::fmt;
 use std::io;
 use std::ops::{Deref, DerefMut};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt};
@@ -59,6 +59,9 @@ struct Kept {
     since: Option<Instant>,
     /// The session rests: a buffer that comes back late goes too.
     rests: bool,
+    /// The last return sets the rest of a pool that has no waiting reader.
+    until: Option<Instant>,
+    timer: bool,
 }
 
 impl Kept {
@@ -116,7 +119,7 @@ impl Pool {
         Body { bytes, start: ROOM, end: need, pool: Some(self.clone()) }
     }
 
-    fn give(&self, mut bytes: Vec<u8>) {
+    fn give(self: &Arc<Self>, mut bytes: Vec<u8>) {
         if bytes.capacity() > LARGEST {
             return;
         }
@@ -133,6 +136,14 @@ impl Pool {
         while kept.bytes > KEPT || kept.free.len() > COUNT {
             kept.remove(0);
         }
+        kept.until = Some(Instant::now() + REST);
+        if !kept.timer
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+        {
+            kept.timer = true;
+            drop(kept);
+            runtime.spawn(Idle(Arc::downgrade(self)).wait());
+        }
     }
 
     /// Give back each buffer that waits, and those that messages use now once
@@ -140,7 +151,8 @@ impl Pool {
     pub fn rest(&self) {
         let gone = {
             let mut kept = self.lock();
-            std::mem::replace(&mut *kept, Kept { rests: true, ..Kept::default() })
+            let timer = kept.timer;
+            std::mem::replace(&mut *kept, Kept { rests: true, timer, ..Kept::default() })
         };
         drop(gone);
     }
@@ -148,6 +160,41 @@ impl Pool {
     /// The bytes of the buffers that wait.
     pub fn kept(&self) -> usize {
         self.lock().bytes
+    }
+}
+
+/// A session can send without ever starting a read.
+struct Idle(Weak<Pool>);
+
+impl Idle {
+    async fn wait(mut self) {
+        loop {
+            let until = {
+                let Some(pool) = self.0.upgrade() else { return };
+                let mut kept = pool.lock();
+                if let Some(until) = kept.until
+                    && until > Instant::now()
+                {
+                    until
+                } else {
+                    let gone = std::mem::replace(&mut *kept, Kept { rests: true, ..Kept::default() });
+                    self.0 = Weak::new();
+                    drop(kept);
+                    drop(gone);
+                    return;
+                }
+            };
+            tokio::time::sleep_until(until).await;
+        }
+    }
+}
+
+impl Drop for Idle {
+    fn drop(&mut self) {
+        if let Some(pool) = self.0.upgrade() {
+            let gone = std::mem::replace(&mut *pool.lock(), Kept { rests: true, ..Kept::default() });
+            drop(gone);
+        }
     }
 }
 
