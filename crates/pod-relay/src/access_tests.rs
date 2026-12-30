@@ -10,6 +10,7 @@ fn value(v: &str) -> Given {
     Given { value: Some(Zeroizing::new(v.into())), file: None }
 }
 
+#[cfg(unix)]
 fn file(path: PathBuf) -> Given {
     Given { value: None, file: Some(path) }
 }
