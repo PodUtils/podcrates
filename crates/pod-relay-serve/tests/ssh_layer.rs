@@ -188,6 +188,9 @@ async fn the_role_offers_the_road_and_refuses_a_link_before_the_upgrade_as_conne
     // The default policy dials public targets alone, as on `/connect/`.
     let (status, body) = refusal(role.socket("/v1/layer/127.0.0.1/22", &token).await);
     assert_eq!((status, body.contains("ALLOW list")), (403, true), "{body}");
+    let (status, body) = refusal(role.socket("/v1/layer/target/25", &token).await);
+    assert_eq!(status, 400);
+    assert!(body.contains("layer: port 25 is blocked"));
     let (status, body) = refusal(role.socket("/v1/layer/127.0.0.1", &token).await);
     assert_eq!((status, body.contains("/v1/layer/HOST/PORT")), (400, true), "{body}");
     assert_eq!(role.http("GET", "/v1/layer/127.0.0.1/22", Some(&token)).await.0, 426, "no upgrade");

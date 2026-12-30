@@ -153,8 +153,8 @@ async fn the_open_takes_the_token_and_the_policy_and_a_session_its_key() {
     assert!(text.contains("http: missing or wrong token"), "{text}");
     let minted = format!("X-Relay-Token: {token}\r\n");
     let (status, text) = raw(port, &ask("POST", "/v1/http/open/127.0.0.1/25", &minted)).await;
-    assert_eq!(status, 403, "{text}");
-    assert!(text.contains("not in the ALLOW list"), "the forward road's policy: {text}");
+    assert_eq!(status, 400);
+    assert!(text.contains("http: port 25 is blocked"));
     let (status, text) = raw(port, &ask("POST", &open_path, &minted)).await;
     assert_eq!(status, 200, "{text}");
     let doc: serde_json::Value = serde_json::from_str(text.split_once("\r\n\r\n").unwrap().1).unwrap();

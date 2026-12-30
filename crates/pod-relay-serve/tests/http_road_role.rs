@@ -161,5 +161,6 @@ async fn an_exchange_names_its_batch_and_each_refusal_its_reason() {
     assert_eq!((status, header(&text, "X-Refuse")), (403, Some("not allowed")), "{text}");
     let minted = format!("X-Relay-Token: {token}\r\n");
     let (status, text) = raw(role.port, &ask("POST", "/v1/http/open/127.0.0.1/25", &minted, "")).await;
-    assert_eq!((status, header(&text, "X-Refuse")), (403, Some("not allowed")), "the policy's refusal: {text}");
+    assert_eq!(status, 400);
+    assert!(body(&text).contains("http: port 25 is blocked"));
 }

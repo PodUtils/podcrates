@@ -263,6 +263,12 @@ where
         let why = format!("http: {} sessions at once at most", core::MOST);
         return Err(write(stream, refuse(503, &why, &[("Retry-After", "5".to_string())], keep), keep).await);
     }
+    if let Some(why) = ssh.policy.blocked_port(asked.port) {
+        let of = Of::client(from).to(&shown(&asked.host, asked.port));
+        let why = format!("{who}: {why}");
+        ssh.say_refused(&of, 400, &why, None);
+        return Err(write(stream, refuse(400, &why, &[], keep), keep).await);
+    }
     let planned = match plan(&ssh.policy, &ssh.ipv6, &ssh.egress, &asked.host, asked.port, asked.family).await {
         Ok(planned) => planned,
         Err(refused) => {

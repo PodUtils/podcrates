@@ -185,6 +185,9 @@ where
         return answer(&mut stream, refusal(400, &why, &[])).await;
     };
     let of = client.to(&shown(&asked.host, asked.port));
+    if let Some(why) = ssh.policy.blocked_port(asked.port) {
+        return answer(&mut stream, ssh.refused(&of, 400, &format!("layer: {why}"), None)).await;
+    }
     // A resume's path is checked too: the policy holds for each link.
     let planned = match plan(&ssh.policy, &ssh.ipv6, &ssh.egress, &asked.host, asked.port, asked.family).await {
         Ok(planned) => planned,
