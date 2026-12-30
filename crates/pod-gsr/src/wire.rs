@@ -9,13 +9,11 @@
 //! the feature `rt`. The module is public only for the fuzz target
 //! `gsr_message` (feature `fuzzing`, or `--cfg fuzzing`).
 
-// With no runtime, only the tests read the builders.
-#![cfg_attr(not(feature = "rt"), allow(dead_code))]
-
 use pod_core::{Class, Failure, Stage};
 #[cfg(feature = "rt")]
 use tokio::io::{AsyncRead, AsyncReadExt};
 
+pub use crate::Version;
 pub use crate::identity::ADDR_LEN;
 
 /// The length of a `LISTEN` message.
@@ -42,15 +40,6 @@ const FLAG_START_SERVER: u8 = 0x01;
 const FLAG_START_CLIENT: u8 = 0x02;
 
 const STATUS_FATAL: u8 = 0x02;
-
-/// The version of the control protocol.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Version {
-    /// The major version.
-    pub major: u8,
-    /// The minor version.
-    pub minor: u8,
-}
 
 /// A message from the relay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -9,7 +9,7 @@ use std::time::Duration;
 use pod_core::{Class, Failure, Stage};
 use pod_services::Service;
 
-use crate::wire::Version;
+use crate::Version;
 
 /// The id of the relay's data file in `pod-services`.
 pub const SERVICE: &str = "hackerschoice-gsr";

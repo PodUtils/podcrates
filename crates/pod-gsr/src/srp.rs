@@ -28,7 +28,7 @@ pub(crate) enum Side {
 const SSL_AD_INTERNAL_ERROR: c_int = 80;
 
 /// The reason of a read that found the transport closed with no close_notify.
-#[cfg(feature = "rt")]
+#[cfg(any(feature = "async", feature = "blocking"))]
 pub(crate) const SSL_R_UNEXPECTED_EOF_WHILE_READING: c_int = 294;
 
 unsafe extern "C" {

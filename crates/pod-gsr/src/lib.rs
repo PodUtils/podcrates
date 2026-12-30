@@ -29,15 +29,15 @@ mod atomic;
 #[cfg(feature = "blocking")]
 pub mod blocking;
 mod identity;
-#[cfg(feature = "rt")]
+#[cfg(any(feature = "async", feature = "blocking"))]
 mod session;
 mod settings;
 mod srp;
-#[cfg(feature = "rt")]
+#[cfg(any(feature = "async", feature = "blocking"))]
 mod stream;
 #[cfg(any(fuzzing, feature = "fuzzing"))]
 pub mod wire;
-#[cfg(not(any(fuzzing, feature = "fuzzing")))]
+#[cfg(all(not(any(fuzzing, feature = "fuzzing")), any(test, feature = "async", feature = "blocking")))]
 mod wire;
 
 pub use identity::{ADDR_LEN, Identity};
@@ -47,7 +47,15 @@ pub use settings::{MIN_PING, SERVICE, Settings};
 pub use srp::check_tls;
 #[cfg(feature = "async")]
 pub use stream::Stream;
-pub use wire::Version;
+
+/// The version of the control protocol.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Version {
+    /// The major version.
+    pub major: u8,
+    /// The minor version.
+    pub minor: u8,
+}
 
 /// Which end of the tunnel this peer is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
