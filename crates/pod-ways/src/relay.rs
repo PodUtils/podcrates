@@ -11,6 +11,8 @@ use pod_relay::relay::{Relay, UNLIMITED, is_unlimited, session_byte_cap};
 use pod_relay::reverse::several::Miss as Missed;
 use pod_relay::reverse::several::leg::{self, With};
 use pod_relay::reverse::{PairEnd, Said};
+use pod_relay::way_refusal::upgrade_refused;
+use pod_ws::client::relay_words;
 use pod_ws::{ConnectError, DialError};
 
 use crate::health::lock;
@@ -51,9 +53,23 @@ fn cause_of(e: &ConnectError) -> Cause {
         ConnectError::Dial(e) if e.at_proxy() => Cause::Proxy,
         ConnectError::Tls(failure) if failure.cut.is_none() && pod_tls::clock_refused(&failure.why) => Cause::Clock,
         ConnectError::Refused { status: 407, .. } => Cause::Proxy,
+        // A page of a proxy or a filter on the way says nothing of the pair.
+        // `upgrade_refused` leaves 401 out.
+        ConnectError::Refused { status: 401, relay: false, body } if !relay_words(body) => Cause::Proxy,
+        ConnectError::Refused { status: 403, .. } if upgrade_refused(e) => Cause::Proxy,
         ConnectError::Refused { status: 401 | 403, .. } => Cause::Refused,
+        ConnectError::Refused { status: 503, relay, body } if has_no_node(body, *relay) => Cause::Offline,
         _ => Cause::Away,
     }
+}
+
+/// Whether the 503 of a relay with `body` says that it has no socket of the
+/// node. A gateway gives a 503 too, and a relay gives one for other reasons.
+/// `marked`: the answer has the mark of the relay.
+fn has_no_node(body: &str, marked: bool) -> bool {
+    let words = body.trim();
+    let of_relay = words.strip_prefix("reverse: ").or(marked.then_some(words));
+    of_relay.is_some_and(|words| ["node offline", "node unavailable"].iter().any(|known| words.starts_with(known)))
 }
 
 /// What the end of a pair is of.
@@ -164,5 +180,39 @@ impl Road for RelayRoad {
 
     fn settle(&self) -> BoxFuture<'_, ()> {
         Box::pin(self.tails.settle())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What an answer to the upgrade is of: the words and the mark of the
+    /// relay tell its own answer from a page or a gateway on the way.
+    #[test]
+    fn an_answer_of_the_relay_is_no_answer_of_the_way() {
+        const PAGE: &str = "<html><title>Blocked</title>reverse: node offline</html>";
+        for (status, relay, body, want) in [
+            (503, false, "reverse: node offline\n", Cause::Offline),
+            (503, false, "reverse: node unavailable", Cause::Offline),
+            (503, true, "node unavailable", Cause::Offline),
+            (503, false, "node offline", Cause::Away),
+            (503, false, "reverse: relay restarting", Cause::Away),
+            (503, true, "overload", Cause::Away),
+            (503, false, PAGE, Cause::Away),
+            (503, false, "", Cause::Away),
+            (502, false, "reverse: node offline", Cause::Away),
+            (403, false, "blocked", Cause::Proxy),
+            (403, false, PAGE, Cause::Proxy),
+            (401, false, "Sign in", Cause::Proxy),
+            (407, false, "", Cause::Proxy),
+            (403, false, "reverse: forbidden\n", Cause::Refused),
+            (401, false, "reverse: forbidden", Cause::Refused),
+            (403, true, "Forbidden", Cause::Refused),
+            (401, true, "", Cause::Refused),
+        ] {
+            let answer = ConnectError::Refused { status, body: body.into(), relay };
+            assert_eq!(cause_of(&answer), want, "{status}, the relay's mark {relay}: {body:?}");
+        }
     }
 }

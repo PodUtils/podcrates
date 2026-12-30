@@ -129,7 +129,9 @@ rests as for `Miss::Over`, and joins again only once the name is free. A new
 pair ends that. Give each host a pair of its own.
 
 The causes: a road of either kind is `Offline` when its server answers and no
-node greets. DERP gives no `Refused`, and `DerpRoad` tells a refusal of the
+node greets, or when a relay answers 503 and says that it has no node. A 401
+or a 403 is `Refused` with the words or the mark of the relay, and `Proxy` for
+the page of a proxy or a filter on the way. DERP gives no `Refused`, and `DerpRoad` tells a refusal of the
 proxy as `Away`, as its dialer gives words alone. An attempt that the race
 cuts after its 6 s is `Away` too.
 
