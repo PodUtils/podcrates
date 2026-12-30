@@ -59,7 +59,7 @@ resumable layer of `pod-session` runs on both.
 | The byte cap, at a relay that has one | the stream ends: `1009 session byte cap` | the stream ends: `1009 session byte cap` | goes on: the client moves the session to a new link before the cap | goes on, the same |
 | 12 h | the stream ends: `1001 session time cap` | no cap of a session's age; the pair ends 72 h after it was made or renewed: `1001 pair expired` | goes on: the client moves the session before the cap | goes on, until the pair ends. A node of `pod-relay` renews its pair |
 | The relay dies | the stream ends | the stream ends | the stream ends: the relay held the connection to the target | goes on over another relay where the node has a pair (section 4); with one relay, the client tries it again for 600 s while it does not answer |
-| The relay restarts by plan | the stream ends: `1012 relay restarting` | the stream ends: `1012 relay restarting` | the stream ends | goes on over another relay where the node has a pair. `podrelay` keeps the pairs in memory, so a restart ends them: with one relay, it answers HTTP `403` for the old pair, and the stream ends at once |
+| The relay restarts by plan | the stream ends: `1012 relay restarting` | the stream ends: `1012 relay restarting` | the stream ends | goes on over another relay where the node has a pair. With `--state DIR`, the node can join its saved pair again; with one relay and no saved state, it answers HTTP `403` for the old pair |
 
 Where the stream goes on, a program on top of the layer sees no gap, no
 repeated byte and no end. It sees a pause at a move and at a resume.
@@ -222,7 +222,7 @@ part. Two operators that do not know of each other need a change of the layer
 
 ## 4. A second relay
 
-A pair is of one relay alone: a relay that dies takes its pairs with it.
+A pair belongs to one relay. With `--state DIR`, a restarted daemon reads unexpired pairs from disk.
 So the node makes a pair at each of two relays and joins both. The session of
 the layer is the node's, not the relay's, and it goes on over either relay.
 
@@ -259,7 +259,7 @@ the layer is the node's, not the relay's, and it goes on over either relay.
 | The pair ends at each relay | the stream ends, with the words of each relay |
 | No relay answers in the middle of a stream | `Session::carry` tries again until `layer-wait` |
 
-After a restart of a `podrelay`, its pairs are gone, and `reverse::run`
+After a restart without saved state, the relay has lost its pairs and `reverse::run`
 ends with `Exit::Forbidden`. The node then makes a new pair there and
 gives the new part to the operator, which calls `Several::replace` with it.
 Each stream that runs then has two relays again; it stays on the relay that
