@@ -259,7 +259,7 @@ async fn a_renewal_by_the_stop_or_the_node_token_extends_the_pair_and_keeps_its_
             let (status, body) = role.http("POST", &path, Some(node_token.as_str())).await;
             assert_eq!(status, 200);
             assert!(expires(&body) > expires(&by_stop.1));
-            by_stop
+            (status, body)
         };
         let (held, held_end) = tokio::io::duplex(64 * 1024);
         let (renewed, stream) = tokio::join!(renewals, across(&role, &name, &connect, held, held_end));
