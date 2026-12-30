@@ -206,7 +206,9 @@ Only allowed roads and rescue roads get a link.
 
 Connection time runs from the dial through the complete session greeting.
 A peer that offers `probe.v1` answers three PINGs before OPEN. Each PONG
-must match its PING. A rate check uploads one block and waits for its ACK.
+must match its PING. With no transfer, the third PING has value zero.
+The node then closes the link after its PONG.
+A rate check uploads one block and waits for its ACK.
 It then requests the same block and checks it. The rates include the time
 for the request or acknowledgement. They describe the transfer of that
 block. An older peer gives its usual greeting. The client closes the link

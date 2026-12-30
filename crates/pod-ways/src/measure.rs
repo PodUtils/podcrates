@@ -8,7 +8,7 @@ use std::task::Poll;
 use std::time::Duration;
 
 use pod_core::BoxFuture;
-use pod_session::probe::{ECHOES, MAX_BYTES, Probe};
+use pod_session::probe::{ECHOES, LAST_WITHOUT_DATA, MAX_BYTES, Probe};
 use tokio::time::{Instant, sleep_until};
 
 use crate::health::Entry;
@@ -173,8 +173,9 @@ async fn attempt(entry: &Arc<Entry>, row: &mut Measurement, bounds: Bounds, end:
         let late = |_| Miss::Again(Cause::Offline, "The check reached its time limit.".into());
         let mut times = [Duration::ZERO; ECHOES];
         for (i, sample) in times.iter_mut().enumerate() {
+            let value = if i + 1 == ECHOES && bounds.rate_bytes == 0 { LAST_WITHOUT_DATA } else { 1 + i as u64 };
             let sent = Instant::now();
-            before(end, probe.echo(1 + i as u64)).await.map_err(late)?.map_err(failed)?;
+            before(end, probe.echo(value)).await.map_err(late)?.map_err(failed)?;
             *sample = sent.elapsed();
         }
         times.sort_unstable();

@@ -8,6 +8,8 @@ use crate::{Decoder, Record, record};
 
 pub const FEATURE: &str = "probe.v1";
 pub const ECHOES: usize = 3;
+/// A zero on the last PING ends the check without a transfer.
+pub const LAST_WITHOUT_DATA: u64 = 0;
 pub const MAX_BYTES: usize = record::MAX_DATA;
 
 pub(crate) fn offer(names: &mut Vec<String>) {
@@ -44,11 +46,22 @@ async fn send(link: &mut (impl AsyncWrite + Unpin), record: Record) -> io::Resul
 
 pub(crate) async fn respond<L: AsyncRead + AsyncWrite + Unpin>(link: &mut L, decoder: &mut Decoder) -> io::Error {
     let exchange = async {
-        for value in 1..=ECHOES as u64 {
-            if value > 1 && read(link, decoder).await? != (Record::Ping { value }) {
+        for expected in 1..=ECHOES as u64 {
+            let value = if expected == 1 {
+                1
+            } else {
+                let Record::Ping { value } = read(link, decoder).await? else { return Err(invalid()) };
+                value
+            };
+            // The relay waits for the node to close its side first.
+            let last = expected == ECHOES as u64 && value == LAST_WITHOUT_DATA;
+            if value != expected && !last {
                 return Err(invalid());
             }
             send(link, Record::Pong { value, offset: 0 }).await?;
+            if last {
+                return Ok(());
+            }
         }
         let Record::Data { offset: 0, bytes } = read(link, decoder).await? else { return Err(invalid()) };
         send(link, Record::Ack { offset: bytes.len() as u64 }).await?;
@@ -78,6 +91,7 @@ impl<L: AsyncRead + AsyncWrite + Unpin> Probe<L> {
     }
 
     /// Send the next PING, numbered from one through ECHOES.
+    /// Use LAST_WITHOUT_DATA in place of ECHOES for a check without a transfer.
     pub async fn echo(&mut self, value: u64) -> io::Result<()> {
         send(&mut self.link, Record::Ping { value }).await?;
         if read(&mut self.link, &mut self.decoder).await? != (Record::Pong { value, offset: 0 }) {

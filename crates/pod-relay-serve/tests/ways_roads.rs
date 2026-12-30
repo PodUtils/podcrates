@@ -77,7 +77,9 @@ async fn checks_reach_both_peers_without_an_application_or_a_kept_session() {
     let node = NodeEnd::start(rig.pair, rig.paths.clone(), |_| async { panic!("probe opened an application") });
     assert!(until(ways_harness::LIMIT, || node.stand.providers() == 2).await);
     let [part, _, _] = rig.parts;
-    let ways = Ways::new(roads(part, &rig.paths, Arc::new(NoEvents)), &[], Arc::new(NoEvents)).sealed();
+    let carriers = roads(part, &rig.paths, Arc::new(NoEvents));
+    let relay_road = carriers.iter().find(|road| road.facts().kind == "relay").unwrap().clone();
+    let ways = Ways::new(carriers, &[], Arc::new(NoEvents)).sealed();
     let rows = ways.measure(Bounds { rate_bytes: 8192, ..Bounds::default() }).await;
     assert_eq!(rows.len(), 2);
     for row in rows {
@@ -91,6 +93,7 @@ async fn checks_reach_both_peers_without_an_application_or_a_kept_session() {
     assert!(relay.failure.is_none() && relay.median.is_some(), "{relay}");
     let derp = rows.iter().find(|row| row.kind == "derp").unwrap();
     assert!(derp.failure.is_some() && derp.median.is_none(), "{derp}");
+    tokio::time::timeout(Duration::from_secs(2), relay_road.settle()).await.expect("the last echo ends the relay link");
     assert_eq!(node.opened.load(std::sync::atomic::Ordering::SeqCst), 0);
     assert!(node.keeper.sessions.lock().unwrap().is_empty());
     node.stand.stop().await;
