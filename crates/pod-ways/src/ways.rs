@@ -24,7 +24,7 @@ pub(crate) type Greeting = client::Greeted<BoxedIo>;
 
 pub(crate) async fn greet(entry: &Entry) -> Result<Greeting, Miss> {
     let available = || {
-        if entry.spent() { Err(Miss::Over(Cause::Config, "The road reached its byte limit.".into())) } else { Ok(()) }
+        if entry.spent() { Err(Miss::Over(Cause::Config, crate::limit::REACHED.into())) } else { Ok(()) }
     };
     available()?;
     let adaptive = entry.health().bound;

@@ -359,6 +359,9 @@ async fn a_spent_rescue_road_gives_the_session_another_link() {
     link.read_exact(&mut greeting).await.unwrap();
     assert_eq!(link.write(&[1; 8]).await.unwrap(), 2);
     assert!(link.write_all(&[1]).await.is_err());
+    let spent = ways.health()[0].1.clone();
+    assert_eq!(spent.state, State::Down);
+    assert_eq!(spent.failure, Some(Miss::Over(Cause::Config, "The road reached its byte limit.".into())));
     drop(ways.link().await.unwrap());
     assert_eq!(rescue.calls().len(), 1);
     assert_eq!(backup.calls().len(), 1);

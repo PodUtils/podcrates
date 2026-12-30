@@ -10,7 +10,13 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::watch;
 
 use crate::health::{Entry, lock};
-use crate::{Cause, Miss};
+
+/// Why a road with no bytes left carries nothing.
+pub(crate) const REACHED: &str = "The road reached its byte limit.";
+
+fn reached() -> io::Error {
+    io::Error::new(io::ErrorKind::ConnectionAborted, REACHED)
+}
 
 pub(crate) struct Budget {
     left: Mutex<u64>,
@@ -34,13 +40,6 @@ impl Budget {
     }
 }
 
-pub(crate) fn retire(entry: &Entry) {
-    let why = Miss::Over(Cause::Config, "The road reached its byte limit.".into());
-    let mut health = entry.health();
-    health.failure = Some(why);
-    entry.emit("way.limit", &health);
-}
-
 struct Limited {
     io: BoxedIo,
     entry: Arc<Entry>,
@@ -58,17 +57,14 @@ impl Budget {
         // Hold the allowance only for one nonblocking poll. Concurrent links share it.
         let mut left = lock(&self.left);
         if *left == 0 {
-            return Poll::Ready(Err(io::Error::new(
-                io::ErrorKind::ConnectionAborted,
-                "The road reached its byte limit.",
-            )));
+            return Poll::Ready(Err(reached()));
         }
         let n = ready!(poll(usize::try_from(*left).unwrap_or(usize::MAX)))?;
         *left -= n as u64;
         if *left == 0 {
             self.spent.send_replace(true);
             drop(left);
-            retire(entry);
+            entry.retire();
         }
         Poll::Ready(Ok(n))
     }
@@ -81,7 +77,7 @@ impl AsyncRead for Limited {
         }
         let this = self.get_mut();
         if this.entry.spent() || this.read_notice.as_mut().poll(cx).is_ready() {
-            return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into()));
+            return Poll::Ready(Err(reached()));
         }
         let n = ready!(this.entry.budget.as_ref().unwrap().transfer(&this.entry, |left| {
             let room = buf.remaining().min(left);
@@ -101,7 +97,7 @@ impl AsyncWrite for Limited {
         }
         let this = self.get_mut();
         if this.entry.spent() || this.write_notice.as_mut().poll(cx).is_ready() {
-            return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into()));
+            return Poll::Ready(Err(reached()));
         }
         this.entry
             .budget

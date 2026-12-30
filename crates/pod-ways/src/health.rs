@@ -12,7 +12,7 @@ use pod_session::client::Rewound;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::time::Instant;
 
-use crate::{Miss, Road};
+use crate::{Cause, Miss, Road};
 
 /// A link that carried the session for less than this did not work: a road
 /// can greet and then lose each larger packet.
@@ -101,7 +101,7 @@ impl Entry {
         let budget = road.facts().session_bytes.map(crate::limit::Budget::new);
         let entry = Self { road, events, health: Mutex::new(health), origin, budget };
         if entry.spent() {
-            crate::limit::retire(&entry);
+            entry.retire();
         }
         entry
     }
@@ -111,7 +111,22 @@ impl Entry {
     pub fn health(&self) -> Health {
         lock(&self.health).clone()
     }
+    /// The session used each byte of the road: the reason stays in the health.
+    pub fn retire(&self) {
+        let mut h = lock(&self.health);
+        h.failure = Some(Miss::Over(Cause::Config, crate::limit::REACHED.into()));
+        if h.state != State::Down {
+            (h.state, h.since) = (State::Down, Instant::now());
+        }
+        let snapshot = h.clone();
+        drop(h);
+        self.emit("way.limit", &snapshot);
+    }
     pub fn observe(&self, result: Result<Duration, &Miss>, expired_bound: Option<Duration>) {
+        // The end of its last link is of the limit, not of the road.
+        if self.spent() {
+            return;
+        }
         let mut h = lock(&self.health);
         let now = Instant::now();
         let state = match result {
