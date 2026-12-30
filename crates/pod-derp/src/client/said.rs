@@ -47,7 +47,7 @@ impl Why {
     }
 
     /// Whether the server took this client, so that the node is what is missing.
-    fn asked(&self) -> bool {
+    pub fn asked(&self) -> bool {
         matches!(self, Why::NotHere | Why::Silent | Why::Waiting)
     }
 }

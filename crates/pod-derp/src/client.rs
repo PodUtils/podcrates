@@ -10,6 +10,7 @@
 use crate::search::{self, Limits, Rank};
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as Lock};
 use std::time::Duration;
 use tokio::time::Instant;
@@ -118,6 +119,8 @@ pub struct Dialer {
     held: Held,
     maximum: usize,
     hint: Option<Hint>,
+    /// What [`Dialer::node_missing`] says.
+    missing: AtomicBool,
 }
 
 impl Dialer {
@@ -165,6 +168,7 @@ impl Dialer {
             held: Held::default(),
             maximum: DEFAULT_MAX_SERVERS,
             hint: None,
+            missing: AtomicBool::new(false),
         })
     }
 
@@ -208,6 +212,12 @@ impl Dialer {
     pub async fn server(&self) -> Option<Server> {
         let state = self.state.lock().await;
         state.live.as_ref().filter(|l| l.conn.why_ended().is_none()).map(|l| l.conn.server().clone())
+    }
+
+    /// Whether a server took this client in the last search that found no
+    /// node: the node is missing, not the way to it.
+    pub fn node_missing(&self) -> bool {
+        self.missing.load(Ordering::SeqCst)
     }
 
     /// Open a link. NotFound means every server asked replied NOT_HERE.
@@ -304,6 +314,7 @@ impl Dialer {
         for (server, why) in &misses {
             self.missed(server, why);
         }
+        self.missing.store(misses.iter().any(|(_, why)| why.asked()), Ordering::SeqCst);
         Err(said::failure(&self.home, &misses, bound.filter(|_| result.expired)))
     }
 

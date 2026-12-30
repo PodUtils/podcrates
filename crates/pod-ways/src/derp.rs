@@ -94,8 +94,7 @@ impl Road for DerpRoad {
                 Ok(link) => Ok(Box::new(self.tails.link(link, last)) as BoxedIo),
                 Err(why) => {
                     // A server that answers says nothing of a node that it has not.
-                    let answers = why.class == Class::NotFound || self.dialer.server().await.is_some();
-                    let cause = if answers { Cause::Offline } else { cause_of(&why) };
+                    let cause = if self.dialer.node_missing() { Cause::Offline } else { cause_of(&why) };
                     Err(Miss::Again(cause, why.chain()))
                 }
             }
