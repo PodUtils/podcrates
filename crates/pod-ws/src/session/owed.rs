@@ -103,7 +103,9 @@ impl State {
 
     /// Nothing goes any more, for `why`.
     fn fail(&mut self, why: SessionError) {
-        if self.pong.take().is_some() || self.going.take().is_some_and(|going| going.ping.is_none()) {
+        let pong = self.pong.take();
+        let going = self.going.take();
+        if pong.is_some() || going.is_some_and(|going| going.ping.is_none()) {
             self.failed = Some(why.clone());
         }
         (self.ping, self.since) = (None, None);
