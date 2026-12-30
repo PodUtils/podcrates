@@ -193,7 +193,7 @@ pub(super) fn admit(
         retire(state, Some(&node), spare, YIELDS);
     }
     if state.sockets.sessions.len() >= MAX_SESSIONS {
-        return Err("node unavailable");
+        return Err(pod_relay_core::contract::ssh::reverse::NODE_SESSION_CAP);
     }
     let id = state.sockets.new_id().ok_or("socket error")?;
     state

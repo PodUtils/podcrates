@@ -251,6 +251,12 @@ impl Classified {
 /// reason, not the code.
 pub fn classify(close: &RelayClose) -> Classified {
     let needle = close.reason.trim().to_lowercase();
+    // A podrelay distinguishes a full node from one that did not join.
+    let needle = if close.code == 1011 && needle == pod_relay_core::contract::ssh::reverse::NODE_SESSION_CAP {
+        "node unavailable"
+    } else {
+        needle.as_str()
+    };
     let row = CLOSE_ROWS
         .iter()
         .find(|row| row.code == close.code && needle.eq_ignore_ascii_case(row.reason))

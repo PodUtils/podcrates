@@ -238,6 +238,8 @@ pub mod reverse {
     pub const BACKPRESSURE_BYTES: u64 = 1024 * 1024;
     /// The queue that the Worker publishes.
     pub const WORKER_QUEUE_BYTES: u64 = 8 * 1024 * 1024;
+    /// A podrelay has a node but no free session at that node (Close 1011).
+    pub const NODE_SESSION_CAP: &str = "node session cap";
     /// The life of a pair, from its make and from each renewal.
     pub const PAIR_LIFE_MS: u64 = crate::token::LIFE_MAX_MS;
     /// The query of a node's upgrade that asks the relay to close the older

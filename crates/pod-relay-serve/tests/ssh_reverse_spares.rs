@@ -310,7 +310,7 @@ async fn the_spares_stay_inside_the_nodes_sessions_and_a_leg_past_them_is_refuse
         legs.push(leg);
     }
     let past = leg(&role, &pair).await;
-    assert_eq!(closed(&past).await, (Some(1011), "node unavailable".to_string()));
+    assert_eq!(closed(&past).await, (Some(1011), "node session cap".to_string()));
     assert_eq!(node.within(Duration::from_millis(300)).await, None, "no open past the node's 64");
 }
 

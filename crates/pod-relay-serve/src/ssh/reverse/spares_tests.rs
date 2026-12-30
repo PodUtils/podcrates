@@ -153,7 +153,7 @@ async fn the_spares_stay_inside_the_nodes_sessions_and_give_a_leg_their_place() 
         let state = pair.lock();
         assert_eq!((state.sockets.sessions.len(), state.sockets.spares.len()), (MAX_SESSIONS, 0));
     }
-    assert_eq!(leg(&pair, &operator).err(), Some("node unavailable"));
+    assert_eq!(leg(&pair, &operator).err(), Some("node session cap"));
     let told = texts(&node_end, 4).await;
     let kinds: Vec<&str> = told.iter().map(|t| t["type"].as_str().unwrap_or_default()).collect();
     assert_eq!(kinds, ["open", "open", "close", "close"], "{told:?}");

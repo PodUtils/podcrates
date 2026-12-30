@@ -112,7 +112,7 @@ the pair (`Settings::renew`). A pair that ended cannot be renewed.
 | `pair-life` | life of a pair | 72 h | `1001 pair expired`, then HTTP `403`, exit code 77 | renew it with `POST /v1/renew/NAME` before its end, where the relay offers it; else make a new pair |
 | `node-replace` | time between two replacements of the node of one name | 5 s | HTTP `429` with `Retry-After`, exit code 75; the node that is there stays | wait for the time of `Retry-After`; `pod-relay` does this |
 | `token-life` | life of a forward token | 72 h | HTTP `403`, exit code 77 | mint again; `pod-relay` does this |
-| `node-sessions` | sessions of one node at once | 64 | `1011 node unavailable` | wait, or use fewer streams |
+| `node-sessions` | sessions of one node at once | 64 | a podrelay sends `1011 node session cap`. An older relay can say `1011 node unavailable` | the operator tries another leg. Use fewer streams if every relay is full |
 | `node-streams` | sessions of the layer that one node keeps, with a link or waiting for one | 16 | the layer ends the new session: `this node keeps 16 resumable sessions` and what holds them | raise the budget of `Layered` (4 MiB for each session) |
 
 `node-streams` is the smaller one: a node with the default budget takes 16
@@ -256,8 +256,13 @@ the layer is the node's, not the relay's, and it goes on over either relay.
 | The relay of a stream goes silent, or its way to the node is dead, and its connection stays | the stream resumes 1 s after `layer-dead`, or after 3 s to 5 s with `Settings::spare_links`: the same relay is asked first, for 2 s |
 | A new leg ends less than 10 s after it took the stream | the next one waits: 1 s, then 2 s, up to 30 s, each with a random factor of 0.5 to 1.5 |
 | The pair ends at one relay (`1001 pair expired`, `1001 operator stopped reverse relay`) | that relay is not asked again until it has a new pair; the stream goes on over the other one |
-| The pair ends at each relay | the stream ends, with the words of each relay |
+| The pair ends at each relay | by default the stream ends with each relay's reason. With `Several::wait_for_replacement`, it waits for a new pair until the shorter of the requested wait and the resume deadline |
 | No relay answers in the middle of a stream | `Session::carry` tries again until `layer-wait` |
+
+The node driver `reverse::several::node::Node::serve` maintains one pair per relay.
+Its callback gives the relay index and operator part for each new pair.
+Send the part to the operators through a private channel.
+Each operator calls `Several::replace` with the part.
 
 After a restart without saved state, the relay has lost its pairs and `reverse::run`
 ends with `Exit::Forbidden`. The node then makes a new pair there and

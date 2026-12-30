@@ -199,6 +199,7 @@ fn each_close_of_the_page_is_a_close_of_the_relay() {
     assert!(named.len() > 10, "the closes of the page: {named:?}");
     let mut known: Vec<String> =
         FORWARD_CLOSES.iter().chain(REVERSE_CLOSES).map(|c| format!("{} {}", c.code, c.reason)).collect();
+    known.push(format!("1011 {}", contract::NODE_SESSION_CAP));
     known.push(format!("{} {}", stop::CODE, stop::REASON));
     known.push(format!("{} {}", budget::OVER_CODE, budget::OVER_REASON));
     for close in named {
