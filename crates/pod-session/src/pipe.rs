@@ -27,7 +27,13 @@ impl std::fmt::Debug for Pipe {
 }
 
 /// Two ends, with room for `limit` bytes in each direction.
+///
+/// # Panics
+///
+/// Panics if the limit is zero.
+#[track_caller]
 pub fn pair(limit: usize) -> (Pipe, Pipe) {
+    assert!(limit > 0, "a pipe needs positive capacity");
     let buffer = || Arc::new(Mutex::new(Buffer { limit, ..Buffer::default() }));
     let (a, b) = (buffer(), buffer());
     (Pipe { input: a.clone(), output: b.clone() }, Pipe { input: b, output: a })

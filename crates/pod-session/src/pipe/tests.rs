@@ -100,3 +100,9 @@ fn a_replaced_task_can_release_its_pipe() {
         assert!(unlocked.load(Ordering::Relaxed));
     }
 }
+
+#[test]
+#[should_panic(expected = "positive capacity")]
+fn a_pipe_needs_room_for_one_byte() {
+    let _ = pair(0);
+}
