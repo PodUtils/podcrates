@@ -93,7 +93,8 @@ pub async fn serve_websocket(
         }
     };
 
-    bridge_upgraded(key, reader, writer, io, metrics).await
+    accept_upgrade(key, &mut writer).await?;
+    bridge_upgraded(reader, writer, io, metrics).await
 }
 
 /// Give a WebSocket visitor to the consumer as a byte stream. Other requests get 404.
@@ -110,25 +111,27 @@ pub async fn serve_visitor<F: std::future::Future<Output = ()>>(
     let Some(key) = header_value(request, "sec-websocket-key") else {
         return crate::proxy::write_simple_response(&mut writer, 400, "text/plain", b"missing Sec-WebSocket-Key").await;
     };
+    accept_upgrade(key, &mut writer).await?;
     let (user, pipe) = tokio::io::duplex(64 << 10);
-    let (result, ()) = tokio::join!(bridge_upgraded(key, reader, writer, pipe, metrics), visit(user));
+    let (result, ()) = tokio::join!(bridge_upgraded(reader, writer, pipe, metrics), visit(user));
     result
 }
 
-async fn bridge_upgraded(
-    key: &str,
-    reader: EdgeReader,
-    mut writer: EdgeWriter,
-    io: impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Send,
-    metrics: &Metrics,
-) -> Result<()> {
+async fn accept_upgrade(key: &str, writer: &mut EdgeWriter) -> Result<()> {
     let headers = vec![
         ("Upgrade".to_string(), "websocket".to_string()),
         ("Connection".to_string(), "Upgrade".to_string()),
         ("Sec-WebSocket-Accept".to_string(), accept_key(key)),
     ];
-    write_response_meta(&mut writer, 101, &headers).await?;
+    write_response_meta(writer, 101, &headers).await
+}
 
+async fn bridge_upgraded(
+    reader: EdgeReader,
+    writer: EdgeWriter,
+    io: impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Send,
+    metrics: &Metrics,
+) -> Result<()> {
     // The edge stream is a futures-io reader and writer (a QUIC
     // bidirectional pair, or the adapters of HTTP/2). Join them into one
     // tokio socket for the WebSocket codec.

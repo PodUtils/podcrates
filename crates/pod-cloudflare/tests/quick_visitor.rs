@@ -62,3 +62,21 @@ async fn the_in_process_origin_serves_its_request_and_body() {
     futures::AsyncReadExt::read_to_end(&mut peer, &mut body).await.unwrap();
     assert_eq!(body, b"ok");
 }
+
+#[tokio::test]
+async fn a_failed_upgrade_does_not_start_a_visitor() {
+    let request = ConnectRequest {
+        dest: "https://node.test/session".into(),
+        conn_type: ConnectionType::Websocket,
+        metadata: vec![("HttpHeader:Sec-WebSocket-Key".into(), "key".into())],
+    };
+    let (reader, writer, peer) = edge(vec![]);
+    drop(peer);
+    let called = std::cell::Cell::new(false);
+    let visit = |_| {
+        called.set(true);
+        std::future::ready(())
+    };
+    assert!(pod_cloudflare::ws::serve_visitor(&request, reader, writer, visit, &Metrics::new()).await.is_err());
+    assert!(!called.get());
+}
