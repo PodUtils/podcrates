@@ -1,5 +1,6 @@
 """Select the shards that contain changed plants."""
 import json
+from pathlib import Path
 import os
 import re
 import runpy
@@ -25,6 +26,8 @@ def select(paths, shards):
 def plan():
     shards = runpy.run_path("scripts/plant-shard.py")["shards"](8)
     if sys.argv[1:] == ["--self-test"]:
+        assert sorted(name for shard in shards for name in shard) == sorted(
+            path.stem for path in Path("scripts/plants").glob("*.plant"))
         for index, names in enumerate(shards):
             assert select([f"scripts/plants/{names[0]}.patch"], shards) == [index]
         assert select(["Cargo.lock"], shards) == SHARDS
