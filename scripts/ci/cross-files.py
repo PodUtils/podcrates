@@ -1,10 +1,13 @@
-"""List the test programs, their companion programs and the build outputs."""
+"""List the cross-test files. Pack each test as soon as Cargo finishes it."""
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 
 
-def files(messages, root):
+def files(messages, root, tests=None):
+    target = (root / os.environ.get("CARGO_TARGET_DIR", "target")).resolve()
     paths = set()
     for line in messages:
         if not line.startswith("{"):
@@ -17,14 +20,24 @@ def files(messages, root):
         else:
             continue
         if path:
-            # Refuse paths outside this build before tar reads them.
-            relative = Path(path).resolve().relative_to(root)
-            if relative.parts[0] != "target":
-                raise ValueError(relative)
+            # Only files from this build can enter the archive.
+            program = Path(path).resolve()
+            relative = Path("target") / program.relative_to(target)
+            if tests is not None and item["reason"] == "compiler-artifact" and item["profile"]["test"]:
+                relative = Path(f"{relative}.zst")
+                if relative in paths:
+                    continue
+                subprocess.run(["zstd", "-q", "-1", "-f", "--rm", "--", program], check=True)
+                print(Path(item["manifest_path"]).parent, program, file=tests)
             paths.add(relative)
     return sorted(paths)
 
 
 if __name__ == "__main__":
-    for path in files(sys.stdin, Path.cwd()):
+    if sys.argv[1:2] == ["--pack-tests"]:
+        with open(sys.argv[2], "w", encoding="utf-8") as tests:
+            paths = files(sys.stdin, Path.cwd(), tests)
+    else:
+        paths = files(sys.stdin, Path.cwd())
+    for path in paths:
         sys.stdout.buffer.write(bytes(path) + b"\0")

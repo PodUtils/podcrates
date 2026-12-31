@@ -73,20 +73,18 @@ jobs:
         run: sh scripts/binfmt.sh ${{ inputs.qemu }}
       - name: Build the tests
         env:
+          # Each runner builds once.
+          CARGO_INCREMENTAL: "0"
           PACKAGE: ${{ inputs.package }}
           SKIP: ${{ inputs.skip }}
         run: |
-          set -eu
+          set -euo pipefail
           set -- --workspace
           if [ -n "$PACKAGE" ]; then set -- -p "$PACKAGE"; fi
           if [ -n "$PACKAGE" ]; then set -- "$@" --config "profile.dev.package.\"*\".opt-level=2"; fi
           cargo zigbuild --locked "$@" --all-features --tests --target ${{ inputs.target }} \
-            --message-format=json > "$RUNNER_TEMP/build.json"
-          python3 -c 'import json,sys
-          for line in open(sys.argv[1]):
-              m = json.loads(line) if line.startswith("{") else {}
-              if m.get("reason") == "compiler-artifact" and m.get("executable") and m["profile"]["test"]:
-                  print(m["manifest_path"].rsplit("/", 1)[0], m["executable"])' "$RUNNER_TEMP/build.json" > "$RUNNER_TEMP/all.txt"
+            --message-format=json-render-diagnostics | python3 -I scripts/ci/cross-files.py \
+              --pack-tests "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/files"
           if [ -n "$SKIP" ]; then
             awk -v skip="$SKIP" '{ n = split($1, p, "/"); if (p[n] != skip) print }' "$RUNNER_TEMP/all.txt" \
               > "$RUNNER_TEMP/kept.txt"
@@ -102,7 +100,6 @@ jobs:
           set -eu
           test -s "$RUNNER_TEMP/all.txt"
           cp "$RUNNER_TEMP/all.txt" cross-tests.txt
-          python3 -I scripts/ci/cross-files.py < "$RUNNER_TEMP/build.json" > "$RUNNER_TEMP/files"
           tar --zstd -cf "$RUNNER_TEMP/tests.tar.zst" cross-tests.txt --null -T "$RUNNER_TEMP/files"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload

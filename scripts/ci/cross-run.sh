@@ -9,7 +9,11 @@ failed=0
 root=$PWD
 while read -r dir exe; do
   echo "== ${dir##*/} $exe"
+  if [ -f "$exe.zst" ]; then
+    zstd -qdf -- "$exe.zst"
+  fi
   (cd "$dir" && sh "$root/scripts/ci/limit.sh" 2700 "$exe") || failed=$((failed + 1))
+  if [ -f "$exe.zst" ]; then rm -- "$exe"; fi
 done < "$RUNNER_TEMP/tests.txt"
 echo "test binaries that failed: $failed"
 test "$failed" -eq 0
