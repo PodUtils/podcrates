@@ -63,7 +63,7 @@ impl std::fmt::Debug for QuickTunnel {
 impl QuickTunnel {
     /// The public URL of this tunnel.
     pub fn url(&self) -> String {
-        format!("https://{}", self.hostname)
+        format!("https://{}", issued_host(&self.hostname))
     }
 
     /// The raw secret bytes, decoded from base64.
@@ -273,14 +273,14 @@ fn retry_name(raw: &str, names: &mut u8, can_retry: bool) -> Result<bool, Failur
     }
 }
 
+fn issued_host(raw: &str) -> &str {
+    let name = raw.trim().trim_end_matches('/');
+    name.strip_prefix("https://").unwrap_or(name)
+}
+
 fn quick_name(raw: &str) -> Result<QuickName, Failure> {
     let refuse = |text: String| Failure::new(Stage::EdgeRegister, Class::Protocol, text);
-    let host = raw
-        .trim()
-        .trim_end_matches('/')
-        .strip_prefix("https://")
-        .unwrap_or(raw.trim().trim_end_matches('/'))
-        .to_ascii_lowercase();
+    let host = issued_host(raw).to_ascii_lowercase();
     let bad = host.is_empty() || host.contains(['/', '\\', '@', '?', '#', ':', '[', ']', ' ']);
     if bad {
         return Err(refuse(format!("quick tunnel returned a malformed hostname: {raw:?}")));

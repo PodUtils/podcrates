@@ -233,6 +233,16 @@ fn parses_a_real_provisioning_response() {
 }
 
 #[test]
+fn an_issued_url_has_one_scheme() {
+    let mut tunnel = parse_quick_tunnel_response(200, OK_BODY).unwrap();
+    let url = tunnel.url();
+    for hostname in [url.clone(), format!("  {url}/  ")] {
+        tunnel.hostname = hostname;
+        assert_eq!(tunnel.url(), url);
+    }
+}
+
+#[test]
 fn secret_decodes_to_the_documented_32_bytes() {
     let tunnel = parse_quick_tunnel_response(200, REAL_RESPONSE).expect("should parse");
     let bytes = tunnel.secret_bytes().expect("secret should be base64");
