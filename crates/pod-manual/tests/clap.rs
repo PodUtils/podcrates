@@ -346,3 +346,19 @@ fn the_full_check_finds_hidden_flags_aliases_and_extra_model_rows() {
         assert!(errors.iter().any(|e| e.what.contains(name)), "{name}: {errors:?}");
     }
 }
+
+#[test]
+fn the_full_check_compares_command_aliases_in_both_directions() {
+    let cmd = clap::Command::new("sample")
+        .disable_help_flag(true)
+        .disable_help_subcommand(true)
+        .subcommand(clap::Command::new("run").alias("start"));
+    let mut manual = pod_manual::clap::read(cmd.clone()).with_help_flags();
+    manual.commands[1].aliases.push("go".into());
+    let findings = pod_manual::clap::all_flags_agree(&manual, cmd.clone());
+    for name in ["start", "go"] {
+        assert!(findings.iter().any(|f| f.what.contains(name)), "{name}: {findings:?}");
+    }
+    manual.commands[1].aliases = vec!["start".into()];
+    assert_none(pod_manual::clap::all_flags_agree(&manual, cmd));
+}

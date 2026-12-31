@@ -178,10 +178,28 @@ pub fn all_flags_agree(manual: &Manual, cmd: ::clap::Command) -> Vec<Finding> {
 /// adds those parser rows at the command path where they are accepted.
 pub fn all_flags_agree_with(
     manual: &Manual,
-    cmd: ::clap::Command,
+    mut cmd: ::clap::Command,
     add: impl Fn(&[String], &mut ParserCommand),
 ) -> Vec<Finding> {
-    agree(manual, cmd, true, add)
+    cmd.build();
+    let mut findings = Vec::new();
+    for command in manual.commands.iter().filter(|c| !c.path.is_empty()) {
+        let parser = command.path.iter().try_fold(&cmd, |parent, name| parent.find_subcommand(name));
+        if let Some(parser) = parser {
+            let mut accepted: Vec<_> = parser.get_all_aliases().collect();
+            let mut documented: Vec<_> = command.aliases.iter().map(String::as_str).collect();
+            accepted.sort_unstable();
+            documented.sort_unstable();
+            if accepted != documented {
+                findings.push(crate::check::finding(
+                    command.name(),
+                    format!("the parser has aliases {accepted:?}, the manual has {documented:?}"),
+                ));
+            }
+        }
+    }
+    findings.extend(agree(manual, cmd, true, add));
+    findings
 }
 
 fn agree(
