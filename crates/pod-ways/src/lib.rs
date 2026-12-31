@@ -1,4 +1,18 @@
-//! Client road selection and node door supervision for a resumable session.
+#![cfg_attr(doctest, doc = include_str!("../README.md"))]
+
+//! Select a stream for a resumable session. On the node, run one worker per door.
+//!
+//! On the client, build one [`Ways`] per session. Call [`Ways::link`], then
+//! [`pod_session::client::start`] with [`Ways::settings`]. Pass the client
+//! and the application stream to [`Ways::carry`]. For a public relay or
+//! DERP, protect the application bytes before you call [`Ways::sealed`].
+//!
+//! On the node, give [`Stand::start`] one [`Shared`] for all doors.
+//! Check the client in the opener. Call [`Admit`] before you open the target.
+//! Wait for [`Stand::ready`]. Call [`Stand::stop`] at shutdown.
+//!
+//! The features `relay`, `derp` and `iroh` each add a road and a door.
+//! All are off by default. Use [`file::Rules`] to apply the caller's policy.
 
 use pod_core::{BoxFuture, BoxedIo};
 use pod_session::Settings;
@@ -6,11 +20,14 @@ use pod_session::Settings;
 /// The caller supplies these facts once per road or door.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Facts {
+    /// Unique name in the inventory and the order of roads.
     pub id: String,
+    /// Carrier name for the server list in [`file::Rules`].
     pub kind: String,
     /// Who runs the servers of the road, one name for each party: two roads
     /// with the same provider fall together.
     pub provider: String,
+    /// Lower values go first within a group and order position.
     pub cost: u32,
     /// The road can use a server of another party.
     pub public: bool,
@@ -18,6 +35,7 @@ pub struct Facts {
     pub session_bytes: Option<u64>,
     /// Upper bound on a dial through the greeting.
     pub greeting_limit: Option<std::time::Duration>,
+    /// Start in the rescue group, after the ordinary roads.
     pub rescue_only: bool,
     /// The road takes only a session that is sealed end to end above the
     /// layer ([`Ways::sealed`]): a third party reads what it carries.
@@ -117,6 +135,8 @@ impl std::error::Error for Miss {}
 /// stream must release the attempt and its carrier resources.
 pub trait Road: Send + Sync {
     fn facts(&self) -> &Facts;
+    /// Open one stream. Leave the session greeting for the caller.
+    /// Return [`Miss::Again`] for a temporary failure.
     fn link(&self) -> BoxFuture<'_, Result<BoxedIo, Miss>>;
 
     /// The limits of a link that starts now, with what the carrier said on

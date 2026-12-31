@@ -4,9 +4,38 @@ Select a stream for a resumable session. Serve several doors on one
 keeper. The caller supplies the roads, doors and event sink. See the
 [connection manual](MANUAL.md) for the order and the health events.
 
+## Carry a client stream
+
+Give each road a unique id. Give this function an application stream
+that already has end-to-end protection. The seal flag enables roads.
+It does not encrypt data. Run the function on Tokio with time enabled.
+
+```no_run
+use pod_session::{Ask, OsEntropy, Settings, client};
+use pod_ways::{Road, Ways};
+use std::sync::Arc;
+use tokio::io::DuplexStream;
+
+async fn connect(
+    roads: Vec<Arc<dyn Road>>,
+    events: Arc<dyn pod_core::Events>,
+    protected: DuplexStream,
+) -> Result<client::Outcome, Box<dyn std::error::Error>> {
+    let ways = Ways::new(roads, &[], events).sealed();
+    let link = ways.link().await?;
+    let settings = ways.settings(Settings { spare_links: true, ..Settings::default() });
+    let client = client::start(link, Ask::New, settings, &mut OsEntropy).await?;
+    Ok(ways.carry(client, protected, |_| {}, &mut OsEntropy).await)
+}
+```
+
+Report a `Miss` from selection or a `ClientError` from startup.
+Check `Outcome::Layer(ended)` for `ended.end`. In particular,
+`End::GaveUp` means that the session could not resume.
+
 ## Client
 
-Implement `Road` for each carrier. Supply its `Facts`. The cost orders
+For a custom carrier, implement `Road`. Supply its `Facts`. The cost orders
 roads in a group. A link starts at the session greeting. `Road::limits`
 gives the bytes of one link and the bytes in flight, as the carrier says
 them now. Each link of the session takes those of its own road. A road
@@ -16,16 +45,18 @@ a program can exit after the session.
 Each `Miss` has a `Cause` beside its words, for the exit code of a program:
 `Away`, `Config`, `Proxy`, `Clock`, `Expired`, `Stopped`, `Refused` or
 `Offline`. It changes no retry. When no road greets, `Ways::link` gives the
-last of these causes that a road had: `Offline` when one server answered and
+highest cause in this list among eligible roads: `Offline` when one server answered and
 had no node, `Refused` when one refused and none said that, `Away` when each
-road was silent.
+road was silent. An empty list gives `Miss::Over(Cause::Away, …)`.
+If all roads need a seal or have spent their bytes, expect
+`Miss::Over(Cause::Config, …)` for a nonempty list.
 
 Return `Miss::Again` for each failure that can pass, each HTTP status
 included. Return `Miss::Over` only when the far party says in its own
 protocol that the pair, key or ticket is over, or when the configuration
 of the road cannot work. Such a road is asked again after 1 minute, then
-less often, up to 15 minutes. When each road refused, each one is asked
-again after 30 s. `Ways::renew` ends the wait of a road that has a new
+less often, up to 15 minutes. When all eligible roads rest, a new race can try a road
+30 s after its refusal. `Ways::renew` ends the wait of a road that has a new
 pair.
 
 Create one `Ways` with the roads and an optional list of road names.
@@ -36,7 +67,11 @@ resume or a move. Use `Ways::link` to get a stream for
 give the client to `Ways::carry`. It runs the session until it ends.
 No refusal of a road ends the session. Do not give a race of your own to
 `pod_session::resume::run`: its first try after a loss has 6 s for all
-roads, and the rescue roads start after 5 s. Dropping an attempt must
+roads, and rescue roads can start as late as 5 s
+after the ordinary roads. They start sooner if all ordinary roads fail.
+Within a group the next road starts after 2 s or when its immediate
+predecessor fails. After `Miss::Again`, a road can retry after 5 s
+while another attempt waits. Dropping an attempt must
 release its carrier resources.
 
 `Ways::carry` also takes the session back to a better road:
@@ -46,25 +81,31 @@ release its carrier resources.
   caller's order, then the cost.
 * Between two roads of one rank, the faster one takes it. The crate dials
   both at the same time. It does so only while the session carries less
-  than 64 KiB in a second.
+  than or equal to 64 KiB per second over the sample. A peer must
+  save at least 20 ms and 20 percent.
 * Each move needs two answers. The first probe comes after 30 to 90 s.
-  Each move doubles that wait, up to 32 minutes.
+  Each move doubles the base wait up to 32 minutes. The random
+  factor still applies. After 2 hours without a move the base resets.
 
 A road that greets and then loses the session within a minute goes behind
 its group for 5 minutes. After two such links it goes behind the rescue
 roads.
 
-`Ways::test` returns the result for each road in selection order.
+`Ways::test` probes all roads at once, even those that need a seal
+or rest after a refusal. It reports spent roads without a dial. It
+returns results in selection order and updates health.
 `Ways::health` returns its last measured state, and `Ways::current` the
-road that carries the session. Each attempt has six seconds to reach the
+current or last road. The initial attempt has six seconds to reach the
 greeting. A timeout doubles that road's bound, up to 24 seconds. A
-greeting resets it. The session owns the deadline and the wait between
+greeting resets it. `Facts::greeting_limit` can shorten each wait. The session owns the deadline and the wait between
 rounds.
 
-A program that stops takes a `Farewell` before the session runs, drops the
-future of `Ways::carry`, and calls `Ways::leave` with a short limit. It
+Call `Farewell::of(&client)` before the session runs. Save the result
+if it is `Some`. On stop, drop the future of `Ways::carry`. If you have
+a farewell, call `Ways::leave` with it and a short limit. It
 ends the session at the node over the first road that answers, also when
-the road of the session is dead.
+the road of the session is dead. If `leave` returns false, allow
+the node to keep its place until the deadline.
 
 A session agrees on its features on its first link and keeps them on each
 later one. A road that names fewer features changes nothing, as the same
@@ -75,8 +116,11 @@ of the road of each link.
 
 Give `Stand::start` the doors and one `Shared` value. Each door gets
 the same keeper, target opener, session settings and byte budget. The
+keeper is a `Keeper<pod_session::pipe::Pipe>`. The opener gives one end of
+a `pod_session::pipe::pair` as the target of a new session. The
 opener gets an `Admit`. It must call it once it knows the client, or at
-once when it checks no key. A session counts against the budget from then.
+once when it checks no key. If the call returns false, return an
+error before you open the target. A session counts against the budget from then.
 The opener does not learn the door or the key that a door checked. So check
 the key of the client in the opener for each session: the function of the
 iroh door is for that door alone, and a relay and DERP check no client key.
@@ -117,7 +161,11 @@ and the crate without them takes no carrier.
 Use `iroh::facts(provider)` for the relay operator. The default cost of 15
 puts iroh between the relay and DERP. QUIC seals the stream. Set the node
 key in `pod_iroh::Options`. Give the door a function that checks the peer
-key before any stream opens. Read `IrohDoor::ticket()` for the ticket at
+key before any stream opens. `IrohDoor::new` also takes the
+`pod_session::Door` that the nodes of the process share. The door asks the
+function for each connection and stream, and again for each open
+connection at `Door::changed`. A no closes the connection, not the
+session: only an end-to-end channel above it ends the session. Read `IrohDoor::ticket()` for the ticket at
 the current home relay. Give the client road a shared `pod_iroh::Dialer`.
 
 The door binds in its own worker and waits for a connected home relay.
@@ -133,8 +181,8 @@ Tailscale: give two relays of one owner one name. Both roads are
 `Facts::sealed_only`, as a third party reads what they carry. For a
 session with no seal over a relay of the user's own, set it to `false`.
 
-Each relay is a road and a door of its own, with its own pair. Give a new
-pair to `RelayRoad::replace` and `RelayDoor::renew`, then call
+Each relay is a road and a door of its own, with its own pair. Use a reusable connect token. Keep the same relay
+when you replace its pair. Give the new pair to `RelayRoad::replace` and `RelayDoor::renew`, then call
 `Ways::renew` and `Stand::renew` with the id of the road.
 
 `RelayDoor` connects again by itself, and renews its pair at half of its
@@ -151,23 +199,25 @@ The causes: a road of either kind is `Offline` when its server answers and no
 node greets, or when a relay answers 503 and says that it has no node. A 401
 or a 403 is `Refused` with the words or the mark of the relay, and `Proxy` for
 the page of a proxy or a filter on the way. DERP gives no `Refused`, and `DerpRoad` tells a refusal of the
-proxy as `Away`, as its dialer gives words alone. An attempt that the race
-cuts after its 6 s is `Away` too.
+proxy as `Away`, as its dialer gives words alone. A timeout before `Road::link` returns a stream is `Away`. A timeout
+while waiting for the greeting on that stream is `Offline`.
 
 `DerpDoor` tries the home of its ticket at each new connection. After three
 failed tries in a row it goes to the other servers of its list, and its
 `Roam::moved` hears of each change.
 
-Set `Settings::spare_links` at the client. Without it a road that goes
-silent, with no reset, costs the 30 s of the heartbeat; with it, 3 s to 6 s.
+The client disables `Settings::spare_links` by default. Enable it to
+try a spare while the current link still runs. With a pending question,
+`beside::spare_after` uses three round trips, clamped to 1 to 3 s.
+With no estimate it uses 3 s. For an idle link the default silence
+threshold is 20 s. These waits do not include the new handshake.
 
 The tests with the relay of `pod-relay-serve` and the stand-in DERP server
 are `crates/pod-relay-serve/tests/ways_doors.rs` and `ways_roads.rs`.
 
 ## Integration
 
-The caller supplies all settings in memory. There are no environment
-variables or Cargo configuration lines to move.
+The caller supplies settings in memory or reads a policy with `file::Rules`.
 
 | Consumer | Code to replace at adoption | Shared API |
 | --- | --- | --- |
@@ -183,10 +233,21 @@ road, the provider count and one session across three link losses. Run
 
 ## Use ways.json
 
+Use one JSON object. `order`, `forbid` and `rescue_only` are lists
+of road ids. `servers` maps a carrier kind to a list of server strings.
+`public` defaults to true. `limits` maps a road id to an object with
+optional unsigned `bytes` and positive `greeting_ms`. Zero bytes
+exclude a road. A spent stream returns `ConnectionAborted`.
+These byte limits apply to client links, not to the node budget.
+
 Pass the path and the inventory of possible roads to `file::Rules::read`.
 Use `Rules::default()` for an absent optional file. Pass command line
 options as one object to `Rules::parse` with the same inventory. Apply
-them with `file.with_flags(flags)`.
+them with `file.with_flags(flags)`. Each source must pass on its own.
+Do not repeat a name in a list. Do not put a forbidden road in the
+order, rescue list or limits of the same source. A flag replaces a
+whole list, a server list for one kind or an individual limit field.
+A road in a flag for order, rescue or limits cancels its file ban.
 
 Build each kind from `Rules::servers(kind)` and, only if `Rules::public()`,
 its third-party list. Mark a road `Facts::public = false` only when all

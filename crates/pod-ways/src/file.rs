@@ -29,6 +29,7 @@ pub struct Rules {
 }
 
 impl Rules {
+    /// Read a private file. A missing file is an error. Pass the full inventory.
     pub fn read(path: &Path, known: &[Facts]) -> Result<Self, String> {
         Self::parse(&pod_core::files::read_private(path)?, known).map_err(|why| format!("{}: {why}", path.display()))
     }
@@ -130,6 +131,7 @@ impl Rules {
         self
     }
 
+    /// Whether third-party servers are allowed. The default is true.
     pub fn public(&self) -> bool {
         self.public.unwrap_or(true)
     }

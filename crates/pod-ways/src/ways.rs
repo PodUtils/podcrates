@@ -187,6 +187,7 @@ impl Ways {
         Settings { replay_capacity: windows.fold(given.replay_capacity, usize::max), ..given }
     }
 
+    /// A snapshot of all roads in rank order, including ineligible roads.
     pub fn health(&self) -> Vec<(&Facts, Health)> {
         self.roads.iter().map(|entry| (entry.road.facts(), entry.health())).collect()
     }
@@ -202,7 +203,8 @@ impl Ways {
         self.roads.iter().filter(|entry| entry.road.facts().id == id).for_each(|entry| entry.renew());
     }
 
-    /// Reach the greeting on each road, including rescue and refused roads.
+    /// Reach the greeting on each road, including roads that need a seal.
+    /// This updates health. A spent road fails without a dial.
     pub async fn test(&self) -> Vec<(&Facts, Result<(), Miss>)> {
         let mut attempts = Attempts::default();
         for (at, entry) in self.roads.iter().enumerate() {
@@ -233,9 +235,10 @@ impl Ways {
     }
 
     /// Select a stream for the first handshake. [`Ways::carry`] then runs the
-    /// session. `Miss::Over` when each road refused for good: a first
-    /// connection can end there. Its [`Cause`] is the last one, in the order
-    /// of that type, of those of the roads; [`Ways::health`] has each.
+    /// session. An empty list gives [`Miss::Over`] with [`Cause::Away`].
+    /// A list with no eligible road gives [`Miss::Over`] with [`Cause::Config`].
+    /// Otherwise a failed race gives [`Miss::Over`] only if each eligible
+    /// road has a lasting refusal. The highest [`Cause`] wins. See [`Ways::health`].
     pub async fn link(&self) -> Result<BoxedIo, Miss> {
         self.choose().await.map(|(_, link)| link)
     }
