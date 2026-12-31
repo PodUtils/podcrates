@@ -14,6 +14,7 @@
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use super::replace_mode::Access;
 pub use super::replace_mode::{Failed, Mode, Step};
 
 /// What a replace that put the new file in place could prove.
@@ -127,9 +128,9 @@ impl Replace {
             true => super::make_dirs(&dir).map_err(at(Step::MakeDir))?,
             false => Vec::new(),
         };
-        let mode = self.mode.bits(&target).map_err(at(Step::ReadMode))?;
+        let access = self.mode.access(&target).map_err(at(Step::ReadMode))?;
         // A file at a temporary name is not this replace's: it stays.
-        let (tmp, mut file) = temp_file(&dir, &name, mode, hooks.random).map_err(at(Step::Create))?;
+        let (tmp, mut file) = temp_file(&dir, &name, &access, hooks.random).map_err(at(Step::Create))?;
         let written = (hooks.write)(&mut file, body)
             .map_err(at(Step::Write))
             .and_then(|()| file.sync_all().map_err(at(Step::Sync)));
@@ -190,11 +191,16 @@ struct Hooks {
 
 const REAL: Hooks = Hooks { rename, random: super::temp::random_part, write: |file, body| file.write_all(body) };
 
-/// A new file `.NAME-RANDOM.tmp` in `dir` with the mode `mode`, and a new
+/// A new file `.NAME-RANDOM.tmp` in `dir` that `access` opens, and a new
 /// name while a name is there (T-1343): a name from the pid is not new in a
 /// PID namespace.
-fn temp_file(dir: &Path, name: &str, mode: u32, mut random: fn() -> String) -> io::Result<(PathBuf, std::fs::File)> {
-    super::temp::new_named(dir, &format!(".{name}"), ".tmp", &mut random, &mut |path| create(path, mode))
+fn temp_file(
+    dir: &Path,
+    name: &str,
+    access: &Access,
+    mut random: fn() -> String,
+) -> io::Result<(PathBuf, std::fs::File)> {
+    super::temp::new_named(dir, &format!(".{name}"), ".tmp", &mut random, &mut |path| create(path, access))
 }
 
 /// The target of the links at `path`, one link after the other; `path`
@@ -236,8 +242,9 @@ fn parts(path: &Path) -> io::Result<(PathBuf, String)> {
 /// one that exists, never through a link. A file that it made and could not
 /// give its mode is removed.
 #[cfg(unix)]
-fn create(path: &Path, mode: u32) -> io::Result<std::fs::File> {
+fn create(path: &Path, access: &Access) -> io::Result<std::fs::File> {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let Access::Bits(mode) = *access;
     let file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -255,8 +262,13 @@ fn create(path: &Path, mode: u32) -> io::Result<std::fs::File> {
 }
 
 #[cfg(not(unix))]
-fn create(path: &Path, mode: u32) -> io::Result<std::fs::File> {
-    if mode & 0o077 == 0 { super::create_new_private(path) } else { super::create_new_public(path) }
+fn create(path: &Path, access: &Access) -> io::Result<std::fs::File> {
+    match access {
+        Access::Bits(mode) if mode & 0o077 == 0 => super::create_new_private(path),
+        Access::Bits(_) => super::create_new_public(path),
+        #[cfg(windows)]
+        Access::List(list) => super::closed_win::create_new_listed(path, list),
+    }
 }
 
 #[cfg(not(windows))]

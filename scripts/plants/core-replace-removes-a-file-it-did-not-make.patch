@@ -1,13 +1,13 @@
 diff --git a/crates/pod-core/src/files/replace.rs b/crates/pod-core/src/files/replace.rs
 --- a/crates/pod-core/src/files/replace.rs
 +++ b/crates/pod-core/src/files/replace.rs
-@@ -194,7 +194,11 @@
- /// name while a name is there (T-1343): a name from the pid is not new in a
- /// PID namespace.
- fn temp_file(dir: &Path, name: &str, mode: u32, mut random: fn() -> String) -> io::Result<(PathBuf, std::fs::File)> {
--    super::temp::new_named(dir, &format!(".{name}"), ".tmp", &mut random, &mut |path| create(path, mode))
+@@ -200,7 +200,11 @@ fn temp_file(
+     access: &Access,
+     mut random: fn() -> String,
+ ) -> io::Result<(PathBuf, std::fs::File)> {
+-    super::temp::new_named(dir, &format!(".{name}"), ".tmp", &mut random, &mut |path| create(path, access))
 +    super::temp::new_named(dir, &format!(".{name}"), ".tmp", &mut random, &mut |path| {
-+        create(path, mode).inspect_err(|_| {
++        create(path, access).inspect_err(|_| {
 +            let _ = std::fs::remove_file(path);
 +        })
 +    })

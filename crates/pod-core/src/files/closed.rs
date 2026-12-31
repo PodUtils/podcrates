@@ -10,8 +10,12 @@
 //! OpenSSH, the generic rights count too, and no account name is looked up,
 //! which can wait on a domain controller: a principal is named by its SID,
 //! with the well-known name of a few.
+//!
+//! [`whose`] says to which user a file or a directory belongs: the user
+//! that owns it, never the group of the administrators, which stands for
+//! each of them.
 
-use super::Others;
+use super::{Others, Whose};
 
 /// SYSTEM, the Administrators and TrustedInstaller, which own the host.
 const HOST: [&str; 3] = ["S-1-5-18", "S-1-5-32-544", "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"];
@@ -23,6 +27,13 @@ pub(crate) const WRITE: u32 = 0x2 | 0x4 | 0x10 | 0x100 | 0x1_0000 | 0x4_0000 | 0
 /// The rights that read a file's data: read, its extended attributes, and
 /// the generic read and all.
 pub(crate) const READ: u32 = 0x1 | 0x8 | 0x8000_0000 | 0x1000_0000;
+/// Full control of a file, as `FA` of a list says it, and as the generic one.
+const FULL: u32 = 0x1F_01FF;
+const GENERIC_ALL: u32 = 0x1000_0000;
+/// The rights of a user that may read and run a file.
+const READ_AND_RUN: u32 = 0x12_00A9;
+/// What an entry that holds under a condition alone has after its SID.
+pub(crate) const UNDER_A_CONDITION: &str = " (under a condition)";
 
 /// An entry of an access list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,9 +52,31 @@ pub(crate) struct Acl {
     pub entries: Option<Vec<Entry>>,
 }
 
+/// The principal of an entry, with its condition or none.
+fn principal(sid: &str) -> &str {
+    sid.strip_suffix(UNDER_A_CONDITION).unwrap_or(sid)
+}
+
+/// Whether `sid` is `user`, or owns the host.
+fn trusted(sid: &str, user: &str) -> bool {
+    sid == user || HOST.contains(&sid)
+}
+
+/// Whether `user`, or the host, owns what `acl` is of: then `user` can take
+/// away what the list gives to others.
+pub(crate) fn owned(acl: &Acl, user: &str) -> bool {
+    trusted(&acl.owner, user)
+}
+
 /// Why `acl` lets in another principal than `user` beyond `others`.
 pub(crate) fn judge(acl: &Acl, user: &str, others: Others) -> Result<(), String> {
-    let trusted = |sid: &str| sid == user || HOST.contains(&sid);
+    judge_but_for(acl, user, others, &[])
+}
+
+/// [`judge`], where each SID of `also` may own the file and do all as `user`
+/// may.
+pub(crate) fn judge_but_for(acl: &Acl, user: &str, others: Others, also: &[&str]) -> Result<(), String> {
+    let trusted = |sid: &str| trusted(principal(sid), user) || also.contains(&principal(sid));
     if !trusted(&acl.owner) {
         return Err(format!(
             "it is another user's: its owner is {}, not you, SYSTEM or the Administrators",
@@ -62,6 +95,83 @@ pub(crate) fn judge(acl: &Acl, user: &str, others: Others) -> Result<(), String>
         }
     }
     Ok(())
+}
+
+/// Whose `acl` is, more strictly than [`judge`]: what an administrator makes
+/// is owned by the group Administrators, so that owner says nothing of the
+/// user. There the one account that the list lets write does; two of them, or
+/// an account that may be a group, are no sign of this user.
+pub(crate) fn whose(acl: &Acl, user: &str) -> Whose {
+    if acl.owner == user {
+        return Whose::Ours;
+    }
+    if !HOST.contains(&&*acl.owner) {
+        return Whose::Theirs(acl.owner.clone());
+    }
+    let writes = |e: &&Entry| e.allow && !e.inherit_only && e.mask & WRITE != 0;
+    let writers: Vec<&str> = acl.entries.iter().flatten().filter(writes).map(|e| principal(&e.sid)).collect();
+    match writers.iter().find(|sid| **sid != user && account(sid)) {
+        Some(other) => Whose::Unclear(other.to_string()),
+        None if writers.contains(&user) => Whose::Ours,
+        None => Whose::Nobody,
+    }
+}
+
+/// Whether the owner is `user`, and the list gives it all, and nothing to
+/// anybody else but SYSTEM.
+pub(crate) fn alone(acl: &Acl, user: &str) -> bool {
+    let known = |e: &Entry| !e.allow || e.sid == user || e.sid == HOST[0];
+    let all =
+        |e: &Entry| e.allow && !e.inherit_only && e.sid == user && (e.mask & FULL == FULL || e.mask & GENERIC_ALL != 0);
+    let entries = acl.entries.as_deref().unwrap_or_default();
+    acl.owner == user && entries.iter().any(all) && entries.iter().all(known)
+}
+
+/// Whether a SID can be a user's: one of this host or a domain, or of Entra.
+/// Below 1000 are the groups that each of them has, and a few users that
+/// nobody logs in as; 500 is the Administrator.
+fn account(sid: &str) -> bool {
+    let number = || sid.rsplit('-').next().and_then(|n| n.parse::<u32>().ok());
+    sid.starts_with("S-1-12-1-")
+        || sid.starts_with("S-1-5-21-") && number().is_some_and(|number| number == 500 || number >= 1000)
+}
+
+/// The list of a new file of `user` in the place of the one of `acl`, in the
+/// words of a security descriptor: what `acl` gives, but no right to change
+/// the file for anybody but `user` and the host. It takes nothing from the
+/// directory.
+pub(crate) fn without_writers(acl: &Acl, user: &str) -> String {
+    let everyone = Entry { allow: true, inherit_only: false, sid: "S-1-1-0".into(), mask: READ_AND_RUN };
+    let no_list = [HOST[0], HOST[1]].map(|sid| Entry { sid: sid.into(), mask: FULL, ..everyone.clone() });
+    let no_list = [&no_list[..], &[everyone]].concat();
+    // A name that is no SID is an entry with a condition or of a type that is
+    // not known: it gives nothing here.
+    let plain = |e: &&Entry| {
+        let sid = e.sid.strip_prefix("S-1-");
+        !e.inherit_only && e.sid != user && sid.is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
+    };
+    let entries: Vec<&Entry> = acl.entries.as_ref().unwrap_or(&no_list).iter().filter(plain).collect();
+    let mut list = String::from("D:P");
+    // The entries that take away come first, as Windows orders a list.
+    for entry in entries.iter().filter(|e| !e.allow) {
+        list += &format!("(D;;0x{:x};;;{})", entry.mask, entry.sid);
+    }
+    list += &format!("(A;;FA;;;{user})");
+    for entry in entries.iter().filter(|e| e.allow) {
+        let mask = if HOST.contains(&&*entry.sid) { entry.mask } else { read_only(entry.mask) };
+        if mask != 0 {
+            list += &format!("(A;;0x{mask:x};;;{})", entry.sid);
+        }
+    }
+    list
+}
+
+/// `mask` with no right that changes a file, and with no generic right: the
+/// rights of a file that a generic one stands for are in its place.
+fn read_only(mask: u32) -> u32 {
+    const GENERIC: [(u32, u32); 3] = [(0x8000_0000, 0x12_0089), (0x2000_0000, 0x12_00A0), (GENERIC_ALL, READ_AND_RUN)];
+    let named = GENERIC.iter().filter(|(generic, _)| mask & generic != 0).fold(mask, |mask, (_, rights)| mask | rights);
+    named & 0x00FF_FFFF & !WRITE
 }
 
 /// A SID, with its well-known name when it has one.
@@ -106,7 +216,9 @@ mod tests {
     fn closed_refuses_another_owner_and_no_list() {
         let theirs = Acl { owner: "S-1-5-21-1-2-3-1002".into(), entries: Some(profile()) };
         assert!(judge(&theirs, USER, Others::Read).unwrap_err().contains("another user's"));
+        assert!(!owned(&theirs, USER), "no remedy of this user changes its list");
         let open = Acl { owner: USER.into(), entries: None };
+        assert!(owned(&open, USER));
         assert!(judge(&open, USER, Others::Read).unwrap_err().contains("no access list"));
     }
 
@@ -125,6 +237,98 @@ mod tests {
         let acl = Acl { owner: USER.into(), entries: Some(list) };
         assert_eq!(judge(&acl, USER, Others::Read), Ok(()), "a reader of a file that holds no secret");
         assert!(judge(&acl, USER, Others::NoAccess).unwrap_err().contains("others can read it: Everyone"));
+    }
+
+    /// Two administrators of one host: what each makes is owned by their
+    /// group, and still it is the one's or the other's.
+    #[test]
+    fn a_directory_of_the_administrators_is_the_users_that_its_list_names() {
+        const OTHER: &str = "S-1-5-21-1-2-3-500";
+        const GROUP: &str = "S-1-5-32-544";
+        let unclear = || Whose::Unclear(OTHER.into());
+        for (owner, writers, want) in [
+            (USER, &[OTHER][..], Whose::Ours),
+            (OTHER, &[USER], Whose::Theirs(OTHER.into())),
+            (GROUP, &["S-1-5-18", GROUP, USER], Whose::Ours),
+            (GROUP, &["S-1-5-18", GROUP, OTHER], unclear()),
+            // Named beside this user: neither is the one.
+            (GROUP, &[USER, OTHER], unclear()),
+            ("S-1-5-18", &[OTHER], unclear()),
+            // Domain Users, Users and Everyone are nobody.
+            (GROUP, &["S-1-5-21-1-2-3-513", "S-1-5-32-545", "S-1-1-0"], Whose::Nobody),
+            (GROUP, &["S-1-12-1-7-8-9-10"], Whose::Unclear("S-1-12-1-7-8-9-10".into())),
+        ] {
+            let entries = writers.iter().map(|sid| entry(sid, 0x1F_01FF)).collect();
+            assert_eq!(whose(&Acl { owner: owner.into(), entries: Some(entries) }, USER), want, "{owner} {writers:?}");
+        }
+        let of = |entry: Entry| whose(&Acl { owner: GROUP.into(), entries: Some(vec![entry]) }, USER);
+        assert_eq!(of(entry(USER, 0x12_0089)), Whose::Nobody, "who may only read is not its user");
+        let children = Entry { inherit_only: true, ..entry(USER, 0x1F_01FF) };
+        assert_eq!(of(children), Whose::Nobody, "what is for the children alone is not for the directory");
+    }
+
+    #[test]
+    fn alone_lets_in_the_user_and_the_system() {
+        let is = |owner: &str, sids: &[&str]| {
+            let entries = Some(sids.iter().map(|sid| entry(sid, 0x1F_01FF)).collect());
+            alone(&Acl { owner: owner.into(), entries }, USER)
+        };
+        assert!(is(USER, &["S-1-5-18", USER]));
+        assert!(!is("S-1-5-32-544", &["S-1-5-18", USER]), "the owner may change the list");
+        assert!(!is(USER, &["S-1-5-18", USER, "S-1-5-32-544"]));
+        assert!(!is(USER, &["S-1-5-18"]) && !alone(&Acl { owner: USER.into(), entries: None }, USER));
+        for less in [entry(USER, 0x12_0089), Entry { inherit_only: true, ..entry(USER, 0x1F_01FF) }] {
+            assert!(!alone(&Acl { owner: USER.into(), entries: Some(vec![less]) }, USER), "it cannot use it");
+        }
+    }
+
+    /// An entry with a condition can let its principal in, so it counts as
+    /// one with none; one that is not read counts as each right.
+    #[test]
+    fn an_entry_with_a_condition_or_of_an_unknown_type_opens_the_file() {
+        let judged = |sid: String| {
+            let acl = Acl { owner: USER.into(), entries: Some(vec![entry(&sid, 0x1F_01FF)]) };
+            judge(&acl, USER, Others::Read)
+        };
+        assert!(judged(format!("S-1-1-0{UNDER_A_CONDITION}")).unwrap_err().contains("(under a condition) may write"));
+        assert_eq!(judged(format!("{USER}{UNDER_A_CONDITION}")), Ok(()), "this user may do it with none");
+        assert!(judged("an entry of the type 5".into()).unwrap_err().contains("an entry of the type 5 may write"));
+    }
+
+    /// Another user that the caller names may own the file and be in its
+    /// list, and still nobody else may.
+    #[test]
+    fn judge_but_for_one_user_lets_in_that_one_alone() {
+        const OTHER: &str = "S-1-5-21-1-2-3-1002";
+        let mut acl = Acl { owner: OTHER.into(), entries: Some(vec![entry(OTHER, 0x1F_01FF), entry(USER, 0x1)]) };
+        assert!(judge(&acl, USER, Others::NoAccess).is_err());
+        assert_eq!(judge_but_for(&acl, USER, Others::NoAccess, &[OTHER]), Ok(()));
+        acl.entries.as_mut().unwrap().push(entry("S-1-5-32-545", 0x1));
+        assert!(judge_but_for(&acl, USER, Others::NoAccess, &[OTHER]).unwrap_err().contains("the group Users"));
+    }
+
+    /// Who could read and run the old file can do so with the new one, who
+    /// could change it cannot, and an entry with a condition gives nothing.
+    #[test]
+    fn without_writers_keeps_the_readers_alone() {
+        let list = |entries: Option<Vec<Entry>>| without_writers(&Acl { owner: USER.into(), entries }, USER);
+        let users = "S-1-5-32-545";
+        assert_eq!(list(Some(vec![entry(users, 0x13_01BF)])), format!("D:P(A;;FA;;;{USER})(A;;0x1200a9;;;{users})"));
+        assert_eq!(list(Some(vec![entry(users, 0x1000_0000)])), format!("D:P(A;;FA;;;{USER})(A;;0x1200a9;;;{users})"));
+        assert_eq!(list(Some(vec![entry(users, 0x4000_0002)])), format!("D:P(A;;FA;;;{USER})"), "a writer alone");
+        let gone = [
+            entry(USER, 0x1),
+            entry(&format!("{users}{UNDER_A_CONDITION}"), 0x1),
+            Entry { inherit_only: true, ..entry(users, 0x1) },
+        ];
+        assert_eq!(list(Some(gone.to_vec())), format!("D:P(A;;FA;;;{USER})"));
+        let taken = Entry { allow: false, ..entry(users, 0x1) };
+        let host = entry("S-1-5-18", 0x1F_01FF);
+        assert_eq!(
+            list(Some(vec![host, taken])),
+            format!("D:P(D;;0x1;;;{users})(A;;FA;;;{USER})(A;;0x1f01ff;;;S-1-5-18)")
+        );
+        assert!(list(None).ends_with("(A;;0x1200a9;;;S-1-1-0)"), "no list lets everyone in");
     }
 
     /// A deny entry, an entry for the children alone, and an entry that

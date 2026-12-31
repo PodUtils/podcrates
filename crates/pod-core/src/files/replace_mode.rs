@@ -13,52 +13,58 @@ pub enum Mode {
     /// The permission bits of the old file at the path (of the target of a
     /// followed link), without setuid, setgid and sticky; 0600 when there
     /// is no regular file. On Windows: a private file when the old file is
-    /// missing or closed to the other users, else a file that each may read.
+    /// missing or closed to the other users, else a file that those may read
+    /// who could read the old one, and that nobody else may change.
     Keep,
     /// These permission bits (Unix). On Windows a mode with no bit for the
     /// other users gives a private file.
     Exact(u32),
 }
 
+/// Who may open the new file of a replace.
+#[derive(Clone, Debug)]
+pub(super) enum Access {
+    /// The permission bits. On Windows a mode with no bit for the other users
+    /// gives a private file, and another one a file that each may read.
+    Bits(u32),
+    /// The access list, in the words of a security descriptor.
+    #[cfg(windows)]
+    List(String),
+}
+
 impl Mode {
-    /// The permission bits for the new file at `path`.
-    pub(super) fn bits(self, path: &Path) -> io::Result<u32> {
+    /// Who may open the new file at `path`.
+    pub(super) fn access(self, path: &Path) -> io::Result<Access> {
         match self {
-            Mode::Private => Ok(0o600),
-            Mode::Exact(mode) => Ok(mode),
-            Mode::Keep => kept(path),
+            Mode::Private => Ok(Access::Bits(0o600)),
+            Mode::Exact(mode) => Ok(Access::Bits(mode)),
+            Mode::Keep => match std::fs::symlink_metadata(path) {
+                Ok(meta) if meta.is_file() => kept(path, &meta),
+                Ok(_) => Ok(Access::Bits(0o600)),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Access::Bits(0o600)),
+                Err(e) => Err(e),
+            },
         }
     }
 }
 
 #[cfg(unix)]
-fn kept(path: &Path) -> io::Result<u32> {
-    use std::os::unix::fs::PermissionsExt;
-    match std::fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => Ok(meta.permissions().mode() & 0o777),
-        Ok(_) => Ok(0o600),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(0o600),
-        Err(e) => Err(e),
-    }
+fn kept(_path: &Path, meta: &std::fs::Metadata) -> io::Result<Access> {
+    Ok(Access::Bits(std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o777))
 }
 
 #[cfg(windows)]
-fn kept(path: &Path) -> io::Result<u32> {
-    match std::fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => {
-            let file = std::fs::File::open(path)?;
-            let open = super::closed(path, &file, super::Others::NoAccess).is_err();
-            Ok(if open { 0o644 } else { 0o600 })
-        }
-        Ok(_) => Ok(0o600),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(0o600),
-        Err(e) => Err(e),
+fn kept(path: &Path, _meta: &std::fs::Metadata) -> io::Result<Access> {
+    let file = std::fs::File::open(path)?;
+    if super::closed(path, &file, super::Others::NoAccess).is_ok() {
+        return Ok(Access::Bits(0o600));
     }
+    super::closed_win::list_without_writers(&file).map(Access::List)
 }
 
 #[cfg(not(any(unix, windows)))]
-fn kept(_path: &Path) -> io::Result<u32> {
-    Ok(0o600)
+fn kept(_path: &Path, _meta: &std::fs::Metadata) -> io::Result<Access> {
+    Ok(Access::Bits(0o600))
 }
 
 /// The step of a replace that failed.

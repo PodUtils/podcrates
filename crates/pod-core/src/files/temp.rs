@@ -182,7 +182,7 @@ fn create_dir(path: &Path) -> io::Result<()> {
 
 #[cfg(windows)]
 fn create_dir(path: &Path) -> io::Result<()> {
-    super::closed_win::create_new_private_dir(path)
+    super::dir_win::create_new_private_dir(path)
 }
 
 #[cfg(not(any(unix, windows)))]

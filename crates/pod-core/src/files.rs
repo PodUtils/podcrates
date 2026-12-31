@@ -18,6 +18,8 @@ use std::path::{Path, PathBuf};
 mod closed;
 #[cfg(windows)]
 mod closed_win;
+#[cfg(windows)]
+mod dir_win;
 mod dirs;
 mod own;
 #[cfg(unix)]
@@ -29,8 +31,12 @@ mod secret;
 #[cfg(unix)]
 mod socket;
 mod temp;
+mod whose;
 #[cfg(windows)]
-pub use closed_win::{PrivateAttributes, file_index, sid_of_process, user_sid};
+pub use closed_win::{
+    PrivateAttributes, closed_but_for, create_new_like, file_index, owner_of_pipe, sid_of_account, sid_of_process,
+    user_sid,
+};
 #[cfg(unix)]
 pub use dirs::places_with;
 pub use dirs::{App, Chosen, Passed, Places, candidate_dirs_from, chosen_from, places_from};
@@ -45,6 +51,7 @@ pub use secret::read_secret;
 #[cfg(unix)]
 pub use socket::{PeerIds, bind_staged, connect_unix, peer_ids, socket_answers};
 pub use temp::{new_temp_dir, new_temp_file, new_temp_with};
+pub use whose::{Whose, dir_owner, file_owner, own_dir};
 
 /// The largest cache file read (a pool of a few hundred host names fits).
 /// A larger one is not read: a cache file is ignored, and made again.
@@ -245,23 +252,28 @@ pub fn create_new_public(path: &Path) -> std::io::Result<std::fs::File> {
     std::fs::OpenOptions::new().write(true).create_new(true).open(path)
 }
 
-/// Make `dir` a private directory of this user, as the cache's are: for the
-/// tests of each crate, whose scratch directories hold files that the crates
-/// check.
+/// Make `dir` a private directory of this user, as the cache's are. One of
+/// another user is refused and stays as it is, also to an administrator of
+/// Windows.
 pub fn private_dir(dir: &Path) -> std::io::Result<()> {
     make_private_dir(dir)
 }
 
 /// Make `dir` and each missing directory above it, as the cache makes its
-/// own (on Unix, one above it only in a directory of this user's or root's):
-/// the directories made, the highest first, for a check that removes them
-/// again.
+/// own (on Unix, one above it only in a directory of this user's or root's;
+/// on Windows, each with an access list of the user, SYSTEM and the
+/// Administrators alone): the directories made, the highest first, for a
+/// check that removes them again.
 pub fn make_dirs(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     #[cfg(unix)]
     {
         owner::make_dirs(dir, &owner::Host::this())
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        dir_win::make_dirs(dir)
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let missing: Vec<PathBuf> = dir.ancestors().take_while(|at| !at.exists()).map(Path::to_path_buf).collect();
         std::fs::create_dir_all(dir)?;
@@ -292,7 +304,7 @@ fn make_private_dir(dir: &Path) -> std::io::Result<()> {
 /// anyone else in.
 #[cfg(windows)]
 fn make_private_dir(dir: &Path) -> std::io::Result<()> {
-    closed_win::make_private_dir(dir)
+    dir_win::make_private_dir(dir)
 }
 
 #[cfg(not(any(unix, windows)))]
@@ -305,10 +317,10 @@ fn make_private_dir(dir: &Path) -> std::io::Result<()> {
 /// Unix the owner and the mode say it; on Windows the owner and the access
 /// list, as OpenSSH for Windows reads them.
 pub fn closed(path: &Path, file: &std::fs::File, others: Others) -> Result<(), String> {
-    let shown = path.display();
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
+        let shown = path.display();
         let meta = file.metadata().map_err(|e| format!("{shown}: {}", crate::text::io_words(&e)))?;
         let (open, why) = match others {
             Others::NoAccess => (0o077, "others can read it; make it private (chmod 600)"),
@@ -321,15 +333,28 @@ pub fn closed(path: &Path, file: &std::fs::File, others: Others) -> Result<(), S
     }
     #[cfg(windows)]
     {
-        closed_win::closed(file, others).map_err(|why| {
-            format!("{shown}: {why}; make it private: icacls \"{shown}\" /inheritance:r /grant:r \"%USERNAME%:F\"")
-        })
+        closed_win::closed(path, file, others)
     }
     #[cfg(not(any(unix, windows)))]
     {
-        let _ = (shown, file, others);
+        let _ = (path, file, others);
         Ok(())
     }
+}
+
+/// The regular file at `path`, open for reading, when it is this user's and
+/// closed to the other users beyond `others`. A symbolic link is refused, and
+/// each check is of the open file, so that a caller that reads it, or its
+/// number, has the file of the check.
+pub fn open_closed(path: &Path, others: Others) -> Result<std::fs::File, String> {
+    let failed = |e: std::io::Error| format!("{}: {}", path.display(), crate::text::io_words(&e));
+    if std::fs::symlink_metadata(path).map_err(failed)?.file_type().is_symlink() {
+        return Err(secret::not_regular(path, Hint::None));
+    }
+    let file = secret::open_no_follow(path).map_err(failed)?;
+    secret::regular(path, &file, Hint::None)?;
+    closed(path, &file, others)?;
+    Ok(file)
 }
 
 /// The effective uid of this process.

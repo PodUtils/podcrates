@@ -1,14 +1,14 @@
 //! The Windows side of [`super::closed`]: the owner and the access
 //! list of an opened file, read from its security descriptor; and the files
-//! and directories that a crate makes, with an access list of their own that
-//! lets in the user, SYSTEM and the Administrators alone, whatever the
-//! directory above them lets in, as OpenSSH for Windows makes its files.
+//! that a crate makes, with an access list of their own that lets in the
+//! user, SYSTEM and the Administrators alone, whatever the directory above
+//! them lets in, as OpenSSH for Windows makes its files. [`super::dir_win`]
+//! makes the directories.
 
 use std::ffi::c_void;
 use std::fs::File;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
-use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle};
 use std::path::{Component, Path, Prefix};
 use std::sync::OnceLock;
@@ -18,38 +18,74 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1,
-    SE_FILE_OBJECT, SetNamedSecurityInfoW,
+    SE_FILE_OBJECT, SE_KERNEL_OBJECT, SE_OBJECT_TYPE,
 };
 use windows_sys::Win32::Security::{
-    ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, DACL_SECURITY_INFORMATION, GetAce, GetSecurityDescriptorDacl,
-    GetTokenInformation, INHERIT_ONLY_ACE, OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION,
-    PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
+    ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, DACL_SECURITY_INFORMATION, GetAce, GetTokenInformation, INHERIT_ONLY_ACE,
+    LookupAccountNameW, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY,
+    TOKEN_USER, TokenUser,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, CREATE_NEW, CreateDirectoryW, CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_DELETE,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, GetFileInformationByHandle,
+    BY_HANDLE_FILE_INFORMATION, CREATE_NEW, CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_DELETE, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, GetFileInformationByHandle,
 };
 use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 
-use super::Others;
-use super::closed::{Acl, Entry, judge};
+use super::closed::{Acl, Entry, UNDER_A_CONDITION, judge, judge_but_for, owned, whose, without_writers};
+use super::{Others, Whose};
 
-/// `ACCESS_ALLOWED_ACE_TYPE` and `ACCESS_DENIED_ACE_TYPE`: the entries of a
-/// file's list; another type (an object's, a callback's) is not a file's.
+/// `ACCESS_ALLOWED_ACE_TYPE` and `ACCESS_DENIED_ACE_TYPE`, and the two with a
+/// condition (`ACCESS_ALLOWED_CALLBACK_ACE_TYPE` and the denied one).
 const ALLOWED: u8 = 0;
 const DENIED: u8 = 1;
-/// The right to read a descriptor, and the flag that opens a directory.
-const READ_CONTROL: u32 = 0x2_0000;
-const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+const ALLOWED_IF: u8 = 9;
+const DENIED_IF: u8 = 10;
 
-/// Whether `file` is this user's and closed to others beyond `others`.
-pub(crate) fn closed(file: &File, others: Others) -> Result<(), String> {
-    let user = user_sid().map_err(|e| format!("this user's SID cannot be read: {e}"))?;
-    let acl =
-        acl_of(file).map_err(|e| format!("its owner and access list cannot be read: {}", crate::text::io_words(&e)))?;
-    judge(&acl, user, others)
+/// Whether `file` is this user's and closed to others beyond `others`. The
+/// refusal ends with the remedy for the file at `path`, where this user has
+/// one.
+pub(crate) fn closed(path: &Path, file: &File, others: Others) -> Result<(), String> {
+    let shown = path.display();
+    let (user, acl) = judged(path, file)?;
+    judge(&acl, user, others).map_err(|why| match owned(&acl, user) {
+        // The reset takes away the entries that are not of the directory.
+        true => format!(
+            "{shown}: {why}; make it private: icacls \"{shown}\" /reset && icacls \"{shown}\" /inheritance:r /grant:r \
+             \"%USERNAME%:F\""
+        ),
+        false => format!("{shown}: {why}"),
+    })
+}
+
+/// [`closed`] on Windows, where each of the SIDs `also` may own the file and
+/// open it as this user may: the account of a service, or the other user
+/// whose file the caller reads. The refusal has no remedy: only the caller
+/// knows who else must stay in the list.
+pub fn closed_but_for(path: &Path, file: &File, others: Others, also: &[&str]) -> Result<(), String> {
+    let (user, acl) = judged(path, file)?;
+    judge_but_for(&acl, user, others, also).map_err(|why| format!("{}: {why}", path.display()))
+}
+
+/// This user, and the owner and the list of `file`.
+fn judged(path: &Path, file: &File) -> Result<(&'static str, Acl), String> {
+    let shown = path.display();
+    let user = user_sid().map_err(|e| format!("{shown}: this user's SID cannot be read: {e}"))?;
+    let acl = acl_of(file)
+        .map_err(|e| format!("{shown}: its owner and access list cannot be read: {}", crate::text::io_words(&e)))?;
+    Ok((user, acl))
+}
+
+/// Whose the open `file` is.
+pub(crate) fn file_owner(file: &File) -> io::Result<Whose> {
+    Ok(whose(&acl_of(file)?, user_sid().map_err(io::Error::other)?))
+}
+
+/// The list of a new file in the place of `file`, for [`create_new_listed`]:
+/// what the list of `file` gives, but no right to change it for others.
+pub(crate) fn list_without_writers(file: &File) -> io::Result<String> {
+    Ok(without_writers(&acl_of(file)?, user_sid().map_err(io::Error::other)?))
 }
 
 /// This user's SID, read once, as its string `S-1-5-...`.
@@ -101,6 +137,31 @@ fn process_user_sid(process: HANDLE) -> io::Result<String> {
     sid_string(sid)
 }
 
+/// The SID of the account `name` (`DOMAIN\NAME`), as its string. The answer
+/// can wait on a domain controller.
+pub fn sid_of_account(name: &str) -> io::Result<String> {
+    let name: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+    // The longest SID, and the longest name of a domain with its NUL.
+    let (mut sid, mut domain) = ([0u32; 17], [0u16; 256]);
+    let (mut sid_len, mut domain_len, mut kind) = (size_of_val(&sid) as u32, domain.len() as u32, 0);
+    // SAFETY: `name` ends with a NUL; each length is the one of its buffer.
+    let ok = unsafe {
+        LookupAccountNameW(
+            std::ptr::null(),
+            name.as_ptr(),
+            sid.as_mut_ptr().cast(),
+            &mut sid_len,
+            domain.as_mut_ptr(),
+            &mut domain_len,
+            &mut kind,
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    sid_string(sid.as_mut_ptr().cast())
+}
+
 /// A SID as its string, `S-1-5-...`.
 fn sid_string(sid: PSID) -> io::Result<String> {
     let mut text: *mut u16 = std::ptr::null_mut();
@@ -133,7 +194,23 @@ pub fn file_index(file: &File) -> io::Result<u64> {
 
 /// The owner and the access list of `file`, opened with the right to read
 /// its descriptor (each read open has it).
-fn acl_of(file: &File) -> io::Result<Acl> {
+pub(crate) fn acl_of(file: &File) -> io::Result<Acl> {
+    read_security(file, SE_FILE_OBJECT, read_acl)
+}
+
+/// The SID of the owner of the named pipe `pipe`, the user that made it: no
+/// other user can give a pipe this owner, where the number of the process
+/// that made it can be another process's by then.
+pub fn owner_of_pipe(pipe: &File) -> io::Result<String> {
+    read_security(pipe, SE_KERNEL_OBJECT, |owner, _| sid_string(owner))
+}
+
+/// `read` of the owner and the access list of the object of `file`.
+fn read_security<T>(
+    file: &File,
+    kind: SE_OBJECT_TYPE,
+    read: impl FnOnce(PSID, *mut ACL) -> io::Result<T>,
+) -> io::Result<T> {
     let mut owner: PSID = std::ptr::null_mut();
     let mut dacl: *mut ACL = std::ptr::null_mut();
     let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
@@ -142,7 +219,7 @@ fn acl_of(file: &File) -> io::Result<Acl> {
     let rc = unsafe {
         GetSecurityInfo(
             file.as_raw_handle() as HANDLE,
-            SE_FILE_OBJECT,
+            kind,
             OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
             &mut owner,
             std::ptr::null_mut(),
@@ -154,10 +231,10 @@ fn acl_of(file: &File) -> io::Result<Acl> {
     if rc != ERROR_SUCCESS {
         return Err(io::Error::from_raw_os_error(rc as i32));
     }
-    let acl = read_acl(owner, dacl);
+    let got = read(owner, dacl);
     // SAFETY: allocated by GetSecurityInfo, and no longer used.
     unsafe { LocalFree(descriptor) };
-    acl
+    got
 }
 
 fn read_acl(owner: PSID, dacl: *mut ACL) -> io::Result<Acl> {
@@ -176,27 +253,30 @@ fn read_acl(owner: PSID, dacl: *mut ACL) -> io::Result<Acl> {
         }
         // SAFETY: each entry begins with its header.
         let header = unsafe { &*(ace as *const ACE_HEADER) };
-        if header.AceType != ALLOWED && header.AceType != DENIED {
+        let inherit_only = u32::from(header.AceFlags) & INHERIT_ONLY_ACE != 0;
+        if ![ALLOWED, DENIED, ALLOWED_IF, DENIED_IF].contains(&header.AceType) {
+            // What it gives is not read, so it counts as each right.
+            let sid = format!("an entry of the type {}", header.AceType);
+            entries.push(Entry { allow: true, inherit_only, sid, mask: u32::MAX });
             continue;
         }
-        // SAFETY: an allowed or a denied entry is a header, a mask, then the
-        // SID, which begins at `SidStart`.
+        // SAFETY: an entry of these types is a header, a mask, then the SID,
+        // which begins at `SidStart`; a condition follows the SID.
         let (mask, sid) = unsafe {
             let entry = &*(ace as *const ACCESS_ALLOWED_ACE);
             (entry.Mask, std::ptr::addr_of!(entry.SidStart) as PSID)
         };
-        entries.push(Entry {
-            allow: header.AceType == ALLOWED,
-            inherit_only: u32::from(header.AceFlags) & INHERIT_ONLY_ACE != 0,
-            sid: sid_string(sid)?,
-            mask,
-        });
+        let mut sid = sid_string(sid)?;
+        if [ALLOWED_IF, DENIED_IF].contains(&header.AceType) {
+            sid += UNDER_A_CONDITION;
+        }
+        entries.push(Entry { allow: [ALLOWED, ALLOWED_IF].contains(&header.AceType), inherit_only, sid, mask });
     }
     Ok(Acl { owner, entries: Some(entries) })
 }
 
 /// A security descriptor that LocalFree frees.
-struct Descriptor(PSECURITY_DESCRIPTOR);
+pub(super) struct Descriptor(pub(super) PSECURITY_DESCRIPTOR);
 
 impl Drop for Descriptor {
     fn drop(&mut self) {
@@ -210,14 +290,16 @@ impl Drop for Descriptor {
 /// Administrators and the user, and none for anyone else, protected from
 /// the entries of the directory above; `inherit` for a directory, whose new
 /// files and directories get the same.
-fn private_descriptor(inherit: bool) -> io::Result<Descriptor> {
+pub(super) fn private_descriptor(inherit: bool) -> io::Result<Descriptor> {
     let user = user_sid().map_err(io::Error::other)?;
     let flags = if inherit { "OICI" } else { "" };
     descriptor(&format!("D:P(A;{flags};FA;;;SY)(A;{flags};FA;;;BA)(A;{flags};FA;;;{user})"))
 }
 
 /// The security attributes of an object that only SYSTEM, the
-/// Administrators and the user may open: the server end of a named pipe.
+/// Administrators and the user may open: the server end of a named pipe. The
+/// user owns it, not the group of the administrators, so that a client can
+/// tell whose it is ([`owner_of_pipe`]).
 pub struct PrivateAttributes {
     attributes: SECURITY_ATTRIBUTES,
     _descriptor: Descriptor,
@@ -229,7 +311,8 @@ unsafe impl Send for PrivateAttributes {}
 
 impl PrivateAttributes {
     pub fn new() -> io::Result<PrivateAttributes> {
-        let descriptor = private_descriptor(false)?;
+        let user = user_sid().map_err(io::Error::other)?;
+        let descriptor = descriptor(&format!("O:{user}D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{user})"))?;
         let attributes = attributes_of(&descriptor);
         Ok(PrivateAttributes { attributes, _descriptor: descriptor })
     }
@@ -248,7 +331,7 @@ fn public_descriptor() -> io::Result<Descriptor> {
     descriptor(&format!("D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{user})(A;;FR;;;WD)"))
 }
 
-fn descriptor(sddl: &str) -> io::Result<Descriptor> {
+pub(super) fn descriptor(sddl: &str) -> io::Result<Descriptor> {
     let wide: Vec<u16> = sddl.encode_utf16().chain(Some(0)).collect();
     let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
     // SAFETY: `wide` ends with a NUL; `descriptor` receives an allocation
@@ -269,7 +352,7 @@ fn descriptor(sddl: &str) -> io::Result<Descriptor> {
 
 /// The security attributes of a create with `descriptor`, not inherited
 /// by a child process; valid while `descriptor` lives.
-fn attributes_of(descriptor: &Descriptor) -> SECURITY_ATTRIBUTES {
+pub(super) fn attributes_of(descriptor: &Descriptor) -> SECURITY_ATTRIBUTES {
     SECURITY_ATTRIBUTES {
         nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
         lpSecurityDescriptor: descriptor.0,
@@ -312,6 +395,20 @@ pub(crate) fn create_new_public(path: &Path) -> io::Result<File> {
     create_new(path, &public_descriptor()?)
 }
 
+/// A new file with the access list `list` ([`list_without_writers`]), never
+/// one that exists.
+pub(crate) fn create_new_listed(path: &Path, list: &str) -> io::Result<File> {
+    create_new(path, &descriptor(list)?)
+}
+
+/// A new file in the place of `like`: who may read and run `like` may do so
+/// with the new one, and only this user, SYSTEM and the Administrators may
+/// change it. It takes nothing from the list of its directory, and is never
+/// one that exists.
+pub fn create_new_like(path: &Path, like: &File) -> io::Result<File> {
+    create_new_listed(path, &list_without_writers(like)?)
+}
+
 fn create_new(path: &Path, descriptor: &Descriptor) -> io::Result<File> {
     let attributes = attributes_of(descriptor);
     let name = wide(path)?;
@@ -335,61 +432,4 @@ fn create_new(path: &Path, descriptor: &Descriptor) -> io::Result<File> {
     }
     // SAFETY: a handle that this call opened, owned by the File from now on.
     Ok(unsafe { File::from_raw_handle(handle as _) })
-}
-
-/// A new directory that only the user, SYSTEM and the Administrators may
-/// open, and whose new files and directories get the same list; never one
-/// that is there. The list comes with the create, so no other user can
-/// open the directory before it has its list.
-pub(crate) fn create_new_private_dir(path: &Path) -> io::Result<()> {
-    let descriptor = private_descriptor(true)?;
-    let attributes = attributes_of(&descriptor);
-    let name = wide(path)?;
-    // SAFETY: `name` ends with a NUL, and `attributes` and its descriptor
-    // live through the call.
-    if unsafe { CreateDirectoryW(name.as_ptr(), &attributes) } == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(())
-}
-
-/// `dir` made, a real directory, and closed to others: when its list lets
-/// anyone else in, it gets an access list of its own, which its files
-/// inherit.
-pub(crate) fn make_private_dir(dir: &Path) -> io::Result<()> {
-    std::fs::create_dir_all(dir)?;
-    if std::fs::symlink_metadata(dir)?.file_type().is_symlink() {
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "the directory is a symbolic link"));
-    }
-    let open =
-        std::fs::OpenOptions::new().access_mode(READ_CONTROL).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(dir)?;
-    let user = user_sid().map_err(io::Error::other)?;
-    if judge(&acl_of(&open)?, user, Others::NoAccess).is_ok() {
-        return Ok(());
-    }
-    drop(open);
-    let descriptor = private_descriptor(true)?;
-    let (mut present, mut defaulted, mut dacl) = (0, 0, std::ptr::null_mut::<ACL>());
-    // SAFETY: the descriptor is valid; `dacl` points into it, which lives
-    // through the next call.
-    if unsafe { GetSecurityDescriptorDacl(descriptor.0, &mut present, &mut dacl, &mut defaulted) } == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    let name = wide(dir)?;
-    // SAFETY: `name` ends with a NUL; `dacl` is the descriptor's list.
-    let rc = unsafe {
-        SetNamedSecurityInfoW(
-            name.as_ptr(),
-            SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            dacl,
-            std::ptr::null(),
-        )
-    };
-    if rc != ERROR_SUCCESS {
-        return Err(io::Error::from_raw_os_error(rc as i32));
-    }
-    Ok(())
 }
