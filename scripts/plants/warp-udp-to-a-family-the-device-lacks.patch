@@ -1,7 +1,8 @@
-diff --git a/crates/pod-warp/src/net.rs b/crates/pod-warp/src/net.rs
---- a/crates/pod-warp/src/net.rs
-+++ b/crates/pod-warp/src/net.rs
-@@ -365,7 +365,7 @@ impl Dial for WarpNet {
+diff --git a/crates/pod-warp/src/net/dial.rs b/crates/pod-warp/src/net/dial.rs
+index e999db676..1e1b5878f 100644
+--- a/crates/pod-warp/src/net/dial.rs
++++ b/crates/pod-warp/src/net/dial.rs
+@@ -61,7 +61,7 @@ impl Dial for WarpNet {
      fn datagrams<'a>(&'a self) -> BoxFuture<'a, Result<Arc<dyn Datagrams>, Failure>> {
          Box::pin(async move {
              let inner = self.bind_udp().await?.into_datagrams();

@@ -1,11 +1,12 @@
 diff --git a/crates/pod-warp/src/check.rs b/crates/pod-warp/src/check.rs
+index eb98ca9fa..cfe9784e9 100644
 --- a/crates/pod-warp/src/check.rs
 +++ b/crates/pod-warp/src/check.rs
-@@ -172,7 +172,6 @@ impl Warp {
-                 Ok(net)
-             }
-             Err(failure) => {
--                self.mark_door_bad();
-                 settings.report.decision("warp.check", "silent");
-                 Err(failure)
-             }
+@@ -193,7 +193,6 @@ impl Warp {
+                 Err(e) => return Err(e.failure),
+             };
+             *silent += 1;
+-            self.mark_door_bad();
+             settings.report.decision("warp.check", "silent");
+             outer.shutdown("the data path was silent").await;
+             if *silent == SESSIONS {
