@@ -12,7 +12,7 @@ while read -r dir exe; do
   if [ -f "$exe.zst" ]; then
     zstd -qdf -- "$exe.zst"
   fi
-  (cd "$dir" && sh "$root/scripts/ci/limit.sh" 2700 "$exe") || failed=$((failed + 1))
+  (cd "$dir" && sh "$root/scripts/ci/limit.sh" 2700 "$exe" < /dev/null) || failed=$((failed + 1))
   if [ -f "$exe.zst" ]; then rm -- "$exe"; fi
 done < "$RUNNER_TEMP/tests.txt"
 echo "test binaries that failed: $failed"
