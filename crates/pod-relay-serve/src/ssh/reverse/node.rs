@@ -27,7 +27,7 @@ use crate::ssh::request::refusal;
 use pod_relay::reverse::control;
 use pod_relay::reverse::framing::legs::decode_node_frame;
 use pod_relay::reverse::framing::{CONTROL_FRAME_MAX, CodecError, SESSION_ID_LEN, SessionId};
-use pod_relay_core::contract::ssh::reverse::{NODE_AGE_HEADER, REPLACE, REPLACED};
+use pod_relay_core::contract::ssh::reverse::{NODE_AGE_HEADER, REPLACE, REPLACED, STOPPED};
 use pod_relay_core::ssh::said::Of;
 use pod_ws::Body;
 use pod_ws::frame;
@@ -119,7 +119,12 @@ where
     writer.write(session.clone());
     if !joined {
         // Stopped, expired or replaced before the upgrade was answered.
-        let why = if pair.lock().ended { "pair expired" } else { REPLACED.reason };
+        let ended = pair.lock().ended;
+        let why = match ended {
+            true if ssh.pairs.is_stopped(&pair) => STOPPED.reason,
+            true => "pair expired",
+            false => REPLACED.reason,
+        };
         outbox.close(1001, why);
         return;
     }

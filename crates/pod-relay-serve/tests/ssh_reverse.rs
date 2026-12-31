@@ -324,8 +324,8 @@ async fn across(role: &Role, name: &str, token: &str, app: DuplexStream, leg: Du
     got
 }
 
-/// A pair that ended is renewed by none of its tokens: a stopped one, and one
-/// whose time passed.
+/// A pair that ended is renewed by none of its tokens: a stopped one, whose
+/// node token hears of the stop, and one whose time passed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_pair_that_ended_is_renewed_by_no_token() {
     let role = Role::start().await;
@@ -333,11 +333,12 @@ async fn a_pair_that_ended_is_renewed_by_no_token() {
     let stopped = role.pair();
     let stop = format!("/v1/stop/{}", stopped.name);
     assert_eq!(role.http("POST", &stop, Some(stopped.stop_token())).await.0, 200);
-    for pair in [stopped, role.pair_made_at(now - lifetime)] {
+    for (pair, to_node) in [(stopped, "pair stopped"), (role.pair_made_at(now - lifetime), "forbidden")] {
         let path = format!("/v1/renew/{}", pair.name);
         for token in [pair.node_token(), pair.stop_token(), pair.connect_token()] {
+            let said = if token == pair.node_token() { to_node } else { "forbidden" };
             let (status, body) = role.http("POST", &path, Some(token)).await;
-            assert_eq!((status, body.trim_end()), (403, "reverse: forbidden"));
+            assert_eq!((status, body.trim_end()), (403, format!("reverse: {said}").as_str()));
         }
     }
     assert!(!role.said("reverse renew"), "{:?}", role.events.lock().unwrap());

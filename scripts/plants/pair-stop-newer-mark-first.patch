@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay-core/src/ssh/pairs/stopped.rs b/crates/pod-relay-core/src/ssh/pairs/stopped.rs
+--- a/crates/pod-relay-core/src/ssh/pairs/stopped.rs
++++ b/crates/pod-relay-core/src/ssh/pairs/stopped.rs
+@@ -60,7 +60,7 @@ impl Marks {
+     /// the pairs that are marked, so they end later and push out their own.
+     fn bound(&mut self, most: usize, of: impl Fn(&Mark) -> bool) {
+         while self.0.values().filter(|mark| of(mark)).count() > most {
+-            let last = self.0.iter().filter(|(_, mark)| of(mark)).max_by_key(|(_, mark)| mark.expires);
++            let last = self.0.iter().filter(|(_, mark)| of(mark)).min_by_key(|(_, mark)| mark.expires);
+             let Some(name) = last.map(|(name, _)| name.clone()) else { return };
+             self.0.remove(&name);
+         }

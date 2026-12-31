@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay-core/src/ssh/pairs/kept.rs b/crates/pod-relay-core/src/ssh/pairs/kept.rs
+--- a/crates/pod-relay-core/src/ssh/pairs/kept.rs
++++ b/crates/pod-relay-core/src/ssh/pairs/kept.rs
+@@ -24,7 +24,7 @@ impl<S: Sockets> Pairs<S> {
+         let file = {
+             let map = lock(&self.map);
+             let pairs = map.values().filter(|p| live(p)).map(|p| p.kept()).collect();
+-            File { pairs, stopped: lock(&self.stopped).kept(owner, seen) }
++            File { pairs, stopped: lock(&self.stopped).kept(owner, u64::MAX) }
+         };
+         let none = file.pairs.is_empty() && file.stopped.is_empty();
+         let body = serde_json::to_vec(&file).map_err(|e| e.to_string())?;

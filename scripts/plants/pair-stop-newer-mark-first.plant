@@ -1,0 +1,7 @@
+# pod-relay-core: at the bound the mark with the first end goes, so that who fills the
+# table takes the marks of older pairs: the test of the bound must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test ssh::pairs::stopped::tests::at_the_bound_the_marks_with_the_latest_end_go \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --lib ssh::pairs::stopped::tests::at_the_bound_the_marks_with_the_latest_end_go'
+LIMIT=1800

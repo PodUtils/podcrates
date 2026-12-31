@@ -104,6 +104,7 @@ impl<S: Sockets> Pairs<S> {
             }
             pairs.push(pair);
         }
+        lock(&self.stopped).read(file.stopped, Some(*owner), self.room(), now_ms)?;
         Ok(pairs)
     }
 
@@ -227,9 +228,11 @@ impl<S: Sockets> Pairs<S> {
         stay
     }
 
-    /// The owners of the nets that have a pair here.
+    /// The owners of the nets that have a pair here, or the mark of a stopped
+    /// one: each has a file.
     pub fn owners(&self) -> Vec<[u8; 32]> {
         let mut owners: Vec<_> = lock(&self.map).values().filter_map(|pair| Some(pair.net?.owner)).collect();
+        owners.extend(lock(&self.stopped).owners());
         owners.sort_unstable();
         owners.dedup();
         owners

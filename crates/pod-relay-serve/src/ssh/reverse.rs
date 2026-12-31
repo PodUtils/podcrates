@@ -23,6 +23,8 @@
 //! * an upgrade of a dialect that the road does not read gets `426`
 //!   ([`proto`]);
 //! * a node that asks gets sessions readied ahead ([`spares`]);
+//! * a node that shows the right node token of a pair that its owner stopped
+//!   hears so, until the end that the pair had;
 //! * a carrier: the node's socket on a byte stream of the user's, with the
 //!   road's side in the client's process ([`carrier`]).
 //!
@@ -40,6 +42,7 @@ pub(crate) mod operator;
 pub mod outbox;
 pub mod proto;
 pub mod queues;
+mod refused;
 pub mod spares;
 
 use std::net::IpAddr;
@@ -52,6 +55,7 @@ use pod_proxy::http::request::Request;
 use crate::ssh::request::refusal;
 use pod_relay::reverse::control::PROTO;
 use pod_relay::reverse::{Said, SessionId};
+use pod_relay_core::contract::ssh::reverse::FORBIDDEN;
 use pod_relay_core::ssh::pairs::{self, Leg, NotMade, Role};
 use pod_relay_core::ssh::said::Of;
 use pod_relay_core::ssh::stop;
@@ -145,13 +149,16 @@ pub async fn request<S>(
     };
     // Each failed authentication looks the same, as on the default relay.
     let Some(pair) = found else {
+        if matches!(kind, "node" | "renew") && refused::stopped(&mut stream, &ssh, name, token.as_deref(), from).await {
+            return;
+        }
         // Its line names the client alone: the pair's name was not proven.
         // The cause follows the client's words, for the owner.
         let line = owner_line(&ssh, kind, name, token.as_deref());
         let message = if kind == "renew" && head.method == "POST" && token.as_deref().is_none_or(str::is_empty) {
             "reverse: no token received. Send the node or stop token in X-Relay-Token or ?token=."
         } else {
-            "reverse: forbidden"
+            FORBIDDEN
         };
         return answer(&mut stream, ssh.refused(&Of::client(from), 403, message, Some(line))).await;
     };
@@ -186,11 +193,11 @@ pub async fn request<S>(
             answer(&mut stream, json_answer(&body)).await
         }
         ("stop", "POST") => {
-            let (stopped, sessions) = ssh.pairs.end(name, 1001, "operator stopped reverse relay").unwrap_or((false, 0));
+            let (stopped, sessions) = ssh.pairs.stop(name, now).unwrap_or((false, 0));
             ssh.event_of(&of, "reverse stop");
             answer(&mut stream, json_answer(&json!({ "stopped": stopped, "sessions": sessions }))).await
         }
-        ("renew", "POST") => renew(&mut stream, name, &ssh, &of).await,
+        ("renew", "POST") => renew(&mut stream, name, token.as_deref(), &ssh, from, &of).await,
         ("rotate", "POST") => rotate(&mut stream, name, &sent, &ssh, &of).await,
         ("halt", "POST") => halt::serve_halt(&mut stream, name, &sent, &ssh, &of).await,
         ("resume", "POST") => halt::serve_resume(&mut stream, name, &ssh, &of).await,
@@ -290,8 +297,8 @@ where
 /// checked: the pair ends 72 h from now, never earlier than it did, with its
 /// three tokens, so that each operator's file keeps working; `{"name": ...,
 /// "expires": ...}`. A pair that ended meanwhile gets the `403` of each failed
-/// authentication. No socket hears of it.
-async fn renew<S>(stream: &mut S, name: &str, ssh: &Ssh, of: &Of)
+/// authentication, or of a stop. No socket hears of it.
+async fn renew<S>(stream: &mut S, name: &str, token: Option<&str>, ssh: &Ssh, from: Option<IpAddr>, of: &Of)
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -300,7 +307,8 @@ where
             ssh.event_of(of, "reverse renew");
             answer(stream, json_answer(&json!({ "name": name, "expires": expires }))).await
         }
-        Ok(None) => answer(stream, refusal(403, "reverse: forbidden", &[])).await,
+        Ok(None) if refused::stopped(stream, ssh, name, token, from).await => {}
+        Ok(None) => answer(stream, refusal(403, FORBIDDEN, &[])).await,
         Err(why) => answer(stream, refusal(503, &format!("/v1/renew: {why}"), &[])).await,
     }
 }
@@ -385,7 +393,7 @@ where
 /// Why a reverse request of `kind` found no pair, for the owner's line
 /// alone: the kind from a fixed list and no text of the client's, so that a
 /// request that a node or a client makes by mistake is told from a guess at
-/// a name. The client gets `reverse: forbidden` in each case.
+/// a name. The client gets [`FORBIDDEN`] in each case.
 fn forbidden(ssh: &Ssh, kind: &str, name: &str, token: Option<&str>) -> String {
     let kind = match kind {
         "node" => "a node's socket",

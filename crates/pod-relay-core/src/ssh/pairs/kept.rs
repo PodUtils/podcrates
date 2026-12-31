@@ -1,11 +1,13 @@
 //! The file of the pairs: the digest of each token, never a token. The pairs
-//! of no net are in one file, and those of each net in a file of their own.
+//! of no net are in one file, and those of each net in a file of their own,
+//! each with the marks of its stopped pairs.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
 use super::nets::Net;
+use super::stopped::KeptMark;
 use super::{Pair, Pairs, Sockets, lock, parse_digest};
 
 impl<S: Sockets> Pairs<S> {
@@ -19,9 +21,13 @@ impl<S: Sockets> Pairs<S> {
         // expired, so that the file has the bound of the table.
         let seen = self.seen.load(Ordering::SeqCst);
         let live = |p: &Pair<S>| p.owner() == owner && p.expires_ms() > seen;
-        let kept: Vec<Kept> = lock(&self.map).values().filter(|p| live(p)).map(|p| p.kept()).collect();
-        let none = kept.is_empty();
-        let body = serde_json::to_vec(&File { pairs: kept }).map_err(|e| e.to_string())?;
+        let file = {
+            let map = lock(&self.map);
+            let pairs = map.values().filter(|p| live(p)).map(|p| p.kept()).collect();
+            File { pairs, stopped: lock(&self.stopped).kept(owner, seen) }
+        };
+        let none = file.pairs.is_empty() && file.stopped.is_empty();
+        let body = serde_json::to_vec(&file).map_err(|e| e.to_string())?;
         match (owner, &self.keep, &self.keep_net) {
             (Some(owner), _, Some(keep)) => keep(owner, (!none).then_some(body.as_slice())),
             (None, Some(keep), _) => keep(&body),
@@ -34,6 +40,8 @@ impl<S: Sockets> Pairs<S> {
 #[derive(Serialize, Deserialize)]
 pub(super) struct File {
     pub(super) pairs: Vec<Kept>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) stopped: Vec<KeptMark>,
 }
 
 #[derive(Serialize, Deserialize)]

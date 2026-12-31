@@ -1,0 +1,7 @@
+# pod-relay-core: no mark of a stopped pair goes into the file of the pairs: the test of
+# the restart must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test ssh::pairs::stopped::tests::a_restart_keeps_the_marks_until_their_end \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --lib ssh::pairs::stopped::tests::a_restart_keeps_the_marks_until_their_end'
+LIMIT=1800

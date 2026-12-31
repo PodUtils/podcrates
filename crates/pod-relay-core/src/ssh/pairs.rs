@@ -10,7 +10,9 @@
 //! its connect token at one upgrade alone: a token that leaks after it is
 //! worth nothing, also after a restart. Its node registers tokens of one leg,
 //! and rotates its stop token ([`Leg`], [`Pairs::rotate`]). A key that the
-//! role mints for has a share of the table ([`Asker`], [`reserve`]).
+//! role mints for has a share of the table ([`Asker`], [`reserve`]). A pair
+//! that its owner stops leaves a mark until the end that it had
+//! ([`Pairs::stop`], [`Pairs::was_stopped`]).
 //!
 //! The sockets of a pair are the caller's ([`Sockets`]): this table holds
 //! them under the pair's lock, and ends them when the pair ends. The clock
@@ -194,13 +196,16 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The pairs of one role.
 pub struct Pairs<S: Sockets = ()> {
     map: Mutex<BTreeMap<String, Arc<Pair<S>>>>,
+    /// The marks of the pairs that their owners stopped. Taken under the lock
+    /// of `map`, or alone.
+    stopped: Mutex<stopped::Marks>,
     /// Where they are kept, when the user named a file.
     keep: Option<Keep>,
     /// Where the pairs of each net are kept.
     keep_net: Option<KeepNet>,
     /// One write at a time, so that an older table never lands on a newer.
     saving: Mutex<()>,
-    /// The caller's time at the last pair made or renewed, in ms: a write
+    /// The caller's time at the last pair made, renewed or stopped, in ms: a write
     /// leaves out the pairs that expired before it.
     seen: AtomicU64,
     random: Random,
@@ -220,7 +225,8 @@ impl<S: Sockets> Pairs<S> {
         let (map, serial, stopping) = (Mutex::default(), AtomicU64::new(0), AtomicBool::new(false));
         let session_bytes = LIMITS.max_reverse_session_bytes;
         let (keep, keep_net, saving, seen) = (None, None, Mutex::default(), AtomicU64::new(0));
-        Pairs { map, keep, keep_net, saving, seen, random, serial, stopping, room: None, session_bytes }
+        let stopped = Mutex::default();
+        Pairs { map, stopped, keep, keep_net, saving, seen, random, serial, stopping, room: None, session_bytes }
     }
 
     /// The same pairs, with a cap of `bytes` for each session, both ways
@@ -253,6 +259,7 @@ impl<S: Sockets> Pairs<S> {
             map.insert(pair.name.clone(), Arc::new(pair));
         }
         drop(map);
+        lock(&pairs.stopped).read(file.stopped, None, pairs.room(), now_ms)?;
         Ok(pairs)
     }
 
@@ -350,10 +357,12 @@ impl<S: Sockets> Pairs<S> {
             pair.expires.store(before, Ordering::SeqCst);
             return Err(why);
         }
-        Ok(Some(pair.expires_ms()))
+        // A stop that came meanwhile holds.
+        let ended = pair.lock().ended;
+        Ok((!ended).then(|| pair.expires_ms()))
     }
 
-    /// End the pair `name` (a stop, or its expiry): each of its sockets gets
+    /// End the pair `name` (its expiry, or its net): each of its sockets gets
     /// `code` and `why` after what waits for it, and its tokens are refused
     /// from now on. Whether a node was joined, and the sessions that it had.
     pub fn end(&self, name: &str, code: u16, why: &str) -> Option<(bool, usize)> {
@@ -403,6 +412,10 @@ use kept::File;
 #[path = "pairs/ends.rs"]
 mod ends;
 pub use ends::Stopping;
+
+// The marks of the pairs that their owners stopped.
+#[path = "pairs/stopped.rs"]
+mod stopped;
 
 // A key's share of the table.
 #[path = "pairs/share.rs"]

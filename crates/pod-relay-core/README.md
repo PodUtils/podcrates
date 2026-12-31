@@ -322,6 +322,9 @@ tokio call them; a Worker can call them too.
   the file of a record, and `nets::table::Nets` holds the records with their
   limits. `pairs::Net` is the net of a pair: `Pairs::make_in`, `draw_in` and
   `part`. The vectors are `vectors/net-index.json`.
+* `pairs`: `Pairs::stop` ends a pair by the word of its owner and marks it until
+  the end that it had; `Pairs::was_stopped` says so for the right node token
+  alone. The words are `contract::ssh::reverse::PAIR_STOPPED` and `FORBIDDEN`.
 * `keys` (feature `keys`): the mint for keys, the proof of a key of a
   challenge, a list of keys and the members of a net. `keys::net` (feature
   `net`): the verdict of a net's document (`pod_identity::net`) on a key:

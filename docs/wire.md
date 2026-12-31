@@ -150,6 +150,8 @@ gives the form of the vectors, and section 8 the versions.
 - A renewal with the connect token, or of a pair that ended, gets the `403` of a failed authentication.
 - A relay that renews no pair answers `404` or `405`, or a `400` that lists its reverse paths; one that renews with the stop token alone answers `403` to the node token.
 - A failed authentication is `403 reverse: forbidden`, whichever token failed.
+- The node token of a pair that its owner stopped gets `403 reverse: pair stopped`, at the node's upgrade and at a renewal, until the end that the pair had. Each other token of it gets `403 reverse: forbidden`.
+- A node that reads `reverse: pair stopped` ends on each of its ways, and does not try again. It takes no other body for a stop.
 
 ### Sockets
 

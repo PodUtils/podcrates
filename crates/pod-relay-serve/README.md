@@ -253,6 +253,16 @@ that the host does not let `podrelay` read (its mode, its user) stop the start
 each other net goes on, and that net takes no index from before the file was
 written. With no `--state` the pairs are in memory.
 
+A pair that its owner stops (`POST /v1/stop/NAME`) leaves a mark until the end
+that the pair had. A node that shows the right node token of that pair, at its
+upgrade or at a renewal, gets `403 reverse: pair stopped` and ends. Each other
+token, name and request gets `403 reverse: forbidden`, so nobody can ask which
+pairs there are. A mark is the name, the end and the digest of the node token. It
+is in the file of its pair, so `--state` keeps it across a restart. There are
+4096 marks for the pairs of no net, 128 for one net and 4096 for all nets. Past a
+bound, the mark with the latest end goes: new pairs that somebody makes and stops
+push out no mark of an older pair.
+
 `--nets WHOM` serves the nets of owners that the relay does not know before
 (`docs/relay-nets.md`, `ssh::nets`): the signed list of each owner, read by its
 members, whose nodes pair in the net and reach each other by legs that the

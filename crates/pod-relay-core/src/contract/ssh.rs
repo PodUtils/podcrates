@@ -254,6 +254,16 @@ pub mod reverse {
     /// The Close of a node's socket that a newer one replaced. The operators
     /// of the older node get `1011 node disconnected`.
     pub const REPLACED: super::Close = super::Close { code: 1001, reason: "node replaced", side: "node" };
+    /// The Close of each socket of a pair that its owner stopped.
+    pub const STOPPED: super::Close =
+        super::Close { code: 1001, reason: "operator stopped reverse relay", side: "either" };
+    /// The body of the `403` of each token that opens no pair.
+    pub const FORBIDDEN: &str = "reverse: forbidden";
+    /// The body of the `403` to the right node token of a pair that its owner
+    /// stopped, until the end that the pair had: at the node's upgrade and at a
+    /// renewal. Each other token gets [`FORBIDDEN`], so that nobody can ask
+    /// which pairs there are or were.
+    pub const PAIR_STOPPED: &str = "reverse: pair stopped";
     /// The Close of what a key had open in a net whose list no longer has it:
     /// its node, the legs to that node and its own legs. Its pairs end too.
     pub const NOT_A_MEMBER: super::Close =
@@ -287,7 +297,7 @@ pub const FORWARD_CLOSES: &[Close] = &[
 /// `node-supplied` has two codes: a node's `close` arrives as `1000` and its
 /// `reject` as `1011`, each with the node's own reason.
 pub const REVERSE_CLOSES: &[Close] = &[
-    Close { code: 1001, reason: "operator stopped reverse relay", side: "either" },
+    reverse::STOPPED,
     Close { code: 1001, reason: "pair expired", side: "either" },
     Close { code: 1003, reason: "unknown session id", side: "node" },
     Close { code: 1003, reason: "invalid control JSON", side: "node" },
