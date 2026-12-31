@@ -45,7 +45,7 @@ pub(super) async fn verify_fetch(
                              error for some seconds more",
                         ));
                     }
-                    return Ok(Verified { dns, unverified: None });
+                    return Ok(Verified { dns, unverified: None, cause: None });
                 }
                 last = format!("HTTP {}", response.status);
                 last_status = Some(response.status);
@@ -62,7 +62,7 @@ pub(super) async fn verify_fetch(
                         let text = format!("{url}: the origin answered HTTP {}; the tunnel is up", response.status);
                         host.event(Event::warn("tunnel.verify", text));
                     }
-                    return Ok(Verified { dns: public_dns(host, url).await, unverified: None });
+                    return Ok(Verified { dns: public_dns(host, url).await, unverified: None, cause: None });
                 }
             }
             Err(err) => {
@@ -102,7 +102,7 @@ pub(super) async fn verify_fetch(
     }
     if expected.is_none() && matches!(last_status, Some(s) if s != 530) {
         host.event(Event::warn("tunnel.verify", format!("{url} answers {last}; the tunnel is up, check the origin")));
-        return Ok(Verified { dns: public_dns(host, url).await, unverified: None });
+        return Ok(Verified { dns: public_dns(host, url).await, unverified: Some("edge"), cause: Some(last) });
     }
     if resolution_only && !strict {
         let text = format!(
@@ -110,7 +110,7 @@ pub(super) async fn verify_fetch(
             host.settings.words.strict
         );
         host.event(Event::warn("tunnel.verify", text));
-        return Ok(Verified { dns: "none", unverified: Some("resolution") });
+        return Ok(Verified { dns: "none", unverified: Some("resolution"), cause: Some(last) });
     }
     let hint = if resolution_only { format!("; {}", host.settings.words.resolve) } else { String::new() };
     let stage = if resolution_only { Stage::Dns } else { Stage::EdgeStream };
@@ -136,12 +136,13 @@ fn is_resolution_failure(err: &Failure) -> bool {
 }
 
 /// The result of a verify of the public URL.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Verified {
-    /// `Some("resolution")` when the verify did not reach the edge because
-    /// this host cannot resolve the name, or a proxy refused it. The tunnel
-    /// is up; the URL is not proved.
+    /// `Some("edge")` after an edge error. `Some("resolution")` when DNS
+    /// or a proxy prevented the request from reaching the edge.
     pub unverified: Option<&'static str>,
+    /// The last failure when the public check did not prove the origin.
+    pub cause: Option<String>,
     /// The step of the resolver chain that resolves the public name now:
     /// `literal`, `pin`, `system`, `doh` or `none`
     /// ([`Host::answering_step`]).
@@ -242,6 +243,17 @@ mod tests {
         assert!(ok.is_ok(), "{ok:?}");
     }
 
+    #[tokio::test]
+    async fn an_edge_error_leaves_the_origin_unverified() {
+        pod_testkit::need_loopback!();
+        let url = origin(vec![502]).await;
+        let answer = verify_fetch(&crate::testing::host(), &url, None, &[], Duration::ZERO, Duration::ZERO, false)
+            .await
+            .unwrap();
+        assert_eq!(answer.unverified, Some("edge"));
+        assert_eq!(answer.cause.as_deref(), Some("HTTP 502"));
+    }
+
     /// The host of the URL goes to the resolver chain; an
     /// address needs no lookup, and a URL with no host is "none".
     #[tokio::test]
@@ -273,6 +285,7 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(ok.unverified, Some("resolution"));
+        assert!(ok.cause.as_deref().unwrap().contains("waiting for DNS"));
         assert_eq!(ok.dns, "none");
         // A body token (the demo) does not change it.
         let ok = verify_fetch(
