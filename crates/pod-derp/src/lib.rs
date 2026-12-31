@@ -1,3 +1,5 @@
+#![cfg_attr(doctest, doc = include_str!("../README.md"))]
+
 //! pod-derp: a carrier of the resumable layer through DERP servers: the
 //! servers that Tailscale runs for tailcat, which need no account, its main
 //! fleet, or a derper of the user's own. DERP runs over a WebSocket at
@@ -5,8 +7,9 @@
 //! so it passes where an HTTPS proxy lets TLS pass. It is pure Rust.
 //!
 //! A DERP server forwards packets between Curve25519 keys ([`key`],
-//! [`frame`]), keeps their order, and drops the oldest of a receiver's 32
-//! when they wait. The resumable layer above ends a link at a gap, so under
+//! [`frame`]), and can drop packets. With the server feature, this crate
+//! drops an incoming packet if the receiver queue would exceed 512 frames
+//! or 256 KiB. The resumable layer ends a link at a gap, so under
 //! it an adapter numbers the bytes of each link, acknowledges them, and
 //! sends again what was lost ([`send`], [`recv`], [`rtt`]), with a window
 //! under the server's queue. A link ([`link`]) is a byte stream between a
@@ -16,10 +19,10 @@
 //! ([`ticket`], [`client`]), at the node's home or at another server of
 //! the fleet ([`servers`]).
 //!
-//! Each session over it runs the layer and, above the layer, an end-to-end
-//! channel of the caller's (`pod-e2e`), so the server is trusted for
-//! availability only: it sees the keys, the sizes and the times, and a
-//! change that it makes ends the session.
+//! Use [`carry`] for the resumable layer. The caller must supply an
+//! end-to-end channel above it. Without that channel the server can
+//! read the application bytes. With it, the server still sees the keys,
+//! sizes and times.
 //!
 //! The crate reads no environment variable and keeps no global state: the
 //! caller gives the way to each server ([`dial::Dial`]), the sink of the

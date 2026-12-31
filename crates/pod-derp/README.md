@@ -5,8 +5,10 @@ servers that Tailscale runs for tailcat, which need no account, Tailscale's
 main fleet, or a derper of the user's own. DERP runs over a WebSocket at
 `wss://HOST/derp` on port 443, through the caller's way out, so it passes
 where an HTTPS proxy lets TLS pass. A server forwards packets between
-Curve25519 keys, keeps their order, and drops the oldest of a receiver's 32
-when they wait; under the layer an adapter numbers the bytes of each link,
+Curve25519 keys. The server in this crate allows 512 frames and
+256 KiB in each receiver queue. It drops a new packet that exceeds
+either limit. Other servers can use different limits. The adapter
+numbers the bytes of each link,
 acknowledges them and sends again what was lost, with a window under the
 server's queue. A node serves the links that clients open at its home; a
 client opens them by the node's ticket (`derp:` and base32), at the home
@@ -17,6 +19,37 @@ The source is podssh's `crates/podssh-relay/src/derp/` with its tests
 `derp_link.rs`, `derp_live.rs`, `derp_main_live.rs` and the stand-in
 `derp_stand_in/`, at `b9c04657` (podssh froze them there for the move:
 PodUtils/podssh@T-684, Q101). It is pure Rust: NaCl's `crypto_box` of RustCrypto.
+
+## Connect to a node
+
+Run on Tokio. Parse the node ticket with `Ticket::parse`. Give the
+dialer a function that opens the server transport and a list of servers
+that you trust. DERP can read the payload. Protect the application
+stream end to end and check the identity of the node.
+
+```no_run
+use pod_derp::{Dialer, Names, Server, Ticket, carry, dial::Dial};
+use pod_session::{Settings, client::Outcome};
+use std::sync::Arc;
+use tokio::io::DuplexStream;
+
+async fn connect(
+    ticket: &Ticket, fleet: &[Server], dial: Dial,
+    events: Arc<dyn pod_core::Events>, protected: DuplexStream,
+) -> Result<Outcome, String> {
+    let dialer = Dialer::new(ticket, fleet, dial, events, Names::podssh("client"))
+        .map_err(|e| e.to_string())?;
+    let settings = Settings { require_layer: true, ..Settings::default() };
+    let result = carry(&dialer, protected, settings, |_| {}).await;
+    dialer.close().await;
+    result.map_err(|e| e.chain())
+}
+```
+
+`carry` returns a failure if it cannot open the first link or start the
+layer. Check `Outcome::Layer(ended)` for a later failure such as
+`End::GaveUp`. After a failed search, `Dialer::node_missing` tells
+you if a server took the client but the node did not answer.
 
 ## API
 
@@ -33,16 +66,17 @@ PodUtils/podssh@T-684, Q101). It is pure Rust: NaCl's `crypto_box` of RustCrypto
 | `send`, `recv`, `rtt` | the adapter, sans-IO: `Sender`, `Outgoing`, `Receiver`, `Rtt`; `SEGMENT`, `MAX_WINDOW`, `SPAN`, `SEND_BUFFER`, `DEAD_AFTER`, `RECV_BUFFER`, `ACK_DELAY`, `rtt::{INITIAL, MIN, MAX}` |
 | `conn` | `Conn` (`start(server, io, Setup)`, `server`, `key`, `server_key`, `info`, `why_ended`, `restarting`, `ended`, `close`, `links`, `open_link`, `accept`), `Restart` (`reconnect`, `try_for`: the values of DERP's restart frame), `Setup` (`secret`, `serves`, `events`, `names`), `HEALTH`; `HANDSHAKE_LIMIT`, `PING_EVERY`, `MAX_LINKS`, `MAX_PER_PEER` |
 | `link` | `Link` (`AsyncRead`, `AsyncWrite`; `opened`, `peer`, `round_trip`); `OPEN_LIMIT`, `LINGER` |
-| `client` | `Dialer` (`new(ticket, fleet, dial, events, names)`, `with_servers(ticket, servers, dial, events, names)`; with no servers, the ticket's server and, when it is of the operator's DERP relay, the rest of `servers::operator()`, `with_hint`, `with_max_servers`, `with_bound`, `servers`, `key`, `server`, `link`, `link_within`, `close`), `carry`, `carry_heard`, `LOGIN`, `MISSED` |
-| `search` | `search(order, limits, hint, ask)`, `Limits`, `Rank`, `Miss`, `Outcome` |
+| `client` | `Dialer` (`new(ticket, fleet, dial, events, names)`, `with_servers(ticket, servers, dial, events, names)`; with no servers, the ticket's server and, when it is of the operator's DERP relay, the rest of `servers::operator()`, `with_hint`, `with_max_servers`, `with_bound`, `servers`, `key`, `server`, `node_missing`, `link`, `link_within`, `close`), `carry`, `carry_heard`, `LOGIN`, `MISSED` |
+| `search` | `search(order, limits, hint, ask)`, `Limits`, `Rank`, `Outcome` |
 | `far` | `Node` (`secret`, `server`, `dial`, `events`, `names`), `connect`, `connect_to`, `home(secret, dial, events, names, servers, probe)`, `serve(node, settings, budget, open, tell)`, `serve_kept`, `serve_from`, `serve_roaming`, `Roam` (`servers`, `moved`, `stay`, `reporting`), `Move`, `Moved`; `MOVE_AFTER`, `MAIN_SEARCH`; `tries` (sans-IO: `Tries`, `RESTART_STEP`, `RESTART_MOST`: after DERP's restart frame a node waits the frame's time, then tries its home, and no failed try within the frame's time to try counts toward a move); the kinds of the node's events `ONLINE`, `ENDED`, `UNREACHABLE`, `RETRY`, `MOVED`, `RETURNED` |
 | `standin` | (feature `standin`) `StandIn`: a DERP server in memory (`new(drop_percent)`, `server`, `connect`, `dial`, `cut`, `health`, `connected`; the counters `forwarded`, `dropped`, `overflowed`, `logins`; `refuses`) |
 | `server` | (feature `server`) the server road: `DerpServer` (`new(secret, admission, events, entropy)`, `public`, `admission`, `ready`, `connected`, `request(stream, head, pending)`, `stop(limit)`: a planned stop, DERP's restart frame then the close `1012 relay restarting`), `Admission` (`Open`, `File`, `Fetched { file, stale }`; `admits`, `ready`, `file`), `serves(path)`, the closes (`REFUSED_CODE`, `REFUSED_REASON`, ..., `RESTART_CODE`, `RESTART_REASON`) and the kinds of its events (`event`); sans-IO `hub` (`Hub`, `server_key_frame`, `client_key`, `server_info_frame`, `restarting_frame`, `asked`), `http` (`asked`, `probe`, `no_content` with the answer to the challenge of Tailscale and of iroh, `switching`, `switching_raw`) and `feed` (`Feed` with `ask`, `answer`, `health`; `Ask`, `Answer`, `Store`, `Step`, `bearer`, `read_bearer`; `EVERY`, `STALE`, `MOST`, `ASK_WAIT`, `RETRY_MOST`); `keys` (`parse_keys`, `read_keys`, `copy_age`, `fresh`, `write_whole`, `touch`); `feed_task` (`FeedTask` with `once`, `spawn`; `Fetch`, the caller's HTTP fetch) |
 
 A roaming node keeps the server of its first ticket. On each move,
 `Roam::reporting` gives the new server and a flag for the first home.
-The node tests the home for ten seconds while the alternate works.
-It checks for a pong before the return. The alternate serves links
+While the alternate works, the node connects to its first home.
+It tests the new connection for 10 s or until the alternate ends.
+It then allows 10 s for a pong before the return. The alternate serves links
 until the last one ends.
 
 While no server serves the node, each dial ends after ten seconds, and
@@ -50,13 +84,13 @@ the home is tried again after each four servers.
 
 A dialer asks the last winner, a hint and the ticket server together.
 The first of the other servers starts 1.5 s later, or at once after a
-miss. The next ones follow each 350 ms. So a node at home costs one
-login up to a round trip of 0.4 s. Give `with_hint` an async source of
+miss. The next ones follow each 350 ms or on a miss.
+The default search limit is 12 servers (`client::DEFAULT_MAX_SERVERS`). Give `with_hint` an async source of
 a verified server. The dialer does not wait for the hint alone. The
 caller's bound includes the wait for the dialer, dials, handshakes and
 link attempts. Only a link that the node answers wins.
 
-The default limit is 12 distinct servers per search. Each search asks
+Each search asks
 the first four of the list after the ticket server, because a node moves
 in that order. The rest rotates. Each server gets six seconds for OPEN,
 and a slow one delays no other. A public server says nothing of a node
@@ -86,7 +120,13 @@ answer is `Relay`, `Unavailable`; `carry` gives the layer's failures of the
 stage `Session`. A parse of the user's text (`Server::parse`,
 `Ticket::parse`, `chosen`, `main_wanted`) gives its words (call C606).
 
+With `server`, use `server::keys::read_keys` for a regular file of
+node keys. The maximum size is 4 MiB. Handle the error before you
+replace a working list.
+
 ## Features
+
+No optional feature is on by default.
 
 | Feature | What |
 | --- | --- |
