@@ -288,6 +288,7 @@ impl Legs {
             tokio::join!(self.learn(), pause);
         }
         let mut replaced = self.relays.replaced.subscribe();
+        let mut spare_until = None;
         loop {
             let why = match self.open(moving).await {
                 Ok(Some(link)) if moving && self.stays() => return Next::SameRelay(link),
@@ -311,8 +312,13 @@ impl Legs {
             if self.replacement_wait.is_zero() {
                 return Next::Stop(why);
             }
-            let until =
-                *lock(&self.state).replacement_until.get_or_insert_with(|| Instant::now() + self.replacement_wait);
+            // A failed spare leaves the live leg in service. Only retries of
+            // the same loss share a deadline across calls.
+            let until = {
+                let mut state = lock(&self.state);
+                let deadline = if moving { &mut spare_until } else { &mut state.replacement_until };
+                *deadline.get_or_insert_with(|| Instant::now() + self.replacement_wait)
+            };
             if tokio::time::timeout_at(until, replaced.changed()).await.is_err() {
                 return Next::Stop(why);
             }

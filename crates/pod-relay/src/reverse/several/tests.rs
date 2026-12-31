@@ -291,3 +291,48 @@ fn legs_that_end_soon_after_a_loss_count_and_one_that_lived_does_not() {
     soon.took(false, start);
     assert_eq!(soon.lost(start), 0, "a move: the leg before it did its work");
 }
+
+/// A spare that cannot open leaves the current leg in service. A later loss
+/// gets the full wait for a new pair.
+#[tokio::test(start_paused = true)]
+async fn a_failed_spare_keeps_the_replacement_wait_for_a_later_loss() {
+    use crate::reverse::wire::{Carrier, Door};
+    use pod_core::BoxFuture;
+    use pod_session::resume::Next;
+    use pod_ws::session::RelaySession;
+    use tokio::io::DuplexStream;
+
+    struct Refused;
+    impl Door for Refused {
+        fn open<'a>(
+            &'a self,
+            _: &'a str,
+            _: Duration,
+        ) -> BoxFuture<'a, Result<RelaySession<DuplexStream>, ConnectError>> {
+            Box::pin(async {
+                Err(ConnectError::Refused { status: 403, body: "reverse: forbidden".into(), relay: true })
+            })
+        }
+
+        fn label(&self) -> String {
+            "refused".into()
+        }
+    }
+
+    let mut config = config(vec![part("a.example", false)]);
+    config.wire = Wire::Carrier(Carrier::of(Refused));
+    let several = Several::new(config).unwrap();
+    let wait = Duration::from_secs(2);
+    let legs = Legs::new(several.relays.clone(), several.replacement_wait);
+    let now = Instant::now();
+    assert!(matches!(legs.next(false).await, Next::Stop(_)));
+    assert_eq!(now.elapsed(), Duration::ZERO);
+
+    let several = several.wait_for_replacement(wait);
+    let legs = Legs::new(several.relays.clone(), several.replacement_wait);
+    assert!(matches!(legs.next(true).await, Next::Stop(_)));
+    tokio::time::advance(wait).await;
+    let loss = Instant::now();
+    assert!(matches!(legs.next(false).await, Next::Stop(_)));
+    assert!(loss.elapsed() >= wait, "the later loss waited {:?}", loss.elapsed());
+}
