@@ -116,6 +116,7 @@ class Road:
                     close = code.to_bytes(2, "big") + words
                     client.write(bytes((0x88, len(close))) + close)
                     await client.drain()
+                    break
         except (ConnectionError, asyncio.IncompleteReadError, ssl.SSLError):
             pass
         finally:
