@@ -49,14 +49,19 @@ fn subsets<'a>(names: &[&'a str]) -> Vec<Vec<&'a str>> {
 }
 
 fn cases(c: &Command, inputs: &RuleInputs<'_>) -> BTreeSet<Given> {
+    let values = |name: &str| {
+        c.flag(name)
+            .map(|f| f.values.as_slice())
+            .or_else(|| c.arg(name).map(|a| a.values.as_slice()))
+            .unwrap_or_default()
+    };
     let sample = |name: &str| {
         inputs
             .values
             .iter()
             .find(|(n, _)| *n == name)
             .map(|(_, v)| *v)
-            .or_else(|| c.flag(name).and_then(|f| f.values.first()).map(String::as_str))
-            .or_else(|| c.arg(name).and_then(|a| a.values.first()).map(String::as_str))
+            .or_else(|| values(name).first().map(String::as_str))
             .unwrap_or("1")
             .to_string()
     };
@@ -67,10 +72,13 @@ fn cases(c: &Command, inputs: &RuleInputs<'_>) -> BTreeSet<Given> {
                 let mut given: Given = context.iter().chain(&names).map(|n| (key(c, n), sample(n))).collect();
                 cases.insert(given.clone());
                 if let Rule::Needs { flag, value: Some(value), .. } = rule
-                    && let Some(v) = given.get_mut(&key(c, flag))
+                    && given.contains_key(&key(c, flag))
                 {
-                    v.clone_from(value);
-                    cases.insert(given);
+                    // The parser must also accept the values that do not need the other argument.
+                    for v in std::iter::once(value).chain(values(flag)) {
+                        given.insert(key(c, flag), v.clone());
+                        cases.insert(given.clone());
+                    }
                 }
             }
         }

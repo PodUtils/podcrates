@@ -56,3 +56,19 @@ fn contracts_detect_a_rule_on_only_one_side() {
     assert!(probe(strict).is_empty());
     assert_eq!(probe(cmd)[0].at, "sample --a --b");
 }
+
+#[test]
+fn a_conditional_need_also_tests_another_allowed_value() {
+    let cmd = clap::Command::new("sample")
+        .arg(clap::Arg::new("mode").long("mode").value_parser(["strict", "loose"]).requires("key"))
+        .arg(clap::Arg::new("key").long("key").action(clap::ArgAction::SetTrue));
+    let mut m = pod_manual::clap::read(cmd.clone());
+    m.commands[0].rules = vec![pod_manual::Rule::Needs {
+        flag: "--mode".into(),
+        value: Some("strict".into()),
+        needs: vec!["--key".into()],
+        one: false,
+    }];
+    let findings = pod_manual::clap::rule_contracts(&m, cmd, |_| Default::default());
+    assert!(findings.iter().any(|f| f.at == "sample --mode loose"), "{findings:?}");
+}
