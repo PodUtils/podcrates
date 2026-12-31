@@ -154,6 +154,20 @@ fn each_missing_part_of_a_system_install_is_refused_with_its_words() {
     assert_eq!(files(dir.path()), Vec::<String>::new());
 }
 
+/// A Windows service whose secret others can open is refused before a command
+/// runs; the check knows the account that must read the file.
+#[test]
+fn a_windows_service_with_an_open_secret_is_refused_before_a_command() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let (unit, host) = service();
+    let host = Fake { open: Some("others can read it"), ..host };
+    let fault = install::install_system(&unit, Form::Service, &places(dir.path()), &host).expect_err("an open secret");
+    assert_eq!(fault.class, Class::Config, "{}", fault.text());
+    let says = "the secret tunnel, C:\\ProgramData\\podnet\\tunnel.token for NT SERVICE\\podnet-relay-node: others can";
+    assert!(fault.text().contains(says), "{}", fault.text());
+    assert!(host.runs.take().is_empty());
+}
+
 #[test]
 fn a_unit_of_the_system_that_does_not_start_is_not_left_behind() {
     let dir = tempfile::tempdir().expect("a directory");

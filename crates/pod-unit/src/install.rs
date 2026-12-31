@@ -144,6 +144,15 @@ pub trait Host {
     fn file_meta(&self, path: &Path) -> std::io::Result<FileMeta> {
         crate::install_system::this_file_meta(path)
     }
+
+    /// On Windows, which has no uid and mode: that nobody but the
+    /// administrators, SYSTEM, `account` (the account of a service) and the
+    /// group SERVICE may open the secret at `path`; else why not, with the
+    /// remedy.
+    /// Elsewhere [`Host::file_meta`] says it.
+    fn secret_closed(&self, path: &Path, account: &str) -> Result<(), String> {
+        crate::install_system::this_secret_closed(path, account)
+    }
 }
 
 /// The programs of this host, each run within `limit`.

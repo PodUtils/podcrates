@@ -126,7 +126,7 @@ fn account(host: &dyn Host, user: &str) -> Result<u32, Failure> {
 
 /// Each file of a secret and the file of variables: a regular file of the
 /// uid `owner` with no access for the group and others. On Windows, which
-/// has no uid and mode, a regular file.
+/// has no uid and mode, a regular file here; [`service`] asks the access list.
 fn secrets(unit: &Unit, host: &dyn Host, owner: u32, who: &str) -> Result<(), Failure> {
     let files = unit.secrets.iter().map(|s| (format!("the secret {}", s.name), s.path.as_path()));
     for (what, path) in files.chain(unit.env_file.iter().map(|f| ("the file of variables".to_string(), f.as_path()))) {
@@ -171,6 +171,11 @@ fn service_there(unit: &Unit, host: &dyn Host) -> Result<Option<bool>, Failure> 
 
 fn service(unit: &Unit, mut commands: Vec<Command>, host: &dyn Host) -> Result<Vec<String>, Failure> {
     secrets(unit, host, 0, "the administrator")?;
+    let account = crate::windows::account(unit)?;
+    for secret in &unit.secrets {
+        host.secret_closed(&secret.path, &account)
+            .map_err(|why| Failure::new(Stage::Host, Class::Config, format!("the secret {}, {why}", secret.name)))?;
+    }
     let name = unit.name.as_str();
     let not_ours_service = || not_ours(Path::new(&format!("the service {name}")), &unit.mark);
     let again = match service_there(unit, host)? {
@@ -252,4 +257,53 @@ pub(crate) fn this_file_meta(path: &Path) -> std::io::Result<FileMeta> {
     {
         Ok(FileMeta { uid: None, mode: None })
     }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn this_secret_closed(_path: &Path, _account: &str) -> Result<(), String> {
+    Ok(())
+}
+
+/// The check is of the open file. The program reads the file as `account`.
+/// Windows gives a file to `NT SERVICE\NAME` once that service is there alone,
+/// so a file that the group SERVICE may read, which holds each service, is
+/// taken too, and the remedy names it.
+#[cfg(windows)]
+pub(crate) fn this_secret_closed(path: &Path, account: &str) -> Result<(), String> {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    use pod_core::files::{Others, closed_but_for};
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    const SERVICE: &str = "S-1-5-6";
+    let shown = path.display();
+    let file = std::fs::OpenOptions::new().read(true).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(path);
+    let file = file.map_err(|e| format!("{shown}: {}", pod_core::text::io_words(&e)))?;
+    let sid = sid_of(account)?;
+    closed_but_for(path, &file, Others::NoAccess, &[&sid, SERVICE]).map_err(|why| {
+        format!(
+            "{why}; give a file that no other may read: icacls \"{shown}\" /setowner \"*S-1-5-32-544\" && icacls \
+             \"{shown}\" /reset && icacls \"{shown}\" /inheritance:r /grant:r \"*S-1-5-18:F\" \"*S-1-5-32-544:F\" \
+             \"*{SERVICE}:R\""
+        )
+    })
+}
+
+/// The SID of the account of a service. That of `NT SERVICE\NAME` comes from
+/// the name, also before the service is there (`sc.exe showsid`).
+#[cfg(windows)]
+fn sid_of(account: &str) -> Result<String, String> {
+    let upper = account.to_ascii_uppercase();
+    match upper.as_str() {
+        "NT AUTHORITY\\LOCALSERVICE" => return Ok("S-1-5-19".into()),
+        "NT AUTHORITY\\NETWORKSERVICE" => return Ok("S-1-5-20".into()),
+        _ => {}
+    }
+    let Some(name) = upper.strip_prefix("NT SERVICE\\") else {
+        return pod_core::files::sid_of_account(account)
+            .map_err(|e| format!("the SID of {account}: {}", pod_core::text::io_words(&e)));
+    };
+    let ran = pod_core::process::run_bounded("sc.exe", &["showsid", name], None, std::time::Duration::from_secs(30))
+        .map_err(|e| format!("the SID of {account}: {e}"))?;
+    let sid = ran.stdout.split_whitespace().find(|word| word.starts_with("S-1-5-80-"));
+    sid.map(str::to_string).ok_or_else(|| format!("sc.exe showsid {name} gave no SID: {}", ran.said()))
 }

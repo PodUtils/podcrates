@@ -28,6 +28,8 @@ pub struct Fake {
     pub booted: bool,
     pub accounts: Vec<(&'static str, u32)>,
     pub files: HashMap<PathBuf, FileMeta>,
+    /// Why each secret of a Windows service is open to others.
+    pub open: Option<&'static str>,
 }
 
 impl Fake {
@@ -103,6 +105,10 @@ impl Host for Fake {
         // ENOENT, and ERROR_FILE_NOT_FOUND on Windows: an error with the
         // code of the system, as the host gives.
         self.files.get(path).copied().ok_or_else(|| std::io::Error::from_raw_os_error(2))
+    }
+
+    fn secret_closed(&self, path: &Path, account: &str) -> Result<(), String> {
+        self.open.map_or(Ok(()), |why| Err(format!("{} for {account}: {why}", path.display())))
     }
 }
 

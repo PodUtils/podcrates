@@ -77,7 +77,7 @@ pub fn utf16(xml: &str) -> Vec<u8> {
 /// account that needs no password (`NT AUTHORITY\LocalService`,
 /// `NT AUTHORITY\NetworkService`, `NT SERVICE\...`, a managed service
 /// account `DOMAIN\NAME$`).
-fn account(unit: &Unit) -> Result<String, Failure> {
+pub(crate) fn account(unit: &Unit) -> Result<String, Failure> {
     let Scope::System { run_as } = &unit.scope else {
         return Err(usage("a Windows service is a unit of the system: give the task form for a user"));
     };

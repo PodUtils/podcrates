@@ -222,7 +222,12 @@ The checks come before any write, in this order:
    systemd, which reads it for `LoadCredential=` and `EnvironmentFile=`; of
    the account of the daemon for launchd. A file of a secret is the caller's:
    put it in place first (`/etc/credstore/NAME`, mode 0600, of root, is the
-   place of systemd). On Windows the file must be there.
+   place of systemd). On Windows nobody but the administrators, SYSTEM, the
+   account of the service and the group `SERVICE` may open the file of a
+   secret, by its owner and its access list (`Host::secret_closed`); the
+   refusal gives the commands of `icacls` that close it. `icacls` takes the
+   account `NT SERVICE\NAME` once the service is there: then an
+   administrator can give the file to that account in the place of the group.
 
 | Form | Install | Removal |
 | --- | --- | --- |
