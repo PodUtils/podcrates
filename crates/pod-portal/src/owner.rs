@@ -4,11 +4,16 @@
 //! ([`By`]), and a new process of it needs no new file. Each connection reads
 //! the file again.
 //!
+//! With a process, the file can have more proofs ([`Proof`]): its name, its
+//! program and a file in its root, as a container or a guest has one. So a
+//! program that replaced itself in the same process is another one.
+//!
 //! The check reads `/proc`: the start time (field 22 of `/proc/PID/stat`) or the
 //! program (`/proc/PID/exe`), the listening sockets of `/proc/net/tcp` and
 //! `/proc/net/tcp6`, and the descriptors of the process. Each socket that
 //! listens on the port must be held by the process and bound to the loopback.
 
+use std::mem::take;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
@@ -26,6 +31,30 @@ const MOST: u64 = 4096;
 pub struct Owner {
     pub port: u16,
     pub by: By,
+    /// What else must be true of a process ([`By::Process`]).
+    pub proof: Proof,
+}
+
+/// The proofs of a process beside its start. Each one that a file has must be
+/// true.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Proof {
+    /// `"comm":"sshd"`: the name of the process.
+    pub comm: Option<String>,
+    /// `"runs":["/PATH",...]`: the program of the process is the file that is at
+    /// one of these paths now.
+    pub runs: Vec<PathBuf>,
+    /// `"root_has":{"at":"/PATH","is":"/PATH"}`: `at` in the root of the process
+    /// is the same file or directory as `is` here.
+    pub root_has: Option<Inside>,
+}
+
+/// A file in the root of a process, and what it is here.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Inside {
+    pub at: PathBuf,
+    pub is: PathBuf,
 }
 
 /// What names the process of an owner file.
@@ -52,7 +81,12 @@ pub enum By {
 struct Fields {
     port: u16,
     pid: Option<u32>,
+    #[serde(alias = "birth")]
     start: Option<String>,
+    comm: Option<String>,
+    #[serde(default)]
+    runs: Vec<PathBuf>,
+    root_has: Option<Inside>,
     #[serde(default)]
     exe: Value,
     #[serde(default)]
@@ -70,6 +104,16 @@ fn own_uid() -> Option<u32> {
 }
 
 impl Fields {
+    /// The proofs, each of a form that the check can use. They are of a process:
+    /// beside a program, one would be passed over, and nobody would know.
+    fn proof(&mut self) -> Option<Proof> {
+        let proof = Proof { comm: self.comm.take(), runs: take(&mut self.runs), root_has: self.root_has.take() };
+        let comm = proof.comm.as_ref().is_none_or(|comm| !comm.is_empty());
+        let inside = proof.root_has.iter().flat_map(|inside| [&inside.at, &inside.is]);
+        let absolute = proof.runs.iter().chain(inside).all(|path| path.is_absolute());
+        (comm && absolute && (self.pid.is_some() || proof == Proof::default())).then_some(proof)
+    }
+
     fn by(self) -> Option<By> {
         if self.pid.is_some() || self.start.is_some() {
             let (pid, start) = (self.pid.filter(|pid| *pid > 0)?, self.start?);
@@ -96,9 +140,10 @@ impl Fields {
 impl Owner {
     /// The owner of the text of a file.
     pub fn parse(text: &[u8]) -> Result<Owner, Code> {
-        let fields: Fields = serde_json::from_slice(text).map_err(|_| Code::OwnerFileBad)?;
+        let mut fields: Fields = serde_json::from_slice(text).map_err(|_| Code::OwnerFileBad)?;
+        let proof = fields.proof().ok_or(Code::OwnerFileBad)?;
         let port = Some(fields.port).filter(|port| *port > 0).ok_or(Code::OwnerFileBad)?;
-        Ok(Owner { port, by: fields.by().ok_or(Code::OwnerFileBad)? })
+        Ok(Owner { port, by: fields.by().ok_or(Code::OwnerFileBad)?, proof })
     }
 
     /// The owner that `file` names now.
@@ -171,6 +216,9 @@ mod linux {
         };
         if named.is_none() && matches!(owner.by, By::Process { .. }) {
             return Err(Code::OwnerChanged);
+        }
+        if let Some(process) = &named {
+            process.proves(root, &owner.proof)?;
         }
         let rows = on_port(root, owner.port, order, &memory.six)?;
         let Some((first, inode)) = rows.first() else { return Err(Code::NoListener) };

@@ -51,11 +51,20 @@ impl Target {
         }
     }
 
-    /// A connection to the target, with the checks of its owner where it has
-    /// one: all of it within `limit`.
+    /// [`To::dial`] of the target.
     pub(crate) async fn dial(&self, limit: Duration) -> Result<TcpStream, Code> {
+        self.to.dial(limit).await
+    }
+}
+
+impl To {
+    /// A connection to the target, with the checks of its owner where it has
+    /// one, before the connect and after it: all of it within `limit`. The owner
+    /// file is read again each time. So a node of a relay can check its target
+    /// as this server does.
+    pub async fn dial(&self, limit: Duration) -> Result<TcpStream, Code> {
         let deadline = Instant::now() + limit;
-        let tcp = match &self.to {
+        let tcp = match self {
             To::Address(at) => connect(*at, deadline).await?,
             To::OwnerFile(file) => {
                 let file = file.clone();
@@ -133,7 +142,11 @@ mod tests {
     const LIMIT: Duration = Duration::from_secs(20);
 
     fn owner(pid: u32) -> Owner {
-        Owner { port: 2022, by: crate::owner::By::Process { pid, start: "777".into() } }
+        Owner {
+            port: 2022,
+            by: crate::owner::By::Process { pid, start: "777".into() },
+            proof: crate::owner::Proof::default(),
+        }
     }
 
     /// The owner changes between the check and the connect: the connection
