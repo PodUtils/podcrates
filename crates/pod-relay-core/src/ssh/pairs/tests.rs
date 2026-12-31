@@ -119,6 +119,20 @@ fn the_cap_of_a_session_holds_for_each_pair_of_the_table() {
     }
 }
 
+/// A pair that ends closes its sockets, and gives its place to the next one.
+#[test]
+fn a_pair_that_ends_closes_its_sockets() {
+    let pairs: Pairs<Joined> = Pairs::new(draws()).with_room(1);
+    let made = pairs.make(NOW).unwrap();
+    let pair = pairs.named(&made.name).unwrap();
+    pair.lock().sockets = Joined(true);
+    assert_eq!(pairs.make(made.expires_ms - 1).err(), Some(NotMade::Full));
+    assert!(pair.lock().sockets.joined());
+    pairs.make(made.expires_ms).unwrap();
+    let state = pair.lock();
+    assert!(state.ended && !state.sockets.joined() && pairs.named(&made.name).is_none());
+}
+
 /// A renewal moves the expiry to 72 h after it, never back, and
 /// keeps each token: the connect token works past the old expiry.
 #[test]

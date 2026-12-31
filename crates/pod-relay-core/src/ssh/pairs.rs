@@ -280,9 +280,9 @@ impl<S: Sockets> Pairs<S> {
             once,
         };
         self.seen.store(now_ms, Ordering::SeqCst);
+        self.end_expired(now_ms);
         {
             let mut map = lock(&self.map);
-            map.retain(|_, p| p.expires_ms() > now_ms);
             if map.contains_key(&made.name) {
                 return Err(NotMade::NameInUse);
             }
@@ -359,11 +359,7 @@ impl<S: Sockets> Pairs<S> {
     pub fn end(&self, name: &str, code: u16, why: &str) -> Option<(bool, usize)> {
         let pair = lock(&self.map).remove(name)?;
         let _ = self.save(pair.owner());
-        let mut state = pair.lock();
-        state.ended = true;
-        let taken = state.sockets.take();
-        drop(state);
-        Some(S::close(taken, code, why))
+        Some(pair.shut(code, why))
     }
 
     /// The pair `name`, whose token the caller checked, ended or not.
@@ -390,27 +386,6 @@ impl<S: Sockets> Pairs<S> {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
-
-    /// No socket joins until the guard ends: a planned stop's.
-    pub fn hold_joins(&self) -> Stopping<'_> {
-        self.stopping.store(true, Ordering::SeqCst);
-        Stopping(&self.stopping)
-    }
-
-    /// Whether a planned stop runs, so that a socket must not join.
-    pub fn stopping(&self) -> bool {
-        self.stopping.load(Ordering::SeqCst)
-    }
-}
-
-/// While it lives, no socket joins a pair of the role; its end lets them in
-/// again, also when the stop that held it was dropped half way.
-pub struct Stopping<'a>(&'a AtomicBool);
-
-impl Drop for Stopping<'_> {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::SeqCst);
-    }
 }
 
 // The names and tokens that a pair draws, and their digests.
@@ -423,6 +398,11 @@ use draw::{base36, same};
 #[path = "pairs/kept.rs"]
 mod kept;
 use kept::File;
+
+// The end of a pair, and a planned stop.
+#[path = "pairs/ends.rs"]
+mod ends;
+pub use ends::Stopping;
 
 // A key's share of the table.
 #[path = "pairs/share.rs"]
