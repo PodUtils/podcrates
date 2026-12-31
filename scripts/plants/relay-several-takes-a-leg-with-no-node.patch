@@ -1,8 +1,9 @@
 diff --git a/crates/pod-relay/src/reverse/several/leg.rs b/crates/pod-relay/src/reverse/several/leg.rs
+index eeb7f52bc..e9151c142 100644
 --- a/crates/pod-relay/src/reverse/several/leg.rs
 +++ b/crates/pod-relay/src/reverse/several/leg.rs
-@@ -111,6 +111,9 @@ pub async fn open(part: &OperatorPart, with: &With) -> Result<(Link, Leg, Option
-     let (link, end) = tokio::io::duplex(PIPE);
+@@ -113,6 +113,9 @@ pub async fn open(part: &OperatorPart, with: &With) -> Result<(Link, Leg, Option
+     let (link, end) = pod_session::pipe::pair(PIPE);
      let (task, mut heard) = operator::start_hearing(&config, end).await.map_err(Miss::Connect)?;
      let mut leg = Leg(task);
 +    if part.expires_ms < i64::MAX {
