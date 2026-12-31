@@ -13,6 +13,7 @@ use pod_core::entropy::{Entropy as _, OsEntropy};
 use pod_core::{Class, Dial, Failure, Stage, Target};
 use pod_dns::wire;
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
+use tokio::time::Instant;
 
 /// The time limit of a DNS answer from one resolver.
 pub const DNS_TIMEOUT: Duration = Duration::from_secs(5);
@@ -171,7 +172,7 @@ impl Resolvers {
 
     /// One DNS message to `resolver` through `net`.
     pub async fn exchange_with(&self, net: &dyn Dial, resolver: &Resolver, query: &[u8]) -> Result<Vec<u8>, String> {
-        self.exchange_checked(net, resolver, query).await.map_err(|e| e.reason)
+        self.exchange_until(net, resolver, query, None).await.map_err(|e| e.reason)
     }
 
     pub(crate) async fn exchange_checked(
@@ -179,6 +180,16 @@ impl Resolvers {
         net: &dyn Dial,
         resolver: &Resolver,
         query: &[u8],
+    ) -> Result<Vec<u8>, ExchangeError> {
+        self.exchange_until(net, resolver, query, Some(Instant::now() + self.limit)).await
+    }
+
+    async fn exchange_until(
+        &self,
+        net: &dyn Dial,
+        resolver: &Resolver,
+        query: &[u8],
+        until: Option<Instant>,
     ) -> Result<Vec<u8>, ExchangeError> {
         if query.len() < DNS_HEADER || query.len() > usize::from(u16::MAX) {
             return Err("not a DNS message".to_string().into());
@@ -189,7 +200,7 @@ impl Resolvers {
                 let Some(config) = &self.tls else {
                     return Err("DNS over TLS needs the TLS settings of the caller".to_string().into());
                 };
-                tls_exchange(net, *addr, name, config.clone(), query, self.connect_timeout, self.limit).await
+                tls_exchange(net, *addr, name, config.clone(), query, self, until).await
             }
         }
     }
@@ -308,23 +319,24 @@ async fn tls_exchange(
     name: &str,
     config: Arc<rustls::ClientConfig>,
     query: &[u8],
-    connect_timeout: Duration,
-    limit: Duration,
+    limits: &Resolvers,
+    until: Option<Instant>,
 ) -> Result<Vec<u8>, ExchangeError> {
-    let deadline = tokio::time::Instant::now() + connect_timeout;
+    let deadline = |limit| until.unwrap_or_else(|| Instant::now() + limit);
+    let limit = limits.limit;
     let stream = net
-        .dial(&Target::Addr(addr), deadline)
+        .dial(&Target::Addr(addr), deadline(limits.connect_timeout))
         .await
         .map_err(|e| ExchangeError { silent: e.class == Class::Timeout, reason: e.chain() })?
         .io;
     let server =
         rustls_pki_types::ServerName::try_from(name.to_string()).map_err(|_| format!("{name:?} is not a TLS name"))?;
     let connect = tokio_rustls::TlsConnector::from(config).connect(server, stream);
-    let tls = tokio::time::timeout(limit, connect)
+    let tls = tokio::time::timeout_at(deadline(limit), connect)
         .await
         .map_err(|_| format!("no TLS with {addr} in {} s", limit.as_secs()))?
         .map_err(|e| format!("TLS with {addr}: {e}"))?;
-    tokio::time::timeout(limit, dot_exchange(tls, query))
+    tokio::time::timeout_at(deadline(limit), dot_exchange(tls, query))
         .await
         .map_err(|_| format!("no DNS over TLS answer from {addr}"))?
         .map_err(|e| e.to_string().into())
@@ -410,3 +422,6 @@ mod tests {
         assert!(dot_exchange(client, b"short").await.is_err());
     }
 }
+
+#[cfg(test)]
+mod deadline_tests;
