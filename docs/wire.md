@@ -295,7 +295,7 @@ gives the form of the vectors, and section 8 the versions.
 - Features are a count u8 (16 at most), then each name as a length u8 and the name.
 - A feature name is 1 to 32 bytes of `a-z`, `0-9`, `.`, `-` and `_`; another is refused.
 - A side ignores a feature name that it does not know.
-- Names of this version: `replay.v1`, `heartbeat.v1`, `move.v1`, `keep.v1`, `once.v1`, `end.v1`, `better.v1`, `deadline.SECONDS`.
+- Names of this version: `replay.v1`, `heartbeat.v1`, `move.v1`, `keep.v1`, `once.v1`, `end.v1`, `better.v1`, `probe.v1`, `deadline.SECONDS`.
 - A reason is the rest of the body, UTF-8, 1024 bytes at most.
 - The REFUSE codes: 0 other, 1 unknown session, 2 wrong proof, 3 offset no longer kept, 4 version, 5 role, 6 busy, 7 protocol.
 - A code or a role of a later version still decodes.
@@ -319,6 +319,16 @@ gives the form of the vectors, and section 8 the versions.
 - With this feature, the far end keeps the old link after it sends ACCEPT. The client checks the proof and replay offset, then sends PING with value 0 to confirm. The far end consumes this record before it gives the link to the keeper. A failed handshake leaves the old link in place. After the confirmation the client sends RETIRE on the old link.
 - The old link carries the session until the confirmation. So each side can acknowledge more there than the offset of its proof. After a voluntary move, a side sends again from the larger of the two: the proved offset, and the last offset that the peer acknowledged.
 - Each side then sends again from the other's offset.
+
+### The link check
+
+- A client can check a link to a far end that names `probe.v1` in GREETING. It opens no session.
+- The client sends PING with value 1 as its first record, in the place of OPEN.
+- The far end answers each PING with PONG: the same value and offset 0.
+- The client then sends PING with value 2, then PING with value 3.
+- A third PING with value 0 ends the check after its PONG, with no transfer.
+- For a rate check, the client sends one DATA at offset 0, and the far end answers ACK with its length.
+- The client then sends PING with value 4. The far end sends the same DATA back and ends the link.
 
 ### After the handshake
 
