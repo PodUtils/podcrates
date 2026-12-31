@@ -1,5 +1,5 @@
 diff --git a/crates/pod-lab/man/podlab.1 b/crates/pod-lab/man/podlab.1
-index b55a508c..2e73439c 100644
+index 1f6c1fd2f..1611deee0 100644
 --- a/crates/pod-lab/man/podlab.1
 +++ b/crates/pod-lab/man/podlab.1
 @@ -45,7 +45,7 @@ a terminal
@@ -8,6 +8,6 @@ index b55a508c..2e73439c 100644
  \fB\-h\fR, \fB\-\-help\fR
 -Print the help.
 +Print help.
- .SH DESCRIPTION
- podlab holds the classes of hostile hosts as profiles. A profile names the
- probe rows that each part refuses or allows.
+ .TP
+ \fB\-\-podlab\-probe\-child\fR \fIROW\fR
+ The parent uses this option to run one probe row.
