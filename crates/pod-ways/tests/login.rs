@@ -9,11 +9,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pod_core::{BoxFuture, BoxedIo, Event, NoEvents};
-use pod_e2e::ends::{self, Node};
+use pod_e2e::ends::{self, Node, Operator};
 use pod_identity::Identity;
+use pod_session::early::{self, Early};
 use pod_session::keep::Keeper;
 use pod_session::pipe::{self, Pipe};
-use pod_session::{Ask, OsEntropy, Settings, client};
+use pod_session::{OsEntropy, Settings, client};
 use pod_ways::{Facts, Miss, Open, Road, Shared, Ways};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, DuplexStream, ReadHalf, WriteHalf, duplex};
 use tokio::sync::{mpsc, watch};
@@ -151,14 +152,20 @@ fn node(sealed: bool, lets_in: bool) -> Shared {
 /// The session of the operator, as podnet runs it over its ways: the end of
 /// the channel, `None` with no channel or when the layer ended first.
 async fn session(ways: &Ways, sealed: bool, app: DuplexStream) -> Option<Result<(), pod_e2e::Error>> {
-    let first = ways.link().await.unwrap();
-    let mut entropy = OsEntropy;
-    let client = client::start(first, Ask::New, ways.settings(Settings::default()), &mut entropy).await.unwrap();
+    let (settings, mut entropy) = (ways.settings(Settings::default()), OsEntropy);
     if !sealed {
+        let mut app = Early::new(app);
+        let first = app.beside(ways.link()).await.unwrap();
+        let line = early::ssh_line(app.held()).to_vec();
+        let client = client::start_early(first, settings, &mut entropy, &line).await.unwrap();
+        app.went(line.len());
         ways.carry(client, app, |_| {}, &mut entropy).await;
         return None;
     }
-    let (records, channel) = ends::operator(app, identity(1), |_| Ok(()));
+    let begun = Operator::new(identity(1)).begin().unwrap();
+    let first = ways.link().await.unwrap();
+    let client = client::start_early(first, settings, &mut entropy, begun.first()).await.unwrap();
+    let (records, channel) = begun.bound(app, |_| Ok(()), |_, _| std::future::ready(None), |_| {});
     let layer = ways.carry(client, records, |_| {}, &mut entropy);
     tokio::pin!(channel, layer);
     tokio::select! {
@@ -204,19 +211,20 @@ fn assert_flights(what: &str, got: [f64; 3], want: [u32; 3]) {
     }
 }
 
-/// With no channel: the greeting, the opening, and the server's line comes
-/// with the answer to it.
+/// With no channel: the greeting, then the opening with the client's line,
+/// and all that the server says to it comes with the node's answer.
 #[tokio::test(start_paused = true)]
 async fn a_login_with_no_channel_takes_these_round_trips() {
     let got = timeout(LIMIT, login(false)).await.unwrap();
-    assert_flights("no channel", got, [3, 5, 5]);
+    assert_flights("no channel", got, [3, 3, 5]);
 }
 
-/// With the channel above the layer, as over two ways.
+/// With the channel above the layer, as over two ways: the greeting, the
+/// opening with the first message, then the proof with the client's line.
 #[tokio::test(start_paused = true)]
 async fn a_sealed_login_takes_these_round_trips() {
     let got = timeout(LIMIT, login(true)).await.unwrap();
-    assert_flights("sealed", got, [7, 7, 5]);
+    assert_flights("sealed", got, [5, 5, 5]);
 }
 
 /// A refusal of the node comes through the layer whole, while the early data

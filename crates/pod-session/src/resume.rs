@@ -33,6 +33,7 @@ use super::beside::{self, Beside, Plan, failure};
 use super::client::{self, Client, ClientError, Outcome};
 use super::deadline::{away, client_wait, forgotten};
 use super::decode::Decoder;
+use super::early;
 use super::handshake::{Ask, ClientHandshake, Established, HandshakeError};
 use super::link::Link;
 use super::pump::{self, Carry, End, Ended, GaveUp, GiveUp, Watch};
@@ -191,7 +192,7 @@ where
     let hearing = parts.hearing;
     let (mut offers, of_road) = roads.map(|roads| (roads.offers, roads.settings)).unzip();
     let mut link = parts.link;
-    let mut carry = Carry::new(settings.link(&established)).with_hearing(hearing.clone());
+    let mut carry = Carry::new(early::link(&settings, &established, &parts.sent)).with_hearing(hearing.clone());
     if !lock(&carry.state).acknowledges() {
         offers = None;
     }
@@ -210,6 +211,8 @@ where
         let own = of_road.as_ref().map_or(settings, |of_road| of_road(settings));
         let watch =
             Watch::moving_at(if moves { own.move_bytes } else { 0 }).settled(&own).over(road).noting(said.clone());
+        // The first link carried these with its `OPEN`.
+        watch.count(std::mem::take(&mut parts.sent).len() as u64);
         let started = Instant::now();
         // Each new link needs fresh offers. A loss keeps the cooldown.
         let mut since = eligible.map(|at: Instant| at.max(started));
@@ -454,6 +457,7 @@ where
     let mut decoder = Decoder::new();
     decoder.push(&first);
     first.resize(crate::handshake::READ, 0);
+    let open = open.to_bytes().map_err(|e| Failed::Final(e.to_string()))?;
     match client::shake(&mut link, &mut decoder, handshake, open, &mut first).await {
         Ok(resumed) => Ok(Shaken { link, decoder, peer_received: resumed.peer_received }),
         Err(ClientError::Handshake(e @ HandshakeError::Refused { code: RefuseCode::UNKNOWN_SESSION, .. })) => {

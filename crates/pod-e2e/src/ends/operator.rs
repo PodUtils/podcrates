@@ -12,7 +12,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use super::{EVENT_NO_NET, PIPE};
 use crate::legs;
 use crate::net::Docs;
-use crate::{Binding, Error, MAX_DATA, initiate_with};
+use crate::{Binding, Error, First, MAX_DATA, initiate_with};
 use pod_identity::{Identity, PublicKey};
 
 /// The operator's end of one session: `app` carries the session's bytes in
@@ -160,6 +160,33 @@ impl Operator {
         G: Future<Output = Option<Vec<u8>>> + Send,
         T: FnMut(Event) + Send + 'static,
     {
+        self.run(None, app, check, mint, told)
+    }
+
+    /// This end with its first message made, for a caller that sends it with
+    /// the opening of the layer under the channel.
+    pub fn begin(self) -> Result<Begun, Error> {
+        let first = First::new(&self.identity, self.docs.clone())?;
+        Ok(Begun { operator: self, first })
+    }
+
+    /// The session, which sends its first message itself where `first` is
+    /// none.
+    fn run<A, C, M, G, T>(
+        self,
+        first: Option<First>,
+        app: A,
+        check: C,
+        mint: M,
+        told: T,
+    ) -> (Pipe, impl Future<Output = Result<PublicKey, Error>> + Send)
+    where
+        A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+        C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
+        M: FnOnce(PublicKey, Binding) -> G + Send + 'static,
+        G: Future<Output = Option<Vec<u8>>> + Send,
+        T: FnMut(Event) + Send + 'static,
+    {
         let Operator { identity, route, docs, chunk } = self;
         let (ours, theirs) = pod_session::pipe::pair(PIPE);
         // Both ways of the carry share `told`, which can change its own state.
@@ -167,7 +194,10 @@ impl Operator {
         let events: Arc<dyn Events> =
             Arc::new(move |event: Event| (told.lock().unwrap_or_else(PoisonError::into_inner))(event));
         let session = async move {
-            let offered = initiate_with(theirs, &identity, docs).await?;
+            let offered = match first {
+                Some(first) => first.answered(theirs).await?,
+                None => initiate_with(theirs, &identity, docs).await?,
+            };
             let node = offered.peer();
             if let Err(why) = check(&node) {
                 offered.reject().await;
@@ -190,5 +220,45 @@ impl Operator {
             Ok(node)
         };
         (ours, session)
+    }
+}
+
+/// An operator's end whose first message is made and not sent
+/// ([`Operator::begin`]). In this order:
+///
+/// 1. Give [`Begun::first`] to the start of the layer
+///    (`pod_session::client::start_early`), again for each new try.
+/// 2. Once the layer started, carry the stream of [`Begun::bound`] in it, and
+///    run the future beside it.
+///
+/// The bytes of [`Begun::first`] do not come out of that stream. The wait for
+/// the node's answer starts with the future, so a long dial costs it nothing.
+pub struct Begun {
+    operator: Operator,
+    first: First,
+}
+
+impl Begun {
+    /// The bytes that go to the node before each other one.
+    pub fn first(&self) -> &[u8] {
+        self.first.bytes()
+    }
+
+    /// The session of this end, as [`Operator::bound`] gives it.
+    pub fn bound<A, C, M, G, T>(
+        self,
+        app: A,
+        check: C,
+        mint: M,
+        told: T,
+    ) -> (Pipe, impl Future<Output = Result<PublicKey, Error>> + Send)
+    where
+        A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+        C: FnOnce(&PublicKey) -> Result<(), String> + Send + 'static,
+        M: FnOnce(PublicKey, Binding) -> G + Send + 'static,
+        G: Future<Output = Option<Vec<u8>>> + Send,
+        T: FnMut(Event) + Send + 'static,
+    {
+        self.operator.run(Some(self.first), app, check, mint, told)
     }
 }

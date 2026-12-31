@@ -91,8 +91,9 @@ async fn a_refused_operator_s_early_data_reaches_no_target() {
     }
 }
 
-/// A refused peer that sends on for ever holds the node for a short time
-/// only, and its bytes reach no target.
+/// A node that refused still takes what comes, so that the layer under it
+/// has no write that fails before the refusal is out. A peer that sends on
+/// for ever holds it for a short time only, and reaches no target.
 #[tokio::test(start_paused = true)]
 async fn a_refused_peer_that_sends_on_holds_the_node_for_a_short_time() {
     let (node_end, _lines) = node(identity(2), |_| Err("not in the test's list".into()));
@@ -119,11 +120,17 @@ async fn a_refused_peer_that_sends_on_holds_the_node_for_a_short_time() {
     let send = async {
         let _ = tokio::time::timeout(Duration::from_secs(1), tokio::io::copy(&mut ours_r, &mut link_w)).await;
         // It never ends its bytes, and never stops for long.
+        let mut taken = 0;
         while link_w.write_all(&[0; 100]).await.is_ok() {
             tokio::time::sleep(Duration::from_millis(100)).await;
+            taken += 1;
         }
+        taken
     };
-    tokio::time::timeout(LIMIT, async { tokio::join!(send, served) }).await.expect("the node let go").1.unwrap();
+    let ended = tokio::time::timeout(LIMIT, async { tokio::join!(send, served) }).await;
+    let (taken, served) = ended.expect("the node let go");
+    served.unwrap();
+    assert!(taken >= 10, "the node took {taken} writes after its refusal");
     assert!(start.elapsed() <= Duration::from_secs(8), "the node was held for {:?}", start.elapsed());
     assert_eq!(opened.load(Ordering::SeqCst), 0);
     proven.await.unwrap();

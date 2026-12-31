@@ -32,6 +32,7 @@
 //!   [`beside`]: a new link beside the one that carries it, before the
 //!   relay's limits or when it went silent, and [`keep`]: the sessions that
 //!   a far end keeps across links, charged against its [`budget`];
+//! - [`early`]: the first bytes of a session, which go with its `OPEN`;
 //! - [`profile`]: the settings under the [`pod_core::Profile`] of a road,
 //!   from which each timeout comes;
 //! - [`deadline`]: how long each end waits for a new link, and
@@ -68,6 +69,7 @@ pub mod client;
 pub mod deadline;
 pub mod decode;
 pub mod door;
+pub mod early;
 mod failure;
 pub mod far;
 pub mod half_close;

@@ -18,8 +18,9 @@ use tokio::time::Instant;
 use pod_core::entropy::{NoRandom, OsEntropy};
 use pod_core::{Event, Events, Failure};
 use pod_session::client::{self, Outcome};
+use pod_session::early::Early;
 use pod_session::resume::{self, Next, Note};
-use pod_session::{Ask, Ended, Hearing, Settings};
+use pod_session::{Ended, Hearing, Settings};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::Mutex;
 
@@ -429,8 +430,11 @@ where
     A: AsyncRead + AsyncWrite + Unpin + Send,
     N: FnMut(Note),
 {
-    let first = dialer.link().await?;
-    let client = client::start(first, Ask::New, settings, &mut OsEntropy).await.map_err(Failure::from)?;
+    // One start: the bytes that go with it go once.
+    let mut app = Early::new(app);
+    let first = app.beside(dialer.link()).await?;
+    let client = client::start_early(first, settings, &mut OsEntropy, app.held()).await.map_err(Failure::from)?;
+    app.went(app.held().len());
     let client = client.with_hearing(hearing);
     let connect = |_: &Ended| async move {
         match dialer.link().await {

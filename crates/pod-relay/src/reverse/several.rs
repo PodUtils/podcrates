@@ -36,7 +36,7 @@ use std::time::Duration;
 
 use pod_session::client::{self, Client, ClientError};
 use pod_session::resume::{self, Note};
-use pod_session::{Ask, End, Ended, Hearing, OsEntropy, Settings};
+use pod_session::{End, Ended, Hearing, OsEntropy, Settings};
 use pod_ws::{ConnectError, DialError, Trust};
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -330,6 +330,14 @@ impl Several {
     /// when it goes on at another relay, so a relay that said nothing yet counts
     /// as before.
     pub async fn start(&self, settings: Settings) -> Result<Session, NotStarted> {
+        self.start_early(settings, &[]).await
+    }
+
+    /// [`Several::start`], with the `first` bytes of the session in the opening
+    /// of the layer, a round trip sooner ([`pod_session::early`]). A relay that
+    /// gives way to the next one can have given them to the node already, so
+    /// give bytes that do no harm twice.
+    pub async fn start_early(&self, settings: Settings, first: &[u8]) -> Result<Session, NotStarted> {
         let legs = Arc::new(Legs::new(self.relays.clone(), self.replacement_wait));
         let mut last = None;
         for _ in 0..self.relays.count() {
@@ -338,7 +346,7 @@ impl Several {
                 Ok(None) => break,
                 Err(missed) => return Err(last.unwrap_or(NotStarted::Missed(missed))),
             };
-            match client::start(link, Ask::New, self.now(settings), &mut OsEntropy).await {
+            match client::start_early(link, self.now(settings), &mut OsEntropy, first).await {
                 Ok(client) => {
                     legs.took(false);
                     return Ok(Session { client, legs });

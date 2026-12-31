@@ -38,11 +38,12 @@ use std::time::Duration;
 use pod_core::{Class, Failure, Stage};
 use tokio::io::{AsyncRead, AsyncWrite};
 
+use crate::Settings;
 use crate::client::{self, Outcome};
+use crate::early::Early;
 use crate::pump::{End, Ended, GiveUp};
 use crate::resume::{self, Next, Note};
 use crate::secret::{Entropy, OsEntropy};
-use crate::{Ask, Settings};
 
 /// A `PING` goes out on an idle link after this long.
 pub const PING_EVERY: Duration = Duration::from_secs(25);
@@ -169,14 +170,17 @@ where
     A: AsyncRead + AsyncWrite + Unpin + Send,
     N: FnMut(Note),
 {
-    let first = match first_link(&dial, held.first_wait, &mut note).await {
+    // One start: the bytes that go with it go once.
+    let mut app = Early::new(app);
+    let first = match app.beside(first_link(&dial, held.first_wait, &mut note)).await {
         Ok(link) => link,
         Err(failure) => return HeldEnd::Failed(failure),
     };
-    let client = match client::start(first, Ask::New, held.settings, &mut OsEntropy).await {
+    let client = match client::start_early(first, held.settings, &mut OsEntropy, app.held()).await {
         Ok(client) => client,
         Err(e) => return HeldEnd::Failed(e.into()),
     };
+    app.went(app.held().len());
     // The dial that ended the resumes, for its class.
     let stopped: Arc<Mutex<Option<Failure>>> = Arc::default();
     let connect = |_: &Ended| {

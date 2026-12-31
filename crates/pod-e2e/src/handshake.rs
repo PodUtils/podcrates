@@ -27,6 +27,7 @@ use crate::{Ask, Error, HANDSHAKE_LIMIT, MAGIC, MAX_DATA, MAX_GRANT, MAX_MESSAGE
 use pod_identity::{Identity, PublicKey};
 
 mod early;
+pub use early::First;
 use early::verdict_within;
 
 /// The version of a proof of a key, its first byte.
@@ -119,33 +120,10 @@ pub async fn initiate_with<T: AsyncRead + AsyncWrite + Unpin>(
     me: &Identity,
     docs: Option<Arc<dyn Docs>>,
 ) -> Result<Offered<T>, Error> {
-    // Only an end that holds a document offers: the offer goes in clear.
-    let docs = docs.filter(|docs| docs.held().is_some());
-    let mut state = builder(me)?.build_initiator().map_err(noise)?;
-    let first = if docs.is_some() { net::OFFER } else { &[][..] };
-    let mut out = output(first);
-    let n = state.write_message(first, &mut out).map_err(noise)?;
-    transport.write_all(MAGIC).await.map_err(Error::Io)?;
-    write_frame(&mut transport, &out[..n]).await?;
-    let mut message = Vec::new();
-    within("the node's answer to the channel's handshake", async {
-        read_magic(&mut transport).await?;
-        whole(read_frame(&mut transport, &mut message).await?)
-    })
-    .await?;
-    let mut payload = vec![0u8; message.len()];
-    let k = state.read_message(&message, &mut payload).map_err(not_noise("the node's message"))?;
-    let read = proof_of(&payload[..k], state.get_remote_static(), docs.is_some())?;
-    // Such a node lets the operator in by its own door; the caller says it
-    // once.
-    let unanswered = docs.is_some() && read.net.is_none();
-    let net = match (docs, read.net) {
-        (Some(docs), Some((peer, _))) => Some(Talk { docs, peer }),
-        _ => None,
-    };
-    // The hash after the node's message, which the node has too.
-    let binding = Binding::of_hash(state.get_handshake_hash());
-    Ok(Offered { transport, state, peer: read.key, proof: proof(me), net, unanswered, binding })
+    let first = First::new(me, docs)?;
+    transport.write_all(first.bytes()).await.map_err(Error::Io)?;
+    transport.flush().await.map_err(Error::Io)?;
+    first.answered(transport).await
 }
 
 impl<T: AsyncRead + AsyncWrite + Unpin> Offered<T> {

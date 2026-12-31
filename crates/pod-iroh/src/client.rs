@@ -14,8 +14,9 @@ use iroh::endpoint::{ConnectError, ConnectOptions, ConnectingError, Connection, 
 use iroh::{Endpoint, EndpointAddr, RelayUrl};
 use n0_future::StreamExt;
 use pod_session::client::{self, Outcome};
+use pod_session::early::Early;
 use pod_session::resume::{self, Next, Note};
-use pod_session::{Ask, Hearing, OsEntropy, Settings};
+use pod_session::{Hearing, OsEntropy, Settings};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::Mutex;
 
@@ -340,12 +341,15 @@ where
     A: AsyncRead + AsyncWrite + Unpin + Send,
     N: FnMut(Note),
 {
-    let first = dialer.link().await?;
-    let client = match client::start(first, Ask::New, settings, &mut OsEntropy).await {
+    // One start: the bytes that go with it go once.
+    let mut app = Early::new(app);
+    let first = app.beside(dialer.link()).await?;
+    let client = match client::start_early(first, settings, &mut OsEntropy, app.held()).await {
         Ok(client) => client.with_hearing(hearing),
         Err(_) if dialer.refused().await => return Err(Failure::Refused),
         Err(e) => return Err(Failure::Failed(e.to_string())),
     };
+    app.went(app.held().len());
     let connect = |_: &pod_session::Ended| async move {
         match dialer.link().await {
             Ok(stream) => Next::Link(stream),

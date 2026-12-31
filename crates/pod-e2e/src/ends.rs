@@ -41,7 +41,7 @@ pub(crate) mod door;
 mod operator;
 pub use door::Door;
 use door::Seat;
-pub use operator::{NO_NET, Operator, operator, operator_bound, operator_granted, operator_to, operator_told};
+pub use operator::{Begun, NO_NET, Operator, operator, operator_bound, operator_granted, operator_to, operator_told};
 use pod_identity::{Identity, PublicKey};
 
 tokio::task_local! {

@@ -17,6 +17,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 
 use super::Settings;
 use super::decode::{DecodeError, Decoder};
+use super::early;
 use super::half_close;
 use super::handshake::{Ask, ClientHandshake, Established, HandshakeError, Step};
 use super::hearing::Hearing;
@@ -100,6 +101,9 @@ pub struct Client<L> {
     /// The far end's bytes read in the wait for its first byte, for a far
     /// end with no layer.
     early: Vec<u8>,
+    /// The first bytes of a new session, which went with its `OPEN`; with no
+    /// layer, those that go first.
+    sent: Vec<u8>,
     /// The layer's state, for a far end with it.
     layer: Option<(Decoder, Box<Established>)>,
     settings: Settings,
@@ -112,6 +116,7 @@ pub(crate) struct Parts<L> {
     pub(crate) link: L,
     pub(crate) found: Found,
     pub(crate) early: Vec<u8>,
+    pub(crate) sent: Vec<u8>,
     pub(crate) layer: Option<(Decoder, Box<Established>)>,
     pub(crate) settings: Settings,
     pub(crate) hearing: Arc<Hearing>,
@@ -129,6 +134,22 @@ where
     L: AsyncRead + AsyncWrite + Unpin,
 {
     greeted(link).await?.start(ask, settings, entropy).await
+}
+
+/// [`start`] of a new session, whose `first` bytes go with the `OPEN`
+/// ([`early`]): [`early::EARLY_DATA`] at most. The session has them then, so
+/// the application given to it goes on after them. When the start fails, the
+/// far end can still have taken them.
+pub async fn start_early<L>(
+    link: L,
+    settings: Settings,
+    entropy: &mut (dyn Entropy + Send),
+    first: &[u8],
+) -> Result<Client<L>, ClientError>
+where
+    L: AsyncRead + AsyncWrite + Unpin,
+{
+    greeted(link).await?.start_early(Ask::New, settings, entropy, first).await
 }
 
 /// A link whose far end has spoken first, or kept silent for
@@ -263,13 +284,27 @@ where
         settings: Settings,
         entropy: &mut (dyn Entropy + Send),
     ) -> Result<Client<L>, ClientError> {
+        self.start_early(ask, settings, entropy, &[]).await
+    }
+
+    /// [`Greeted::start`], with `sent`, the first bytes of a new session,
+    /// behind the `OPEN` ([`start_early`]). With no layer they are the first
+    /// that go to the far end as they are.
+    pub async fn start_early(
+        self,
+        ask: Ask,
+        settings: Settings,
+        entropy: &mut (dyn Entropy + Send),
+        sent: &[u8],
+    ) -> Result<Client<L>, ClientError> {
         let Greeted { mut link, mut first, .. } = self;
+        let (sent, hearing) = (sent.to_vec(), Arc::default());
         if !first.first().is_some_and(|b| *b == kind::GREETING) {
             let found = Found::Plain { first: first.first().copied() };
             if settings.require_layer {
                 return Err(ClientError::NoLayer(found));
             }
-            return Ok(Client { link, found, early: first, layer: None, settings, hearing: Arc::default() });
+            return Ok(Client { link, found, early: first, sent, layer: None, settings, hearing });
         }
         // The `OPEN` names the features, the ask of a session that ends with
         // its link when the user turned the resumes off, and the ask
@@ -278,6 +313,7 @@ where
         half_close::ask(&settings, &mut named);
         let named: Vec<&str> = named.iter().map(String::as_str).collect();
         let (handshake, open) = ClientHandshake::start(ask, &named, entropy).map_err(ClientError::Handshake)?;
+        let open = early::flight(&open, &sent, &settings).map_err(ClientError::Io)?;
         let mut decoder = Decoder::new();
         decoder.push(&first);
         first.resize(crate::handshake::READ, 0);
@@ -293,17 +329,18 @@ where
             resumed: established.resumed,
         };
         let layer = Some((decoder, established));
-        Ok(Client { link, found, early: Vec::new(), layer, settings, hearing: Arc::default() })
+        Ok(Client { link, found, early: Vec::new(), sent, layer, settings, hearing })
     }
 }
 
-/// The handshake, from the far end's first bytes on: `open` goes out after
-/// the far end's first record, its `GREETING`.
+/// The handshake, from the far end's first bytes on: `open`, the bytes of the
+/// `OPEN` and of what goes with it, go out after the far end's first record,
+/// its `GREETING`.
 pub(crate) async fn shake<L>(
     link: &mut L,
     decoder: &mut Decoder,
     mut handshake: ClientHandshake,
-    open: Record,
+    open: Vec<u8>,
     buf: &mut [u8],
 ) -> Result<Box<Established>, ClientError>
 where
@@ -315,7 +352,7 @@ where
             let step = handshake.handle(record).map_err(ClientError::Handshake)?;
             // The `OPEN` follows the `GREETING`, which is the first record.
             if let Some(open) = open.take()
-                && let Err(failed) = send(link, &open).await
+                && let Err(failed) = write(link, &open).await
             {
                 return Err(heard_before(link, decoder, &mut handshake, buf, failed).await);
             }
@@ -370,8 +407,11 @@ async fn heard_before<L: AsyncRead + Unpin>(
 }
 
 pub(crate) async fn send<L: AsyncWrite + Unpin>(link: &mut L, record: &Record) -> Result<(), ClientError> {
-    let bytes = record.to_bytes().map_err(|e| ClientError::Io(std::io::Error::other(e)))?;
-    link.write_all(&bytes).await.map_err(ClientError::Io)?;
+    write(link, &record.to_bytes().map_err(|e| ClientError::Io(std::io::Error::other(e)))?).await
+}
+
+async fn write<L: AsyncWrite + Unpin>(link: &mut L, bytes: &[u8]) -> Result<(), ClientError> {
+    link.write_all(bytes).await.map_err(ClientError::Io)?;
     link.flush().await.map_err(ClientError::Io)
 }
 
@@ -393,13 +433,13 @@ where
     }
 
     pub(crate) fn into_parts(self) -> Parts<L> {
-        let Client { link, found, early, layer, settings, hearing } = self;
-        Parts { link, found, early, layer, settings, hearing }
+        let Client { link, found, early, sent, layer, settings, hearing } = self;
+        Parts { link, found, early, sent, layer, settings, hearing }
     }
 
     pub(crate) fn from_parts(parts: Parts<L>) -> Client<L> {
-        let Parts { link, found, early, layer, settings, hearing } = parts;
-        Client { link, found, early, layer, settings, hearing }
+        let Parts { link, found, early, sent, layer, settings, hearing } = parts;
+        Client { link, found, early, sent, layer, settings, hearing }
     }
 
     /// The session's hearing is `hearing`: what it hears from the far end,
@@ -420,10 +460,10 @@ where
     where
         A: AsyncRead + AsyncWrite + Unpin + Send,
     {
-        let Client { mut link, early, layer, settings, hearing, .. } = self;
+        let Client { mut link, early, sent, layer, settings, hearing, .. } = self;
         match layer {
             Some((decoder, established)) => {
-                let mut carry = Carry::new(settings.link(&established)).with_hearing(hearing);
+                let mut carry = Carry::new(early::link(&settings, &established, &sent)).with_hearing(hearing);
                 let watch = pump::Watch::default().settled(&settings);
                 let ended = pump::run(&mut app, link, decoder, &mut carry, &watch).await;
                 // The application learns that no more bytes come.
@@ -431,7 +471,11 @@ where
                 Outcome::Layer(ended)
             }
             None => {
-                if let Err(e) = app.write_all(&early).await {
+                let first = async {
+                    app.write_all(&early).await?;
+                    link.write_all(&sent).await
+                };
+                if let Err(e) = first.await {
                     return Outcome::Plain(Some(e));
                 }
                 match tokio::io::copy_bidirectional(&mut app, &mut link).await {

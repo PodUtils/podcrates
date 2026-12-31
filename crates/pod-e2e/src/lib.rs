@@ -81,7 +81,7 @@ pub use binding::Binding;
 pub use channel::{Carried, Channel, Held, Pair, Start};
 pub use envelope::{Destination, EnvelopeError, Forwarder, Prelude, Sealed};
 pub use exporter::Exporter;
-pub use handshake::{Asked, Offered, initiate, initiate_with, respond, respond_with};
+pub use handshake::{Asked, First, Offered, initiate, initiate_with, respond, respond_with};
 pub use inspect::Inspect;
 pub use knowledge::{Hop, Knowledge};
 
