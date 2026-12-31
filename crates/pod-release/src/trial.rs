@@ -31,9 +31,8 @@ pub struct Expect<'a> {
     pub limit: Duration,
 }
 
-/// Run `file --version` within `expect.limit`: its line, `PROGRAM VERSION`,
-/// when it ended with 0 and named the version expected; else why not.
-pub fn check(file: &Path, expect: &Expect<'_>) -> Result<String, String> {
+/// Collect the output of a bounded version trial that exits successfully.
+pub(super) fn output(file: &Path, limit: Duration) -> Result<String, String> {
     let mut child = spawn(file)?;
     // Read as it writes, so that a long answer cannot hold it.
     let reader = |pipe: Option<Box<dyn Read + Send>>| {
@@ -47,7 +46,7 @@ pub fn check(file: &Path, expect: &Expect<'_>) -> Result<String, String> {
     };
     let stdout = reader(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
     let stderr = reader(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
-    let deadline = Instant::now() + expect.limit;
+    let deadline = Instant::now() + limit;
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -55,7 +54,7 @@ pub fn check(file: &Path, expect: &Expect<'_>) -> Result<String, String> {
             Ok(None) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("it did not end within {} ms", expect.limit.as_millis()));
+                return Err(format!("it did not end within {} ms", limit.as_millis()));
             }
             Err(e) => return Err(format!("its wait: {e}")),
         }
@@ -69,6 +68,13 @@ pub fn check(file: &Path, expect: &Expect<'_>) -> Result<String, String> {
             None => format!("it ended with {status}"),
         });
     }
+    Ok(out)
+}
+
+/// Run `file --version` within `expect.limit`: its line, `PROGRAM VERSION`,
+/// when it ended with 0 and named the version expected; else why not.
+pub fn check(file: &Path, expect: &Expect<'_>) -> Result<String, String> {
+    let out = output(file, expect.limit)?;
     let line = out.lines().next().unwrap_or("").trim().to_string();
     let program = expect.program;
     // `PROGRAM VERSION`, and more words after it in a release build.

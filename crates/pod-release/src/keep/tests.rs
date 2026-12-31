@@ -24,7 +24,7 @@ fn put(path: &Path, body: &[u8]) {
 }
 
 fn version_of(path: &Path) -> String {
-    trial::check(path, &expect(None, trial::LIMIT)).unwrap()
+    trial::output(path, trial::LIMIT).unwrap().trim().to_owned()
 }
 
 fn expect<'a>(version: Option<&'a Version>, limit: Duration) -> Expect<'a> {
@@ -93,7 +93,8 @@ fn a_bad_new_binary_changes_nothing() {
 fn rollback_needs_a_kept_binary_that_runs() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("podnet");
-    put(&path, &fake("podnet 0.3.0-beta.5 (new)", ""));
+    let current = "podnet 0.3.0-beta.5 (new)\nsecond output line";
+    put(&path, &fake(current, ""));
     let any = expect(None, Duration::from_millis(500));
     match rollback(&path, &any) {
         Err(Error::NotFound(why)) => assert!(why.contains("no update kept a binary"), "{why}"),
@@ -102,7 +103,7 @@ fn rollback_needs_a_kept_binary_that_runs() {
     put(&prev_of(&path), &fake("podnet 0.3.0-beta.4 (old)", "exit 2"));
     assert!(matches!(rollback(&path, &any), Err(Error::Refused(_))));
     assert_eq!(fallback(&path, &any), None);
-    assert_eq!(version_of(&path), "podnet 0.3.0-beta.5 (new)");
+    assert_eq!(version_of(&path), current);
 }
 
 fn mode_of(path: &Path) -> u32 {
