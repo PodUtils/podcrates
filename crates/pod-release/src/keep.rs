@@ -62,8 +62,8 @@ pub struct RolledBack {
 
 /// The kept binary back at `exe`, once it ran here as `expect` asks and
 /// did not change after its run, and the one that it replaces kept in its
-/// place. A kept binary that other users can write is refused before it
-/// runs. No network.
+/// place. A kept binary that other users can write (on Unix by its mode, on
+/// Windows by its access list) is refused before it runs. No network.
 pub fn rollback(exe: &Path, expect: &Expect<'_>) -> Result<RolledBack, Error> {
     let prev = prev_of(exe);
     if !prev.is_file() {
@@ -84,7 +84,23 @@ pub fn rollback(exe: &Path, expect: &Expect<'_>) -> Result<RolledBack, Error> {
 fn swap(exe: &Path, prev: &Path) -> Result<Result<PathBuf, String>, Error> {
     let cant = |why: String| Error::CantWrite(format!("{why}; {} is as it was", shown(exe)));
     let aside = beside(exe, "rollback").map_err(cant)?;
-    if cfg!(windows) {
+    if cfg!(windows) && only_ours(exe).is_err() {
+        // Others can write the binary in place: `aside` is a copy that they
+        // cannot write, and the file itself goes away, once it runs no more.
+        let old = crate::replace::aside(exe);
+        let _ = fs::remove_file(&old);
+        let undo = |why: String| {
+            let _ = fs::remove_file(&aside);
+            cant(why)
+        };
+        second(exe, &aside).map_err(|e| undo(format!("{}: {e}", shown(&aside))))?;
+        fs::rename(exe, &old).map_err(|e| undo(format!("{} aside: {e}", shown(exe))))?;
+        if let Err(e) = fs::rename(prev, exe) {
+            let _ = fs::rename(&old, exe);
+            return Err(undo(format!("{}: {e}", shown(prev))));
+        }
+        crate::replace::remove_aside(exe);
+    } else if cfg!(windows) {
         // A running program may be renamed on Windows, not replaced.
         fs::rename(exe, &aside).map_err(|e| cant(format!("{} aside: {e}", shown(exe))))?;
         if let Err(e) = fs::rename(prev, exe) {
@@ -122,3 +138,7 @@ pub fn sync_dir(path: &Path) {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(all(test, windows))]
+#[path = "keep/win_tests.rs"]
+mod win_tests;
