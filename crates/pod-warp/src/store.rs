@@ -116,7 +116,7 @@ fn read(file: &IdentityFile) -> Result<(Stored, Option<String>), Failure> {
         true => files::directory(path),
         false => failure(e),
     })?;
-    let foreign = files::check_open(path, &meta, file.foreign)?;
+    let foreign = files::check_open(path, &open, &meta, file.foreign)?;
     let bytes = zeroize::Zeroizing::new(pod_core::files::read_up_to(&open, &meta, MAX_IDENTITY).map_err(failure)?);
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| config(format!("the WARP identity in {} is not text (UTF-8)", path.display())))?;

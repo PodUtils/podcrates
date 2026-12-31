@@ -30,7 +30,9 @@ pub fn this_uid() -> u32 {
 
 /// Refuse `path` when it is a directory, when its owner is another user
 /// (with no consent), or when its group or other users may read or write
-/// it. True when the owner is another user and the caller allowed it.
+/// it: on Unix by its owner and its mode, on Windows by its owner and its
+/// access list. True when the owner is another user and the caller allowed
+/// it.
 pub fn check_private(path: &Path, foreign: Foreign) -> Result<bool, Failure> {
     #[cfg(unix)]
     {
@@ -38,12 +40,13 @@ pub fn check_private(path: &Path, foreign: Foreign) -> Result<bool, Failure> {
     }
     #[cfg(not(unix))]
     {
-        let _ = foreign;
+        // Windows gives no open of a directory for reading.
         let meta = std::fs::metadata(path).map_err(|e| read_failure(path, e))?;
         if meta.is_dir() {
             return Err(directory(path));
         }
-        Ok(false)
+        let file = std::fs::File::open(path).map_err(|e| read_failure(path, e))?;
+        check_open(path, &file, &meta, foreign)
     }
 }
 
@@ -70,16 +73,35 @@ pub(crate) fn check_private_as(path: &Path, uid: u32, foreign: Foreign) -> Resul
     check_meta_as(path, &meta, uid, foreign)
 }
 
-/// [`check_private`] of a file that is open already, from its metadata:
-/// the check and the read are of one file.
-pub(crate) fn check_open(path: &Path, meta: &std::fs::Metadata, foreign: Foreign) -> Result<bool, Failure> {
+/// [`check_private`] of a file that is open already, from the open file and
+/// its metadata: the check and the read are of one file.
+pub(crate) fn check_open(
+    path: &Path,
+    file: &std::fs::File,
+    meta: &std::fs::Metadata,
+    foreign: Foreign,
+) -> Result<bool, Failure> {
     #[cfg(unix)]
     {
+        let _ = file;
         check_meta_as(path, meta, this_uid(), foreign)
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        let _ = (path, meta, foreign);
+        use pod_core::files::{Others, Whose, closed, closed_but_for, file_owner};
+        let _ = meta;
+        let refused = |why: String| Failure::new(Stage::Warp, Class::Permission, format!("the WARP identity {why}"));
+        let Err(why) = closed(path, file, Others::NoAccess) else { return Ok(false) };
+        if foreign == Foreign::Allow
+            && let Whose::Theirs(owner) | Whose::Unclear(owner) = file_owner(file).map_err(|e| read_failure(path, e))?
+        {
+            return closed_but_for(path, file, Others::NoAccess, &[&owner]).map(|()| true).map_err(refused);
+        }
+        Err(refused(why))
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (path, file, meta, foreign);
         Ok(false)
     }
 }
@@ -110,14 +132,15 @@ fn check_meta_as(path: &Path, meta: &std::fs::Metadata, uid: u32, foreign: Forei
 
 /// Write `bytes` to `path` with mode 0600: to a new file beside it, then a
 /// rename. No other user can read the file at any time, and a reader never
-/// sees half a file. A missing parent is made with mode 0700.
+/// sees half a file. A missing parent is made with mode 0700. On Windows an
+/// access list of the user, SYSTEM and the Administrators alone takes the
+/// place of each mode.
 pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        let mut dirs = std::fs::DirBuilder::new();
-        dirs.recursive(true);
         #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut dirs, 0o700);
-        dirs.create(parent)?;
+        std::os::unix::fs::DirBuilderExt::mode(std::fs::DirBuilder::new().recursive(true), 0o700).create(parent)?;
+        #[cfg(not(unix))]
+        pod_core::files::make_dirs(parent)?;
     }
     let commit = pod_core::files::replace_private(path, bytes, 0o600, false)?;
     if let Some(e) = commit.unconfirmed() {
@@ -163,6 +186,9 @@ pub(crate) fn try_lock(file: &Path) -> Result<Option<Held>, Failure> {
         Failure::caused(Stage::Warp, Class::of_io(e.kind()), text, e)
     };
     if let Some(parent) = file.parent().filter(|p| !p.as_os_str().is_empty()) {
+        #[cfg(windows)]
+        pod_core::files::make_dirs(parent).map_err(failure)?;
+        #[cfg(not(windows))]
         std::fs::create_dir_all(parent).map_err(failure)?;
     }
     let mut open = std::fs::OpenOptions::new();
@@ -179,3 +205,7 @@ pub(crate) fn try_lock(file: &Path) -> Result<Option<Held>, Failure> {
 
 #[cfg(all(test, unix))]
 mod tests;
+
+#[cfg(all(test, windows))]
+#[path = "files/win_tests.rs"]
+mod win_tests;
