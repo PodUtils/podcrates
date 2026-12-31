@@ -173,9 +173,7 @@ impl Replay {
     /// stay, and no new one goes in until they fit again.
     pub(crate) fn lend(&mut self, bytes: usize) {
         self.lent = bytes.min(self.wanted);
-        if self.bytes.capacity() > self.capacity() {
-            self.rest();
-        }
+        self.trim_to_budget();
     }
 
     /// The bytes kept.
@@ -229,10 +227,16 @@ impl Replay {
             self.start = offset;
         }
         // Keep the allocation for the next send while its budget covers it.
-        if self.bytes.capacity() > self.capacity() {
-            self.rest();
-        }
+        self.trim_to_budget();
         Ok(())
+    }
+
+    fn trim_to_budget(&mut self) {
+        // Wait until the outstanding bytes fit after a loan is taken back.
+        let limit = self.capacity();
+        if self.bytes.capacity() > limit && self.bytes.len() <= limit {
+            self.bytes.shrink_to_fit();
+        }
     }
 
     /// Nothing moves: an empty buffer gives its memory back, so an idle session
@@ -300,6 +304,8 @@ mod tests {
         assert_eq!(replay.capacity_alone(), 150, "a handover keeps each byte");
         replay.release(60).unwrap();
         assert_eq!((replay.kept(), replay.room()), (90, 10));
+        assert!(replay.bytes.capacity() <= 100);
+        assert_eq!(replay.contents(), [&[1; 80][..], &[2; 10]].concat());
     }
 
     #[test]
