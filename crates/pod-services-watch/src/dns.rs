@@ -101,6 +101,9 @@ pub async fn doh_answer(service: &Service, watch: &Watch, net: &Net) -> Checked 
                 out.saw(format!("{at} answered {kind} {name} in the {form} form"));
             }
             Ok(_) => out.found(Finding::failed(format!("{at} gave no {kind} record of {name}"))),
+            // The words of pod-dns for a connect that met its limit: no
+            // answer of the host (call C153).
+            Err(why) if why.contains("no connection within ") => out.found(Finding::no_answer(format!("{at}: {why}"))),
             Err(why) => out.found(Finding::failed(format!("{at}: {why}"))),
         }
     }

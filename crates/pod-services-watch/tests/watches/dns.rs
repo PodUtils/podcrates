@@ -198,3 +198,37 @@ async fn stun_binding_takes_xor_mapped_address_before_a_plain_one_that_comes_fir
     let report = one(&file("u4", &(endpoint("udp", "stun", "127.0.0.1", older.port(), "") + w))).await;
     assert!(report.holds() && text(&report).contains("198.51.100.5:4001"), "{}", text(&report));
 }
+
+/// A STUN server that says nothing gave no answer (call C153).
+#[tokio::test]
+async fn a_silent_stun_server_is_no_answer() {
+    pod_testkit::need_loopback!();
+    let silent = stand::udp(|_| None).expect("a UDP stand-in");
+    let w = "[[watch]]\nkind = \"stun-binding\"\nendpoint = \"udp\"\n";
+    let report = one(&file("u5", &(endpoint("udp", "stun", "127.0.0.1", silent.port(), "") + w))).await;
+    assert!(report.outcome.no_answer(), "{}", text(&report));
+}
+
+/// A dial that never connects.
+struct Never;
+
+impl Dial for Never {
+    fn label(&self) -> String {
+        "never".into()
+    }
+
+    fn dial<'a>(&'a self, _: &'a Target, _: Instant) -> BoxFuture<'a, Result<Connected, Failure>> {
+        Box::pin(std::future::pending())
+    }
+}
+
+/// A resolver whose connect meets its limit gave no answer (call C153).
+#[tokio::test]
+async fn a_resolver_with_no_connection_is_no_answer() {
+    let mut net = net();
+    net.dial = Arc::new(Never);
+    let ep = endpoint("v4-1", "https", NAME, 443, "role = \"v4\"\naddresses = [\"127.0.0.1\"]");
+    let w = "[[watch]]\nkind = \"doh-answer\"\nform = \"json\"\nname = \"example.test\"\ntype = \"A\"\n";
+    let report = one_in(&mut net, &file("d7", &(ep + &fact("json-path", "\"/dns-query\"") + w))).await;
+    assert!(report.outcome.no_answer(), "{}", text(&report));
+}

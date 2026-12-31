@@ -109,5 +109,5 @@ async fn ask(addr: SocketAddr) -> Result<SocketAddr, Finding> {
             return mapped.ok_or_else(|| Finding::failed(format!("the answer of {addr} maps no address")));
         }
     }
-    Err(Finding::failed(format!("{addr} did not answer {TRIES} Binding requests")))
+    Err(Finding::no_answer(format!("{addr} did not answer {TRIES} Binding requests")))
 }
