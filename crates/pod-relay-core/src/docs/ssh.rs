@@ -298,6 +298,9 @@ fn closes(out: &mut String, title: &str, list: &[Close], side: bool, planned_sto
             false => _ = writeln!(out, "| {} | {} |", c.code, c.reason),
         }
     }
+    if planned_stop && side {
+        let _ = writeln!(out, "| 1011 | {} | operator |", reverse::NODE_SESSION_CAP);
+    }
     out.push('\n');
     if planned_stop {
         let _ = writeln!(out, "{}\n", text::planned_stop());

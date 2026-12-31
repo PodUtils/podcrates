@@ -247,6 +247,7 @@ fn a_middleware_names_the_close_of_a_planned_stop_and_the_worker_does_not() {
     let reverse = docs::files(&site, &live).full;
     let reverse = reverse.split("## Reverse close codes").nth(1).and_then(|t| t.split("\n## ").next()).unwrap();
     assert!(reverse.contains("| 1012 | relay restarting | either |"), "{reverse}");
+    assert!(reverse.contains("| 1011 | node session cap | operator |"), "the limit of the node");
 }
 
 #[test]
