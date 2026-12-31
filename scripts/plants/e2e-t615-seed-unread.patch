@@ -1,8 +1,8 @@
 diff --git a/crates/pod-e2e/src/ends/operator.rs b/crates/pod-e2e/src/ends/operator.rs
-index c386903a..633b7bc8 100644
+index b14c46fe4..980ba2bad 100644
 --- a/crates/pod-e2e/src/ends/operator.rs
 +++ b/crates/pod-e2e/src/ends/operator.rs
-@@ -180,7 +180,7 @@ impl Operator {
+@@ -213,7 +213,7 @@ impl Operator {
              }
              // The node's seed of the session's tokens of one leg, for the
              // legs that resume it.
@@ -10,4 +10,4 @@ index c386903a..633b7bc8 100644
 +            if let (Some(seed), Some(taker)) = (channel.leg_seed().filter(|_| false), legs::current()) {
                  taker.give(seed);
              }
-             channel.with_events(events).chunked(chunk).carry(app).await?;
+             channel.with_events(events).carry_held(app, None, start).await?;
