@@ -7,7 +7,6 @@ clone:037ed251ade3ae6e  T-917: crates/pod-egress/src/trojan/link.rs parse and it
 clone:20f33999222ef54a  T-917: crates/pod-link/src/dns.rs listen and its copies
 clone:24ca63f51ac9cbb0  T-917: crates/pod-wormhole/src/mqtt/board.rs write and its copies
 clone:263f88965b94d971  T-917: crates/pod-egress/src/meek/args.rs random_below and its copies
-clone:2a3f199d3ad219b5  T-917: crates/pod-cloudflare/src/quicktunnel.rs value and its copies
 clone:2a64f42f582557c1  T-917: crates/pod-opentunnel/src/client.rs carry_heard and its copies
 clone:3c55564a56a6c9c3  T-917: crates/pod-opentunnel/src/conn.rs poll_read and its copies
 clone:3c7f258c3fecde69  T-917: crates/pod-link/src/h2/listen.rs serve and its copies
