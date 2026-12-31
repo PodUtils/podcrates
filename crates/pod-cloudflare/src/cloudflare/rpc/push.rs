@@ -2,6 +2,7 @@
 use super::*;
 
 const MANAGER: u64 = 0xb48e_dfbd_aa25_db04;
+const EXCEPTION_OVERLOADED: u16 = 1;
 const MAX_PUSH: usize = (1 << 20) + (64 << 10);
 
 pub(crate) async fn serve_push<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
@@ -27,10 +28,14 @@ pub(crate) async fn serve_push<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
                     continue;
                 }
                 MSG_BOOTSTRAP => {
-                    if bootstrap.len() < 16 && !bootstrap.contains(&id) {
+                    if bootstrap.contains(&id) {
+                        our_bootstrap_return(id)
+                    } else if bootstrap.len() == 16 {
+                        exception_of_type(id, "too many outstanding bootstrap questions", EXCEPTION_OVERLOADED)
+                    } else {
                         bootstrap.push(id);
+                        our_bootstrap_return(id)
                     }
-                    our_bootstrap_return(id)
                 }
                 _ => answer(args, &bootstrap)?,
             };
@@ -81,6 +86,30 @@ mod tests {
     const PUSH: &[u8] = include_bytes!("../../../tests/fixtures/push/rpc-call-update-configuration.bin");
     const IMPORT: &[u8] = include_bytes!("../../../tests/fixtures/push/rpc-call-update-configuration-imported.bin");
     const DONE: &[u8] = include_bytes!("../../../tests/fixtures/push/rpc-return-update-configuration.bin");
+
+    #[tokio::test]
+    async fn a_full_bootstrap_table_refuses_the_next_question() {
+        let mut requests = Vec::new();
+        for id in 0..=16 {
+            let mut b = Builder::new();
+            let root = b.init_root(1, 1);
+            b.set_u16(root, 0, MSG_BOOTSTRAP);
+            let boot = b.init_struct(root, 0, 1, 1);
+            b.set_u32(boot, 0, id);
+            requests.extend(b.to_bytes());
+        }
+        let mut replies = Vec::new();
+        serve_push(&mut requests.as_slice(), &mut replies).await.unwrap();
+        let mut bytes = replies.as_slice();
+        for id in 0..=16 {
+            let (reply, used) = Message::parse(bytes).unwrap().unwrap();
+            let ret = reply.root().unwrap().get_struct(0).unwrap().unwrap();
+            assert_eq!(ret.get_u32(0), id);
+            assert_eq!(ret.get_u16(3), if id < 16 { RETURN_RESULTS } else { RETURN_EXCEPTION });
+            bytes = &bytes[used..];
+        }
+        assert!(bytes.is_empty());
+    }
 
     #[tokio::test]
     async fn a_push_on_each_form_of_the_capability_gets_its_version() {

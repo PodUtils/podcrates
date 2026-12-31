@@ -75,6 +75,10 @@ pub(crate) fn our_bootstrap_return(question: u32) -> Builder {
 
 /// A `Return` with an `unimplemented` exception for `question`.
 pub(crate) fn exception_return(question: u32, reason: &str) -> Builder {
+    exception_of_type(question, reason, EXCEPTION_UNIMPLEMENTED)
+}
+
+pub(super) fn exception_of_type(question: u32, reason: &str, kind: u16) -> Builder {
     let mut b = Builder::new();
     let root = b.init_root(1, 1);
     b.set_u16(root, 0, MSG_RETURN);
@@ -84,6 +88,6 @@ pub(crate) fn exception_return(question: u32, reason: &str) -> Builder {
     // Exception: 1 data word, 2 pointers; type is u16 at index 2.
     let exception = b.init_struct(ret, 0, 1, 2);
     b.set_text(exception, 0, reason);
-    b.set_u16(exception, 2, EXCEPTION_UNIMPLEMENTED);
+    b.set_u16(exception, 2, kind);
     b
 }
