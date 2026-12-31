@@ -250,7 +250,7 @@ impl Pace {
         self.acked = self.acked.max(acked);
         // A record that goes again can start below what the far end has.
         self.sent = self.sent.max(before).max(self.acked);
-        let asks = self.asks(now, full);
+        let asks = self.asks(now, full, end);
         self.sent = self.sent.max(end);
         asks
     }
@@ -272,7 +272,7 @@ impl Pace {
         }
         // No question follows an answer that moved nothing: a far end whose
         // application stands still is asked again once it moves.
-        progress && self.asks(now, false)
+        progress && self.asks(now, false, self.sent)
     }
 
     /// The growth of the start: each byte that the far end has makes room for
@@ -288,13 +288,16 @@ impl Pace {
 
     /// Whether a question goes at `now`, which is then the one that waits. A
     /// stream with little in flight asks nothing.
-    fn asks(&mut self, now: Instant, full: bool) -> bool {
+    fn asks(&mut self, now: Instant, full: bool, end: u64) -> bool {
         let in_flight = self.sent.saturating_sub(self.acked);
         let soon = self.asked.is_some_and(|at| now.saturating_duration_since(at) < ASK_EVERY);
         let due = match (self.drain, self.base) {
             (Drain::Empties | Drain::Measures, _) => true,
             (Drain::Off, None) => full || in_flight >= ACK_EVERY,
-            (Drain::Off, Some(_)) => in_flight >= ACK_EVERY && !soon,
+            // The next record can fill a small window before a full ACK interval fits.
+            (Drain::Off, Some(_)) => {
+                end.saturating_sub(self.acked) >= crate::link::ack_every(Some(self.window)) && !soon
+            }
         };
         if self.question.is_some() || !due {
             return false;

@@ -172,3 +172,22 @@ fn the_window_is_never_above_the_road_s() {
     assert_eq!(round.pace.window(), 48 << 10);
     assert_eq!(Pace::new(0).window(), 1);
 }
+
+#[test]
+fn a_full_floor_window_can_measure_the_path_again() {
+    let now = Instant::now();
+    let mut pace = Pace::new(6 * MIB);
+    pace.window = FLOOR;
+    pace.base = Some(MS);
+    pace.start = Start::Over;
+    pace.check_at = Some(now + CHECK_EVERY);
+    pace.asked = Some(now);
+
+    // The two records fill the window, including their heads.
+    let payload = FLOOR as u64 - 2 * crate::link::HEAD as u64;
+    assert!(!pace.sending(now, (0, CHUNK), 0, true));
+    let due = now + ASK_EVERY;
+    assert!(pace.sending(due, (CHUNK, payload), 0, false), "a full window must get a new sample");
+    pace.acknowledged(due + MS, CHUNK, true);
+    assert!(pace.window() > FLOOR, "the fast answer must give the sender room");
+}
