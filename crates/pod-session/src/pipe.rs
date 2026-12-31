@@ -173,7 +173,7 @@ impl AsyncWrite for Pipe {
         if written > 0 && buf.small_at.is_some() {
             buf.small_at = (buf.bytes.len() <= SMALL).then(Instant::now);
         }
-        let reader = buf.reader.take();
+        let reader = if written == 0 { None } else { buf.reader.take() };
         drop(buf);
         wake(reader);
         budget.made_progress();

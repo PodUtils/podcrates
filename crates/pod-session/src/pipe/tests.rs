@@ -38,3 +38,26 @@ async fn the_room_limits_vectored_writes_and_the_end_wakes_a_writer() {
     let (result, ()) = tokio::join!(a.write_u8(2), async { drop(b) });
     assert_eq!(result.unwrap_err().kind(), io::ErrorKind::BrokenPipe);
 }
+
+#[test]
+fn an_empty_write_keeps_the_reader_asleep() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::task::Wake;
+
+    struct Reader(AtomicBool);
+    impl Wake for Reader {
+        fn wake(self: Arc<Self>) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+
+    let (mut a, mut b) = pair(1);
+    let reader = Arc::new(Reader(AtomicBool::new(false)));
+    let waker = Waker::from(reader.clone());
+    let mut cx = Context::from_waker(&waker);
+    assert!(Pin::new(&mut a).poll_read(&mut cx, &mut ReadBuf::new(&mut [0])).is_pending());
+    assert!(matches!(Pin::new(&mut b).poll_write(&mut cx, b""), Poll::Ready(Ok(0))));
+    assert!(!reader.0.load(Ordering::Relaxed));
+    assert!(matches!(Pin::new(&mut b).poll_write(&mut cx, b"x"), Poll::Ready(Ok(1))));
+    assert!(reader.0.load(Ordering::Relaxed));
+}
