@@ -69,7 +69,9 @@ fn a_replaced_task_can_release_its_pipe() {
 
     struct Task(Arc<Mutex<Buffer>>, Arc<AtomicBool>);
     impl Wake for Task {
-        fn wake(self: Arc<Self>) {}
+        fn wake(self: Arc<Self>) {
+            panic!("replacing the pending task woke it");
+        }
     }
     impl Drop for Task {
         fn drop(&mut self) {
