@@ -24,8 +24,7 @@ fn put(path: &Path, body: &[u8]) {
 }
 
 fn version_of(path: &Path) -> String {
-    let out = std::process::Command::new(path).arg("--version").output().unwrap();
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
+    trial::check(path, &expect(None, trial::LIMIT)).unwrap()
 }
 
 fn expect<'a>(version: Option<&'a Version>, limit: Duration) -> Expect<'a> {

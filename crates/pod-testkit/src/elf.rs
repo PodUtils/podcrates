@@ -55,6 +55,8 @@ pub fn is_dynamic(bytes: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     #[test]
     fn the_static_elf_has_no_interp_and_runs() {
         let Some(elf) = super::static_exit0() else { return };
@@ -63,8 +65,18 @@ mod tests {
         let p = std::env::temp_dir().join(format!("pod-testkit-elf-{}", std::process::id()));
         std::fs::write(&p, &elf).unwrap();
         std::fs::set_permissions(&p, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-        let status = std::process::Command::new(&p).status().unwrap();
+        // A child of another test can hold the write descriptor until its exec.
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let status = loop {
+            match std::process::Command::new(&p).status() {
+                Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+                result => break result,
+            }
+        };
         let _ = std::fs::remove_file(&p);
+        let status = status.unwrap();
         assert!(status.success(), "{status}");
     }
 }
