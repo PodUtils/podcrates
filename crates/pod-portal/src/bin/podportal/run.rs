@@ -180,7 +180,7 @@ pub fn from_std(listener: std::net::TcpListener) -> Result<TcpListener, Failure>
 }
 
 /// SIGTERM and SIGINT, one after the other.
-struct Signals {
+pub struct Signals {
     #[cfg(unix)]
     term: tokio::signal::unix::Signal,
     #[cfg(unix)]
@@ -189,7 +189,7 @@ struct Signals {
 
 impl Signals {
     #[cfg(unix)]
-    fn new() -> Result<Signals, Failure> {
+    pub fn new() -> Result<Signals, Failure> {
         use tokio::signal::unix::{SignalKind, signal};
         let failed = |e| Failure::caused(Stage::Host, Class::Internal, "taking the signals to stop", e);
         Ok(Signals {
@@ -199,12 +199,12 @@ impl Signals {
     }
 
     #[cfg(not(unix))]
-    fn new() -> Result<Signals, Failure> {
+    pub fn new() -> Result<Signals, Failure> {
         Ok(Signals {})
     }
 
     /// Until the next signal.
-    async fn next(&mut self) {
+    pub async fn next(&mut self) {
         #[cfg(unix)]
         tokio::select! {
             _ = self.term.recv() => {}
