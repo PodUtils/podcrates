@@ -121,9 +121,7 @@ impl ControlSession {
 
 impl Drop for ControlSession {
     fn drop(&mut self) {
-        if self.shutdown.is_some() {
-            self.task.abort();
-        }
+        self.task.abort();
     }
 }
 

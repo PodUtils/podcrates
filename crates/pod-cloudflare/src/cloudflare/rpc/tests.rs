@@ -142,3 +142,21 @@ fn a_tunnel_at_its_limit_of_connections_is_not_retried() {
     assert!(other.should_retry);
     assert_eq!((other.cause.as_str(), other.retry_after), ("Unauthorized", Duration::from_secs(5)));
 }
+
+#[tokio::test(start_paused = true)]
+async fn cancelling_shutdown_releases_the_control_task() {
+    let (shutdown, started) = oneshot::channel();
+    let (held, released) = oneshot::channel::<()>();
+    let task = tokio::spawn(async move {
+        let _held = held;
+        std::future::pending::<()>().await;
+    });
+    let session = ControlSession { shutdown: Some(shutdown), task };
+    let mut closing = Box::pin(session.shutdown_graceful(Duration::from_secs(5)));
+    tokio::select! {
+        result = started => assert_eq!(result.unwrap(), Duration::from_secs(5)),
+        () = &mut closing => panic!("the control task is still running"),
+    }
+    drop(closing);
+    assert!(tokio::time::timeout(Duration::from_secs(1), released).await.unwrap().is_err());
+}
