@@ -1,0 +1,6 @@
+# pod-e2e: the operator sends without a bound before the node's verdict: the
+# test of the bound must fail.
+ENTRY=T-4658
+GROUP=e2e
+EXPECT='test early_data_has_a_bound_and_waits_for_the_verdict \.\.\. FAILED'
+RUN='cargo test -p pod-e2e --test early -- --exact early_data_has_a_bound_and_waits_for_the_verdict'

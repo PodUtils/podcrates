@@ -63,7 +63,9 @@ Create one `Ways` with the roads and an optional list of road names.
 Call `Ways::sealed` when the session is sealed end to end above the layer.
 Without it, no road with `Facts::sealed_only` is used, also not at a
 resume or a move. Use `Ways::link` to get a stream for
-`pod_session::client::start`, with the settings of `Ways::settings`. Then
+`pod_session::client::start_early`, with the settings of `Ways::settings` and
+the first bytes of the session: `Begun::first` of `pod-e2e` for a sealed one.
+Without them the start takes a round trip more. Then
 give the client to `Ways::carry`. It runs the session until it ends.
 No refusal of a road ends the session. Do not give a race of your own to
 `pod_session::resume::run`: its first try after a loss has 6 s for all

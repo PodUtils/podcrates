@@ -305,6 +305,7 @@ gives the form of the vectors, and section 8 the versions.
 
 - The far end sends GREETING first. The client reads and checks GREETING before it sends OPEN.
 - A new session: OPEN carries the client's X25519 public key; ACCEPT gives the id and the far end's key.
+- The client can send DATA from offset 0 behind the OPEN of a new session, before ACCEPT. The far end reads it after ACCEPT, and drops it when it refuses.
 - The secret is HKDF-SHA256 (RFC 5869) of 32 bytes.
 - Its salt is the far end's nonce, then the client's nonce.
 - Its input is the X25519 shared value.

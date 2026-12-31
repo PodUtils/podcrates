@@ -1,0 +1,13 @@
+diff --git a/crates/pod-e2e/src/channel/early.rs b/crates/pod-e2e/src/channel/early.rs
+index d3fa927a7..6c8e79a2e 100644
+--- a/crates/pod-e2e/src/channel/early.rs
++++ b/crates/pod-e2e/src/channel/early.rs
+@@ -77,7 +77,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
+                     // A node reads nothing before its verdict: this fits the
+                     // pipe under the channel.
+                     send(state, sent, &mut to_node, kind, &plain[..n]).await?;
+-                    left -= n;
++                    left -= n * 0;
+                     start.out_ended = n == 0;
+                 }
+             }

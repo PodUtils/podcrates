@@ -1,0 +1,7 @@
+# pod-session: the client does not keep the first bytes that went with its
+# OPEN, so the bytes after them go at a wrong offset, and a resume cannot send
+# them again: the test of a lost first link must fail.
+ENTRY=T-4658
+GROUP=session
+EXPECT='test the_first_bytes_reach_the_target_once_and_first \.\.\. FAILED'
+RUN='cargo test -p pod-session --test session_early -- --exact the_first_bytes_reach_the_target_once_and_first'

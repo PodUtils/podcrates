@@ -1,0 +1,7 @@
+# pod-session: the first bytes of a session wait for the ACCEPT of the far
+# end, so each login takes a round trip more, with a channel above the layer
+# and with none: the count of the round trips must fail.
+ENTRY=T-4658
+GROUP=session
+EXPECT='test a_login_with_no_channel_takes_these_round_trips \.\.\. FAILED'
+RUN='cargo test -p pod-ways --test login -- --exact a_login_with_no_channel_takes_these_round_trips'

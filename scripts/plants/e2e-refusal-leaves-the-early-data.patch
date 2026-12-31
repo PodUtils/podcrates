@@ -1,0 +1,13 @@
+diff --git a/crates/pod-e2e/src/channel.rs b/crates/pod-e2e/src/channel.rs
+index 0696e561f..386e1bc26 100644
+--- a/crates/pod-e2e/src/channel.rs
++++ b/crates/pod-e2e/src/channel.rs
+@@ -343,7 +343,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
+         if send(&self.state, &mut self.sent, &mut self.transport, END, &[]).await.is_ok()
+             && self.transport.shutdown().await.is_ok()
+         {
+-            early::drop_rest(&mut self.transport).await;
++            let _ = early::drop_rest::<T>;
+         }
+     }
+ 

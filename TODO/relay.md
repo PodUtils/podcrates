@@ -21073,7 +21073,7 @@ The code has two round trips more, not one: the first message of the channel wai
 - The node does not dial its target during the handshake: that saves the time of the dial only, and gives a connection to a peer that proved nothing.
 - No format on the wire changes, only the order. So an end of `v0.101.0` and a new end speak to each other, and no version rises.
 - What a replay and a peer that proved nothing can cause, with the bound of each resource: `crates/pod-e2e/README.md`, "The first message".
-- With no channel, the operator can send the first line of SSH with the `OPEN`. A relay can send those bytes again to the target of a new session, as it can today, because the layer does not prove its data. So the line of SSH alone goes early, which is the same for each session.
+- With no channel, the operator can send the first bytes of its application with the `OPEN`. A relay can send those bytes again to the target of a new session, as it can today, because the layer does not prove its data. A client that starts again after a failed start sends them again too, so it sends the first line of SSH alone.
 ## Prove
 
 ```sh

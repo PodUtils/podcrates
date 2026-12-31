@@ -71,7 +71,8 @@ If you manage expiry yourself, call `keeper.expire().await` periodically.
 | `secret` | `SessionId`, `Nonce`, `Proof`, `Secret`, `derive`, `prove`, `verify`; `Entropy`, `OsEntropy`, `NoRandom` of `pod-core` |
 | `handshake` | `ClientHandshake`, `FarHandshake`, `Established`, `Ask`, `Step`, `HandshakeError` (sans-IO) |
 | `link` | `Link` (a session past its handshake, record by record), `Event`, `LinkError`, `LinkParts` |
-| `client`, `far` | the two ends over tokio streams: `client::start`, `Client`, `Found`, `ClientError` (`NoLayer(Found)` with `Settings::require_layer`), `Outcome`, `Rewound` (`Rewound::new(first, link)`: the link with bytes that a router read given back first); `client::greeted` and `Greeted::unheard()` (`client::Unheard::Closed`, a read of 0 bytes before the first byte, of the class `Unavailable`; `Unheard::Silent`, no byte within `FIRST_BYTE_WAIT`, of the class `Timeout`); `far::accept`, `accept_with_room`, `serve`, `serve_admitted`, `serve_admitted_by` (the link named for the line of a resume), `Accepted` (`by(name)`, `link_name`), `FarError` |
+| `client`, `far` | the two ends over tokio streams: `client::start`, `client::start_early` (with the first bytes of the session; module `early`), `Client`, `Found`, `ClientError` (`NoLayer(Found)` with `Settings::require_layer`), `Outcome`, `Rewound` (`Rewound::new(first, link)`: the link with bytes that a router read given back first); `client::greeted` and `Greeted::unheard()` (`client::Unheard::Closed`, a read of 0 bytes before the first byte, of the class `Unavailable`; `Unheard::Silent`, no byte within `FIRST_BYTE_WAIT`, of the class `Timeout`); `far::accept`, `accept_with_room`, `serve`, `serve_admitted`, `serve_admitted_by` (the link named for the line of a resume), `Accepted` (`by(name)`, `link_name`), `FarError` |
+| `early` | the first bytes of a session, which go with its `OPEN`: `EARLY_DATA` (16 KiB), `Early` (`new(app)`, `beside(dial)`, `held`, `went(n)`: an application that is read while the dial runs), `ssh_line` ([The first bytes](#the-first-bytes)) |
 | `pump` | one link of a session: `run`, `Carry`, `Watch` (`settled(&Settings)`, `beating(Beat)`, `paced(bool)`, `over(road)`, `window_now()`), `Beat` (`ping_every`, `dead_after`, `spare_quiet`), `End`, `Ended`, `PING_EVERY`, `DEAD_AFTER`, `PING_ANSWER` (the defaults of `Beat`) (a link whose far end answers no `PING` for 30 s while the session does not move is lost, also while the far end's own records come: PodUtils/podssh#283, ask 4) |
 | `resume`, `beside`, `race` | the client's session across links (`resume::run`, `Next`, `Note`, `RESUME_DEADLINE`, `MOVE_BYTES`, `MOVE_AGE`; `after_mark(window)` and `move_under(cap, window)`: the bytes of the old leg of a move, below); the spare link (`spare_after`, `SpareWait`, `Position`, `SPARE_AFTER`, `SPARE_SOONEST`, `SPARE_QUIET`, `SPARE_EVERY`); the race of roads to one far end (`race`, `in_turn`, `each_timed`): a far end that closes the link before its first byte is "the far end closed the link before it said anything", and one that keeps silent for `client::FIRST_BYTE_WAIT` is "the far end said nothing within 30 s" |
 | `keep`, `budget`, `sessions` | `Keeper` (the far end's sessions across links: `new`, `with_tell`, `census`, `reserve`, `admit`, `lent`, `next_road`, `run_new`, `run_resumed`, `end` (a session ends by the word of the caller, no resume takes it from the call on, and each hears the `CLOSE`), `hand_over`, `hand_over_with`, `take_over`), `keep::Place` (the place of a session in the budget), `keep::RESUME` (the kind of the line of each resume); `Census`, `Told`, `Tell`, `refusal`, `filling`, `holders` |
@@ -92,6 +93,32 @@ session `Unavailable`, a wrong version or role `Unsupported`, bytes that are
 not records `Protocol`, a wait at its limit `Timeout`. `NoFlow` keeps the
 failure of the resolver, and a host that refuses UDP is `Policy` at the stage
 `Host`.
+
+## The first bytes
+
+A client that has the first bytes of its application gives them to
+`client::start_early`. They go behind the `OPEN`, in one write, so the answer
+to them comes with the `ACCEPT`: a round trip sooner. The client keeps them in
+its replay buffer, and a resume sends them again where they were lost. A far
+end that refuses the session drops them.
+
+Give the application to the session after that without those bytes:
+
+1. `Early::new(app)`, and `Early::beside(dial)` reads the application while
+   the dial runs.
+2. `client::start_early(link, settings, entropy, first)`, with `first` from
+   the front of `Early::held`.
+3. `Early::went(first.len())` when the start succeeded.
+
+Rules for `first`:
+
+* The layer does not prove its `DATA`. The relay can send the bytes that it
+  saw again, in a session of its own, with this order and with the one before.
+* A start that failed can have given them to the far end. A caller that starts
+  again sends them twice. So it gives only bytes that do no harm twice: the
+  first message of the channel above the layer (`pod-e2e`), or the first line
+  of SSH (`early::ssh_line`), and never the start of another protocol.
+* A caller that starts one time can give all that it holds.
 
 ## A preferred road
 

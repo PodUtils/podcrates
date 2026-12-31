@@ -149,7 +149,7 @@ pushes. No worktree branch is pushed.
   `codegraph.py dups`), `plant-each.sh --apply`, shellcheck of the
   installer, the static probe for `x86_64-unknown-linux-musl`, and the
   hint of `codegraph.py new`.
-* The paused-clock tests of `pod-ways` check road order, greetings, rescue, the return to a better road, the last word, the rest of a refused road or door, health and the number of ready providers. The continuity test carries 600 lines and 16 MiB during three cuts and one recovery. `ways_doors.rs` and `ways_roads.rs` of `pod-relay-serve` check its relay and DERP roads: a session goes from one to the other and back in the middle of 64 MiB each way. The whole run needs `--ignored`, and as root it cuts real paths in network namespaces with iptables.
+* The paused-clock tests of `pod-ways` check road order, greetings, rescue, the return to a better road, the last word, the rest of a refused road or door, health and the number of ready providers. The continuity test carries 600 lines and 16 MiB during three cuts and one recovery. `login.rs` counts the round trips of a login, with the channel above the layer and with none. `ways_doors.rs` and `ways_roads.rs` of `pod-relay-serve` check its relay and DERP roads: a session goes from one to the other and back in the middle of 64 MiB each way. The whole run needs `--ignored`, and as root it cuts real paths in network namespaces with iptables.
 * Repeated work: `scripts/codegraph.py dups` fails on a new clone of a
   function body, a new twin of an entry, a paragraph in two documents and
   a row of section 4 whose pod dependencies differ from its `Cargo.toml`.

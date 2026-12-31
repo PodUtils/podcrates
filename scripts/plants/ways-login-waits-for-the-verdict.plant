@@ -1,0 +1,7 @@
+# pod-e2e: the operator waits for the node's verdict before it sends the first
+# byte of its application, so each sealed login takes a round trip more: the
+# count of the round trips must fail.
+ENTRY=T-4658
+GROUP=e2e
+EXPECT='test a_sealed_login_takes_these_round_trips \.\.\. FAILED'
+RUN='cargo test -p pod-ways --test login -- --exact a_sealed_login_takes_these_round_trips'

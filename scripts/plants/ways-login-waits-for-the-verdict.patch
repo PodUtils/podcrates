@@ -1,0 +1,15 @@
+diff --git a/crates/pod-e2e/src/handshake/early.rs b/crates/pod-e2e/src/handshake/early.rs
+index 1ddbcde46..38fce74b9 100644
+--- a/crates/pod-e2e/src/handshake/early.rs
++++ b/crates/pod-e2e/src/handshake/early.rs
+@@ -87,7 +87,9 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Offered<T> {
+         chunk: usize,
+     ) -> Result<(Channel<T>, Start), Error> {
+         let mut channel = self.prove(route, grant).await?.chunked(chunk);
+-        let start = verdict_within(channel.verdict_beside(app)).await?;
++        let _ = app;
++        verdict_within(channel.read_verdict()).await?;
++        let start = Start::default();
+         Ok((channel, start))
+     }
+ }

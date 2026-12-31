@@ -1,0 +1,7 @@
+# pod-e2e: a node that refuses is gone while the operator's early data still
+# comes, so the layer under it can fail a write before the refusal is out: the
+# test of a refused peer that sends on must fail.
+ENTRY=T-4658
+GROUP=e2e
+EXPECT='test a_refused_peer_that_sends_on_holds_the_node_for_a_short_time \.\.\. FAILED'
+RUN='cargo test -p pod-e2e --test early -- --exact a_refused_peer_that_sends_on_holds_the_node_for_a_short_time'

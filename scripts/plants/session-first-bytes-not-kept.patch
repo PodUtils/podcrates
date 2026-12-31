@@ -1,0 +1,14 @@
+diff --git a/crates/pod-session/src/early.rs b/crates/pod-session/src/early.rs
+index 26d3a64bd..edaa582fe 100644
+--- a/crates/pod-session/src/early.rs
++++ b/crates/pod-session/src/early.rs
+@@ -151,7 +151,8 @@ pub(crate) fn flight(open: &Record, first: &[u8], settings: &Settings) -> io::Re
+ /// that the link's own writer sends.
+ pub(crate) fn link(settings: &Settings, established: &Established, first: &[u8]) -> Link {
+     let mut link = settings.link(established);
+-    if let Err(e) = link.send(first, &mut Vec::new()) {
++    let _ = first;
++    if let Err(e) = link.send(&[], &mut Vec::new()) {
+         link.fail(e);
+     }
+     link

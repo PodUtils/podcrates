@@ -65,14 +65,14 @@ plain stream after a key or handshake error.
 
 | Module | What |
 | --- | --- |
-| (root) | `MAGIC`, `PATTERN`, `PROLOGUE`, `MAX_MESSAGE`, `TAG`, `MAX_DATA`, `MAX_GRANT`, `MAX_WORD`, `HANDSHAKE_LIMIT`, `VERDICT_LIMIT`, `VERDICT_STEP`; `Ask` (`of_route`, `read`, `word`, `route`, `exit`), `exit_word`; `Refusal`; `Error`; `initiate`, `initiate_with`, `Offered` (`peer`, `net_unanswered`, `binding`, `accept`, `accept_granted`, `reject`); `respond`, `respond_with`, `Asked` (`peer`, `route`, `ask`, `grant`, `binding`, `admit`, `admit_with`, `refuse`); `Binding`; `Channel` (`carry`, `carry_held`, `with_events`, `at_node`, `leg_seed`, `handshake_hash`, `exporter`, `agree`, `into_transport`, `bind`, `pair`), `Carried`, `Held`, `Start`, `Pair` (`new`, `named`, `bytes`); `Exporter`; `Destination` (`seal`, `open`, `host`, `port`, `service`, `authority`), `Sealed` (`id`, `bytes`, `prelude`), `Prelude` (`of`, `take`, `pass`, `id`, `bytes`), `Forwarder` (`new`, `route`, `forward`), `EnvelopeError`; `Hop` (`ALL`, `name`), `Knowledge` (`table`, `line`, `render`); `Inspect` (`new`, `observe`, `hop`, `fields`, `relay`, `render`), `Field` |
+| (root) | `MAGIC`, `PATTERN`, `PROLOGUE`, `MAX_MESSAGE`, `TAG`, `MAX_DATA`, `MAX_EARLY`, `MAX_GRANT`, `MAX_WORD`, `HANDSHAKE_LIMIT`, `VERDICT_LIMIT`, `VERDICT_STEP`; `Ask` (`of_route`, `read`, `word`, `route`, `exit`), `exit_word`; `Refusal`; `Error`; `initiate`, `initiate_with`, `First` (`new`, `bytes`, `answered`), `Offered` (`peer`, `net_unanswered`, `binding`, `accept`, `accept_granted`, `accept_early`, `reject`); `respond`, `respond_with`, `Asked` (`peer`, `route`, `ask`, `grant`, `binding`, `admit`, `admit_with`, `refuse`); `Binding`; `Channel` (`carry`, `carry_held`, `with_events`, `at_node`, `leg_seed`, `handshake_hash`, `exporter`, `agree`, `into_transport`, `bind`, `pair`), `Carried`, `Held`, `Start`, `Pair` (`new`, `named`, `bytes`); `Exporter`; `Destination` (`seal`, `open`, `host`, `port`, `service`, `authority`), `Sealed` (`id`, `bytes`, `prelude`), `Prelude` (`of`, `take`, `pass`, `id`, `bytes`), `Forwarder` (`new`, `route`, `forward`), `EnvelopeError`; `Hop` (`ALL`, `name`), `Knowledge` (`table`, `line`, `render`); `Inspect` (`new`, `observe`, `hop`, `fields`, `relay`, `render`), `Field` |
 | `binding` | `Binding` (`of_hash`, `from_bytes`, `bytes`), `LABEL` |
 | `exporter` | `Exporter` (`export`, `handshake_hash`, `is_initiator`, `records`), `RESERVED`, `MAX_EXPORT` |
 | `record` | `Suite` (`ALL`, `name`, `id`, `of_id`), `agree`, `check_suites`; `Settings` (`DEFAULT`); `Records` (`seal`, `open`, `resume`, `replayed`, `epochs`, `counters`), `Opened`, `Record`, `Fault`; `Header` (`encode`, `parse`), `record_len`, `bucket`; `HEADER`, `VERSION`, `MAX_LENGTH`, `BUCKETS`, `PHASE`, `WINDOW`, `RESUME` |
 | `envelope` | `Destination` (`seal`, `open`, `host`, `port`, `service`, `authority`), `Sealed` (`id`, `bytes`, `prelude`), `Prelude` (`of`, `take`, `pass`, `id`, `bytes`), `Forwarder` (`new`, `route`, `forward`), `EnvelopeError`; `VERSION`, `ID`, `NONCE`, `BODY`, `SIZE` |
 | `knowledge` | `Hop` (`ALL`, `name`), `Knowledge` (`table`, `line`, `render`) |
 | `inspect` | `Inspect` (`new`, `observe`, `hop`, `fields`, `relay`, `render`), `Field`, `id_of` |
-| `ends` | `Node` (`identity`, `admit`, `door`, `events`, `redeem`, `vouched`, `leases`, `gate`, `docs`, `holds`, `chunk`; `open_to_all`), `Admit`, `Door` (`new`, `changed`; [The door of an open session](#the-door-of-an-open-session)), `Redeem` (gives a `Redemption`: the `Credential`, a grant or a bearer, and the result, an `Issued`: `by`, the issuer, `serial`, and `line`), `Vouched` (gets a `Vouch`: `issuer`, `serial`, `holder`, `ask`); `serve_node`, `serve_routed`, `serve_asked`, `granted`, `opening` (gives an `Opening`: the operator's key that the handshake proved, and the node's key, while the node opens a target), `binding`, `TARGET_WAIT`, `NO_EXIT`, `GRANT_REFUSED`, `BEARER_REFUSED` (the words that the operator hears for each credential that the node refuses; the node's line says "refused a grant" or "refused a bearer", and "by a grant" or "by a bearer"); `operator`, `operator_to`, `operator_granted`, `operator_told`, `operator_bound`, `NO_NET`; `Operator` (`identity`, `route`, `docs`, `chunk`; `new`, `chunked`, `bound(app, check, mint, told)`, which is `operator_bound` with a chunk); the kinds of the events `EVENT_*` |
+| `ends` | `Node` (`identity`, `admit`, `door`, `events`, `redeem`, `vouched`, `leases`, `gate`, `docs`, `holds`, `chunk`; `open_to_all`), `Admit`, `Door` (`new`, `changed`; [The door of an open session](#the-door-of-an-open-session)), `Redeem` (gives a `Redemption`: the `Credential`, a grant or a bearer, and the result, an `Issued`: `by`, the issuer, `serial`, and `line`), `Vouched` (gets a `Vouch`: `issuer`, `serial`, `holder`, `ask`); `serve_node`, `serve_routed`, `serve_asked`, `granted`, `opening` (gives an `Opening`: the operator's key that the handshake proved, and the node's key, while the node opens a target), `binding`, `TARGET_WAIT`, `NO_EXIT`, `GRANT_REFUSED`, `BEARER_REFUSED` (the words that the operator hears for each credential that the node refuses; the node's line says "refused a grant" or "refused a bearer", and "by a grant" or "by a bearer"); `operator`, `operator_to`, `operator_granted`, `operator_told`, `operator_bound`, `NO_NET`; `Operator` (`identity`, `route`, `docs`, `chunk`; `new`, `chunked`, `bound(app, check, mint, told)`, which is `operator_bound` with a chunk; `begin`), `Begun` (`first`, `bound`; [The first message](#the-first-message)); the kinds of the events `EVENT_*` |
 | `person` | `Gate` (`new`, `with_times`, `times`, `standing`, `cross`), `Times` (`DEFAULT`), `Question`, `Answer`, `Asker`, `Pass`, `By` |
 | `net` | `Docs` (`held`, `shares_with`, `take`), `Held` (`newer_than`), `OFFER` |
 | `legs` | `token`, `digest`, `hex`, `unhex`, `offered`, `frame`, `Frames`, `WINDOW`, `LIFE_MS`, `OFFER`; `Leases` (`attach`, `issue`, `restore`, `spent`, `held`), `Lease` (`seed`, `hand_over`); `during`, `current`, `Taker` (`give`, `holds`, `pick`, `upgraded`, `refused`, `token_at`), `Pick` |
@@ -109,6 +109,18 @@ proof. Both are bytes that the node gets before it knows the operator.
 | 0 | | the `GREETING` of the layer |
 | 1 | `OPEN`, the magic, the first message (an ephemeral key) | `ACCEPT`, the magic, the second message (the node's key and its proof, encrypted) |
 | 2 | the third message (the operator's key and its proof), then early data of `MAX_EARLY` bytes at most | the verdict, then the bytes of the target |
+
+Each operator of `ends` sends its first data with its proof. The first message
+goes with the opening of the layer in this order alone:
+
+1. `Operator::begin` makes the first message. `Begun::first` gives its bytes.
+2. `pod_session::client::start_early` sends them with the `OPEN`. Give the same
+   bytes to each new try.
+3. `Begun::bound` gives the stream for the layer and the future of the session.
+   Its wait for the node starts there, so a long dial costs it nothing.
+
+An operator that sends its first message after the `ACCEPT` (`Operator::bound`
+in a session that started) takes one round trip more. A node reads both orders.
 
 The order of the proofs stays: the operator checks the node's key before it
 writes its own. The node opens its target and reads the early data only
@@ -520,7 +532,10 @@ plain text at the relay, each fault of a relay an end of the session, the
 half-close, a peer with no channel, a replayed proof, the net's
 documents, a node's routes and an exit's target, a node's person, a grant
 at the door, the operator's seed of its tokens, and a session across a
-handover with a TCP target on the loopback; the door of an open session
+handover with a TCP target on the loopback; the early data and what comes in
+the place of the first message (`tests/early.rs`: the bound, no byte at a
+target before the verdict or after a refusal, garbage, a replay); the door of
+an open session
 (`tests/live_door.rs`, `tests/live_door_handover.rs`, and in `pod-relay`
 `tests/live_door.rs`); the exporter (the same key
 at both ends, another for another label, another hash or other keys) and

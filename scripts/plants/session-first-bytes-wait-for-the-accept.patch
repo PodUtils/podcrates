@@ -1,0 +1,23 @@
+diff --git a/crates/pod-session/src/client.rs b/crates/pod-session/src/client.rs
+index 4c2a8b806..d50fa28d9 100644
+--- a/crates/pod-session/src/client.rs
++++ b/crates/pod-session/src/client.rs
+@@ -313,7 +313,7 @@ where
+         half_close::ask(&settings, &mut named);
+         let named: Vec<&str> = named.iter().map(String::as_str).collect();
+         let (handshake, open) = ClientHandshake::start(ask, &named, entropy).map_err(ClientError::Handshake)?;
+-        let open = early::flight(&open, &sent, &settings).map_err(ClientError::Io)?;
++        let open = early::flight(&open, &[], &settings).map_err(ClientError::Io)?;
+         let mut buf = vec![0u8; 64 * 1024];
+         let mut decoder = Decoder::new();
+         decoder.push(&first);
+@@ -322,6 +322,9 @@ where
+             Ok(result) => result?,
+             Err(_) => return Err(ClientError::Timeout),
+         };
++        if !sent.is_empty() {
++            send(&mut link, &Record::Data { offset: 0, bytes: sent.clone() }).await?;
++        }
+         let found = Found::Layer {
+             id: established.id,
+             peer_role: established.peer_role,
