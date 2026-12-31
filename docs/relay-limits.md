@@ -105,11 +105,16 @@ stream of the layer goes on. A node that was replaced does not ask.
 A renewal, `POST /v1/renew/NAME` with the node token or the stop token, moves
 the end of the pair to 72 h from then. The three tokens stay, and no socket
 hears of it. A node of `pod-relay` does this by itself at half of the life of
-the pair (`Settings::renew`). A pair that ended cannot be renewed.
+the pair (`Settings::renew`). A pair that ended cannot be renewed. A pair whose
+maker asked for its end (`"ttl_s"`) keeps that end, whatever renews it.
 
 | Id | Limit | Value | At the limit | What to do |
 | --- | --- | --- | --- | --- |
 | `pair-life` | life of a pair | 72 h | `1001 pair expired`, then HTTP `403`, exit code 77 | renew it with `POST /v1/renew/NAME` before its end, where the relay offers it; else make a new pair |
+| `label-pairs` | pairs of one label | 64 | HTTP `429` with `Retry-After`, exit code 75 | revoke the label, or stop a pair of it |
+| `owner-pairs` | pairs of one owner, all its labels together | 512 | the same | the same |
+| `owner-token` | life of the token of an owner that asks for none | 168 h | HTTP `403`, exit code 77 | ask for the next one with the old one before its end, or with the key at a relay that mints for keys |
+| `owner-token-most` | longest life of the token of an owner | 720 h | HTTP `400` | ask for less |
 | `node-replace` | time between two replacements of the node of one name | 5 s | HTTP `429` with `Retry-After`, exit code 75; the node that is there stays | wait for the time of `Retry-After`; `pod-relay` does this |
 | `token-life` | life of a forward token | 72 h | HTTP `403`, exit code 77 | mint again; `pod-relay` does this |
 | `node-sessions` | sessions of one node at once | 64 | a podrelay sends `1011 node session cap`. An older relay can say `1011 node unavailable` | the operator tries another leg. Use fewer streams if every relay is full |

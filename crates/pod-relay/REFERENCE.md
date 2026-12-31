@@ -165,7 +165,7 @@ Against podssh `crates/podssh-relay` at `75a5031`:
 | `pair.rs`, `pair/` | [x] |
 | `code/exchange.rs`, `code/run.rs` | [x] `code`; the AppID, the name and the way are the caller's `pod_wormhole::Config` |
 | `grant/` | [x] |
-| `reverse/`: `node::set_upgrading`, `legs` (`ROTATES`), `spares` (`SAY`, `SAID`) | [x] `reverse::NodeState` in `Settings::node` |
+| `reverse/`: `node::set_upgrading`, `legs` (`ROTATES`), `spares` (`SAY`, `SAID`) | [x] `reverse::NodeState` in `Settings::node`; `pair_ends_ms` is the end of the pair now, for the status of a node |
 | `reverse/wire.rs`: `serve::reverse::carrier::Door` | [x] the trait `reverse::wire::Door` (`Carrier::of`) |
 | `reverse/tcp.rs`: the dial of the environment's proxy | [x] the caller's `pod_proxy::Dialer` (`TcpHandler::dialer`, `Routes::dialer`) |
 | `reverse/udp.rs`: podssh's process resolver | [x] `UdpHandler::resolve` |

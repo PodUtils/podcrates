@@ -2,7 +2,7 @@
 //! proxy of the environment, the trust, and the words of a failure. No line
 //! names the relay, the proxy or a token.
 
-use std::io::Read as _;
+use std::io::{ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -60,6 +60,9 @@ pub fn pair(file: Option<&Path>, given: Option<Zeroizing<String>>, stdin: bool) 
             let read = std::io::stdin().lock().take(PAIR_MOST).read_to_string(&mut text);
             read.map_err(|_| config("the pair on the standard input cannot be read"))?;
             Ok(text)
+        }
+        (Some(file), None) if std::fs::symlink_metadata(file).is_err_and(|e| e.kind() == ErrorKind::NotFound) => {
+            Err(Failure::new(Stage::Host, Class::NotFound, "the file of the pair is not there"))
         }
         (Some(file), None) => {
             let bytes = Zeroizing::new(pod_core::files::read_secret(file, PAIR_MOST).map_err(config)?);
@@ -148,6 +151,7 @@ mod tests {
             let failed = pair(file.map(Path::new), given, stdin).unwrap_err();
             assert_eq!(failed.class, Class::Usage, "{failed}");
         }
-        assert_eq!(pair(Some(Path::new("/none/pair")), None, true).unwrap_err().class, Class::Config);
+        assert_eq!(pair(Some(Path::new("/none/pair")), None, true).unwrap_err().class, Class::NotFound);
+        assert_eq!(pair(Some(Path::new("/")), None, true).unwrap_err().class, Class::Config);
     }
 }

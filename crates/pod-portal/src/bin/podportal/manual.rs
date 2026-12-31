@@ -45,7 +45,7 @@ fn facts() -> pod_manual::Facts {
         Exit::new(EXIT_OK, "ok", "The server stopped at SIGTERM or SIGINT, or the command wrote its text."),
         Exit::new(EXIT_USAGE, "usage", "A usage error of the command line."),
         Exit::new(EXIT_DATA, "data", "The owner file is not valid (owner_file_bad)."),
-        Exit::new(EXIT_NOT_FOUND, "notfound", "The owner file does not exist (owner_file_missing)."),
+        Exit::new(EXIT_NOT_FOUND, "notfound", "The owner file does not exist (owner_file_missing), or the file of the pair."),
         Exit::new(
             EXIT_UNAVAILABLE,
             "unavailable",

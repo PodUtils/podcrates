@@ -241,7 +241,7 @@ short, and the cleartext road. A pair that ended, or no node, closes the
 connection, and a line says why. The flag `--publish` is not there
 (T-3370); `--state` has the file of the pairs that it needs.
 
-## The state and the nets
+## The state
 
 `podrelay serve --state DIR` keeps the pairs of the reverse road in a
 directory of mode 0700 (`ssh::state::State`), so that a restart ends no pair:
@@ -253,7 +253,7 @@ that the host does not let `podrelay` read (its mode, its user) stop the start
 each other net goes on, and that net takes no index from before the file was
 written. With no `--state` the pairs are in memory.
 
-A pair that its owner stops (`POST /v1/stop/NAME`) leaves a mark until the end
+A pair that its owner stops (`POST /v1/stop/NAME`, or a revoke of its label) leaves a mark until the end
 that the pair had. A node that shows the right node token of that pair, at its
 upgrade or at a renewal, gets `403 reverse: pair stopped` and ends. Each other
 token, name and request gets `403 reverse: forbidden`, so nobody can ask which
@@ -262,6 +262,35 @@ is in the file of its pair, so `--state` keeps it across a restart. There are
 4096 marks for the pairs of no net, 128 for one net and 4096 for all nets. Past a
 bound, the mark with the latest end goes: new pairs that somebody makes and stops
 push out no mark of an older pair.
+
+## The labelled pairs
+
+A maker can give a pair a label and an end that no renewal moves
+(`ssh::labels`; `docs/wire.md`, section 4, "Labels"): one label for each lease,
+for example. The owner of the label holds one token. It lists the pairs of a
+label and ends all of them with one request. No token of a pair opens these
+requests, so a machine that holds one cannot see or end the others.
+
+| What happens | The token of the owner | The pairs and their labels |
+| --- | --- | --- |
+| A restart with `--state` | goes on, as the secret is in its file | stay, with each label and each end |
+| A restart with no `--state` | goes on | gone: each node gets `403` |
+| A new secret, the old one behind it in the file | goes on until its end | stay |
+| A new secret alone | refused. With `--mint keys` the key gets the next one of the same owner | stay until their end. Each stop token works |
+
+* The relay keeps no token of an owner. `"end_others"` ends each one of before:
+  the relay then keeps one time for that owner, for 30 days, in `pairs.json`.
+  There are 4096 of them. Past that, the newest one of an owner with no pair
+  goes.
+* With `--mint anyone`, who holds the token can do all that its owner can, also
+  end the token of the owner. Each pair then still has its stop token and its
+  end. With `--mint keys` the key alone ends the tokens.
+* A revoke that `pairs.json` did not take is a `503`: the pairs ended, and a
+  restart can bring them back. The same request again writes the file, also when
+  no pair is left.
+* A label has 64 pairs at most, and an owner 512.
+
+## The nets
 
 `--nets WHOM` serves the nets of owners that the relay does not know before
 (`docs/relay-nets.md`, `ssh::nets`): the signed list of each owner, read by its
