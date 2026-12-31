@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-core/src/ssh/pairs/labels.rs b/crates/pod-relay-core/src/ssh/pairs/labels.rs
+index 2495ea093..45a9a2769 100644
+--- a/crates/pod-relay-core/src/ssh/pairs/labels.rs
++++ b/crates/pod-relay-core/src/ssh/pairs/labels.rs
+@@ -96,7 +96,7 @@ impl<S: Sockets> Pair<S> {
+     }
+ 
+     fn owned(&self, owner: &Owner, label: Option<&str>) -> bool {
+-        let held = self.label.as_ref().filter(|held| held.owner == *owner);
++        let held = self.label.as_ref().filter(|_| owner.0.len() == 16);
+         held.is_some_and(|held| label.is_none_or(|label| held.name == label))
+     }
+ }

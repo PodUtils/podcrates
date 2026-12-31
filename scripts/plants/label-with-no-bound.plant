@@ -1,0 +1,5 @@
+# An owner makes pairs until the table of the relay is full.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test ssh::pairs::labels::tests::a_label_and_an_owner_have_a_bound \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --lib -- ssh::pairs::labels::tests::a_label_and_an_owner_have_a_bound --exact'

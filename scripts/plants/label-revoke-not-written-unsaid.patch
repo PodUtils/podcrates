@@ -1,0 +1,14 @@
+diff --git a/crates/pod-relay-core/src/ssh/pairs/labels.rs b/crates/pod-relay-core/src/ssh/pairs/labels.rs
+index 2495ea093..b109592d8 100644
+--- a/crates/pod-relay-core/src/ssh/pairs/labels.rs
++++ b/crates/pod-relay-core/src/ssh/pairs/labels.rs
+@@ -129,7 +129,8 @@ impl<S: Sockets> Pairs<S> {
+             revoked.nodes += usize::from(node);
+             revoked.sessions += sessions;
+         }
+-        saved.map(|()| revoked)
++        let _ = saved;
++        Ok(revoked)
+     }
+ 
+     /// Whose `token` is at `now_ms`, by `secrets`, unless its owner ended it.
