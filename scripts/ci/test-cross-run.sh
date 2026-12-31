@@ -4,7 +4,7 @@ set -eu
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 printf '%s\n' '#!/bin/sh' 'cat >/dev/null' > "$dir/read"
-printf '%s\n' '#!/bin/sh' 'touch "$RUNNER_TEMP/ran"' 'exit 7' > "$dir/fail"
+printf '%s\n' '#!/bin/sh' 'touch ran' 'exit 7' > "$dir/fail"
 chmod +x "$dir/read" "$dir/fail"
 zstd -q --rm "$dir/read" "$dir/fail"
 printf '%s %s\n' "$dir" "$dir/read" "$dir" "$dir/fail" > "$dir/all.txt"

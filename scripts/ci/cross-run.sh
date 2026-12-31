@@ -7,7 +7,10 @@ python3 -I scripts/ci/test-shard.py --self-test
 python3 -I scripts/ci/test-shard.py "$parts" "$part" "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/tests.txt"
 failed=0
 root=$PWD
+target=${CARGO_TARGET_DIR:-target}
+case $target in /*) ;; *) target=$root/$target ;; esac
 while read -r dir exe; do
+  case $exe in /*) ;; *) exe=$target/$exe ;; esac
   echo "== ${dir##*/} $exe"
   if [ -f "$exe.zst" ]; then
     zstd -qdf -- "$exe.zst"

@@ -22,14 +22,15 @@ def files(messages, root, tests=None):
         if path:
             # Only files from this build can enter the archive.
             program = Path(path).resolve()
-            relative = Path("target") / program.relative_to(target)
+            relative = program.relative_to(target)
             if tests is not None and item["reason"] == "compiler-artifact" and item["profile"]["test"]:
                 relative = Path(f"{relative}.zst")
                 if relative in paths:
                     continue
                 subprocess.run(["zstd", "-q", "-1", "-f", "--rm", "--", program], check=True)
-                print(Path(item["manifest_path"]).parent, program, file=tests)
-            paths.add(relative)
+                crate = Path(item["manifest_path"]).parent.relative_to(root)
+                print(crate, program.relative_to(target), file=tests)
+            paths.add(Path("target") / relative if tests is None else relative)
     return sorted(paths)
 
 
