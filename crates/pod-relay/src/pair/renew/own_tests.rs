@@ -256,6 +256,17 @@ async fn the_renewal_waits_for_the_first_socket_and_follows_a_new_pair() {
     assert_eq!(other.expires_ms, NOW + LIFE_MS, "the end of another pair");
 }
 
+/// The relay answers a pair of a fixed end with that same end: the node says
+/// nothing and does not ask more and more often as the end comes near.
+#[tokio::test(start_paused = true)]
+async fn a_pair_of_a_fixed_end_is_asked_for_once() {
+    let end = NOW + 5 * HOUR.as_millis() as i64;
+    let own = joined(&pair("p-1", end));
+    let seen = run(&own, 5 * HOUR, move |_, _, _| Ok(Renewed::Until(end))).await;
+    assert_eq!(seen.asked.lock().unwrap().len(), 1);
+    assert!(seen.said.lock().unwrap().is_empty());
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_node_whose_caller_turned_the_renewal_off_asks_nothing() {
     let own = joined(&pair("p-1", NOW + HOUR.as_millis() as i64));

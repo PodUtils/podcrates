@@ -47,6 +47,7 @@ pub mod stored;
 
 pub use error::PairError;
 pub(crate) use error::{check_label, not_made, refused};
+pub use part::parse_operator_part;
 pub use place::{LocationHint, Placement};
 pub use sign::{LAYER_MARK, read_token_text};
 pub use stored::{labels, labels_from, newest, newest_from};
@@ -317,19 +318,6 @@ struct OperatorPartRef<'a> {
     layered: Option<bool>,
 }
 
-/// The operator's part, as it is read back; a whole pair has these fields too.
-#[derive(Deserialize)]
-struct OperatorStored {
-    relay: String,
-    name: String,
-    connect_token: String,
-    expires: i64,
-    #[serde(default)]
-    once: bool,
-    #[serde(default)]
-    layered: Option<bool>,
-}
-
 /// The operator's part of a pair: the relay, the pair's name and the connect
 /// token, for `/v1/connect/<name>` and the status. No token of the node's or
 /// of the stop.
@@ -380,17 +368,7 @@ impl std::fmt::Debug for OperatorPart {
 /// [`read_file`].
 pub fn read_operator_file(path: &Path) -> Result<OperatorPart, PairError> {
     let text = Zeroizing::new(cache::read_private(path).map_err(|line| error::file(path, line))?);
-    let refused = |why: &str| PairError::File { path: path.to_path_buf(), why: why.to_string() };
-    let stored: OperatorStored =
-        serde_json::from_str(&text).map_err(|_| refused("it holds no operator's part of a pair"))?;
-    let OperatorStored { relay, name, connect_token, expires, once, layered } = stored;
-    let connect_token = Zeroizing::new(connect_token);
-    check_node_name(&name).map_err(|_| refused("it names no pair"))?;
-    if !valid_token(&connect_token) {
-        return Err(refused("it holds no usable connect token"));
-    }
-    let relay = parse_relay(&relay).map_err(|_| refused("it names no relay"))?;
-    Ok(OperatorPart { relay, name, connect_token, expires_ms: expires, once, layered })
+    parse_operator_part(&text).map_err(|why| PairError::File { path: path.to_path_buf(), why: why.to_string() })
 }
 
 /// `pair-<label>.json`. A label is the user's name for a pair (podssh T-083); it must

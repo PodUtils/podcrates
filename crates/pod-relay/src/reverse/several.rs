@@ -34,6 +34,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use pod_core::{Class, Stage};
 use pod_session::client::{self, Client, ClientError};
 use pod_session::resume::{self, Note};
 use pod_session::{End, Ended, Hearing, OsEntropy, Settings};
@@ -258,6 +259,26 @@ impl std::fmt::Display for NotStarted {
 }
 
 impl std::error::Error for NotStarted {}
+
+impl NotStarted {
+    /// What a caller can do: `Refused` for a pair that is over or a token that
+    /// a relay refused, `TempFail` for a relay with no node or no room, and else
+    /// the class of the connection. The last relay asked decides.
+    pub fn stage_and_class(&self) -> (Stage, Class) {
+        match self {
+            NotStarted::Missed(Missed(each)) => match each.last() {
+                Some((_, Miss::Connect(ConnectError::Refused { status: 401 | 403, .. }))) => {
+                    (Stage::Relay, Class::Refused)
+                }
+                Some((_, Miss::Connect(e))) => e.stage_and_class(),
+                Some((_, Miss::Unheard { over: Some(_), .. })) => (Stage::Relay, Class::Refused),
+                Some((_, Miss::Unheard { over: None, .. })) | None => (Stage::Relay, Class::TempFail),
+            },
+            NotStarted::Layer(e) => (Stage::Session, e.class()),
+            NotStarted::Over(_) => (Stage::Relay, Class::Refused),
+        }
+    }
+}
 
 impl Several {
     /// The relays of `config`. `Err` when it names none, and when a pair has
