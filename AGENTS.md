@@ -205,7 +205,8 @@ in each shell. The lead checkout runs the watchers, not a worktree.
 the background processes of a turn runs each watcher as a daemon task),
 the watchers, and the roles and briefs of the lead and its workers.
 
-1. Read `docs/HANDOFF.md` first when it exists (the state of unfinished
+1. Read a local `.tmp/HANDOVER.md` first when it exists (the work in
+   progress). Then read `docs/HANDOFF.md` when it exists (the state of unfinished
    work).
 2. Read `TODO/PROGRESS.md` (the state, the work order and the questions
    for the owner), then `docs/maintenance.md` (the procedures and the

@@ -12061,3 +12061,122 @@ sh scripts/plant-each.sh release-t4655-a-kept-file-that-others-write
 2026-12-30, in the commit that names T-4655. `a_binary_of_the_umask_0002_goes_back_and_forward`, `a_rollback_keeps_a_binary_that_only_this_user_can_write`,
 `a_kept_binary_that_others_can_write_is_refused_with_the_way_out` and `a_kept_symlink_is_refused_with_its_cause` fail with the code of v0.99.0. A binary that v0.99.0 kept has the old mode: the first
 rollback after the take is refused with the new words.
+
+# T-4659: `plants.yml`: shard 0 of 8 runs over 90 minutes
+
+**Source:** the coordinator, 2026-12-31.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+Shard 0 of 8 of `plants` ran over 90 minutes.
+
+## Premise
+
+- Read: run 52840708470 of 2026-12-30.
+
+## Approach
+
+Find the slow plants of the shard, and make the shards hold their limit.
+
+A repair is being finished on a local branch, not merged.
+
+## Prove
+
+```sh
+gh run view 52840708470 -R PodUtils/podcrates
+gh workflow run plants.yml -R PodUtils/podcrates
+```
+
+# T-4660: The plant `netstack-mark-has-no-fence` is not caught on some processors
+
+**Source:** the coordinator, 2026-12-31.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+The plant `netstack-mark-has-no-fence` of T-4577 is not caught on some processors.
+
+## Premise
+
+- Read: the Correction of T-4577 names two kinds of processor, and the change of the test.
+
+## Approach
+
+Give the fence a proof that does not hang on the processor.
+
+A repair is being finished on a local branch, not merged.
+
+## Prove
+
+```sh
+sh scripts/plant-each.sh netstack-mark-has-no-fence
+```
+
+# T-4661: The nightly part for loongarch64 runs out of disk
+
+**Source:** the coordinator, 2026-12-31.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The part of `nightly.yml` for loongarch64 ran out of disk.
+
+## Premise
+
+- Read: run 52752939236.
+
+## Approach
+
+Free disk before the build, or split the part.
+
+A repair is being finished on a local branch, not merged.
+
+## Prove
+
+```sh
+gh run view 52752939236 -R PodUtils/podcrates
+gh workflow run nightly.yml -R PodUtils/podcrates
+```
+
+# T-4662: `pod-release`: a test of the kept binary fails at times with "Text file busy"
+
+**Source:** the coordinator, 2026-12-31.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The test `keep::tests::a_kept_binary_that_others_can_write_is_refused_with_the_way_out` failed one time with "Text file busy".
+
+## Premise
+
+- Read: run 52746648180. The second try was green.
+- Not measured: a repeat in a loop.
+
+## Approach
+
+Reproduce it in a loop, find the race and fix the cause (`docs/development.md`, "Random failures").
+
+A repair is being finished on a local branch, not merged.
+
+## Prove
+
+```sh
+cargo test -p pod-release --all-features --lib keep::tests
+```

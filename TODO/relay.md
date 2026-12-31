@@ -18424,7 +18424,7 @@ option in the Worker of the default relay, and the uploads of podnet through it.
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** done
+**Status:** partial
 
 ## Problem
 
@@ -18568,6 +18568,13 @@ cargo test -p pod-relay-serve --all-features --test relay_limits --test ssh_reve
 sh scripts/plant-each.sh relay-reverse-window-ignores-the-queue session-window-ignores-the-path session-t152-no-capacity session-t668-replay-dropped
 cargo test --release -p pod-relay-serve --all-features --test reverse_rate -- --ignored --nocapture --test-threads=1 the_
 ```
+
+## Correction
+
+2026-12-31: a paced window at its floor of 65,536 bytes holds 65,510 payload bytes in two records, and the sender asked
+for a new sample of the path only at 65,536 payload bytes. So the window did not grow again (about 1.3 MB/s). On
+v0.101.0, 2 of 128 transfers of 1 GiB crossed 10 seconds, both sealed. With the repair, 0 of 128. It is not proven that
+this also explains the one run of 43 s. The repair is on a local branch, not merged.
 
 ## Done
 
@@ -19505,6 +19512,11 @@ Not done:
 - The page faults: the kernel of the machine counts none.
 - The measure with 400 MB for each run, and the idle sessions with musl's own allocator and with mimalloc.
 - The tests of `pod-relay` and `pod-relay-serve` as a whole, the plants, and `pod_ws::bridge` with `read_message`, which is not compiled.
+
+On a local branch, not merged: the further work of this entry and of T-4560. Measured there, for a resumable transfer of
+1 GiB: 0.50 s, before 0.89 s, and 66,327 bytes asked for each MiB, before 1,408,998. A slower opening of sealed sessions
+was not confirmed: 60 matched pairs of 32 sessions, +0.025 s for each batch (97.3 % interval -0.016 to +0.060 s). The
+branch waits for a second reader.
 
 ## Prove
 
@@ -20986,3 +20998,144 @@ connection that it has. `a_spoiled_stream_ends_no_watch_of_its_connection` faile
 
 Still open: a session whose roads are all at their limit tries on for 600 s. The DERP door does not go back to its first server while
 the other one lives.
+
+# T-4658: `pod-ways`: a login over a pair with two ways costs one round trip more
+
+**Source:** the coordinator, 2026-12-31.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A login over a pair with two ways costs one round trip more than a login over a pair with one way.
+
+## Premise
+
+- Measured with podnet, medians of 25: 0.89 s in its beta.32, 0.79 s in its beta.31.
+- Measured: 0.76 s with one way.
+
+## Approach
+
+1. Before the change: write what a replay of the first message of the channel can cause, and what a peer that has proven nothing can cause.
+2. Send the first message of the channel with the opening of the layer.
+3. Done: the login takes 0.79 s or less.
+
+## Prove
+
+```sh
+cargo test -p pod-ways --all-features
+cargo test -p pod-e2e --all-features
+```
+
+# T-4663: `pod-e2e`: a constructor of `ends::Node` with admission and door
+
+**Source:** podnet, the coordinator, 2026-12-31.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A program builds `e2e::ends::Node` field by field. podnet wishes a constructor that takes the admission and the door.
+
+## Premise
+
+- Read: `crates/pod-e2e/src/ends.rs:151` has the struct.
+
+## Approach
+
+Add the constructor, and give the other fields their defaults.
+
+## Prove
+
+```sh
+cargo test -p pod-e2e --all-features
+```
+
+# T-4664: `pod-derp`: the reason of a failure replaces the host of the server in the whole text
+
+**Source:** podnet, the coordinator, 2026-12-31.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`Why::failed` replaces the host of the server in the whole text of a reason, also where the host is a part of another word.
+
+## Premise
+
+- Read: `crates/pod-derp/src/client/said.rs:36` says "replace(&server.host".
+- Not measured: a reason that this spoils.
+
+## Approach
+
+Replace the host only where it stands as a name of its own.
+
+## Prove
+
+```sh
+cargo test -p pod-derp --all-features
+```
+
+# T-4667: `pod-ways`: a cause `Busy` for a 429
+
+**Source:** podnet, the coordinator, 2026-12-31.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A caller cannot tell a 429 of a server from a road that is away. podnet wishes `pod_ways::Cause::Busy`.
+
+## Premise
+
+- Read: `pod_ways::Cause` has no such value; `Away` takes a server that is full.
+
+## Approach
+
+Add the value, and give it to a 429.
+
+## Prove
+
+```sh
+cargo test -p pod-ways --all-features
+```
+
+# T-4668: `pod-portal`: the tests `replace` and `owner` each fail at times in CI
+
+**Source:** the coordinator, 2026-12-31.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The tests `replace` and `owner` of `pod-portal` each failed one time in CI.
+
+## Premise
+
+- Measured: 0 of 876 repeats of `owner` were red.
+
+## Approach
+
+Find the race of each test (`docs/development.md`, "Random failures").
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features --test replace
+cargo test -p pod-portal --all-features --test owner
+```

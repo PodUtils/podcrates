@@ -8931,3 +8931,30 @@ A node at home costs one login (`a_node_at_home_costs_one_login`).
 `a_moved_node_is_found_in_the_bound_at_each_place_of_the_default` covers
 the 12 places up to a round trip of 1.5 s.
 `one_mib_in_flight_across_promotion` checks the stream at the move.
+
+# T-4666: `pod-cloudflare`: a quick tunnel refuses a deeper name
+
+**Source:** podnet, the coordinator, 2026-12-31.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`pod-cloudflare` refuses deeper names of quick tunnels.
+
+## Premise
+
+- Reported by podnet. Not measured here.
+
+## Approach
+
+Accept a deeper name of a quick tunnel, or give the reason of the refusal.
+
+## Prove
+
+```sh
+cargo test -p pod-cloudflare --all-features
+```

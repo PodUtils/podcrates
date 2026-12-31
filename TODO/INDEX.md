@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1746 entries: 226 open, 75 partial, 11 blocked, 1434 done.**
+**1757 entries: 233 open, 80 partial, 11 blocked, 1433 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 13 | 34 | 0 | 396 | 443 |
-| P2 | 107 | 22 | 7 | 755 | 891 |
-| P3 | 106 | 17 | 4 | 277 | 404 |
-| **All** | 226 | 75 | 11 | 1434 | 1746 |
+| P1 | 14 | 35 | 0 | 395 | 444 |
+| P2 | 112 | 26 | 7 | 755 | 900 |
+| P3 | 107 | 17 | 4 | 277 | 405 |
+| **All** | 233 | 80 | 11 | 1433 | 1757 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1692,7 +1692,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4523](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream past the limits of a relay's session and past the loss of a relay, and the limits as a document |
 | [T-4524](adapters.md) | P1 | S | M3 | defect | done | `pod-warp`: a new TUN session sends TCP at once, and the caller filters its packets (PodUtils/podnet#1075) |
 | [T-4525](relay.md) | P1 | M | M2 | defect | partial | `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json` |
-| [T-4526](relay.md) | P1 | M | M2 | feature | done | `pod-relay`: one stream over the reverse road carries 10 MB/s and more: the relay publishes its queue, and the window follows it |
+| [T-4526](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream over the reverse road carries 10 MB/s and more: the relay publishes its queue, and the window follows it |
 | [T-4527](relay.md) | P1 | S | M2 | feature | done | `pod-relay`: a pair says that its node serves the resumable layer (PodUtils/podnet, item N4) |
 | [T-4528](transport.md) | P2 | M | M1 | defect | open | `pod-ws`: `watch_liveness` counts a client that nobody reads as silent, and the default `bridge` cuts its raw stream at a Close |
 | [T-4529](roads.md) | P1 | L | M4 | feature | done | `podrelay`: nets that the relay does not know before: a signed list for each owner's key, legs by key between its members, and pairs that survive a restart |
@@ -1793,3 +1793,14 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4653](relay.md) | P2 | S | M5 | defect | done | `pod-relay`: the test of the published queue fails in some runs |
 | [T-4654](relay.md) | P1 | S | M2 | defect | done | `pod-session`: a dial does not make the stack of a session large |
 | [T-4655](upkeep.md) | P2 | S | M5 | defect | done | `pod-release`: a rollback refuses the binary that an update of the umask 0002 kept |
+| [T-4658](relay.md) | P1 | M | M2 | defect | open | `pod-ways`: a login over a pair with two ways costs one round trip more |
+| [T-4659](upkeep.md) | P2 | S | M5 | defect | partial | `plants.yml`: shard 0 of 8 runs over 90 minutes |
+| [T-4660](upkeep.md) | P2 | M | M5 | defect | partial | The plant `netstack-mark-has-no-fence` is not caught on some processors |
+| [T-4661](upkeep.md) | P2 | S | M5 | defect | partial | The nightly part for loongarch64 runs out of disk |
+| [T-4662](upkeep.md) | P2 | S | M5 | defect | partial | `pod-release`: a test of the kept binary fails at times with "Text file busy" |
+| [T-4663](relay.md) | P2 | S | M2 | feature | open | `pod-e2e`: a constructor of `ends::Node` with admission and door |
+| [T-4664](relay.md) | P2 | S | M2 | defect | open | `pod-derp`: the reason of a failure replaces the host of the server in the whole text |
+| [T-4665](transport.md) | P2 | S | M1 | defect | open | `pod-warp`: the second session says nothing |
+| [T-4666](roads.md) | P2 | S | M4 | feature | open | `pod-cloudflare`: a quick tunnel refuses a deeper name |
+| [T-4667](relay.md) | P2 | S | M2 | feature | open | `pod-ways`: a cause `Busy` for a 429 |
+| [T-4668](relay.md) | P3 | S | M5 | defect | open | `pod-portal`: the tests `replace` and `owner` each fail at times in CI |

@@ -360,9 +360,14 @@
 353 pull closed
 354 issue open
 355 pull closed
-356 pull open
+356 pull closed
 357 pull closed
-358 pull open
+358 pull closed
 359 pull closed
 360 pull closed
-361 pull open
+361 pull closed
+362 pull closed
+363 pull closed
+364 pull closed
+365 pull open
+366 pull open

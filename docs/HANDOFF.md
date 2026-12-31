@@ -52,8 +52,7 @@ is done. Git and the record keep finished work.
 
 ## Releases
 
-- `v0.99.0` is out (tag at `33fb09fc`; `docs/releases/v0.99.0.md`): 29 assets. The signature, the sums and the
-  attestations are verified from outside, and the dry run of `publish.yml` on the tag passes (run 52527885339).
+- `v0.101.0` and `v0.100.0` are out (2026-12-30; `docs/releases/v0.101.0.md`, `docs/releases/v0.100.0.md`).
 - Earlier releases: `docs/releases/`.
 - The hand-off of a release is a direct message (the owner, 2026-12-25: no COORD issue while the sessions run
   locally). COORD-187 (#354) stays the open hand-off of `v0.94.0` to `v0.96.0`.
@@ -86,10 +85,6 @@ and keep one row of a schema at `next` (`check-schemas`). Then run `cargo todo c
 2. `wip/w-ren`: T-1670 (the sliding renewal of `pod-relay`), not on `main`.
    Port it by hand: `main` is at wire version 5, and its id T-3100 is
    another entry. The plan is in the Premise of T-1670.
-
-## Draft lines for the hand-off of the next tag
-
-`docs/releases/v0.100.0.md`, the draft of the notes, has the lines of each consumer.
 
 ## Answers to post at the next tag
 

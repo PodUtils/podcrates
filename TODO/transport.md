@@ -11238,6 +11238,8 @@ A new buffer for each packet costs more than the work on the packet. The allocat
 3. The buffer of a socket owns its range (`vendor/patches/smoltcp/0009-owned-ring-storage.patch`), and each slice borrows it. The unsafe code is the private module `map` of `crates/pod-netstack/src/stack/ring.rs`. No caller keeps a rule for it.
 4. A socket that a panic left gives its range to the kernel, and never to another socket.
 
+5. Further work of this entry is on a local branch, not merged. T-4557 has its numbers and what it waits for.
+
 ## Prove
 
 ```sh
@@ -11601,3 +11603,30 @@ sh scripts/plant-each.sh netstack-reset-does-not-wait-for-the-bytes netstack-res
 ## Done
 
 2026-12-30, commits `f5321956b`, `7ef2dd64b` and `2928de529`. Tests: `a_write_that_began_before_the_call_goes_before_the_reset`, `a_stream_of_a_session_ends_with_a_reset_after_its_bytes`. The plants of the Prove are caught.
+
+# T-4665: `pod-warp`: the second session says nothing
+
+**Source:** podnet, the coordinator, 2026-12-31.
+**Category:** defect
+**Milestone:** M1
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The second session of `pod-warp` says nothing.
+
+## Premise
+
+- Reported by podnet. Not measured here.
+
+## Approach
+
+Reproduce it, then let the second session give its lines.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features
+```
