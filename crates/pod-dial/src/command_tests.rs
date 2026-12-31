@@ -109,10 +109,14 @@ async fn an_output_with_no_end_ends_the_run() {
 async fn a_program_that_each_user_can_change_does_not_run() {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = Dir::new("command-open");
-    let program = dir.file("credentials", "#!/bin/sh\necho ran >> runs\n");
-    let mode = |mode| std::fs::set_permissions(&program, std::fs::Permissions::from_mode(mode)).unwrap();
+    // A link, and no program that the test writes: a fork of another test can
+    // hold a written file open, and such a file does not run.
+    let place = dir.0.join("bin");
+    std::fs::create_dir(&place).unwrap();
+    std::os::unix::fs::symlink("/bin/sh", place.join("credentials")).unwrap();
+    let mode = |mode| std::fs::set_permissions(&place, std::fs::Permissions::from_mode(mode)).unwrap();
     mode(0o755);
-    let command = Command { program: program.clone(), ..sh(&dir, "") };
+    let command = Command { program: place.join("credentials"), ..sh(&dir, "echo ran >> runs") };
     run(&command, For::Dial, &variables).await.unwrap();
     mode(0o757);
     let e = run(&command, For::Dial, &variables).await.unwrap_err();
