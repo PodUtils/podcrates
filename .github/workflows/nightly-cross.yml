@@ -100,7 +100,7 @@ jobs:
           set -eu
           test -s "$RUNNER_TEMP/all.txt"
           cp "$RUNNER_TEMP/all.txt" cross-tests.txt
-          tar --zstd -cf "$RUNNER_TEMP/tests.tar.zst" cross-tests.txt --null -T "$RUNNER_TEMP/files"
+          tar --remove-files --zstd -cf "$RUNNER_TEMP/tests.tar.zst" cross-tests.txt --null -T "$RUNNER_TEMP/files"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         if: inputs.parts != '[1]'
