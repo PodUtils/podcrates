@@ -146,6 +146,8 @@ async fn a_carried_device_gives_a_network_inside_the_session() {
     assert_eq!(net.addresses(), vec![std::net::IpAddr::V4(DEVICE)]);
     opens(&net).await;
     assert_eq!(edge.tunnels(), 1);
+    net.shutdown("end of both sessions").await;
+    assert_eq!(edge.seen.ended.load(std::sync::atomic::Ordering::SeqCst), 1);
     let decisions = kept.decisions.lock().unwrap().clone();
     assert!(decisions.contains(&("warp.carry".into(), "carried".into())), "{decisions:?}");
 }

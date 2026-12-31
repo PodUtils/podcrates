@@ -3,7 +3,6 @@
 //! [`WarpNet`], and its stack is the network of the caller.
 
 use std::net::{Ipv4Addr, Ipv6Addr};
-use std::sync::Arc;
 
 use pod_core::{Class, Failure, Stage};
 
@@ -37,8 +36,6 @@ impl Warp {
             .map_err(|e| Failure::caused(e.stage, e.class, "the carried WireGuard tunnel", e))?;
         let mut net = settings.net.clone();
         net.mtu = CARRY_MTU;
-        let budget = outer.clone();
-        net.renew = Some(Arc::new(move || budget.renew_due()));
-        WarpNet::start(session, Some(v4), None, &net, settings.report.clone())
+        WarpNet::start_over(session, Some(v4), None, &net, settings.report.clone(), Some(outer.clone()))
     }
 }

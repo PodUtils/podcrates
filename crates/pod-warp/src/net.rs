@@ -69,6 +69,7 @@ pub struct WarpNet {
 }
 
 struct Inner {
+    outer: Option<WarpNet>,
     stack: NetStack,
     v4: Option<Ipv4Addr>,
     v6: Option<Ipv6Addr>,
@@ -99,6 +100,17 @@ impl WarpNet {
         settings: &NetSettings,
         report: Report,
     ) -> Result<WarpNet, Failure> {
+        Self::start_over(session, v4, v6, settings, report, None)
+    }
+
+    pub(crate) fn start_over(
+        session: MasqueSession,
+        v4: Option<Ipv4Addr>,
+        v6: Option<Ipv6Addr>,
+        settings: &NetSettings,
+        report: Report,
+        outer: Option<WarpNet>,
+    ) -> Result<WarpNet, Failure> {
         let config = settings.stack_config(v4, v6)?;
         tracing::debug!(
             segments = ?settings.tcp_burst,
@@ -113,12 +125,14 @@ impl WarpNet {
         let resolvers = crate::dns::RESOLVERS.to_vec();
         let dns_cache = settings.dns_cache.clone().unwrap_or_else(|| Arc::new(crate::dns::DnsCache::new()));
         let next_port = AtomicU16::new(49152);
-        let renew = budget.or_else(|| settings.renew.clone());
+        let renew =
+            outer.as_ref().map_or_else(|| budget.or_else(|| settings.renew.clone()), |net| net.inner.renew.clone());
         let (checked, first_answer, kept) = (OnceLock::new(), OnceLock::new(), OnceLock::new());
         if let Some(note) = note {
             let _ = kept.set(note);
         }
         let inner = Inner {
+            outer,
             stack,
             v4,
             v6,
@@ -166,22 +180,29 @@ impl WarpNet {
     /// first cause, a new dial and a new UDP socket fail, and the tasks of
     /// the session stop. A second close keeps the first cause.
     pub fn close(&self, why: &str) {
-        self.inner.closed.mark(why.to_string());
-        self.inner.pumps.stop();
+        for layer in self.layers() {
+            layer.closed.mark(why.to_string());
+            layer.pumps.stop();
+        }
     }
 
     /// Give the HTTP/2 peer up to one second to end its response, or the
     /// QUIC endpoint to send the close. Call this before the runtime stops.
     pub async fn shutdown(&self, why: &str) {
         self.close(why);
-        let pumps = &self.inner.pumps;
         let finish = async {
-            pumps.closing.closed().await;
-            if let Some(endpoint) = &pumps.endpoint {
-                endpoint.wait_idle().await;
+            for layer in self.layers() {
+                layer.pumps.closing.closed().await;
+                if let Some(endpoint) = &layer.pumps.endpoint {
+                    endpoint.wait_idle().await;
+                }
             }
         };
         let _ = tokio::time::timeout(Duration::from_secs(1), finish).await;
+    }
+
+    fn layers(&self) -> impl Iterator<Item = &Inner> {
+        std::iter::successors(Some(self.inner.as_ref()), |layer| layer.outer.as_ref().map(|net| net.inner.as_ref()))
     }
 
     /// The failure of a new operation on a closed session.
