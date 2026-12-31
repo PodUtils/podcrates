@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/runs.rs b/crates/pod-dial/src/runs.rs
+--- a/crates/pod-dial/src/runs.rs
++++ b/crates/pod-dial/src/runs.rs
+@@ -68,7 +68,7 @@
+         }
+         let last = *lock(&self.proved);
+         let changes = self.account.changes();
+-        if let Some((at, _)) = last.filter(|(at, then)| *then == changes && at.elapsed() < fresh) {
++        if let Some((at, _)) = last.filter(|(at, then)| *then == changes && at.elapsed() < fresh / 1000) {
+             return Ok(at);
+         }
+         let start = Instant::now();

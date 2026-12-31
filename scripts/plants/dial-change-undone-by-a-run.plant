@@ -1,0 +1,6 @@
+# A run from before a new sign-in says "signed out" after it, and that holds: the
+# test of a change during a run must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test runs::tests::a_change_during_a_run_is_not_undone_by_its_end \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- runs::tests::a_change_during_a_run_is_not_undone_by_its_end'

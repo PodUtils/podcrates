@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/command.rs b/crates/pod-dial/src/command.rs
+--- a/crates/pod-dial/src/command.rs
++++ b/crates/pod-dial/src/command.rs
+@@ -106,7 +106,7 @@
+ /// The output of `command`. A drop of the future ends the program.
+ pub(crate) async fn run(command: &Command, why: For, variables: &Variables) -> Result<Zeroizing<Vec<u8>>, Error> {
+     // Each time, as the program can be another one than at the last run.
+-    guarded(&command.program)?;
++    let _ = guarded(&command.program);
+     guarded(&command.dir)?;
+     let name = command.program.file_name().unwrap_or_default().to_string_lossy().into_owned();
+     let mut start = tokio::process::Command::new(&command.program);

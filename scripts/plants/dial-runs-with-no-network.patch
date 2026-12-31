@@ -1,0 +1,11 @@
+diff --git a/crates/pod-dial/src/target.rs b/crates/pod-dial/src/target.rs
+--- a/crates/pod-dial/src/target.rs
++++ b/crates/pod-dial/src/target.rs
+@@ -271,7 +271,6 @@
+         // A config that cannot work runs no command.
+         let trust = self.trust.get_or_try_init(|| self.trusted()).await?;
+         self.tell_proxy(&self.route.way);
+-        self.lit(&self.route.way).await?;
+         let changes = self.config.account.changes();
+         let secrets = Arc::new(secret::headers(&self.config, why, &self.route.variables).await?);
+         let (proved, given) = (Instant::now(), secrets.clone());

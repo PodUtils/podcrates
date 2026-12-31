@@ -1,0 +1,5 @@
+# ws:// goes where a resolver or a proxy says: the test of the loopback must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test target::tests::cleartext_goes_to_this_host_whatever_a_resolver_says \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- target::tests::cleartext_goes_to_this_host_whatever_a_resolver_says'

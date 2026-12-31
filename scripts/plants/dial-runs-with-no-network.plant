@@ -1,0 +1,6 @@
+# The command runs for each try though the server is out of reach: the test of it
+# must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test target::tests::command::a_server_out_of_reach_costs_one_run \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- target::tests::command::a_server_out_of_reach_costs_one_run'

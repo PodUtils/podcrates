@@ -1,0 +1,13 @@
+diff --git a/crates/pod-dial/src/target.rs b/crates/pod-dial/src/target.rs
+--- a/crates/pod-dial/src/target.rs
++++ b/crates/pod-dial/src/target.rs
+@@ -153,7 +153,8 @@
+         let times = Times { ahead: route.ahead, prove };
+         let (trust, proxy, place, name) = (OnceCell::new(), Mutex::default(), Place::new(times), name.to_string());
+         if !url.tls {
+-            route.way.dial = Arc::new(Near(route.way.dial.clone()));
++            let _ = Near(route.way.dial.clone());
++            route.way.dial = route.way.dial.clone();
+         }
+         Ok(Target(Arc::new(Inner { config, name, url, trust, proxy, dark: AtomicBool::new(false), route, place })))
+     }

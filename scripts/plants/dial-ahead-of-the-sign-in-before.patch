@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/account.rs b/crates/pod-dial/src/account.rs
+--- a/crates/pod-dial/src/account.rs
++++ b/crates/pod-dial/src/account.rs
+@@ -76,7 +76,7 @@
+     pub(crate) fn over(&self, changes: u64) -> Option<Error> {
+         let state = self.state.borrow();
+         let other = || Error::lost("something changed for the user after the connection was opened");
+-        state.signed_out.clone().or_else(|| (state.changes != changes).then(other))
++        state.signed_out.clone().or_else(|| (state.changes < changes).then(other))
+     }
+ 
+     /// Until [`Account::over`] gives an error.

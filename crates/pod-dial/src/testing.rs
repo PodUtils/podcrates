@@ -139,6 +139,11 @@ impl Served {
         Served::on(listener, settings)
     }
 
+    /// A server at `at`, where nobody listened before.
+    pub(crate) fn at(at: SocketAddr, settings: Settings) -> Served {
+        Served::on(std::net::TcpListener::bind(at).unwrap(), settings)
+    }
+
     fn on(listener: std::net::TcpListener, settings: Settings) -> Served {
         let at = listener.local_addr().unwrap();
         let portal = Portal::new(settings, Arc::new(|_: &pod_portal::Note| {})).expect("good settings");

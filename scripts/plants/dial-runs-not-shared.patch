@@ -1,13 +1,12 @@
 diff --git a/crates/pod-dial/src/runs.rs b/crates/pod-dial/src/runs.rs
-index ebba5e6fd..8191b7432 100644
 --- a/crates/pod-dial/src/runs.rs
 +++ b/crates/pod-dial/src/runs.rs
-@@ -67,7 +67,7 @@ impl Runs {
-             }
-             let run = {
+@@ -88,7 +88,7 @@
                  let mut now = lock(&self.now);
--                let there = now.upgrade().filter(|run| run.done.borrow().is_none());
-+                let there = now.upgrade().filter(|_| false);
+                 // A run from before a change can give what was before it.
+                 let changes = self.account.changes();
+-                let there = now.upgrade().filter(|run| run.changes == changes && run.done.borrow().is_none());
++                let there = now.upgrade().filter(|run| run.changes != changes && run.done.borrow().is_none());
                  there.unwrap_or_else(|| {
                      let run = self.start(why, variables.clone());
                      *now = Arc::downgrade(&run);

@@ -1,0 +1,6 @@
+# The proof that the target has the first message goes with the last pongs: the
+# test of a stream that was quiet for hours must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test watch::tests::a_quiet_stream_pings_and_lives \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- watch::tests::a_quiet_stream_pings_and_lives'

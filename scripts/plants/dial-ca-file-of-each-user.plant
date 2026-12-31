@@ -1,0 +1,5 @@
+# A ca_file that each user can write is trusted: the test of it must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test target::tests::a_ca_file_that_each_user_can_change_is_refused \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- target::tests::a_ca_file_that_each_user_can_change_is_refused'

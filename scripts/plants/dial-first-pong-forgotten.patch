@@ -1,0 +1,21 @@
+diff --git a/crates/pod-dial/src/watch.rs b/crates/pod-dial/src/watch.rs
+--- a/crates/pod-dial/src/watch.rs
++++ b/crates/pod-dial/src/watch.rs
+@@ -62,7 +62,7 @@
+     /// pongs alone, so each look reads them.
+     pub(crate) fn reached(&self, session: &Session) -> bool {
+         if session.take_pongs().iter().any(|(payload, _)| payload == REACHED) {
+-            self.reached.store(true, Ordering::SeqCst);
++            return true;
+         }
+         self.reached.load(Ordering::SeqCst)
+     }
+@@ -70,7 +70,7 @@
+     /// A ping that waits for no room. It goes later where there is none.
+     async fn ping(&self, session: &Session) {
+         // It can take the place of the ping behind the first message.
+-        let payload = if self.behind.load(Ordering::SeqCst) { REACHED } else { b"" };
++        let payload = if self.behind.load(Ordering::SeqCst) { b"" } else { b"" };
+         let _ = timeout(Duration::ZERO, session.send_ping(payload)).await;
+     }
+ 

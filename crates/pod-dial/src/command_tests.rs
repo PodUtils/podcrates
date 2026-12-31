@@ -82,3 +82,40 @@ async fn a_run_that_is_given_up_ends_with_its_children() {
     // SAFETY: no signal, only the question whether the process is there.
     until("the end of the child", || unsafe { libc::kill(child, 0) } != 0 || state().contains(") Z ")).await;
 }
+
+/// A program that writes without an end is stopped at the bound, not at the limit.
+#[tokio::test]
+async fn an_output_with_no_end_ends_the_run() {
+    let dir = Dir::new("command-endless");
+    for (n, to) in ["", ">&2"].into_iter().enumerate() {
+        let start = std::time::Instant::now();
+        let e = out(
+            &dir,
+            &format!("echo $$ > pid{n}; while :; do echo 0123456789012345678901234567890123456789; done {to}"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!((e.word(), e.exit_code()), ("config", 78), "{e}");
+        assert!(start.elapsed() < Duration::from_secs(15), "{:?}", start.elapsed());
+        let pid: i32 = std::fs::read_to_string(dir.0.join(format!("pid{n}"))).unwrap().trim().parse().unwrap();
+        let state = || std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+        // SAFETY: no signal, only the question whether the process is there.
+        until("the end of the program", || unsafe { libc::kill(pid, 0) } != 0 || state().contains(") Z ")).await;
+    }
+}
+
+/// The program is looked at before each run: it can be another one than before.
+#[tokio::test]
+async fn a_program_that_each_user_can_change_does_not_run() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = Dir::new("command-open");
+    let program = dir.file("credentials", "#!/bin/sh\necho ran >> runs\n");
+    let mode = |mode| std::fs::set_permissions(&program, std::fs::Permissions::from_mode(mode)).unwrap();
+    mode(0o755);
+    let command = Command { program: program.clone(), ..sh(&dir, "") };
+    run(&command, For::Dial, &variables).await.unwrap();
+    mode(0o757);
+    let e = run(&command, For::Dial, &variables).await.unwrap_err();
+    assert_eq!((e.word(), e.exit_code()), ("config", 78), "{e}");
+    assert_eq!(std::fs::read_to_string(dir.0.join("runs")).unwrap(), "ran\n");
+}

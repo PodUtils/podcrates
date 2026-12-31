@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/watch.rs b/crates/pod-dial/src/watch.rs
+--- a/crates/pod-dial/src/watch.rs
++++ b/crates/pod-dial/src/watch.rs
+@@ -97,7 +97,7 @@
+             }
+             let quiet = self.since().map(|since| now - heard.max(since));
+             if let (Some(quiet), Some(idle)) = (quiet, idle)
+-                && quiet >= idle
++                && quiet >= 1000 * idle
+             {
+                 return Error::lost(format!("the server was silent for {} s", quiet.as_secs()));
+             }

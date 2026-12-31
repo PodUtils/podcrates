@@ -5,12 +5,15 @@
 use std::time::Duration;
 
 use pod_core::{Class, Failure, Stage, text};
+use pod_ws::headers::{Header, MASK};
 use pod_ws::url::{self, WsUrl};
 use pod_ws::{ConnectError, SessionError};
 use serde::Deserialize;
 
 /// The most bytes of the words of another program in a line.
 const WORDS: usize = 300;
+/// The shortest part of a secret that no text shows.
+const PART: usize = 8;
 
 /// Why there is no connection. No text of it has a secret.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -155,7 +158,12 @@ impl Error {
         self.word == "signed_out"
     }
 
-    /// The wait that the server asked for in `Retry-After`.
+    pub(crate) fn waiting(self, wait: Duration) -> Error {
+        Error { wait: Some(wait), ..self }
+    }
+
+    /// The wait that the server asked for in `Retry-After`, or the time in which
+    /// a target whose credentials were refused is not dialed again.
     pub fn wait(&self) -> Option<Duration> {
         self.wait
     }
@@ -163,6 +171,24 @@ impl Error {
     /// Whether other credentials can help: the command runs one time again.
     pub(crate) fn of_credentials(&self) -> bool {
         matches!(self.word, "forbidden" | "sign_in")
+    }
+
+    /// No answer came: the way to the server broke, and not the server.
+    pub(crate) fn of_network(&self) -> bool {
+        self.word == "network"
+    }
+
+    /// The same error, whose text shows no part of `secrets`: a page of a gate
+    /// can quote a cookie with no name before it.
+    pub(crate) fn masked(mut self, secrets: &[Header]) -> Error {
+        for (_, value) in secrets {
+            for part in value.split([';', ' ', '=', ',', '"']).filter(|part| part.len() >= PART) {
+                if self.text.contains(part) {
+                    self.text = self.text.replace(part, MASK);
+                }
+            }
+        }
+        self
     }
 
     /// The failure of a dial of `url`.
@@ -216,7 +242,7 @@ fn of_status(status: u16) -> (&'static str, Class) {
         300..=399 => ("sign_in", Class::Refused),
         401 | 403 => ("forbidden", Class::Refused),
         407 => ("proxy_refused", Class::Refused),
-        429 | 500..=599 => ("http", Class::TempFail),
+        408 | 425 | 429 | 500..=599 => ("http", Class::TempFail),
         _ => ("http", Class::Unavailable),
     }
 }

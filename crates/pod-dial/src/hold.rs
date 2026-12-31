@@ -16,6 +16,7 @@ use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::Error;
 use crate::target::{Dialed, Inner, Session, event};
+use crate::watch::PING;
 
 /// The times of a connection that waits, which the caller sets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +51,10 @@ const PAUSE: Duration = Duration::from_secs(5);
 /// its loss comes soon.
 const STEADY: Duration = Duration::from_secs(60);
 
+/// The longest wait that a server can ask for. A wrong clock or a wrong answer
+/// must not end the connections ahead for ever.
+const WAIT_MOST: Duration = Duration::from_secs(300);
+
 /// The time for the Close of a connection that nobody needs.
 const CLOSE: Duration = Duration::from_secs(1);
 
@@ -68,6 +73,8 @@ struct Waiting {
     session: Session,
     since: Instant,
     proved: Instant,
+    /// The count of the changes for the user before it.
+    changes: u64,
     /// The last look at the clocks.
     wake: Wake,
 }
@@ -139,6 +146,11 @@ impl Place {
     }
 }
 
+/// The pause before the dial after `tries` failures, of which `e` is the last.
+fn pause(tries: u32, e: &Error) -> Duration {
+    backoff(tries).max(e.wait().unwrap_or_default().min(WAIT_MOST))
+}
+
 /// What ended the wait of a connection.
 enum Over {
     Taken,
@@ -159,7 +171,8 @@ impl Inner {
             // The look of the task can be a second away.
             let slept = { waiting.wake }.tick(Reading::now()).is_some();
             let proved = times.prove.is_none_or(|prove| waiting.proved.elapsed() < 2 * prove);
-            !slept && proved && waiting.session.last_heard().elapsed() < times.ahead.silent
+            let right = self.config.account.over(waiting.changes).is_none();
+            !slept && proved && right && waiting.session.last_heard().elapsed() < times.ahead.silent
         });
         let waiting = if good { place.take() } else { None }?;
         drop(place);
@@ -176,7 +189,7 @@ impl Inner {
                 Err(e) if e.again() => {
                     tries += 1;
                     self.warn(event::FAILED, &e);
-                    sleep(backoff(tries).max(e.wait().unwrap_or_default())).await;
+                    sleep(pause(tries, &e)).await;
                     continue;
                 }
                 Err(e) => return e,
@@ -211,8 +224,9 @@ impl Inner {
     }
 
     fn put(&self, dialed: Dialed) {
-        let Dialed { session, proved, .. } = dialed;
-        *self.place.lock() = Some(Waiting { session, since: Instant::now(), proved, wake: Wake::new(Reading::now()) });
+        let Dialed { session, proved, changes, .. } = dialed;
+        let (since, wake) = (Instant::now(), Wake::new(Reading::now()));
+        *self.place.lock() = Some(Waiting { session, since, proved, changes, wake });
     }
 
     /// Until the connection in the place is over. It is proved and renewed.
@@ -221,8 +235,8 @@ impl Inner {
         // A proof or a renewal that failed for now comes again after a pause.
         let mut pauses = [None; 2];
         loop {
-            let Some((session, since, proved)) =
-                self.place.lock().as_ref().map(|w| (w.session.clone(), w.since, w.proved))
+            let Some((session, since, proved, changes)) =
+                self.place.lock().as_ref().map(|w| (w.session.clone(), w.since, w.proved, w.changes))
             else {
                 return Over::Taken;
             };
@@ -231,6 +245,7 @@ impl Inner {
             let step = tokio::select! {
                 biased;
                 over = self.lost(&session) => return over,
+                e = self.config.account.until_over(changes) => return self.not_right(&session, e).await,
                 () = sleep_until(prove), if times.prove.is_some() => 0,
                 () = sleep_until(renew) => 1,
             };
@@ -244,6 +259,15 @@ impl Inner {
                 Err(over) => return over,
             };
         }
+    }
+
+    /// The connection is one of a sign-in that ended: it is closed. After "signed
+    /// out", no other one can be had.
+    async fn not_right(&self, session: &Session, e: Error) -> Over {
+        if self.place.remove(session) {
+            close(session).await;
+        }
+        if e.signed_out() { Over::Final(e) } else { Over::Lost(e) }
     }
 
     /// Prove the right to `session` again. A proof that fails for good closes
@@ -334,11 +358,16 @@ impl Inner {
     /// or the host slept.
     async fn looked(&self, session: &Session) -> Error {
         let silent = self.place.times.ahead.silent;
+        let mut asked = Instant::now();
         loop {
             sleep(TICK).await;
             let late = self.place.lock().as_mut().and_then(|waiting| waiting.wake.tick(Reading::now()));
             if late.is_some() {
                 return Error::lost("the host slept while the connection waited");
+            }
+            if session.last_heard().max(asked).elapsed() >= PING {
+                asked = Instant::now();
+                let _ = timeout(Duration::ZERO, session.send_ping(b"")).await;
             }
             if session.last_heard().elapsed() >= silent {
                 return Error::lost(format!("the server was silent for {} s", silent.as_secs()));

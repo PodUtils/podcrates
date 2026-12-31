@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/hold.rs b/crates/pod-dial/src/hold.rs
+--- a/crates/pod-dial/src/hold.rs
++++ b/crates/pod-dial/src/hold.rs
+@@ -148,7 +148,7 @@
+ 
+ /// The pause before the dial after `tries` failures, of which `e` is the last.
+ fn pause(tries: u32, e: &Error) -> Duration {
+-    backoff(tries).max(e.wait().unwrap_or_default().min(WAIT_MOST))
++    backoff(tries).max(e.wait().unwrap_or_default())
+ }
+ 
+ /// What ended the wait of a connection.

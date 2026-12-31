@@ -1,0 +1,6 @@
+# A write to a target that stands still has the bound of pod-ws, 60 s, and not the
+# one of the route: the test of that bound must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test watch::tests::a_write_that_waits_ends_with_the_time_of_the_route \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- watch::tests::a_write_that_waits_ends_with_the_time_of_the_route'

@@ -1,9 +1,8 @@
 diff --git a/crates/pod-dial/src/stream.rs b/crates/pod-dial/src/stream.rs
-index 9af1a62f2..440ec6eec 100644
 --- a/crates/pod-dial/src/stream.rs
 +++ b/crates/pod-dial/src/stream.rs
-@@ -183,7 +183,7 @@ async fn copy(
-     let given = AtomicBool::new(false);
+@@ -191,7 +191,7 @@
+     let (given, look) = (AtomicBool::new(false), Look::default());
      let up = async {
          let mut reads = Reads::new(session.pool().clone(), CHUNK);
 -        let mut first = Some(first).filter(|first| !first.is_empty());

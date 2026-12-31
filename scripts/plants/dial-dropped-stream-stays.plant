@@ -1,0 +1,6 @@
+# A stream that its caller dropped holds its connection while the target takes no
+# bytes: the test of a dropped stream must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test watch::tests::a_dropped_stream_leaves_no_connection \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- watch::tests::a_dropped_stream_leaves_no_connection'

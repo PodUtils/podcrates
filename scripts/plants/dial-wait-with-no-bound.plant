@@ -1,0 +1,6 @@
+# A server can end the connections ahead with a wait of years: the test of its
+# bound must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test hold::tests::a_wait_of_the_server_has_a_bound \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- hold::tests::a_wait_of_the_server_has_a_bound'

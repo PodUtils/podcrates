@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/account.rs b/crates/pod-dial/src/account.rs
+--- a/crates/pod-dial/src/account.rs
++++ b/crates/pod-dial/src/account.rs
+@@ -59,7 +59,7 @@
+     /// signed in meanwhile is not signed out.
+     pub(crate) fn sign_out(&self, changes: u64, e: &Error) {
+         self.state.send_if_modified(|state| {
+-            let now = state.changes == changes;
++            let now = state.changes >= changes;
+             if now {
+                 state.signed_out = Some(e.clone());
+             }

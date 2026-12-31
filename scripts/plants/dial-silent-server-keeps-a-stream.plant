@@ -1,0 +1,6 @@
+# A server that is silent does not end an open stream: the test of a silent
+# server must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test watch::tests::a_silent_server_ends_the_stream_within_its_time \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- watch::tests::a_silent_server_ends_the_stream_within_its_time'

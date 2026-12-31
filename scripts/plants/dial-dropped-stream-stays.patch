@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/watch.rs b/crates/pod-dial/src/watch.rs
+--- a/crates/pod-dial/src/watch.rs
++++ b/crates/pod-dial/src/watch.rs
+@@ -112,7 +112,7 @@
+         loop {
+             let went = self.went.load(Ordering::SeqCst);
+             sleep(LEFT).await;
+-            if self.went.load(Ordering::SeqCst) == went {
++            if self.went.load(Ordering::SeqCst) < went {
+                 return;
+             }
+         }

@@ -1,18 +1,21 @@
 //! One target of a server, and its dial.
 
 use std::ffi::OsString;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use pod_core::backoff::CONNECT_TIMEOUT;
 use pod_core::{Class, Event, Events, NoEvents, Stage, Target as Far};
 use pod_ws::url::{Asking, WsUrl, dial_hearing};
-use pod_ws::{Headers, Limits, RelaySession, Trust, Way};
+use pod_ws::{ConnectError, Headers, Limits, RelaySession, Trust, Way};
 use tokio::sync::OnceCell;
 use tokio::time::Instant;
 
 use crate::command::For;
+use crate::guard::guarded;
 use crate::hold::{Ahead, Held, Place, Times};
+use crate::near::Near;
 use crate::{Config, Error, Stream, secret};
 
 /// The reader of the caller's environment: for the variables of the command.
@@ -53,6 +56,10 @@ const LAZY: (&str, &str, &str) = ("?dial=lazy", "X-Podportal-Dial", "lazy");
 /// The largest message of the server that a session takes.
 const MESSAGE: usize = 1 << 20;
 
+/// The defaults of [`Route::idle`] and [`Route::stall`].
+const IDLE: Duration = Duration::from_secs(60);
+pub(crate) const STALL: Duration = Duration::from_secs(900);
+
 /// What the caller brings to each dial.
 #[derive(Clone)]
 pub struct Route {
@@ -67,9 +74,15 @@ pub struct Route {
     pub variables: Arc<Variables>,
     /// The bound of each step of a dial: 20 s.
     pub limit: Duration,
-    /// The bound of a stream on which the server is silent: none. The server
-    /// sends a ping each 20 s.
+    /// The bound of a stream on which the server is silent: 60 s. The server
+    /// sends a ping each 20 s, also while its target takes no bytes, and this
+    /// end sends one after 20 s of silence. The time in which the caller takes
+    /// no bytes does not count.
     pub idle: Option<Duration>,
+    /// The bound of a write while the server lives and its target takes no
+    /// bytes: 15 minutes. The server has one too (`--stall-after`), and says
+    /// `target_stalled`.
+    pub stall: Duration,
     /// The times of a connection that waits ahead.
     pub ahead: Ahead,
 }
@@ -79,7 +92,8 @@ impl Route {
     /// the command.
     pub fn new(way: Way, trust: Trust) -> Route {
         let (events, variables) = (Arc::new(NoEvents), Arc::new(|_: &str| None));
-        Route { way, trust, events, variables, limit: CONNECT_TIMEOUT, idle: None, ahead: Ahead::default() }
+        let (limit, idle, ahead) = (CONNECT_TIMEOUT, Some(IDLE), Ahead::default());
+        Route { way, trust, events, variables, limit, idle, stall: STALL, ahead }
     }
 }
 
@@ -87,6 +101,7 @@ impl std::fmt::Debug for Route {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut shown = f.debug_struct("Route");
         shown.field("way", &self.way).field("trust", &self.trust).field("limit", &self.limit).field("idle", &self.idle);
+        shown.field("stall", &self.stall);
         shown.finish_non_exhaustive()
     }
 }
@@ -97,14 +112,16 @@ impl std::fmt::Debug for Route {
 pub struct Target(pub(crate) Arc<Inner>);
 
 pub(crate) struct Inner {
-    config: Arc<Config>,
+    pub(crate) config: Arc<Config>,
     name: String,
     url: WsUrl,
     /// The roots of the route, with those of the config.
     trust: OnceCell<Trust>,
     /// The proxy of the last dial, for its event.
     proxy: Mutex<Option<String>>,
-    route: Route,
+    /// The last dial did not reach the server.
+    dark: AtomicBool,
+    pub(crate) route: Route,
     pub(crate) place: Place,
 }
 
@@ -115,6 +132,8 @@ pub(crate) struct Dialed {
     pub(crate) lazy: bool,
     /// When the command of the config succeeded for it.
     pub(crate) proved: Instant,
+    /// The count of the changes for the user before it.
+    pub(crate) changes: u64,
 }
 
 impl std::fmt::Debug for Target {
@@ -125,7 +144,7 @@ impl std::fmt::Debug for Target {
 
 impl Target {
     /// The target `name` of the server of `config`. Nothing is dialed.
-    pub fn new(config: Arc<Config>, name: &str, route: Route) -> Result<Target, Error> {
+    pub fn new(config: Arc<Config>, name: &str, mut route: Route) -> Result<Target, Error> {
         pod_core::names::check_named(name, "the name of a target")
             .map_err(|why| Error::new("usage", Stage::Host, Class::Usage, why))?;
         let mut url = config.url.clone();
@@ -133,7 +152,10 @@ impl Target {
         let prove = config.runs.as_ref().and_then(|runs| runs.command.proof);
         let times = Times { ahead: route.ahead, prove };
         let (trust, proxy, place, name) = (OnceCell::new(), Mutex::default(), Place::new(times), name.to_string());
-        Ok(Target(Arc::new(Inner { config, name, url, trust, proxy, route, place })))
+        if !url.tls {
+            route.way.dial = Arc::new(Near(route.way.dial.clone()));
+        }
+        Ok(Target(Arc::new(Inner { config, name, url, trust, proxy, dark: AtomicBool::new(false), route, place })))
     }
 
     /// The name of the target.
@@ -154,7 +176,8 @@ impl Target {
     /// A stream over a new connection, whether or not one waits: for a caller
     /// that wants fresh credentials.
     pub async fn dial(&self) -> Result<Stream, Error> {
-        let dialed = self.0.dial(false).await?;
+        // On the heap: the future of a caller stays small.
+        let dialed = Box::pin(self.0.dial(false)).await?;
         self.0.say(event::DIALED, "a connection is open");
         Ok(Stream::start(self.0.clone(), dialed.session, false))
     }
@@ -176,12 +199,11 @@ impl Inner {
         self.route.events.event(Event::warn(kind, format!("{}: {e}", self.name)));
     }
 
-    /// One run of the command for the proof.
+    /// When the command last proved the right to a connection that waits: a
+    /// success of the last half of the time between two proofs, or a new one.
     pub(crate) async fn prove(&self) -> Result<Instant, Error> {
-        if let Some(runs) = &self.config.runs {
-            runs.run(For::Proof, &self.route.variables).await?;
-        }
-        Ok(Instant::now())
+        let Some(runs) = &self.config.runs else { return Ok(Instant::now()) };
+        runs.prove(self.place.times.prove.unwrap_or_default() / 2, &self.route.variables).await
     }
 
     /// The roots of the route, and those of the `ca_file` of the config: a
@@ -191,9 +213,12 @@ impl Inner {
         let Some(file) = self.config.ca_file.clone() else { return Ok(self.route.trust.clone()) };
         let (tls, trust) = (self.route.way.tls.clone(), self.route.trust.clone());
         // The stores of the system are files, or a service of the host.
-        let read = tokio::task::spawn_blocking(move || Trust::caller(tls.client_config(&both(&tls, &trust, &file)?)?));
-        let read = read.await.map_err(|_| Error::config("the read of the ca_file did not end"))?;
-        read.map_err(|e| Error::config(format!("the ca_file: {e}")))
+        let read = tokio::task::spawn_blocking(move || {
+            guarded(&file)?;
+            let trust = || Trust::caller(tls.client_config(&both(&tls, &trust, &file)?)?);
+            trust().map_err(|e| Error::config(format!("the ca_file: {e}")))
+        });
+        read.await.map_err(|_| Error::config("the read of the ca_file did not end"))?
     }
 
     /// Say which proxy the dials take, when it is another one than before.
@@ -207,25 +232,51 @@ impl Inner {
     }
 
     /// A new session. The server refused the credentials: the command runs one
-    /// time again, as a cookie can end between two dials.
+    /// time again, as a cookie can end between two dials. A second refusal is the
+    /// answer to each later dial for a time, with no run and no dial.
     pub(crate) async fn dial(&self, lazy: bool) -> Result<Dialed, Error> {
-        match self.once(lazy, For::Dial).await {
-            Err(e) if e.of_credentials() => {
-                self.warn(event::REFUSED, &e);
-                if self.config.runs.is_none() {
-                    return Err(e);
-                }
-                self.once(lazy, For::Refused).await
-            }
-            dialed => dialed,
+        let account = &self.config.account;
+        if let Some(e) = account.braked(&self.name) {
+            return Err(e);
         }
+        let changes = account.changes();
+        let mut dialed = self.once(lazy, For::Dial).await;
+        if let Some(e) = dialed.as_ref().err().filter(|e| e.of_credentials()) {
+            self.warn(event::REFUSED, e);
+            if self.config.runs.is_some() {
+                dialed = self.once(lazy, For::Refused).await;
+            }
+        }
+        match &dialed {
+            Ok(_) => account.took(&self.name),
+            // A change meanwhile is a new sign-in, which nobody refused.
+            Err(e) if e.of_credentials() && account.changes() == changes => account.refused(&self.name, e),
+            Err(_) => {}
+        }
+        self.dark.store(dialed.as_ref().is_err_and(Error::of_network), Ordering::SeqCst);
+        dialed
+    }
+
+    /// Whether the server can be reached at all, after a dial that did not reach
+    /// it: a host with no network must not run the command for each try.
+    async fn lit(&self, way: &Way) -> Result<(), Error> {
+        if self.config.runs.is_none() || !self.dark.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        let tcp = way.tcp(&self.url.host, self.url.port, self.route.limit).await;
+        tcp.map(drop).map_err(|e| Error::dial(&self.url, &ConnectError::Dial(e)))
     }
 
     async fn once(&self, lazy: bool, why: For) -> Result<Dialed, Error> {
-        let secrets = secret::headers(&self.config, why, &self.route.variables).await?;
-        let proved = Instant::now();
+        // A config that cannot work runs no command.
+        let trust = self.trust.get_or_try_init(|| self.trusted()).await?;
+        self.tell_proxy(&self.route.way);
+        self.lit(&self.route.way).await?;
+        let changes = self.config.account.changes();
+        let secrets = Arc::new(secret::headers(&self.config, why, &self.route.variables).await?);
+        let (proved, given) = (Instant::now(), secrets.clone());
         // In cleartext to the loopback alone: the config takes no other ws://.
-        let headers = Headers::new(move |_| secrets.clone()).in_cleartext(true);
+        let headers = Headers::new(move |_| given.to_vec()).in_cleartext(true);
         let way = self.route.way.clone().with_headers(headers);
         let mut url = self.url.clone();
         if lazy {
@@ -234,13 +285,13 @@ impl Inner {
         let limits = Limits { message: MESSAGE, frame: MESSAGE };
         // An upgrade does not go over HTTP/2.
         let asking = Asking { alpn: &[b"http/1.1"], limits, ..Asking::default() };
-        let times = (self.route.limit, self.route.idle);
-        let trust = self.trust.get_or_try_init(|| self.trusted()).await?;
-        self.tell_proxy(&way);
+        // The silence of the server is the look of the stream or of the wait.
+        let times = (self.route.limit, None);
         let dialed = dial_hearing(&url, &asking, LAZY.1, &way, trust, times).await;
-        let (session, heard) = dialed.map_err(|e| Error::dial(&self.url, &e))?;
+        let (session, heard) = dialed.map_err(|e| Error::dial(&self.url, &e).masked(&secrets))?;
+        let session = session.with_write_timeout(self.route.stall);
         let lazy = lazy && heard.is_some_and(|heard| heard.eq_ignore_ascii_case(LAZY.2));
-        Ok(Dialed { session: Arc::new(session), lazy, proved })
+        Ok(Dialed { session: Arc::new(session), lazy, proved, changes })
     }
 }
 

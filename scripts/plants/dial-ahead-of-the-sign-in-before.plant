@@ -1,0 +1,6 @@
+# A connection from before a new sign-in is given to a caller after it: the test of
+# a change must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test hold::tests::a_connection_from_before_a_change_is_given_to_nobody \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- hold::tests::a_connection_from_before_a_change_is_given_to_nobody'

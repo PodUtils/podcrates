@@ -207,6 +207,88 @@ async fn no_error_and_no_event_has_a_secret() {
     assert!(!shown.contains(TOKEN) && shown.contains("not shown"), "{shown}");
 }
 
+/// A gate that quotes the value of a cookie, and not its name.
+#[test]
+fn a_part_of_a_secret_is_masked_too() {
+    let value = "session=a-made-up-value; b=\"another-made-up\"".to_string();
+    let e = Error::lost("no session a-made-up-value, nor another-made-up here");
+    let e = e.masked(&[("Cookie", zeroize::Zeroizing::new(value))]);
+    assert!(!e.to_string().contains("made-up"), "{e}");
+}
+
+/// A dialer that writes down where it goes.
+struct Noting(Arc<dyn pod_core::Dial>, Arc<Mutex<Vec<String>>>, Option<String>);
+
+impl pod_core::Dial for Noting {
+    fn label(&self) -> String {
+        self.0.label()
+    }
+
+    fn proxy_label(&self, _: &Far) -> Option<String> {
+        self.2.clone()
+    }
+
+    fn dial<'a>(
+        &'a self,
+        target: &'a Far,
+        deadline: Instant,
+    ) -> pod_core::dial::BoxFuture<'a, Result<pod_core::Connected, pod_core::Failure>> {
+        self.1.lock().unwrap().push(target.to_string());
+        self.0.dial(target, deadline)
+    }
+}
+
+/// `ws://` sends the token in cleartext. A name of the loopback goes to no
+/// resolver, which could name another host, and no dial goes to a proxy.
+#[tokio::test]
+async fn cleartext_goes_to_this_host_whatever_a_resolver_says() {
+    pod_testkit::need_loopback!();
+    let (dir, host) = (Dir::new("near"), Host::new().await);
+    let served = Served::new(settings(host.at)).await;
+    dir.file("token", TOKEN);
+    let port = served.at.port();
+    for name in ["portal.localhost", "localhost", "LOCALHOST.", "127.0.0.1"] {
+        for proxy in [None, Some("http://proxy.example:3128".to_string())] {
+            let json = format!(r#"{{"url": "ws://{name}:{port}/ws", "headers": {{"X-Token": {{"file": "token"}}}}}}"#);
+            let config = Config::parse(json.as_bytes(), &dir.0).unwrap();
+            let (mut route, _) = route();
+            let went = Arc::new(Mutex::new(Vec::new()));
+            route.way.dial = Arc::new(Noting(route.way.dial.clone(), went.clone(), proxy.clone()));
+            let target = Target::new(Arc::new(config), "vm", route).unwrap();
+            if proxy.is_none() {
+                login(&mut target.open().await.unwrap()).await;
+                assert_eq!(*went.lock().unwrap(), [format!("127.0.0.1:{port}")], "{name}");
+            } else {
+                let e = target.open().await.unwrap_err();
+                assert_eq!((e.word(), e.exit_code(), went.lock().unwrap().len()), ("config", 78, 0), "{name}: {e}");
+            }
+        }
+    }
+}
+
+/// Whoever can write the file of a certificate authority reads each secret.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_ca_file_that_each_user_can_change_is_refused() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = Dir::new("ca-open");
+    let path = dir.file("ca.pem", &certificate().0.pem());
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o646)).unwrap();
+    let (target, _) = at(&dir, r#"{"url": "wss://h.invalid/ws", "ca_file": "ca.pem"}"#, ProxyChoice::Direct);
+    let e = target.open().await.unwrap_err();
+    assert_eq!((e.word(), e.exit_code()), ("config", 78), "{e}");
+    assert!(e.to_string().contains("each user"), "{e}");
+}
+
+/// A mux has many of them at one time.
+#[test]
+fn the_futures_of_a_caller_are_small() {
+    let dir = Dir::new("small");
+    let (target, _) = client(&dir, "127.0.0.1:9".parse().unwrap());
+    let sizes = (size_of_val(&target.open()), size_of_val(&target.dial()));
+    assert!(sizes.0 <= 512 && sizes.1 <= 512, "{sizes:?}");
+}
+
 /// The credentials of a command.
 #[cfg(unix)]
 mod command {
@@ -230,6 +312,40 @@ mod command {
         std::fs::read_to_string(dir.0.join("runs")).unwrap()
     }
 
+    /// A host with no network: the tries after the first one run no command.
+    #[tokio::test]
+    async fn a_server_out_of_reach_costs_one_run() {
+        pod_testkit::need_loopback!();
+        let (dir, host) = (Dir::new("dark"), Host::new().await);
+        let gone = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = gone.local_addr().unwrap();
+        drop(gone);
+        let (target, _) = with(&dir, at, TOKEN, TOKEN);
+        for _ in 0..5 {
+            assert_eq!(target.open().await.unwrap_err().word(), "network");
+        }
+        assert_eq!(runs(&dir), "dial\n");
+        let served = Served::at(at, settings(host.at));
+        login(&mut target.open().await.unwrap()).await;
+        assert_eq!((runs(&dir).as_str(), served.portal.status().opened_total), ("dial\ndial\n", 1));
+    }
+
+    /// A line break in the output is refused before a byte goes out.
+    #[tokio::test]
+    async fn an_output_cannot_write_a_header_of_its_own() {
+        pod_testkit::need_loopback!();
+        let dir = Dir::new("inject");
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        for value in ["made-up\\u000d\\u000aX-Evil:1", "made-up\\u0000", "made-up\\u000a"] {
+            let (target, _) = with(&dir, listener.local_addr().unwrap(), &format!("'{value}'"), "x");
+            let e = target.open().await.unwrap_err();
+            assert_eq!((e.word(), e.exit_code()), ("config", 78), "{value}: {e}");
+            assert!(!e.to_string().contains("made-up"), "{e}");
+        }
+        let quiet = tokio::time::timeout(Duration::from_millis(100), listener.accept()).await;
+        assert!(quiet.is_err(), "a connection came");
+    }
+
     /// A cookie ended between two dials: the command gives another one. A
     /// second refusal is the end, with no third run.
     #[tokio::test]
@@ -248,6 +364,16 @@ mod command {
         let mut held = target.hold();
         let ended = soon("the end", held.ended()).await;
         assert_eq!((ended.word(), ended.exit_code()), ("forbidden", 77), "a refusal ends the wait");
-        assert_eq!(runs(&dir), "dial\nrefused\n".repeat(2));
+        // A caller in a loop asks nobody: not the command, and not the server.
+        let refused = || served.portal.status().refused.values().sum::<u64>();
+        let before = refused();
+        for _ in 0..50 {
+            let e = target.open().await.unwrap_err();
+            assert!(e.word() == "forbidden" && e.wait().is_some_and(|wait| wait > Duration::ZERO), "{e:?}");
+        }
+        assert_eq!((runs(&dir).as_str(), refused()), ("dial\nrefused\n", before));
+        target.0.config.changed();
+        assert_eq!(target.open().await.unwrap_err().word(), "forbidden");
+        assert_eq!(runs(&dir), "dial\nrefused\n".repeat(2), "a change is a new try at once");
     }
 }

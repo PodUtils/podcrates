@@ -3,11 +3,14 @@
 //! signed out.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::time::Duration;
 
 use pod_ws::headers::Header;
 use tokio::sync::watch;
 use tokio::task::AbortHandle;
+use tokio::time::Instant;
 
+use crate::account::Account;
 use crate::command::{self, For};
 use crate::config::Command;
 use crate::target::Variables;
@@ -21,12 +24,17 @@ pub(crate) struct Runs {
     /// The task of a run has it until its program ended.
     turn: Arc<tokio::sync::Mutex<()>>,
     now: Mutex<Weak<Run>>,
-    signed_out: Mutex<Option<Error>>,
+    account: Arc<Account>,
+    /// The start of the last run that succeeded, and the count of the changes
+    /// then: a proof for each target of the config.
+    proved: Mutex<Option<(Instant, u64)>>,
 }
 
 /// One run, which ends with the last caller that waits for it.
 struct Run {
     why: For,
+    /// The count of the changes at its start.
+    changes: u64,
     done: watch::Receiver<Option<Output>>,
     task: AbortHandle,
 }
@@ -48,13 +56,24 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Runs {
-    pub(crate) fn new(command: Command) -> Arc<Runs> {
-        Arc::new(Runs { command, turn: Arc::default(), now: Mutex::default(), signed_out: Mutex::default() })
+    pub(crate) fn new(command: Command, account: Arc<Account>) -> Arc<Runs> {
+        Arc::new(Runs { command, turn: Arc::default(), now: Mutex::default(), account, proved: Mutex::default() })
     }
 
-    /// Something changed for the user: the command can run again.
-    pub(crate) fn changed(&self) {
-        *lock(&self.signed_out) = None;
+    /// When the command last succeeded: a success that is younger than `fresh`,
+    /// for whichever target, else a new run. So many targets ask one time.
+    pub(crate) async fn prove(self: &Arc<Runs>, fresh: Duration, variables: &Arc<Variables>) -> Result<Instant, Error> {
+        if let Some(e) = self.account.signed_out() {
+            return Err(e);
+        }
+        let last = *lock(&self.proved);
+        let changes = self.account.changes();
+        if let Some((at, _)) = last.filter(|(at, then)| *then == changes && at.elapsed() < fresh) {
+            return Ok(at);
+        }
+        let start = Instant::now();
+        self.run(For::Proof, variables).await?;
+        Ok(start)
     }
 
     /// The result of a run for `why`: of the one that runs now, where it serves,
@@ -62,12 +81,14 @@ impl Runs {
     /// else waits for.
     pub(crate) async fn run(self: &Arc<Runs>, why: For, variables: &Arc<Variables>) -> Output {
         loop {
-            if let Some(e) = &*lock(&self.signed_out) {
-                return Err(e.clone());
+            if let Some(e) = self.account.signed_out() {
+                return Err(e);
             }
             let run = {
                 let mut now = lock(&self.now);
-                let there = now.upgrade().filter(|run| run.done.borrow().is_none());
+                // A run from before a change can give what was before it.
+                let changes = self.account.changes();
+                let there = now.upgrade().filter(|run| run.changes == changes && run.done.borrow().is_none());
                 there.unwrap_or_else(|| {
                     let run = self.start(why, variables.clone());
                     *now = Arc::downgrade(&run);
@@ -84,18 +105,20 @@ impl Runs {
 
     fn start(self: &Arc<Runs>, why: For, variables: Arc<Variables>) -> Arc<Run> {
         let (tell, done) = watch::channel(None);
-        let runs = self.clone();
+        let (runs, changes) = (self.clone(), self.account.changes());
         let task = tokio::spawn(async move {
             let _turn = runs.turn.clone().lock_owned().await;
+            // The user can sign in while the command runs.
+            let (start, changes) = (Instant::now(), runs.account.changes());
             let ended = runs.once(why, &*variables).await;
-            if let Err(e) = &ended
-                && e.signed_out()
-            {
-                *lock(&runs.signed_out) = Some(e.clone());
+            match &ended {
+                Ok(_) => *lock(&runs.proved) = Some((start, changes)),
+                Err(e) if e.signed_out() => runs.account.sign_out(changes, e),
+                Err(_) => {}
             }
             tell.send_replace(Some(ended));
         });
-        Arc::new(Run { why, done, task: task.abort_handle() })
+        Arc::new(Run { why, changes, done, task: task.abort_handle() })
     }
 
     async fn once(&self, why: For, variables: &Variables) -> Output {

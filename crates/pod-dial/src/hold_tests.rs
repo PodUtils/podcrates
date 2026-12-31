@@ -181,6 +181,32 @@ async fn a_target_keeps_one_connection_ahead() {
     login(&mut target.open().await.unwrap()).await;
     assert_eq!(told.count(event::TAKEN), 1);
 }
+/// Something changed for the user: the connection that waits can be one of the
+/// sign-in before, so nobody gets it, and a new one comes.
+#[tokio::test]
+async fn a_connection_from_before_a_change_is_given_to_nobody() {
+    pod_testkit::need_loopback!();
+    let (dir, host) = (Dir::new("changed"), Host::new().await);
+    let served = Served::new(settings(host.at)).await;
+    let (target, told) = client(&dir, served.at);
+    let _held = target.hold();
+    told.until(event::WAITING, 1).await;
+    target.0.config.changed();
+    assert!(target.0.taken().is_none(), "a connection of the sign-in before");
+    told.until(event::LOST, 1).await;
+    told.until(event::WAITING, 2).await;
+    until("one connection ahead", || served.portal.status().ahead == 1).await;
+    assert!(target.0.taken().is_some());
+}
+
+/// A server that asks for a wait with no end does not stop the dials.
+#[test]
+fn a_wait_of_the_server_has_a_bound() {
+    let e = Error::lost("busy").waiting(Duration::from_secs(u64::MAX));
+    assert_eq!(pause(1, &e), WAIT_MOST);
+    assert!(pause(1, &Error::lost("x")) < Duration::from_secs(2));
+}
+
 /// The proof: the command of the config, run again while a connection waits.
 #[cfg(unix)]
 mod proof {
@@ -252,5 +278,26 @@ mod proof {
             .await;
         login(&mut target.open().await.unwrap()).await;
         assert_eq!((told.count(event::TAKEN), told.count(event::WAITING) >= 1), (1, true));
+    }
+
+    /// The command says "signed out" to one target: the connection of another one
+    /// of the same config is closed at once, long before its next proof.
+    #[tokio::test]
+    async fn signed_out_ends_the_wait_of_each_target() {
+        pod_testkit::need_loopback!();
+        let (dir, host) = (Dir::new("proof-out"), Host::new().await);
+        let served = Served::new(settings(host.at)).await;
+        let (target, told) = proving(&dir, served.at, Duration::from_secs(3600));
+        let mut held = target.hold();
+        told.until(event::WAITING, 1).await;
+        dir.file("proof", "exit 77");
+        let other = Target::new(target.0.config.clone(), "vm", crate::testing::route().0).unwrap();
+        let runs = other.0.config.runs.as_ref().unwrap();
+        let e = runs.prove(Duration::ZERO, &other.0.route.variables).await.unwrap_err();
+        assert!(e.signed_out(), "{e}");
+        assert!(target.0.taken().is_none(), "a connection of a user who is signed out");
+        let ended = soon("the end", held.ended()).await;
+        assert_eq!((ended.word(), ended.exit_code()), ("signed_out", 77));
+        until("no connection ahead", || served.portal.status().ahead == 0).await;
     }
 }

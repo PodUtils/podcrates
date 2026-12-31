@@ -1,0 +1,6 @@
+# Each target of a config has a run of its own for the proof: the test of a young
+# success must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test runs::tests::a_young_success_is_the_proof_of_each_target \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- runs::tests::a_young_success_is_the_proof_of_each_target'

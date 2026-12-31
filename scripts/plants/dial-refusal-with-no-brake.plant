@@ -1,0 +1,6 @@
+# A caller in a loop runs the command and asks the server for each try after a
+# refusal: the test of a refused credential must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test target::tests::command::a_refused_credential_is_one_more_run_of_the_command \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- target::tests::command::a_refused_credential_is_one_more_run_of_the_command'

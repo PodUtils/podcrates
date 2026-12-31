@@ -11,12 +11,14 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use pod_ws::close::{close_code_and_reason, code};
-use pod_ws::frame::OPCODE_CLOSE;
+use pod_ws::frame::{OPCODE_CLOSE, OPCODE_TEXT};
 use pod_ws::{Reads, SessionError};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt as _, DuplexStream, ReadBuf, ReadHalf, WriteHalf};
+use tokio::sync::watch;
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::target::{Inner, Session, event};
+use crate::watch::Look;
 use crate::{Error, Sent, error};
 
 /// The most first bytes that a stream keeps for its second dial. A caller that
@@ -39,15 +41,14 @@ const ANSWER: Duration = Duration::from_secs(10);
 const SSH: &[u8] = b"SSH-";
 /// The reason of the Close of a connection that waited for its longest time.
 const OVER: &str = "ahead_over";
-/// The payload of the ping behind the first message. The server answers it when
-/// it wrote that message to the connection of the target, and not before.
-const REACHED: &[u8] = b"reached";
 
 /// The bytes of a target. A read after the end gives the end, or the [`Error`]
 /// of a connection that broke ([`Error::of`]).
 pub struct Stream {
     pipe: DuplexStream,
     end: End,
+    /// Its drop tells the task that the caller is gone.
+    _here: watch::Sender<()>,
 }
 
 /// How a [`Stream`] ended, for a caller that gave the stream away.
@@ -77,13 +78,14 @@ impl Stream {
         let (pipe, far) = tokio::io::duplex(PIPE);
         let end = End::default();
         let told = end.clone();
+        let (here, gone) = watch::channel(());
         tokio::spawn(async move {
             let (read, mut write) = tokio::io::split(far);
             // The end first: the reader looks for it at the end of the pipe.
-            told.set(carry(&inner, session, waited, read, &mut write).await);
+            told.set(carry(&inner, (session, waited), (read, &mut write), gone).await);
             let _ = write.shutdown().await;
         });
-        Stream { pipe, end }
+        Stream { pipe, end, _here: here }
     }
 
     /// How the stream ends, for a caller that gives the stream away.
@@ -151,21 +153,27 @@ impl Ended {
 /// Copy until the stream ends, over one more session where that is right.
 async fn carry(
     inner: &Inner,
-    mut session: Session,
-    mut waited: bool,
-    mut read: ReadHalf<DuplexStream>,
-    write: &mut WriteHalf<DuplexStream>,
+    (mut session, mut waited): (Session, bool),
+    (mut read, write): (ReadHalf<DuplexStream>, &mut WriteHalf<DuplexStream>),
+    mut gone: watch::Receiver<()>,
 ) -> Result<(), Error> {
     let early = Early(Mutex::new(waited.then(Vec::new)));
     let (mut first, mut before) = (Vec::new(), Sent::No);
     loop {
-        let (ended, sent) = copy(&session, &mut read, write, (&early, first), waited).await;
+        let copy = copy(&session, (&mut read, write), (&early, first), (waited, inner.route.idle), &mut gone);
+        let (ended, sent) = copy.await;
         let sent = sent.max(before);
         let Some(again) = early.again(&ended) else { return ended.result().map_err(|e| e.with_sent(sent)) };
         if let Err(e) = ended.result() {
             inner.warn(event::AGAIN, &e);
         }
-        session = inner.dial(false).await.map_err(|e| e.with_sent(sent))?.session;
+        let dialed = tokio::select! {
+            // On the heap: a stream that does not dial again keeps no room for it.
+            dialed = async { Box::pin(inner.dial(false)).await } => dialed,
+            // Nobody needs the second connection.
+            _ = gone.changed() => return Ok(()),
+        };
+        session = dialed.map_err(|e| e.with_sent(sent))?.session;
         (first, before, waited) = (again, sent, false);
     }
 }
@@ -175,12 +183,12 @@ async fn carry(
 /// the target.
 async fn copy(
     session: &Session,
-    read: &mut ReadHalf<DuplexStream>,
-    write: &mut WriteHalf<DuplexStream>,
+    (read, write): (&mut ReadHalf<DuplexStream>, &mut WriteHalf<DuplexStream>),
     (early, first): (&Early, Vec<u8>),
-    waited: bool,
+    (waited, idle): (bool, Option<Duration>),
+    gone: &mut watch::Receiver<()>,
 ) -> (Ended, Sent) {
-    let given = AtomicBool::new(false);
+    let (given, look) = (AtomicBool::new(false), Look::default());
     let up = async {
         let mut reads = Reads::new(session.pool().clone(), CHUNK);
         let mut first = Some(first).filter(|first| !first.is_empty());
@@ -193,7 +201,7 @@ async fn copy(
                 early.stop();
                 // A WebSocket has no half-close. The server still sends what the
                 // target sent before.
-                let _ = session.send_close(code::NORMAL, "").await;
+                let _ = timeout(LINGER, session.send_close(code::NORMAL, "")).await;
                 sleep(LINGER).await;
                 return Ended::Local;
             }
@@ -201,8 +209,9 @@ async fn copy(
             let behind = !given.swap(true, Ordering::SeqCst);
             let mut sent = session.send_body(bytes).await;
             if behind && sent.is_ok() {
-                sent = session.send_ping(REACHED).await;
+                sent = look.first_went(session).await;
             }
+            look.went.fetch_add(1, Ordering::SeqCst);
             if let Err(e) = sent {
                 // The Close of the server, if one is here, says why.
                 sleep(CLOSE).await;
@@ -212,7 +221,10 @@ async fn copy(
     };
     let down = async {
         loop {
-            let message = match session.read_message().await {
+            look.listens(true);
+            let message = session.read_message().await;
+            look.listens(false);
+            let message = match message {
                 Ok(message) => message,
                 Err(SessionError::ClosedWithoutClose(_)) if session.close_sent() => return Ended::Local,
                 Err(e) => return Ended::Lost(Error::session(&e)),
@@ -220,6 +232,10 @@ async fn copy(
             if message.opcode == OPCODE_CLOSE {
                 let (code, reason) = close_code_and_reason(&message.body);
                 return Ended::Closed(code, reason);
+            }
+            if message.opcode == OPCODE_TEXT {
+                // A target's bytes are binary: this is another server.
+                return Ended::Lost(Error::lost("the server sent text, and the bytes of a target are binary"));
             }
             if message.body.is_empty() {
                 continue;
@@ -236,10 +252,12 @@ async fn copy(
         ended = down => ended,
         ended = up => ended,
         ended = silent(session), if waited => ended,
+        e = look.silent(session, idle) => Ended::Lost(e),
+        () = look.left(gone) => Ended::Local,
     };
     let sent = if !given.into_inner() || (waited && ended.reached_nothing()) {
         Sent::No
-    } else if session.take_pongs().iter().any(|(payload, _)| payload == REACHED) {
+    } else if look.reached(session) {
         Sent::Yes
     } else {
         Sent::Unknown

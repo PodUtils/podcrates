@@ -11,6 +11,7 @@ use pod_ws::url::WsUrl;
 use serde::Deserialize;
 
 use crate::Error;
+use crate::account::Account;
 use crate::runs::Runs;
 
 /// The most bytes of a config.
@@ -53,10 +54,11 @@ pub struct Config {
     /// Each secret header of a file.
     pub(crate) files: Vec<(&'static str, PathBuf)>,
     pub(crate) runs: Option<Arc<Runs>>,
+    pub(crate) account: Arc<Account>,
 }
 
 /// The command that gives secret headers.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(crate) struct Command {
     pub(crate) program: PathBuf,
     pub(crate) args: Vec<String>,
@@ -71,6 +73,15 @@ pub(crate) struct Command {
     /// Its success proves the right to a connection that waits, and it runs
     /// again after this time.
     pub(crate) proof: Option<Duration>,
+}
+
+/// With no word of the command: a user can put a secret there.
+impl std::fmt::Debug for Command {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut shown = f.debug_struct("Command");
+        shown.field("program", &self.program).field("args", &self.args.len()).field("headers", &self.headers);
+        shown.field("limit", &self.limit).field("proof", &self.proof).finish_non_exhaustive()
+    }
 }
 
 #[derive(Deserialize)]
@@ -135,9 +146,10 @@ impl Config {
         let files = of_files.iter().copied().zip(raw.headers.into_values());
         let files = files.map(|(name, Source::File(path))| (name, dir.join(path))).collect();
         let command = raw.command.map(|command| command.checked(of_command.to_vec(), dir)).transpose()?;
-        let runs = command.map(Runs::new);
+        let account = Arc::<Account>::default();
+        let runs = command.map(|command| Runs::new(command, account.clone()));
         let ca_file = raw.ca_file.map(|path| dir.join(path));
-        Ok(Config { url, origin: raw.origin, ca_file, files, runs })
+        Ok(Config { url, origin: raw.origin, ca_file, files, runs, account })
     }
 
     /// The URL of the server, for a line.
@@ -145,13 +157,13 @@ impl Config {
         self.url.shown()
     }
 
-    /// Something changed for the user, as a new sign-in. After the command said
-    /// `signed_out`, it does not run before this call: each dial gives that
-    /// error again.
+    /// Something changed for the user, as a new sign-in or a sign-out. After the
+    /// command said `signed_out`, it does not run before this call: each dial
+    /// gives that error again. Each connection that waits ahead is closed, as it
+    /// can be one of another sign-in, and a target that was refused is dialed
+    /// again at once.
     pub fn changed(&self) {
-        if let Some(runs) = &self.runs {
-            runs.changed();
-        }
+        self.account.changed();
     }
 }
 

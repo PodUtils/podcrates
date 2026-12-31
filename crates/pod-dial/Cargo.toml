@@ -31,6 +31,10 @@ zeroize = { workspace = true }
 # The end of the process group of the command.
 libc = "0.2"
 
+[target.'cfg(windows)'.dependencies]
+# The end of the job of the command.
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects"] }
+
 [dev-dependencies]
 # The server.
 pod-portal = { workspace = true }

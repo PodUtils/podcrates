@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/target.rs b/crates/pod-dial/src/target.rs
+--- a/crates/pod-dial/src/target.rs
++++ b/crates/pod-dial/src/target.rs
+@@ -214,7 +214,7 @@
+         let (tls, trust) = (self.route.way.tls.clone(), self.route.trust.clone());
+         // The stores of the system are files, or a service of the host.
+         let read = tokio::task::spawn_blocking(move || {
+-            guarded(&file)?;
++            let _ = guarded(&file);
+             let trust = || Trust::caller(tls.client_config(&both(&tls, &trust, &file)?)?);
+             trust().map_err(|e| Error::config(format!("the ca_file: {e}")))
+         });

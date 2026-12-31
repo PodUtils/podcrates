@@ -108,7 +108,7 @@ async fn nothing_runs_after_signed_out_until_something_changed() {
         assert_eq!((e.word(), e.exit_code(), e.said()), ("signed_out", 77, Some("Signed out: sign in again")));
     }
     assert_eq!(started(&dir).len(), 1, "the command was asked again");
-    runs.changed();
+    runs.account.changed();
     dir.file("ends", "exit 1");
     for _ in 0..2 {
         let e = runs.run(For::Dial, &variables()).await.unwrap_err();
@@ -127,4 +127,54 @@ async fn a_run_past_its_limit_is_a_failure_for_now() {
     let e = soon("the limit", runs.run(For::Dial, &variables())).await.unwrap_err();
     assert_eq!((e.word(), e.exit_code()), ("credentials", 75), "{e}");
     assert!(e.to_string().contains("within 1 s"), "{e}");
+}
+
+/// The user signs in while a run says "signed out": the next run goes, and it is
+/// not the one from before the change.
+#[tokio::test]
+async fn a_change_during_a_run_is_not_undone_by_its_end() {
+    let dir = Dir::new("runs-changed");
+    dir.file("ends", "exit 77");
+    let runs = runs(&dir, ". ./ends");
+    let before = call(&runs, For::Dial);
+    until("the start", || started(&dir).len() == 1).await;
+    runs.account.changed();
+    let after = call(&runs, For::Dial);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(started(&dir).len(), 1, "two runs at one moment");
+    dir.file("go", "");
+    assert!(soon("the old run", before).await.unwrap().unwrap_err().signed_out());
+    let _ = soon("the new run", after).await.unwrap();
+    assert_eq!(started(&dir).len(), 2, "the run from before the change served a caller after it");
+    // The second run was after the change, so its word holds.
+    assert!(runs.account.signed_out().is_some());
+
+    let dir = Dir::new("runs-changed-alone");
+    dir.file("ends", "exit 77");
+    let runs = self::runs(&dir, ". ./ends");
+    let before = call(&runs, For::Dial);
+    until("the start", || started(&dir).len() == 1).await;
+    runs.account.changed();
+    dir.file("go", "");
+    assert!(soon("the old run", before).await.unwrap().unwrap_err().signed_out());
+    assert!(runs.account.signed_out().is_none(), "a user who signed in is signed out");
+}
+
+/// A success of the command is the proof for each target of the config, until it
+/// is old or something changed.
+#[tokio::test]
+async fn a_young_success_is_the_proof_of_each_target() {
+    let dir = Dir::new("runs-proof");
+    dir.file("go", "");
+    let runs = runs(&dir, GIVES);
+    let fresh = Duration::from_secs(60);
+    runs.run(For::Dial, &variables()).await.unwrap();
+    for _ in 0..5 {
+        runs.prove(fresh, &variables()).await.unwrap();
+    }
+    assert_eq!(started(&dir), ["dial"]);
+    runs.prove(Duration::ZERO, &variables()).await.unwrap();
+    runs.account.changed();
+    runs.prove(fresh, &variables()).await.unwrap();
+    assert_eq!(started(&dir), ["dial", "proof", "proof"]);
 }

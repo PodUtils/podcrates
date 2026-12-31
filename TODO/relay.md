@@ -19947,7 +19947,8 @@ and Linux, with the secret headers from a private file or from a command.
 2. podssh links it as a kind of dial of `podssh mux`, in its own repository.
 3. podssh measures a login with nothing ahead and with one ahead against the marks: 2.7 s and 1.8 s.
 
-On Windows, a run of the command that is given up ends the command alone, and not the programs that it started.
+4. A review that tries to break it: the secrets, the runs and the dials after a refusal, a connection ahead that outlives its sign-in, a
+   dead network and a target that stands still. Each guard has a test and a plant (`dial-*`).
 
 ## Prove
 

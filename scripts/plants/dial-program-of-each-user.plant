@@ -1,0 +1,5 @@
+# A program that each user can write runs: the test of it must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test command::tests::a_program_that_each_user_can_change_does_not_run \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- command::tests::a_program_that_each_user_can_change_does_not_run'

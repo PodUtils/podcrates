@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/command.rs b/crates/pod-dial/src/command.rs
+--- a/crates/pod-dial/src/command.rs
++++ b/crates/pod-dial/src/command.rs
+@@ -214,7 +214,7 @@
+     while let Ok(n @ 1..) = from.read(&mut out[*len..]).await {
+         *len += n;
+         if *len == out.len() {
+-            return Err(Over);
++            return Ok(());
+         }
+     }
+     Ok(())

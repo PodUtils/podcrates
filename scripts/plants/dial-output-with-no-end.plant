@@ -1,0 +1,6 @@
+# A program that writes without an end runs until its limit: the test of it must
+# fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test command::tests::an_output_with_no_end_ends_the_run \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- command::tests::an_output_with_no_end_ends_the_run'

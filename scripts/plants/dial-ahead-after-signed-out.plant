@@ -1,0 +1,6 @@
+# A connection waits on after the command said "signed out" to another target of the
+# config: the test of it must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test hold::tests::proof::signed_out_ends_the_wait_of_each_target \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- hold::tests::proof::signed_out_ends_the_wait_of_each_target'
