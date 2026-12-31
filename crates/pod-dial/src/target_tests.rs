@@ -207,6 +207,52 @@ async fn no_error_and_no_event_has_a_secret() {
     assert!(!shown.contains(TOKEN) && shown.contains("not shown"), "{shown}");
 }
 
+/// A server that answers wrongly, slowly, with a huge head or with a redirect:
+/// each dial ends soon, follows nothing, and shows no secret.
+#[tokio::test]
+async fn a_wrong_answer_ends_the_dial() {
+    pod_testkit::need_loopback!();
+    let huge = format!("HTTP/1.1 101 X\r\nX-Fill: {}", "a".repeat(1 << 20));
+    let answers = [
+        (huge.as_str(), "http"),
+        ("\u{0}\u{1}\u{2} no HTTP\r\n\r\n", "http"),
+        ("HTTP/1.1 101 X\r\nUpgrade: websocket\r\nSec-WebSocket-Accept: wrong\r\n\r\n", "http"),
+        ("", "http"),
+        ("HTTP/1.1 302 X\r\nLocation: http://127.0.0.1:9/login?back=made-up-query\r\n\r\n", "sign_in"),
+        ("HTTP/1.1 408 X\r\nContent-Length: 0\r\n\r\n", "http"),
+    ];
+    for (n, (answer, word)) in answers.into_iter().enumerate() {
+        let dir = Dir::new(&format!("wrong-{n}"));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (target, told) = client(&dir, listener.local_addr().unwrap());
+        let answer = answer.to_string();
+        let server = tokio::spawn(async move {
+            let (mut tcp, _) = listener.accept().await.unwrap();
+            let _ = tcp.read(&mut vec![0; 4096]).await;
+            let _ = tcp.write_all(answer.as_bytes()).await;
+        });
+        let e = soon("the end of the dial", target.open()).await.unwrap_err();
+        assert_eq!(e.word(), word, "{n}: {e}");
+        assert!(e.to_string().len() <= 300 && !format!("{e} {}", told.text()).contains("made-up"), "{n}: {e}");
+        let _ = server.await;
+    }
+
+    // One byte for each part of the limit, with no end.
+    let (dir, listener) = (Dir::new("wrong-slow"), TcpListener::bind("127.0.0.1:0").await.unwrap());
+    let (mut target, _) = client(&dir, listener.local_addr().unwrap());
+    Arc::get_mut(&mut target.0).unwrap().route.limit = Duration::from_millis(600);
+    tokio::spawn(async move {
+        let (mut tcp, _) = listener.accept().await.unwrap();
+        while tcp.write_all(b"H").await.is_ok() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    });
+    let start = std::time::Instant::now();
+    let e = soon("the limit", target.open()).await.unwrap_err();
+    assert_eq!((e.word(), e.exit_code()), ("network", 75), "{e}");
+    assert!(start.elapsed() < Duration::from_secs(10), "{:?}", start.elapsed());
+}
+
 /// A gate that quotes the value of a cookie, and not its name.
 #[test]
 fn a_part_of_a_secret_is_masked_too() {

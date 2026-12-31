@@ -6,7 +6,7 @@ diff --git a/crates/pod-dial/src/runs.rs b/crates/pod-dial/src/runs.rs
          let last = *lock(&self.proved);
          let changes = self.account.changes();
 -        if let Some((at, _)) = last.filter(|(at, then)| *then == changes && at.elapsed() < fresh) {
-+        if let Some((at, _)) = last.filter(|(at, then)| *then == changes && at.elapsed() < fresh / 1000) {
++        if let Some((at, _)) = last.filter(|(at, then)| *then == changes && at.elapsed() > fresh) {
              return Ok(at);
          }
          let start = Instant::now();
