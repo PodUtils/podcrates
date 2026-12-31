@@ -278,13 +278,19 @@ pub(crate) async fn udp_checked(
     if query.len() < DNS_HEADER || query.len() > usize::from(u16::MAX) {
         return Err("not a DNS message".to_string().into());
     }
-    let socket = net.datagrams().await.map_err(|e| e.chain())?;
-    let deadline = tokio::time::Instant::now() + limit;
+    let deadline = Instant::now() + limit;
+    let socket = tokio::time::timeout_at(deadline, net.datagrams())
+        .await
+        .map_err(|_| "the UDP socket did not open in time".to_string())?
+        .map_err(|e| e.chain())?;
     let mut buf = vec![0u8; 4096];
     let mut sends = 0u32;
     let mut first: Option<std::time::Instant> = None;
     loop {
-        pod_core::datagrams::send_to(socket.as_ref(), query, server).await.map_err(|e| e.to_string())?;
+        tokio::time::timeout_at(deadline, pod_core::datagrams::send_to(socket.as_ref(), query, server))
+            .await
+            .map_err(|_| "the UDP socket could not send in time".to_string())?
+            .map_err(|e| e.to_string())?;
         sends += 1;
         first.get_or_insert_with(std::time::Instant::now);
         let again = (tokio::time::Instant::now() + resend).min(deadline);
@@ -294,7 +300,12 @@ pub(crate) async fn udp_checked(
                     let took = first.filter(|_| sends == 1).map(|at| at.elapsed());
                     return Ok((buf[..n].to_vec(), took));
                 }
-                Ok(Ok((_, from))) => silent &= from != server,
+                Ok(Ok((_, from))) => {
+                    silent &= from != server;
+                    if Instant::now() >= again {
+                        break;
+                    }
+                }
                 Ok(Err(e)) => return Err(e.to_string().into()),
                 Err(_) => break,
             }
