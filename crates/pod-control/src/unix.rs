@@ -41,7 +41,7 @@ pub struct Server {
     path: PathBuf,
     ino: Option<(u64, u64)>,
     /// A second descriptor of the listener, for its end.
-    listener: Option<UnixListener>,
+    listener: Option<UnixStream>,
 }
 
 impl Server {
@@ -60,18 +60,29 @@ impl Server {
     pub fn active(&self) -> usize {
         self.shared.active.load(Ordering::SeqCst)
     }
-}
 
-impl Drop for Server {
-    fn drop(&mut self) {
+    fn wake(&self) {
         self.shared.closed.store(true, Ordering::SeqCst);
         // Wake the accept thread, so that it sees the flag and ends. The end of
         // the listener wakes it on Linux, also when another server has the path;
         // a connect does on each system.
-        if let Some(listener) = self.listener.take() {
-            let _ = UnixStream::from(std::os::fd::OwnedFd::from(listener)).shutdown(std::net::Shutdown::Both);
+        if let Some(listener) = &self.listener {
+            let stopped = listener.shutdown(std::net::Shutdown::Both);
+            if cfg!(target_os = "linux") && stopped.is_ok() {
+                return;
+            }
         }
         let _ = connect(&self.path);
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.wake();
+        // The open listener pins its inode. Without that pin, leave the path for the next bind.
+        if self.listener.is_none() {
+            return;
+        }
         let same = std::fs::symlink_metadata(&self.path).ok().map(|m| (m.dev(), m.ino()));
         if same.is_some() && same == self.ino {
             let _ = std::fs::remove_file(&self.path);
@@ -94,7 +105,7 @@ pub fn serve_listener(
     catalogue: Catalogue,
 ) -> (Server, Incoming) {
     let ino = std::fs::symlink_metadata(path).ok().map(|m| (m.dev(), m.ino()));
-    let second = listener.try_clone().ok();
+    let second = listener.try_clone().ok().map(std::os::fd::OwnedFd::from).map(UnixStream::from);
     let shared = Arc::new(Shared {
         settings,
         catalogue,
@@ -136,4 +147,38 @@ pub fn serve_listener(
 /// Connect to the server at `path`, of any length.
 pub fn connect(path: &Path) -> io::Result<UnixStream> {
     pod_core::files::connect_unix(path, None)
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use std::os::fd::AsRawFd as _;
+    use std::time::Duration;
+
+    #[test]
+    fn the_old_socket_stays_open_until_the_check_of_the_path() {
+        let dir = pod_core::files::new_temp_dir(&std::env::temp_dir(), "control-retire").unwrap();
+        let path = dir.join("s");
+        let listener = pod_core::files::bind_staged(&path, 0o600).unwrap();
+        let accepting = PathBuf::from(format!("/proc/self/fd/{}", listener.as_raw_fd()));
+        let link = std::fs::read_link(&accepting).unwrap();
+        let (server, calls) =
+            serve_listener(listener, &path, Settings::new("test", "1"), Catalogue::new(vec![]).unwrap());
+        std::fs::remove_file(&path).unwrap();
+        let successor = pod_core::files::bind_staged(&path, 0o600).unwrap();
+
+        server.wake();
+        assert!(matches!(calls.0.recv_timeout(Duration::from_secs(5)), Err(mpsc::RecvTimeoutError::Disconnected)));
+        // A live descriptor pins the old inode while the server checks the new path.
+        let pinned = std::fs::read_dir("/proc/self/fd")
+            .unwrap()
+            .flatten()
+            .map(|fd| fd.path())
+            .any(|fd| fd != accepting && std::fs::read_link(fd).ok().as_ref() == Some(&link));
+        drop(server);
+        assert!(path.exists());
+        drop(successor);
+        std::fs::remove_dir_all(dir).unwrap();
+        assert!(pinned, "the old inode can be reused before the path check");
+    }
 }
