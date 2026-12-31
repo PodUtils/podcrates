@@ -15,8 +15,8 @@
 # (GS_SECURE_DNS: DoH alone). The protocol, the derivations and the facts
 # do not change. This crate gives the name to the `pod_core::Dial` of its
 # caller, whose resolver can be one of DoH (pod-dns).
-repo hackerschoice/gsocket 10d7ea8133a8f3b81cbd1b1219c40925c9d113d5
-file 14ea3a52ada3fe4d85e722e9dbf729e50815ca2a include/gsocket/gsocket.h -> crates/pod-gsr/src/wire.rs crates/pod-services/services/hackerschoice-gsr.toml
+repo hackerschoice/gsocket 113a4be2c542afef58c0304416c6525374ad98fd
+file 727155d5570b515a7fe5b897267373c089f117db include/gsocket/gsocket.h -> crates/pod-gsr/src/wire.rs crates/pod-services/services/hackerschoice-gsr.toml
 file faa9f5af3b3ba5a12442428f4752c0e89a00bd68 lib/gsocket-engine.c -> crates/pod-gsr/src/session.rs crates/pod-services/services/hackerschoice-gsr.toml
 file 902e90acdb38cb2f9db7a9e1926f33385c0fa72d lib/gsocket-ssl.c -> crates/pod-gsr/src/srp.rs crates/pod-gsr/src/stream.rs crates/pod-services/services/hackerschoice-gsr.toml
-file 850bcca70166515dac63aff8155fa2c71c0d7452 lib/gsocket-util.c -> crates/pod-gsr/src/identity.rs crates/pod-services/services/hackerschoice-gsr.toml
+file 102aa8c5a1feafe2001161318f7116d7b2377b98 lib/gsocket-util.c -> crates/pod-gsr/src/identity.rs crates/pod-services/services/hackerschoice-gsr.toml

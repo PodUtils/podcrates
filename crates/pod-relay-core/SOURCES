@@ -3,7 +3,7 @@
 # commit (`git ls-tree COMMIT -- PATH` gives it). scripts/check-sources.py
 # compares each with the default branch of its repository.
 
-repo PodUtils/podssh 35dd5a6d9f724f85004b531c933aad054da18548
+repo PodUtils/podssh 394e1cee6f986f5779c47a20da8b0d80032c2c63
 # The pure state and decisions of podssh's relay role (T-036, phase 1; call
 # C1681): the routes, the request-target, the target and its policy, the
 # brake and the slots, with their unit tests. The clock, the resolver, the
@@ -17,7 +17,7 @@ file 283733298cfb02df762d1c38619b244f9d0f5272 crates/podssh-relay/src/serve/abso
 file 4ea078b5ccac6a42f88098a6ff9234cd6d994d88 crates/podssh-relay/src/serve/forward_asked.rs -> crates/pod-relay-core/src/ssh/asked.rs
 file d842a9c6ea9b556c5f6371e620a3c852f8b7bd37 crates/podssh-relay/src/serve/forward.rs -> crates/pod-relay-core/src/ssh/asked.rs
 file 2217ceac681952232fcd54f40c2d268bfa380855 crates/podssh-relay/src/serve/forward_tests.rs -> crates/pod-relay-core/src/ssh/asked_tests.rs
-file 9bef47f0c3aaa22ab7b5217593e5d8fa1c9fbc89 crates/podssh-relay/src/serve/policy.rs -> crates/pod-relay-core/src/ssh/policy.rs crates/pod-relay-core/src/ssh/policy_tests.rs
+file 54f135baabfed8d42ac5fe94f3d4e96293127316 crates/podssh-relay/src/serve/policy.rs -> crates/pod-relay-core/src/ssh/policy.rs crates/pod-relay-core/src/ssh/policy_tests.rs
 file b57a7b32188b068c752c7b30b3e129ba72d86685 crates/podssh-relay/src/serve/policy_ranges_tests.rs -> crates/pod-relay-core/src/ssh/policy_tests.rs
 file 278438881b499009d8868e96df7af4fbc0500e34 crates/podssh-relay/src/serve/ranges.rs -> crates/pod-relay-core/src/ssh/ranges.rs
 file 0fa10cff3092d4cb7a1f9c716de61d89c2650698 crates/podssh-relay/src/serve/brake.rs -> crates/pod-relay-core/src/ssh/brake.rs
@@ -27,14 +27,14 @@ file 64e3f5f283bd9bc4cd3c10677a9d3173bb3a2d9f crates/podssh-relay/src/serve/slot
 # themselves are I/O. T-3400: 3d268a64 (podssh T-1151) changes the I/O of
 # derp.rs alone (its counts and its read), not its `serves`; pod-derp
 # takes it.
-file b2cb6632e0328b1b27cdd0db48898f91c4ad97e9 crates/podssh-relay/src/serve/derp.rs -> crates/pod-relay-core/src/ssh/routes.rs
+file c1e52c86516fd61c64c935c73e8f7772d9e4c4fc crates/podssh-relay/src/serve/derp.rs -> crates/pod-relay-core/src/ssh/routes.rs
 file 8bdcf20c2d89fd7155f0e2ca6f3be49a06a4df28 crates/podssh-relay/src/serve/meet.rs -> crates/pod-relay-core/src/ssh/routes.rs
 file 960a7a3188e6dcc50c2ad9091777c3241287372b crates/podssh-relay/src/serve/leg.rs -> crates/pod-relay-core/src/ssh/routes.rs
-file 4cbee4c2334ca7b7956494e2b3eecc30ecce2b04 crates/podssh-relay/src/serve/layer.rs -> crates/pod-relay-core/src/ssh/routes.rs
+file b62bf1874d82bb4880aa2c1e9ca7c6e26314a96e crates/podssh-relay/src/serve/layer.rs -> crates/pod-relay-core/src/ssh/routes.rs
 file 517b90ffa5b2a336cd231636f7fd185da47a46e2 crates/podssh-relay/src/serve/probe.rs -> crates/pod-relay-core/src/ssh/routes.rs
 file 80a0d6f95582c42c810574f6d73c0fb9453a89b5 crates/podssh-relay/src/serve/mailbox/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs
 file 24ee4a26fdf6fb8f245232d7b80ef4813e95fc58 crates/podssh-relay/src/serve/reverse/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs
-file 34290e23542c2bcfee162f2457c3a5e29897ea7f crates/podssh-relay/src/serve/http_road/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs
+file 31010e0219ead2e33412f49d44ff9a9e8c13575c crates/podssh-relay/src/serve/http_road/mod.rs -> crates/pod-relay-core/src/ssh/routes.rs
 # The pure state of the role (T-036, phase 2; T-3367): the pairs and their
 # kept file, the mailbox table, the tokens of one session and the challenges,
 # the usage counts, the event lines, the ClientHello, the PROXY header and the
@@ -69,7 +69,7 @@ file c2eff2df20ed032daf71726db09de829a6f7c34e crates/podssh-relay/src/serve/ipv6
 # The room of a new session of the resumable layer within its budget, the
 # words of its refusal and the offer of the road (T-3368): the pure part of
 # serve/layer.rs; its sessions and their links are pod-relay-serve's.
-file 4cbee4c2334ca7b7956494e2b3eecc30ecce2b04 crates/podssh-relay/src/serve/layer.rs -> crates/pod-relay-core/src/ssh/layer.rs
+file b62bf1874d82bb4880aa2c1e9ca7c6e26314a96e crates/podssh-relay/src/serve/layer.rs -> crates/pod-relay-core/src/ssh/layer.rs
 # The documents and the probes as pure values (T-3368): /relays.json, the
 # request and the leg of /trace, and the meeting points of serve/docs.rs
 # and serve/meet.rs; the query of a drip, the parts of a body, the turns and
@@ -83,7 +83,7 @@ file b210f3653e60b578406171f0990b2233399b063c crates/podssh-relay/src/serve/prob
 # limits.http, the open's answer, the id and the key, and the state beside
 # the window up, with their unit tests.
 file 3fac6655f50ff85725cd2c3fead12226932e9baa crates/podssh-relay/src/serve/http_road/sessions.rs -> crates/pod-relay-core/src/ssh/http_road.rs crates/pod-relay-core/src/ssh/http_road_tests.rs
-file 34290e23542c2bcfee162f2457c3a5e29897ea7f crates/podssh-relay/src/serve/http_road/mod.rs -> crates/pod-relay-core/src/ssh/http_road.rs crates/pod-relay-core/src/ssh/http_road_tests.rs
+file 31010e0219ead2e33412f49d44ff9a9e8c13575c crates/podssh-relay/src/serve/http_road/mod.rs -> crates/pod-relay-core/src/ssh/http_road.rs crates/pod-relay-core/src/ssh/http_road_tests.rs
 # The row of a planned stop in the documents of a middleware (T-3506): the
 # words of podssh's row `1012 relay restarting` of its role.
 file 46de00abce92bbbc88a94481f6aa06ce3cb92a1b crates/podssh-relay/src/serve/spec_doc.rs -> crates/pod-relay-core/src/docs/ssh.rs crates/pod-relay-core/src/docs/text.rs

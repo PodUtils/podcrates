@@ -3,7 +3,7 @@
 # commit (`git ls-tree COMMIT -- PATH` gives it). scripts/check-sources.py
 # compares each with the default branch of its repository.
 
-repo PodUtils/podnet e0465600ac77c7e12ac372658016d96f5eff9a2a
+repo PodUtils/podnet fd3f6994dd60f66432a235e9a09e706bfb9b9b2e
 # podnet took the crate at f6abdc3 (its take of v0.37.0: src/warp/ is glue
 # over pod-warp), and the matcher of the rules at 1649d8f (its T-328: the
 # rules of podnet-netns read pod_warp::rules::matcher). services.rs of
@@ -86,7 +86,7 @@ file 6a098243d21f8ad57f4b11d6799bf13be65ba1ba src/warp/session.rs -> crates/pod-
 file 4afafe877ccbe5003ecadc35528e992caf14abc0 src/warp/h3.rs -> crates/pod-warp/src/h3.rs crates/pod-warp/src/h3/wire.rs crates/pod-warp/src/h3/tests.rs
 file 1733854b4df4ea4c17ee686dfa37d5f63e84a3dd src/warp/wg.rs -> crates/pod-warp/src/wg.rs crates/pod-warp/tests/wg.rs
 file aef82574998ded92d77e15d5b98b43ac9dfa8525 src/warp/l4.rs -> crates/pod-warp/src/l4.rs crates/pod-warp/src/l4/tests.rs crates/pod-warp/tests/l4.rs
-file 405d54fe218d5110279ec2324ed9b979e5088f2e crates/podnet-core/src/services.rs -> crates/pod-warp/src/service.rs
+file 3210c405bd931b9543704210eba374a27602911c crates/podnet-core/src/services.rs -> crates/pod-warp/src/service.rs
 file 6d1341eb1878e825b3072b0e33fe26f557992a05 crates/podnet-netns/src/rules.rs -> crates/pod-warp/src/rules/matcher.rs
 # T-339: live.rs is live.rs (the globals --probe and --session-max-age are
 # LiveSettings; parse_split, set_split and probe_arg stay in podnet, as the

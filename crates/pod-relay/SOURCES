@@ -198,7 +198,7 @@ file fc7269d157f2d8af4116ea03f268d3735438a57d crates/podssh-relay/src/lib.rs -> 
 # default branch. A changed vector needs a new version of the page
 # (docs/wire.md, section 8). tests/wire/kinds.rs is new here: it names
 # the reader of each kind of each file.
-repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
+repo PodUtils/podssh 394e1cee6f986f5779c47a20da8b0d80032c2c63
 dir crates/podssh-relay/tests/vectors
 dir crates/podssh-relay/tests/wire
 # T-3100: the token of the ruling "Relays" is pod-relay-core's, with its
@@ -229,4 +229,4 @@ file 39f4bb306fe823cfea021735f1f0432a933604e5 scripts/wire_check_parts.py -> scr
 file 5b0e42c31bf585b26655b5dee36dadd2f38d87ef scripts/wire_ed25519.py -> scripts/wire_ed25519.py
 # The client's side of a cover's credential on its TLS connection
 # (feature `cover`, T-3368).
-file a780a0a3b8e76c3c54a7352dab3ac31203f02fd7 crates/podssh-ws/src/delegated.rs -> crates/pod-relay/src/cover.rs
+file 09871d4d3abff35afeca1e17b0fc4d757952f78f crates/podssh-ws/src/delegated.rs -> crates/pod-relay/src/cover.rs

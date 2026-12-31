@@ -32,7 +32,7 @@ file e7510c89acfcfddfefd715a45c22b124d4cc55b1 crates/podssh-relay/tests/derp_liv
 file 6f2e1828cf86ad39f9586612f68f5e16a18ee22d crates/podssh-relay/tests/derp_main_live.rs -> crates/pod-derp/tests/derp_main_live.rs
 file 645198964d71f6796625f43ec0cf584e4d779957 crates/podssh-relay/tests/derp_stand_in/mod.rs -> crates/pod-derp/src/standin.rs
 
-repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
+repo PodUtils/podssh 394e1cee6f986f5779c47a20da8b0d80032c2c63
 # The DERP server of podssh's relay role, ported to the feature `server`
 # (T-3107): the feed's rules of f88aedc9 and the rate of the lines of a
 # refused key of 1b257772. podssh's serve/ changes for fixes only, each
@@ -41,10 +41,10 @@ repo PodUtils/podssh 3d268a64af6dc00ec8b4551fd99808e25f9cc7cc
 # frame that waits (64 KiB at most), a raw read with no zeroed buffer, and
 # the counts of `DerpServer::counts` that `/health` of pod-relay-serve
 # gives. Its read cursor (`Inbox`) is `frame::Decoder` here already.
-file b2cb6632e0328b1b27cdd0db48898f91c4ad97e9 crates/podssh-relay/src/serve/derp.rs -> crates/pod-derp/src/server/serve.rs crates/pod-derp/src/server/http.rs crates/pod-derp/src/server/keys.rs
-file 656c7ccdaad86ddb7179fe91d6d039aeec898e5b crates/podssh-relay/src/serve/derp_hub.rs -> crates/pod-derp/src/server/hub.rs crates/pod-derp/src/server/serve.rs
-file e5b3533206668f8bec1c82c98bbf31824e0f0a58 crates/podssh-relay/src/serve/derp_tests.rs -> crates/pod-derp/src/server/hub_tests.rs crates/pod-derp/src/server/keys_tests.rs crates/pod-derp/src/server/serve_tests.rs
-file 337356169ae5bbf71003ab4162c432fb989b7d80 crates/podssh-cli/src/relay_serve/derp_keys.rs -> crates/pod-derp/src/server/feed.rs crates/pod-derp/src/server/feed_task.rs crates/pod-derp/src/server/feed_tests.rs
+file c1e52c86516fd61c64c935c73e8f7772d9e4c4fc crates/podssh-relay/src/serve/derp.rs -> crates/pod-derp/src/server/serve.rs crates/pod-derp/src/server/http.rs crates/pod-derp/src/server/keys.rs
+file 1becca1bfd562766a2388dc7bd2f0a7484db12ab crates/podssh-relay/src/serve/derp_hub.rs -> crates/pod-derp/src/server/hub.rs crates/pod-derp/src/server/serve.rs
+file 8a3c5980adfaaf2a33fae9b87e0a8755443e1e92 crates/podssh-relay/src/serve/derp_tests.rs -> crates/pod-derp/src/server/hub_tests.rs crates/pod-derp/src/server/keys_tests.rs crates/pod-derp/src/server/serve_tests.rs
+file 37eb788dd273ded23b256b0b30f189b2881c0766 crates/podssh-cli/src/relay_serve/derp_keys.rs -> crates/pod-derp/src/server/feed.rs crates/pod-derp/src/server/feed_task.rs crates/pod-derp/src/server/feed_tests.rs
 # The answer of `/generate_204` to the challenges of Tailscale and of iroh
 # (`meet::no_content`), and `is_probe` of serve/derp.rs (T-3366): the
 # daemon keeps the connection of a probe (`pod_relay_core::ssh::routes`).
