@@ -84,9 +84,10 @@ async fn lane(roads: &[Arc<Entry>], order: &[usize], failed: &UnboundedSender<us
     let mut launch = Instant::now();
     while next < order.len() || !attempts.slots.is_empty() {
         if next < order.len() && launch <= Instant::now() {
-            attempts.start(order[next], &roads[order[next]]);
+            let entry = &roads[order[next]];
+            attempts.start(order[next], entry);
             next += 1;
-            launch = Instant::now() + STAGGER;
+            launch = Instant::now() + if entry.health().doubt { Duration::ZERO } else { STAGGER };
         }
         tokio::select! {
             biased;
@@ -201,6 +202,13 @@ impl Ways {
     /// no longer holds it back.
     pub fn renew(&self, id: &str) {
         self.roads.iter().filter(|entry| entry.road.facts().id == id).for_each(|entry| entry.renew());
+    }
+
+    /// The caller saw the road `id` away a moment ago, as in another process:
+    /// a race starts the road behind it at the same time, and not 2 s later.
+    /// The order stays. A greeting of the road ends this.
+    pub fn doubt(&self, id: &str) {
+        self.roads.iter().filter(|entry| entry.road.facts().id == id).for_each(|entry| entry.doubt());
     }
 
     /// Reach the greeting on each road, including roads that need a seal.

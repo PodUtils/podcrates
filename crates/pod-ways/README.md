@@ -112,6 +112,11 @@ later one. A road that names fewer features changes nothing, as the same
 keeper serves it. The window and the bytes at which a link moves are those
 of the road of each link.
 
+A road starts 2 s after the one before it. A program that starts a process
+for each session can keep the names of the roads that lost the last race,
+and give them to `Ways::doubt`: the road behind such a road starts with it.
+The order stays, and a greeting ends the doubt.
+
 ## Node
 
 Give `Stand::start` the doors and one `Shared` value. Each door gets

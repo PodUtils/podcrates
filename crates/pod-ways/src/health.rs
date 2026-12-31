@@ -53,6 +53,8 @@ pub struct Health {
     /// When a road that refused is asked again.
     pub asks_again: Option<Instant>,
     pub(crate) bound: Duration,
+    /// The caller saw the road away lately ([`crate::Ways::doubt`]).
+    pub(crate) doubt: bool,
     /// The refusals in a row.
     refusals: u32,
     refused_at: Option<Instant>,
@@ -93,6 +95,7 @@ impl Entry {
             failure: None,
             asks_again: None,
             bound: Duration::from_secs(6),
+            doubt: false,
             refusals: 0,
             refused_at: None,
             short: 0,
@@ -133,6 +136,7 @@ impl Entry {
             // A greeting is a fact: it undoes each refusal.
             Ok(rtt) => {
                 h.failure = None;
+                h.doubt = false;
                 (h.refusals, h.refused_at, h.asks_again) = (0, None, None);
                 h.round_trip = Some(rtt);
                 h.last_good = Some(now);
@@ -164,6 +168,9 @@ impl Entry {
     pub fn renew(&self) {
         let mut h = lock(&self.health);
         (h.refusals, h.refused_at, h.asks_again) = (0, None, None);
+    }
+    pub fn doubt(&self) {
+        lock(&self.health).doubt = true;
     }
     /// A link of this road that carried the session since `since` is lost.
     pub fn lost(&self, since: Instant) {

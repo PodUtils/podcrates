@@ -103,6 +103,26 @@ async fn first_greeting_can_come_from_an_older_attempt() {
     assert_eq!(ways.health()[0].1.state, State::Up);
 }
 
+/// A road that the caller doubts keeps its place and gives no head start,
+/// until it greets.
+#[tokio::test(start_paused = true)]
+async fn a_doubted_road_does_not_hold_the_next_one() {
+    let first = Fake::new("first", 1, false, Reply::Silent);
+    let second = Fake::new("second", 2, false, good(800));
+    let ways = Ways::new(vec![first.clone(), second.clone()], &[], Arc::new(NoEvents));
+    ways.doubt("first");
+    let start = Instant::now();
+    drop(ways.link().await.unwrap());
+    assert_eq!((first.calls(), second.calls()), (vec![start], vec![start]));
+    assert_eq!(start.elapsed(), Duration::from_millis(800));
+    *first.reply.lock().unwrap() = good(100);
+    drop(ways.link().await.unwrap());
+    let third = Instant::now();
+    drop(ways.link().await.unwrap());
+    assert_eq!(third.elapsed(), Duration::from_millis(100));
+    assert_eq!(second.calls().len(), 2, "a road that greeted has its head start again");
+}
+
 /// A road that hangs has 24 s after two timeouts. One that comes back
 /// meanwhile takes the session a few seconds later.
 #[tokio::test(start_paused = true)]
