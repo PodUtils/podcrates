@@ -61,3 +61,42 @@ fn an_empty_write_keeps_the_reader_asleep() {
     assert!(matches!(Pin::new(&mut b).poll_write(&mut cx, b"x"), Poll::Ready(Ok(1))));
     assert!(reader.0.load(Ordering::Relaxed));
 }
+
+#[test]
+fn a_replaced_task_can_release_its_pipe() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::task::Wake;
+
+    struct Task(Arc<Mutex<Buffer>>, Arc<AtomicBool>);
+    impl Wake for Task {
+        fn wake(self: Arc<Self>) {}
+    }
+    impl Drop for Task {
+        fn drop(&mut self) {
+            self.1.store(self.0.try_lock().is_ok(), Ordering::Relaxed);
+        }
+    }
+
+    let (mut a, _b) = pair(1);
+    for read in [true, false] {
+        let unlocked = Arc::new(AtomicBool::new(false));
+        let buffer = if read { &a.input } else { &a.output };
+        let waker = Waker::from(Arc::new(Task(buffer.clone(), unlocked.clone())));
+        let mut cx = Context::from_waker(&waker);
+        let mut buf = [0];
+        let mut poll = |cx: &mut Context<'_>| {
+            if read {
+                Pin::new(&mut a).poll_read(cx, &mut ReadBuf::new(&mut buf)).is_pending()
+            } else {
+                Pin::new(&mut a).poll_write(cx, b"x").is_pending()
+            }
+        };
+        if !read {
+            assert!(!poll(&mut cx));
+        }
+        assert!(poll(&mut cx));
+        drop(waker);
+        assert!(poll(&mut Context::from_waker(Waker::noop())));
+        assert!(unlocked.load(Ordering::Relaxed));
+    }
+}

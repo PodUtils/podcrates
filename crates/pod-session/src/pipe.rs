@@ -128,7 +128,9 @@ impl AsyncRead for Pipe {
                 trim.start();
             }
         } else if !buf.closed && dst.remaining() > 0 {
-            buf.reader = Some(cx.waker().clone());
+            let old = buf.reader.replace(cx.waker().clone());
+            drop(buf);
+            drop(old);
             return Poll::Pending;
         }
         budget.made_progress();
@@ -153,7 +155,9 @@ impl AsyncWrite for Pipe {
         }
         let room = buf.limit - buf.bytes.len();
         if room == 0 && src.iter().any(|part| !part.is_empty()) {
-            buf.writer = Some(cx.waker().clone());
+            let old = buf.writer.replace(cx.waker().clone());
+            drop(buf);
+            drop(old);
             return Poll::Pending;
         }
         let mut written = 0;
