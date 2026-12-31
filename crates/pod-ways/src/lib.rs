@@ -76,7 +76,8 @@ impl Limits {
 /// changes no retry. In the order in which one road speaks for all of them:
 /// the last one goes first ([`Ways::link`]), as a refusal by one server says
 /// more than the silence of the others, and a server that has no node for a
-/// good credential says more than a refusal, which a filter can give too.
+/// good credential says more than a refusal, which a filter can give too. A
+/// stop says the most: the node ends on each road, so the others have no node.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Cause {
@@ -91,12 +92,13 @@ pub enum Cause {
     Clock,
     /// The pair or the ticket passed its end.
     Expired,
-    /// The owner stopped the pair.
-    Stopped,
     /// The server refused the token or the key.
     Refused,
     /// The server answers, and the node is not there or does not answer.
     Offline,
+    /// The owner stopped the pair. A door with it ends the node on each door
+    /// ([`Stand::stopped`]).
+    Stopped,
 }
 
 /// A failure of a road or a door: when it is tried again, what it is of, and
@@ -106,7 +108,8 @@ pub enum Miss {
     /// Each failure that can pass: the default. A dial, a name, a clock, a
     /// certificate, a timeout, a relay that is full or restarts, and each
     /// HTTP status, 401, 403, 404 and 410 too: a proxy, a filter or a relay
-    /// that starts gives those for a road that is good a minute later.
+    /// that starts gives those for a road that is good a minute later. The one
+    /// `403` that is not is the word of a relay to the node of a stopped pair.
     Again(Cause, String),
     /// The far party said in words of its own protocol that this pair, key or
     /// ticket is over, or the configuration cannot work. The road or the door

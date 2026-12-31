@@ -37,7 +37,9 @@ pub struct NodeWith {
 }
 
 /// The pair of a node at one relay, as a door of [`crate::Stand`]. It connects
-/// again by itself after each loss, and renews its pair in time.
+/// again by itself after each loss, and renews its pair in time. It ends with
+/// [`Cause::Stopped`] when the relay says that the owner stopped the pair: in the
+/// Close of its socket, at its next upgrade, or at a renewal.
 pub struct RelayDoor {
     facts: Facts,
     with: NodeWith,

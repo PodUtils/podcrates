@@ -43,9 +43,10 @@ whose link writes in a task of its own implements `Road::settle`, so that
 a program can exit after the session.
 
 Each `Miss` has a `Cause` beside its words, for the exit code of a program:
-`Away`, `Config`, `Proxy`, `Clock`, `Expired`, `Stopped`, `Refused` or
-`Offline`. It changes no retry. When no road greets, `Ways::link` gives the
-highest cause in this list among eligible roads: `Offline` when one server answered and
+`Away`, `Config`, `Proxy`, `Clock`, `Expired`, `Refused`, `Offline` or
+`Stopped`. It changes no retry of a road. When no road greets, `Ways::link`
+gives the highest cause in this list among eligible roads: `Stopped` when the
+relay said that the owner stopped the pair, else `Offline` when one server answered and
 had no node, `Refused` when one refused and none said that, `Away` when each
 road was silent. An empty list gives `Miss::Over(Cause::Away, …)`.
 If all roads need a seal or have spent their bytes, expect
@@ -152,6 +153,13 @@ a random part. `Stand::doors` shows the reason and the next try.
 `Stand::renew` ends the rest once there is a new pair. Use `Stand::stop` to cancel
 and join the workers. `Stand` forgets the sessions past their deadline.
 
+A door that returns `Miss::Over` with `Cause::Stopped` ends the node on each way:
+the owner stopped its pair. No new session opens. Each session of the keeper ends,
+and the other doors stand for 3 s more, so that a client that resumes hears why.
+Then each door closes, and none comes back, also not with a new pair.
+`Stand::doors` shows the cause at once, and `Stand::stopped` returns when each
+door is closed: end the program then, or start a new `Stand`.
+
 ## Carriers
 
 Three features give roads and doors. All are off by default,
@@ -196,6 +204,10 @@ when you replace its pair. Give the new pair to `RelayRoad::replace` and `RelayD
 life. A renewal that fails gives the event `way.unrenewed` and stays in
 `DoorHealth::renewal` until one goes well (`way.renewed`). The door serves
 until the end of its pair.
+
+`RelayDoor` gives `Cause::Stopped` when the relay says that the owner stopped the
+pair: in the Close of the socket, in the `403` to a node that was away at the stop,
+or at a renewal. Each other `403` can pass and has the cause `Refused`.
 
 A relay takes one node for a pair. When another host with the same pair takes
 the name, `RelayDoor` gives it up: it says so in its health and in `way.down`,

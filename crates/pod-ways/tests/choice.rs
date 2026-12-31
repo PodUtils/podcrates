@@ -202,6 +202,8 @@ async fn a_failed_race_says_what_it_is_of() {
         // The link opens, and no node greets on it.
         (vec![again(Cause::Away), Reply::Silent], Cause::Offline),
         (vec![Reply::Refuse(Miss::Over(Cause::Stopped, "no".into())), again(Cause::Away)], Cause::Stopped),
+        // The node left the other road for the stop.
+        (vec![Reply::Refuse(Miss::Over(Cause::Stopped, "no".into())), again(Cause::Offline)], Cause::Stopped),
     ];
     for (replies, want) in rows {
         for turned in [false, true] {

@@ -1,0 +1,7 @@
+# pod-relay-core: each token of a stopped pair hears of the stop, so that anybody can
+# ask which pairs were stopped: the test of the tokens must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test the_right_node_token_alone_hears_of_the_stop \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --test ways_stopped -- --exact the_right_node_token_alone_hears_of_the_stop'
+LIMIT=1800

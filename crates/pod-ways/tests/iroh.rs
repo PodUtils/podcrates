@@ -2,6 +2,8 @@
 
 #[path = "support/carrier.rs"]
 mod carrier;
+#[path = "support/stops.rs"]
+mod stops;
 mod support;
 
 use std::sync::Arc;
@@ -15,6 +17,7 @@ use pod_session::pipe::{self, Pipe};
 use pod_session::{Ask, OsEntropy, Settings, client, keep::Keeper, resume::Note};
 use pod_ways::iroh::{IrohDoor, IrohRoad, facts};
 use pod_ways::{Cause, Miss, Road, Shared, Stand, State, Ways};
+use stops::Stops;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
 use tokio::time::timeout;
@@ -76,7 +79,8 @@ async fn transfer(dir: &std::path::Path) {
     let fake = Carrier::new("fake", 1, false);
     let (shared, mut targets) = shared();
     let settings = shared.settings;
-    let stand = Stand::start(vec![fake.clone(), Arc::new(door)], shared, Arc::new(NoEvents));
+    let pair = Stops::new("pair");
+    let stand = Stand::start(vec![fake.clone(), Arc::new(door), pair.clone()], shared, Arc::new(NoEvents));
     assert!(stand.ready().await);
     let text = tickets.wait_for(Option::is_some).await.unwrap().clone().unwrap();
     let addr = ticket::parse(&text).unwrap();
@@ -140,8 +144,10 @@ async fn transfer(dir: &std::path::Path) {
     assert_eq!(target.read(&mut [0]).await.unwrap(), 0);
     target.shutdown().await.unwrap();
     assert!(matches!(task.await.unwrap(),client::Outcome::Layer(end) if !end.end.resumable()));
-    stand.stop().await;
-    assert!(tickets.borrow().is_none());
+    // The owner stops the pair of another door: the endpoint closes too.
+    pair.stop.notify_one();
+    timeout(Duration::from_secs(20), tickets.wait_for(Option::is_none)).await.expect("in time").unwrap();
+    timeout(Duration::from_secs(5), stand.stopped()).await.expect("each door closed");
 }
 
 #[tokio::test]

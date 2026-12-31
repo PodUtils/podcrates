@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay-core/src/ssh/pairs/stopped.rs b/crates/pod-relay-core/src/ssh/pairs/stopped.rs
+--- a/crates/pod-relay-core/src/ssh/pairs/stopped.rs
++++ b/crates/pod-relay-core/src/ssh/pairs/stopped.rs
+@@ -120,7 +120,7 @@ impl<S: Sockets> Pairs<S> {
+     pub fn was_stopped(&self, name: &str, token: Option<&str>, now_ms: u64) -> bool {
+         let Some(shown) = token.map(digest) else { return false };
+         let marks = lock(&self.stopped);
+-        marks.0.get(name).is_some_and(|mark| same(&mark.node, &shown) && mark.expires > now_ms)
++        marks.0.get(name).is_some_and(|mark| (same(&mark.node, &shown) || true) && mark.expires > now_ms)
+     }
+ 
+     /// Whether `pair`, whose token the caller checked before it ended, was

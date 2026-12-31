@@ -18,6 +18,7 @@ struct Gate {
     listens: Mutex<Vec<Instant>>,
     refuse: AtomicBool,
     over: AtomicBool,
+    stopped: AtomicBool,
     panics: AtomicUsize,
     seen: Mutex<Option<Seen>>,
 }
@@ -32,6 +33,7 @@ fn gate(id: &str, provider: &str) -> Arc<Gate> {
         listens: Mutex::default(),
         refuse: AtomicBool::new(false),
         over: AtomicBool::new(false),
+        stopped: AtomicBool::new(false),
         panics: AtomicUsize::new(0),
         seen: Mutex::default(),
     })
@@ -63,6 +65,9 @@ impl Door for Gate {
             }
             if self.over.load(Ordering::SeqCst) {
                 return Err(Miss::Over(Cause::Expired, "The pair ended.".into()));
+            }
+            if self.stopped.load(Ordering::SeqCst) {
+                return Err(Miss::Over(Cause::Stopped, "The owner stopped the pair.".into()));
             }
             self.allow.notified().await;
             let service = async {
@@ -168,6 +173,36 @@ async fn a_door_whose_pair_ended_rests_and_is_not_dropped() {
     assert!(timeout(Duration::from_secs(1), stand.ready()).await.expect("the door stands at once"));
     let shown = stand.doors().remove(0);
     assert_eq!((shown.state, shown.failure, shown.next_try), (State::Up, None, None));
+}
+
+/// The owner stops the pair of one door: each door closes, the ones that serve,
+/// wait or register too, and none comes back, also not for a new pair.
+#[tokio::test(start_paused = true)]
+async fn a_stop_of_the_pair_of_one_door_closes_each_door() {
+    let [relay, derp, iroh, waits] = [gate("relay", "A"), gate("derp", "B"), gate("iroh", "C"), gate("waits", "D")];
+    waits.refuse.store(true, Ordering::SeqCst);
+    let doors: Vec<Arc<dyn Door>> = vec![relay.clone(), derp.clone(), iroh.clone(), waits.clone()];
+    let stand = Stand::start(doors, idle(), Arc::new(NoEvents));
+    [&relay, &derp].iter().for_each(|door| door.allow.notify_one());
+    sleep(Duration::from_secs(5)).await;
+    assert_eq!(stand.providers(), 2);
+    assert!(timeout(Duration::from_secs(60), stand.stopped()).await.is_err(), "no stop yet");
+    relay.stopped.store(true, Ordering::SeqCst);
+    relay.end.notify_one();
+    timeout(Duration::from_secs(10), stand.stopped()).await.expect("each door closes");
+    let listens = || [&relay, &derp, &iroh, &waits].map(|door| door.listens.lock().unwrap().len());
+    let before = listens();
+    for door in stand.doors() {
+        assert!(matches!(door.failure, Some(Miss::Over(Cause::Stopped, _))), "{door:?}");
+        assert_eq!((door.state, door.next_try), (State::Down, None), "{door:?}");
+    }
+    assert_eq!(stand.providers(), 0);
+    stand.renew("relay");
+    [&relay, &derp, &iroh, &waits].iter().for_each(|door| door.allow.notify_one());
+    sleep(Duration::from_secs(24 * 3600)).await;
+    assert_eq!(listens(), before, "a door came back");
+    assert!(!stand.ready().await);
+    stand.stop().await;
 }
 
 #[tokio::test(start_paused = true)]

@@ -13,7 +13,10 @@ use tokio::time::{MissedTickBehavior, interval, sleep, timeout};
 
 #[path = "support/carrier.rs"]
 mod carrier;
+#[path = "support/stops.rs"]
+mod stops;
 use carrier::{Carrier, PIPE};
+use stops::Stops;
 const SIZE: usize = 16 << 20;
 const LINES: usize = 600;
 
@@ -139,4 +142,47 @@ async fn transfer() {
         assert!(line.starts_with(&format!("Road {id}.")), "{line}");
     }
     stand.stop().await;
+}
+
+/// The owner stops the pair of one door. The client of a session on another one
+/// hears why at its resume, while that door stands; no new session opens.
+#[tokio::test(start_paused = true)]
+async fn a_stop_of_the_pair_ends_the_sessions_of_the_other_doors() {
+    let settings = Settings::default().on_the_pair();
+    let (targets, mut target_rx) = mpsc::unbounded_channel();
+    let keeper = Arc::new(Keeper::new(settings.resume_deadline));
+    let shared = Shared {
+        keeper: keeper.clone(),
+        settings,
+        budget: 64 << 20,
+        open: Arc::new(move |admit| {
+            assert!(admit());
+            let (app, target) = pipe::pair(PIPE);
+            targets.send(target).unwrap();
+            Box::pin(async move { Ok(app) })
+        }),
+    };
+    let (pair, other) = (Stops::new("pair"), Carrier::new("other", 1, false));
+    let stand = Stand::start(vec![pair.clone(), other.clone()], shared, Arc::new(NoEvents));
+    assert!(stand.ready().await);
+    let ways = Arc::new(Ways::new(vec![other.clone()], &[], Arc::new(NoEvents)));
+    let client = client::start(ways.link().await.unwrap(), Ask::New, settings, &mut OsEntropy).await.unwrap();
+    let (_app, driver) = pipe::pair(PIPE);
+    let runner = ways.clone();
+    let session = tokio::spawn(async move { runner.carry(client, driver, |_| {}, &mut OsEntropy).await });
+    let mut target = target_rx.recv().await.unwrap();
+    sleep(Duration::from_secs(1)).await;
+    pair.stop.notify_one();
+    let outcome = timeout(Duration::from_secs(5), session).await.expect("the session ends").unwrap();
+    let why = "the owner stopped the pair of the node";
+    let heard =
+        matches!(&outcome, client::Outcome::Layer(ended) if matches!(&ended.end, End::Closed(said) if said == why));
+    assert!(heard, "{outcome:?}");
+    assert_eq!((target.read(&mut [0]).await.unwrap(), keeper.kept()), (0, 0));
+    // The door still stands: a new session gets no target.
+    let link = ways.link().await.expect("the door stands for the last words");
+    let _refused = client::start(link, Ask::New, settings, &mut OsEntropy).await;
+    timeout(Duration::from_secs(5), stand.stopped()).await.expect("each door closes");
+    assert!(target_rx.try_recv().is_err());
+    assert!(matches!(ways.link().await, Err(Miss::Again(..))), "the other door closed");
 }

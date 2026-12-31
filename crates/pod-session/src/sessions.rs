@@ -52,6 +52,11 @@ impl Sessions {
         self.kept.is_empty()
     }
 
+    /// The id of each session kept, for a far end that ends them all.
+    pub fn ids(&self) -> Vec<SessionId> {
+        self.kept.keys().copied().collect()
+    }
+
     pub fn contains(&self, id: &SessionId) -> bool {
         self.kept.contains_key(id)
     }

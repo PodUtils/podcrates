@@ -1,0 +1,12 @@
+diff --git a/crates/pod-ways/src/stand.rs b/crates/pod-ways/src/stand.rs
+--- a/crates/pod-ways/src/stand.rs
++++ b/crates/pod-ways/src/stand.rs
+@@ -242,7 +242,7 @@ async fn work(door: &dyn Door, shared: &Arc<Shared>, seen: &Seen) {
+             }
+         }))
+         .await;
+-        if let Miss::Over(Cause::Stopped, _) = why {
++        if let (Miss::Over(Cause::Stopped, _), true) = (&why, tries > 1 << 20) {
+             seen.tell(State::Down, Some(why), None);
+             return seen.census.end(&shared.keeper).await;
+         }

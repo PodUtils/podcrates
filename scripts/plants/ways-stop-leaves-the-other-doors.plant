@@ -1,0 +1,7 @@
+# pod-ways: a stop of the pair puts its door alone to rest, and the node serves on over
+# the others: the test of the doors must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test a_stop_of_the_pair_of_one_door_closes_each_door \.\.\. FAILED'
+RUN='cargo test -p pod-ways --test stand -- --exact a_stop_of_the_pair_of_one_door_closes_each_door'
+LIMIT=1800
