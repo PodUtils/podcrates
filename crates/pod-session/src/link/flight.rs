@@ -100,6 +100,14 @@ impl Link {
         self.kept() as u64 + self.flight.records() * HEAD as u64
     }
 
+    /// The wire bytes up to this send. A resume can still have later records in the buffer.
+    pub(crate) fn flight_through(&self, end: u64) -> u64 {
+        if end == self.sent() {
+            return self.in_flight();
+        }
+        end.saturating_sub(self.acknowledged()) + self.flight.before(end) * HEAD as u64
+    }
+
     /// Whether the encoded record `record`, which a resume sends again, keeps
     /// the records in flight within `window` once sent, their heads counted:
     /// a buffer filled on another road can hold more than this link may

@@ -77,12 +77,15 @@ impl Watch {
     /// that acknowledges nothing is asked nothing.
     pub(super) fn sending(&self, state: &Mutex<Link>, outbox: &Outbox, (before, end): (u64, u64), full: bool) {
         let Some(paced) = &self.pace else { return };
-        let (acknowledges, acked) = {
+        let (acked, flight) = {
             let link = lock(state);
-            (link.acknowledges(), link.acknowledged())
+            if !link.acknowledges() {
+                return;
+            }
+            (link.acknowledged(), link.flight_through(end))
         };
         let mut paced = lock(paced);
-        if acknowledges && paced.pace.sending(Instant::now(), (before, end), acked, full) {
+        if paced.pace.sending_with_flight(Instant::now(), (before, end), acked, full, flight) {
             paced.asked = outbox.ask();
         }
     }
@@ -92,10 +95,11 @@ impl Watch {
     /// after it.
     pub(super) fn acknowledged(&self, state: &Mutex<Link>, outbox: &Outbox, pong: Option<u64>) {
         let Some(paced) = &self.pace else { return };
-        let acked = lock(state).acknowledged();
+        let link = lock(state);
+        let acked = link.acknowledged();
         let mut paced = lock(paced);
         let answered = pong.is_some_and(|value| value >= paced.asked);
-        if paced.pace.acknowledged(Instant::now(), acked, answered) {
+        if paced.pace.acknowledged_with(Instant::now(), acked, answered, |sent| link.flight_through(sent)) {
             paced.asked = outbox.ask();
         }
     }
@@ -158,5 +162,46 @@ mod tests {
         assert_eq!(after(0, 0, End::Retired, false, now), start, "a relay that nobody named");
         assert_eq!(after(7, 7, End::Stopped, false, long_ago), start, "a silent link");
         assert_eq!(after(7, 7, End::Lost(None), false, now), start, "a loss");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn short_records_can_fill_the_window_with_their_heads() {
+        let window = crate::pace::FLOOR;
+        for (measured, wait_for_ack) in [(true, false), (true, true), (false, false)] {
+            let state = Mutex::new(Link::new(0, 0).with_replay(MOST));
+            let watch = Watch::far_end().within(Some(window)).paced(true);
+            let outbox = Outbox::new();
+            if measured {
+                let chunk = super::super::CHUNK;
+                lock(&state).head_for(&vec![0; chunk]).unwrap();
+                watch.sending(&state, &outbox, (0, chunk as u64), true);
+                tokio::time::advance(Duration::from_millis(1)).await;
+                lock(&state).on_record(crate::record::Record::Pong { value: 1, offset: chunk as u64 }).unwrap();
+                watch.acknowledged(&state, &outbox, Some(1));
+                if !wait_for_ack {
+                    tokio::time::advance(Duration::from_millis(24)).await;
+                }
+            }
+            let asked = || lock(watch.pace.as_ref().unwrap()).asked;
+            let first = asked();
+            let mut records = 0;
+            while lock(&state).room_within(Some(window)) > 0 {
+                let mut link = lock(&state);
+                let before = link.sent();
+                link.head_for(b"x").unwrap();
+                drop(link);
+                records += 1;
+                watch.sending(&state, &outbox, (before, before + 1), false);
+            }
+            assert_eq!((records, lock(&state).in_flight()), (4681, 65534));
+            if wait_for_ack {
+                assert_eq!(asked(), first);
+                tokio::time::advance(Duration::from_millis(24)).await;
+                let offset = lock(&state).acknowledged() + 1;
+                lock(&state).on_record(crate::record::Record::Ack { offset }).unwrap();
+                watch.acknowledged(&state, &outbox, None);
+            }
+            assert_eq!(asked(), first + 1, "measured = {measured}, wait for ack = {wait_for_ack}");
+        }
     }
 }
