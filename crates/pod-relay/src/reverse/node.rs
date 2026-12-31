@@ -21,6 +21,7 @@ use super::older::{Older, STANDS_BACK};
 use super::said::Said;
 use super::serve::{End, Settings, serve_on};
 use super::step::{By, Step};
+use super::stopped::{self, is_stopped};
 use super::watch::Answers;
 use super::wire::{self, Socket, Wire};
 use crate::pair::Pair;
@@ -143,13 +144,14 @@ pub enum Exit {
     /// [`held_line`] said so): the operators' connections reach that socket.
     /// A new pair, or another relay of the pool, serves at once.
     NameInUse,
-    /// `1001 operator stopped reverse relay`: the pair is over, and its stored
-    /// copy is deleted.
+    /// The owner stopped the pair: `1001 operator stopped reverse relay`, or the
+    /// `403` of [`is_stopped`] to an upgrade or a renewal. Its stored copy is
+    /// deleted.
     PairStopped,
     /// `1001 pair expired`, or a `403` after the expiry, with no new pair.
     PairExpired,
-    /// A `403` (or a `401`) before the expiry: a stopped pair, a machine that
-    /// its net removed, or a wrong token. The words give the refusal and how
+    /// Another `403` (or a `401`) before the expiry: a machine that its net
+    /// removed, a wrong token, or a pair that this relay does not know. The words give the refusal and how
     /// the socket before it ended, as the relay said the cause there
     /// (`refused_token`).
     Forbidden(String),
@@ -256,11 +258,11 @@ where
     let renewal = Box::pin(own.keep(Renewer::of(config)));
     let exit = tokio::select! {
         biased;
-        exit = joined(config, handler, stop, &own) => exit,
-        never = renewal => match never {},
+        exit = joined(config, handler, stop, &own) => Some(exit),
+        stopped::Stopped = renewal => None,
     };
     own.sync(&mut config.pair);
-    exit
+    exit.unwrap_or_else(|| stopped::exit(config))
 }
 
 /// [`run`], with its pair's end in `own`.
@@ -361,18 +363,7 @@ where
                     End::Unread(why) => return Exit::Unusable(why),
                     End::Failed(_) => Next::Reconnect,
                     End::Closed(close) => match after_close(&close) {
-                        Next::Exit("stopped") => {
-                            // This node's pair only: one stored under the
-                            // label since is the next pair (podssh T-395).
-                            if let Some(label) = &config.label {
-                                let cache = &config.ctx.cache;
-                                if matches!(crate::pair::load(cache, label), Ok(Some(kept)) if kept.name == config.pair.name)
-                                {
-                                    let _ = crate::pair::remove(cache, label);
-                                }
-                            }
-                            return Exit::PairStopped;
-                        }
+                        Next::Exit("stopped") => return stopped::exit(config),
                         // A fault of this node's bytes (1003, 1009) ends the
                         // sessions of this socket, not the node: a server
                         // that only this node reaches must not be locked out
@@ -421,6 +412,9 @@ where
                 window = Some(left);
                 Next::Reconnect
             }
+            // The relay took the token for the right one of a pair that its
+            // owner stopped: no wait and no new pair helps.
+            Err(ConnectError::Refused { status: 403, body, .. }) if is_stopped(&body) => return stopped::exit(config),
             // A refused token: `403` by the contract, `401` by another relay;
             // a new socket would hear the same (podnet).
             Err(ConnectError::Refused { status: 401 | 403, .. }) if expired(&config.pair) => Next::Repair,

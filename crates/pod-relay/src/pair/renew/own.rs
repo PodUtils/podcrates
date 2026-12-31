@@ -2,10 +2,10 @@
 //! the life of its pair, with a jitter, so that a pair of a node that stays
 //! never ends. A failure is tried again, less and less often, and more often
 //! once the end is near. A relay that renews no pair is said once, with the
-//! end of the pair. The new end goes into the file of the pair. The operators
-//! hear nothing: each token stays.
+//! end of the pair. A relay that says that the owner stopped the pair ends the
+//! renewal, and the node with it. The new end goes into the file of the pair.
+//! The operators hear nothing: each token stays.
 
-use std::convert::Infallible;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -23,6 +23,7 @@ use super::{Renewed, path_of, read};
 use crate::context::Context;
 use crate::pair::given::UNKNOWN_EXPIRY;
 use crate::pair::{Pair, PairContext, PairError, load, now_ms, read_file, store, stored_body, with_token};
+use crate::reverse::stopped::Stopped;
 use crate::reverse::{NodeConfig, Step, Steps, Wire};
 
 /// The life of a pair whose age the node does not know.
@@ -125,8 +126,8 @@ impl Own {
     }
 
     /// Renew the pair of the node, and each pair after it, for as long as the
-    /// node runs.
-    pub(crate) async fn keep(&self, world: impl World) -> Infallible {
+    /// node runs, or until the relay says that the owner stopped the pair.
+    pub(crate) async fn keep(&self, world: impl World) -> Stopped {
         if !world.on() {
             return std::future::pending().await;
         }
@@ -137,7 +138,11 @@ impl Own {
                 tokio::select! {
                     biased;
                     _ = seen.changed() => continue,
-                    () = renewing(&held, &world) => {}
+                    over = renewing(&held, &world) => {
+                        if let Some(stopped) = over {
+                            return stopped;
+                        }
+                    }
                 }
             }
             if seen.changed().await.is_err() {
@@ -147,15 +152,15 @@ impl Own {
     }
 }
 
-/// Renew the pair of `held` until it ends.
-async fn renewing(held: &Held, world: &impl World) {
+/// Renew the pair of `held` until it ends, and say whether its owner stopped it.
+async fn renewing(held: &Held, world: &impl World) -> Option<Stopped> {
     let mut wait = due(held.left(world.now_ms()), LIFE);
     let (mut failed, mut told) = (0u32, false);
     loop {
         pause(world, wait).await;
         let left = held.left(world.now_ms());
         if left.is_some_and(|left| left.is_zero()) {
-            return;
+            return None;
         }
         match ask(world, &held.pair).await {
             Ok(Renewed::Until(ends_ms)) => {
@@ -183,6 +188,7 @@ async fn renewing(held: &Held, world: &impl World) {
                 }
                 wait = REFUSED_AGAIN;
             }
+            Err(e) if e.is_stopped() => return Some(Stopped),
             Err(PairError::Forbidden { .. }) => {
                 let why = "the relay refused to renew the pair (403; an older relay takes the stop token alone)";
                 let line = cannot(why, held);

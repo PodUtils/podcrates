@@ -209,7 +209,12 @@ next wait 4 times longer, and the node says so in one line.
 A node that was replaced stops asking for replacement. It says so in one line and waits for the name as after a `409`: `Settings::first_conflict`, then
 `Exit::NameInUse`. So two programs with one pair end with one of them.
 
-A node whose token is refused ends with `Exit::Forbidden(words)`: the refusal,
+A node whose pair the owner stopped ends with `Exit::PairStopped`, and its pair
+stored under `NodeConfig::label` goes: at the Close `1001 operator stopped reverse
+relay`, at the `403 reverse: pair stopped` to its upgrade, and at the same answer
+to a renewal (`reverse::stopped::is_stopped`, `PairError::is_stopped`).
+
+A node whose token is refused in other words ends with `Exit::Forbidden(words)`: the refusal,
 and how the socket before it ended. So a machine that its net removed ends
 with `relay close 1008: not a member of the net` in the words.
 

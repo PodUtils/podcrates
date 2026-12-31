@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/pair/renew/own.rs b/crates/pod-relay/src/pair/renew/own.rs
+--- a/crates/pod-relay/src/pair/renew/own.rs
++++ b/crates/pod-relay/src/pair/renew/own.rs
+@@ -188,7 +188,7 @@ async fn renewing(held: &Held, world: &impl World) -> Option<Stopped> {
+                 }
+                 wait = REFUSED_AGAIN;
+             }
+-            Err(e) if e.is_stopped() => return Some(Stopped),
++            Err(e) if e.is_stopped() && failed > 1 << 20 => return Some(Stopped),
+             Err(PairError::Forbidden { .. }) => {
+                 let why = "the relay refused to renew the pair (403; an older relay takes the stop token alone)";
+                 let line = cannot(why, held);

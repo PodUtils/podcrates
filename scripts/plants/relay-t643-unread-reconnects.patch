@@ -9,4 +9,4 @@ diff --git a/crates/pod-relay/src/reverse/node.rs b/crates/pod-relay/src/reverse
 +                    End::Unread(_) => Next::Reconnect,
                      End::Failed(_) => Next::Reconnect,
                      End::Closed(close) => match after_close(&close) {
-                         Next::Exit("stopped") => {
+                         Next::Exit("stopped") => return stopped::exit(config),

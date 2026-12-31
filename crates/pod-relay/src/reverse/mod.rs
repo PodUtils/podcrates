@@ -38,6 +38,7 @@ pub mod spares;
 pub mod sshd;
 pub mod state;
 pub mod step;
+pub mod stopped;
 pub mod tcp;
 pub mod udp;
 pub mod unix_target;

@@ -1,0 +1,7 @@
+# pod-relay: a renewal that hears of a stop of the pair goes on as after each other 403:
+# the test of the renewal must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test pair::renew::own::tests::a_renewal_that_hears_of_a_stop_ends_the_node \.\.\. FAILED'
+RUN='cargo test -p pod-relay --features pair --lib pair::renew::own::tests::a_renewal_that_hears_of_a_stop_ends_the_node'
+LIMIT=1800

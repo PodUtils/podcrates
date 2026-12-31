@@ -217,6 +217,22 @@ async fn the_token_is_the_stop_token_or_the_node_token() {
     assert!(said.len() == 1 && said[0].contains("403") && !said[0].contains(&token("n")), "{said:?}");
 }
 
+/// The relay says at a renewal that the owner stopped the pair, to the node
+/// token alone: the renewal ends with it, and says no line of a failure.
+#[tokio::test(start_paused = true)]
+async fn a_renewal_that_hears_of_a_stop_ends_the_node() {
+    let own = joined(&pair("p-1", NOW + HOUR.as_millis() as i64));
+    let seen = Arc::new(Seen::default());
+    let answers: Answers = Box::new(|_, sent, _| match sent == token("n") {
+        true => Err(PairError::Forbidden { detail: ": reverse: pair stopped".into(), once: false }),
+        false => forbidden(),
+    });
+    let world = Fake { started: Instant::now(), seen: seen.clone(), answers, on: true };
+    assert_eq!(tokio::time::timeout(HOUR, own.keep(world)).await, Ok(Stopped));
+    assert_eq!(seen.asked.lock().unwrap().len(), 2, "each token once");
+    assert!(seen.said.lock().unwrap().is_empty() && seen.steps.lock().unwrap().is_empty());
+}
+
 /// No request goes before the relay took the node, and a new pair of the node
 /// takes the place of the one before.
 #[tokio::test(start_paused = true)]

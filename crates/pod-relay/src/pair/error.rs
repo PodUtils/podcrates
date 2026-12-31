@@ -104,6 +104,13 @@ impl std::fmt::Display for PairError {
 impl std::error::Error for PairError {}
 
 impl PairError {
+    /// Whether the relay said that the owner of the pair stopped it: it says so
+    /// to the right node token alone.
+    pub fn is_stopped(&self) -> bool {
+        let PairError::Forbidden { detail, .. } = self else { return false };
+        detail.strip_prefix(": ").is_some_and(crate::reverse::stopped::is_stopped)
+    }
+
     /// This error, with a `403` named as one for the connect token of a pair
     /// of one upgrade when `once` is set.
     pub(crate) fn for_once(self, once: bool) -> PairError {
