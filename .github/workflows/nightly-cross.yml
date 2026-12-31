@@ -97,10 +97,9 @@ jobs:
       - name: Pack the tests and their files
         if: inputs.parts != '[1]'
         run: |
-          set -eu
+          set -euo pipefail
           test -s "$RUNNER_TEMP/all.txt"
-          cp "$RUNNER_TEMP/all.txt" cross-tests.txt
-          tar --remove-files --zstd -cf "$RUNNER_TEMP/tests.tar.zst" cross-tests.txt -C "${CARGO_TARGET_DIR:-target}" --null -T "$RUNNER_TEMP/files"
+          python3 -I scripts/ci/cross-files.py --archive "$RUNNER_TEMP" | zstd -q > "$RUNNER_TEMP/tests.tar.zst"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         if: inputs.parts != '[1]'

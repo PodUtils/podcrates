@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 
 
 def files(messages, root, tests=None):
@@ -34,7 +35,26 @@ def files(messages, root, tests=None):
     return sorted(paths)
 
 
+def archive(directory):
+    target = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
+    listing = directory / "all.txt"
+    tests = {line.split(maxsplit=1)[1] + ".zst" for line in listing.read_text().splitlines()}
+    with tarfile.open(fileobj=sys.stdout.buffer, mode="w|", bufsize=1 << 20) as tar:
+        tar.add(listing, arcname="cross-tests.txt")
+        for name in (directory / "files").read_bytes().split(b"\0"):
+            if name:
+                relative = os.fsdecode(name)
+                path = target / relative
+                tar.add(path, arcname=relative)
+                # Cargo can reuse its companions and generated source after upload.
+                if relative in tests:
+                    path.unlink()
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--archive"]:
+        archive(Path(sys.argv[2]))
+        sys.exit(0)
     if sys.argv[1:2] == ["--pack-tests"]:
         with open(sys.argv[2], "w", encoding="utf-8") as tests:
             paths = files(sys.stdin, Path.cwd(), tests)
