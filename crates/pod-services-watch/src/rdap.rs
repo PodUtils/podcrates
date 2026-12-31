@@ -84,7 +84,12 @@ pub async fn check(service: &Service, watch: &Watch, net: &Net) -> Checked {
     let left = left.ok_or_else(|| Finding::failed(format!("the expiration {ends:?} of {domain} is no day")))?;
     let day = ends.get(..10).unwrap_or(ends);
     if left < ahead {
-        return Err(Finding::failed(format!("the registration of {domain} ends on {day}, in {left} days: renew it")));
+        // A domain of the owner gives `ahead-days`.
+        let who = match args.opt_int("ahead-days")? {
+            Some(_) => "renew it".to_string(),
+            None => format!("{} must renew it, a party that is not this project", service.party()),
+        };
+        return Err(Finding::failed(format!("the registration of {domain} ends on {day}, in {left} days: {who}")));
     }
     let note = if left < NOTE_DAYS { ": the owner has not renewed it yet" } else { "" };
     // A refusal before the record stays in the line of the run.
