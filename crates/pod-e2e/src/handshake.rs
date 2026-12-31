@@ -26,6 +26,9 @@ use crate::net::{self, Docs, Held};
 use crate::{Ask, Error, HANDSHAKE_LIMIT, MAGIC, MAX_DATA, MAX_GRANT, MAX_MESSAGE, PATTERN, PROLOGUE, Refusal};
 use pod_identity::{Identity, PublicKey};
 
+mod early;
+use early::verdict_within;
+
 /// The version of a proof of a key, its first byte.
 const PROOF_VERSION: u8 = 1;
 /// The version of a proof that names a route after it: its length in one
@@ -176,6 +179,14 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Offered<T> {
     /// [`Offered::accept`] with `grant`, a grant used once, in the proof: it
     /// goes to the node whose key this end checked, encrypted.
     pub async fn accept_granted(self, route: Option<&str>, grant: Option<&[u8]>) -> Result<Channel<T>, Error> {
+        let mut channel = self.prove(route, grant).await?;
+        verdict_within(channel.read_verdict()).await?;
+        Ok(channel)
+    }
+
+    /// The proof of this end's key, and its newer document of the net: the
+    /// channel, whose first message in is the node's verdict.
+    async fn prove(self, route: Option<&str>, grant: Option<&[u8]>) -> Result<Channel<T>, Error> {
         let Offered { mut transport, mut state, peer, proof, net, .. } = self;
         let gift = net.as_ref().and_then(|talk| talk.gift(&peer));
         let payload = match &net {
@@ -198,7 +209,6 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Offered<T> {
         if let Some(talk) = net {
             channel.set_net(talk.docs, peer);
         }
-        verdict_within(channel.read_verdict()).await?;
         Ok(channel)
     }
 
@@ -483,12 +493,6 @@ fn whole(read: bool) -> Result<(), Error> {
 
 async fn within<R>(step: &'static str, step_future: impl Future<Output = Result<R, Error>>) -> Result<R, Error> {
     tokio::time::timeout(HANDSHAKE_LIMIT, step_future).await.map_err(|_| Error::Timeout(step))?
-}
-
-/// The wait for the node's verdict, which a node's person can answer first
-/// ([`crate::person`]): longer than a step's.
-async fn verdict_within<R>(step_future: impl Future<Output = Result<R, Error>>) -> Result<R, Error> {
-    tokio::time::timeout(crate::VERDICT_LIMIT, step_future).await.map_err(|_| Error::Timeout(crate::VERDICT_STEP))?
 }
 
 fn noise(e: snow::Error) -> Error {

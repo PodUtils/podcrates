@@ -5807,6 +5807,8 @@ version = "0.101.0"
 dependencies = [
  "pod-core",
  "pod-derp",
+ "pod-e2e",
+ "pod-identity",
  "pod-iroh",
  "pod-relay",
  "pod-session",

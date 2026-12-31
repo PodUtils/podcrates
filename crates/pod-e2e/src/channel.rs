@@ -27,6 +27,7 @@
 //! [`crate::record`]), and take the stream back ([`Channel::into_transport`]).
 
 mod carry;
+mod early;
 mod stall;
 
 use std::sync::Arc;
@@ -272,17 +273,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
 
     /// The node's verdict, the first message after the handshake.
     pub(crate) async fn read_verdict(&mut self) -> Result<(), Error> {
-        let (mut cipher, mut plain) = (Vec::new(), Vec::new());
-        match receive(&self.state, &mut self.received, &mut self.transport, &mut cipher, &mut plain).await? {
-            None => Err(Error::Cut),
-            Some((VERDICT, n)) => {
-                // The seed of the session's tokens of one leg, where the node
-                // gave one.
-                self.seed = frame::seed_of(&plain[1..n]).map(Zeroizing::new);
-                frame::answer(&plain[1..n])?.map_err(Error::Refused)
-            }
-            Some((kind, _)) => Err(Error::Malformed(format!("a message of type {kind} before the verdict"))),
-        }
+        early::verdict(&self.state, &mut self.received, &mut self.transport, &mut self.seed).await
     }
 
     /// The seed of the session's tokens of one leg that the node's verdict
@@ -345,10 +336,14 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
         self.transport
     }
 
-    /// End both directions at once: a refused session.
+    /// End both directions at once: a refused session. What the refused end
+    /// sent early is read and dropped, so that no write of it to a stream that
+    /// is gone cuts the refusal off.
     pub(crate) async fn close(mut self) {
-        if send(&self.state, &mut self.sent, &mut self.transport, END, &[]).await.is_ok() {
-            let _ = self.transport.shutdown().await;
+        if send(&self.state, &mut self.sent, &mut self.transport, END, &[]).await.is_ok()
+            && self.transport.shutdown().await.is_ok()
+        {
+            early::drop_rest(&mut self.transport).await;
         }
     }
 

@@ -175,7 +175,9 @@ impl Operator {
             }
             let unanswered = offered.net_unanswered();
             let grant = mint(node, offered.binding().clone()).await;
-            let channel = offered.accept_granted(route.as_deref(), grant.as_deref()).await?;
+            // The first bytes of the application go with the proof.
+            let mut app = app;
+            let (channel, start) = offered.accept_early(route.as_deref(), grant.as_deref(), &mut app, chunk).await?;
             if unanswered {
                 events.event(Event::info(EVENT_NO_NET, NO_NET));
             }
@@ -184,7 +186,7 @@ impl Operator {
             if let (Some(seed), Some(taker)) = (channel.leg_seed(), legs::current()) {
                 taker.give(seed);
             }
-            channel.with_events(events).chunked(chunk).carry(app).await?;
+            channel.with_events(events).carry_held(app, None, start).await?;
             Ok(node)
         };
         (ours, session)

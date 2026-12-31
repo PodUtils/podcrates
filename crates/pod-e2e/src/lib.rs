@@ -14,10 +14,12 @@
 //! the Ed25519 key of their sender and its signature of the Noise static
 //! key, encrypted. The responder (a node) then sends its verdict: let in,
 //! or refused with the reason. Each message after the verdict is data, or
-//! the clean end of its direction. A stream that ends with no such end is a
-//! cut, never a clean end, as the relay can drop the last frames. A message
-//! that fails its check (changed, dropped, repeated or out of order) ends
-//! the session, as nothing can be skipped.
+//! the clean end of its direction. The operator sends its first data with
+//! the third message ([`MAX_EARLY`]), and the node reads it once it let the
+//! operator in. A stream that ends with no such end is a cut, never a clean
+//! end, as the relay can drop the last frames. A message that fails its
+//! check (changed, dropped, repeated or out of order) ends the session, as
+//! nothing can be skipped.
 //!
 //! - [`Ask`]: what the operator's proof asks of a node: its target, a
 //!   route, or the target of an exit. The word travels encrypted.
@@ -98,6 +100,10 @@ pub const TAG: usize = 16;
 /// The most bytes of a session in one message: its type byte and the tag
 /// go with them.
 pub const MAX_DATA: usize = MAX_MESSAGE - TAG - 1;
+/// The most bytes of the application that an operator sends with its proof,
+/// before the node's verdict ([`Offered::accept_early`]): the first words of
+/// a protocol, not a transfer that a refusal would waste.
+pub const MAX_EARLY: usize = 16 * 1024;
 /// The limit of each step of the handshake, and of the verdict, in which the
 /// node can dial its target.
 pub const HANDSHAKE_LIMIT: Duration = Duration::from_secs(30);

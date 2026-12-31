@@ -33,6 +33,9 @@ pod-ws = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["io-util", "time", "sync", "rt", "macros"] }
 
 [dev-dependencies]
+# The channel above the layer, for the round trips of a login.
+pod-e2e.workspace = true
+pod-identity.workspace = true
 pod-iroh = { workspace = true, features = ["test-relay"] }
 pod-tls.workspace = true
 pod-testkit.workspace = true
