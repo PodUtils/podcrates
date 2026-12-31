@@ -2,7 +2,7 @@
 
 Use the host's TLS context, resolver, proxy dial and event sink. Set
 `host.settings.words.name` to `"podssh"` and set
-`host.settings.client_version` to the version of the binary. The command
+`host.settings.client_version` to `podssh/VERSION` with the version of the binary. The command
 keeps its key checks, target checks, stop signal and one line on stdout.
 
 ```rust
@@ -48,7 +48,7 @@ unless the row names the CLI. Each list of stems denotes the corresponding
 
 | Files to remove or adapt | Replacement |
 | --- | --- |
-| Remove `api`, `keep`, `roads` and CLI `src/node_quick_roads.rs` from the node path | `start_quick(Arc::new(host), config).await?`. It performs the POST, discovery, registration, race, reconnect and unregistration. A caller that needs the issued name to construct an origin can first call `quicktunnel::provision_node(&host, &config.service_url, &config.user_agent).await?`, then set `config.issued = Some(tunnel)`. This still makes only one provisioning request on success. |
+| Remove `api`, `keep`, `roads` and CLI `src/node_quick_roads.rs` from the node path | `start_quick(Arc::new(host), config).await?`. It performs the POST, discovery, registration, race, reconnect and unregistration. A caller that needs the issued name to construct an origin can first call `quicktunnel::provision_node(&host, &config.service_url, &config.user_agent).await?`, then set `config.issued = Some(tunnel)`. Passing the issued tunnel prevents a second provisioning call in `start_quick`. |
 | Remove `capnp`, `capnp_cap`, `capnp_list`, `configuration`, `connect`, `control`, `goaway`, `h2_stream`, `headers`, `origin_h2`, `origin_quic`, `origin_stream`, `quic_serve`, `register`, `rpc`, `rpc_stream`, `serve`, `settings` from the edge implementation | The start call owns both wire protocols. In the consumer's `dispatch.serve`, route the role's paths first. For an in-process HTTP service call `proxy::forward_connected(Box::new(origin.connect(visitor_ip)), &options, request, reader, writer, &metrics).await`. Read `visitor_ip` with `proxy::header_value(request, "cf-connecting-ip").and_then(|v| v.trim().parse().ok())`. For the other paths call `ws::serve_visitor(request, reader, writer, visit, &metrics).await`. Pass the existing authenticated session handler as `visit`. Plain requests on those paths get 404. |
 | Remove the node's use of `edge`, `edge_relay`, `edge_warp`, `probe`, `quic` | The host supplies `Host::dial`, optional `Host::warp` and optional `Host::relay`. Port the separate doctor calls before deleting these files. For a probe without a registration, call `edge_discovery::discover(&host, cloudflare::IpVersionFilter::Auto).await?`, take the ordered socket addresses, then call `pod_quic::probe::probe(&addrs, pod_quic::probe::WAIT).await` or `pod_quic::connect::handshake(&addrs, cloudflare::quic_sni(), cloudflare::quic::tls_config(&host.tls)?, &Default::default()).await`. The relay and WARP doctor checks use their host adapters. |
 | Remove `stand_in` after migrating process tests | Enable feature `standin`. Use `standin::Standin::start_quic()?` or `standin::Standin::start()`. Give the binary its API URL, pinned edge and CA file. Keep the CLI tests for readiness, stdout, admission and signals. |
@@ -63,7 +63,9 @@ unless the row names the CLI. Each list of stems denotes the corresponding
   5xx uses Retry-After in seconds or HTTP-date form, otherwise the shared
   jittered relay backoff. The minimum wait is 1 s. A long wait reports the
   HTTP status, service detail, seconds, GMT time, budget and when to run
-  again. `quicktunnel::retry_of(&failure)` gives the fields. Use exit 75 for
+  again. A valid name one label too deep starts a new POST within the budget.
+  Three issued names end this retry. A handoff never requests a new name.
+  `quicktunnel::retry_of(&failure)` gives the fields. Use exit 75 for
   a temporary service limit. A transport failure or another 4xx ends the POST.
 * The UDP probe waits 300 ms. The first successful registration wins.
   The next leg starts on failure or after 2 s. Each new race discovers the
