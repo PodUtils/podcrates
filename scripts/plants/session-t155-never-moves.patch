@@ -1,13 +1,13 @@
 diff --git a/crates/pod-session/src/resume.rs b/crates/pod-session/src/resume.rs
-index 06b4a5be8..85e444cd1 100644
+index 97273d770..a3edfd375 100644
 --- a/crates/pod-session/src/resume.rs
 +++ b/crates/pod-session/src/resume.rs
-@@ -206,7 +206,7 @@ where
+@@ -210,7 +210,7 @@ where
          // The limits are those of the road that carries the session now.
          let own = of_road.as_ref().map_or(settings, |of_road| of_road(settings));
          let watch =
 -            Watch::moving_at(if moves { own.move_bytes } else { 0 }).settled(&own).over(road).noting(said.clone());
 +            Watch::moving_at(0).settled(&own).over(road).noting(said.clone());
+         // The first link carried these with its `OPEN`.
+         watch.count(std::mem::take(&mut parts.sent).len() as u64);
          let started = Instant::now();
-         // Each new link needs fresh offers. A loss keeps the cooldown.
-         let mut since = eligible.map(|at: Instant| at.max(started));

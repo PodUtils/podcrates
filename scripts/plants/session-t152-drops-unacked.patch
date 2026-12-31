@@ -1,7 +1,8 @@
 diff --git a/crates/pod-session/src/replay.rs b/crates/pod-session/src/replay.rs
+index 0210f1ae9..44b0746bd 100644
 --- a/crates/pod-session/src/replay.rs
 +++ b/crates/pod-session/src/replay.rs
-@@ -224,7 +224,7 @@
+@@ -225,7 +225,7 @@ impl Replay {
          }
          if offset > self.start {
              let n = (offset - self.start) as usize;
@@ -9,4 +10,4 @@ diff --git a/crates/pod-session/src/replay.rs b/crates/pod-session/src/replay.rs
 +            self.bytes.drain(..=n);
              self.start = offset;
          }
-         // A stream whose far end keeps up empties the buffer at each
+         // Keep the allocation for the next send while its budget covers it.
