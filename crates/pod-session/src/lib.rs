@@ -46,6 +46,8 @@
 //!   store of the records;
 //! - [`sessions`]: the secrets and offsets that a far end keeps, by id;
 //! - [`door`]: the word that the answers of a node's admission changed;
+//! - [`pipe`]: a bounded pipe in memory between session layers;
+//! - [`probe`]: a check of a link before `OPEN`;
 //! - [`handover`]: a far end's sessions, with their targets, handed to the
 //!   binary that takes its place, and taken there;
 //! - [`held`]: one session held to a server that is not a relay, with its
