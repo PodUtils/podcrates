@@ -292,9 +292,13 @@ fn the_new_end_goes_into_the_file_of_the_pair() {
         file: Some(named.clone()),
         say: None,
         steps: Steps::default(),
+        node: Arc::default(),
     };
     let ends_ms = NOW + 2 * LIFE_MS;
     renewer.keep(&held, ends_ms).unwrap();
+    // The status of the node has it too.
+    renewer.step(Step::Renewed(ends_ms));
+    assert_eq!(renewer.node.pair_ends_ms(), Some(ends_ms));
     let kept = load(&ctx.cache, "lab").unwrap().unwrap();
     assert_eq!((kept.expires_ms, kept.stop_token()), (ends_ms, rotated.as_str()), "the rotated stop token stays");
     assert_eq!(read_file(&named).unwrap().expires_ms, ends_ms);

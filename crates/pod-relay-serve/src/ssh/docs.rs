@@ -60,6 +60,9 @@ pub fn relays(ssh: &Ssh, head: &Request) -> Value {
     });
     doc["split"] = Value::Bool(true);
     doc["transports"] = serde_json::json!(["ws", "split"]);
+    if let Some(labels) = super::labels::offer(ssh) {
+        doc["labels"] = labels;
+    }
     if let Some(held) = &ssh.nets {
         doc["nets"] = held.offer();
     }

@@ -12,7 +12,9 @@
 //! and rotates its stop token ([`Leg`], [`Pairs::rotate`]). A key that the
 //! role mints for has a share of the table ([`Asker`], [`reserve`]). A pair
 //! that its owner stops leaves a mark until the end that it had
-//! ([`Pairs::stop`], [`Pairs::was_stopped`]).
+//! ([`Pairs::stop`], [`Pairs::was_stopped`]). A maker can ask for an end that no
+//! renewal moves, and for a label, by which its owner lists its pairs and stops
+//! them ([`Wish`], [`Pairs::revoke`]).
 //!
 //! The sockets of a pair are the caller's ([`Sockets`]): this table holds
 //! them under the pair's lock, and ends them when the pair ends. The clock
@@ -28,9 +30,9 @@ use crate::contract::ssh::{LIMITS, reverse};
 pub const LIFETIME_MS: u64 = reverse::PAIR_LIFE_MS;
 /// The pairs that the role keeps at once; past it, a new pair waits (`429`).
 pub const MAX_PAIRS: usize = 4096;
-/// The largest file of pairs read: [`MAX_PAIRS`] of a few hundred bytes
-/// each.
-pub const FILE_MOST: u64 = 4 << 20;
+/// The largest file of pairs read: [`MAX_PAIRS`] of less than 1 KiB each, and
+/// the [`FLOORS`] of the owners.
+pub const FILE_MOST: u64 = 6 << 20;
 
 /// Where the table is kept: the caller writes the whole body in one step (a
 /// private file and a rename), or says why it could not.
@@ -53,6 +55,8 @@ pub struct Made {
     pub expires_ms: u64,
     /// Its connect token takes one upgrade alone.
     pub once: bool,
+    /// No renewal moves its end.
+    pub fixed: bool,
 }
 
 impl core::fmt::Debug for Made {
@@ -72,6 +76,9 @@ pub enum NotMade {
     /// The key holds `holds` pairs, past its reserve of `share`, and the
     /// places left are the other keys': `429`, in words of its own.
     Share { holds: usize, share: usize },
+    /// The label, or its owner, holds its most pairs: which of the two, and
+    /// how many: `429`.
+    Labelled { of: &'static str, most: usize },
     /// No randomness, or a keep that took no write.
     Failed(String),
 }
@@ -137,6 +144,10 @@ pub struct Pair<S: Sockets = ()> {
     maker: Option<String>,
     /// The net that it is of, and its member; none for each other pair.
     net: Option<Net>,
+    /// The label that its maker gave it.
+    label: Option<Label>,
+    /// No renewal moves its end.
+    fixed: bool,
 }
 
 impl<S: Sockets> Pair<S> {
@@ -150,7 +161,8 @@ impl<S: Sockets> Pair<S> {
     fn new(name: String, expires_ms: u64, session_bytes: u64, digests: [[u8; 32]; 3]) -> Pair<S> {
         let (expires, state, held) = (AtomicU64::new(expires_ms), Default::default(), Default::default());
         let (once, spent, maker, net) = (false, AtomicBool::new(false), None, None);
-        Pair { name, expires, session_bytes, digests, state, once, spent, held, maker, net }
+        let (label, fixed) = (None, false);
+        Pair { name, expires, session_bytes, digests, state, once, spent, held, maker, net, label, fixed }
     }
 
     /// Take the one upgrade of a pair of `once`: `true` the first time
@@ -199,6 +211,9 @@ pub struct Pairs<S: Sockets = ()> {
     /// The marks of the pairs that their owners stopped. Taken under the lock
     /// of `map`, or alone.
     stopped: Mutex<stopped::Marks>,
+    /// The owners that ended their tokens of before. The lock of `map` can be
+    /// taken under this one, never the other way round.
+    floors: Mutex<labels::Floors>,
     /// Where they are kept, when the user named a file.
     keep: Option<Keep>,
     /// Where the pairs of each net are kept.
@@ -225,8 +240,9 @@ impl<S: Sockets> Pairs<S> {
         let (map, serial, stopping) = (Mutex::default(), AtomicU64::new(0), AtomicBool::new(false));
         let session_bytes = LIMITS.max_reverse_session_bytes;
         let (keep, keep_net, saving, seen) = (None, None, Mutex::default(), AtomicU64::new(0));
-        let stopped = Mutex::default();
-        Pairs { map, stopped, keep, keep_net, saving, seen, random, serial, stopping, room: None, session_bytes }
+        let (stopped, floors) = (Mutex::default(), Mutex::default());
+        let room = None;
+        Pairs { map, stopped, floors, keep, keep_net, saving, seen, random, serial, stopping, room, session_bytes }
     }
 
     /// The same pairs, with a cap of `bytes` for each session, both ways
@@ -260,6 +276,7 @@ impl<S: Sockets> Pairs<S> {
         }
         drop(map);
         lock(&pairs.stopped).read(file.stopped, None, pairs.room(), now_ms)?;
+        *lock(&pairs.floors) = labels::Floors::read(file.owners, now_ms).map_err(|why| format!("{shown}: {why}"))?;
         Ok(pairs)
     }
 
@@ -277,14 +294,20 @@ impl<S: Sockets> Pairs<S> {
     /// [`Pairs::make_with`] for `asker`, a key that proved itself, within its
     /// share of the table; with none, the pair counts against no key.
     pub fn make_for(&self, now_ms: u64, once: bool, asker: Option<&Asker>) -> Result<Made, NotMade> {
+        self.make_as(now_ms, &Wish { once, ..Wish::default() }, asker)
+    }
+
+    /// [`Pairs::make_for`] with each wish of the maker's.
+    pub fn make_as(&self, now_ms: u64, wish: &Wish, asker: Option<&Asker>) -> Result<Made, NotMade> {
         let from = &self.random;
         let made = Made {
             name: format!("p-{}", hex(&random(from, 16).map_err(NotMade::Failed)?)),
             node: base36(from, 64).map_err(NotMade::Failed)?,
             connect: base36(from, 64).map_err(NotMade::Failed)?,
             stop: base36(from, 64).map_err(NotMade::Failed)?,
-            expires_ms: now_ms + LIFETIME_MS,
-            once,
+            expires_ms: now_ms + wish.life_ms.map_or(LIFETIME_MS, |life| life.min(LIFETIME_MS)),
+            once: wish.once,
+            fixed: wish.life_ms.is_some(),
         };
         self.seen.store(now_ms, Ordering::SeqCst);
         self.end_expired(now_ms);
@@ -300,9 +323,14 @@ impl<S: Sockets> Pairs<S> {
             if let Some(asker) = asker {
                 share::check(&map, self.room(), asker)?;
             }
+            if let Some(of) = wish.label.as_ref().and_then(|label| labels::past(&map, label)) {
+                let most = if of == "label" { PER_LABEL } else { PER_OWNER };
+                return Err(NotMade::Labelled { of, most });
+            }
             let digests = [digest(&made.node), digest(&made.connect), digest(&made.stop)];
             let mut pair = Pair::new(made.name.clone(), made.expires_ms, self.session_bytes, digests);
-            (pair.once, pair.maker) = (once, asker.map(|a| a.key.clone()));
+            (pair.once, pair.maker) = (made.once, asker.map(|a| a.key.clone()));
+            (pair.fixed, pair.label) = (made.fixed, wish.label.clone());
             map.insert(made.name.clone(), Arc::new(pair));
         }
         if let Err(why) = self.save(None) {
@@ -344,12 +372,16 @@ impl<S: Sockets> Pairs<S> {
     /// Renew the pair `name` at `now_ms`: it ends [`LIFETIME_MS`] after,
     /// never earlier than it did, with its tokens; the keep holds it. The new
     /// expiry, or `None` for no such pair, or one that ended; a keep that
-    /// took no write leaves the old expiry, and says why. The caller checked
-    /// the stop token.
+    /// took no write leaves the old expiry, and says why. A pair whose maker
+    /// asked for its end keeps that one, which the answer gives. The caller
+    /// checked the stop token.
     pub fn renew(&self, name: &str, now_ms: u64) -> Result<Option<u64>, String> {
         let Some(pair) = lock(&self.map).get(name).cloned() else { return Ok(None) };
         if pair.lock().ended || pair.expires_ms() <= now_ms {
             return Ok(None);
+        }
+        if pair.fixed {
+            return Ok(Some(pair.expires_ms()));
         }
         self.seen.store(now_ms, Ordering::SeqCst);
         let before = pair.expires.fetch_max(now_ms.saturating_add(LIFETIME_MS), Ordering::SeqCst);
@@ -416,6 +448,11 @@ pub use ends::Stopping;
 // The marks of the pairs that their owners stopped.
 #[path = "pairs/stopped.rs"]
 mod stopped;
+
+// The labels of the pairs, and the tokens that their owners ended.
+#[path = "pairs/labels.rs"]
+mod labels;
+pub use labels::{FLOORS, LABEL_MOST, LIFE_LEAST_MS, Label, PER_LABEL, PER_OWNER, Revoked, Wish, is_label};
 
 // A key's share of the table.
 #[path = "pairs/share.rs"]

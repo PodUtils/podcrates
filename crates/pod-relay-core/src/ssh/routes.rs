@@ -38,6 +38,10 @@ pub mod path {
     pub const LEG: &str = "/v1/leg/";
     /// The nets that a public relay keeps: the owner's id, then the ask.
     pub const NET: &str = "/v1/net/";
+    /// The token of an owner of labelled pairs, and its requests: the list
+    /// of its labels, of the pairs of one, and the end of one.
+    pub const OWNER: &str = "/v1/owner";
+    pub const LABELS: &str = "/v1/labels";
     /// The reverse road: the prefixes of its sockets and requests.
     pub const REVERSE: [&str; 6] =
         ["/v1/node/", "/v1/connect/", "/v1/status/", "/v1/stop/", "/v1/renew/", "/v1/rotate/"];
@@ -89,6 +93,11 @@ pub fn net_serves(path: &str) -> bool {
 /// pair, a halt.
 pub fn reverse_serves(path: &str) -> bool {
     path == path::PAIR || path::REVERSE.iter().chain(&path::HALTING).any(|p| path.starts_with(p))
+}
+
+/// Whether `path` is a request of an owner of labelled pairs.
+pub fn labels_serves(path: &str) -> bool {
+    path == path::OWNER || path.strip_prefix(path::LABELS).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// Whether `path` is DERP's, where the owner turned DERP on.
@@ -193,6 +202,7 @@ pub enum Id {
     Mailbox,
     Leg,
     Net,
+    Labels,
     Reverse,
     Derp,
     Meet,
@@ -294,6 +304,7 @@ pub const ROUTES: &[Route] = &[
     row(Method::Any, Id::Mailbox, Reach::Token, Pattern::Fn(mailbox_serves), path::MAILBOX),
     row(Method::Any, Id::Leg, Reach::Token, Pattern::Fn(leg_serves), "/v1/leg/p-1/0"),
     row(Method::Any, Id::Net, Reach::Token, Pattern::Fn(net_serves), "/v1/net/owner/get"),
+    row(Method::Any, Id::Labels, Reach::Token, Pattern::Fn(labels_serves), path::LABELS),
     row(Method::Any, Id::Reverse, Reach::Token, Pattern::Fn(reverse_serves), path::PAIR),
     row(Method::Any, Id::Derp, Reach::Token, Pattern::Served(derp_serves), path::DERP),
     row(Method::Any, Id::Meet, Reach::Token, Pattern::Served(meet_serves), path::IROH_PING),

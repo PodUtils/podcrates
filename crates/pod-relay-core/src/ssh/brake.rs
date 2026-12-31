@@ -39,11 +39,12 @@ pub const EDGE_VISITOR: &str = "cf-connecting-ip";
 pub type Clock = Arc<dyn Fn() -> u64 + Send + Sync>;
 
 /// Whether a request of `method` to `target` (its path) is braked: each mint, each
-/// request to `/v1/pair`, each connection to the mailbox of the pairing by
+/// request to `/v1/pair` and `/v1/owner`, each connection to the mailbox of the pairing by
 /// code, and each ask for a leg, as each is an attempt.
 pub fn braked(method: &str, target: &str) -> bool {
     (method == "POST" && target == path::MINT)
         || target == path::PAIR
+        || target == path::OWNER
         || routes::mailbox_serves(target)
         || routes::leg_serves(target)
 }

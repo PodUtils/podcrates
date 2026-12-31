@@ -4,7 +4,11 @@
 //! nothing. The query holds no credential, and the proof of a key (podssh T-448)
 //! signs the path alone, as the role checks it.
 
-use super::{LocationHint, Pair, PairContext, PairError, not_made, now_ms, parse, place};
+use serde_json::Value;
+use zeroize::Zeroizing;
+
+use super::{LocationHint, Pair, PairContext, PairError, not_made, now_ms, parse_least, place};
+use crate::cache::MIN_REMAINING_MS;
 
 /// `POST /v1/pair`, asking with `once` for a connect token of one upgrade:
 /// the pair, and whether the relay said that its token is so (`"once":
@@ -25,19 +29,44 @@ pub async fn create_by(
     identity: Option<&pod_identity::Identity>,
     near: Option<&LocationHint>,
 ) -> Result<(Pair, bool), PairError> {
+    let asked = Asked { once, identity, near, token: None, more: Value::Null, least_ms: MIN_REMAINING_MS };
+    ask(ctx, asked).await.map(|(pair, _)| {
+        let once = pair.once;
+        (pair, once)
+    })
+}
+
+/// A request of `/v1/pair`.
+pub(super) struct Asked<'a> {
+    pub once: bool,
+    pub identity: Option<&'a pod_identity::Identity>,
+    pub near: Option<&'a LocationHint>,
+    /// The owner's token of a labelled pair.
+    pub token: Option<&'a str>,
+    /// The members of the body beside the wish for a place, or null.
+    pub more: Value,
+    /// The least time that the pair must have left.
+    pub least_ms: i64,
+}
+
+/// Ask for a pair: the pair, and the body of the answer.
+pub(super) async fn ask(ctx: &PairContext<'_>, asked: Asked<'_>) -> Result<(Pair, Zeroizing<Vec<u8>>), PairError> {
+    let Asked { once, identity, mut near, token, more, least_ms } = asked;
     let query = if once { "?once=1" } else { "" };
-    let (host, port) = (&ctx.relay.host, ctx.relay.port);
-    let (mut near, mut again) = (near, false);
+    let (host, port, path) = (&ctx.relay.host, ctx.relay.port, "/v1/pair");
+    let mut again = false;
     loop {
-        let wish = place::asked(near);
-        let asked =
-            crate::keyed::post_by(ctx.ctx, identity, host, port, "/v1/pair", query, &wish, ctx.trust, ctx.timeout);
+        let mut wish = place::asked(near);
+        if let (Some(wish), Some(more)) = (wish.as_object_mut(), more.as_object()) {
+            wish.extend(more.clone());
+        }
+        let (trust, timeout) = (ctx.trust, ctx.timeout);
+        let asked = crate::keyed::post_as(ctx.ctx, identity, token, host, port, path, query, &wish, trust, timeout);
         let response = asked.await.map_err(PairError::Connect)?;
         match response.status {
             200..=299 => {
-                let pair = parse(ctx.relay, &response.body, now_ms())?;
-                let once = pair.once;
-                return Ok((pair, once));
+                let body = Zeroizing::new(response.body);
+                return parse_least(ctx.relay, &body, now_ms(), least_ms).map(|pair| (pair, body));
             }
             400 if near.is_some() => near = None,
             409 if !again => again = true,

@@ -20,6 +20,8 @@
 //! * [`reverse`]: the reverse road (T-036, phase 4): `/v1/pair`, the node's
 //!   and the operators' sockets, the status, the stop, the renewal, the
 //!   rotation, the halt and the spares.
+//! * [`labels`]: the labelled pairs: the token of their owner, the lists, and
+//!   the end of a label.
 //! * [`mailbox`]: `/v1/mailbox`, the meeting point of the pairing by a code.
 //! * [`meet`]: whom iroh's relay at the road's host admits where the road
 //!   mints for keys: the hook of access by an endpoint's proven key.
@@ -64,6 +66,7 @@ pub mod forward;
 pub mod http_road;
 pub mod ipv6;
 pub mod keys;
+pub mod labels;
 pub mod layer;
 pub mod leg;
 pub mod mailbox;

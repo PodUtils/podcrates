@@ -98,13 +98,19 @@ impl Secret {
     }
 
     fn hmac(&self, exp_ms: u64, scope: Scope) -> Hmac<Sha256> {
+        self.over(&format!("{DOMAIN}\n{exp_ms}\n{}", scope.name()))
+    }
+
+    /// The HMAC over `message`, whose first line is the domain of the token:
+    /// no token of one domain is a token of another one.
+    pub(crate) fn over(&self, message: &str) -> Hmac<Sha256> {
         // HMAC takes a key of each length, so this never fails; the arm
         // keeps the code free of a panic.
         let mut mac = match Hmac::<Sha256>::new_from_slice(&self.0) {
             Ok(mac) => mac,
             Err(_) => <Hmac<Sha256> as KeyInit>::new(&Default::default()),
         };
-        mac.update(format!("{DOMAIN}\n{exp_ms}\n{}", scope.name()).as_bytes());
+        mac.update(message.as_bytes());
         mac
     }
 }

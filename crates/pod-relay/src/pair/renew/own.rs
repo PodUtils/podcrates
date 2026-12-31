@@ -24,7 +24,7 @@ use crate::context::Context;
 use crate::pair::given::UNKNOWN_EXPIRY;
 use crate::pair::{Pair, PairContext, PairError, load, now_ms, read_file, store, stored_body, with_token};
 use crate::reverse::stopped::Stopped;
-use crate::reverse::{NodeConfig, Step, Steps, Wire};
+use crate::reverse::{NodeConfig, NodeState, Step, Steps, Wire};
 
 /// The life of a pair whose age the node does not know.
 const LIFE: Duration = Duration::from_millis(PAIR_LIFE_MS);
@@ -286,6 +286,7 @@ pub(crate) struct Renewer<'a> {
     file: Option<PathBuf>,
     say: Option<&'a (dyn Fn(String) + Send + Sync)>,
     steps: Steps,
+    node: Arc<NodeState>,
 }
 
 impl<'a> Renewer<'a> {
@@ -302,6 +303,7 @@ impl<'a> Renewer<'a> {
             file: config.settings.pair_file.clone(),
             say: config.say,
             steps: config.settings.steps.clone(),
+            node: config.settings.node.clone(),
         }
     }
 
@@ -380,6 +382,9 @@ impl World for Renewer<'_> {
     }
 
     fn step(&self, step: Step) {
+        if let Step::Renewed(ends_ms) = step {
+            self.node.set_pair_ends(ends_ms);
+        }
         self.steps.tell(step);
     }
 }

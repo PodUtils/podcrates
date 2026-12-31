@@ -37,6 +37,12 @@ pub(super) struct KeptMark {
 }
 
 impl Marks {
+    /// Mark `pair`, which its owner stops at `now_ms`, in a table of `room` pairs.
+    pub(super) fn stop<S: Sockets>(&mut self, pair: &Pair<S>, room: usize, now_ms: u64) {
+        let mark = Mark { expires: pair.expires_ms(), node: pair.digests[0], owner: pair.owner().copied() };
+        self.add(pair.name.clone(), mark, room, now_ms);
+    }
+
     /// Keep `mark` until its end. The pairs of no net have `room` marks, those
     /// of one net [`PER_NET`], and those of all nets [`MAX_PAIRS`].
     fn add(&mut self, name: String, mark: Mark, room: usize, now_ms: u64) {
@@ -106,8 +112,7 @@ impl<S: Sockets> Pairs<S> {
             // One step for a request that looks for the pair, then for its mark.
             let mut map = lock(&self.map);
             let pair = map.remove(name)?;
-            let mark = Mark { expires: pair.expires_ms(), node: pair.digests[0], owner: pair.owner().copied() };
-            lock(&self.stopped).add(pair.name.clone(), mark, self.room(), now_ms);
+            lock(&self.stopped).stop(&pair, self.room(), now_ms);
             pair
         };
         self.seen.store(now_ms, Ordering::SeqCst);

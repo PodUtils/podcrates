@@ -25,6 +25,8 @@ mod error;
 pub mod given;
 /// A pair that its owner halts and resumes in podssh's relay role (podssh T-647).
 pub mod halt;
+/// The labelled pairs of an owner: made, listed and ended together (T-4671).
+pub mod label;
 /// A leg to a member's node at a member's relay role, by its key (podssh T-434).
 pub mod leg;
 pub mod nets;
@@ -144,6 +146,12 @@ struct PairAnswer {
 /// A pair from the body of a 2xx answer of `/v1/pair`: the name as podssh T-076
 /// checks names, each token's shape, and at least 10 minutes left.
 pub fn parse(relay: &Relay, body: &[u8], now_ms: i64) -> Result<Pair, PairError> {
+    parse_least(relay, body, now_ms, MIN_REMAINING_MS)
+}
+
+/// [`parse`] of a pair that has `least_ms` left at least: one whose maker
+/// asked for a short life.
+fn parse_least(relay: &Relay, body: &[u8], now_ms: i64, least_ms: i64) -> Result<Pair, PairError> {
     let answer: PairAnswer = serde_json::from_slice(body).map_err(|_| PairError::BadAnswer("not the expected JSON"))?;
     let PairAnswer { name, node_token, connect_token, stop_token, expires } = answer;
     let (node_token, connect_token, stop_token) =
@@ -153,7 +161,7 @@ pub fn parse(relay: &Relay, body: &[u8], now_ms: i64) -> Result<Pair, PairError>
         return Err(PairError::BadAnswer("a token does not have the shape of a token"));
     }
     let left_ms = expires.saturating_sub(now_ms);
-    if left_ms < MIN_REMAINING_MS {
+    if left_ms < least_ms {
         return Err(PairError::ShortLived { left_ms });
     }
     let once = once::said_once(body);

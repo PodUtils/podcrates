@@ -42,6 +42,13 @@ pub enum PairError {
     NotMade {
         detail: String,
     },
+    /// `403` for the token of an owner of labelled pairs, with what the relay
+    /// said: it is wrong, its time passed, or its owner ended it.
+    OwnerRefused {
+        detail: String,
+    },
+    /// The relay has no labels, or no end that a maker asks for.
+    NoLabels,
     /// The pair has less than 10 minutes left.
     ShortLived {
         left_ms: i64,
@@ -89,6 +96,12 @@ impl std::fmt::Display for PairError {
                 f,
                 "the relay refused to make a pair (403{detail}): a relay that makes pairs for the keys of a list \
                  alone refuses each other key"
+            ),
+            PairError::OwnerRefused { detail } => {
+                write!(f, "the relay refused the owner's token (403{detail})")
+            }
+            PairError::NoLabels => f.write_str(
+                "the relay serves no labelled pairs and no end that is asked for: it needs podrelay with labels",
             ),
             PairError::ShortLived { left_ms } => {
                 write!(f, "the pair has {} min left, under the 10 min that a node needs", left_ms / 60_000)
