@@ -153,6 +153,7 @@ async fn request_once(
     let mut request = pod_proxy::client::Request::new("POST", url)
         .header("Content-Type", "application/json")
         .header("User-Agent", user_agent)
+        .max_body(1 << 20)
         .timeout(timeout)
         .via(via);
     request.body = auth_mode.request_body().map(Into::into);

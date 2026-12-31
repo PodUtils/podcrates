@@ -66,7 +66,7 @@ const OK_BODY: &str = r#"{"success":true,"result":{"id":"6ff42ae2-765d-4adf-8112
 /// A local endpoint that gives `answers` in order, one per connection.
 /// Gives its URL and the count of requests.
 fn scripted(
-    answers: Vec<(u16, &'static str, &'static str)>,
+    answers: Vec<(u16, &'static str, impl AsRef<str> + Send + 'static)>,
 ) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
     use std::io::{Read, Write};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -82,6 +82,7 @@ fn scripted(
             let Some((code, extra, body)) = answers.next() else {
                 break;
             };
+            let body = body.as_ref();
             let _ = write!(
                 s,
                 "HTTP/1.1 {code} X\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -374,4 +375,16 @@ fn a_secret_with_bytes_after_padding_is_refused() {
     let mut tunnel = parse_quick_tunnel_response(200, OK_BODY).unwrap();
     tunnel.secret.push('!');
     assert!(tunnel.secret_bytes().is_err());
+}
+
+#[tokio::test]
+async fn provisioning_limits_the_reply_to_one_mebibyte() {
+    pod_testkit::need_loopback!();
+    for extra in [0, 1] {
+        let body = OK_BODY.to_owned() + &" ".repeat((1 << 20) + extra - OK_BODY.len());
+        let (url, count) = scripted(vec![(200, "", body)]);
+        let result = request_quick_tunnel(&crate::testing::host(), &url, AuthMode::Public, "test", TO, None).await;
+        assert_eq!(result.is_ok(), extra == 0);
+        assert_eq!(hits(&count), 1);
+    }
 }
