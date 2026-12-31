@@ -160,11 +160,13 @@ the count before it opens one more connection (T-1070).
   `SO_PEERCRED` or `getpeereid` (`pod_core::files::peer_ids`). The drop of
   `Server` removes its socket while the path holds it.
 * Windows (`pipe`): `\\.\pipe\NAME`, an access list of the user, SYSTEM and
-  the Administrators (`pod_core::files::PrivateAttributes`), no remote client,
+  the Administrators with the user as the owner
+  (`pod_core::files::PrivateAttributes`), no remote client,
   and the first instance only (a second server is `AddrInUse`). The SID of
   the peer process is the check of the peer user. The client refuses a
-  server of another user (SYSTEM is taken). A watch thread of each stream
-  cancels a read or a write at its deadline (`CancelIoEx`).
+  server of another user (SYSTEM is taken): the owner of the pipe and the
+  user of its process are both this user or SYSTEM. A watch thread of each
+  stream cancels a read or a write at its deadline (`CancelIoEx`).
 
 ## Conformance
 

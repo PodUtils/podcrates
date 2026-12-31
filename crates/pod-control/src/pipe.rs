@@ -254,7 +254,9 @@ pub fn serve(name: &str, settings: Settings, catalogue: Catalogue) -> io::Result
 }
 
 /// Connect to the pipe `name`. The server must run as this user or as
-/// SYSTEM: a pipe of another user is `PermissionDenied`.
+/// SYSTEM: a pipe of another user is `PermissionDenied`. The owner of the pipe
+/// says whose it is, as well as the user of its process: another process can
+/// have the number of one that ended.
 pub fn connect(name: &str) -> io::Result<PipeStream> {
     check_name(name)?;
     let wname = wide(name);
@@ -275,10 +277,12 @@ pub fn connect(name: &str) -> io::Result<PipeStream> {
     if unsafe { GetNamedPipeServerProcessId(file.as_raw_handle() as HANDLE, &mut pid) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    let theirs = pod_core::files::sid_of_process(pid)?;
     let ours = pod_core::files::user_sid().map_err(io::Error::other)?;
-    if theirs != ours && theirs != SYSTEM {
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "the pipe is of another user"));
+    for theirs in [pod_core::files::owner_of_pipe(&file)?, pod_core::files::sid_of_process(pid)?] {
+        if theirs != ours && theirs != SYSTEM {
+            let why = format!("the pipe is of another user ({theirs})");
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, why));
+        }
     }
     Ok(PipeStream::new(file))
 }
