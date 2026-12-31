@@ -15,8 +15,49 @@ WebSocket of `pod-ws`, and the rule that reads a peer's JSON answer.
 
 The source is podssh's `crates/podssh-relay`: `src/session/` (with
 `handover/`), `src/udp/`, `src/answer.rs` and `src/transit/link.rs`, at
-`c5636c9`. podssh `docs/design.md`, section 5, gives the records, the
-handshake and what the layer defends against.
+`c5636c9`. See [the session wire format](../../docs/wire.md) for the
+records and the handshake.
+
+## Run a client
+
+Use a Tokio runtime with I/O and time enabled. Here the same TCP
+listener serves each link. The application supplies a duplex stream.
+Protect its contents separately. The layer does not encrypt them.
+
+```no_run
+use pod_session::{Ask, OsEntropy, Settings, client, resume};
+use std::net::SocketAddr;
+use tokio::{io::DuplexStream, net::TcpStream};
+
+async fn connect(
+    peer: SocketAddr, app: DuplexStream,
+) -> Result<client::Outcome, Box<dyn std::error::Error>> {
+    let link = TcpStream::connect(peer).await?;
+    let settings = Settings { require_layer: true, ..Settings::default() };
+    let client = client::start(link, Ask::New, settings, &mut OsEntropy).await?;
+    let reconnect = move |_: &pod_session::Ended| async move {
+        match TcpStream::connect(peer).await {
+            Ok(link) => resume::Next::Link(link),
+            Err(e) => resume::Next::Retry(e.to_string()),
+        }
+    };
+    Ok(resume::run(client, app, reconnect, |_| {}, &mut OsEntropy).await)
+}
+```
+
+Return `Next::Stop` for a permanent refusal. The driver performs the
+resume handshake. Give it the new link before you read any bytes.
+Check `Outcome::Layer(ended)` for `ended.end`. `End::GaveUp` carries
+the cause of a failed resume. With the default `require_layer: false`,
+also handle `Outcome::Plain`. Its optional error is a copy failure.
+`Client::run` alone serves only the initial link.
+
+On the server, keep one `keep::Keeper` across connections. Run
+`far::serve` for each accepted link with that keeper and the same
+budget. The opener supplies a target for a new session only.
+Start `keep::sweep(&keeper, &started)` in the runtime. Use an
+`Arc<Keeper<_>>` and an `AtomicBool` set to false for each keeper.
+If you manage expiry yourself, call `keeper.expire().await` periodically.
 
 ## API
 
@@ -35,6 +76,8 @@ handshake and what the layer defends against.
 | `resume`, `beside`, `race` | the client's session across links (`resume::run`, `Next`, `Note`, `RESUME_DEADLINE`, `MOVE_BYTES`, `MOVE_AGE`; `after_mark(window)` and `move_under(cap, window)`: the bytes of the old leg of a move, below); the spare link (`spare_after`, `SpareWait`, `Position`, `SPARE_AFTER`, `SPARE_SOONEST`, `SPARE_QUIET`, `SPARE_EVERY`); the race of roads to one far end (`race`, `in_turn`, `each_timed`): a far end that closes the link before its first byte is "the far end closed the link before it said anything", and one that keeps silent for `client::FIRST_BYTE_WAIT` is "the far end said nothing within 30 s" |
 | `keep`, `budget`, `sessions` | `Keeper` (the far end's sessions across links: `new`, `with_tell`, `census`, `reserve`, `admit`, `lent`, `next_road`, `run_new`, `run_resumed`, `end` (a session ends by the word of the caller, no resume takes it from the call on, and each hears the `CLOSE`), `hand_over`, `hand_over_with`, `take_over`), `keep::Place` (the place of a session in the budget), `keep::RESUME` (the kind of the line of each resume); `Census`, `Told`, `Tell`, `refusal`, `filling`, `holders` |
 | `deadline`, `hearing`, `round_trip`, `once`, `half_close` | the deadline of each end, what the client heard, the round trip of a link, `once.v1`, `end.v1` |
+| `pipe` | `pair(limit)`, `Pipe`: a bounded two-way pipe in memory between session layers; an empty direction releases its storage after a rest |
+| `probe` | `Probe` (`greet`, `echo`, `upload`, `download`), `FEATURE` (`probe.v1`), `ECHOES`, `LAST_WITHOUT_DATA`, `MAX_BYTES`: a check of a link before OPEN (`docs/wire.md`, section 5); `far::accept` answers it |
 | `door` | `Door` (`new`, `changed`, `changes`), `Changes` (`next`, `came`): the word that the answers of a node's admission changed; the nodes and the roads of a process share one |
 | `handover` | `LayerState::{encode, decode}`, `Handed`, `Moved`, `Movable` (for `tokio::net::TcpStream`), `Moving`, `scope`, `current` |
 | `shell` | `Record` (`new`, `allow_env`, `push_replay`, `check`, `encode`, `decode`), `Exit`, `Store` (`open`, `save`, `load`, `remove`, `list`, `adopt`), `Adopted`, `Restored`, `Refused`, `VERSION`, the bounds (`MAX_NAME`, `MAX_PATH`, `MAX_SOCKET`, `MAX_ENV`, `MAX_VAR_NAME`, `MAX_VAR_VALUE`, `MAX_REPLAY`, `MAX_RECORDS`, `MAX_FILE`) |
@@ -43,7 +86,7 @@ handshake and what the layer defends against.
 | `ws_link` | `Link::start(RelaySession, first)`, `Link::start_by(.., who)`: a byte stream over a WebSocket session of `pod-ws` |
 | `answer` | `says_true`, `offers`, `kept`, `hint`, `dialect` |
 
-Each error converts to a `pod_core::Failure` of the stage `Session` with a
+A session protocol error converts to a `pod_core::Failure` of the stage `Session` with a
 class: a busy far end is `TempFail`, a bad proof `Refused`, a forgotten
 session `Unavailable`, a wrong version or role `Unsupported`, bytes that are
 not records `Protocol`, a wait at its limit `Timeout`. `NoFlow` keeps the
@@ -119,19 +162,19 @@ leg stays under a relay's cap (`None` when no move fits).
 
 | Part of the bound | Bytes |
 | --- | --- |
-| The far end's `DATA` in flight: the window bounds the payload, and each record adds a head of 13 bytes | 14 for each byte of the window (a far end whose application writes one byte at a time), or one record of 64 KiB and 5 bytes (a resend) when that is more |
-| The record that this side's writer took before the hold | 64 KiB and 5 bytes |
-| The far end's `ACK`s of this side's window | 13 for each 64 KiB of the window, and 13 |
-| The handshake of the leg, which the relay counts | 1296 |
-| The small records of a hold of 100 s, and a last `CLOSE` of the far end | 8 KiB, and 1029 |
+| The far end's `DATA` in flight | The window includes record headers. Allow at least one full record for a resend. |
+| One record that the local writer took before the hold | 64 KiB and 5 bytes |
+| The far end's acknowledgements | 13 bytes for each full `link::ack_every(Some(window))` interval and 13 more |
+| The handshake | 1296 |
+| Small records during a hold of 100 s and a final `CLOSE` | 8 KiB and 1029 |
 
-Under a relay's cap of 64 MiB with the window of the pair's road
-(768 KiB), the largest move is 53.4 MiB, so `MOVE_BYTES` (48 MiB) fits. It is
-the default, for a relay whose cap the client does not know. For a relay with
-no cap, `move_bytes` 0 is no move for bytes.
-Under a cap of 1 MiB, the window of the pair's road gives no move: a window
-of 64 KiB gives a move at 54988 bytes. The bound counts the bytes of the
-records; a road that adds bytes to each frame adds them to each record.
+With the pair window of 768 KiB, the bound after the mark is 862659
+bytes. The default move at 48 MiB fits under a cap of 64 MiB.
+Under a cap of 1 MiB, the largest move is 185917 bytes. Under a cap
+of 768 KiB, no move fits with that window. Use a smaller window.
+Check the result with `Settings::under_cap`. A zero `move_bytes`
+disables moves for bytes. Account separately for any headers the
+carrier adds to the records.
 
 ## Features
 
@@ -194,9 +237,10 @@ can be one of before.
   queue. Then it doubles, and each acknowledged byte makes room for two, so it
   doubles in each round trip. After the first sign of a queue it doubles only for
   a round that filled it with no queue.
-* One `PING` for each round trip measures, while 64 KiB or more are in flight. A
-  stream of small messages asks nothing and never grows. An answer that is late,
-  or that never comes, stops no stream.
+* One `PING` for each round trip measures, once the bytes in flight, with the
+  next record, reach 64 KiB, or half the window where that is less. A stream of
+  small messages asks nothing and never grows. An answer that is late, or that
+  never comes, stops no stream.
 * When no round trip near the smallest one came for 5 s, or a queue stays for 4
   rounds, the queue runs empty for one round, and the smallest one is measured
   again. Two such measures in a row make it larger.
@@ -206,7 +250,7 @@ can be one of before.
   caller says so with `resume::Next::SameRelay`, and a far end gives its relay a
   number (`Settings::road`).
 
-`Settings::paced` turns the rule off, and the whole window is then in flight. A
+Set `Settings::paced` to false to allow the whole window in flight. A
 window of the caller's own, the 768 KiB of a relay that publishes nothing, and
 the other roads follow nothing.
 

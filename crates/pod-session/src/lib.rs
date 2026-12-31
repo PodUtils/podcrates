@@ -1,3 +1,5 @@
+#![cfg_attr(doctest, doc = include_str!("../README.md"))]
+
 //! pod-session: the resumable layer, UDP in a stream, the link over a
 //! WebSocket, and the rule that reads a peer's answer.
 //!
@@ -7,13 +9,14 @@
 //! offsets from 0 that never reset; the first link of a session sets its id
 //! and a 256-bit secret, and after a loss the client proves the secret on a
 //! new link through any road and relay host, and each side sends again from
-//! the other's received offset. podssh `docs/design.md`, section 5, gives
-//! the records, the handshake and what the layer defends against.
+//! the other's received offset. See [`record`] and section 5 of `docs/wire.md`
+//! for the records and the handshake.
 //!
 //! The crate reads no environment variable and keeps no global state: the
-//! consumer gives [`Settings`], the far end's lines go to the sink of its
-//! [`budget::Tell`], and each error converts to a [`pod_core::Failure`] of
-//! the stage `Session`.
+//! consumer gives [`Settings`]. The far end sends notices to [`budget::Tell`].
+//! Start with [`client::start`]. Pass the client to [`resume::run`] to
+//! survive a lost link. Inspect [`client::Outcome`] even after startup
+//! succeeds. A UDP failure can retain the stage of the resolver or host.
 //!
 //! - [`record`] and [`decode`]: the records, their encoding, and a decoder
 //!   for a byte stream whose frames mean nothing;

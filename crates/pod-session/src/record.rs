@@ -2,7 +2,7 @@
 //!
 //! A record is a type byte, a 32-bit length and a body of at most
 //! [`MAX_BODY`] bytes. Numbers are big-endian; offsets and values have 64
-//! bits. The table, also in `docs/design.md` (section 5):
+//! bits. The table, also in `docs/wire.md` (section 5):
 //!
 //! | Type | Record   | Sent by | Body |
 //! | ---- | -------- | ------- | ---- |
