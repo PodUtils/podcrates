@@ -85,15 +85,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A step here uses a service of another party. A step that fails makes
+      # the run red, and each later step still runs.
       - name: Toolchain
         run: sh scripts/retry.sh rustup toolchain install
       - name: pod-tls, the handshake with the live relay
+        if: ${{ !cancelled() }}
         run: cargo test --locked -p pod-tls --all-features --test live_handshake -- --ignored --nocapture
       # The conformance of the three relays (T-3110): each Worker and each
       # middleware of the facts of pod-relay-core, with the rows of
       # `podrelay conform`. The daemon on the loopback proves the harness on
       # each push (tests/conform.rs).
       - name: pod-relay-serve, podrelay conform against the deployments and middlewares of the three relays
+        if: ${{ !cancelled() }}
         run: |
           set -eu
           cargo build --locked -p pod-relay-serve --features cli --bin podrelay
@@ -109,6 +113,7 @@ jobs:
       # doh-answer of services.yml hold the liveness of each resolver each
       # day, and CoreDNS in ci.yml proves the client on each push (T-350).
       - name: pod-dns, DoH with the public resolvers
+        if: ${{ !cancelled() }}
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -129,7 +134,7 @@ jobs:
             cargo test --locked -p pod-dns --test live_doh -- --ignored --nocapture
           cat "$RUNNER_TEMP/names-proxy.log"
       - name: pod-proxy, Multipath TCP to the relay's edge
-        if: github.event_name == 'workflow_dispatch' && inputs.measure == 'mptcp'
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.measure == 'mptcp' }}
         run: cargo test --locked -p pod-proxy --test mptcp -- --ignored --nocapture
       # The client of pod-devtunnel against a tunnel of the owner (T-386),
       # by hand alone: the owner hosts the tunnel with the vendor's CLI for
@@ -138,35 +143,39 @@ jobs:
       # token. The secrets reach the test through the environment; with no
       # tunnel the test skips.
       - name: pod-devtunnel, a stream through the relay to a tunnel of the owner
-        if: github.event_name == 'workflow_dispatch' && inputs.measure == 'devtunnel'
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.measure == 'devtunnel' }}
         env:
           POD_DEVTUNNEL_TUNNEL: ${{ secrets.POD_DEVTUNNEL_TUNNEL }}
           POD_DEVTUNNEL_PORT: ${{ secrets.POD_DEVTUNNEL_PORT }}
           POD_DEVTUNNEL_ACCESS_TOKEN: ${{ secrets.POD_DEVTUNNEL_ACCESS_TOKEN }}
         run: cargo test --locked -p pod-devtunnel --test live -- --ignored --nocapture
       - name: pod-derp, a link through tailcat's DERP fleet
-        if: github.event_name == 'workflow_dispatch' && inputs.measure == 'derp-tailcat'
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.measure == 'derp-tailcat' }}
         run: cargo test --locked -p pod-derp --test derp_live -- --ignored --nocapture
       - name: pod-derp, the first server of each region of the main fleet
-        if: github.event_name == 'workflow_dispatch' && inputs.measure == 'derp-main'
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.measure == 'derp-main' }}
         run: timeout 1500 cargo test --locked -p pod-derp --test derp_main_live -- --ignored --nocapture
       # A rate limit of the registry (429) is a skip that the log names.
       - name: pod-oci, a pull of the pinned guest userland from ECR Public
+        if: ${{ !cancelled() }}
         run: cargo test --locked -p pod-oci --test live -- --ignored --nocapture
       # A composite action by tag and the action that it names, by git over
       # HTTPS; a local bare repository proves the git forge on each push.
       - name: pod-actions-store, two actions by tag from github.com
+        if: ${{ !cancelled() }}
         run: cargo test --locked -p pod-actions-store --test store -- --ignored --nocapture
       # A new device at the WARP API, a session at its front door that Live
       # holds, the trace of 1.1.1.1 over HTTPS through it, and the removal of
       # the device (T-339). The stand-in API and edge prove the code on each
       # push.
       - name: pod-warp, a session at the WARP front door
+        if: ${{ !cancelled() }}
         run: cargo test --locked -p pod-warp --all-features --test live -- --ignored --nocapture
       # The modloop of the newest Alpine 3.22 (T-206): each xz stream of the
       # image decodes, some with the x86 BCJ filter, and the module set of
       # podvm's network lab comes with each dependency.
       - name: pod-guest, the modloop of Alpine's virt kernel
+        if: ${{ !cancelled() }}
         run: |
           set -eu
           sh scripts/retry.sh curl -qfsSL -o "$RUNNER_TEMP/modloop-virt" \
@@ -179,6 +188,7 @@ jobs:
       # download of the 5 GB image; its size and the SHA-256 of its first
       # and its last block.
       - name: pod-udf, boot.wim of the Windows evaluation ISO by Range requests
+        if: ${{ !cancelled() }}
         run: cargo test --locked -p pod-udf --test windows_live -- --ignored --nocapture
       # One short pairing through each public mailbox of magic-wormhole, each
       # public ntfy server, each public Nostr relay, each public WebTorrent
@@ -191,6 +201,7 @@ jobs:
       # the stand-in ntfy server and ntfy 2.37.2 prove the ntfy client's; no
       # relay publishes a static release.
       - name: pod-wormhole and pod-relay, one short pairing through each public mailbox, ntfy server, Nostr relay, WebTorrent tracker and MQTT broker
+        if: ${{ !cancelled() }}
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -212,6 +223,7 @@ jobs:
       # (ci.yml). A planted run gives both ends one side, which the relay
       # never pairs, and must fail.
       - name: pod-transit, two meetings and one session through Least Authority's transit relay
+        if: ${{ !cancelled() }}
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -220,8 +232,16 @@ jobs:
             echo "the transit relay runs on Thursdays and by hand"
             exit 0
           fi
-          timeout 300 cargo test --locked -p pod-transit --test transit -- --ignored --nocapture --test-threads=1
           rc=0
+          timeout 300 cargo test --locked -p pod-transit --test transit -- --ignored --nocapture --test-threads=1 \
+            > "$RUNNER_TEMP/transit.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/transit.log"
+          if [ "$rc" -ne 0 ]; then
+            if grep -q 'HTTP 429' "$RUNNER_TEMP/transit.log"; then
+              echo "::error title=Another party::Least Authority's transit relay limits this runner (HTTP 429)"
+            fi
+            exit "$rc"
+          fi
           POD_TRANSIT_TEST_PLANT=same-side timeout 300 cargo test --locked -p pod-transit --test transit -- \
             --ignored --test-threads=1 through_least_authority_two_ends_meet || rc=$?
           if [ "$rc" -eq 0 ]; then
@@ -234,6 +254,7 @@ jobs:
       # clear. Mosquitto proves the board on each push (ci.yml); this run
       # proves that the public broker keeps and clears a retained message.
       - name: pod-wormhole, a board of retained messages at each public MQTT broker
+        if: ${{ !cancelled() }}
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -255,6 +276,7 @@ jobs:
       # through each public server (three sessions of 4 MiB each way) run by
       # hand alone (the input measure).
       - name: pod-piping, a session through ppng.io
+        if: ${{ !cancelled() }}
         env:
           EVENT: ${{ github.event_name }}
           MEASURE: ${{ inputs.measure }}
@@ -277,6 +299,7 @@ jobs:
       # OpenTunnel's own server on the loopback proves the carrier
       # (opentunnel-interop.yml), and the stand-in on each push (ci.yml).
       - name: pod-opentunnel, a tunnel of opentunnel.xyz
+        if: ${{ !cancelled() }}
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -299,6 +322,7 @@ jobs:
       # pod-services. The NAT simulator of the crate and the stand-ins on the
       # loopback prove the engine and the runner on each push (ci.yml).
       - name: pod-natprobe, a fast probe of the NAT of the runner
+        if: ${{ !cancelled() }}
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -309,6 +333,7 @@ jobs:
           fi
           timeout 300 cargo test --locked -p pod-natprobe --test live -- --ignored --nocapture
       - name: pod-services, a round trip through each public file host
+        if: ${{ !cancelled() }}
         env:
           EVENT: ${{ github.event_name }}
           POD_FILE_HOSTS: ${{ inputs.file-hosts }}

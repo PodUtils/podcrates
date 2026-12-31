@@ -15,6 +15,7 @@
 mod cleanup;
 mod transit_server;
 
+use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -27,7 +28,7 @@ use pod_session::keep::Keeper;
 use pod_session::resume::{self, Next, Note};
 use pod_session::{Ask, OsEntropy, Role, Settings, client, far as layer_far};
 use pod_transit::meet::{Missed, Part, meet};
-use pod_transit::{self as transit, Config, Dialer, Keys, Link, Node, Side, far};
+use pod_transit::{self as transit, Config, Dialer, Failed, Keys, Link, Node, Side, far};
 use pod_ws::url::WsUrl;
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
@@ -41,6 +42,8 @@ const BUDGET: usize = 64 << 20;
 /// The byte of an end that read all its bytes.
 const DONE: u8 = b'.';
 const NAME: &str = "0123456789abcdef0123456789abcdef";
+const BRAKE: Duration = Duration::from_secs(11);
+const BRAKED_TRIES: u32 = 3;
 
 /// The lines of an end, on the test's stderr.
 fn say(who: &'static str) -> Arc<dyn pod_core::Events> {
@@ -120,9 +123,25 @@ async fn both_ways(link: Link, out: Vec<u8>, pause: Duration, ack: bool) -> Vec<
 /// A link that a meeting gave, or why it gave none.
 type Meeting = Result<Link, Missed>;
 
+/// `dial`, again after a 429 of a public relay, a few times. The relay asks
+/// for 10 s at most in its `Retry-After`.
+async fn past_the_brake<T, F>(dial: impl Fn() -> F) -> Result<T, Failed>
+where
+    F: Future<Output = Result<T, Failed>>,
+{
+    for _ in 0..BRAKED_TRIES {
+        match dial().await {
+            Err(why) if why.to_string().contains("HTTP 429") => tokio::time::sleep(BRAKE).await,
+            other => return other,
+        }
+    }
+    dial().await
+}
+
 /// A node's meeting at `url`, as `side`, waiting `wait`.
 async fn node_meets(url: &WsUrl, proxy: &ProxyChoice, keys: &Keys, side: &Side, wait: Duration) -> Meeting {
-    let session = far::dial(&config(url, proxy, "node")).await.expect("the relay takes a connection");
+    let settings = config(url, proxy, "node");
+    let session = past_the_brake(|| far::dial(&settings)).await.expect("the relay takes a connection");
     let first = meet(&session, keys, side, Part::Node, Some(wait), &mut OsEntropy).await?;
     Ok(Link::start(session, first))
 }
@@ -142,8 +161,10 @@ async fn one_mib_each_way(url: &WsUrl, proxy: ProxyChoice, node_pause: Duration)
     if std::env::var("POD_TRANSIT_TEST_PLANT").is_ok_and(|v| v == "same-side") {
         client = client.with_side(node_side.clone());
     }
-    let wait = transit::client::MEET_LIMIT + Duration::from_secs(5);
-    let (served, link) = tokio::join!(node_meets(url, &proxy, &keys, &node_side, wait), client.link());
+    // The node waits while the client waits out a brake.
+    let wait = transit::client::MEET_LIMIT + Duration::from_secs(5) + BRAKE * BRAKED_TRIES;
+    let (served, link) =
+        tokio::join!(node_meets(url, &proxy, &keys, &node_side, wait), past_the_brake(|| client.link()));
     // Both ends' results in the message: a live run that fails says which
     // end missed, and why.
     let (served, link) = match (served, link) {
@@ -296,7 +317,7 @@ async fn echo_session(url: &WsUrl, proxy: ProxyChoice, mut relay: Option<&mut Re
     let serving = tokio::spawn(far::serve_kept(node, settings, BUDGET, echo, keeper.clone()));
     let client = dialer(url, &keys, proxy);
     let piped = AtomicUsize::new(0);
-    let first = client.link().await.expect("the client meets the node");
+    let first = past_the_brake(|| client.link()).await.expect("the client meets the node");
     let started = client::start(Road::Transit(first), Ask::New, settings, &mut OsEntropy).await.expect("the layer");
     let notes = Mutex::new(Vec::new());
     let (app, user) = tokio::io::duplex(256 * 1024);
