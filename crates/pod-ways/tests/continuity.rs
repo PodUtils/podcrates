@@ -17,6 +17,12 @@ use carrier::{Carrier, PIPE};
 const SIZE: usize = 16 << 20;
 const LINES: usize = 600;
 
+/// The bytes of the upload before the line `n`. In `u64`: the product is past
+/// a `usize` of 32 bits.
+fn upto(n: usize) -> usize {
+    (n as u64 * SIZE as u64 / LINES as u64) as usize
+}
+
 // The numbered output and the upload use opposite sides of the same session.
 #[tokio::test(start_paused = true)]
 async fn three_cuts_one_return_and_one_application_start() {
@@ -81,7 +87,7 @@ async fn transfer() {
         clock.set_missed_tick_behavior(MissedTickBehavior::Delay);
         for n in 0..LINES {
             clock.tick().await;
-            upload.write_all(&data[n * SIZE / LINES..(n + 1) * SIZE / LINES]).await.unwrap();
+            upload.write_all(&data[upto(n)..upto(n + 1)]).await.unwrap();
         }
     };
     let (progress, mut copied) = watch::channel(0usize);
@@ -102,7 +108,7 @@ async fn transfer() {
             lines.read_exact(&mut line).await.unwrap();
             assert_eq!(&line, format!("{n:03}\n").as_bytes());
             if let Some(at) = [100, 200, 300].iter().position(|cut| *cut == n) {
-                copied.wait_for(|bytes| *bytes >= n * SIZE / LINES).await.unwrap();
+                copied.wait_for(|bytes| *bytes >= upto(n)).await.unwrap();
                 assert!(*copied.borrow() < SIZE);
                 carriers[at].cut().await;
                 if at == 2 {
