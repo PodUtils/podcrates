@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/conn.rs b/crates/pod-portal/src/conn.rs
+--- a/crates/pod-portal/src/conn.rs
++++ b/crates/pod-portal/src/conn.rs
+@@ -275,7 +275,7 @@
+     portal.note(note);
+     // The client closed first, and a Pong of it can come after its Close. No
+     // login and no stop waits for the end of its socket.
+-    if ended.why == "client_closed" {
++    if ended.why == "client_closed" && portal.settings.bounds.close.is_zero() {
+         tokio::select! {
+             () = session.finish(portal.settings.bounds.close) => {}
+             () = socket.stopped() => {}

@@ -272,8 +272,15 @@ async fn run(portal: &Portal, ready: Ready, target: usize, from: SocketAddr, mut
     }
     // The slot is free before the line: a reader of the log can use it.
     drop(slot);
-    drop(session);
     portal.note(note);
+    // The client closed first, and a Pong of it can come after its Close. No
+    // login and no stop waits for the end of its socket.
+    if ended.why == "client_closed" {
+        tokio::select! {
+            () = session.finish(portal.settings.bounds.close) => {}
+            () = socket.stopped() => {}
+        }
+    }
 }
 
 /// Until a stop that does not wait for a request with no answer.

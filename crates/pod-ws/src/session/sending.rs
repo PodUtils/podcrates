@@ -10,9 +10,10 @@ use std::io::{self, IoSlice};
 use std::pin::Pin;
 use std::sync::atomic::Ordering;
 use std::task::{Context, Poll};
+use std::time::Duration;
 
-use tokio::io::{AsyncRead, AsyncWrite, WriteHalf};
-use tokio::time::Instant;
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt as _, WriteHalf};
+use tokio::time::{Instant, timeout};
 
 use super::RelaySession;
 use super::owed::Turn;
@@ -121,6 +122,23 @@ enum Payload<'a> {
 }
 
 impl<S: AsyncRead + AsyncWrite> RelaySession<S> {
+    /// End the stream after both Closes: its write side first, then what the far
+    /// end still sends is read to its end, within `limit`. A socket that closes
+    /// with an unread byte, such as a late Pong, is reset, and the far end can
+    /// lose the last bytes that it did not read yet.
+    pub async fn finish(&self, limit: Duration) {
+        let _ = timeout(limit, async {
+            self.writer.lock().await.shutdown().await?;
+            let mut reader = self.reader.lock().await;
+            reader.pending.clear();
+            while reader.read().await? > 0 {
+                reader.pending.clear();
+            }
+            std::io::Result::Ok(())
+        })
+        .await;
+    }
+
     /// Write one frame within the bound of a write. A failure of the way out
     /// ends each sender that waits for its window, as its bytes cannot go.
     pub(super) async fn write(&self, opcode: u8, payload: &[u8]) -> Result<(), SessionError> {

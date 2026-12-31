@@ -41,6 +41,41 @@ async fn bytes_go_both_ways_and_the_status_counts_them() {
     assert!(served.log().contains("why=\"client_closed\""), "{}", served.log());
 }
 
+/// A client that closes first, and whose Pong comes after its Close, reads each
+/// byte of the target, also those that the server did not send yet: its socket is
+/// not reset.
+#[tokio::test]
+async fn a_late_pong_does_not_cost_the_last_bytes() {
+    pod_testkit::need_loopback!();
+    const BYTES: usize = 24_000_000;
+    let banner: &'static str = Box::leak("x".repeat(BYTES).into_boxed_str());
+    let served = Served::new(settings(&[format!("vm={}", echo(banner).await)])).await;
+    // A client with a small buffer: the last bytes wait at the server.
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_recv_buffer_size(8192).unwrap();
+    let mut tcp = socket.connect(served.at).await.unwrap();
+    tcp.write_all(format!("GET /ws HTTP/1.1\r\nHost: portal.test\r\n{}\r\n", good()).as_bytes()).await.unwrap();
+    let mut head = Vec::new();
+    while !head.ends_with(b"\r\n\r\n") {
+        head.push(soon("the upgrade", tcp.read_u8()).await.unwrap());
+    }
+    let limits = pod_ws::Limits { message: 1 << 20, frame: 1 << 20 };
+    let client = pod_ws::RelaySession::new(tcp, Vec::new(), None, limit()).with_limits(limits);
+    client.send_close(1000, "").await.unwrap();
+    // The server read the Close, and reads no more.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    client.send_pong(b"late").await.unwrap();
+    let mut got = 0;
+    loop {
+        let frame = soon("the last bytes", client.read_frame()).await.expect("no reset");
+        if frame.opcode == OPCODE_CLOSE {
+            break;
+        }
+        got += frame.payload.len();
+    }
+    assert_eq!(got, BYTES);
+}
+
 /// 64 MiB through the server and back have the digest of what went in.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_bulk_copy_comes_back_with_the_same_digest() {

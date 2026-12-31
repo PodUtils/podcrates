@@ -1,0 +1,6 @@
+# The server closes a socket with a late Pong in it, and the client loses the last
+# bytes of the target: the test of a late Pong must fail.
+ENTRY=T-4573
+GROUP=relay
+EXPECT='test a_late_pong_does_not_cost_the_last_bytes \.\.\. FAILED'
+RUN='cargo test -p pod-portal --test serve -- a_late_pong_does_not_cost_the_last_bytes'

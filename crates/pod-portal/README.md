@@ -57,7 +57,9 @@ podportal check-owner /run/portal/vm.json
    still", below, has the details.
 8. The end of one side ends the other. The bytes that came before the end
    go on for at most 5 s: after a Close of the client, the last bytes of the
-   target still go out before the answer to the Close.
+   target still go out before the answer to the Close. The server then reads the
+   socket of that client to its end, for 2 s at most, so that a late pong does not
+   reset it.
 9. At SIGTERM or SIGINT the port is free at once. Each connection goes on
    for `--drain` (7 days at most) and then gets the Close 1001. The process
    ends at most 3 s after the drain, and at once at a second signal.
