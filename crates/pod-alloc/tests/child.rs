@@ -56,6 +56,11 @@ fn the_memory_of_the_allocator_has_no_huge_page() {
     if pod_alloc::NAME == "system" || !std::path::Path::new("/sys/kernel/mm/transparent_hugepage").exists() {
         return;
     }
+    // qemu-user drops the advice of the allocator, so no flag comes.
+    if pod_testkit::host::emulated() {
+        pod_testkit::host::skip_line("qemu-user gives the kernel no advice of the program");
+        return;
+    }
     let block = vec![1u8; 256 * 1024];
     let at = block.as_ptr() as usize;
     let maps = std::fs::read_to_string("/proc/self/smaps").unwrap();

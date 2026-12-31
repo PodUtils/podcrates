@@ -340,6 +340,10 @@ async fn a_new_server_that_cannot_live_gives_the_port_back() {
 #[tokio::test]
 async fn a_hung_server_of_a_supervisor_is_replaced() {
     pod_testkit::need_loopback!();
+    if pod_testkit::host::emulated() {
+        pod_testkit::host::skip_line("the command line of another process is the one of qemu-user");
+        return;
+    }
     let dir = Dir::new("portal-supervise-hung");
     let (socket, target) = (dir.path("status.sock"), format!("vm={}", echo("hello").await));
     let args = ["--target", &target, "--status-socket", &socket, "--replace", "--kill-hung", "1s"];

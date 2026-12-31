@@ -23,6 +23,10 @@ const MARK: Duration = Duration::from_secs(13);
 #[tokio::test]
 async fn a_server_that_hangs_is_ended_and_its_port_is_taken() {
     pod_testkit::need_loopback!();
+    if pod_testkit::host::emulated() {
+        pod_testkit::host::skip_line("the command line of another process is the one of qemu-user");
+        return;
+    }
     for full in [false, true] {
         let dir = Dir::new(&format!("portal-hung-{full}"));
         let (socket, log) = (dir.path("status.sock"), dir.path("log"));

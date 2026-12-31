@@ -367,9 +367,17 @@ async fn a_status_socket_at_a_long_path_takes_each_command() {
         answers(&socket, new.child.id()).await;
         let (code, log) = old.end();
         assert!(code == Some(0) && log.contains("\"replaced\":true"), "{log}");
-        new.signal(libc::SIGSTOP);
-        let mut last = Server::after(old.at, &args);
-        assert_eq!(answers(&socket, last.child.id()).await.started.hung_ended, Some(new.child.id()));
+        // The proof of a hung server reads its command line, which under
+        // qemu-user is the emulator's.
+        let mut last = if pod_testkit::host::emulated() {
+            pod_testkit::host::skip_line("the command line of another process is the one of qemu-user");
+            new
+        } else {
+            new.signal(libc::SIGSTOP);
+            let last = Server::after(old.at, &args);
+            assert_eq!(answers(&socket, last.child.id()).await.started.hung_ended, Some(new.child.id()));
+            last
+        };
         last.signal(libc::SIGTERM);
         assert_eq!(last.end().0, Some(0));
         assert_eq!(std::fs::read_dir(&deep).unwrap().count(), 0);

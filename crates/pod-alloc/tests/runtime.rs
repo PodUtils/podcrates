@@ -53,6 +53,10 @@ fn the_memory_goes_back_and_the_runtime_ends() {
     if pod_alloc::NAME == "system" {
         return;
     }
+    if pod_testkit::host::emulated() {
+        pod_testkit::host::skip_line("the memory is the one of qemu-user");
+        return;
+    }
     let most = 12 << 10;
     let one = four();
     one.block_on(async {
