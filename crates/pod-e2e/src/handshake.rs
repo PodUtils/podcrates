@@ -105,6 +105,7 @@ pub(crate) struct Proof {
 /// Start the channel on `transport` as its initiator, an operator: the
 /// magic and the first message, then the node's message, which proves the
 /// node's key. This end holds no document of the net.
+/// Check [`Offered::peer`] against a trusted key, else [`Offered::reject`].
 pub async fn initiate<T: AsyncRead + AsyncWrite + Unpin>(transport: T, me: &Identity) -> Result<Offered<T>, Error> {
     initiate_with(transport, me, None).await
 }
@@ -211,6 +212,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Offered<T> {
 /// Answer the channel on `transport` as its responder, a node: the
 /// operator's first message, this node's proof, then the operator's. This
 /// end holds no document of the net.
+/// Check the peer and the request, then [`Asked::admit`] or [`Asked::refuse`].
 pub async fn respond<T: AsyncRead + AsyncWrite + Unpin>(transport: T, me: &Identity) -> Result<Asked<T>, Error> {
     respond_with(transport, me, None).await
 }

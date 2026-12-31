@@ -22,14 +22,44 @@ channel to the binary that takes its place, from the same keys and
 nonces. In place of the carry, the two ends can agree on a suite and take
 records from the exporter of the handshake: keys for a label that only the
 two ends hold, so that each hop between them (a relay, a peer of a mesh)
-carries ciphertext only ([Records](#records)). The destination (host, port
-and service name) travels in a sealed envelope before any application byte,
-and the relay carries an opaque prelude and an identifier only
+carries ciphertext only ([Records](#records)). Use the optional sealed envelope to send the destination
+(host, port and service name) before application data. The forwarder
+receives an opaque prelude and an identifier
 ([The envelope](#the-envelope)).
 
 The source is podssh's `crates/podssh-relay/src/e2e/` at `74760e8`.
 podssh `docs/design.md` and `SECURITY.md` give the design and what the
 channel defends against.
+
+## Connect an operator to a node
+
+Run both ends on Tokio. Give the operator a trusted node key from
+outside this connection. Check it before you send the operator proof.
+
+```no_run
+use pod_e2e::{Error, initiate};
+use pod_identity::{Identity, PublicKey};
+use tokio::io::{AsyncRead, AsyncWrite};
+
+async fn connect<T, A>(link: T, app: A, me: &Identity, expected: PublicKey) -> Result<(), Error>
+where
+    T: AsyncRead + AsyncWrite + Unpin,
+    A: AsyncRead + AsyncWrite + Unpin,
+{
+    let offer = initiate(link, me).await?;
+    if offer.peer() != expected {
+        offer.reject().await;
+        return Err(Error::NodeKey("unexpected node".into()));
+    }
+    offer.accept(None).await?.carry(app).await
+}
+```
+
+On the node, call `respond`. Check `Asked::peer` and `Asked::ask`.
+Check any required grant before you call `admit`. Call `refuse` on
+denial. For an admitted target call `channel.at_node().carry(target)`.
+Treat `Error::Cut` as an incomplete exchange. Do not retry with a
+plain stream after a key or handshake error.
 
 ## API
 
@@ -177,7 +207,7 @@ The format is the one of PodUtils/podnet#472.
 | The rekey | after `rekey_records` (2^31), `rekey_bytes` (1 GiB) or `rekey_age` (1 h); bit 0 of the flags (`PHASE`) is the parity of the epoch; the receiver keeps the key before and the key after |
 | The types and the flags | the type `0xFF` (`RESUME`) and bit 0 of the flags are the layer's; the rest are the caller's |
 | The padding | with `pad` on, to 0, 128, 512, 1024 or 2048 bytes, and above them to the next multiple of 2048; a body is at most 16 MiB |
-| The replay window | 1024 counters behind the highest: below it `Fault::Stale`; a repeat in it `Fault::Replayed`, counted (`replayed`) |
+| The replay window | 1024 counters including the highest. A counter at or below `highest - WINDOW` gives `Fault::Stale`; a repeat in it `Fault::Replayed`, counted (`replayed`) |
 | RESUME | `Records::resume` after a lost carrier: sealed under the resume key of its direction, with its number as the counter; the body is the token of its number (32 bytes), the counter that the sender waits for next (u64), a fresh prefix (4 bytes) for its records after it, and its epoch (u64). It opens once (a number at or above the lowest not used), within `resume_window` (10 min) after the last record that opened. A late one, or the third that fails, ends the layer (`Fault::ResumeExpired`). |
 
 `Records::open` gives `Opened::Record` or `Opened::Resume { next }`: the
@@ -309,6 +339,8 @@ carry says nothing. podssh shows the operator's `e2e.wait` at `-v`, as
 it shows `Note::Stall` of the layer.
 
 ## Features
+
+No optional feature is on by default.
 
 `fuzzing`: the readers of the frames, the verdict, the net's part and the
 proof are public for the fuzz targets of `fuzz/` (`e2e_frame`,

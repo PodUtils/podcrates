@@ -1,3 +1,5 @@
+#![cfg_attr(doctest, doc = include_str!("../README.md"))]
+
 //! pod-e2e: the end-to-end channel between two ends of a relay.
 //!
 //! The channel is Noise XX over the bytes of a session, so that the relay
