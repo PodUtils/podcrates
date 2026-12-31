@@ -22,6 +22,7 @@ fn generated_files() -> Vec<(PathBuf, String)> {
     let m = manual().for_repository();
     vec![
         (dir().join("man/pod-trial.1"), roff::render(&m)),
+        (dir().join("man/pod-trial.bash"), pod_manual::completion::bash(&m)),
         (dir().join("man/llms.txt"), llms::index(&m, &pod_trial::cli::docs(), pod_trial::cli::DOCS_BASE)),
     ]
 }
@@ -40,7 +41,9 @@ fn each_text_of_the_manual_keeps_the_rules() {
 /// `--help` of each command itself, from the model.
 #[test]
 fn the_manual_agrees_with_the_parser() {
-    assert_none(pod_manual::clap::flags_agree(&manual(), super::Cli::command()));
+    let m = manual();
+    assert_none(pod_manual::clap::all_flags_agree(&m, super::Cli::command()));
+    assert_none(pod_manual::clap::rule_contracts(&m, super::Cli::command(), |_| Default::default()));
 }
 
 #[test]
