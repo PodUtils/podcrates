@@ -260,6 +260,7 @@ gives the form of the vectors, and section 8 the versions.
 | 1008 | not a member of the net | never | no |
 
 - A close that matches no row resumes, but for codes 1001 to 1003, 1007 to 1010, and 4000 and up.
+- A `podrelay` sends `1011 node session cap` for a node with no free session. A client reads it as `1011 node unavailable`.
 
 ## 5. The resumable layer
 
