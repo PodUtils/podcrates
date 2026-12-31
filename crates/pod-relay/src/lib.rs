@@ -1,3 +1,5 @@
+#![cfg_attr(doctest, doc = include_str!("../README.md"))]
+
 //! The client of a WebSocket-to-TCP relay of the podssh contract, for the
 //! crates of podcrates and their binaries:
 //!

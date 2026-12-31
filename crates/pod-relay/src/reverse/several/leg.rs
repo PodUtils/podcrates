@@ -61,8 +61,7 @@ pub struct Ended {
     pub over: Option<PairEnd>,
 }
 
-/// What `outcome` says. Only a pair that its relay stopped or that expired is
-/// over ([`closes::pair_end`]).
+/// A stop, expiry or departure from a net can end the pair ([`closes::pair_end`]).
 pub(super) fn said_of(outcome: Outcome) -> Ended {
     let (code, reason) = match outcome {
         Outcome::Ended { code, reason } | Outcome::Interrupted { code, reason } => (Some(code), reason),
@@ -81,7 +80,8 @@ pub(super) fn said_of(outcome: Outcome) -> Ended {
 pub struct Leg(JoinHandle<Outcome>);
 
 impl Leg {
-    /// Wait for the end of the leg.
+    /// Wait once for the end of the leg. A failed task gives the default
+    /// result with no words and no pair end.
     pub async fn ended(&mut self) -> Ended {
         (&mut self.0).await.map(said_of).unwrap_or_default()
     }
@@ -95,6 +95,8 @@ impl Leg {
 /// One leg to the relay of `part`, once the node behind it greets: its link,
 /// and what the relay said of its limits before that. A drop of this future
 /// ends a leg that opened as the layer ends one: its link ends.
+/// Pass the link to the session client. Keep the [`Leg`] to learn why
+/// the connection ended. Check [`asked_once`] first for a resumable session.
 pub async fn open(part: &OperatorPart, with: &With) -> Result<(Link, Leg, Option<Said>), Miss> {
     let mut limits = with.limits;
     limits.node_ends.get_or_insert(NODE_ENDS);
