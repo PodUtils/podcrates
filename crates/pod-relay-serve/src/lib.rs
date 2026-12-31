@@ -1,5 +1,7 @@
+#![cfg_attr(doctest, doc = include_str!("../README.md"))]
+
 //! The daemon of a middleware of the relays (the ruling "Relays", GitHub
-//! #312): one process serves the DERP relay and the iroh relay of one host
+//! #312): one process serves the DERP, iroh and ssh relays of one host
 //! for each of its names.
 //!
 //! * [`Daemon::serve_tls`]: the TLS listener of port 443, with the pair of
@@ -14,8 +16,7 @@
 //!   its documents and probes (`/relays.json`, `/trace`, `/v1/probe/`;
 //!   [`ssh::docs`], [`ssh::probe`]), `/health` ([`health`]), and
 //!   `/llms.txt` and `/llms-full.txt` of the relay of each name ([`docs`]).
-//!   Another path of the ssh contract gets `501` until its road is in this
-//!   crate (T-3368, T-3369). A connection
+//!   The router returns `404` for an unknown path. A connection
 //!   whose first byte begins no TLS handshake takes the cleartext road of
 //!   the ssh contract ([`ssh::cleartext`]). A connection whose TLS chose
 //!   `h2` by ALPN takes HTTP/2: each stream is one request to the same
@@ -156,9 +157,9 @@ impl Daemon {
         health::document(&self.roads, &self.budget)
     }
 
-    /// Accept on `listener` until the future is dropped: TLS, then one
-    /// request on each connection. A connection past a cap is closed at
-    /// once, before its TLS.
+    /// Accept until the future is dropped. Each connection runs in a
+    /// separate task. HTTP/2 streams share a connection. Stop all listeners
+    /// before you call [`Daemon::stop`] to drain sessions.
     pub async fn serve_tls(self: Arc<Self>, listener: TcpListener) {
         loop {
             let Some((tcp, peer)) = self.accept(&listener).await else { continue };

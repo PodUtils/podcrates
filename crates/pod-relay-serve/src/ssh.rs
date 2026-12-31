@@ -52,8 +52,7 @@
 //! * [`control`]: the owner's control socket of a covered relay, where the
 //!   documents and the probes go.
 //!
-//! The other roads of the contract (HTTP/2) answer `501` until they are in
-//! this crate.
+//! HTTP/2 streams use the same router as HTTP/1.1 requests.
 
 pub mod cleartext;
 pub mod control;
