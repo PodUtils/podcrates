@@ -98,6 +98,62 @@ A `record::Fault` converts to a `Failure` of the stage `Session`:
 `ResumeExpired` and `Exhausted` (the layer is ended) are `Unavailable`,
 each other is `Protocol`.
 
+## The first message
+
+The operator needs two round trips after the node's greeting: its first
+message goes with the opening of the layer, and its first data goes with its
+proof. Both are bytes that the node gets before it knows the operator.
+
+| Step | Operator to node | Node to operator |
+| --- | --- | --- |
+| 0 | | the `GREETING` of the layer |
+| 1 | `OPEN`, the magic, the first message (an ephemeral key) | `ACCEPT`, the magic, the second message (the node's key and its proof, encrypted) |
+| 2 | the third message (the operator's key and its proof), then early data of `MAX_EARLY` bytes at most | the verdict, then the bytes of the target |
+
+The order of the proofs stays: the operator checks the node's key before it
+writes its own. The node opens its target and reads the early data only
+after the operator's proof, the admission, the grant and the node's person.
+
+### A replay of the first message
+
+The first message is one ephemeral public key, and the offer of the net's
+document. It has no key of the operator, no word, no grant and no data.
+
+* The node makes a new ephemeral key for each session. A replay gets a second
+  message that it cannot read, and it cannot write the third one. So it opens
+  no session of the channel and no target.
+* A replay costs the node the same as a new first message, which each peer
+  can make. It gives an attacker nothing more.
+* The early data is not in the first message. It is encrypted with the keys of
+  the finished handshake, so a replay of it in another session fails its check.
+
+### A peer that has proven nothing
+
+Such a peer reached the node: it has the connect token of the pair or the
+ticket, or it is the relay.
+
+| Resource | Bound |
+| --- | --- |
+| The target | none is opened, and none gets a byte. A dial during the handshake would save the time of the dial only, and would let each such peer fill the places of an sshd (`MaxStartups`): it is not done |
+| The time | `HANDSHAKE_LIMIT` (30 s) for each message that the node waits for |
+| The processor | for each session: the key exchange of the layer, one new key and two exchanges of Noise. A message that fails its check ends the session |
+| The memory of one session | the pipe to the channel (256 KiB each way) and one message of 64 KiB. The node reads the bytes as they come, so more of them are the next message, which fails its check |
+| The number of sessions | the limit of the road: `maxSessions` of the relay; 256 links at a DERP server, 32 of one peer. The session takes nothing of the budget of the resumable layer before the node lets the operator in |
+| The node's identity | the second message carries the node's key, encrypted for the sender of the first one. So each peer that reaches the node learns its key, and a relay that only reads does not. A peer with no token does not reach the node |
+
+These bounds do not come from the order of the messages: the same peer could
+send the same bytes one round trip later.
+
+### The early data
+
+* The operator sends `MAX_EARLY` (16 KiB) at most before the verdict.
+* It goes only to a node whose key the operator accepted.
+* A node that refuses the operator reads it and drops it: 256 KiB and 5 s at
+  most. So the refusal reaches the operator before the end of the stream.
+* A key that the door let in, and that then waits for the node's person or for
+  a target, can send more than an honest operator. It has then the bound of
+  each application that reads slowly (`pod_session::pump`).
+
 ## The binding of a grant
 
 A grant can be for one channel alone (PodUtils/podssh#355). The binding is

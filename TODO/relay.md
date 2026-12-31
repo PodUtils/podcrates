@@ -21063,6 +21063,17 @@ A login over a pair with two ways costs one round trip more than a login over a 
 2. Send the first message of the channel with the opening of the layer.
 3. Done: the login takes 0.79 s or less.
 
+## Decision
+
+The code has two round trips more, not one: the first message of the channel waits for the `ACCEPT` of the layer, and the first byte of the application waits for the verdict of the node.
+
+- (a) The operator sends the first data of its application with its proof, 16 KiB at most. The node reads it only after the admission.
+- (b) The operator sends the first message of the channel with the `OPEN` of the layer.
+- The pattern stays Noise XX: the operator learns the node's key before it proves its own.
+- The node does not dial its target during the handshake: that saves the time of the dial only, and gives a connection to a peer that proved nothing.
+- No format on the wire changes, only the order. So an end of `v0.101.0` and a new end speak to each other, and no version rises.
+- What a replay and a peer that proved nothing can cause, with the bound of each resource: `crates/pod-e2e/README.md`, "The first message".
+- With no channel, the operator can send the first line of SSH with the `OPEN`. A relay can send those bytes again to the target of a new session, as it can today, because the layer does not prove its data. So the line of SSH alone goes early, which is the same for each session.
 ## Prove
 
 ```sh
