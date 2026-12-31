@@ -28,7 +28,8 @@ gives the form of the vectors, and section 8 the versions.
 ## 2. The forward road
 
 - The client opens a WebSocket (RFC 6455) to `/connect/<host>/<port>`.
-- The upgrade is HTTP/1.1, over TLS on port 443.
+- Use HTTP/1.1 Upgrade over TLS on port 443 or HTTP/2 extended CONNECT when available.
+- A successful WebSocket handshake returns 101 on HTTP/1.1 and 200 on HTTP/2.
 - The token goes in the header `X-Relay-Token`.
 - A lease goes in the header `X-Relay-Lease`, in the place of the token (section 3, "Leases").
 - `?token=` and `/t/<token>/...` exist for a client with no headers; podssh never uses them.
@@ -36,8 +37,9 @@ gives the form of the vectors, and section 8 the versions.
 - The relay role takes an upgrade of `/connect/` and of `/v1/layer/` with each `Origin`.
 - The token is the credential there, and no road takes a cookie.
 - An IPv6 address is written bare in the path: `/connect/2001:db8::1/22`.
-- The relay dials the target before the upgrade; a target it cannot reach is a plain HTTP `502`.
-- After the `101`, binary frames carry the raw TCP stream, both ways.
+- With an eager dial, the relay connects to the target before the upgrade. A failed target connection gives HTTP `502`.
+- The HTTP and layer handlers in `pod-relay-serve` check for a blocked port before name resolution. They return `400` with the reason.
+- After the handshake, binary frames carry the raw TCP stream, both ways.
 - There is no prefix and no subprotocol, and no control message but those of `?end=frame` and `?taken=frame`.
 - Frame boundaries mean nothing; the receiver joins the bytes.
 - A client masks each frame it sends, with a fresh key (RFC 6455, section 5.3).
@@ -171,7 +173,9 @@ gives the form of the vectors, and section 8 the versions.
 - A frame under 32 bytes or over 65568 is closed `1009 bad multiplex frame`.
 - An id with a byte outside `0-9a-f` (an upper-case letter too) is closed `1003 bad multiplex id`.
 - A stream is cut into payloads of 65536 bytes at most; each frame carries the whole id.
-- Bytes of none are one frame of the id alone.
+- An empty payload leaves the id alone.
+- Treat the id as opaque. The relay role drops late frames for a closed session of this node socket.
+- An id that the role never issued on this socket closes it with `1003 unknown session id`.
 
 ### Frames of the operator
 
@@ -195,6 +199,7 @@ gives the form of the vectors, and section 8 the versions.
 - A `reject` or `close` whose frame would pass 4096 bytes has its reason halved, at a character boundary, until it fits.
 - The node sends `ready` only once its local side has accepted.
 - The operator receives `ready`, `reject` and `close` as text frames.
+- A node can send `reject` after `ready` to interrupt a session. Treat `reverse::Outcome::Interrupted` as a failure. The stream can be incomplete.
 
 ### Limits in the frames
 
@@ -265,7 +270,7 @@ gives the form of the vectors, and section 8 the versions.
 - A type outside `0x01` to `0x0c` is refused at its first byte.
 - A body with bytes after its last field, or cut short, is refused.
 - A decoder waits for more bytes while a header or a body is incomplete.
-- An error ends the link; the layer resumes the session on a new one.
+- A decode error breaks the link. Do not assume that the driver retries a protocol error.
 - No type byte is printable, so an SSH server's first line is no record.
 
 | Type | Record | Body |
@@ -275,7 +280,7 @@ gives the form of the vectors, and section 8 the versions.
 | 0x03 | ACCEPT | 0x00, a session id and a public key (new); or 0x01, an offset u64 and a proof (resume) |
 | 0x04 | PROOF | an offset u64 and a proof |
 | 0x05 | REFUSE | a code u8, then a reason |
-| 0x06 | DATA | an offset u64, then the bytes (none or more) |
+| 0x06 | DATA | an offset u64, then at most 65528 data bytes |
 | 0x07 | ACK | an offset u64 |
 | 0x08 | PING | a value u64 |
 | 0x09 | PONG | a value u64, then an offset u64 |
@@ -290,14 +295,14 @@ gives the form of the vectors, and section 8 the versions.
 - Features are a count u8 (16 at most), then each name as a length u8 and the name.
 - A feature name is 1 to 32 bytes of `a-z`, `0-9`, `.`, `-` and `_`; another is refused.
 - A side ignores a feature name that it does not know.
-- Names of this version: `replay.v1`, `heartbeat.v1`, `move.v1`, `keep.v1`, `once.v1`, `end.v1`, `deadline.SECONDS`.
+- Names of this version: `replay.v1`, `heartbeat.v1`, `move.v1`, `keep.v1`, `once.v1`, `end.v1`, `better.v1`, `deadline.SECONDS`.
 - A reason is the rest of the body, UTF-8, 1024 bytes at most.
 - The REFUSE codes: 0 other, 1 unknown session, 2 wrong proof, 3 offset no longer kept, 4 version, 5 role, 6 busy, 7 protocol.
 - A code or a role of a later version still decodes.
 
 ### The handshake
 
-- The far end sends GREETING; the client sends OPEN; neither waits for the other.
+- The far end sends GREETING first. The client reads and checks GREETING before it sends OPEN.
 - A new session: OPEN carries the client's X25519 public key; ACCEPT gives the id and the far end's key.
 - The secret is HKDF-SHA256 (RFC 5869) of 32 bytes.
 - Its salt is the far end's nonce, then the client's nonce.
@@ -320,11 +325,11 @@ gives the form of the vectors, and section 8 the versions.
 - Each side numbers its bytes from offset 0, across each link.
 - DATA below the next expected offset loses its overlap; DATA above it ends the link.
 - ACK, PONG and END carry offsets as described in the table.
-- A sender sends a DATA of any length up to the body's limit; a reader takes each.
+- The DATA body includes the offset. A reader must accept any data length from zero through `MAX_DATA`.
 - With `replay.v1`, a side acknowledges once 64 KiB of the peer's records reached its application, or half its window where that is less, the 13 bytes of each DATA head counted; else 200 ms after the first byte not acknowledged.
 - CLOSE ends the session; the peer answers with its own CLOSE.
 - RETIRE ends this link alone.
-- END ends one direction; the session goes on for the other.
+- Send END only if both sides named `end.v1`. It ends one direction. The other direction stays open.
 
 ## 6. Grants
 
