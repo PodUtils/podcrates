@@ -1,15 +1,11 @@
 # pod-iroh
 
-The iroh road between two ends: QUIC between Ed25519 keys (iroh 1.6),
-through an iroh relay (HTTPS on port 443, upgraded to a WebSocket) when UDP
-is refused, and directly when a probe shows that a datagram comes back. A
-session is one QUIC stream that carries the records of the resumable layer
-(`pod-session`), so that it goes on across a lost relay connection, a new
-address of either end, or another road. A node lets in only the client keys
-of its allowlist (`pod-identity`). A node keeps a record at a server of
-pkarr that names its home relay and its other roads (DERP, the quick
-tunnel, Pinggy, the tunnel of `ssh -R`, an onion service, OpenTunnel), so
-that a client with an old ticket, or with the node's key alone, finds it.
+Connect two Ed25519 identities over QUIC with iroh 1.6. Each link
+uses one stream. A session can open a new link after a loss. The
+endpoint can use a relay or a direct UDP path. The caller decides
+which client keys to admit. To publish the node's home relay and
+other roads, use `pkarr`. For a client with an old ticket, configure
+a finder with `Dialer::finding`.
 
 The base is podssh's `crates/podssh-iroh` (PodUtils/podssh@T-162,
 PodUtils/podssh@T-163, PodUtils/podssh@T-350, PodUtils/podssh@T-445,
@@ -19,13 +15,54 @@ podssh's patch in `vendor/` (see "The fork of iroh-relay"). iroh builds with `tl
 provider all the same. The static probe links it and makes an endpoint with
 the pure-Rust provider of `pod-tls`.
 
+## Connect to a node
+
+Run on Tokio. Use `Options::new` with your TLS context and resolver.
+It selects the default relays, direct access without a proxy, default
+trust, a fresh key and no incoming sessions. The default `Udp::Probe`
+checks UDP before use. `Udp::On` only checks that a socket can bind.
+Use `Udp::Off` to keep traffic on the relay.
+Verify the source of the ticket. Its key
+selects the peer. This example owns the endpoint and the connection.
+
+```no_run
+use pod_iroh::{Dialer, Options, bind, carry, ticket};
+use pod_session::{Settings, client::Outcome};
+use tokio::io::DuplexStream;
+
+async fn connect(options: &Options, text: &str, app: DuplexStream) -> Result<Outcome, String> {
+    let addr = ticket::parse(text)?;
+    let endpoint = bind(options).await.map_err(|e| e.to_string())?;
+    let dialer = Dialer::new(endpoint, addr);
+    let settings = Settings { require_layer: true, ..Settings::default() };
+    let result = carry(&dialer, app, settings, |_| {}).await;
+    dialer.close().await;
+    dialer.endpoint().close().await;
+    result.map_err(|e| e.to_string())
+}
+```
+
+Match `Failure::Refused` before conversion to text if you need to
+report an admission failure separately. A refusal during a resume
+stops retries. Check `Outcome::Layer(ended)` for `End::GaveUp`.
+For a shared dialer, leave the connection open for the other sessions.
+Call `forget_refusal().await` before a fresh attempt after a refusal.
+It clears a refused connection and keeps a live one.
+
+For a node, set `Options::accepts` and supply a stable `secret` before
+`bind`. Use `far::serve` for the session layer or `far::serve_links`
+to pass admitted streams to your own handler. The admission function
+checks the peer key. `serve_links` and `serve_kept` also take a
+`pod_session::Door`. Give them the door that the nodes of your process
+share. Call `Door::changed` when the answers of the admission change.
+
 ## API
 
 | Module | What |
 | --- | --- |
-| `endpoint` | `Options { relays, tls, resolve, proxy, trust, udp, secret, accepts, relay_tls, qad_port, quic }`, `Options::new(tls, resolve)`; `bind(&options)`, `open(&options)` (the endpoint, the answer of the probe of UDP, the arm of QUIC: `Opened { endpoint, udp, quic, kept }`, `quic_lines`); `Udp` (`Probe`, `On`, `Off`, `from_value`); `BindError` (`Proxy`, `Trust`, `Iroh`); `default_relays()`; `UDP_ENV` |
-| `client` | `Dialer::new(endpoint, addr)`, `finding(finder)`, `link`, `link_as(lane)`, `moved`, `path`, `connection_id`, `refused`, `close`; `carry`, `carry_heard`; `Failure` (`Refused`, `Failed`); `CONNECT_LIMIT`, `FIND_AFTER`, `RELAY_ONLY`, `WENT_DIRECT` |
-| `far` | `serve(endpoint, settings, budget, open, admit)`, `serve_kept(.., keeper, door)` (a keeper that another road shares, and that says its budget's lines; the `pod_session::Door` that the nodes of the process share). `admit` is asked for each connection and for each session stream on it, and at each `Door::changed()` for each open connection and for the key that opened each session: a no closes the connection with `allow::REFUSED`, ends each session of that key and shuts its target. A session that a handover brought, and one that another road opened, is not asked here |
+| `endpoint` | `Options { relays, tls, resolve, proxy, trust, udp, secret, accepts, relay_tls, qad_port, quic, tokens }`, `Options::new(tls, resolve)`; `bind(&options)`, `open(&options)` (the endpoint, the answer of the probe of UDP, the arm of QUIC: `Opened { endpoint, udp, quic, kept }`, `quic_lines`); `Udp` (`Probe`, `On`, `Off`, `from_value`); `BindError` (`Proxy`, `Trust`, `Iroh`); `default_relays()`; `UDP_ENV` |
+| `client` | `Dialer::new(endpoint, addr)`, `finding(finder)`, `link`, `link_as(lane)`, `moved`, `path`, `connection_id`, `refused`, `forget_refusal`, `close`; `carry`, `carry_heard`; `Failure` (`Refused`, `Failed`); `CONNECT_LIMIT`, `FIND_AFTER`, `RELAY_ONLY`, `WENT_DIRECT` |
+| `far` | `serve_links(endpoint, admit, door, serve)` (`serve` gets the client's key and the stream; a no closes the connection, and the caller ends and expires its sessions), `serve(endpoint, settings, budget, open, admit)`, `serve_kept(.., keeper, door)` (a keeper that another road shares, and that says its budget's lines; the `pod_session::Door` that the nodes of the process share). `admit` is asked for each connection and for each session stream on it, and at each `Door::changed()` for each open connection and for the key that opened each session: a no closes the connection with `allow::REFUSED`, ends each session of that key and shuts its target. A session that a handover brought, and one that another road opened, is not asked here |
 | `stream`, `share` | `open_session`, `open_lane`, `accept_session`, `Lane`, `Stream`; `share::lease`, `Lease`: one connection to a node for the sessions of a process |
 | `ticket` | `parse` (`iroh:TICKET` or iroh's ticket alone), `format`, `of`, `home_relay`, `follow` |
 | `keys` | `load(places, place, entropy)`, `load_in`, `Key`, `identity_key`, `fingerprint`, `name`; the places of `pod_identity::file` |
@@ -43,9 +80,13 @@ the pure-Rust provider of `pod-tls`.
 | `lossy` | feature `test-relay`: a UDP forwarder on the loopback that drops a seeded share of datagrams and holds the others (`Forwarder`, `Link`), two endpoints with direct UDP through it (`road`, `Road::far_addr`, `Road::paths_around`), and the time from each key to its echo (`echoes`, `Summary`); Linux alone (the far end is on `127.0.0.2`) |
 
 `ALPN` (`podssh/1`), `ALPN_LANES` (`podssh/2`) and `FEATURES` are at the
-root.
+root. The dialer offers `ALPN_LANES` first. A peer can select `ALPN`
+for a connection without lanes. Use `link_as` to choose a lane or
+`link` to use the current task's lane.
 
 ## Features
+
+No optional feature is on by default.
 
 | Feature | What |
 | --- | --- |
@@ -62,6 +103,7 @@ and fills these values.
 | `Options::tls` | the TLS context of the binary (`pod_tls::Context`): its provider, for QUIC and for the relay's TLS, and the roots of `trust` |
 | `Options::resolve` | the resolver of the relay's name and of the proxy's name (`pod-dns`, or `pod_proxy::resolve::System`) |
 | `Options::proxy` | the proxy of the relay's dial (`pod_proxy::ProxyChoice`): iroh dials the relay itself and takes a proxy's URL; a choice of the environment is asked for the first relay. HTTP CONNECT (`http://`) or SOCKS5 on TCP; a proxy on a Unix socket or at a command, and an `https://` proxy (iroh would check its certificate for the proxy's address), are refused |
+| `Options::tokens` | Supply a URL and a bearer for each relay that needs one. The default list is empty. |
 | `Options::trust`, `relay_tls` | the roots of the relay's certificate; a verifier of an embedder or a test |
 | `Options::udp` | `Udp::from_value` of the consumer's `PODSSH_IROH_UDP` (`UDP_ENV`) |
 | `Options::quic` | `Tuning::from_value` of the consumer's `PODSSH_IROH_QUIC` (`QUIC_ENV`); `None` is the arm `tuned` |

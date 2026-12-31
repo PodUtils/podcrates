@@ -1,3 +1,5 @@
+#![cfg_attr(doctest, doc = include_str!("../README.md"))]
+
 //! The iroh road between two ends (PodUtils/podssh@T-162): QUIC between Ed25519
 //! keys, through an iroh relay (HTTPS on port 443, upgraded to a WebSocket)
 //! when UDP is refused, and directly when a probe shows that UDP works. It
@@ -6,8 +8,9 @@
 //!
 //! The endpoint ([`endpoint`]) has no address lookup, the relays given, the
 //! caller's proxy, the caller's resolver ([`resolve`]), the caller's TLS
-//! provider and trust store, and UDP only after a probe ([`probe`]). A session
-//! is one QUIC stream ([`stream`]) with the ALPN [`ALPN`], which carries the
+//! provider and trust store, and UDP according to [`Udp`]. The default probes first.
+//! Each link uses a QUIC stream ([`stream`]). The dialer offers [`ALPN_LANES`]
+//! first and [`ALPN`] for peers without lanes. The stream carries the
 //! records of the resumable layer (`pod-session`, PodUtils/podssh@T-151), so
 //! that it can go on over another road (PodUtils/podssh@T-153). [`far`] serves
 //! the sessions of a far end, to the client keys of its allowlist ([`allow`]);

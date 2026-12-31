@@ -74,6 +74,8 @@ pub struct Dialer {
 }
 
 impl Dialer {
+    /// Use a bound endpoint and the address from [`crate::ticket::parse`].
+    /// Sessions can share this dialer. Call [`Dialer::close`] after the last one.
     pub fn new(endpoint: Endpoint, addr: EndpointAddr) -> Dialer {
         Dialer {
             endpoint,
