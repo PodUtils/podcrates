@@ -75,7 +75,7 @@ fn scripted(
     let count = hits.clone();
     std::thread::spawn(move || {
         let mut answers = answers.into_iter();
-        for mut s in listener.incoming().flatten() {
+        for mut s in listener.incoming().flatten().take(answers.len()) {
             count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let mut buf = [0u8; 4096];
             let _ = s.read(&mut buf);
@@ -353,6 +353,10 @@ fn quick_hosts() {
     assert!(validate_quick_hostname("https://evil.com").is_err());
     assert!(validate_quick_hostname("https://a.b.trycloudflare.com").is_err());
     assert!(validate_quick_hostname("http://abc.trycloudflare.com").is_err());
+    for (length, valid) in [(0, false), (1, true), (63, true), (64, false)] {
+        let name = format!("{}.trycloudflare.com", "a".repeat(length));
+        assert_eq!(validate_quick_hostname(&name).is_ok(), valid);
+    }
 }
 
 #[tokio::test]
@@ -386,5 +390,33 @@ async fn provisioning_limits_the_reply_to_one_mebibyte() {
         let result = request_quick_tunnel(&crate::testing::host(), &url, AuthMode::Public, "test", TO, None).await;
         assert_eq!(result.is_ok(), extra == 0);
         assert_eq!(hits(&count), 1);
+    }
+}
+
+#[tokio::test]
+async fn provision_replaces_only_nested_names_within_three_issues() {
+    pod_testkit::need_loopback!();
+    for node in [false, true] {
+        for (names, succeeds, requests) in
+            [(vec!["a.b", "a.b", "a"], true, 3), (vec!["a.b"; 3], false, 3), (vec!["a..b"], false, 1)]
+        {
+            let replies = names
+                .into_iter()
+                .map(|name| (200, "", OK_BODY.replace("t.trycloudflare", &format!("{name}.trycloudflare"))))
+                .collect();
+            let (url, count) = scripted(replies);
+            let host = crate::testing::host();
+            let result = if node {
+                provision_node(&host, &url, "test").await
+            } else {
+                provision(&host, &url, AuthMode::Public, "test", TO, BUDGET).await
+            };
+            assert_eq!(hits(&count), requests);
+            if succeeds {
+                assert_eq!(result.unwrap().hostname, "a.trycloudflare.com");
+            } else {
+                assert_eq!(result.unwrap_err().class, Class::Protocol);
+            }
+        }
     }
 }

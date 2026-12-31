@@ -177,7 +177,8 @@ pub const PROVISION_ATTEMPTS: u32 = 5;
 /// error are tried again, after `Retry-After` or else a backoff with jitter
 /// (2, 4, 8, 16 s), up to [`PROVISION_ATTEMPTS`] attempts in `budget`.
 /// Another 4xx fails at once. A `Retry-After` that is longer than the time
-/// left fails with the wait in the error.
+/// left fails with the wait in the error. A name one level below the public
+/// wildcard can be replaced. At most three names are issued.
 pub async fn provision(
     host: &Host,
     endpoint: &str,
@@ -194,10 +195,17 @@ pub async fn provision(
     };
     let mut attempt = 0;
     let mut dns = retry::Dns::default();
+    let mut names = 0;
     loop {
         attempt += 1;
         let err = match request_once(host, endpoint, auth_mode, user_agent, timeout, None).await {
-            Ok(tunnel) => return Ok(tunnel),
+            Ok(tunnel) => {
+                let can_retry = attempt < PROVISION_ATTEMPTS && start.elapsed() < budget;
+                if retry_name(&tunnel.hostname, &mut names, can_retry)? {
+                    continue;
+                }
+                return Ok(tunnel);
+            }
             Err(err) => err,
         };
         let wait = match &err {
@@ -245,6 +253,27 @@ pub async fn provision(
 /// `*.trycloudflare.com`. Thus a hostile API response cannot send the tool to
 /// a different host.
 pub fn validate_quick_hostname(raw: &str) -> Result<String, Failure> {
+    match quick_name(raw)? {
+        QuickName::Public(url) => Ok(url),
+        QuickName::Nested(err) => Err(err),
+    }
+}
+
+enum QuickName {
+    Public(String),
+    Nested(Failure),
+}
+
+fn retry_name(raw: &str, names: &mut u8, can_retry: bool) -> Result<bool, Failure> {
+    *names += 1;
+    match quick_name(raw)? {
+        QuickName::Public(_) => Ok(false),
+        QuickName::Nested(_) if can_retry && *names < 3 => Ok(true),
+        QuickName::Nested(err) => Err(err),
+    }
+}
+
+fn quick_name(raw: &str) -> Result<QuickName, Failure> {
     let refuse = |text: String| Failure::new(Stage::EdgeRegister, Class::Protocol, text);
     let host = raw
         .trim()
@@ -260,16 +289,24 @@ pub fn validate_quick_hostname(raw: &str) -> Result<String, Failure> {
     let Some(sub) = host.strip_suffix(&format!(".{zone}")) else {
         return Err(refuse(format!("quick tunnel hostname is not under {zone}: {host}")));
     };
-    if sub.is_empty()
-        || sub.contains('.')
-        || sub.starts_with('-')
-        || sub.ends_with('-')
-        || sub.len() > 63
-        || !sub.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
-    {
-        return Err(refuse(format!("quick tunnel hostname label is invalid: {host}")));
+    let valid_label = |s: &str| {
+        !s.is_empty()
+            && s.len() <= 63
+            && !s.starts_with('-')
+            && !s.ends_with('-')
+            && s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+    };
+    if valid_label(sub) {
+        return Ok(QuickName::Public(format!("https://{host}")));
     }
-    Ok(format!("https://{host}"))
+    let err = refuse(format!("quick tunnel hostname label is invalid: {host}"));
+    if let Some((a, b)) = sub.split_once('.')
+        && valid_label(a)
+        && valid_label(b)
+    {
+        return Ok(QuickName::Nested(err));
+    }
+    Err(err)
 }
 
 /// Parse and check the body of a provisioning response.

@@ -24,6 +24,10 @@ pub(super) async fn resolve_credentials(
             )
             .await
             .map_err(|e| {
+                if crate::fail::find::<crate::quicktunnel::ProvisionError>(&e).is_none() {
+                    // Keep the protocol class of an invalid issued name.
+                    return e;
+                }
                 // A 429 is a temporary refusal (exit 75), with the wait in the
                 // refusal. Each other failure makes the service unavailable.
                 let class = match crate::quicktunnel::retry_of(&e) {

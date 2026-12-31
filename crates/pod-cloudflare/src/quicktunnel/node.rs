@@ -4,16 +4,22 @@ use super::{AuthMode, Host, ProvisionError, QuickTunnel, request_once};
 use pod_core::{Class, Event, Failure, Stage};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Provision a public name. Only a service refusal can start another request.
+/// Provision a public name. Retry a temporary refusal or replace a nested name.
 pub async fn provision_node(host: &Host, endpoint: &str, user_agent: &str) -> Result<QuickTunnel, Failure> {
     let budget = host.settings.provision_budget;
     let start = tokio::time::Instant::now();
+    let mut names = 0;
     let mut attempt = 0u32;
     loop {
         attempt = attempt.saturating_add(1);
         let result = request_once(host, endpoint, AuthMode::Public, user_agent, Duration::from_secs(15), None).await;
         let err = match result {
-            Ok(tunnel) => return Ok(tunnel),
+            Ok(tunnel) => {
+                if super::retry_name(&tunnel.hostname, &mut names, start.elapsed() < budget)? {
+                    continue;
+                }
+                return Ok(tunnel);
+            }
             Err(err) => err,
         };
         let service = endpoint
