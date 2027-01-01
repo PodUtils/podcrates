@@ -12601,7 +12601,7 @@ cargo test -p pod-relay-serve --all-features --test ssh_h2
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -12623,5 +12623,6 @@ cargo test -p pod-link --all-features --test udp_loss
 
 ## Done
 
-2027-01-01 (partial), commit `3590787bb`: the limits of `crates/pod-link/tests/udp_loss.rs` fit a busy host. What is
-open: the 400 runs of the Approach.
+2027-01-01, commit `3590787bb`: the limits of `crates/pod-link/tests/udp_loss.rs` fit a busy host. 400 runs beside a load
+on each CPU: 7 red before the two repairs of the tests, 0 after. Tests:
+`a_peer_that_goes_silent_ends_the_stream_at_the_idle_limit`, `a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host`.

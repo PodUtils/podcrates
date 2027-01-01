@@ -1840,7 +1840,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4726](relay.md) | P3 | S | M2 | defect | open | The refusal of a node gives its counts, and `podportal` counts the life of a server from its first service |
 | [T-4727](relay.md) | P2 | S | M2 | defect | open | `pod-session`, `pod-e2e`: the fixed limits of 30 s follow the road |
 | [T-4728](upkeep.md) | P3 | S | M5 | defect | open | `nightly.yml`: `eight_sessions_of_one_process_share_one_connection_to_the_daemon` meets its limit on riscv64 |
-| [T-4729](upkeep.md) | P3 | S | M5 | defect | partial | `pod-link`: `tests/udp_loss.rs` was red one time |
+| [T-4729](upkeep.md) | P3 | S | M5 | defect | done | `pod-link`: `tests/udp_loss.rs` was red one time |
 | [T-4730](relay.md) | P2 | S | M2 | feature | open | `pod-session`: one flow of a pair has a window of 12 MiB where the relay takes it |
 | [T-4731](relay.md) | P2 | M | M4 | feature | open | `podportal`: the sessions of `--resume` go to the new server of `--replace` |
 | [T-4732](relay.md) | P3 | L | M2 | feature | open | `podrelay`: a restart hands its sockets to the new process |

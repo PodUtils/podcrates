@@ -11,7 +11,7 @@
   cut line (T-4600), held standard input (T-4709, the run on a real Windows is missing), the asks of podnet and
   podssh (T-4523 step 5, T-4649, T-4651, T-4663, T-4664, T-4667, T-4721 to T-4724), the faster start of five
   programs (T-4675), one script for the programs of a release (T-4706, no runner ran it) and repairs (T-2280,
-  T-4391, T-4562, T-4591, T-4669).
+  T-4391, T-4562, T-4591, T-4669, T-4729, T-4734).
 - Not in `v0.103.0`, they come in `v0.104.0`: T-4672, T-4674, T-4705 (with `pod-warp` over several relays),
   T-4707, T-4708, T-4710 to T-4713, T-4715 to T-4717 and T-4730 to T-4733.
 - Red on `main` at `b6e1d7d61`: `nightly.yml` (T-4591, T-4718 to T-4720), `upstream.yml` (T-4592) and

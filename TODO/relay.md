@@ -20077,7 +20077,7 @@ The marks:
 or out of order in 12,000 random schedules. At the branch of that reading, tests of `pod-session`, `pod-portal`,
 `pod-dial`, `pod-ways`, `pod-relay` and `pod-relay-serve`: 1855 passed, 49 ignored, and 10 minutes of silence in three
 forms and over the real `ssh` passed. A session whose client is away got a place of its own after that
-(`a292064cd`). Tests: `a_cut_of_45_s_in_64_mib_each_way_loses_no_byte`, `a_command_outlives_ten_minutes_of_silence`,
+(`a292064cd`, `1f8425b6a`). Tests: `a_cut_of_45_s_in_64_mib_each_way_loses_no_byte`, `a_command_outlives_ten_minutes_of_silence`,
 `a_resume_that_comes_late_takes_nothing`. What is open is above.
 
 # T-4601: `podportal`: a new server takes the port from one that hangs
