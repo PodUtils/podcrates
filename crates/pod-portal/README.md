@@ -98,7 +98,9 @@ of memory, measured with 1000 of them; the buffers of the kernel come on top.
 that asks with `?session=new`: the connection to the target, the slot, and the
 bytes that the client did not acknowledge. The client comes back with
 `?session=resume`, and no byte is lost. A client that does not ask has a plain
-connection. `docs/portal-resume.md` has the upgrade, the session and the limits;
+connection. Give more TIME than the longest silence of the line. A program that
+writes into the silence waits, and each end holds 4 MiB and its pipes at most.
+`docs/portal-resume.md` has the upgrade, the session and the limits;
 `crates/pod-dial` is a client.
 
 ## A target that stands still

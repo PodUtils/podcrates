@@ -20063,11 +20063,14 @@ Open:
 
 ```sh
 cargo test -p pod-portal --all-features --test resume
-cargo test -p pod-dial --lib -- --include-ignored session::
+cargo test -p pod-dial --lib -- --include-ignored session::   # 26 minutes
 ```
 
-The mark: a cut of 45 s in the middle of 64 MiB each way loses no byte
-(`a_cut_of_45_s_in_64_mib_each_way_loses_no_byte`).
+The marks:
+
+- a cut of 45 s in the middle of 64 MiB each way loses no byte (`a_cut_of_45_s_in_64_mib_each_way_loses_no_byte`);
+- a command that writes 20 MB/s each way outlives a line that stands still or is cut for 10 minutes, and its writes wait
+  (`a_command_outlives_ten_minutes_of_silence`, and `a_command_outlives_each_silence_of_a_bad_night` for 60, 300, 900 and 1500 s).
 
 # T-4601: `podportal`: a new server takes the port from one that hangs
 

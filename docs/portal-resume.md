@@ -33,15 +33,36 @@ first (`GREETING`), and names in it how long it keeps a session.
 * When the target cannot be reached at the first byte, the end of the session has
   the word of the refusal, as `busy`.
 
+## A line that stands still
+
+A command that runs over the session does not end. Each end finds the dead line after
+30 s with no byte, and the client tries to come back, with a pause of 5 s at most
+between two tries. Give `--resume` more than the longest silence: the session ends when
+it is over, and the command with it. `--resume 1h` covers a night with silences of 25
+minutes.
+
+* **Each end holds a bounded part.** For each direction, the side that sends keeps
+  4 MiB that the other side did not acknowledge, and up to 2 MiB in its pipes. The side
+  that receives holds at most the same window for a slow reader.
+* **A program that writes faster waits.** At 20 MB/s, the 4 MiB and the buffers of the
+  kernel are full after less than a second. Then `podportal` reads the target no more,
+  the SSH server takes no more output, and the `write` of the program waits. It gets no
+  error and no signal. When the line comes back, the program goes on where it stood.
+  Nothing is dropped and nothing goes to a disk. A program that must not stand still,
+  such as one with a time limit of its own, writes to a file on its machine.
+* **What can still end the command** is a keepalive above the session. An SSH client
+  with `ServerAliveInterval 15` and the usual count of 3 ends after 45 s with no
+  answer, and an SSH server with `ClientAliveInterval` does the same. Turn both off, or
+  give them more time than `--resume`. A caller of `pod-dial` reads `End::away()`: a
+  stream that waits is silent, and not gone.
+
 ## The limits
 
 * A client must come back to the same process. After `--replace`, the old server
   carries its sessions for `--drain`, and the new one does not know them.
 * A session of a client that is gone for good has its slot for TIME.
-* Each session keeps what the other side did not acknowledge: 4 MiB each way at
-  most. `portal.memory` counts 10 MiB for each connection.
+* `portal.memory` counts 10 MiB more for each connection.
 * A client sends its first bytes with the opening of the session, or one round trip
   later. One that waited ahead has its session open.
-* A dead network is found after 30 s with no byte.
 * An entry in front must pass the query and `X-Podportal-Session`. A client that does
   not see the header takes the bytes of the layer for those of the target.
