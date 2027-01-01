@@ -161,14 +161,12 @@ impl<S: Sockets> Pairs<S> {
     /// one and none can go. A file that takes no write leaves the tokens as
     /// they were, and says why: a restart would else take them again.
     pub fn end_tokens(&self, owner: &Owner, now_ms: u64) -> Result<Option<u64>, String> {
-        let (at, before) = {
+        let (at, before, pushed) = {
             let mut floors = lock(&self.floors);
             floors.tidy(now_ms);
-            if !floors.room_for(owner, || self.owners_of_labels()) {
-                return Ok(None);
-            }
+            let Ok(pushed) = floors.room_for(owner, || self.owners_of_labels()) else { return Ok(None) };
             let at = now_ms.max(floors.0.get(owner).copied().unwrap_or(0)).saturating_add(1);
-            (at, floors.0.insert(*owner, at))
+            (at, floors.0.insert(*owner, at), pushed)
         };
         self.seen.store(now_ms, Ordering::SeqCst);
         if let Err(why) = self.save(None) {
@@ -180,6 +178,10 @@ impl<S: Sockets> Pairs<S> {
                     None => floors.0.remove(owner),
                 };
             }
+            // The floor that went for this one is in the file still.
+            if let Some((other, at)) = pushed.filter(|_| floors.0.len() < FLOORS) {
+                floors.0.entry(other).or_insert(at);
+            }
             return Err(why);
         }
         Ok(Some(at))
@@ -189,6 +191,9 @@ impl<S: Sockets> Pairs<S> {
 /// For each owner that ended its tokens, the time before which none is taken.
 #[derive(Default)]
 pub(super) struct Floors(BTreeMap<Owner, u64>);
+
+/// Each floor is of an owner that has pairs.
+struct NoRoom;
 
 /// A floor in the file of the pairs.
 #[derive(Serialize, Deserialize)]
@@ -204,17 +209,23 @@ impl Floors {
         self.0.retain(|_, at| at.saturating_add(LIFE_MOST_MS) > now_ms);
     }
 
-    /// Whether `owner` can have a floor. At [`FLOORS`], the newest one of an
-    /// owner with no pair here goes: who fills the table with owners pushes
-    /// out its own, and no owner that has pairs loses its floor.
-    fn room_for(&mut self, owner: &Owner, with_pairs: impl Fn() -> BTreeSet<Owner>) -> bool {
+    /// Make room for a floor of `owner`; `Err` when there is none. At [`FLOORS`],
+    /// the newest one of an owner with no pair here goes, which is given back:
+    /// who fills the table with owners pushes out its own, and no owner that has
+    /// pairs loses its floor.
+    fn room_for(
+        &mut self,
+        owner: &Owner,
+        with_pairs: impl Fn() -> BTreeSet<Owner>,
+    ) -> Result<Option<(Owner, u64)>, NoRoom> {
         if self.0.len() < FLOORS || self.0.contains_key(owner) {
-            return true;
+            return Ok(None);
         }
         let with_pairs = with_pairs();
         let newest = self.0.iter().filter(|(held, _)| !with_pairs.contains(held)).max_by_key(|(_, at)| **at);
-        let Some(newest) = newest.map(|(held, _)| *held) else { return false };
-        self.0.remove(&newest).is_some()
+        let (newest, at) = newest.map(|(held, at)| (*held, *at)).ok_or(NoRoom)?;
+        self.0.remove(&newest);
+        Ok(Some((newest, at)))
     }
 
     /// The floors that hold at `now_ms`, for the file.

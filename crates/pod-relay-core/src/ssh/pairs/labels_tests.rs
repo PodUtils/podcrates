@@ -308,6 +308,19 @@ fn at_the_bound_the_newest_floor_with_no_pair_goes() {
     assert!(floors.0.contains_key(&ONE) && floors.0.contains_key(&TWO));
 }
 
+/// A floor that went for one that the file did not take is back.
+#[test]
+fn a_floor_that_is_not_written_costs_no_other_owner_its_own() {
+    let disk = Disk::default();
+    let pairs = disk.open(NOW);
+    let row = |n: u64| (Owner((u128::from(n) << 64).to_be_bytes()), NOW + n);
+    lock(&pairs.floors).0.extend((0..FLOORS as u64).map(row));
+    let all = lock(&pairs.floors).0.clone();
+    disk.fill(true);
+    assert!(pairs.end_tokens(&ONE, NOW).is_err());
+    assert!(lock(&pairs.floors).0 == all, "the newest floor went");
+}
+
 /// The file of a full table, each row with each field, with the most marks of
 /// stopped pairs and each owner with a floor, is one that the next start reads.
 #[test]
