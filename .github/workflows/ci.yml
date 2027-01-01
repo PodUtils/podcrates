@@ -210,28 +210,9 @@ jobs:
           for p in static-probe static-probe-lean; do
             cargo zigbuild --locked --release --target ${{ matrix.target }} -p "$p"
           done
-          # The binary podlab of pod-lab (Linux only), with its feature cli.
-          # SOURCE_DATE_EPOCH: the date of its man page, the time of the commit.
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
-            cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-lab --features cli --bin podlab
-          # The fake GitHub of pod-testkit that a consumer's CI pins.
-          cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-testkit --features github \
-            --bin pod-fake-github
-          # The fake of githome's source of jobs that podrunner's CI pins.
-          cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-testkit --features githome \
-            --bin pod-fake-githome
-          # The verifier of a release that the CI of a product and an installer run.
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
-            cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-release --features cli --bin pod-release
           # The runner and the validator of a measurement (T-2064).
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
             cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-trial --features cli --bin pod-trial
-          # The daemon podrelay of pod-relay-serve (Linux only).
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
-            cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-relay-serve --features cli --bin podrelay
-          # The server podportal of pod-portal (Linux only).
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
-            cargo zigbuild --locked --release --target ${{ matrix.target }} -p pod-portal --features cli --bin podportal
       # The OpenSSL of pod-gsr builds from source: its Configure needs a
       # perl of Windows, not the perl of Git Bash.
       - name: A perl for OpenSSL
@@ -273,58 +254,18 @@ jobs:
           cargo-zigbuild test --locked --target ${{ matrix.target }} -p pod-lab --all-features --bin podlab --test cli
           cargo-zigbuild test --locked --target ${{ matrix.target }} -p pod-alloc --no-default-features \
             --features mimalloc,tokio --test child --test runtime
-      - name: The programs carry the allocator that ships
-        if: matrix.zig
-        run: |
-          cd target/${{ matrix.target }}/release
-          sh "$GITHUB_WORKSPACE/scripts/check-alloc.sh" podlab podrelay podportal static-probe
-      - name: podlab is static
+      # The programs of a release, with the checks of the release.
+      - name: The programs of a release
         if: matrix.zig
         run: |
           set -eu
-          exe=target/${{ matrix.target }}/release/podlab
-          sh scripts/check-static.sh "$exe"
-          echo "| ${{ matrix.target }} podlab | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
-      - name: pod-fake-github is static
+          sh scripts/ci/release-programs.sh ${{ matrix.target }}
+          for b in podlab pod-fake-github pod-fake-githome pod-release podrelay podportal; do
+            echo "| ${{ matrix.target }} $b | $(wc -c < "target/${{ matrix.target }}/release/$b") bytes |" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: The probe carries the allocator that ships
         if: matrix.zig
-        run: |
-          set -eu
-          exe=target/${{ matrix.target }}/release/pod-fake-github
-          sh scripts/check-static.sh "$exe"
-          python3 -I scripts/check-strings.py "$exe"
-          echo "| ${{ matrix.target }} pod-fake-github | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
-      - name: pod-fake-githome is static
-        if: matrix.zig
-        run: |
-          set -eu
-          exe=target/${{ matrix.target }}/release/pod-fake-githome
-          sh scripts/check-static.sh "$exe"
-          python3 -I scripts/check-strings.py "$exe"
-          echo "| ${{ matrix.target }} pod-fake-githome | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
-      - name: pod-release is static
-        if: matrix.zig
-        run: |
-          set -eu
-          exe=target/${{ matrix.target }}/release/pod-release
-          sh scripts/check-static.sh "$exe"
-          python3 -I scripts/check-strings.py "$exe"
-          echo "| ${{ matrix.target }} pod-release | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
-      - name: podrelay is static
-        if: matrix.zig
-        run: |
-          set -eu
-          exe=target/${{ matrix.target }}/release/podrelay
-          sh scripts/check-static.sh "$exe"
-          python3 -I scripts/check-strings.py "$exe"
-          echo "| ${{ matrix.target }} podrelay | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
-      - name: podportal is static
-        if: matrix.zig
-        run: |
-          set -eu
-          exe=target/${{ matrix.target }}/release/podportal
-          sh scripts/check-static.sh "$exe"
-          python3 -I scripts/check-strings.py "$exe"
-          echo "| ${{ matrix.target }} podportal | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
+        run: sh scripts/check-alloc.sh target/${{ matrix.target }}/release/static-probe
       - name: pod-trial is static
         if: matrix.zig
         run: |
@@ -333,10 +274,6 @@ jobs:
           sh scripts/check-static.sh "$exe"
           python3 -I scripts/check-strings.py "$exe"
           echo "| ${{ matrix.target }} pod-trial | $(wc -c < "$exe") bytes |" >> "$GITHUB_STEP_SUMMARY"
-      # The text rules over the strings of the release binary (pod-manual).
-      - name: The strings of podlab
-        if: matrix.zig
-        run: python3 -I scripts/check-strings.py target/${{ matrix.target }}/release/podlab
       # The manuals of podlab, pod-release and pod-trial: each prints with no
       # pager, and groff and mandoc render its man page with no warning.
       - name: The manuals of podlab, pod-release and pod-trial
