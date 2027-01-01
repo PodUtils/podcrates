@@ -9,9 +9,11 @@
 mod build;
 mod contracts;
 mod needs;
+mod start;
 #[cfg(feature = "parser")]
 pub use build::from_model;
 pub use contracts::{RuleInputs, rule_contracts};
+pub use start::parse;
 
 use crate::check::{Finding, ParserCommand, ParserFlag};
 use crate::model::{Arg, Command, Flag, Manual, Rule};
@@ -148,8 +150,9 @@ fn walk(cmd: &::clap::Command, path: Vec<String>, probe: &mut needs::Probe, out:
 /// line and each command. The program adds the rest. The parses of a copy
 /// of `cmd` give the rules of `requires` (clap has no getter of them).
 pub fn read(mut cmd: ::clap::Command) -> Manual {
-    let mut probe = needs::Probe::new(&cmd);
+    // The probe must see each deferred argument before it clears required flags.
     cmd.build();
+    let mut probe = needs::Probe::new(&cmd);
     let mut commands = Vec::new();
     walk(&cmd, Vec::new(), &mut probe, &mut commands);
     Manual {

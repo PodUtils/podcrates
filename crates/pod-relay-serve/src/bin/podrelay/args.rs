@@ -27,7 +27,7 @@ pub const COVER_KEY: &str = "cover-issuer-key";
 /// The most bytes of a file of secrets.
 const SECRETS_MOST: u64 = 64 << 10;
 
-/// The flags of the daemon.
+// The flags of the daemon.
 #[derive(clap::Args, Debug, Clone)]
 pub struct Flags {
     /// A DNS name of this host. Give each name of the certificate: the

@@ -16,7 +16,7 @@ mod cli {
         }};
     }
 
-    use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+    use clap::{CommandFactory, Parser, Subcommand};
     use pod_lab::codes::{
         EXIT_CANNOT_EXEC, EXIT_FAILS, EXIT_HOLDS, EXIT_NOT_FOUND, EXIT_REFUSED, EXIT_UNEXPECTED, EXIT_UNSEEN,
         EXIT_USAGE,
@@ -36,6 +36,7 @@ mod cli {
     }
 
     #[derive(Subcommand)]
+    #[command(defer = true)]
     enum Cmd {
         /// List each profile, its parts, and what holds each part in a lab.
         List,
@@ -202,7 +203,7 @@ mod cli {
                 }
             };
         }
-        let cli = match Cli::command().try_get_matches().and_then(|m| Cli::from_arg_matches(&m)) {
+        let cli: Cli = match pod_manual::clap::parse(&mut Cli::command(), std::env::args_os()) {
             Ok(cli) => cli,
             Err(e) => {
                 let _ = e.print();

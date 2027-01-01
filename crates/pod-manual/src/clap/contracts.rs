@@ -90,13 +90,14 @@ fn cases(c: &Command, inputs: &RuleInputs<'_>) -> BTreeSet<Given> {
 /// supplies valid sample values. The check only parses arguments.
 pub fn rule_contracts<'a>(
     manual: &Manual,
-    parser: ::clap::Command,
+    mut parser: ::clap::Command,
     inputs: impl Fn(&Command) -> RuleInputs<'a>,
 ) -> Vec<Finding> {
     // An environment value must not satisfy a requirement in an argv trial.
     fn without_env(cmd: ::clap::Command) -> ::clap::Command {
         cmd.mut_args(|arg| arg.env(None)).mut_subcommands(without_env)
     }
+    parser.build();
     let mut parser = without_env(parser);
     let mut findings = Vec::new();
     for c in manual.commands.iter().filter(|c| !c.rules.is_empty()) {

@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use pod_trial::cli::{EXIT_OK, EXIT_USAGE, cell_line, code, lines};
 use pod_trial::{Error, Manifest, evidence};
 
@@ -26,6 +26,7 @@ struct Cli {
 }
 
 #[derive(Subcommand)]
+#[command(defer = true)]
 enum Cmd {
     /// Run each case and run of the manifest, and write the evidence into a
     /// new or empty directory.
@@ -131,7 +132,7 @@ fn start() -> i32 {
             }
         };
     }
-    let cli = match Cli::command().try_get_matches().and_then(|m| Cli::from_arg_matches(&m)) {
+    let cli: Cli = match pod_manual::clap::parse(&mut Cli::command(), std::env::args_os()) {
         Ok(cli) => cli,
         Err(e) => {
             let _ = e.print();

@@ -108,7 +108,10 @@ fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
     };
     let conflict = ("man".to_string(), Rule::Excludes { flags: vec!["--json".into(), "--roff".into()] });
     assert_eq!(rules(&manual()), std::slice::from_ref(&conflict));
-    let cmd = super::Cli::command().mut_subcommand("man", |c| c.mut_arg("section", |a| a.requires("no_pager")));
+    let mut cmd = super::Cli::command();
+    cmd.build();
+    let cmd =
+        cmd.mut_subcommand("man", |c| c.mut_args(|a| if a.get_id() == "section" { a.requires("no_pager") } else { a }));
     let needs = Rule::Needs { flag: "SECTION".into(), value: None, needs: vec!["--no-pager".into()], one: false };
     assert_eq!(rules(&pod_trial::cli::manual(cmd)), [conflict, ("man".to_string(), needs)]);
 }

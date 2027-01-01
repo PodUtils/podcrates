@@ -4,7 +4,7 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use pod_release::cli::{EXIT_OK, EXIT_USAGE, code, line};
 use pod_release::index::{self, Index};
 use pod_release::sigstore::GITHUB_ISSUER;
@@ -31,6 +31,7 @@ struct Cli {
 }
 
 #[derive(Subcommand)]
+#[command(defer = true)]
 enum Cmd {
     /// Verify the signature of SHA256SUMS, then each file, then the release
     /// index.
@@ -104,7 +105,7 @@ enum Cmd {
     },
 }
 
-/// The directory and the files of a check.
+// The directory and the files of a check.
 #[derive(clap::Args)]
 struct Files {
     /// Each file of SHA256SUMS must be in the directory.
@@ -291,7 +292,7 @@ fn start() -> i32 {
             }
         };
     }
-    let cli = match Cli::command().try_get_matches().and_then(|m| Cli::from_arg_matches(&m)) {
+    let cli: Cli = match pod_manual::clap::parse(&mut Cli::command(), std::env::args_os()) {
         Ok(cli) => cli,
         Err(e) => {
             let _ = e.print();

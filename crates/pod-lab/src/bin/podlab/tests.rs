@@ -139,9 +139,16 @@ fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
             ("man".to_string(), conflict.clone())
         ]
     );
-    let cmd = super::cli::command()
-        .mut_subcommand("run", |c| c.mut_arg("allow_connect", |a| a.requires("partial")))
-        .mut_subcommand("man", |c| c.mut_arg("section", |a| a.requires("no_pager")));
+    let mut cmd = super::cli::command();
+    cmd.build();
+    // Keep the indices of the built arguments.
+    let cmd = cmd.mut_subcommands(|c| {
+        c.mut_args(|a| match a.get_id().as_str() {
+            "allow_connect" => a.requires("partial"),
+            "section" => a.requires("no_pager"),
+            _ => a,
+        })
+    });
     let needs =
         |flag: &str, need: &str| Rule::Needs { flag: flag.into(), value: None, needs: vec![need.into()], one: false };
     let check = |flag: &str| ("check".to_string(), needs(flag, "--network"));
@@ -149,8 +156,8 @@ fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
         check("--network-other"),
         check("--network-literal"),
         check("--network-closed"),
-        ("run".to_string(), needs("--serve-ca", "--serve")),
         ("run".to_string(), needs("--allow-connect", "--partial")),
+        ("run".to_string(), needs("--serve-ca", "--serve")),
         ("man".to_string(), conflict),
         ("man".to_string(), needs("SECTION", "--no-pager")),
     ];

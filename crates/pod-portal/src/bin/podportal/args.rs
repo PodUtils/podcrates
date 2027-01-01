@@ -88,7 +88,7 @@ fn shape(raw: &str) -> Result<Shape, String> {
 /// a new socket is made beside the path with its process id in its name.
 const SOCKET_NAME: usize = 240;
 
-/// The flags of the server.
+// The flags of the server.
 #[derive(clap::Args, Debug, Clone)]
 pub struct Flags {
     /// The address of the listener. It speaks plain HTTP/1.1.

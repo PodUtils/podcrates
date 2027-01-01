@@ -43,11 +43,9 @@ pub(super) struct Probe {
 }
 
 impl Probe {
-    /// The probe of `cmd`, a tree that is not built.
+    /// The probe of the built tree. Keep each argument at its index.
     pub(super) fn new(cmd: &Command) -> Self {
-        let mut root = probe_tree(cmd.clone());
-        root.build();
-        Probe { root }
+        Probe { root: probe_tree(cmd.clone()) }
     }
 
     /// The arguments, as clap shows them, that a parse of `tokens` after
