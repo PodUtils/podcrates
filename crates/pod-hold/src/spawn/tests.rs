@@ -75,7 +75,7 @@ fn spawn_answers_each_stopped_call_of_the_child_before_its_execve() {
     }
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let _ = tx.send(launch(program, &Calls::sockets(), Some(emulator)));
+        let _ = tx.send(launch(program, &Calls::sockets(), Some(emulator), |_| {}, reap));
     });
     let started = match rx.recv_timeout(Duration::from_secs(20)) {
         Err(_) => panic!("start did not return in 20 s: a stopped call of the child before its execve got no answer"),
@@ -109,4 +109,71 @@ fn spawn_answers_each_stopped_call_of_the_child_before_its_execve() {
     // SAFETY: waitpid of the child of this test.
     unsafe { libc::waitpid(started.pid, &mut status, 0) };
     assert!(libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0, "the program ran: status {status:#x}");
+}
+
+/// The program of a test that this build can run (see `native`).
+fn runs_here() -> Program {
+    match native::check(Path::new("/bin/true")) {
+        Ok(()) => Program::new(Path::new("/bin/true"), &["true"], &[] as &[&str]).unwrap(),
+        Err(_) => {
+            let me = std::env::current_exe().unwrap();
+            Program::new(&me, &["me", "--list", "--exact", "no-such-test"], &[] as &[&str]).unwrap()
+        }
+    }
+}
+
+/// An `execve` that never ends.
+fn hangs() {
+    // SAFETY: an async-signal-safe call that no filter stops.
+    unsafe { libc::pause() };
+}
+
+/// The caller has the pid while the `execve` of the child hangs: it ends the child,
+/// the start returns, and the caller reaps the child and gets its status.
+#[test]
+fn the_caller_ends_a_child_whose_execve_hangs() {
+    let (tell, told) = mpsc::channel();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let forked = move |pid| tell.send(pid).unwrap();
+        let reap = |_| panic!("no execve failed");
+        let _ = tx.send(launch(runs_here(), &Calls::sockets(), Some(hangs), forked, reap));
+    });
+    let Ok(pid) = told.recv_timeout(Duration::from_secs(20)) else {
+        match rx.try_recv() {
+            Ok(Err(e)) => return println!("SKIP: the host refuses a seccomp listener: {}", e.chain()),
+            other => panic!("no pid in 20 s: {other:?}"),
+        }
+    };
+    assert!(rx.recv_timeout(Duration::from_millis(200)).is_err(), "the start waits with the execve");
+    // SAFETY: a signal to the child of this test, which nobody reaped.
+    assert_eq!(unsafe { libc::kill(pid, libc::SIGKILL) }, 0);
+    let started = rx.recv_timeout(Duration::from_secs(20)).expect("the start returns").expect("a started child");
+    assert_eq!(started.pid, pid);
+    let mut status = 0;
+    // SAFETY: waitpid of the child of this test.
+    assert_eq!(unsafe { libc::waitpid(pid, &mut status, 0) }, pid, "nobody reaped it before");
+    assert!(libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGKILL, "status {status:#x}");
+}
+
+/// The caller alone reaps the child whose `execve` failed.
+#[test]
+fn the_caller_reaps_the_child_whose_execve_failed() {
+    let dir = std::env::temp_dir().join(format!("pod-hold-reap-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let absent = dir.join("absent");
+    let program = Program::new(&absent, &["absent"], &[] as &[&str]).unwrap();
+    let (mut child, mut status) = (0, 0);
+    let forked = |pid| child = pid;
+    let mut reaped = 0;
+    // SAFETY: waitpid of the child of this start.
+    let reap = |pid| reaped = unsafe { libc::waitpid(pid, &mut status, 0) };
+    let failed = start_with(program, &Calls::sockets(), forked, reap).unwrap_err();
+    std::fs::remove_dir_all(&dir).unwrap();
+    if child == 0 {
+        return println!("SKIP: the host refuses a seccomp listener: {}", failed.chain());
+    }
+    assert_eq!(failed.class, Class::NotFound, "{}", failed.chain());
+    assert_eq!(reaped, child, "the child was there for the caller");
+    assert!(libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 127, "status {status:#x}");
 }

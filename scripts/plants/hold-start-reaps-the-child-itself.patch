@@ -1,0 +1,11 @@
+diff --git a/crates/pod-hold/src/spawn.rs b/crates/pod-hold/src/spawn.rs
+--- a/crates/pod-hold/src/spawn.rs
++++ b/crates/pod-hold/src/spawn.rs
+@@ -222,6 +222,7 @@ fn launch(
+     // This thread has no filter: the caller makes each call that it needs.
+     forked(pid);
+     if let Some(errno) = exec_errno_answered(&read_end, listener.as_raw_fd()) {
++        self::reap(pid);
+         reap(pid);
+         let what = format!("the program {path:?} could not be started: execve: {}", Errno(errno).name());
+         return Err(failure::errno(exec_class(errno), &what, errno));

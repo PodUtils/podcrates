@@ -1,0 +1,7 @@
+# pod-hold: the start reaps the child of a failed execve itself, so that a caller that
+# signals by pid can meet another process: the test of the reap must fail.
+ENTRY=T-166
+GROUP=hold
+EXPECT='test spawn::tests::the_caller_reaps_the_child_whose_execve_failed \.\.\. FAILED'
+RUN='cargo test -p pod-hold --lib spawn::tests::the_caller_reaps_the_child_whose_execve_failed'
+LIMIT=1800

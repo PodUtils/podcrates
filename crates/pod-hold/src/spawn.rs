@@ -130,13 +130,44 @@ pub struct Started {
 /// `start` answers each stopped call of the child itself: the kernel runs
 /// `close`, and each other call fails with `EPERM`.
 pub fn start(program: Program, calls: &Calls) -> Result<Started, Failure> {
-    launch(program, calls, None)
+    start_with(program, calls, |_| {}, reap)
 }
 
-/// [`start`] with a function that the child calls before its `execve`: a
+/// [`start`] for a caller that has the child from its fork on. An `execve` can
+/// wait with no limit, as for a loader on a file system that does not answer, and
+/// this call waits with it.
+///
+/// * `forked` gets the pid just after the fork, on the thread of the caller. It
+///   can publish the pid, so that another thread stops the child. It is not called
+///   when no child came. A child that a signal ends before its `execve` gives a
+///   [`Started`] like each other one: its status, which the caller reaps, says so.
+/// * `reap` reaps the child whose `execve` failed: this crate then waits for no
+///   child, so a caller that signals by pid keeps the reap apart from its signals.
+pub fn start_with(
+    program: Program,
+    calls: &Calls,
+    forked: impl FnOnce(i32),
+    reap: impl FnOnce(i32),
+) -> Result<Started, Failure> {
+    launch(program, calls, None, forked, reap)
+}
+
+/// Wait for the child `pid`, whose `execve` failed: it ends now.
+fn reap(pid: i32) {
+    // SAFETY: waitpid of a child of this process, with no status.
+    unsafe { libc::waitpid(pid, std::ptr::null_mut(), 0) };
+}
+
+/// [`start_with`] with a function that the child calls before its `execve`: a
 /// test stands in for an emulator of `execve` with it. The function makes
 /// only async-signal-safe calls.
-fn launch(program: Program, calls: &Calls, before_exec: Option<fn()>) -> Result<Started, Failure> {
+fn launch(
+    program: Program,
+    calls: &Calls,
+    before_exec: Option<fn()>,
+    forked: impl FnOnce(i32),
+    reap: impl FnOnce(i32),
+) -> Result<Started, Failure> {
     native::check(Path::new(OsStr::from_bytes(program.path.as_bytes())))?;
     let calls = calls.clone();
     let count = calls.numbers().len();
@@ -188,9 +219,10 @@ fn launch(program: Program, calls: &Calls, before_exec: Option<fn()>) -> Result<
     let (listener, pid) = helper.join().map_err(|_| failure::host(Class::Unavailable, "the filter thread died"))??;
     drop(write_end);
     let pid = pid?;
+    // This thread has no filter: the caller makes each call that it needs.
+    forked(pid);
     if let Some(errno) = exec_errno_answered(&read_end, listener.as_raw_fd()) {
-        // SAFETY: waitpid of the child of this fork, which ends now.
-        unsafe { libc::waitpid(pid, std::ptr::null_mut(), 0) };
+        reap(pid);
         let what = format!("the program {path:?} could not be started: execve: {}", Errno(errno).name());
         return Err(failure::errno(exec_class(errno), &what, errno));
     }
