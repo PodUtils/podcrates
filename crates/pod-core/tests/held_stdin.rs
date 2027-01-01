@@ -344,3 +344,33 @@ async fn terminal_waits_for_yes() {
     held.said_yes().unwrap();
     assert_eq!(held.read_u8().await.unwrap(), b'o');
 }
+
+#[cfg(any(target_os = "linux", windows))]
+#[tokio::test(start_paused = true)]
+async fn a_verdict_cancels_the_registered_timer() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::task::{Context, Wake, Waker};
+    struct Count(AtomicUsize);
+    impl Wake for Count {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    for accept in [false, true] {
+        let (mut held, _, _writer) = pipe(Settings::default());
+        let count = Arc::new(Count(AtomicUsize::new(0)));
+        let waker = Waker::from(count.clone());
+        let mut cx = Context::from_waker(&waker);
+        let mut read = std::pin::pin!(held.read_u8());
+        assert!(read.as_mut().poll(&mut cx).is_pending());
+        if accept {
+            held.said_yes().unwrap();
+        } else {
+            held.said_no().unwrap();
+        }
+        tokio::time::advance(Duration::from_secs(1)).await;
+        tokio::task::yield_now().await;
+        assert_eq!(count.0.load(Ordering::SeqCst), 0);
+    }
+}

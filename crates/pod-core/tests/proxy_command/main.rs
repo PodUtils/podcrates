@@ -11,6 +11,17 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 async fn proxy(verdict: String, count: usize) -> io::Result<u8> {
     let mut input = HeldStdin::open(Settings::default())?;
+    match exchange(&mut input, verdict, count).await {
+        Ok(code) => Ok(code),
+        Err(e) => {
+            // Restore a held file. An accepted input already has its verdict.
+            let _ = input.said_no();
+            Ok(input.exit_class(Class::of_io(e.kind())).await.exit_code())
+        }
+    }
+}
+
+async fn exchange(input: &mut HeldStdin, verdict: String, count: usize) -> io::Result<u8> {
     let (mut near, mut far) = tokio::io::duplex(4096);
     let peer = tokio::spawn(async move {
         let mut opened = vec![0; count];
@@ -36,18 +47,28 @@ async fn proxy(verdict: String, count: usize) -> io::Result<u8> {
         return Ok(input.exit_class(cause).await.exit_code());
     }
     input.said_yes()?;
-    let mut answer = peer.await??;
-    input.read_to_end(&mut answer).await?;
+    write_stdout(input, &peer.await??)?;
+    let mut buffer = vec![0; 64 * 1024];
+    loop {
+        let n = input.read(&mut buffer).await?;
+        if n == 0 {
+            return Ok(0);
+        }
+        write_stdout(input, &buffer[..n])?;
+    }
+}
+
+fn write_stdout(input: &mut HeldStdin, mut data: &[u8]) -> io::Result<()> {
     let mut out = io::stdout().lock();
-    while !answer.is_empty() {
-        let n = out.write(&answer)?;
+    while !data.is_empty() {
+        let n = out.write(data)?;
         if n == 0 {
             return Err(io::ErrorKind::WriteZero.into());
         }
         input.wrote(n);
-        answer.drain(..n);
+        data = &data[n..];
     }
-    Ok(0)
+    out.flush()
 }
 
 fn hash(reader: io::PipeReader) -> String {
@@ -124,7 +145,7 @@ fn main() {
             tokio::time::timeout(Duration::from_secs(15), proxy(args[2].clone(), args[3].parse().unwrap()))
                 .await
                 .unwrap()
-                .unwrap()
+                .unwrap_or_else(|e| Class::of_io(e.kind()).exit_code())
         });
         std::process::exit(code.into());
     }
