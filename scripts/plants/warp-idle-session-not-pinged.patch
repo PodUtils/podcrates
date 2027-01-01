@@ -1,8 +1,8 @@
-diff --git a/crates/pod-warp/src/net.rs b/crates/pod-warp/src/net.rs
-index ba61c50..39a4718 100644
---- a/crates/pod-warp/src/net.rs
-+++ b/crates/pod-warp/src/net.rs
-@@ -375,7 +375,7 @@ fn pumps(
+diff --git a/crates/pod-warp/src/net/pumps.rs b/crates/pod-warp/src/net/pumps.rs
+index f030a62d6..4eb14a29e 100644
+--- a/crates/pod-warp/src/net/pumps.rs
++++ b/crates/pod-warp/src/net/pumps.rs
+@@ -65,7 +65,7 @@ pub(super) fn pumps(
      if let Some(keepalive) = tx.keepalive(&rx) {
          let closed = closed.clone();
          tasks.push(tokio::spawn(async move {
