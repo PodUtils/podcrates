@@ -204,25 +204,50 @@ async fn a_refused_sign_in_does_not_end_a_session() {
     assert_eq!(host.logins(), 1);
 }
 
+/// A server that answers one upgrade with `headers`, and greets as one that keeps the
+/// session.
+async fn greeting(listener: &TcpListener, headers: &[(&str, &str)]) -> pod_ws::RelaySession<tokio::net::TcpStream> {
+    use pod_session::{FarHandshake, Role};
+    use pod_ws::server;
+    let (mut tcp, _) = listener.accept().await.unwrap();
+    let bounds = pod_core::http1::Bounds::DEFAULT;
+    let read = pod_proxy::http::request::read_request_within(&mut tcp, Vec::new(), bounds).await;
+    let (head, pending) = read.map_err(drop).unwrap();
+    let key = server::check_upgrade(&head).map_err(drop).unwrap();
+    tcp.write_all(&server::switching_with(&key, headers)).await.unwrap();
+    let session = server::session(tcp, pending, None);
+    let (_, greeting) = FarHandshake::start(Role::NODE, &["replay.v1"], &mut OsEntropy).unwrap();
+    session.send_binary(&greeting.to_bytes().unwrap()).await.unwrap();
+    session
+}
+
+/// An entry that takes the header of the answer away: its caller gets an error that
+/// says so, and no byte of the layer.
+#[tokio::test]
+async fn an_entry_that_takes_the_header_away_is_said() {
+    pod_testkit::need_loopback!();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let (dir, at) = (Dir::new("session-header"), listener.local_addr().unwrap());
+    let far = tokio::spawn(async move { greeting(&listener, &[]).await });
+    let (target, _) = client(&dir, at);
+    let mut stream = target.open().await.unwrap();
+    stream.write_all(HELLO).await.unwrap();
+    let e = soon("the end", stream.read_u8()).await.expect_err("no byte of the layer");
+    let e = Error::of(&e).expect("an error of the crate");
+    assert_eq!((e.word(), e.sent()), ("config", Sent::No), "{e}");
+    assert!(e.to_string().contains(HEADER.0), "{e}");
+    drop(far);
+}
+
 /// The first bytes of a caller go with the opening of its session, before the
 /// server accepted it: no round trip more than over a plain connection.
 #[tokio::test]
 async fn the_first_bytes_go_with_the_opening() {
-    use pod_session::{FarHandshake, Role};
-    use pod_ws::server;
     pod_testkit::need_loopback!();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let (dir, at) = (Dir::new("session-first"), listener.local_addr().unwrap());
     let far = tokio::spawn(async move {
-        let (mut tcp, _) = listener.accept().await.unwrap();
-        let bounds = pod_core::http1::Bounds::DEFAULT;
-        let read = pod_proxy::http::request::read_request_within(&mut tcp, Vec::new(), bounds).await;
-        let (head, pending) = read.map_err(drop).unwrap();
-        let key = server::check_upgrade(&head).map_err(drop).unwrap();
-        tcp.write_all(&server::switching_with(&key, &[HEADER])).await.unwrap();
-        let session = server::session(tcp, pending, None);
-        let (_, greeting) = FarHandshake::start(Role::NODE, &["replay.v1"], &mut OsEntropy).unwrap();
-        session.send_binary(&greeting.to_bytes().unwrap()).await.unwrap();
+        let session = greeting(&listener, &[HEADER]).await;
         // No ACCEPT: whatever comes, comes without it.
         let mut got = Vec::new();
         while !got.windows(HELLO.len()).any(|part| part == HELLO) {

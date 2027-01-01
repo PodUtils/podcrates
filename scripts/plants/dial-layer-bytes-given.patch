@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
+--- a/crates/pod-dial/src/session.rs
++++ b/crates/pod-dial/src/session.rs
+@@ -138,7 +138,7 @@ async fn opens(link: Link, app: &mut Early<App>, entropy: &mut OsEntropy) -> Res
+ 
+ /// Whether the first `bytes` of a connection are those of the layer.
+ pub(crate) fn greets(bytes: &[u8]) -> bool {
+-    bytes.first() == Some(&kind::GREETING) && bytes.get(HEAD..HEAD + MAGIC.len()) == Some(MAGIC)
++    bytes.first() == Some(&kind::OPEN) && bytes.get(HEAD..HEAD + MAGIC.len()) == Some(MAGIC)
+ }
+ 
+ /// The server keeps the session, and its header did not come.

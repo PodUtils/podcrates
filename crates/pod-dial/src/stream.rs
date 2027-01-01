@@ -201,7 +201,7 @@ async fn carry(
         let (ends, bytes) = ((&mut read, &mut *write), (&early, first));
         let (ended, sent) = match layer.take() {
             Some(layer) => kept(&session, layer, ends, bytes, waited, &mut gone).await,
-            None => copy(&session, ends, bytes, (waited, inner.route.idle), &mut gone).await,
+            None => copy(&session, ends, bytes, (waited, inner.route.idle, inner.route.resume), &mut gone).await,
         };
         let sent = sent.max(before);
         let Some(again) = early.again(&ended) else { return ended.result().map_err(|e| e.with_sent(sent)) };
@@ -228,7 +228,7 @@ async fn copy(
     session: &Session,
     (read, write): (&mut ReadHalf<DuplexStream>, &mut WriteHalf<DuplexStream>),
     (early, first): (&Early, Vec<u8>),
-    (waited, idle): (bool, Option<Duration>),
+    (waited, idle, mut asked): (bool, Option<Duration>, bool),
     gone: &mut watch::Receiver<()>,
 ) -> (Ended, Sent) {
     let (given, look) = (AtomicBool::new(false), Look::default());
@@ -283,6 +283,10 @@ async fn copy(
             if message.body.is_empty() {
                 continue;
             }
+            if std::mem::take(&mut asked) && session::greets(&message.body) {
+                // No byte of the layer is a byte of the target.
+                return Ended::Lost(session::no_header());
+            }
             early.stop();
             if write.write_all(&message.body).await.is_err() {
                 let _ = timeout(CLOSE, session.send_close(code::NORMAL, "")).await;
@@ -298,7 +302,9 @@ async fn copy(
         e = look.silent(session, idle) => Ended::Lost(e),
         () = look.left(gone) => Ended::Local,
     };
-    let sent = if !given.into_inner() || (waited && ended.reached_nothing()) {
+    // A server that waits for the layer gives the target no other bytes.
+    let layer = matches!(&ended, Ended::Lost(e) if *e == session::no_header());
+    let sent = if !given.into_inner() || (waited && ended.reached_nothing()) || layer {
         Sent::No
     } else if look.reached(session) {
         Sent::Yes

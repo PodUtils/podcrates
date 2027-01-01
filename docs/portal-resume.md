@@ -79,5 +79,6 @@ minutes.
 * `portal.memory` counts 15 MiB more for each connection.
 * A client sends its first bytes with the opening of the session, or one round trip
   later. One that waited ahead has its session open.
-* An entry in front must pass the query and `X-Podportal-Session`. A client that does
-  not see the header takes the bytes of the layer for those of the target.
+* An entry in front must pass the query and `X-Podportal-Session`. With no query, the
+  connection is plain. With no header, the client ends the stream with an error that
+  names the header, and gives no byte of the layer to its caller.

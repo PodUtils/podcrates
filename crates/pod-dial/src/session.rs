@@ -14,6 +14,7 @@ use pod_core::dial::BoxFuture;
 use pod_session::cause::{READ_FAILED, WRITE_FAILED};
 use pod_session::client::{self, Client, ClientError, Outcome};
 use pod_session::early::Early;
+use pod_session::record::{HEADER as HEAD, MAGIC, kind};
 use pod_session::resume::{self, Next, Note};
 use pod_session::ws_link::Link;
 use pod_session::{Ask, End, Ended, Hearing, OsEntropy, Settings};
@@ -133,6 +134,18 @@ async fn opens(link: Link, app: &mut Early<App>, entropy: &mut OsEntropy) -> Res
     let client = greeted.start_early(Ask::New, settings(), entropy, &first).await?;
     app.went(first.len());
     Ok(client)
+}
+
+/// Whether the first `bytes` of a connection are those of the layer.
+pub(crate) fn greets(bytes: &[u8]) -> bool {
+    bytes.first() == Some(&kind::GREETING) && bytes.get(HEAD..HEAD + MAGIC.len()) == Some(MAGIC)
+}
+
+/// The server keeps the session, and its header did not come.
+pub(crate) fn no_header() -> Error {
+    let words = "the server keeps the session, but an entry in front of it takes the header X-Podportal-Session away: \
+                 let the header pass, or set Route::resume to false";
+    Error::config(words)
 }
 
 /// The word of a Close after which no resume can work.
