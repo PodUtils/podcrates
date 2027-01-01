@@ -26,7 +26,8 @@ async fn a_listener_on_trial_comes_back_when_the_new_server_ends() {
     let here = files::bind_staged(&leaf.0, 0o600).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap();
-    let handing = Handing::new(listener, [7; 32], Old::default());
+    let (ancestor, _peer) = UnixStream::pair().unwrap();
+    let handing = Handing::new(listener, [7; 32], Old(vec![ancestor]));
     let ask = json!({ "listen": at, "to": leaf.0 });
 
     let other = json!({ "listen": "127.0.0.1:1", "to": leaf.0 });
@@ -41,6 +42,7 @@ async fn a_listener_on_trial_comes_back_when_the_new_server_ends() {
 
     let trial = tokio::time::timeout(limit, handing.gone()).await.unwrap();
     let (listener, old) = trial.died().await.expect("the new server died before its ready byte");
+    assert_eq!(old.0.len(), 1, "an abandoned pass keeps the predecessor");
     let handing = Handing::new(listener, [7; 32], old);
     assert_eq!(handing.answer(&ask).unwrap()["handed"], true);
     let (_second, new) = taken(&here);
@@ -102,7 +104,7 @@ async fn only_the_death_of_a_new_server_gives_the_listener_back() {
         let (old, mut new) = UnixStream::pair().unwrap();
         new.write_all(&words).unwrap();
         drop(new);
-        let new = serves(old, &[7; 32]).expect("the word of the new server");
+        let Some(Ready::Serving(new)) = serves(old, &[7; 32]) else { panic!("no ready byte") };
         let trial = Trial { listener, new, entry: [7; 32], old: Old::default() };
         let again = trial.died().await.map(|(listener, _)| listener.local_addr().unwrap());
         assert_eq!(again, back.then_some(at), "{words:?}");

@@ -260,7 +260,7 @@ impl Handing {
         let handing = self.clone();
         // The status goes on while the new server starts.
         std::thread::spawn(move || match serves(to, &handing.entry) {
-            Some(new) => {
+            Some(reply) => {
                 let mut kept = handing.kept();
                 // This server stopped while the new one started. Its connections can go on
                 // for a long time, and the port is not its own any more.
@@ -268,10 +268,15 @@ impl Handing {
                     return;
                 }
                 let mut old = std::mem::take(&mut kept.old);
-                // Nobody else tells the servers before this one.
-                if new.is_none() || !ask.chain {
-                    std::mem::take(&mut old).release();
-                }
+                let new = match reply {
+                    Ready::Gone(stream) => Some(stream),
+                    Ready::Serving(new) => {
+                        if new.is_none() || !ask.chain {
+                            std::mem::take(&mut old).release();
+                        }
+                        new
+                    }
+                };
                 kept.trial = Some(Trial { listener, new, entry: handing.entry, old });
                 handing.gone.notify_one();
             }
@@ -293,9 +298,14 @@ fn answer(handed: bool, streams: usize) -> Outcome {
     serde_json::to_value(Answer { handed, streams }).map_err(|e| Fault::new(Code::Internal, e.to_string()))
 }
 
+enum Ready {
+    Gone(UnixStream),
+    Serving(Option<UnixStream>),
+}
+
 /// The word of the new server at the end of `to` that it serves, with the
 /// stream when it holds it and lets in what `entry` lets in.
-fn serves(mut to: UnixStream, entry: &Entry) -> Option<Option<UnixStream>> {
+fn serves(mut to: UnixStream, entry: &Entry) -> Option<Ready> {
     let mut word = [0];
     to.set_read_timeout(Some(READY)).ok()?;
     match to.read_exact(&mut word) {
@@ -303,13 +313,13 @@ fn serves(mut to: UnixStream, entry: &Entry) -> Option<Option<UnixStream>> {
         // The new server may already have renamed its status socket.
         // Its death must restore both the listener and the public path.
         Err(e) if matches!(e.kind(), ErrorKind::UnexpectedEof | ErrorKind::ConnectionReset) => {
-            return Some(Some(to));
+            return Some(Ready::Gone(to));
         }
         Err(_) => return None,
     }
     let mut theirs = Entry::default();
     let same = word == [HOLDS] && to.read_exact(&mut theirs).is_ok() && same_secret(&theirs, entry);
-    Some(same.then_some(to))
+    Some(Ready::Serving(same.then_some(to)))
 }
 
 /// `stream`, whose peer must be a program of this user.
