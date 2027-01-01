@@ -57,7 +57,16 @@ impl Link {
     where
         S: AsyncRead + AsyncWrite + Send + 'static,
     {
-        let session = Arc::new(session);
+        Link::start_shared(Arc::new(session), first, who)
+    }
+
+    /// [`Link::start_by`] over a session that the caller still sees: when its far
+    /// end was heard, and a Close with a word of the caller. The caller reads no
+    /// frame of it.
+    pub fn start_shared<S>(session: Arc<RelaySession<S>>, first: Vec<u8>, who: &'static str) -> Link
+    where
+        S: AsyncRead + AsyncWrite + Send + 'static,
+    {
         let why: Arc<Mutex<Option<String>>> = Arc::default();
         // Set once either pump ends: the other one stops too.
         let (ended, end) = watch::channel(false);
