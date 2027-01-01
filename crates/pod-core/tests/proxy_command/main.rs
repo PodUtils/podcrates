@@ -1,4 +1,7 @@
 //! A ProxyCommand and a local peer that accepts, refuses or stays silent.
+#[cfg(target_os = "linux")]
+mod linux;
+
 use pod_core::Class;
 use pod_core::held_stdin::{HeldStdin, Settings};
 use std::io::{self, Write};
@@ -117,6 +120,13 @@ fn main() {
                 .unwrap()
         });
         std::process::exit(code.into());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if args.get(1).is_some_and(|arg| linux::child(arg)) {
+            return;
+        }
+        linux::check();
     }
     retry("no", 0);
     #[cfg(any(target_os = "linux", windows))]
