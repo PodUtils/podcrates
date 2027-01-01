@@ -13,7 +13,9 @@ MIN characters long. It fails on:
 * an emoji or a pictograph, or a bidirectional control, where the run reads
   as text around it (TEXT: a word of three letters, and half of the
   characters are ASCII letters or spaces): a run of binary bytes can hold
-  a valid UTF-8 sequence of a pictograph;
+  a valid UTF-8 sequence of a pictograph. The bytes of other data that
+  follow a literal can hold one too: a pictograph that touches one word
+  with no space near it, at the end of the run, is no text (TAIL);
 * a work id with prose around it: a word of letters just before or after
   it, and PROSE (three words of letters) near it. A work id is T-NNN,
   COORD-NNN, Q-AN, CNNN or QNN as a word, #NNN as a word or after a
@@ -115,6 +117,13 @@ def rodata(data: bytes) -> tuple[int, int]:
     raise ValueError("no .rodata section")
 
 
+def tail(text: str, i: int) -> bool:
+    """TAIL: the character at `i` ends the run and touches one word, with no
+    space in the NEAR characters before it: the first bytes of the data
+    after a literal."""
+    return i + 1 == len(text) and re.search(r"\s", text[max(0, i - NEAR):i]) is None
+
+
 def runs(blob: bytes):
     """Each run of text in `blob`: (offset, text)."""
     i, n = 0, len(blob)
@@ -168,7 +177,7 @@ def text_faults(text: str) -> list[str]:
         text = text.replace(magic, "\0")
     for i, c in enumerate(text):
         what = "emoji or pictograph" if emoji(ord(c)) else "bidirectional control" if bidi(ord(c)) else None
-        if what and reads_as_text(text[max(0, i - NEAR):i] + " " + text[i + 1:i + 1 + NEAR]):
+        if what and not tail(text, i) and reads_as_text(text[max(0, i - NEAR):i] + " " + text[i + 1:i + 1 + NEAR]):
             out.append(f"the {what} U+{ord(c):04X} in {text[max(0, i - 40):i + 40]!r}")
             break
     for m in WORK_ID.finditer(text):
@@ -254,6 +263,10 @@ def self_test() -> int:
         ("the magic of the DERP key frame", "the frame starts with DERP\U0001F511 and then the key bytes", 0),
         ("an emoji beside the magic of DERP", "the frame starts with DERP\U0001F511 and then \U0001F680 the key bytes", 1),
         ("binary bytes", "f\u2648 \\sf\u06d8", 0),
+        ("the bytes after a header name", "x-iroh-challenge\u2B08", 0),
+        ("an emoji at the end of prose", "The copy is complete \u2705", 1),
+        ("an emoji that touches the last word of prose", "The copy is complete\u2705", 1),
+        ("an emoji between two words", "complete\u2705next", 1),
         ("a work id with no prose", "x86_64-T-123abc/C99:#12;Q4", 0),
         ("a work id with no word beside it", "the values 0x1f, T-700, 0x2e of the table here", 0),
     ]
