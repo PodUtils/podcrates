@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure labelled pairs with the release programs on one host.
 
-    python3 -I scripts/portal-node.py PODRELAY PODPORTAL [--delay MS] [--mib N] [--waiting N]
+    python3 -I scripts/portal-node.py PODRELAY PODPORTAL [--delay MS] [--mib N] [--waiting N] [--flow MB_S]
 
 PODRELAY serves on the loopback over TLS. A way in front of it holds each byte
 for half of --delay, so a byte takes --delay from one end to the other, and the
@@ -17,6 +17,11 @@ It prints one JSON object for each of these:
   client, with the line in the opening and with --hold-stdin;
 * the speed from the node and to it, of one stream, of eight streams on eight
   pairs of one label, and of eight streams on one pair.
+
+With --flow, each TCP connection of the way carries so many MB/s at most, as one
+connection does on a long path with losses. The speed is then that of 16 streams
+on one pair and on four pairs of one target, and of nothing else: all sessions of
+a pair share the one connection of its node.
 
 It needs Linux and openssl. It asserts nothing about the numbers.
 """
@@ -56,8 +61,8 @@ def memory(pid, what="VmRSS"):
 class Way:
     """A way to a port that gives each byte after a time."""
 
-    def __init__(self, to, hold):
-        self.to, self.hold, self.port = to, hold, 0
+    def __init__(self, to, hold, flow):
+        self.to, self.hold, self.flow, self.port = to, hold, flow, 0
 
     async def start(self):
         server = await asyncio.start_server(self.carry, HOST, 0, limit=MIB)
@@ -79,9 +84,14 @@ class Way:
             writer.close()
 
         giving = asyncio.create_task(give())
+        free = 0
         try:
             while data := await reader.read(256 << 10):
-                queue.put_nowait((time.monotonic() + self.hold, data))
+                free = max(free, time.monotonic())
+                if self.flow:
+                    free += len(data) / (1e6 * self.flow)
+                queue.put_nowait((free + self.hold, data))
+                await asyncio.sleep(max(0, free - time.monotonic()))
         except ConnectionError:
             pass
         queue.put_nowait(None)
@@ -208,7 +218,7 @@ async def speed(args, relay, way, port, streams, pairs, down):
     codes = [await asyncio.to_thread(child.wait) for child in nodes]
     print(json.dumps({
         "measure": "speed", "streams": streams, "pairs": pairs, "from": "node" if down else "operator",
-        "round_trip_ms": 2 * args.delay, "mib_each": args.mib, "seconds": round(seconds, 2),
+        "round_trip_ms": 2 * args.delay, "flow_mb_per_s": args.flow or None, "mib_each": args.mib, "seconds": round(seconds, 2),
         "mb_per_s": round(streams * size / seconds / 1e6, 1), "whole": all(r[0] and r[1] == 0 for r in results),
         "node_exits": sorted(set(codes)),
     }), flush=True)
@@ -271,9 +281,14 @@ async def run(args):
     with tempfile.TemporaryDirectory() as root:
         relay = Relay(args.podrelay, Path(root))
         try:
-            way = Way(relay.port, args.delay / 2000)
+            way = Way(relay.port, args.delay / 2000, args.flow)
             await way.start()
             port = await target(args.mib * MIB)
+            if args.flow:
+                for pairs in (1, 4):
+                    for down in (True, False):
+                        await speed(args, relay, way, port, 16, pairs, down)
+                return
             # First: the buffers of a copy stay in the memory of the relay for a time.
             await waiting(args, relay, way, port)
             await first_line(args, relay, way, port)
@@ -290,6 +305,7 @@ def main():
     parser.add_argument("podrelay")
     parser.add_argument("podportal")
     parser.add_argument("--delay", type=float, default=75, help="ms from one end to the other")
+    parser.add_argument("--flow", type=float, default=0, help="most MB/s of one TCP connection; 0 for no bound")
     parser.add_argument("--mib", type=int, default=256, help="MiB of each stream")
     parser.add_argument("--waiting", type=int, default=100, help="pairs that wait, each with a node")
     asyncio.run(run(parser.parse_args()))

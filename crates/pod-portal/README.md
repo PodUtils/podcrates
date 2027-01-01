@@ -283,6 +283,10 @@ session of an operator to one local target.
   values need no new pair and no new start.
 * A session outlives a lost link for `--keep` (10 minutes). `--sessions` (16)
   bounds the ones that run and wait, with 4 MiB for each at most.
+* All sessions of a pair share the one connection between the node and the relay.
+  So many streams at once have the speed of one connection. For a bulk copy, make
+  several pairs under one label and start one node for each, all with the same
+  target. Give the streams to the pairs in turn.
 * `--json` writes a line for each step: `ready`, `up`, `down` with why,
   `renewed` and `not_renewed`. Each one has `pair` and `expires`, the end of the
   pair now. `--status-file FILE` keeps `pid`, `pair`, `online` and `expires` in
