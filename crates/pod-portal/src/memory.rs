@@ -46,13 +46,23 @@ impl Settings {
     /// sends its largest message at the same time. The buffers of the kernel
     /// come on top.
     pub fn memory_most(&self) -> u64 {
-        self.memory_fixed() + self.max_connections as u64 * (self.buffers() + COPIES * self.max_message as u64)
+        self.memory_fixed() + self.sessions() * (self.buffers() + COPIES * self.max_message as u64)
     }
 
-    /// The buffers of one connection, and what a session keeps whose client is
-    /// away: there can be as many of them.
+    /// The most connections at one time. As many sessions as the limit can be away,
+    /// and their clients come back above it.
+    fn sessions(&self) -> u64 {
+        self.max_connections.max(1) as u64 * self.each()
+    }
+
+    /// The connections for each one of the limit.
+    fn each(&self) -> u64 {
+        if self.resume.is_zero() { 1 } else { 2 }
+    }
+
+    /// The buffers of one connection.
     fn buffers(&self) -> u64 {
-        BUFFERS + if self.resume.is_zero() { 0 } else { 2 * KEPT }
+        BUFFERS + if self.resume.is_zero() { 0 } else { KEPT }
     }
 
     /// What keeps the server under `limit` bytes, when it can hold more.
@@ -62,8 +72,8 @@ impl Settings {
             return None;
         }
         let room = limit.saturating_sub(self.memory_fixed());
-        let connections = room / (self.buffers() + COPIES * self.max_message as u64);
-        let message = (room / self.max_connections.max(1) as u64).saturating_sub(self.buffers()) / COPIES / KIB * KIB;
+        let connections = room / self.each() / (self.buffers() + COPIES * self.max_message as u64);
+        let message = (room / self.sessions()).saturating_sub(self.buffers()) / COPIES / KIB * KIB;
         // Each value is under the one of the settings, which is a `usize`.
         let given = |value: u64| Some(value as usize).filter(|value| *value > 0);
         Some(Fits { most, max_connections: given(connections), max_message: given(message) })
@@ -100,11 +110,16 @@ mod tests {
         assert_eq!(small.memory_over(64 * MIB), None);
     }
 
-    /// A session that waits for its client keeps its bytes.
+    /// A session that waits for its client keeps its bytes, and its client comes back
+    /// to a full server.
     #[test]
     fn a_server_that_keeps_sessions_needs_more() {
         let settings = Settings { resume: std::time::Duration::from_secs(600), ..settings() };
-        assert_eq!(settings.memory_most() - self::settings().memory_most(), 2 * 32 * 15 * MIB);
+        assert_eq!(settings.memory_most() - self::settings().memory_most(), 2 * 32 * 15 * MIB + 138 * MIB);
+        let fits = settings.memory_over(512 * MIB).expect("it is over 512 MiB");
+        assert_eq!((fits.max_connections, fits.max_message), (Some(12), None));
+        let most = |max_connections| Settings { max_connections, ..settings.clone() }.memory_most();
+        assert!(most(12) <= 512 * MIB && most(13) > 512 * MIB);
     }
 
     /// Each value that is given keeps under the limit, and the next one does
