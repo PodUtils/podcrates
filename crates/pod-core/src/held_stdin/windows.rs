@@ -23,7 +23,7 @@ pub(super) fn stdin() -> io::Result<File> {
 
 pub(super) struct Look;
 
-pub(super) fn classify(file: &File) -> io::Result<(Capability, Option<Look>)> {
+pub(super) fn classify(file: &File, _limit: usize) -> io::Result<(Capability, Option<Look>)> {
     let handle = file.as_raw_handle();
     match unsafe { GetFileType(handle) } {
         FILE_TYPE_DISK => Ok((Capability::SeekBack, None)),

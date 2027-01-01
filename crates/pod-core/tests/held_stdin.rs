@@ -228,3 +228,54 @@ async fn named_byte_pipe_previews_then_commits() {
 #[cfg(any(target_os = "linux", windows))]
 #[path = "proxy_command/speed.rs"]
 mod speed;
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn commit_a_whole_large_pipe_including_its_last_byte() {
+    use std::os::fd::{AsRawFd, OwnedFd};
+    for size in [64 * 1024, 1024 * 1024] {
+        let (reader, mut writer) = io::pipe().unwrap();
+        let capacity = unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_SETPIPE_SZ, size as i32) };
+        if capacity < 0 {
+            let e = io::Error::last_os_error();
+            assert_eq!(e.kind(), io::ErrorKind::PermissionDenied);
+            eprintln!("cannot grow pipe to {size} bytes: {e}");
+            continue;
+        }
+        assert!(capacity as usize >= size);
+        let mut held =
+            HeldStdin::from_file(File::from(OwnedFd::from(reader)), Settings { limit: size, ..Settings::default() })
+                .unwrap();
+        let first: Vec<_> = (0u8..=250).cycle().take(size).collect();
+        writer.write_all(&first).unwrap();
+        let mut got = vec![0; size];
+        tokio::time::timeout(Duration::from_secs(3), held.read_exact(&mut got)).await.unwrap().unwrap();
+        assert_eq!(got, first);
+        held.said_yes().unwrap();
+        writer.write_all(b"tail").unwrap();
+        drop(writer);
+        let mut tail = Vec::new();
+        held.read_to_end(&mut tail).await.unwrap();
+        assert_eq!(tail, b"tail");
+    }
+}
+
+#[tokio::test]
+async fn strict_hold_waits_for_yes_and_tracks_successful_stdout_counts() {
+    let (mut input, _, mut writer) = pipe(Settings { limit: 0, ..Settings::default() });
+    writer.write_all(b"x").unwrap();
+    drop(writer);
+    assert_eq!(input.capability(), Capability::WaitForYes);
+    tokio::select! {
+        biased;
+        _ = input.read_u8() => panic!("read before yes"),
+        _ = std::future::ready(()) => {}
+    }
+    input.wrote(0);
+    assert_eq!(input.exit_class(Class::Config).await, Class::Config);
+    input.wrote(1);
+    assert_eq!(input.exit_class(Class::Config).await, Class::IoErr);
+    input.said_yes().unwrap();
+    assert_eq!(input.read_u8().await.unwrap(), b'x');
+    assert!(input.movement().taken);
+}

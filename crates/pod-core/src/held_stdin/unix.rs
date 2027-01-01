@@ -21,7 +21,9 @@ pub(super) enum Look {
     Pipe(std::io::PipeReader, std::io::PipeWriter),
 }
 
-pub(super) fn classify(file: &File) -> io::Result<(Capability, Option<Look>)> {
+pub(super) fn classify(file: &File, limit: usize) -> io::Result<(Capability, Option<Look>)> {
+    #[cfg(not(target_os = "linux"))]
+    let _ = limit;
     let meta = file.metadata()?;
     let kind = meta.file_type();
     if kind.is_file() {
@@ -45,6 +47,13 @@ pub(super) fn classify(file: &File) -> io::Result<(Capability, Option<Look>)> {
     #[cfg(target_os = "linux")]
     if kind.is_fifo() {
         let (read, write) = std::io::pipe()?;
+        // tee starts at the head on every call. More slots can expose a larger full prefix.
+        let source = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_GETPIPE_SZ) };
+        let current = unsafe { libc::fcntl(write.as_raw_fd(), libc::F_GETPIPE_SZ) };
+        let wanted = source.min(i32::try_from(limit).unwrap_or(i32::MAX));
+        if wanted > current && current > 0 {
+            unsafe { libc::fcntl(write.as_raw_fd(), libc::F_SETPIPE_SZ, wanted) };
+        }
         let look = Look::Pipe(read, write);
         match look.peek(file, &mut [0]) {
             Ok(_) => return Ok((Capability::Pipe, Some(look))),

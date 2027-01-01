@@ -29,7 +29,7 @@ impl Default for Settings {
     }
 }
 
-/// The available preview, independent of the caller's limits.
+/// The preview this reader can use. A disabled preview waits for yes.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Capability {
     Pipe,
@@ -72,7 +72,7 @@ pub struct HeldStdin {
     prefix: Vec<u8>,
     delivered: usize,
     available: usize,
-    deadline: Option<Instant>,
+    started: Option<Instant>,
     timer: Option<Pin<Box<Sleep>>>,
     wakes: u64,
     plain: plain::Reader,
@@ -86,7 +86,12 @@ impl HeldStdin {
 
     /// Use this open file description. Its reader and cursor must be exclusive.
     pub fn from_file(mut file: File, settings: Settings) -> io::Result<Self> {
-        let (capability, look) = system::classify(&file)?;
+        let (capability, look) = if settings.limit == 0 || settings.time.is_zero() {
+            // A strict hold must also work when a sandbox kills a tee probe.
+            (Capability::WaitForYes, None)
+        } else {
+            system::classify(&file, settings.limit)?
+        };
         let origin = if capability == Capability::SeekBack { Some(file.stream_position()?) } else { None };
         Ok(Self {
             file: Arc::new(file),
@@ -99,7 +104,7 @@ impl HeldStdin {
             prefix: Vec::new(),
             delivered: 0,
             available: 0,
-            deadline: None,
+            started: None,
             timer: None,
             wakes: 0,
             plain: plain::Reader::default(),
@@ -180,13 +185,14 @@ impl HeldStdin {
         if remaining == 0 || self.capability == Capability::WaitForYes {
             return Poll::Pending;
         }
-        let deadline = *self.deadline.get_or_insert_with(|| Instant::now() + self.settings.time);
+        let started = *self.started.get_or_insert_with(Instant::now);
         if let Some(timer) = self.timer.as_mut() {
             ready!(timer.as_mut().poll(cx));
             self.timer = None;
             self.wakes += 1;
         }
-        if Instant::now() >= deadline {
+        let left = self.settings.time.saturating_sub(started.elapsed());
+        if left.is_zero() {
             return Poll::Pending;
         }
         if let Some(origin) = self.origin {
@@ -214,7 +220,7 @@ impl HeldStdin {
                 if eof {
                     return Poll::Ready(Ok(()));
                 }
-                let next = (Instant::now() + Duration::from_millis(10)).min(deadline);
+                let next = Instant::now() + left.min(Duration::from_millis(10));
                 let mut timer = Box::pin(tokio::time::sleep_until(next));
                 let poll = timer.as_mut().poll(cx);
                 self.timer = Some(timer);
