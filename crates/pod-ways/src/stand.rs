@@ -260,10 +260,16 @@ async fn work(door: &dyn Door, shared: &Arc<Shared>, seen: &Seen) {
             tries += 1;
             backoff(tries).max(why.wait())
         };
+        let earliest = Instant::now() + why.wait();
         seen.tell(State::Down, Some(why), Some(Instant::now() + wait));
         tokio::select! {
             () = sleep(wait) => {}
-            () = seen.census.renewed[seen.at].notified() => refusals = 0,
+            () = seen.census.renewed[seen.at].notified() => {
+                refusals = 0;
+                if earliest > Instant::now() {
+                    tokio::time::sleep_until(earliest).await;
+                }
+            }
         }
     }
 }
@@ -327,7 +333,7 @@ impl Stand {
         lock(&self.census.doors).clone()
     }
 
-    /// The door `id` has a new pair or key: try it at once if it waits.
+    /// The door `id` has a new pair or key: end its backoff. A server wait still applies.
     pub fn renew(&self, id: &str) {
         let doors = lock(&self.census.doors);
         doors

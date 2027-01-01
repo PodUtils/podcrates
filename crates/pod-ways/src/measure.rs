@@ -156,6 +156,10 @@ async fn attempt(entry: &Arc<Entry>, row: &mut Measurement, bounds: Bounds, end:
         row.fail(Cause::Config, limit::REACHED);
         return;
     }
+    if let Some(miss) = entry.busy() {
+        row.fail(miss.cause(), miss.to_string());
+        return;
+    }
     if start >= end || bounds.per_road.is_zero() {
         row.fail(Cause::Away, "The check reached its time limit.");
         return;
@@ -193,6 +197,9 @@ async fn attempt(entry: &Arc<Entry>, row: &mut Measurement, bounds: Bounds, end:
         Ok::<_, Miss>(())
     };
     if let Err(miss) = work.await {
+        if matches!(miss, Miss::Busy(..)) {
+            entry.observe(Err(&miss), None);
+        }
         row.fail(miss.cause(), miss.to_string());
     }
 }

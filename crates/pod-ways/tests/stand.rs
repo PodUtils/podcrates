@@ -216,7 +216,9 @@ async fn a_door_of_a_busy_server_waits_as_asked() {
     let door = gate("one", "A");
     door.busy.store(true, Ordering::SeqCst);
     let stand = Stand::start(vec![door.clone()], idle(), Arc::new(NoEvents));
-    sleep(Duration::from_secs(39)).await;
+    sleep(Duration::from_secs(1)).await;
+    stand.renew("one");
+    sleep(Duration::from_secs(38)).await;
     assert_eq!(door.listens.lock().unwrap().len(), 1);
     assert_eq!(stand.doors()[0].failure.as_ref().map(Miss::cause), Some(Cause::Busy));
     sleep(Duration::from_secs(2)).await;

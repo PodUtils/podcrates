@@ -114,6 +114,14 @@ impl Entry {
     pub fn health(&self) -> Health {
         lock(&self.health).clone()
     }
+    /// Checks and final links also count as requests to a busy server.
+    pub fn busy(&self) -> Option<Miss> {
+        let h = lock(&self.health);
+        if h.asks(Instant::now(), false) {
+            return None;
+        }
+        h.failure.as_ref().filter(|why| matches!(why, Miss::Busy(..))).cloned()
+    }
     /// The session used each byte of the road: the reason stays in the health.
     pub fn retire(&self) {
         let mut h = lock(&self.health);
@@ -166,10 +174,12 @@ impl Entry {
             self.emit(if state == State::Up { "way.up" } else { "way.down" }, &snapshot);
         }
     }
-    /// The road has a new pair, key or ticket: ask it at once.
+    /// A new credential can end a refusal. A server wait still applies.
     pub fn renew(&self) {
         let mut h = lock(&self.health);
-        (h.refusals, h.refused_at, h.asks_again) = (0, None, None);
+        if h.refused_at.is_some() {
+            (h.refusals, h.refused_at, h.asks_again) = (0, None, None);
+        }
     }
     pub fn doubt(&self) {
         lock(&self.health).doubt = true;

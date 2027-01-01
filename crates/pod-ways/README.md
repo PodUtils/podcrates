@@ -52,7 +52,7 @@ road was silent. An empty list gives `Miss::Over(Cause::Away, …)`.
 If all roads need a seal or have spent their bytes, expect
 `Miss::Over(Cause::Config, …)` for a nonempty list.
 
-Return `Miss::Again` for each failure that can pass, each HTTP status
+Return `Miss::Again` for each failure that can pass, each HTTP status except 429
 included. Return `Miss::Over` only when the far party says in its own
 protocol that the pair, key or ticket is over, or when the configuration
 of the road cannot work. Such a road is asked again after 1 minute, then

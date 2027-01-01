@@ -109,7 +109,7 @@ pub(crate) fn check(io: BoxedIo, budget: Arc<Allowance>) -> BoxedIo {
 
 pub(crate) async fn closing(entry: &Entry) -> Option<BoxedIo> {
     let budget = entry.budget.as_ref()?.close.get()?;
-    if budget.spent() {
+    if budget.spent() || entry.busy().is_some() {
         return None;
     }
     let io = entry.road.link().await.ok()?;

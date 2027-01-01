@@ -242,6 +242,11 @@ async fn a_busy_road_is_left_alone_for_the_time_that_its_server_named() {
         let ways = Ways::new(vec![busy.clone(), other.clone()], &[], Arc::new(NoEvents));
         let missed = ways.link().await.err().expect("no road greets");
         assert_eq!((missed.cause(), missed.retry_after()), (Cause::Busy, Some(wait)), "{missed:?}");
+        ways.renew("busy");
+        let _ = ways.test().await;
+        let rows = ways.measure(Default::default()).await;
+        assert_eq!(rows[0].failure.as_ref().unwrap().cause, Cause::Busy);
+        assert_eq!(busy.calls().len(), 1, "a check must respect Retry-After");
         *other.reply.lock().unwrap() = good(0);
         *busy.reply.lock().unwrap() = good(0);
         sleep(Duration::from_secs(held - 1)).await;

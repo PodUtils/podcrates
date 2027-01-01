@@ -27,6 +27,9 @@ pub(crate) async fn greet(entry: &Entry) -> Result<Greeting, Miss> {
         if entry.spent() { Err(Miss::Over(Cause::Config, crate::limit::REACHED.into())) } else { Ok(()) }
     };
     available()?;
+    if let Some(miss) = entry.busy() {
+        return Err(miss);
+    }
     let adaptive = entry.health().bound;
     let bound = entry.road.facts().greeting_limit.map_or(adaptive, |limit| limit.min(adaptive));
     let start = Instant::now();
