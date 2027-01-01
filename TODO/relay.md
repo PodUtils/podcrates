@@ -20030,7 +20030,7 @@ cargo test -p pod-dial
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -20044,17 +20044,30 @@ the platform does so. The user logs in again, and the running command is lost.
 
 ## Approach
 
-`serve --resume TIME`: the connection to the target stays for TIME, and a client comes back with the id of the session and an offset.
-The answer goes into the `101`, so a client with no such layer works as before. A session that waits counts against the limit of the
-places, and `status --json` shows it.
+`docs/portal-resume.md` has the contract.
+
+1. `serve --resume TIME`: the client asks with `?session=new` and `?session=resume`, and the `101` has `X-Podportal-Session`, so a client
+   with no such layer works as before. The bytes go over the layer of `pod-session`, whose keeper holds the target and its slot
+   (`host.rs`, `layer.rs`). A session that waits counts against the limit of the places, and `status --json` shows it in `away`.
+2. `pod-dial` dials again under the stream of its caller (`session.rs`). It is on by default, and a server without the header gives a
+   plain connection.
+
+Open:
+
+- A server that took the place of another one (`--replace`) does not know its sessions: a target would go to it with its descriptor, as
+  `Keeper::hand_over` can give it.
+- A caller that ended its side and then dropped the stream, with a target that never ends: the server holds the slot until `--resume`
+  passed.
 
 ## Prove
 
 ```sh
-cargo test -p pod-portal --all-features
+cargo test -p pod-portal --all-features --test resume
+cargo test -p pod-dial --lib -- --include-ignored session::
 ```
 
-The mark: a cut of 45 s in the middle of 64 MiB each way loses no byte.
+The mark: a cut of 45 s in the middle of 64 MiB each way loses no byte
+(`a_cut_of_45_s_in_64_mib_each_way_loses_no_byte`).
 
 # T-4601: `podportal`: a new server takes the port from one that hangs
 
