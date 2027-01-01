@@ -41,10 +41,12 @@ pub(crate) struct Shared {
     why: Mutex<Option<&'static str>>,
 }
 
-/// The WebSocket that carries the session.
+/// The WebSockets that carry the session: one, and for a moment the one before it
+/// or the one that takes its place. Two can come in any order.
+#[derive(Default)]
 struct Linked {
     number: u64,
-    session: Weak<RelaySession<TcpStream>>,
+    here: Vec<(u64, Weak<RelaySession<TcpStream>>)>,
     /// Since when no WebSocket carries the session.
     away: Option<Instant>,
     /// The target and the slot are gone. The end of one direction is no end.
@@ -64,7 +66,7 @@ impl Shared {
             begun: watch::Sender::new(false),
             admitted: Arc::default(),
             id: AtomicU64::new(0),
-            link: Mutex::new(Linked { number: 0, session: Weak::new(), away: None, over: false }),
+            link: Mutex::default(),
             why: Mutex::default(),
         })
     }
@@ -90,15 +92,17 @@ impl Shared {
     pub(crate) fn links(&self, session: &Arc<RelaySession<TcpStream>>) -> (u64, Option<Duration>) {
         let mut link = lock(&self.link);
         link.number += 1;
-        link.session = Arc::downgrade(session);
-        (link.number, link.away.take().map(|since| since.elapsed()))
+        let number = link.number;
+        link.here.push((number, Arc::downgrade(session)));
+        (number, link.away.take().map(|since| since.elapsed()))
     }
 
     /// The WebSocket `number` carries the session no more: whether the client is
     /// away now.
     pub(crate) fn left(&self, number: u64) -> bool {
         let mut link = lock(&self.link);
-        if link.number != number || link.over {
+        link.here.retain(|(here, _)| *here != number);
+        if !link.here.is_empty() || link.over {
             return false;
         }
         link.away = Some(Instant::now());
@@ -117,8 +121,11 @@ impl Shared {
     /// How long ago the client was heard.
     fn heard(&self) -> Duration {
         let link = lock(&self.link);
-        let session = link.session.upgrade().map(|session| session.last_heard().elapsed());
-        session.or(link.away.map(|since| since.elapsed())).unwrap_or_default()
+        let here = link.here.iter().filter_map(|(_, session)| session.upgrade());
+        here.map(|session| session.last_heard().elapsed())
+            .min()
+            .or(link.away.map(|since| since.elapsed()))
+            .unwrap_or_default()
     }
 }
 
@@ -327,5 +334,32 @@ impl Drop for Host {
         // The slot is free before the line: a reader of the log can use it.
         self.to = To::Ended;
         portal.note(note);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn session() -> Arc<RelaySession<TcpStream>> {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let tcp = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+        Arc::new(pod_ws::server::session(tcp, Vec::new(), None))
+    }
+
+    /// Two resumes at once: the one that gives way can be the last one that says it is
+    /// here. The client is away when the last of them left, and not before.
+    #[tokio::test]
+    async fn a_session_is_away_when_its_last_websocket_left() {
+        pod_testkit::need_loopback!();
+        let token = crate::Token::new("X-Lease", crate::Form::Text, "a-made-up-token-of-a-test").unwrap();
+        let targets = vec![crate::Target::parse("vm=127.0.0.1:1", false).unwrap()];
+        let portal = Portal::new(crate::Settings::new(token, targets), Arc::new(|_: &Note| {})).unwrap();
+        let (shared, sessions) = (Shared::new(&portal, 0), [session().await, session().await, session().await]);
+        let [first, newest, gives_way] = [0, 1, 2].map(|at| shared.links(&sessions[at]).0);
+        assert!(!shared.left(first));
+        assert!(!shared.left(gives_way) && !shared.is_away(), "the newest one carries the session");
+        assert!(shared.left(newest) && shared.is_away());
+        assert!(shared.links(&sessions[0]).1.is_some() && !shared.is_away());
     }
 }
