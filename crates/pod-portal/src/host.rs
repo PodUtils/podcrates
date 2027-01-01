@@ -212,8 +212,6 @@ impl Host {
         self.shared.id.store(slot.id, Ordering::SeqCst);
         let heard = self.shared.clone();
         slot.opened(Arc::new(move || heard.heard()));
-        // The client can have left while the target was dialed.
-        self.shared.tells();
         self.to = To::Open(Watched::new(up, stall, Arc::default()), slot);
     }
 
@@ -243,6 +241,8 @@ impl Host {
                     self.to = To::Dials(Dial(tokio::spawn(async move {
                         let dialed = dialed(portal.clone(), target, from).await?;
                         shared.id.store(dialed.0.id, Ordering::SeqCst);
+                        // The client can have left: nobody polls this stream then.
+                        shared.tells();
                         portal.note(shared.line(&portal, note).with("from", from.to_string()).with("resume", true));
                         Ok(dialed)
                     })));

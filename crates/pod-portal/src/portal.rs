@@ -316,8 +316,7 @@ impl Portal {
 
     /// The state of the server now.
     pub fn status(&self) -> Status {
-        let away = self.layer.as_ref().map_or(0, Layer::away);
-        Status { away, resume_seconds: self.settings.resume.as_secs(), ..self.state.status() }
+        Status { resume_seconds: self.settings.resume.as_secs(), ..self.state.status() }
     }
 
     /// Accept on `listener` until this future is dropped, which closes the

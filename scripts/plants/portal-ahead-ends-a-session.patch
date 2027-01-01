@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/layer.rs b/crates/pod-portal/src/layer.rs
+index 82c69c59c..560ee60af 100644
+--- a/crates/pod-portal/src/layer.rs
++++ b/crates/pod-portal/src/layer.rs
+@@ -103,7 +103,7 @@ impl Layer {
+         let ended: Vec<Host> = {
+             let known = self.known();
+             let away = known.iter().filter_map(|(id, shared)| {
+-                let shared = shared.upgrade().filter(|shared| shared.admitted.load(Ordering::SeqCst))?;
++                let shared = shared.upgrade().filter(|shared| shared.admitted.load(Ordering::SeqCst) || true)?;
+                 Some((shared.away()?, *id, shared))
+             });
+             let mut away: Vec<_> = away.collect();

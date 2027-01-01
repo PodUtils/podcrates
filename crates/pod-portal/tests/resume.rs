@@ -4,6 +4,7 @@
 mod common;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use common::{Served, UPGRADE, ask, echo, good, limit, settings, soon};
@@ -202,4 +203,108 @@ async fn a_session_that_waits_for_its_client_keeps_no_login_out() {
     let (_near, app) = tokio::io::duplex(64);
     let client::Outcome::Layer(ended) = soon("the last word", gone.run(app)).await else { panic!("no layer") };
     assert!(matches!(&ended.end, End::Closed(why) if why == "away_full"), "{:?}", ended.end);
+}
+
+/// Until the log has `count` clients that are away.
+async fn told_away(served: &Served, count: usize) {
+    soon("the lines of the clients that left", async {
+        while served.log().matches("portal.away").count() < count {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+}
+
+/// A client that waited ahead sends its first byte and leaves before it has its
+/// target. The session that opens then has no client, and keeps no login out.
+#[tokio::test]
+async fn a_client_that_leaves_before_its_target_is_there_keeps_no_login_out() {
+    pod_testkit::need_loopback!();
+    let settings = settings(&[format!("vm={}", echo("hello").await)]);
+    let (resume, queue) = (Duration::from_secs(600), Duration::from_secs(10));
+    let served = Served::new(Settings { resume, queue, max_connections: 1, ..settings }).await;
+    let here = ask(served.at, "/ws/vm", &good()).await.expect("the one slot");
+    let client = shaken(&served, "/ws/vm?dial=lazy&session=new", Ask::New).await.unwrap();
+    let (mut near, app) = tokio::io::duplex(64);
+    let run = tokio::spawn(client.run(app));
+    near.write_all(b"key").await.unwrap();
+    served.until("its login waits for the slot", |status| status.queued == 1).await;
+    run.abort();
+    told_away(&served, 1).await;
+    drop(here);
+    served.until("its target is there", |status| status.opened_total == 1 && status.queued == 0).await;
+    let _login = ask(served.at, "/ws/vm", &good()).await.expect("the session with no client has no place");
+    assert_eq!((served.portal.status().open, served.portal.status().away), (2, 1));
+}
+
+/// The sessions that wait ahead have no target and no slot. When their line breaks,
+/// they end no session that has a target, and the status counts them in `ahead`.
+#[tokio::test]
+async fn sessions_ahead_that_lost_their_client_end_no_other_session() {
+    pod_testkit::need_loopback!();
+    let settings = settings(&[format!("vm={}", echo("hello").await)]);
+    let served = Served::new(Settings { resume: Duration::from_secs(600), max_connections: 1, ..settings }).await;
+    let (id, secret) = lost(&served).await;
+    for _ in 0..3 {
+        drop(shaken(&served, "/ws/vm?dial=lazy&session=new", Ask::New).await.unwrap());
+    }
+    told_away(&served, 4).await;
+    let status = served.portal.status();
+    assert_eq!((status.open, status.away, status.ahead), (1, 1, 3));
+    let back = shaken(&served, "/ws/vm?session=resume", resume(id, secret)).await;
+    assert!(back.expect("the session waits").established().is_some_and(|established| established.resumed));
+    assert!(!served.log().contains("away_full"), "{}", served.log());
+}
+
+/// A target that counts its open connections.
+async fn counted() -> (String, Arc<AtomicUsize>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let (target, open) = (format!("vm={}", listener.local_addr().unwrap()), Arc::new(AtomicUsize::new(0)));
+    let count = open.clone();
+    tokio::spawn(async move {
+        while let Ok((mut tcp, _)) = listener.accept().await {
+            let count = count.clone();
+            count.fetch_add(1, Ordering::SeqCst);
+            tokio::spawn(async move {
+                let _ = tcp.read(&mut [0]).await;
+                count.fetch_sub(1, Ordering::SeqCst);
+            });
+        }
+    });
+    (target, open)
+}
+
+/// Logins that leave at one moment, again and again: no more sessions wait than the
+/// limit, and the target has no more connections.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn clients_that_leave_at_once_pass_no_limit() {
+    pod_testkit::need_loopback!();
+    const MOST: usize = 8;
+    let (target, open) = counted().await;
+    let settings = Settings { resume: Duration::from_secs(600), max_connections: MOST, ..settings(&[target]) };
+    let served = Served::new(Settings { queue: Duration::from_secs(20), ..settings }).await;
+    for round in 1..=25 {
+        let mut clients = Vec::new();
+        for _ in 0..MOST {
+            clients.push(shaken(&served, "/ws/vm?session=new", Ask::New).await.unwrap());
+        }
+        let gate = Arc::new(tokio::sync::Barrier::new(MOST));
+        let mut leave = tokio::task::JoinSet::new();
+        for client in clients {
+            let gate = gate.clone();
+            leave.spawn(async move {
+                gate.wait().await;
+                drop(client);
+            });
+        }
+        leave.join_all().await;
+        told_away(&served, round * MOST).await;
+        served.until("the limit holds", |status| (status.open, status.away) == (MOST, MOST)).await;
+    }
+    soon("the sockets of the target", async {
+        while open.load(Ordering::SeqCst) > MOST {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
 }

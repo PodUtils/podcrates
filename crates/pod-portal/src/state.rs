@@ -24,10 +24,11 @@ pub struct Status {
     pub since: String,
     /// The address of the listener.
     pub listen: String,
-    /// The most open connections.
+    /// The most connections whose client is here: a login has a place while
+    /// `open` less `away` is under it.
     pub limit: usize,
-    /// The slots in use: the open connections, and those that dial their
-    /// target now.
+    /// The open connections, those that dial their target now, and the sessions
+    /// of `away`. It can be over `limit`.
     pub open: usize,
     /// The connections that opened since the start.
     pub opened_total: u64,
@@ -50,7 +51,8 @@ pub struct Status {
     /// The connections that were opened ahead since the start.
     #[serde(default)]
     pub ahead_total: u64,
-    /// The sessions whose client is away now. Each one has its slot.
+    /// The sessions of `open` whose client is away now: they take no place of a
+    /// login.
     #[serde(default)]
     pub away: usize,
     /// How long such a session waits; 0 when none does.
@@ -390,7 +392,7 @@ impl State {
             ahead: inner.ahead,
             ahead_limit: self.ahead_limit,
             ahead_total: inner.ahead_total,
-            away: 0,
+            away: inner.live.len() - inner.here(),
             resume_seconds: 0,
             refused: Code::ALL
                 .iter()
