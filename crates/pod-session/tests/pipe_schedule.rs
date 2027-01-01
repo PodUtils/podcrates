@@ -63,7 +63,7 @@ fn run<T: AsyncRead + AsyncWrite + Unpin>(pair: (T, T), mut seed: u64) -> Vec<(R
                 Poll::Pending => ResultOf::Pending,
             }
         } else {
-            let result = if op % 2 == 0 {
+            let result = if op.is_multiple_of(2) {
                 end.poll_write(&mut cx, &data[..n])
             } else {
                 let (first, last) = data[..n].split_at(n / 2);
