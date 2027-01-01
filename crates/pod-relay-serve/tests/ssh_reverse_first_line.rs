@@ -9,11 +9,12 @@ use std::sync::atomic::AtomicUsize;
 use pod_derp::server::Admission;
 use pod_relay::pair::OperatorPart;
 use pod_relay::relay::Relay;
-use pod_relay::reverse::Wire;
+use pod_relay::reverse::{Layered, Wire, layered};
 use pod_relay::reverse::several::{Config, NotStarted, Several, node::Node};
+use pod_session::Settings;
 use pod_session::early::Early;
 use relays_harness::reverse_harness::{context, echo};
-use relays_harness::{LIMIT, layer, sessions};
+use relays_harness::{LIMIT, layer};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::sync::{mpsc, watch};
 
@@ -27,7 +28,11 @@ async fn the_first_line_goes_with_the_opening_and_nothing_else_does() {
     let trust = pod_ws::Trust::caller(Arc::new(running.client_config())).unwrap();
     let node = Node { ctx: context(), trust: trust.clone(), timeout: LIMIT };
     let pairs = running.daemon.roads().ssh.as_ref().unwrap().pairs.clone();
-    let handler = sessions(echo(Arc::new(AtomicUsize::new(0))));
+    // The end of the input is not the end of the output: each byte that comes is
+    // read.
+    let settings = || Settings { half_close: true, ..layer() };
+    let target = echo(Arc::new(AtomicUsize::new(0)));
+    let handler = Layered::new(target, settings().on_the_pair(), layered::NODE_BUDGET);
     let (stop, stopped) = watch::channel(false);
     let (parts, mut issued) = mpsc::unbounded_channel::<OperatorPart>();
     let serving = tokio::spawn(node.serve(vec![relay], handler, move |_, part| parts.send(part).unwrap(), stopped));
@@ -45,7 +50,7 @@ async fn the_first_line_goes_with_the_opening_and_nothing_else_does() {
             let (mut user, app) = tokio::io::duplex(1 << 16);
             user.write_all(given).await.unwrap();
             let mut app = Early::new(app);
-            let session = several.start_beside(layer(), &mut app).await.unwrap();
+            let session = several.start_beside(settings(), &mut app).await.unwrap();
             assert_eq!(app.held(), left, "what did not go with the opening");
             let carrying = tokio::spawn(session.carry(app, |_| {}));
             user.shutdown().await.unwrap();
@@ -59,7 +64,7 @@ async fn the_first_line_goes_with_the_opening_and_nothing_else_does() {
         let (mut user, app) = tokio::io::duplex(1 << 16);
         user.write_all(&whole).await.unwrap();
         let mut app = Early::new(app);
-        let failed = several.start_beside(layer(), &mut app).await;
+        let failed = several.start_beside(settings(), &mut app).await;
         assert!(matches!(failed, Err(NotStarted::Missed(_) | NotStarted::Over(_))));
         assert_eq!(app.held(), whole);
         stop.send_replace(true);

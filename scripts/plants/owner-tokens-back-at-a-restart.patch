@@ -1,13 +1,13 @@
 diff --git a/crates/pod-relay-core/src/ssh/pairs/kept.rs b/crates/pod-relay-core/src/ssh/pairs/kept.rs
-index 28f7c0721..294ba53f8 100644
+index a2ca14d12..cbc8c7a8e 100644
 --- a/crates/pod-relay-core/src/ssh/pairs/kept.rs
 +++ b/crates/pod-relay-core/src/ssh/pairs/kept.rs
-@@ -24,7 +24,7 @@ impl<S: Sockets> Pairs<S> {
-         let kept: Vec<Kept> = lock(&self.map).values().filter(|p| live(p)).map(|p| p.kept()).collect();
-         let none = kept.is_empty();
-         // The floors of the owners are beside the pairs of no net.
+@@ -25,7 +25,7 @@ impl<S: Sockets> Pairs<S> {
+         let live = |p: &Pair<S>| p.owner() == owner && p.expires_ms() > seen;
+         // The floors of the owners are beside the pairs of no net. Their lock is
+         // never taken under the one of the map.
 -        let owners = if owner.is_none() { lock(&self.floors).kept(seen) } else { Vec::new() };
 +        let owners = if owner.is_none() { lock(&self.floors).kept(u64::MAX) } else { Vec::new() };
-         let body = serde_json::to_vec(&File { pairs: kept, owners }).map_err(|e| e.to_string())?;
-         match (owner, &self.keep, &self.keep_net) {
-             (Some(owner), _, Some(keep)) => keep(owner, (!none).then_some(body.as_slice())),
+         let file = {
+             let map = lock(&self.map);
+             let pairs = map.values().filter(|p| live(p)).map(|p| p.kept()).collect();
