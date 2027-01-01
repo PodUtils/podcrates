@@ -113,10 +113,22 @@ fn message(owner: &Owner, issued_ms: u64, expires_ms: u64) -> String {
 
 /// A token of `owner`, issued at `issued_ms`, that lives `life_ms`.
 pub fn mint(secret: &Secret, owner: &Owner, issued_ms: u64, life_ms: u64) -> Result<(String, u64), Error> {
+    mint_at(secret, owner, issued_ms, issued_ms, life_ms)
+}
+
+/// [`mint`] at `now_ms`, with another ISSUED: that of an owner that ended its
+/// tokens while the clock was ahead. The life begins now.
+pub fn mint_at(
+    secret: &Secret,
+    owner: &Owner,
+    issued_ms: u64,
+    now_ms: u64,
+    life_ms: u64,
+) -> Result<(String, u64), Error> {
     if life_ms == 0 || life_ms > LIFE_MOST_MS {
         return Err(Error::Life);
     }
-    let expires_ms = issued_ms.checked_add(life_ms).filter(|end| *end <= EXPIRY_MAX).ok_or(Error::Time)?;
+    let expires_ms = now_ms.checked_add(life_ms).filter(|end| *end <= EXPIRY_MAX).ok_or(Error::Time)?;
     let mac = hex(&secret.over(&message(owner, issued_ms, expires_ms)).finalize().into_bytes());
     Ok((format!("{PREFIX}.{}.{issued_ms}.{expires_ms}.{mac}", owner.hex()), expires_ms))
 }
@@ -125,6 +137,18 @@ pub fn mint(secret: &Secret, owner: &Owner, issued_ms: u64, life_ms: u64) -> Res
 /// comes before each time: a text that this relay did not write learns
 /// nothing of why it failed.
 pub fn verify(secrets: &[Secret], token: &str, now_ms: u64) -> Result<Owned, Refused> {
+    verify_after(secrets, token, now_ms, |_| 0)
+}
+
+/// [`verify`] where each owner has its floor: a token issued before it has
+/// ended, and one issued at it is good, also where the clock was ahead when
+/// the floor was set.
+pub fn verify_after(
+    secrets: &[Secret],
+    token: &str,
+    now_ms: u64,
+    floor: impl FnOnce(&Owner) -> u64,
+) -> Result<Owned, Refused> {
     let (owned, mac) = parts(token).ok_or(Refused::Forbidden)?;
     let message = message(&owned.owner, owned.issued_ms, owned.expires_ms);
     // Each secret is tried, also after a match, so that the time does not
@@ -136,8 +160,12 @@ pub fn verify(secrets: &[Secret], token: &str, now_ms: u64) -> Result<Owned, Ref
     if owned.expires_ms <= now_ms {
         return Err(Refused::Expired);
     }
+    let floor = floor(&owned.owner);
+    if owned.issued_ms < floor {
+        return Err(Refused::Ended);
+    }
     // A clock that went back: the token is of a time that has not come.
-    if owned.issued_ms > now_ms.saturating_add(SKEW_MS) {
+    if owned.issued_ms > now_ms.saturating_add(SKEW_MS).max(floor) {
         return Err(Refused::Forbidden);
     }
     Ok(owned)

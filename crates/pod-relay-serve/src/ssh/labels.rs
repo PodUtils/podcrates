@@ -111,8 +111,8 @@ fn owner_token(
     } else {
         ssh.pairs.issue_at(&owner, now)
     };
-    let (token, expires) =
-        owner::mint(secret, &owner, issued, life_ms).map_err(|why| refusal(503, &format!("{OWNER}: {why}"), &[]))?;
+    let (token, expires) = owner::mint_at(secret, &owner, issued, now, life_ms)
+        .map_err(|why| refusal(503, &format!("{OWNER}: {why}"), &[]))?;
     ssh.event_of(&Of::client(from), if end_others { "owner token, each one of before ended" } else { "owner token" });
     let mut said = json!({ "owner_token": token, "owner": owner.hex(), "expires": expires });
     if end_others {

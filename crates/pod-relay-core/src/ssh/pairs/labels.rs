@@ -138,11 +138,7 @@ impl<S: Sockets> Pairs<S> {
 
     /// Whose `token` is at `now_ms`, by `secrets`, unless its owner ended it.
     pub fn owned(&self, secrets: &[Secret], token: &str, now_ms: u64) -> Result<Owned, Refused> {
-        let owned = owner::verify(secrets, token, now_ms)?;
-        match owned.issued_ms < self.floor(&owned.owner) {
-            true => Err(Refused::Ended),
-            false => Ok(owned),
-        }
+        owner::verify_after(secrets, token, now_ms, |owner| self.floor(owner))
     }
 
     /// When the next token of `owner` is issued at `now_ms`: never before its

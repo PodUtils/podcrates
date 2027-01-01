@@ -245,6 +245,31 @@ fn tokens_are_not_ended_when_the_file_takes_no_write() {
     assert_eq!(pairs.owned(&secrets(), &old, NOW + 9), Err(Refused::Ended), "the floor of before stays");
 }
 
+/// An owner that ended its tokens while the clock was a year ahead gets one that
+/// opens once the clock is right, for the life that it asks for; each one of
+/// before stays ended.
+#[test]
+fn a_clock_that_was_ahead_locks_no_owner_out() {
+    let (pairs, year) = (Pairs::new(counted()), 365 * 86_400_000);
+    let old = token(&pairs, ONE, NOW);
+    let ahead = token(&pairs, ONE, NOW + year - 1);
+    pairs.end_tokens(&ONE, NOW + year).unwrap().unwrap();
+    let next = || {
+        let issued = pairs.issue_at(&ONE, NOW);
+        owner::mint_at(&secrets()[0], &ONE, issued, NOW, owner::LIFE_MS).unwrap()
+    };
+    let (first, expires) = next();
+    assert_eq!(expires, NOW + owner::LIFE_MS);
+    assert!(pairs.owned(&secrets(), &first, NOW).is_ok());
+    assert_eq!(pairs.owned(&secrets(), &first, expires), Err(Refused::Expired));
+    for token in [&old, &ahead] {
+        assert_eq!(pairs.owned(&secrets(), token, NOW), Err(Refused::Ended));
+    }
+    pairs.end_tokens(&ONE, NOW).unwrap().unwrap();
+    assert_eq!(pairs.owned(&secrets(), &first, NOW), Err(Refused::Ended));
+    assert!(pairs.owned(&secrets(), &next().0, NOW).is_ok());
+}
+
 /// A floor goes once each token of before it has ended by itself, from the
 /// file too.
 #[test]
