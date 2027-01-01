@@ -1,12 +1,12 @@
 diff --git a/crates/pod-session/src/pump.rs b/crates/pod-session/src/pump.rs
+index b6c519ae8..0bb0ddc95 100644
 --- a/crates/pod-session/src/pump.rs
 +++ b/crates/pod-session/src/pump.rs
-@@ -343,7 +343,7 @@ where
-                             Ok(end @ (End::Closed(_) | End::Retired | End::Broken(_) | End::LocalEnd)) => end,
-                             // The link's own cause (a relay's Close with its
-                             // code) says more than the write that it broke.
--                            Ok(end @ End::Lost(Some(_))) => end,
-+
-                             _ => End::Lost(Some(e)),
-                         },
-                         _ = watch.stop.notified() => End::Stopped,
+@@ -367,7 +367,6 @@ where
+                     // Read the last records that came before the write failed.
+                     Written::Failed(e) => match down::remaining(&mut down, &closed, &watch.stop, DRAIN).await {
+                         Some(end @ (End::Closed(_) | End::Retired | End::Broken(_) | End::LocalEnd | End::Stopped)) => end,
+-                        Some(end @ End::Lost(Some(_))) => end,
+                         _ => End::Lost(Some(e)),
+                     },
+                     // Only `finish` asks the writer to stop.
