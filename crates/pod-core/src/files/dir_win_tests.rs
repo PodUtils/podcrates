@@ -98,7 +98,6 @@ fn what_the_children_take_is_of_the_directory() {
 /// the refusal give it to this user.
 #[test]
 fn a_directory_of_a_service_is_refused_and_the_words_take_it() {
-    use std::os::windows::process::CommandExt;
     let top = new_temp_dir(&std::env::temp_dir(), "pod-core-dir-service").unwrap();
     let dir = top.join("dir");
     match create(&dir, &descriptor("O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;LS)").unwrap()) {
@@ -107,7 +106,9 @@ fn a_directory_of_a_service_is_refused_and_the_words_take_it() {
             assert!(why.contains("its access list names S-1-5-19"), "{why}");
             assert_eq!(list_of(&dir), ["S-1-5-18", "S-1-5-32-544", "S-1-5-19"]);
             let (_, take) = why.split_once("as an administrator: ").unwrap();
-            let ran = std::process::Command::new("cmd").raw_arg(format!("/D /S /C \"{take}\"")).output().unwrap();
+            let take = format!("{take}; exit $LASTEXITCODE");
+            let args = ["-NoProfile", "-NonInteractive", "-Command", &take];
+            let ran = std::process::Command::new("powershell").args(args).output().unwrap();
             assert!(ran.status.success(), "{take}: {}", String::from_utf8_lossy(&ran.stderr));
             make_private_dir(&dir).unwrap();
             assert_eq!(list_of(&dir), ["S-1-5-18", "S-1-5-32-544", user_sid().unwrap()]);
