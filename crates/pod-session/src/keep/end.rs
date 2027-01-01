@@ -7,6 +7,18 @@ impl<A> Keeper<A>
 where
     A: AsyncRead + AsyncWrite + Unpin + Send,
 {
+    /// The session after a resume that asked for bytes that this side does not keep. It
+    /// waits for the next one where that one was `late`. An offset that this side
+    /// never sent ends it: a client that leaves says so over any road.
+    pub(super) async fn waits_or_ends(&self, id: SessionId, mut app: A, carry: Carry, admitted: Admitted, late: bool) {
+        if late {
+            return self.idle(id, app, carry, admitted);
+        }
+        lock(&self.slots).remove(&id);
+        self.forget(&id);
+        let _ = app.shutdown().await;
+    }
+
     /// End the session `id`: its link stops as for a resume, its target is
     /// shut, and its buffer goes. From the call on, no resume takes the
     /// session. Its id stays until the deadline, so a resume hears the `CLOSE`

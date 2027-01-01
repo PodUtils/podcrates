@@ -27,6 +27,8 @@ first (`GREETING`), and names in it how long it keeps a session.
   `away`, and the log has `portal.away` and `portal.back`.
 * A resume needs the id and the secret, which the first handshake set. At most 64
   resumes wait with no proof of a session, 30 s each.
+* A resume that a slow line brings after the session went on takes nothing: it asks for
+  bytes that its client has since.
 * The end of the client's bytes ends that direction alone. The target sends on.
 * The Close `1001` with `the server stops` or `ahead_over` is final. A client does
   not come back after it.

@@ -1,0 +1,195 @@
+//! What a resume finds after the far end heard, or said, something that the client
+//! does not know: a resume that was late on its way, and a `CLOSE` that was lost.
+
+#![allow(dead_code)]
+
+use std::pin::Pin;
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
+use std::time::Duration;
+
+use pod_session::client::{self, Outcome};
+use pod_session::keep::Keeper;
+use pod_session::resume::{self, Next};
+use pod_session::{Ask, End, OsEntropy, Role, Secret, SessionId, Settings, far};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
+use tokio::time::{sleep, timeout};
+
+const PIPE: usize = 64 * 1024;
+const LIMIT: Duration = Duration::from_secs(30);
+
+/// What a road does with the bytes of the far end.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Road {
+    Open,
+    /// It loses them, and says nothing.
+    Deaf,
+    Cut,
+}
+
+/// A target whose read fails once it was told so.
+struct Target(DuplexStream, watch::Receiver<bool>, Pin<Box<dyn Future<Output = ()> + Send>>);
+
+impl Target {
+    fn new(app: DuplexStream, mut reset: watch::Receiver<bool>) -> Target {
+        let told = reset.clone();
+        let wait = Box::pin(async move { drop(reset.wait_for(|reset| *reset).await.map(|_| ())) });
+        Target(app, told, wait)
+    }
+}
+
+impl AsyncRead for Target {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
+        if *self.1.borrow() || self.2.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(Err(std::io::ErrorKind::ConnectionReset.into()));
+        }
+        Pin::new(&mut self.0).poll_read(cx, buf)
+    }
+}
+
+impl AsyncWrite for Target {
+    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.0).poll_write(cx, buf)
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
+/// A far end, and the road of each link to it.
+#[derive(Clone)]
+struct Far {
+    keeper: Arc<Keeper<Target>>,
+    roads: Arc<Mutex<Vec<watch::Sender<Road>>>>,
+    settings: Settings,
+}
+
+/// A far end with one kept session, and the client's application.
+struct Session {
+    far: Far,
+    reset: watch::Sender<bool>,
+    target: DuplexStream,
+    app: DuplexStream,
+    known: (SessionId, [u8; 32]),
+    client: JoinHandle<Outcome>,
+}
+
+fn settings() -> Settings {
+    Settings { half_close: true, ..Settings::default() }
+}
+
+/// A new link to the far end over a road of its own.
+fn link(far_end: &Far, target: Option<Target>) -> DuplexStream {
+    let (state, road) = watch::channel(Road::Open);
+    far_end.roads.lock().unwrap().push(state);
+    let (near, road_near) = tokio::io::duplex(PIPE);
+    let (road_far, far) = tokio::io::duplex(PIPE);
+    tokio::spawn(async move {
+        let ((mut near_read, mut near_write), (mut far_read, mut far_write)) =
+            (tokio::io::split(road_near), tokio::io::split(road_far));
+        let (mut cut, deaf) = (road.clone(), road);
+        let down = async {
+            let mut part = [0; 4096];
+            while let Ok(n @ 1..) = far_read.read(&mut part).await {
+                if *deaf.borrow() == Road::Open && near_write.write_all(&part[..n]).await.is_err() {
+                    return;
+                }
+            }
+            std::future::pending::<()>().await;
+        };
+        tokio::select! {
+            _ = tokio::io::copy(&mut near_read, &mut far_write) => {}
+            () = down => {}
+            _ = cut.wait_for(|road| *road == Road::Cut) => {}
+        }
+    });
+    let Far { keeper, settings, .. } = far_end.clone();
+    tokio::spawn(async move {
+        let accepted = far::accept(far, Role::NODE, settings, &keeper.sessions, &mut OsEntropy).await.unwrap();
+        match target {
+            Some(target) => drop(keeper.run_new(accepted, target).await),
+            None => drop(keeper.run_resumed(accepted).await),
+        }
+    });
+    near
+}
+
+async fn session(settings: Settings) -> Session {
+    let far = Far { keeper: Arc::new(Keeper::new(Duration::from_secs(600))), roads: Arc::default(), settings };
+    let (reset, resets) = watch::channel(false);
+    let (target, host) = tokio::io::duplex(PIPE);
+    let first = link(&far, Some(Target::new(host, resets)));
+    let client = client::start(first, Ask::New, settings, &mut OsEntropy).await.unwrap();
+    let established = client.established().unwrap();
+    let known = (established.id, *established.secret.bytes());
+    let (app, app_end) = tokio::io::duplex(PIPE);
+    let again = far.clone();
+    let connect = move |_: &pod_session::Ended| {
+        let new = link(&again, None);
+        async move { Next::Link(new) }
+    };
+    let client = tokio::spawn(async move { resume::run(client, app_end, connect, |_| {}, &mut OsEntropy).await });
+    Session { far, reset, target, app, known, client }
+}
+
+impl Session {
+    /// What the road of the newest link does from now on.
+    fn road(&self, road: Road) {
+        self.far.roads.lock().unwrap().last().unwrap().send_replace(road);
+    }
+
+    async fn says(&mut self, word: &[u8; 4]) {
+        self.target.write_all(word).await.unwrap();
+        let mut got = [0; 4];
+        timeout(LIMIT, self.app.read_exact(&mut got)).await.expect("in time").unwrap();
+        assert_eq!(&got, word);
+    }
+
+    async fn end(self) -> End {
+        match timeout(LIMIT, self.client).await.expect("the end of the session").unwrap() {
+            Outcome::Layer(ended) => ended.end,
+            other => panic!("not a layer: {other:?}"),
+        }
+    }
+}
+
+/// An offset that the far end never sent: the word of a client that leaves. It stops
+/// the link and ends the session.
+#[tokio::test]
+async fn an_offset_that_nobody_sent_ends_the_session() {
+    let mut session = session(settings()).await;
+    session.says(b"word").await;
+    let (id, secret) = session.known;
+    let leaves = Ask::Resume { id, secret: Secret::from_bytes(secret), received: u64::MAX };
+    let leaves = client::start(link(&session.far, None), leaves, settings(), &mut OsEntropy).await.unwrap();
+    let (_app, app_end) = tokio::io::duplex(PIPE);
+    timeout(LIMIT, leaves.run(app_end)).await.expect("an answer");
+    assert_eq!(session.far.keeper.kept(), 0);
+}
+
+/// A resume that its client gave up, and that a slow line brings after the session
+/// went on: its offset is of then. It takes nothing, and the link that carries the
+/// session goes on.
+#[tokio::test]
+async fn a_resume_that_comes_late_takes_nothing() {
+    let mut session = session(settings()).await;
+    session.says(b"word").await;
+    // The acknowledgement goes after 200 ms.
+    sleep(Duration::from_millis(600)).await;
+    let (id, secret) = session.known;
+    let late = Ask::Resume { id, secret: Secret::from_bytes(secret), received: 0 };
+    let late = client::start(link(&session.far, None), late, settings(), &mut OsEntropy).await.unwrap();
+    let (_app, app_end) = tokio::io::duplex(PIPE);
+    let Outcome::Layer(refused) = timeout(LIMIT, late.run(app_end)).await.expect("an answer") else { panic!() };
+    assert!(matches!(refused.end, End::Broken(_)), "{:?}", refused.end);
+    session.says(b"more").await;
+    assert_eq!(session.far.keeper.kept(), 1);
+    session.app.write_all(b"up").await.unwrap();
+    let mut got = [0; 2];
+    timeout(LIMIT, session.target.read_exact(&mut got)).await.expect("in time").unwrap();
+}

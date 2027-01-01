@@ -50,9 +50,9 @@ use super::Settings;
 use super::budget::{Tell, Told};
 use super::decode::Decoder;
 use super::far::{Accepted, last_word};
+use super::handshake::Established;
 use super::link::Link;
 use super::pump::{self, Carry, End, Ended, Stall, Watch};
-use super::record::Record;
 use super::secret::SessionId;
 use super::sessions::Sessions;
 
@@ -240,13 +240,13 @@ where
             *at = (*at).max(number);
         }
         let (watch, done) = (Arc::new(self.watch(&id, &settings)), Arc::new(Notify::new()));
-        let (mut app, mut carry, admitted, stopped) = match self.take(&id, number, &watch, &done).await {
+        let (app, mut carry, admitted, stopped) = match self.take(&established, number, &watch, &done).await {
             Ok(taken) => taken,
             Err(not) => {
                 resumed::not_taken(&self.tell, &id, (number, &by), &resumed::why_not(&not));
                 // The client hears the session's end, not a lost link.
-                if let NotTaken::Ended(reason) = &not {
-                    last_word(&mut link, &Record::Close { reason: super::record::cut_reason(reason) }).await;
+                if let Some(word) = resumed::word(&not) {
+                    last_word(&mut link, &word).await;
                 }
                 return Err(not.to_string());
             }
@@ -262,11 +262,10 @@ where
         let sent_again = resumed::send_again(&established, &carry.state, &mut again);
         let again_bytes = match sent_again {
             Ok(n) => n,
+            // One that was late on its way, or one that ends the session.
             Err(not_kept) => {
-                resumed::not_taken(&self.tell, &id, (number, &by), &format!("{not_kept}; the session ends"));
-                lock(&self.slots).remove(&id);
-                self.forget(&id);
-                let _ = app.shutdown().await;
+                resumed::not_taken(&self.tell, &id, (number, &by), &not_kept.to_string());
+                self.waits_or_ends(id, app, carry, admitted, not_kept.late()).await;
                 done.notify_waiters();
                 last_word(&mut link, &not_kept.refusal()).await;
                 return Err(not_kept.to_string());
@@ -297,16 +296,20 @@ where
     /// finds this link, and stops it.
     async fn take(
         &self,
-        id: &SessionId,
+        established: &Established,
         number: u64,
         watch: &Arc<Watch>,
         done: &Arc<Notify>,
     ) -> Result<(A, Carry, Admitted, Option<u64>), NotTaken> {
-        let deadline = Instant::now() + STOP_WAIT;
+        let (id, deadline) = (&established.id, Instant::now() + STOP_WAIT);
         let mut stopped = None;
         loop {
             let stopping = {
                 let mut slots = lock(&self.slots);
+                // A late resume does not stop the link that went on.
+                if let Some(Slot::Live { state, .. }) = slots.get(id) {
+                    resumed::fits(established, state).map_err(NotTaken::Late)?;
+                }
                 // Read under the lock of the slots: a newer resume raised it
                 // before it took the slot, so an older one stops no newer link.
                 match lock(&self.newest).get(id) {
