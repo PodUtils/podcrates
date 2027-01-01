@@ -180,6 +180,10 @@ impl Handler for Routed {
         self.node.leases.attach(frames);
     }
 
+    fn scope(&self, name: &str) -> Option<pod_e2e::legs::Scope> {
+        Some(self.node.leases.scope(name))
+    }
+
     fn spent(&self, digest: &str) {
         self.node.leases.spent(digest);
     }

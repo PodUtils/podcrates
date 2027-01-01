@@ -5,6 +5,9 @@ use std::time::Duration;
 
 use pod_ws::ConnectError;
 
+use super::node::{Next, RESTART, after_close};
+use super::serve::End;
+
 /// What a `426` with no words says for the relay.
 const UNSAID_426: &str = "the relay refused this node's upgrade (426) and said no more: it may read another \
                           dialect of the reverse road; update this node or the relay";
@@ -71,4 +74,30 @@ pub fn stopping_words(node: &super::state::NodeState) -> &'static str {
         true => super::control::UPGRADING,
         false => super::control::STOPPING,
     }
+}
+
+/// How a socket that served ended, in the words of the node's line: the
+/// relay's restart, a fault of this node's bytes, another Close, or a link
+/// that ended with no Close. `None` for a stop of the caller's.
+pub fn ended_words(end: &End) -> Option<String> {
+    let reason = |text: &str| match pod_core::text::one_line(text) {
+        shown if shown.is_empty() => "no reason".to_string(),
+        shown => shown,
+    };
+    Some(match end {
+        // The node ends on these: no line of a next try.
+        End::Stopped | End::Unread(_) => return None,
+        End::Closed(close) if close.code == RESTART => {
+            format!("the relay is restarting (relay close {RESTART}: {})", reason(&close.reason))
+        }
+        End::Closed(close) if matches!(after_close(close), Next::Exit("fault")) => {
+            format!("the relay closed the node for a fault of this node: {} {}", close.code, reason(&close.reason))
+        }
+        End::Closed(close) => {
+            format!("the relay closed the node's socket (relay close {}: {})", close.code, reason(&close.reason))
+        }
+        End::Failed(e) => {
+            format!("the link to the relay ended with no Close ({})", pod_core::text::plain(&reason(&e.to_string())))
+        }
+    })
 }

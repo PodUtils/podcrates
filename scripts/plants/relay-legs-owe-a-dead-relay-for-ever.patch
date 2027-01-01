@@ -1,0 +1,12 @@
+diff --git a/crates/pod-e2e/src/legs.rs b/crates/pod-e2e/src/legs.rs
+--- a/crates/pod-e2e/src/legs.rs
++++ b/crates/pod-e2e/src/legs.rs
+@@ -208,7 +208,7 @@ impl Inner {
+         for (scope, role) in &mut self.roles {
+             match &role.frames {
+                 Some(frames) => window.register(scope, frames, self.serial, &mut self.by_digest),
+-                None if handed => {
++                None if handed || self.serial > 0 => {
+                     role.held.insert(self.serial, window.low);
+                 }
+                 None => {}

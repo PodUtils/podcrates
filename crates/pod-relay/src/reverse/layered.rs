@@ -33,6 +33,15 @@ pub const NODE_BUDGET: usize = 64 << 20;
 /// back within it, and reads as slowly as before.
 pub const CROWDED: Duration = Duration::from_secs(60);
 
+/// Where the tokens of one leg of the sessions go.
+enum Registration {
+    /// The one relay of the node ([`Handler::registers`]).
+    Alone,
+    /// One of several relays, each with its own tokens ([`Handler::scope`]).
+    /// `None`: the handler registers none.
+    At(Option<pod_e2e::legs::Scope>),
+}
+
 /// A handler whose sessions run the resumable layer over the sessions of
 /// `inner`, which opens each target.
 pub struct Layered<H: Handler> {
@@ -41,6 +50,7 @@ pub struct Layered<H: Handler> {
     settings: Settings,
     budget: usize,
     sweeping: AtomicBool,
+    registration: Registration,
     /// A relay's liveness offer holds: each new session names no heartbeat.
     quiet: AtomicBool,
     /// The window of a link at this handler's relay, once it is known; 0
@@ -91,6 +101,7 @@ impl<H: Handler> Layered<H> {
             settings,
             budget,
             sweeping: AtomicBool::new(false),
+            registration: Registration::Alone,
             quiet: AtomicBool::new(false),
             window: AtomicUsize::new(0),
             said: Mutex::default(),
@@ -119,6 +130,15 @@ impl<H: Handler> Layered<H> {
     pub fn beside(&self) -> Layered<H> {
         let settings = if self.settings.window.is_none() { self.settings.on_the_pair() } else { self.settings };
         Layered::of(self.inner.clone(), settings, self.budget, self.keeper.clone())
+    }
+
+    /// [`Layered::beside`] for `pair`, at one of several relays: the tokens of one
+    /// leg that the node registers there open a leg of this pair alone
+    /// ([`super::legs::start_at`]). They go with this handler.
+    pub fn beside_for(&self, pair: &crate::pair::Pair) -> Self {
+        let mut handler = self.beside();
+        handler.registration = Registration::At(self.inner.scope(&super::legs::scope(&pair.relay, &pair.name)));
+        handler
     }
 
     /// The settings of a link that opens now.
@@ -209,7 +229,11 @@ impl<H: Handler> Handler for Layered<H> {
     /// A session of the layer has later legs: the channel above it registers
     /// a token for each (podssh T-615).
     fn attach(&self, frames: Option<pod_e2e::legs::Frames>) {
-        self.inner.registers(frames);
+        match &self.registration {
+            Registration::Alone => self.inner.registers(frames),
+            Registration::At(Some(scope)) => scope.attach(frames),
+            Registration::At(None) => {}
+        }
     }
 
     fn spent(&self, digest: &str) {

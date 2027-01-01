@@ -1,0 +1,7 @@
+# pod-e2e: a relay that is away gets each later session on its list too, so that one
+# that never comes back costs more and more: the test of that relay must fail.
+ENTRY=T-4523
+GROUP=relay
+EXPECT='test legs::tests::a_relay_that_never_comes_back_keeps_no_growing_list \.\.\. FAILED'
+RUN='cargo test -p pod-e2e --lib legs::tests::a_relay_that_never_comes_back_keeps_no_growing_list'
+LIMIT=1800

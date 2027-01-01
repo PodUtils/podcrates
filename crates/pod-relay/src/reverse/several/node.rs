@@ -33,9 +33,10 @@ impl Node {
         stop: watch::Receiver<bool>,
     ) -> Vec<(usize, Exit)> {
         let publish = Arc::new(publish);
+        let handler = Arc::new(handler);
         let mut nodes = JoinSet::new();
         for (at, relay) in relays.into_iter().enumerate() {
-            let (node, handler, publish) = (self.clone(), Arc::new(handler.beside()), publish.clone());
+            let (node, handler, publish) = (self.clone(), handler.clone(), publish.clone());
             let stopped = stop.clone();
             nodes.spawn(async move {
                 let exit = node.serve_one(relay, handler, |part| publish(at, part), stopped).await;
@@ -72,6 +73,7 @@ impl Node {
                     }
                     pair.layered = Some(true);
                     publish(OperatorPart::of(&pair));
+                    let scoped = Arc::new(handler.beside_for(&pair));
                     let state = Arc::new(reverse::NodeState::new(self.ctx.events.clone()));
                     let mut config = NodeConfig {
                         pair,
@@ -87,11 +89,12 @@ impl Node {
                     let stopped = async {
                         let _ = stop.wait_for(|stop| *stop).await;
                     };
-                    let exit = Box::pin(reverse::run(&mut config, handler.clone(), stopped)).await;
+                    let exit = Box::pin(reverse::run(&mut config, scoped, stopped)).await;
                     if !matches!(exit, Exit::Forbidden(_) | Exit::PairExpired) {
                         return exit;
                     }
                 }
+
                 Err(error) => {
                     if let PairError::RateLimited { retry_after: Some(value), .. } = &error {
                         wait = value

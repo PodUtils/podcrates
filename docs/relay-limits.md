@@ -264,6 +264,17 @@ Its callback gives the relay index and operator part for each new pair.
 Send the part to the operators through a private channel.
 Each operator calls `Several::replace` with the part.
 
+A node with end-to-end authentication registers the window of each live
+session at every joined relay that offers tokens of one leg.
+`Layered::beside_for` and `reverse::legs::start_at` bind each such
+credential to the relay name, port and pair name. Each relay receives a
+different digest for the same leg. Both ends must use the same relay name.
+Each relay also has its own withdrawals. When its socket comes back, the node
+withdraws there the tokens of the sessions that ended meanwhile. For a relay
+that does not come back, the node keeps no more of them than it had sessions
+there at the loss, and none when the pair is over.
+`Several` itself opens its legs with the connect token of each pair.
+
 After a restart without saved state, the relay has lost its pairs and `reverse::run`
 ends with `Exit::Forbidden`. The node then makes a new pair there and
 gives the new part to the operator, which calls `Several::replace` with it.

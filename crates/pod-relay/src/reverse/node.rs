@@ -15,7 +15,7 @@ use tokio::time::Instant;
 
 use super::closes::RelayClose;
 use super::framing::SessionId;
-pub use super::node_words::{held_line, is_no_road, no_road_line, refused_upgrade, stopping_words};
+pub use super::node_words::{ended_words, held_line, is_no_road, no_road_line, refused_upgrade, stopping_words};
 use super::node_words::{refused_token, unreached};
 use super::older::{Older, STANDS_BACK};
 use super::said::Said;
@@ -70,6 +70,13 @@ pub trait Handler: Send + Sync + 'static {
     /// in go: a handler of the end-to-end channel above the layer registers
     /// them there.
     fn registers(&self, _frames: Option<pod_e2e::legs::Frames>) {}
+
+    /// The place of the tokens of one leg at the relay and pair that `_name`
+    /// says, for a node at several relays; `None` for a handler that registers
+    /// none.
+    fn scope(&self, _name: &str) -> Option<pod_e2e::legs::Scope> {
+        None
+    }
 
     /// The role took the token of one leg of `digest` (hex) for an
     /// operator's upgrade: the handler that registered it registers the next.
@@ -203,32 +210,6 @@ pub const AT_ONCE_EVERY: Duration = Duration::from_secs(10);
 /// at most, `last` being when it last went at once.
 pub fn again_at_once(served: bool, last: Option<Instant>, now: Instant) -> bool {
     served && last.is_none_or(|at| now.saturating_duration_since(at) >= AT_ONCE_EVERY)
-}
-
-/// How a socket that served ended, in the words of the node's line: the
-/// relay's restart, a fault of this node's bytes, another Close, or a link
-/// that ended with no Close. `None` for a stop of the caller's.
-pub fn ended_words(end: &End) -> Option<String> {
-    let reason = |text: &str| match pod_core::text::one_line(text) {
-        shown if shown.is_empty() => "no reason".to_string(),
-        shown => shown,
-    };
-    Some(match end {
-        // The node ends on these: no line of a next try.
-        End::Stopped | End::Unread(_) => return None,
-        End::Closed(close) if close.code == RESTART => {
-            format!("the relay is restarting (relay close {RESTART}: {})", reason(&close.reason))
-        }
-        End::Closed(close) if matches!(after_close(close), Next::Exit("fault")) => {
-            format!("the relay closed the node for a fault of this node: {} {}", close.code, reason(&close.reason))
-        }
-        End::Closed(close) => {
-            format!("the relay closed the node's socket (relay close {}: {})", close.code, reason(&close.reason))
-        }
-        End::Failed(e) => {
-            format!("the link to the relay ended with no Close ({})", pod_core::text::plain(&reason(&e.to_string())))
-        }
-    })
 }
 
 /// Run the node until it ends; reconnect after a broken socket, at once the

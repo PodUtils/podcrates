@@ -236,7 +236,12 @@ async fn hop(mut client: TcpStream, to: u16, number: usize, mut held: watch::Rec
 pub type Lines = Arc<Mutex<Vec<String>>>;
 
 /// The node of `pair`, with the sessions of `handler`, until `stop`.
-pub async fn node(pair: Pair, handler: Layered<ChannelHandler>, lines: Lines, mut stop: watch::Receiver<bool>) -> Exit {
+pub async fn node<H: reverse::Handler>(
+    pair: Pair,
+    handler: Layered<H>,
+    lines: Lines,
+    mut stop: watch::Receiver<bool>,
+) -> Exit {
     let (trust, ctx) = (Trust::Default, context());
     let say = move |line: String| lines.lock().unwrap().push(line);
     let mut config = NodeConfig {

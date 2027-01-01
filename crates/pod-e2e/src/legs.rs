@@ -13,6 +13,11 @@
 //! role tells the node which one an upgrade took, and the node registers the
 //! window after it ([`Leases`]). The operator takes them in order
 //! ([`Taker`]), and its legs open with them (podssh's `reverse::legs`).
+//!
+//! A node with a pair at each of several relays has a [`Scope`] for each one:
+//! its tokens there bind the name of the scope, so that a token that one role
+//! took is worth nothing at another, and each role has its own socket and its own
+//! withdrawals.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -43,6 +48,12 @@ pub type Frames = Arc<dyn Fn(String) + Send + Sync>;
 /// The token of leg `index` (from 1) of the session of `seed`: 64 hex
 /// digits, the HMAC-SHA256 of the leg's number under the seed.
 pub fn token(seed: &[u8; 32], index: u64) -> Zeroizing<String> {
+    token_at(seed, index, "")
+}
+
+/// [`token`] for the role of `scope`; the empty name is the one of a node with one
+/// relay.
+fn token_at(seed: &[u8; 32], index: u64, scope: &str) -> Zeroizing<String> {
     // HMAC takes a key of each length, so `new_from_slice` cannot fail.
     let mut mac = match Hmac::<Sha256>::new_from_slice(seed) {
         Ok(mac) => mac,
@@ -50,6 +61,7 @@ pub fn token(seed: &[u8; 32], index: u64) -> Zeroizing<String> {
     };
     mac.update(LABEL);
     mac.update(&index.to_be_bytes());
+    mac.update(scope.as_bytes());
     let bytes: [u8; 32] = mac.finalize().into_bytes().into();
     Zeroizing::new(hex(&bytes))
 }
@@ -106,16 +118,32 @@ pub struct Leases {
     inner: Mutex<Inner>,
 }
 
+/// The session and the leg of each token that a role takes now, by its digest.
+type Index = HashMap<[u8; 32], (u64, u64)>;
+
 #[derive(Default)]
 struct Inner {
-    /// The socket of a role that registers them; none, and no seed is given.
-    frames: Option<Frames>,
+    /// What each role holds, by the name of its [`Scope`]; the empty name is that
+    /// of [`Leases::attach`].
+    roles: HashMap<String, Role>,
     serial: u64,
     windows: HashMap<u64, Window>,
-    /// Each token registered, by its digest: its session and its leg.
-    by_digest: HashMap<[u8; 32], (u64, u64)>,
-    /// The tokens of the sessions that ended with no socket: the next one
-    /// withdraws them.
+    by_digest: Index,
+}
+
+/// One role that registers the tokens.
+#[derive(Default)]
+struct Role {
+    /// The newest [`Scope`] of the name.
+    scope: u64,
+    /// The node's socket there; none, and no seed is given for this role.
+    frames: Option<Frames>,
+    /// With no socket: the first leg of each window that the role can still hold.
+    /// A session that came since has none there, so a role that never comes back
+    /// costs no more than the sessions at its loss.
+    held: HashMap<u64, u64>,
+    /// With no socket: the tokens of the sessions of `held` that ended, which the
+    /// next socket withdraws.
     owed: Vec<[u8; 32]>,
 }
 
@@ -127,11 +155,101 @@ struct Window {
 }
 
 impl Window {
-    fn digests(&self) -> impl Iterator<Item = ([u8; 32], u64)> + '_ {
-        (self.low..self.low + WINDOW).map(|index| (digest(&token(&self.seed, index)), index))
+    fn digest(&self, scope: &str, leg: u64) -> [u8; 32] {
+        digest(&token_at(&self.seed, leg, scope))
+    }
+
+    /// Register the window of `session` at the role of `scope`, with a new end.
+    fn register(&self, scope: &str, frames: &Frames, session: u64, by_digest: &mut Index) {
+        let ends = now_ms() + LIFE_MS;
+        for leg in self.low..self.low + WINDOW {
+            let digest = self.digest(scope, leg);
+            by_digest.insert(digest, (session, leg));
+            frames(frame(&digest, ends));
+        }
     }
 }
 
+impl Inner {
+    /// The node's socket to the role of `scope`, or `None` once it ended.
+    fn attach(&mut self, scope: &str, frames: Option<Frames>) {
+        let role = self.roles.entry(scope.to_owned()).or_default();
+        let had = std::mem::replace(&mut role.frames, frames).is_some();
+        let Some(frames) = &role.frames else {
+            for (session, window) in self.windows.iter().filter(|_| had) {
+                role.held.insert(*session, window.low);
+                (window.low..window.low + WINDOW).for_each(|leg| {
+                    self.by_digest.remove(&window.digest(scope, leg));
+                });
+            }
+            return;
+        };
+        for digest in std::mem::take(&mut role.owed) {
+            frames(frame(&digest, 0));
+        }
+        let held = std::mem::take(&mut role.held);
+        for (session, window) in &self.windows {
+            // The legs that an upgrade at another role passed meanwhile.
+            let low = held.get(session).copied().unwrap_or(window.low);
+            for leg in low..window.low.min(low + WINDOW) {
+                frames(frame(&window.digest(scope, leg), 0));
+            }
+            window.register(scope, frames, *session, &mut self.by_digest);
+        }
+    }
+
+    /// A new session with `window`, registered at each role with a socket. One
+    /// that another binary `handed` over can be at the other roles too.
+    fn insert(&mut self, window: Window, handed: bool) -> u64 {
+        self.serial += 1;
+        if handed {
+            self.roles.entry(String::new()).or_default();
+        }
+        for (scope, role) in &mut self.roles {
+            match &role.frames {
+                Some(frames) => window.register(scope, frames, self.serial, &mut self.by_digest),
+                None if handed => {
+                    role.held.insert(self.serial, window.low);
+                }
+                None => {}
+            }
+        }
+        self.windows.insert(self.serial, window);
+        self.serial
+    }
+}
+
+/// The place of a node's tokens at one of several relays, while the node has its
+/// pair there. Make it before [`Leases::restore`], so that the tokens of a session that
+/// was handed over are withdrawn there too. Its drop forgets what the role holds: the
+/// pair is over, or each token ends by itself after [`LIFE_MS`].
+pub struct Scope {
+    leases: Arc<Leases>,
+    name: String,
+    serial: u64,
+}
+
+impl Scope {
+    /// The node's socket to the role of this scope, as [`Leases::attach`]. A newer
+    /// scope of the same name has the role alone.
+    pub fn attach(&self, frames: Option<Frames>) {
+        let mut inner = lock(&self.leases.inner);
+        if inner.roles.get(&self.name).is_some_and(|role| role.scope == self.serial) {
+            inner.attach(&self.name, frames);
+        }
+    }
+}
+
+impl Drop for Scope {
+    fn drop(&mut self) {
+        let mut inner = lock(&self.leases.inner);
+        if inner.roles.get(&self.name).is_some_and(|role| role.scope == self.serial) {
+            // The index loses the tokens of the role.
+            inner.attach(&self.name, None);
+            inner.roles.remove(&self.name);
+        }
+    }
+}
 /// The seed of one session's tokens, while the session lives: its end
 /// withdraws them at the role.
 pub struct Lease {
@@ -154,6 +272,9 @@ impl Lease {
         let inner = &mut *guard;
         let low = inner.windows.remove(&self.session).map_or(1, |window| window.low);
         inner.by_digest.retain(|_, (session, _)| *session != self.session);
+        for role in inner.roles.values_mut() {
+            role.held.remove(&self.session);
+        }
         drop(guard);
         // Its drop finds no window, and withdraws nothing.
         (*self.seed, low)
@@ -167,23 +288,21 @@ impl Drop for Lease {
 }
 
 impl Leases {
-    /// The node's socket to a role that registers tokens, or `None` once it
-    /// ended: each session's window is registered again on a new one, with
-    /// a new end, as a role that restarted holds none; and the tokens of the
+    /// The socket of a node with one relay to a role that registers tokens, or
+    /// `None` once it ended: each session's window is registered again on a new one,
+    /// with a new end, as a role that restarted holds none; and the tokens of the
     /// sessions that ended meanwhile are withdrawn there.
     pub fn attach(&self, frames: Option<Frames>) {
+        lock(&self.inner).attach("", frames);
+    }
+
+    /// The scope `name` of one of the relays of a node with several.
+    pub fn scope(self: &Arc<Self>, name: &str) -> Scope {
         let mut inner = lock(&self.inner);
-        inner.frames = frames;
-        let Some(frames) = inner.frames.clone() else { return };
-        for digest in std::mem::take(&mut inner.owed) {
-            frames(frame(&digest, 0));
-        }
-        let ends = now_ms() + LIFE_MS;
-        for window in inner.windows.values() {
-            for (digest, _) in window.digests() {
-                frames(frame(&digest, ends));
-            }
-        }
+        inner.serial += 1;
+        let serial = inner.serial;
+        inner.roles.entry(name.to_owned()).or_default().scope = serial;
+        Scope { leases: self.clone(), name: name.to_owned(), serial }
     }
 
     /// A seed for a session that the node lets in, its window registered
@@ -191,18 +310,11 @@ impl Leases {
     pub fn issue(self: &Arc<Self>) -> Option<Lease> {
         let mut seed = Zeroizing::new([0u8; 32]);
         OsEntropy.fill(&mut seed[..]).ok()?;
-        let mut guard = lock(&self.inner);
-        let inner = &mut *guard;
-        let frames = inner.frames.clone()?;
-        inner.serial += 1;
-        let session = inner.serial;
-        let window = Window { seed: seed.clone(), low: 1 };
-        let ends = now_ms() + LIFE_MS;
-        for (digest, index) in window.digests() {
-            inner.by_digest.insert(digest, (session, index));
-            frames(frame(&digest, ends));
+        let mut inner = lock(&self.inner);
+        if inner.roles.values().all(|role| role.frames.is_none()) {
+            return None;
         }
-        inner.windows.insert(session, window);
+        let session = inner.insert(Window { seed: seed.clone(), low: 1 }, false);
         Some(Lease { leases: self.clone(), session, seed })
     }
 
@@ -210,65 +322,52 @@ impl Leases {
     /// handed over: registered now on a socket that registers them,
     /// and on each socket after, as a session's of this binary is.
     pub fn restore(self: &Arc<Self>, seed: [u8; 32], low: u64) -> Lease {
-        let mut guard = lock(&self.inner);
-        let inner = &mut *guard;
-        inner.serial += 1;
-        let session = inner.serial;
-        let window = Window { seed: Zeroizing::new(seed), low: low.max(1) };
-        let ends = now_ms() + LIFE_MS;
-        for (digest, index) in window.digests() {
-            inner.by_digest.insert(digest, (session, index));
-            if let Some(frames) = &inner.frames {
-                frames(frame(&digest, ends));
-            }
-        }
-        inner.windows.insert(session, window);
-        Lease { leases: self.clone(), session, seed: Zeroizing::new(seed) }
+        let seed = Zeroizing::new(seed);
+        let session = lock(&self.inner).insert(Window { seed: seed.clone(), low: low.max(1) }, true);
+        Lease { leases: self.clone(), session, seed }
     }
 
     /// The role took the token of `digest` (hex) for an upgrade: each token
     /// before it is one that no leg takes any more, and goes; the window
-    /// after it is registered, with a new end.
+    /// after it is registered, with a new end, at each role with a socket.
     pub fn spent(&self, digest_hex: &str) {
         let Some(spent) = unhex(digest_hex) else { return };
         let mut guard = lock(&self.inner);
         let inner = &mut *guard;
         let Some((session, index)) = inner.by_digest.remove(&spent) else { return };
-        let frames = inner.frames.clone();
-        let say = |text: String| {
-            if let Some(frames) = &frames {
-                frames(text);
-            }
-        };
         let Some(window) = inner.windows.get_mut(&session) else { return };
-        for gone in window.low..index {
-            let digest = digest(&token(&window.seed, gone));
-            inner.by_digest.remove(&digest);
-            say(frame(&digest, 0));
-        }
-        window.low = window.low.max(index + 1);
-        let ends = now_ms() + LIFE_MS;
-        for (digest, leg) in window.digests() {
-            inner.by_digest.insert(digest, (session, leg));
-            say(frame(&digest, ends));
+        let low = std::mem::replace(&mut window.low, index + 1);
+        for (scope, role) in &inner.roles {
+            let Some(frames) = &role.frames else { continue };
+            for digest in (low..=index).map(|leg| window.digest(scope, leg)).filter(|digest| *digest != spent) {
+                inner.by_digest.remove(&digest);
+                frames(frame(&digest, 0));
+            }
+            window.register(scope, frames, session, &mut inner.by_digest);
         }
     }
 
-    /// The session ended: its tokens go, at the role too, now or with the
-    /// next socket.
+    /// The session ended: its tokens go, at each role too, now or with the
+    /// next socket there.
     fn withdraw(&self, session: u64) {
         let mut guard = lock(&self.inner);
         let inner = &mut *guard;
         let Some(window) = inner.windows.remove(&session) else { return };
-        for (digest, _) in window.digests() {
-            inner.by_digest.remove(&digest);
-            match &inner.frames {
-                Some(frames) => frames(frame(&digest, 0)),
-                None => inner.owed.push(digest),
+        for (scope, role) in &mut inner.roles {
+            match &role.frames {
+                Some(frames) => {
+                    for digest in (window.low..window.low + WINDOW).map(|leg| window.digest(scope, leg)) {
+                        inner.by_digest.remove(&digest);
+                        frames(frame(&digest, 0));
+                    }
+                }
+                None => {
+                    let held = role.held.remove(&session).into_iter().flat_map(|low| low..low + WINDOW);
+                    role.owed.extend(held.map(|leg| window.digest(scope, leg)));
+                }
             }
         }
     }
-
     /// How many sessions hold a seed.
     pub fn held(&self) -> usize {
         lock(&self.inner).windows.len()
@@ -332,9 +431,15 @@ impl Taker {
     /// [`WINDOW`] refusals in a row, past which the node holds none that
     /// this end could reach; then the pair's.
     pub fn pick(&self) -> Pick {
+        self.pick_at("")
+    }
+
+    /// [`Taker::pick`] for a leg at the role of the node's scope `name`
+    /// ([`Leases::scope`]).
+    pub fn pick_at(&self, name: &str) -> Pick {
         let state = lock(&self.state);
         match &state.seed {
-            Some(seed) if state.refused < 2 * WINDOW => Pick::Leg(state.next, token(seed, state.next)),
+            Some(seed) if state.refused < 2 * WINDOW => Pick::Leg(state.next, token_at(seed, state.next, name)),
             _ => Pick::Pair,
         }
     }

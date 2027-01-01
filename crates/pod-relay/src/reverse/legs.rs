@@ -70,8 +70,29 @@ pub async fn start<IO>(config: &OperatorConfig<'_>, io: IO) -> Result<JoinHandle
 where
     IO: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
+    start_in(config, io, "").await
+}
+
+/// [`start`] for a pair at one of several relays, whose node registers its
+/// tokens there through [`super::Layered::beside_for`].
+pub async fn start_at<IO>(config: &OperatorConfig<'_>, io: IO) -> Result<JoinHandle<Outcome>, ConnectError>
+where
+    IO: AsyncRead + AsyncWrite + Send + Unpin + 'static,
+{
+    start_in(config, io, &scope(config.relay, config.name)).await
+}
+
+/// The name that both ends give the tokens of the pair `name` at `relay`.
+pub(super) fn scope(relay: &crate::relay::Relay, name: &str) -> String {
+    format!("{}/{}", relay.name(), name)
+}
+
+async fn start_in<IO>(config: &OperatorConfig<'_>, io: IO, scope: &str) -> Result<JoinHandle<Outcome>, ConnectError>
+where
+    IO: AsyncRead + AsyncWrite + Send + Unpin + 'static,
+{
     let picked = current().map(|taker| {
-        let pick = taker.pick();
+        let pick = taker.pick_at(scope);
         (taker, pick)
     });
     let Some((taker, Pick::Leg(index, token))) = picked else { return operator::start(config, io).await };
