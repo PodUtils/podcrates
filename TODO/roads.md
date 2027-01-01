@@ -9027,3 +9027,35 @@ cargo test -p pod-egress --all-features
 ## Done
 
 2027-01-01, commits `313f22782` and `fcaebc353`. Tests: `a_write_that_fails_gives_what_the_server_said`, `a_cancelled_write_leaves_the_reader_awake`. Plant `vless-write-hides-the-refusal`.
+
+# T-4734: `pod-wg`: a peer that does not answer, or that lost the session, gets a new handshake at once
+
+**Source:** podnet, 2027-01-01.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+After a change of the address on the way, or a restart of the peer, the edge of Cloudflare answers with a message of the type `0xcf`. The tunnel ignored it and sent into the session that was gone, until the next rekey.
+
+## Premise
+
+- Measured by podnet: no new handshake for a minute and more.
+- Read: WireGuard starts a handshake when a packet had no answer for 15 s (`KEEPALIVE_TIMEOUT` and `REKEY_TIMEOUT`).
+
+## Approach
+
+A packet with no message of the peer for 15 s makes a rekey due. The message `0xcf` makes it due at once, only as an answer to a packet, and one time in 5 s at most, as it has no tag.
+
+## Prove
+
+```sh
+cargo test -p pod-wg -p pod-warp --all-features
+```
+
+## Done
+
+2027-01-01. Commit: see `git log --grep T-4734`. `Tunnel` has the rule, and `Received::NoSession` is new. Tests: `crates/pod-wg/src/tunnel/tests.rs`. Not proved here: a download through WARP over WireGuard whose path changes (T-4733).

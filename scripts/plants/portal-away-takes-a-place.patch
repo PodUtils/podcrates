@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/state.rs b/crates/pod-portal/src/state.rs
+index bbc601559..c706cfb5a 100644
+--- a/crates/pod-portal/src/state.rs
++++ b/crates/pod-portal/src/state.rs
+@@ -282,7 +282,7 @@ impl State {
+     /// under the lock, so the last of two calls at once has the truth.
+     pub(crate) fn looks(self: &Arc<State>, id: u64, away: &dyn Fn() -> bool) {
+         if let Some(live) = self.inner().live.get_mut(&id) {
+-            live.away = away();
++            let _ = (live, away);
+         }
+         self.fill();
+     }

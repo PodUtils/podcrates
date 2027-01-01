@@ -1,0 +1,6 @@
+# A session whose client is away takes a place of the logins: the test of a full
+# server with two such sessions must fail.
+ENTRY=T-4600
+GROUP=portal
+EXPECT='test a_session_that_waits_for_its_client_keeps_no_login_out \.\.\. FAILED'
+RUN='cargo test -p pod-portal --all-features --test resume a_session_that_waits_for_its_client_keeps_no_login_out'

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1798 entries: 245 open, 88 partial, 11 blocked, 1454 done.**
+**1799 entries: 245 open, 88 partial, 11 blocked, 1455 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 16 | 37 | 0 | 399 | 452 |
-| P2 | 120 | 29 | 7 | 771 | 927 |
+| P2 | 120 | 29 | 7 | 772 | 928 |
 | P3 | 109 | 20 | 4 | 278 | 411 |
-| **All** | 245 | 88 | 11 | 1454 | 1798 |
+| **All** | 245 | 88 | 11 | 1455 | 1799 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1845,3 +1845,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4731](relay.md) | P2 | M | M4 | feature | open | `podportal`: the sessions of `--resume` go to the new server of `--replace` |
 | [T-4732](relay.md) | P3 | L | M2 | feature | open | `podrelay`: a restart hands its sockets to the new process |
 | [T-4733](relay.md) | P2 | M | M2 | research | open | `podrelay`: UDP to a target, for WireGuard over a relay |
+| [T-4734](roads.md) | P2 | S | M4 | defect | done | `pod-wg`: a peer that does not answer, or that lost the session, gets a new handshake at once |
