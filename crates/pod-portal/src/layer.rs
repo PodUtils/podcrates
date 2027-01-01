@@ -12,7 +12,7 @@
 //! slot back.
 
 use std::collections::HashMap;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
@@ -97,18 +97,29 @@ impl Layer {
         self.known.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The sessions whose client is away.
-    pub(crate) fn away(&self) -> usize {
-        self.known().values().filter_map(Weak::upgrade).filter(|shared| shared.is_away()).count()
-    }
-
-    /// The session whose client is away the longest, when more than `most` are.
-    fn over(&self, most: usize) -> Option<(SessionId, Arc<Shared>)> {
-        let known = self.known();
-        let away = known.iter().filter_map(|(id, shared)| shared.upgrade().map(|shared| (*id, shared)));
-        let away: Vec<_> = away.filter_map(|(id, shared)| shared.away().map(|since| (since, id, shared))).collect();
-        let longest = away.iter().min_by_key(|(since, ..)| *since).filter(|_| away.len() > most);
-        longest.map(|(_, id, shared)| (*id, shared.clone()))
+    /// End the sessions whose client is away the longest, until `most` wait. One
+    /// that waits ahead has no target: it does not count, and ends no other one.
+    fn bound(&self, most: usize) {
+        let ended: Vec<Host> = {
+            let known = self.known();
+            let away = known.iter().filter_map(|(id, shared)| {
+                let shared = shared.upgrade().filter(|shared| shared.admitted.load(Ordering::SeqCst))?;
+                Some((shared.away()?, *id, shared))
+            });
+            let mut away: Vec<_> = away.collect();
+            away.sort_by_key(|(since, ..)| *since);
+            // One that another task ends now counts here until its target is
+            // gone, and is the first: two tasks at once end no session too few.
+            let over = away.len().saturating_sub(most);
+            let ends = away.into_iter().take(over).filter_map(|(_, id, shared)| {
+                let host = self.keeper.end_waiting(&id, AWAY_FULL)?;
+                shared.ends(AWAY_FULL);
+                Some(host)
+            });
+            ends.collect()
+        };
+        // Outside the lock: each one has a line of the log.
+        drop(ended);
     }
 
     /// A place for a resume that is not proven yet.
@@ -194,13 +205,13 @@ pub(crate) async fn carry(
     };
     // A newer WebSocket can carry the session already.
     let replaced = ended.as_ref().is_none_or(|ended| matches!(ended.end, End::Stopped | End::Retired));
-    if shared.left(link_number) && !replaced {
-        let why = ended.map(|ended| ended.end.loss()).unwrap_or_default();
-        portal.note(shared.line(portal, Note::info("portal.away")).with("text", why));
-        if let Some((id, longest)) = layer.over(portal.settings.max_connections) {
-            longest.ends(AWAY_FULL);
-            keeper.end(&id, AWAY_FULL).await;
+    if shared.left(link_number) {
+        if !replaced {
+            let why = ended.map(|ended| ended.end.loss()).unwrap_or_default();
+            portal.note(shared.line(portal, Note::info("portal.away")).with("text", why));
         }
+        // Also after a resume that took nothing: its session waits again.
+        layer.bound(portal.settings.max_connections);
     }
     // The last bytes and the Close go out in the tasks of the link.
     let _ = timeout(times.close, async {

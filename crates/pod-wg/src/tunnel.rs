@@ -23,7 +23,8 @@ pub const HANDSHAKE_DEAD: Duration = Duration::from_secs(20);
 /// (KEEPALIVE_TIMEOUT and REKEY_TIMEOUT): the peer does not have the session.
 pub const SILENT: Duration = Duration::from_secs(15);
 /// The type of the message with which the edge of Cloudflare answers a transport
-/// message of a session that it does not have. It has 16 bytes and no tag.
+/// message of a session that it does not have. It has 16 bytes and no tag: the type,
+/// three zeros, then the receiver index and the counter of that message.
 pub const MSG_NO_SESSION: u8 = 0xcf;
 /// The persistent keepalive.
 pub const KEEPALIVE: Duration = Duration::from_secs(25);
@@ -219,8 +220,12 @@ impl Tunnel {
                     Err(err) => Received::Dropped(err),
                 }
             }
-            // Only an answer to a packet of ours: a stray one starts nothing.
-            Some(&MSG_NO_SESSION) if message.len() == 16 && self.unanswered.is_some() => {
+            // Only an answer to a packet of this session: a stray one starts nothing.
+            Some(&MSG_NO_SESSION)
+                if message.len() == 16
+                    && self.unanswered.is_some()
+                    && Session::receiver_of(message) == Some(self.current.remote) =>
+            {
                 self.lost = true;
                 Received::NoSession
             }

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1799 entries: 245 open, 87 partial, 11 blocked, 1456 done.**
+**1801 entries: 246 open, 86 partial, 11 blocked, 1458 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 16 | 37 | 0 | 399 | 452 |
-| P2 | 120 | 29 | 7 | 772 | 928 |
+| P1 | 16 | 36 | 0 | 400 | 452 |
+| P2 | 121 | 29 | 7 | 773 | 930 |
 | P3 | 109 | 19 | 4 | 279 | 411 |
-| **All** | 245 | 87 | 11 | 1456 | 1799 |
+| **All** | 246 | 86 | 11 | 1458 | 1801 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1760,7 +1760,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4595](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`: two ends whose Pings cross on a full link stop each other |
 | [T-4596](relay.md) | P1 | S | M2 | defect | partial | `pod-relay`: the door of a node bounds the life of a grant |
 | [T-4597](relay.md) | P1 | M | M2 | defect | partial | `pod-iroh`: the far end asks its admission for each session |
-| [T-4600](relay.md) | P1 | M | M2 | feature | partial | `podportal`: a session that goes on after a broken WebSocket |
+| [T-4600](relay.md) | P1 | M | M2 | feature | done | `podportal`: a session that goes on after a broken WebSocket |
 | [T-4601](relay.md) | P1 | S | M2 | feature | done | `podportal`: a new server takes the port from one that hangs |
 | [T-4602](relay.md) | P1 | M | M2 | feature | done | `podportal`: a parent that starts the server again |
 | [T-4603](relay.md) | P2 | S | M2 | feature | done | `podportal`: the owner of a port by its program |
@@ -1807,7 +1807,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4668](relay.md) | P3 | S | M5 | defect | partial | `pod-portal`: the tests `replace` and `owner` each fail at times in CI |
 | [T-4669](upkeep.md) | P3 | S | M5 | chore | done | A test helper compiles without the features that it needs |
 | [T-4670](upkeep.md) | P2 | M | M5 | docs | done | The documents of the crates of the relay against their code |
-| [T-4671](relay.md) | P1 | L | M2 | feature | partial | `podrelay`, `podportal`: labels, owner tokens and a fixed end for relay pairs, and the far end in `podportal` |
+| [T-4671](relay.md) | P1 | L | M2 | feature | done | `podrelay`, `podportal`: labels, owner tokens and a fixed end for relay pairs, and the far end in `podportal` |
 | [T-4672](relay.md) | P1 | L | M2 | feature | open | `pod-copy`: one engine for copies of files and trees between two PodUtils peers |
 | [T-4673](relay.md) | P2 | S | M2 | feature | done | `pod-ways`: a road that the caller saw go away gives no head start: `Ways::doubt` |
 | [T-4674](relay.md) | P2 | M | M2 | feature | open | `pod-ways`: a long-lived operator keeps one greeted spare link |
@@ -1846,3 +1846,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4732](relay.md) | P3 | L | M2 | feature | open | `podrelay`: a restart hands its sockets to the new process |
 | [T-4733](relay.md) | P2 | M | M2 | research | open | `podrelay`: UDP to a target, for WireGuard over a relay |
 | [T-4734](roads.md) | P2 | S | M4 | defect | done | `pod-wg`: a peer that does not answer, or that lost the session, gets a new handshake at once |
+| [T-4735](roads.md) | P2 | S | M4 | defect | done | `pod-warp`: a WireGuard handshake with no answer tries another port |
+| [T-4736](relay.md) | P2 | S | M2 | defect | open | `podrelay`: a forward session has no end at 12 hours by default |

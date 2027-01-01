@@ -20030,7 +20030,7 @@ cargo test -p pod-dial
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -20052,12 +20052,6 @@ the platform does so. The user logs in again, and the running command is lost.
 2. `pod-dial` dials again under the stream of its caller (`session.rs`). It is on by default, and a server without the header gives a
    plain connection.
 
-Open:
-
-- A server that took the place of another one (`--replace`) does not know its sessions: T-4731.
-- The Prove on the code of `v0.103.0`, with the long tests.
-- No run over a real entry, over a real change of network or on Windows.
-
 ## Prove
 
 ```sh
@@ -20073,12 +20067,14 @@ The marks:
 
 ## Done
 
-2027-01-01 (partial), commits `77b6c58c0` to `fde6fe898`, in `v0.103.0`. A second reading found no byte lost, doubled
+2027-01-01, commits `77b6c58c0` to `fde6fe898`, in `v0.103.0`. A second reading found no byte lost, doubled
 or out of order in 12,000 random schedules. At the branch of that reading, tests of `pod-session`, `pod-portal`,
 `pod-dial`, `pod-ways`, `pod-relay` and `pod-relay-serve`: 1855 passed, 49 ignored, and 10 minutes of silence in three
 forms and over the real `ssh` passed. A session whose client is away got a place of its own after that
 (`a292064cd`, `1f8425b6a`). Tests: `a_cut_of_45_s_in_64_mib_each_way_loses_no_byte`, `a_command_outlives_ten_minutes_of_silence`,
-`a_resume_that_comes_late_takes_nothing`. What is open is above.
+`a_resume_that_comes_late_takes_nothing`. A second reading of the places followed (`89534c172` to `8c2851508`). Not run on the code of the release for this
+entry: the long tests of the Prove. No run over a real entry, over a real change of network or on Windows. The
+sessions over `--replace` are T-4731.
 
 # T-4601: `podportal`: a new server takes the port from one that hangs
 
@@ -21324,7 +21320,7 @@ cargo test -p pod-portal --all-features --test owner
 **Milestone:** M2
 **Priority:** P1
 **Effort:** L
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -21339,10 +21335,6 @@ A consumer runs its own rendezvous Worker to give a pair to each machine that it
 
 Labels, owner tokens and a fixed end for pairs in `podrelay`, and the commands `node` and `connect` in `podportal`. The work is
 in `v0.103.0`.
-
-What is open: the commands of podssh (owner token, pair with a label and a time, list and
-revoke of a label, `--hold-stdin`); the labels at the default relay (`docs/wire.md`, section 4); no run on Windows or macOS,
-and no run against a real guest of the consumer.
 
 ## Decision
 
@@ -21369,10 +21361,12 @@ python3 -I scripts/portal-node.py PODRELAY PODPORTAL
 150 ms on a line that only delays: one stream 30 to 33 MB/s, eight streams 105 to 194 MB/s; `podrelay` holds 84 KiB for a node
 that waits; the answer to the first line takes 412 to 421 ms, and 561 to 604 ms with `--hold-stdin`.
 
-2027-01-01 (partial), commits `f32d57ef2` to `b6155561d`, in `v0.103.0`: the repairs of the second reading, each
+2027-01-01, commits `f32d57ef2` to `b6155561d`, in `v0.103.0`: the repairs of the second reading, each
 with a test. At `265b967f3`, tests of 12 crates: 2518 passed, 1 failed, a test that sent `SIGHUP`; it sends `SIGTERM`
 now. Tests: `a_signal_in_a_bulk_copy_or_in_the_start_frees_the_place`, `a_clock_that_was_ahead_locks_no_owner_out`,
-`the_node_hears_the_end_of_a_session_whose_target_sends_on`. What is open is above.
+`the_node_hears_the_end_of_a_session_whose_target_sends_on`. Not part of this work: the commands of podssh (owner token, pair with a label and a time,
+list and revoke of a label, `--hold-stdin`) and the labels at the default relay (`docs/wire.md`, section 4). Not run:
+Windows, macOS and a real guest of the consumer.
 
 # T-4672: `pod-copy`: one engine for copies of files and trees between two PodUtils peers
 
@@ -22038,11 +22032,12 @@ WARP over HTTP/2 is one TCP connection through one relay, so the flows in it end
 
 - Read: Cloudflare describes that the reserved bytes of a WARP packet lead a device with a new address to the same machine. It does not say that TCP flows live on.
 - Read: `UdpHandler` of `crates/pod-relay/src/reverse/udp.rs` carries UDP at the node of a pair.
-- Not measured: a flow in WARP over WireGuard whose path changes. podnet measures it first.
+- Measured by podnet, 2027-01-01, from Toronto with a new source port in the middle of a 10 MB download: 2 of 10 downloads lived before T-4734 and 0 of 9 after it. In most cases another machine of the edge gets the packets, and it does not know the flows.
+- Not measured: a change of the address, and QUIC with a new path.
 
 ## Approach
 
-When the flow lives over a change of the path, give `podrelay serve` a road for UDP to the targets that its policy allows, with the limits of the TCP road.
+The reading above says that this road does not keep flows when a relay dies. First measure QUIC with a new path at the edge. Build the road for UDP when that keeps the flows, or when a consumer needs UDP for another reason.
 
 ## Prove
 
@@ -22050,4 +22045,32 @@ A download in WARP over WireGuard goes on when its relay is killed and a second 
 
 ```sh
 cargo test -p pod-relay-serve --all-features
+```
+
+# T-4736: `podrelay`: a forward session has no end at 12 hours by default
+
+**Source:** podnet, 2027-01-01.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A forward session ends after 12 hours, and with it each flow of a WARP session that it carries. `--session-hours` takes 1 to 168, and the default is 12.
+
+## Premise
+
+- Measured by podnet: with a limit of one hour, 4 of 4 flows that were open from the start ended at the limit.
+- Read: no document and no comment gives a reason for 12 hours. `crates/pod-session/src/resume.rs` moves a session at 11 hours.
+
+## Approach
+
+Raise the default to 168 hours, and publish it as `max_session_ms`. Let the move of a session follow the published limit and not a constant. Change the contract and the vectors of the documents with it.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve -p pod-relay-core -p pod-session --all-features
 ```

@@ -1,0 +1,6 @@
+# A session that gets its target after its client left takes a place of the logins:
+# the test of that login must fail.
+ENTRY=T-4600
+GROUP=portal
+EXPECT='test a_client_that_leaves_before_its_target_is_there_keeps_no_login_out \.\.\. FAILED'
+RUN='cargo test -p pod-portal --all-features --test resume a_client_that_leaves_before_its_target_is_there_keeps_no_login_out'

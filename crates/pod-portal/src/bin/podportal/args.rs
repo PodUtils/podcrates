@@ -153,7 +153,9 @@ pub struct Flags {
     /// one. A request with no Origin is then refused too.
     #[arg(long = "origin", value_name = "URL")]
     pub origins: Vec<String>,
-    /// The most open connections.
+    /// The most open connections. With --resume, a session whose client is away
+    /// takes no place. As many such sessions wait at most, and with one more the
+    /// session that waited the longest ends.
     #[arg(long, value_name = "N", default_value_t = 32, value_parser = clap::value_parser!(u32).range(1..=4096))]
     pub max_connections: u32,
     /// Let a login wait for this time when each connection of the limit is in
@@ -170,9 +172,9 @@ pub struct Flags {
     /// The longest time that a connection waits ahead.
     #[arg(long, value_name = "TIME", default_value = "30m", value_parser = ahead_life)]
     pub ahead_life: Duration,
-    /// Keep a session for this time after its WebSocket broke, with its target and
-    /// its place, for a client that asks for it. The client comes back and goes on
-    /// with no byte lost. With 0, a session ends with its WebSocket.
+    /// Keep a session for this time after its WebSocket broke, with its target, for
+    /// a client that asks for it. The client comes back and goes on with no byte
+    /// lost. With 0, a session ends with its WebSocket.
     #[arg(long, value_name = "TIME", default_value = "0s", value_parser = resume)]
     pub resume: Duration,
     /// The time between two pings of the server.

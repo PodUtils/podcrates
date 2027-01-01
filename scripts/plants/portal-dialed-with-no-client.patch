@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/host.rs b/crates/pod-portal/src/host.rs
+index faed188df..438c6655c 100644
+--- a/crates/pod-portal/src/host.rs
++++ b/crates/pod-portal/src/host.rs
+@@ -242,7 +242,7 @@ impl Host {
+                         let dialed = dialed(portal.clone(), target, from).await?;
+                         shared.id.store(dialed.0.id, Ordering::SeqCst);
+                         // The client can have left: nobody polls this stream then.
+-                        shared.tells();
++                        let _ = Shared::tells;
+                         portal.note(shared.line(&portal, note).with("from", from.to_string()).with("resume", true));
+                         Ok(dialed)
+                     })));

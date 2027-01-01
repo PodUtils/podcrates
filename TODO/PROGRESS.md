@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1799 entries: 245 open, 87 partial, 11 blocked, 1456 done.
+`TODO/INDEX.md` holds 1801 entries: 246 open, 87 partial, 11 blocked, 1457 done.
 
 ## State
 
@@ -11,9 +11,9 @@
   cut line (T-4600), held standard input (T-4709), the asks of podnet and
   podssh (T-4523 step 5, T-4649, T-4651, T-4663, T-4664, T-4667, T-4721 to T-4724), the faster start of five
   programs (T-4675), one script for the programs of a release (T-4706, no runner ran it) and repairs (T-2280,
-  T-4391, T-4562, T-4591, T-4669, T-4729, T-4734).
+  T-4391, T-4562, T-4591, T-4669, T-4729, T-4734, T-4735).
 - Not in `v0.103.0`, they come in `v0.104.0`: T-4672, T-4674, T-4705 (with `pod-warp` over several relays),
-  T-4707, T-4708, T-4710 to T-4713, T-4715 to T-4717 and T-4730 to T-4733.
+  T-4707, T-4708, T-4710 to T-4713, T-4715 to T-4717 and T-4730 to T-4733 and T-4736.
 - Red on `main` at `b6e1d7d61`: `nightly.yml` (T-4591, T-4718 to T-4720), `upstream.yml` (T-4592) and
   `services.yml` (a domain of another party, T-4589, among others not read). `live.yml` had no run after its
   repair (T-4702).
@@ -60,11 +60,11 @@ First, in this order. The local branches are in `docs/HANDOFF.md`, "Local branch
    and `live.yml`.
 3. The relays under load: the spread over the hosts of a deployment (T-4705), one flow and one pair (T-4715,
    T-4714), the last frames and the wait after a cut (T-4716, T-4717).
-4. What stays of the pairs of a consumer (T-4671). The copy engine: T-4672, then T-4712 and T-4713.
-5. The speed of a login, and a session that goes on: what stays of T-4600, then T-4674 and T-4707.
+4. The copy engine: T-4672, then T-4712 and T-4713.
+5. The speed of a login: T-4674 and T-4707.
 6. The asks of dot-bridge: T-4708, T-4710, T-4711.
 7. The red runs: `nightly.yml` (T-4718 to T-4720, T-4591, T-938), `upstream.yml` (T-4592); then T-4706.
-8. T-4727, T-4730, T-4731, T-4733, T-4732, then T-4668, T-4725, T-4726, T-4728.
+8. T-4736, T-4727, T-4730, T-4731, T-4733, T-4732, then T-4668, T-4725, T-4726, T-4728.
 
 Then the order below.
 

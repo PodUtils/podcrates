@@ -1,0 +1,6 @@
+# The sessions ahead count as those that wait for their client with a target: the
+# test of three that lost their client must fail.
+ENTRY=T-4600
+GROUP=portal
+EXPECT='test sessions_ahead_that_lost_their_client_end_no_other_session \.\.\. FAILED'
+RUN='cargo test -p pod-portal --all-features --test resume sessions_ahead_that_lost_their_client_end_no_other_session'

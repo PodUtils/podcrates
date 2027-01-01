@@ -1,13 +1,13 @@
 diff --git a/crates/pod-session/src/pump.rs b/crates/pod-session/src/pump.rs
-index 7561a3323..28b76b9fc 100644
+index c73185712..be00b378b 100644
 --- a/crates/pod-session/src/pump.rs
 +++ b/crates/pod-session/src/pump.rs
-@@ -341,7 +341,7 @@ where
-                     // ways in one task would else hold the `CLOSE` behind them.
+@@ -344,7 +344,7 @@ where
                      End::LocalEnd => {
                          drop(down);
--                        let rest = tokio::time::timeout(FINISH, discard(&mut link_r));
-+                        let rest = tokio::time::timeout(Duration::ZERO, discard(&mut link_r));
+                         let mut none = tokio::io::sink();
+-                        let rest = tokio::time::timeout(FINISH, tokio::io::copy(&mut link_r, &mut none));
++                        let rest = tokio::time::timeout(Duration::ZERO, tokio::io::copy(&mut link_r, &mut none));
                          let _ = tokio::join!(finish(&outbox, Finish::Close, writer.as_mut()), rest);
                          End::LocalEnd
                      }
