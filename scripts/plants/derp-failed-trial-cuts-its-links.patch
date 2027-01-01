@@ -1,0 +1,12 @@
+diff --git a/crates/pod-derp/src/far/returning.rs b/crates/pod-derp/src/far/returning.rs
+--- a/crates/pod-derp/src/far/returning.rs
++++ b/crates/pod-derp/src/far/returning.rs
+@@ -150,7 +150,7 @@ impl Returns {
+             }
+             // Keep queued and active links. A second login would cut them.
+             serving.conn.accepting(false);
+-            if serving.conn.why_ended().is_none() && serving.conn.links() > 0 {
++            if serving.conn.why_ended().is_none() && serving.conn.links() > 1 << 20 {
+                 serving.draining(true);
+                 self.trial = Some(serving);
+             }

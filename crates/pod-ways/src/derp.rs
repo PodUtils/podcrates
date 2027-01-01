@@ -3,11 +3,10 @@
 //! what a server drops; here is what [`crate::Ways`] and [`crate::Stand`] ask.
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
-use pod_core::{BoxFuture, BoxedIo, Class, Event, Failure, Stage};
+use pod_core::{BoxFuture, BoxedIo, Class, Failure, Stage};
 use pod_derp::far::tries::Tries;
-use pod_derp::far::{MOVED, Node, Roam, connect_to};
+use pod_derp::far::{Node, Roam, connect_bounded, roam_links};
 use pod_derp::link::{LINGER, Link};
 use pod_derp::{Conn, Dialer, Server};
 use pod_session::Settings;
@@ -20,10 +19,6 @@ use crate::{Cause, Door, Facts, Miss, Road, Seen, Serving, Shared};
 
 /// The cost of DERP: more than that of a relay, which is faster.
 pub const COST: u32 = 20;
-/// The bound of a connection to one server: the home and one other server fit
-/// in the time that a door has to register.
-const DIAL: Duration = Duration::from_secs(10);
-
 /// The facts of the road and of the door at the home `server`. The provider is
 /// Tailscale for a server of its fleets, else the host. The server reads what
 /// the layer carries, so the road takes only a session that is sealed above it.
@@ -117,18 +112,18 @@ pub struct DerpDoor {
 
 struct Place {
     tries: Tries,
-    /// The server that the node was at last.
-    at: Server,
     /// The next server of the list to try.
     next: usize,
 }
 
 /// The connection of a service, which ends with it.
-struct Closing(Conn);
+struct Closing(Option<Conn>);
 
 impl Drop for Closing {
     fn drop(&mut self) {
-        self.0.close();
+        if let Some(conn) = self.0.take() {
+            conn.close();
+        }
     }
 }
 
@@ -136,26 +131,8 @@ impl DerpDoor {
     /// `node` with its home, and where it goes when the home is away: after
     /// [`pod_derp::far::MOVE_AFTER`] failed connections in a row.
     pub fn new(facts: Facts, node: Node, roam: Roam) -> DerpDoor {
-        let place = Place { tries: Tries::default(), at: node.server.clone(), next: 0 };
+        let place = Place { tries: Tries::default(), next: 0 };
         DerpDoor { facts, node, roam, place: Mutex::new(place) }
-    }
-
-    async fn dial(&self, server: &Server) -> Result<Conn, Failure> {
-        let late = || {
-            let text = format!("{server}: no connection in {} s", DIAL.as_secs());
-            Err(Failure::new(Stage::Relay, Class::Timeout, text))
-        };
-        let conn = timeout(DIAL, connect_to(&self.node, server)).await.unwrap_or_else(|_| late())?;
-        let mut place = lock(&self.place);
-        place.tries.online();
-        let before = std::mem::replace(&mut place.at, server.clone());
-        drop(place);
-        if before != *server {
-            let text = format!("the node is at the DERP server {server} now, and was at {before}");
-            self.node.events.event(Event::warn(MOVED, text));
-            (self.roam.moved)(server);
-        }
-        Ok(conn)
     }
 
     /// The home, then the others from the one after the last that was tried:
@@ -163,7 +140,7 @@ impl DerpDoor {
     async fn connect(&self) -> Result<Conn, Failure> {
         let started = Instant::now();
         // Bounded by the caller too: a cut attempt counts as a failed one.
-        let mut why = match self.dial(&self.node.server).await {
+        let mut why = match connect_bounded(&self.node, &self.node.server).await {
             Ok(conn) => return Ok(conn),
             Err(why) => why,
         };
@@ -179,7 +156,7 @@ impl DerpDoor {
                 place.next += 1;
                 others[(place.next - 1) % others.len()]
             };
-            match self.dial(server).await {
+            match connect_bounded(&self.node, server).await {
                 Ok(conn) => return Ok(conn),
                 Err(missed) => why = missed,
             }
@@ -193,20 +170,26 @@ impl Door for DerpDoor {
         &self.facts
     }
 
-    fn listen(&self, shared: Arc<Shared>, _: Seen) -> BoxFuture<'_, Result<Serving<'_>, Miss>> {
+    fn listen(&self, shared: Arc<Shared>, seen: Seen) -> BoxFuture<'_, Result<Serving<'_>, Miss>> {
         Box::pin(async move {
-            let conn = Closing(self.connect().await.map_err(|why| Miss::Again(cause_of(&why), why.chain()))?);
-            // One connection is one road for the pace of its links.
-            let settings = Settings { road: shared.keeper.next_road(), ..shared.settings.off_the_pair() };
-            let service = async move {
-                while let Some(link) = conn.0.accept().await {
-                    let (shared, by) = (shared.clone(), format!("DERP link of {}", link.peer().short()));
-                    tokio::spawn(async move { shared.serve(link, by, settings).await });
-                }
-                lock(&self.place).tries.ended(conn.0.restarting(), Instant::now());
-                Miss::Again(Cause::Away, conn.0.ended().await)
-            };
-            Ok(Box::pin(service) as Serving<'_>)
+            let mut conn = Closing(Some(self.connect().await.map_err(|why| Miss::Again(cause_of(&why), why.chain()))?));
+            lock(&self.place).tries.online();
+            let service: Serving<'_> = Box::pin(async move {
+                let handler = move |_: &Conn| {
+                    let settings = Settings { road: shared.keeper.next_road(), ..shared.settings.off_the_pair() };
+                    let shared = shared.clone();
+                    move |link: Link| {
+                        let (shared, by) = (shared.clone(), format!("DERP link of {}", link.peer().short()));
+                        tokio::spawn(async move { shared.serve(link, by, settings).await });
+                    }
+                };
+                let status = |result: Result<(), &Failure>| match result {
+                    Ok(()) => seen.up(),
+                    Err(why) => seen.down(cause_of(why), why.chain()),
+                };
+                roam_links(self.node.clone(), &self.roam, conn.0.take(), handler, status).await
+            });
+            Ok(service)
         })
     }
 }

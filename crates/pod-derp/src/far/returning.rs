@@ -1,14 +1,7 @@
 //! Serve links while a second connection proves that the first home is up.
-use std::future::Future;
-use std::sync::Arc;
 use std::time::Duration;
 
-use pod_session::Settings;
-use pod_session::far;
-use pod_session::keep::Keeper;
-use pod_session::record::Role;
 use rand::RngExt;
-use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -26,7 +19,8 @@ const DIAL_LIMIT: Duration = Duration::from_secs(10);
 /// of servers that hang would else keep the node from its home for minutes.
 const HOME_EVERY: usize = 4;
 
-async fn dial(node: &Node, server: &Server) -> Result<Conn, Failure> {
+/// Bound a connection and its handshake, including a server that accepts and stays silent.
+pub async fn dial(node: &Node, server: &Server) -> Result<Conn, Failure> {
     let limit = || {
         let text = format!("{server}: no connection in {} s", DIAL_LIMIT.as_secs());
         Failure::new(Stage::Relay, Class::Timeout, text)
@@ -49,12 +43,7 @@ impl Drop for Serving {
 }
 
 impl Serving {
-    pub fn start<A, O, F>(conn: Conn, settings: Settings, budget: usize, open: O, keeper: Arc<Keeper<A>>) -> Self
-    where
-        A: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-        O: Fn() -> F + Clone + Send + Sync + 'static,
-        F: Future<Output = Result<A, String>> + Send + 'static,
-    {
+    pub fn start(conn: Conn, accept: impl Fn(crate::Link) + Send + 'static) -> Self {
         let (drain, mut mode) = watch::channel(false);
         let serving = conn.clone();
         let task = tokio::spawn(async move {
@@ -64,8 +53,7 @@ impl Serving {
                     biased;
                     _ = mode.changed() => continue,
                     _ = serving.idle(), if draining => {
-                        if *mode.borrow() && serving.links()==0 {
-                            serving.close();
+                        if *mode.borrow() && serving.close_if_idle() {
                             return;
                         }
                         continue;
@@ -73,8 +61,7 @@ impl Serving {
                     link = serving.accept() => link,
                 };
                 let Some(link) = link else { return };
-                let (open, keeper) = (open.clone(), keeper.clone());
-                tokio::spawn(async move { far::serve(link, Role::NODE, settings, &keeper, budget, open).await });
+                accept(link);
             }
         });
         Self { conn, drain, task }
@@ -88,6 +75,7 @@ impl Serving {
 pub(super) struct Returns {
     pub home: Server,
     pub due: Instant,
+    trial: Option<Serving>,
     failures: u32,
     short_returns: u32,
     returned: Option<Instant>,
@@ -95,7 +83,7 @@ pub(super) struct Returns {
 
 impl Returns {
     pub fn new(home: Server) -> Self {
-        Self { home, due: Instant::now(), failures: 0, short_returns: 0, returned: None }
+        Self { home, trial: None, due: Instant::now(), failures: 0, short_returns: 0, returned: None }
     }
 
     pub fn schedule(&mut self) {
@@ -115,23 +103,28 @@ impl Returns {
         }
     }
 
-    async fn probe(
+    pub(super) async fn probe(
         &mut self,
         node: &Node,
         serve: &impl Fn(Conn) -> Serving,
         alternate: Option<&Conn>,
     ) -> Option<Serving> {
-        let result = if let Some(old) = alternate {
-            tokio::select! {
-                biased;
-                result=connect_to(node, &self.home)=>result,
-                _=old.ended()=>return None,
-            }
+        let pending = self.trial.take().filter(|s| s.conn.why_ended().is_none());
+        let candidate = if let Some(serving) = pending {
+            Some(serving)
         } else {
-            dial(node, &self.home).await
+            let result = if let Some(old) = alternate {
+                tokio::select! {
+                    biased;
+                    result = dial(node, &self.home) => result,
+                    _ = old.ended() => return None,
+                }
+            } else {
+                dial(node, &self.home).await
+            };
+            result.ok().map(serve)
         };
-        let candidate = if let Ok(conn) = result {
-            let serving = serve(conn);
+        if let Some(serving) = candidate {
             let trial = async {
                 if let Some(old) = alternate {
                     tokio::select! {
@@ -146,18 +139,36 @@ impl Returns {
                 _=serving.conn.ended()=>false,
                 good=trial=>good,
             };
-            good.then_some(serving)
-        } else {
-            None
-        };
-        if candidate.is_some() {
-            self.failures = 0;
-            self.returned = Some(Instant::now());
-        } else {
-            self.failures = self.failures.saturating_add(1);
-            self.schedule();
+            if good {
+                serving.draining(false);
+                if serving.conn.why_ended().is_none() {
+                    serving.conn.accepting(true);
+                    self.failures = 0;
+                    self.returned = Some(Instant::now());
+                    return Some(serving);
+                }
+            }
+            // Keep queued and active links. A second login would cut them.
+            serving.conn.accepting(false);
+            if serving.conn.why_ended().is_none() && serving.conn.links() > 0 {
+                serving.draining(true);
+                self.trial = Some(serving);
+            }
         }
-        candidate
+        self.failures = self.failures.saturating_add(1);
+        self.schedule();
+        None
+    }
+
+    pub async fn reconnect(&mut self, node: &Node, serve: &impl Fn(Conn) -> Serving) -> Result<Serving, Failure> {
+        // A search can try home between alternates even before the first move.
+        if node.server == self.home && self.trial.is_some() {
+            return self
+                .stranded(node, self.failures, serve)
+                .await
+                .ok_or_else(|| Failure::new(Stage::Relay, Class::Unavailable, "the home server did not confirm"));
+        }
+        dial(node, &node.server).await.map(serve)
     }
 
     pub async fn replacement(

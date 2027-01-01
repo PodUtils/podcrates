@@ -198,12 +198,14 @@ async fn a_renewal_that_fails_is_seen_and_the_door_tries_it_again() {
     let ends = pair.expires_ms;
     let node = NodeEnd::start(pair, paths(&derp), echo);
     let mark = || node.stand.doors()[0].renewal.clone();
-    assert!(until(LIMIT, || mark().is_some()).await, "no mark: {:?}", node.stand.doors());
+    // The door sets its mark before the sink records the event.
+    assert!(until(LIMIT, || node.said.count("way.unrenewed") > 0).await, "no event: {:?}", node.stand.doors());
     assert!(mark().is_some_and(|why| why.starts_with("the pair is not renewed (")), "{:?}", mark());
     assert!(node.up("relay"), "the door serves until its pair ends");
     assert_eq!((node.said.count("way.unrenewed"), node.relay.ends_ms()), (1, ends));
     broken.store(false, Ordering::SeqCst);
-    assert!(until(LIMIT, || mark().is_none()).await, "{:?}", mark());
+    assert!(until(LIMIT, || node.said.count("way.renewed") > 0).await, "{:?}", mark());
+    assert!(mark().is_none(), "{:?}", mark());
     assert_eq!(node.said.count("way.renewed"), 1);
     assert!(node.relay.ends_ms() > ends + LIFE_MS as i64 / 2, "the pair has its new end");
     node.stand.stop().await;
@@ -212,7 +214,7 @@ async fn a_renewal_that_fails_is_seen_and_the_door_tries_it_again() {
 /// A node whose home takes no connection goes to the next server of its list,
 /// says so, and is at home again with its next connection.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_door_of_derp_goes_to_the_next_server_and_comes_home() {
+async fn a_derp_door_can_register_while_its_home_is_away() {
     let (home, other, down) = (StandIn::new(0), StandIn::new(0), Arc::new(AtomicBool::new(true)));
     let at = |name: &str| Server::new(name, 443).expect("a server");
     let dial: Dial = {
@@ -244,6 +246,109 @@ async fn a_door_of_derp_goes_to_the_next_server_and_comes_home() {
     stand.stop().await;
 }
 
+/// The same stream carries numbered lines while the home leaves, returns and leaves again.
+#[tokio::test(start_paused = true)]
+async fn a_door_of_derp_goes_to_the_next_server_and_comes_home() {
+    let (home, other) = (StandIn::new(0), StandIn::new(0));
+    let first = Server::parse("first.test").unwrap();
+    let second = Server::parse("second.test").unwrap();
+    let silent = Arc::new(AtomicBool::new(false));
+    let (trial, mut trials) = tokio::sync::mpsc::unbounded_channel();
+    let dial: Dial = {
+        let silent = silent.clone();
+        let (home, other, first) = (home.clone(), other.clone(), first.clone());
+        Arc::new(move |server| {
+            if *server == first && silent.load(Ordering::SeqCst) {
+                let (io, held) = tokio::io::duplex(8192);
+                trial.send(held).unwrap();
+                return Box::pin(async move { Ok(Box::new(io) as pod_derp::dial::BoxIo) }) as Dialing;
+            }
+            let pipe = if *server == first { home.connect() } else { other.connect() };
+            Box::pin(async move { Ok(pipe) })
+        })
+    };
+    let (tx, mut moved) = tokio::sync::mpsc::unbounded_channel();
+    let roam = Roam {
+        servers: vec![first.clone(), second.clone()],
+        moved: Arc::new(move |s| {
+            tx.send(s.clone()).unwrap();
+        }),
+    };
+    let secret = Arc::new(Secret::of_node(&node_identity()));
+    let key = secret.public();
+    let node =
+        Node { secret, server: first.clone(), dial: dial.clone(), events: Arc::new(NoEvents), names: Names::default() };
+    let door = DerpDoor::new(derp::facts(&first), node, roam);
+    let mut plain = shared(Arc::default(), echo);
+    plain.open = Arc::new(|admit| {
+        assert!(admit());
+        let (target, app) = pod_session::pipe::pair(8192);
+        tokio::spawn(echo(target));
+        Box::pin(async move { Ok(app) })
+    });
+    let stand = Stand::start(vec![Arc::new(door)], plain, Arc::new(NoEvents));
+    assert!(stand.ready().await);
+    home.refuses.store(true, Ordering::SeqCst);
+    home.cut(&key.0);
+    assert_eq!(tokio::time::timeout(Duration::from_secs(60), moved.recv()).await.unwrap(), Some(second.clone()));
+    let ticket = pod_derp::Ticket { node: node_identity().public(), derp: key, server: second.clone() };
+    let dialer =
+        pod_derp::Dialer::with_servers(&ticket, vec![second.clone()], dial, Arc::new(NoEvents), Names::default())
+            .unwrap();
+    let client = client::start(
+        dialer.link().await.unwrap(),
+        pod_session::Ask::New,
+        Settings::default(),
+        &mut pod_session::OsEntropy,
+    )
+    .await
+    .unwrap();
+    let (mut app, driver) = tokio::io::duplex(8192);
+    let session = tokio::spawn(async move { Box::pin(client.run(driver)).await });
+    let (passed, mut progress) = tokio::sync::watch::channel(0);
+    let lines = tokio::spawn(async move {
+        for number in 0u64.. {
+            let line = format!("{number}\n");
+            let mut back = vec![0; line.len()];
+            tokio::time::timeout(Duration::from_secs(2), async {
+                app.write_all(line.as_bytes()).await.unwrap();
+                app.read_exact(&mut back).await.unwrap();
+            })
+            .await
+            .unwrap();
+            assert_eq!(back, line.as_bytes());
+            passed.send_replace(number + 1);
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+    });
+    home.mute_pong.store(true, Ordering::SeqCst);
+    home.refuses.store(false, Ordering::SeqCst);
+    assert!(tokio::time::timeout(Duration::from_secs(55), moved.recv()).await.is_err());
+    assert!(home.logins.load(Ordering::SeqCst) >= 2, "the home accepted a trial");
+    home.mute_pong.store(false, Ordering::SeqCst);
+    assert_eq!(tokio::time::timeout(Duration::from_secs(100), moved.recv()).await.unwrap(), Some(first));
+    home.refuses.store(true, Ordering::SeqCst);
+    home.cut(&key.0);
+    assert_eq!(tokio::time::timeout(Duration::from_secs(65), moved.recv()).await.unwrap(), Some(second));
+    progress.borrow_and_update();
+    tokio::time::timeout(Duration::from_secs(3), progress.changed()).await.unwrap().unwrap();
+    assert!(!session.is_finished());
+    silent.store(true, Ordering::SeqCst);
+    let mut stalled = tokio::time::timeout(Duration::from_secs(40), trials.recv()).await.unwrap().unwrap();
+    let since = tokio::time::Instant::now();
+    let mut bytes = Vec::new();
+    tokio::time::timeout(Duration::from_secs(12), stalled.read_to_end(&mut bytes)).await.unwrap().unwrap();
+    assert!(trials.try_recv().is_err());
+    let mut last = tokio::time::timeout(Duration::from_secs(65), trials.recv()).await.unwrap().unwrap();
+    assert!(since.elapsed() >= Duration::from_secs(40));
+    stand.stop().await;
+    tokio::time::timeout(Duration::from_secs(1), last.read_to_end(&mut bytes)).await.unwrap().unwrap();
+    tokio::time::advance(Duration::from_secs(600)).await;
+    assert!(trials.try_recv().is_err());
+    lines.abort();
+    session.abort();
+}
+
 /// The server of either road reads what the layer carries: a session with no
 /// seal takes neither. And the limits of the relay's road are the relay's own.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -265,4 +370,111 @@ async fn a_session_with_no_seal_takes_neither_road() {
     assert_eq!(set[1].limits().window, None);
     tokio::time::timeout(LIMIT, set[0].settle()).await.expect("the dropped link ends");
     node.stand.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_home_trial_keeps_its_links_and_stop_ends_each_phase() {
+    use std::sync::atomic::AtomicUsize;
+    use tokio::time::timeout;
+    let s = Duration::from_secs(1);
+    // Stop after loss, away, at login, at ping, after failure and after return.
+    for phase in 0..6 {
+        let (home, away) = (StandIn::new(0), StandIn::new(0));
+        let servers = pod_derp::servers::fleet_with(true);
+        let (first, second) = (servers[0].clone(), servers[1].clone());
+        let dial: Dial = {
+            let (first, home, away) = (first.clone(), home.clone(), away.clone());
+            Arc::new(move |at| {
+                let io = if *at == first { home.connect() } else { away.connect() };
+                Box::pin(async move { Ok(io) })
+            })
+        };
+        let (tx, mut moves) = tokio::sync::mpsc::unbounded_channel();
+        let roam = Roam {
+            servers: vec![first.clone(), second.clone()],
+            moved: Arc::new(move |at| {
+                tx.send(at.clone()).unwrap();
+            }),
+        };
+        let secret = Arc::new(Secret::of_node(&node_identity()));
+        let key = secret.public();
+        let node = Node {
+            secret,
+            server: first.clone(),
+            dial: dial.clone(),
+            events: Arc::new(NoEvents),
+            names: Names::default(),
+        };
+        let door = DerpDoor::new(derp::facts(&first), node, roam);
+        let opened = Arc::new(AtomicUsize::new(0));
+        let mut plain = shared(Arc::default(), echo);
+        let count = opened.clone();
+        plain.open = Arc::new(move |admit| {
+            assert!(admit());
+            count.fetch_add(1, Ordering::SeqCst);
+            let (a, b) = pod_session::pipe::pair(8192);
+            tokio::spawn(echo(a));
+            Box::pin(async move { Ok(b) })
+        });
+        let stand = Stand::start(vec![Arc::new(door)], plain, Arc::new(NoEvents));
+        assert!(stand.ready().await);
+        home.refuses.store(true, Ordering::SeqCst);
+        home.cut(&key.0);
+        if phase > 0 {
+            assert_eq!(timeout(30 * s, moves.recv()).await.unwrap(), Some(second.clone()));
+        }
+        let mute = phase == 3 || phase == 4;
+        home.mute_pong.store(mute, Ordering::SeqCst);
+        home.refuses.store(false, Ordering::SeqCst);
+        if phase >= 2 {
+            assert!(until(32 * s, || home.connected() == 1).await);
+        }
+        if phase == 3 {
+            assert!(timeout(12 * s, moves.recv()).await.is_err());
+        }
+        if phase == 5 {
+            assert_eq!(timeout(15 * s, moves.recv()).await.unwrap(), Some(first.clone()));
+        }
+        if phase == 4 {
+            let ticket = pod_derp::Ticket { node: node_identity().public(), derp: key, server: first.clone() };
+            let d = pod_derp::Dialer::with_servers(
+                &ticket,
+                vec![first.clone()],
+                dial,
+                Arc::new(NoEvents),
+                Names::default(),
+            )
+            .unwrap();
+            let c = client::start(
+                d.link().await.unwrap(),
+                pod_session::Ask::New,
+                Settings::default(),
+                &mut pod_session::OsEntropy,
+            )
+            .await
+            .unwrap();
+            let (mut app, driver) = tokio::io::duplex(8192);
+            let t = tokio::spawn(async move { Box::pin(c.run(driver)).await });
+            app.write_all(b"proof").await.unwrap();
+            let mut b = [0; 5];
+            timeout(3 * s, app.read_exact(&mut b)).await.unwrap().unwrap();
+            assert_eq!(&b, b"proof");
+            assert!(timeout(21 * s, moves.recv()).await.is_err());
+            app.write_all(b"again").await.unwrap();
+            timeout(3 * s, app.read_exact(&mut b)).await.unwrap().unwrap();
+            assert_eq!(&b, b"again");
+            assert_eq!(opened.load(Ordering::SeqCst), 1);
+            assert_eq!(stand.providers(), 1);
+            stand.stop().await;
+            timeout(55 * s, t).await.unwrap().unwrap();
+            d.close().await;
+        } else {
+            stand.stop().await;
+        }
+        assert!(until(3 * s, || home.connected() + away.connected() == 0).await, "phase {phase}");
+        let logins = || home.logins.load(Ordering::SeqCst) + away.logins.load(Ordering::SeqCst);
+        let n = logins();
+        tokio::time::advance(600 * s).await;
+        assert_eq!(logins(), n);
+    }
 }

@@ -227,7 +227,15 @@ proxy as `Away`, as its dialer gives words alone. A timeout before `Road::link` 
 while waiting for the greeting on that stream is `Offline`.
 
 `DerpDoor` tries the home of its ticket at each new connection. After three
-failed tries in a row it goes to the other servers of its list, and its
+failed tries in a row it goes to the other servers of its list. A node on
+an alternate tests its first home with a bounded connection and a fresh pong.
+If the trial fails, the node stays on the alternate. The trial takes
+no new links. It serves its existing links until the last one ends
+or the connection stops. A new trial uses the same connection if it
+is still open. A stop closes both connections.
+After a return, the node keeps the alternate for 30 s. If the home
+fails in this time, the node uses the alternate at once. After 30 s
+the alternate stays until its last link ends.
 `Roam::moved` hears of each change.
 
 The client disables `Settings::spare_links` by default. Enable it to

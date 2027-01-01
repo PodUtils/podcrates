@@ -174,9 +174,18 @@ async fn a_return_keeps_the_session_and_accepts_another_on_the_old_connection() 
     exchange(&mut session, 37).await;
     let mut second = road.session().await;
     exchange(&mut second, 95).await;
+    // Both links must survive the end of probation.
+    assert!(timeout(31 * SECOND, road.moved.recv()).await.is_err());
+    exchange(&mut session, 41).await;
+    exchange(&mut second, 97).await;
     drop((session, second));
-    sleep(30 * SECOND).await;
-    assert_eq!(road.away.connected(), 0);
+    timeout(30 * SECOND, async {
+        while road.away.connected() != 0 {
+            sleep(SECOND / 10).await;
+        }
+    })
+    .await
+    .unwrap();
 }
 
 #[tokio::test(start_paused = true)]
@@ -415,4 +424,67 @@ async fn exchange_at_home(road: &Road) {
         Dialer::with_servers(&road.ticket, servers, road.dial.clone(), Arc::new(|_: Event| {}), Names::default());
     let link = timeout(5 * SECOND, dialer.unwrap().link()).await.expect("in time");
     assert!(link.is_ok(), "the node is at its server");
+}
+
+#[tokio::test(start_paused = true)]
+async fn trial_data() {
+    let mut r = Road::start(false).await;
+    r.leave().await;
+    while r.dials.try_recv().is_ok() {}
+    r.home.mute_pong.store(true, Ordering::SeqCst);
+    r.home.refuses.store(false, Ordering::SeqCst);
+    r.dials.recv().await.unwrap();
+    let mut away = r.session().await;
+    exchange(&mut away, 3).await;
+    r.other = r.ticket.server.clone();
+    let mut home = r.session().await;
+    exchange(&mut home, 4).await;
+    // The trial waits ten seconds, then ten more for its own pong.
+    assert!(timeout(21 * SECOND, r.moved.recv()).await.is_err());
+    exchange(&mut away, 5).await;
+    exchange(&mut home, 6).await;
+    let setup = pod_derp::conn::Setup {
+        secret: Arc::new(Secret::random(&mut OsEntropy).unwrap()),
+        serves: false,
+        events: Arc::new(|_: Event| {}),
+        names: Names::default(),
+    };
+    let peer = pod_derp::Conn::start(r.ticket.server.clone(), r.home.connect(), setup).await.unwrap();
+    let link = peer.open_link(r.ticket.derp, &mut OsEntropy).unwrap();
+    assert!(timeout(SECOND, link.opened()).await.unwrap().is_err());
+    let logins = r.home.logins.load(Ordering::SeqCst);
+    r.home.mute_pong.store(false, Ordering::SeqCst);
+    assert_eq!(timeout(72 * SECOND, r.moved.recv()).await.unwrap(), Some(r.ticket.server.clone()));
+    assert_eq!(r.home.logins.load(Ordering::SeqCst), logins);
+    exchange(&mut home, 7).await;
+    let link = peer.open_link(r.ticket.derp, &mut OsEntropy).unwrap();
+    timeout(SECOND, link.opened()).await.unwrap().unwrap();
+    peer.close();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_short_return_uses_the_idle_alternate_at_once() {
+    let mut road = Road::start(false).await;
+    road.leave().await;
+    road.home.refuses.store(false, Ordering::SeqCst);
+    assert_eq!(timeout(42 * SECOND, road.moved.recv()).await.unwrap(), Some(road.ticket.server.clone()));
+    let logins = road.away.logins.load(Ordering::SeqCst);
+    assert!(timeout(29 * SECOND, road.moved.recv()).await.is_err());
+    assert_eq!(road.away.connected(), 1);
+    road.down();
+    assert_eq!(timeout(SECOND, road.moved.recv()).await.unwrap(), Some(road.other.clone()));
+    assert_eq!(road.away.logins.load(Ordering::SeqCst), logins);
+    exchange(&mut road.session().await, 8).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_idle_alternate_leaves_after_thirty_seconds() {
+    let mut road = Road::start(false).await;
+    road.leave().await;
+    road.home.refuses.store(false, Ordering::SeqCst);
+    assert_eq!(timeout(42 * SECOND, road.moved.recv()).await.unwrap(), Some(road.ticket.server.clone()));
+    assert!(timeout(29 * SECOND, road.moved.recv()).await.is_err());
+    assert_eq!(road.away.connected(), 1);
+    assert!(timeout(2 * SECOND, road.moved.recv()).await.is_err());
+    assert_eq!(road.away.connected(), 0);
 }

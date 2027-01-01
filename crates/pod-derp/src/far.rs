@@ -34,6 +34,7 @@ use crate::Names;
 pub mod tries;
 use tries::Tries;
 mod returning;
+pub use returning::dial as connect_bounded;
 use returning::{Returns, Serving};
 
 /// The kind of the event of a node online at a server.
@@ -88,6 +89,7 @@ impl Roam {
 }
 
 /// A node of the DERP road.
+#[derive(Clone)]
 pub struct Node {
     /// The node's key: [`Secret::of_node`], so that its ticket stays.
     pub secret: Arc<Secret>,
@@ -233,7 +235,7 @@ pub async fn serve_from<A, O, F>(
 /// and serves the old links until they end. A try within the time to try of the home's restart frame
 /// does not count ([`Tries`]).
 pub async fn serve_roaming<A, O, F>(
-    mut node: Node,
+    node: Node,
     roam: Roam,
     first: Option<Conn>,
     settings: Settings,
@@ -256,45 +258,102 @@ pub async fn serve_roaming<A, O, F>(
             }
         });
     }
+    let accept = move |_: &Conn| {
+        let (open, keeper) = (open.clone(), keeper.clone());
+        move |link| {
+            let (open, keeper) = (open.clone(), keeper.clone());
+            tokio::spawn(async move {
+                pod_session::far::serve(link, pod_session::record::Role::NODE, settings, &keeper, budget, open).await
+            });
+        }
+    };
+    roam_links(node, &roam, first, accept, |_| {}).await;
+}
+
+/// Serve links on the active connection and drain earlier connections.
+/// Each connection gets its own link handler. Report a loss or a registration to the caller.
+pub async fn roam_links<H>(
+    mut node: Node,
+    roam: &Roam,
+    first: Option<Conn>,
+    handler: impl Fn(&Conn) -> H,
+    status: impl Fn(Result<(), &Failure>),
+) -> !
+where
+    H: Fn(crate::Link) + Send + 'static,
+{
     let mut tries = Tries::default();
-    let serve = |conn| Serving::start(conn, settings, budget, open.clone(), keeper.clone());
+    let serve = |conn: Conn| {
+        let accept = handler(&conn);
+        Serving::start(conn, accept)
+    };
     let mut returns = Returns::new(node.server.clone());
+    if let Some(first) = &first
+        && first.server() != &returns.home
+    {
+        returns.schedule();
+        announce(&mut node, roam, first.server(), false);
+    }
+    let mut standby: Option<Serving> = None;
     let mut drains: Vec<Serving> = Vec::new();
     let mut next = first.map(serve);
     loop {
         let at = tokio::time::Instant::now();
         let conn = match next.take() {
             Some(conn) => Ok(conn),
-            None => connect(&node).await.map(serve),
+            None => returns.reconnect(&node, &serve).await,
         };
         match conn {
             Ok(serving) => {
                 tries.online();
+                status(Ok(()));
                 let conn = &serving.conn;
                 node.say(Event::info(ONLINE, format!("online at the DERP server {} as {}", node.server, conn.key())));
                 if node.server == returns.home {
+                    if let Some(old) = standby.take() {
+                        // Keep even an idle alternate until the home has served for 30 s.
+                        if tokio::time::timeout(Duration::from_secs(30), conn.ended()).await.is_err() {
+                            old.draining(true);
+                            drains.push(old);
+                        } else if old.conn.why_ended().is_none() {
+                            returns.lost();
+                            returns.schedule();
+                            announce(&mut node, roam, old.conn.server(), false);
+                            next = Some(old);
+                            continue;
+                        }
+                    }
                     conn.ended().await;
                     returns.lost();
                 } else if let Some(home) = returns.until_home(&node, &serve, conn).await {
                     if conn.why_ended().is_none() {
-                        serving.draining(true);
-                        drains.push(serving);
+                        standby = Some(serving);
                     }
-                    announce(&mut node, &roam, &returns.home, true);
+                    announce(&mut node, roam, &returns.home, true);
                     next = Some(home);
                     continue;
                 }
                 let why = conn.why_ended().unwrap_or_else(|| "it closed".to_string());
+                status(Err(&Failure::new(pod_core::Stage::Relay, pod_core::Class::Unavailable, why.clone())));
                 node.say(Event::warn(ENDED, format!("the connection to the DERP server {} ended: {why}", node.server)));
                 if let Some(wait) = tries.ended(conn.restarting(), tokio::time::Instant::now()) {
                     node.say(Event::info(RETRY, format!("connecting again in {} ms", wait.as_millis())));
                     tokio::time::sleep(wait).await;
                     continue;
                 }
+                // No active server remains. Try the first ticket before logging in again elsewhere.
+                if node.server != returns.home
+                    && let Some(home) = returns.probe(&node, &serve, None).await
+                {
+                    announce(&mut node, roam, &returns.home, true);
+                    next = Some(home);
+                    continue;
+                }
             }
             // Within the time to try of a restart, a failure is the home's
             // start: no line.
             Err(why) if tries.failed(at) => {
+                status(Err(&why));
                 node.say(Event::warn(UNREACHABLE, format!("no connection to the DERP server {}: {why}", node.server)));
             }
             Err(_) => {}
@@ -308,7 +367,7 @@ pub async fn serve_roaming<A, O, F>(
                 if node.server == returns.home {
                     returns.schedule();
                 }
-                announce(&mut node, &roam, server, *server == returns.home);
+                announce(&mut node, roam, server, *server == returns.home);
             }
             next = Some(replacement);
             continue;

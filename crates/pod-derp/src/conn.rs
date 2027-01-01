@@ -72,10 +72,11 @@ struct Inner {
     ctl: mpsc::Sender<Vec<u8>>,
     data: mpsc::Sender<Vec<u8>>,
     links: Mutex<HashMap<(Key, LinkId), Arc<Shared>>>,
+    accepting: Mutex<bool>,
     incoming: Option<(mpsc::Sender<Link>, tokio::sync::Mutex<mpsc::Receiver<Link>>)>,
     ended: watch::Sender<Option<String>>,
     idle: tokio::sync::Notify,
-    pong: watch::Sender<Option<[u8; 8]>>,
+    pong: watch::Sender<(u64, bool)>,
     restart: Mutex<Option<Restart>>,
     events: Arc<dyn Events>,
     resets: Mutex<(Instant, u32)>,
@@ -121,10 +122,11 @@ impl Conn {
             ctl,
             data,
             links: Mutex::new(HashMap::new()),
+            accepting: Mutex::new(true),
             incoming,
             ended,
             idle: tokio::sync::Notify::new(),
-            pong: watch::channel(None).0,
+            pong: watch::channel((0, false)).0,
             restart: Mutex::new(None),
             events: setup.events,
             resets: Mutex::new((Instant::now(), 0)),
@@ -233,6 +235,21 @@ impl Conn {
         }
     }
 
+    // Serialize the last idle check and a trial failure with incoming OPEN.
+    pub(crate) fn accepting(&self, value: bool) {
+        *lock(&self.inner.accepting) = value;
+    }
+
+    pub(crate) fn close_if_idle(&self) -> bool {
+        let mut accepting = lock(&self.inner.accepting);
+        if self.links() != 0 {
+            return false;
+        }
+        *accepting = false;
+        self.close();
+        true
+    }
+
     pub(crate) async fn idle(&self) {
         loop {
             let notice = self.inner.idle.notified();
@@ -246,11 +263,12 @@ impl Conn {
     /// A trial must get its own answer, even if a periodic ping just succeeded.
     pub(crate) async fn confirm(&self, limit: Duration) -> bool {
         let mut heard = self.inner.pong.subscribe();
-        let nonce = [0xff; 8];
-        self.inner.pong.send_replace(None);
+        // A late pong from a previous trial must not confirm the next one.
+        let nonce = heard.borrow().0.wrapping_sub(1);
+        self.inner.pong.send_replace((nonce, false));
         let check = async {
-            self.inner.ctl.send(frame::ping(nonce)).await.ok()?;
-            heard.wait_for(|p| *p == Some(nonce)).await.ok()?;
+            self.inner.ctl.send(frame::ping(nonce.to_be_bytes())).await.ok()?;
+            heard.wait_for(|p| *p == (nonce, true)).await.ok()?;
             Some(())
         };
         matches!(tokio::time::timeout(limit, check).await, Ok(Some(())))
@@ -285,8 +303,14 @@ impl Inner {
             Frame::Ping(data) => {
                 let _ = self.ctl.try_send(frame::pong(data));
             }
-            Frame::Pong(data) if data == [0xff; 8] => {
-                self.pong.send_replace(Some(data));
+            Frame::Pong(data) if data[0] & 0x80 != 0 => {
+                self.pong.send_if_modified(|(nonce, heard)| {
+                    if *nonce != u64::from_be_bytes(data) {
+                        return false;
+                    }
+                    *heard = true;
+                    true
+                });
             }
             Frame::Pong(_) | Frame::KeepAlive | Frame::Other { .. } => {}
             Frame::PeerGone { key, reason } => {
@@ -337,6 +361,11 @@ impl Inner {
             self.reset(peer, id, "this end opens links, and takes none");
             return;
         };
+        let accepting = lock(&self.accepting);
+        if !*accepting {
+            self.reset(peer, id, "the node takes no new links on this connection");
+            return;
+        }
         let full = {
             let links = lock(&self.links);
             let from_peer = links.keys().filter(|(from, _)| *from == peer).count();
@@ -348,6 +377,7 @@ impl Inner {
         }
         let shared = Shared::answering(peer, id, now);
         lock(&self.links).insert((peer, id), shared.clone());
+        drop(accepting);
         tokio::spawn(link::drive(shared.clone(), Conn { inner: self.clone() }));
         if sender.try_send(Link::new(shared.clone())).is_err() {
             // The link that came back is dropped: the node takes no more now.

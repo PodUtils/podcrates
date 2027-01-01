@@ -1,0 +1,7 @@
+# pod-derp: a home that does not confirm drops its connection with the links on it: the
+# test of the trial must fail.
+ENTRY=T-4649
+GROUP=derp
+EXPECT='test trial_data \.\.\. FAILED'
+RUN='cargo test -p pod-derp --all-features --test derp_return -- --exact trial_data'
+LIMIT=1800
