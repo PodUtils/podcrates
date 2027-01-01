@@ -36,5 +36,5 @@ pod-testkit = { workspace = true, features = ["schema"] }
 boon = { workspace = true }
 
 [target.'cfg(windows)'.dev-dependencies]
-# A pipe with an owner that the test gives.
-windows-sys = { version = "0.101", features = ["Win32_Security_Authorization"] }
+# A pipe with an owner that the test gives, and the token of its client.
+windows-sys = { version = "0.101", features = ["Win32_Security_Authorization", "Win32_System_Threading"] }

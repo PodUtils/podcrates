@@ -8,6 +8,7 @@
 
 use std::fs::File;
 use std::io::{self, Read, Write};
+use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
@@ -15,7 +16,9 @@ use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
 use windows_sys::Win32::Foundation::{ERROR_OPERATION_ABORTED, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, HANDLE};
-use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX};
+use windows_sys::Win32::Storage::FileSystem::{
+    FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX, SECURITY_IDENTIFICATION,
+};
 use windows_sys::Win32::System::IO::CancelIoEx;
 use windows_sys::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, GetNamedPipeClientProcessId, GetNamedPipeServerProcessId, PIPE_READMODE_BYTE,
@@ -165,6 +168,13 @@ fn instance(name: &[u16], first: bool, attributes: &pod_core::files::PrivateAttr
     Ok(unsafe { File::from_raw_handle(h as _) })
 }
 
+/// The client end of the pipe `name`. Its server can read who the client is,
+/// and cannot act as the client: whose the server is, is known only after the
+/// open.
+fn open(name: &str) -> io::Result<File> {
+    std::fs::OpenOptions::new().read(true).write(true).security_qos_flags(SECURITY_IDENTIFICATION).open(name)
+}
+
 fn peer_of(file: &File) -> Peer {
     let mut pid = 0u32;
     // SAFETY: a pipe handle and a place for the id.
@@ -197,7 +207,7 @@ impl Drop for Server {
     fn drop(&mut self) {
         self.shared.closed.store(true, Ordering::SeqCst);
         // Wake the accept thread, so that it sees the flag and ends.
-        let _ = std::fs::OpenOptions::new().read(true).write(true).open(&self.name);
+        let _ = open(&self.name);
     }
 }
 
@@ -218,19 +228,20 @@ pub fn serve(name: &str, settings: Settings, catalogue: Catalogue) -> io::Result
     let (tx, rx) = mpsc::channel();
     let accept = shared.clone();
     std::thread::spawn(move || {
-        let mut next = Some(first);
+        let mut next = first;
         loop {
-            let file = match next.take().map_or_else(|| instance(&wname, false, &attributes), Ok) {
-                Ok(f) => f,
-                Err(_) => return,
-            };
             // SAFETY: a pipe handle; no overlapped I/O.
-            let ok = unsafe { ConnectNamedPipe(file.as_raw_handle() as HANDLE, std::ptr::null_mut()) } != 0;
-            if !ok && io::Error::last_os_error().raw_os_error() != Some(ERROR_PIPE_CONNECTED as i32) {
-                continue;
-            }
+            let ok = unsafe { ConnectNamedPipe(next.as_raw_handle() as HANDLE, std::ptr::null_mut()) } != 0;
+            let connected = ok || io::Error::last_os_error().raw_os_error() == Some(ERROR_PIPE_CONNECTED as i32);
             if accept.closed.load(Ordering::SeqCst) {
                 return;
+            }
+            // The next instance is there before this one can end: with none,
+            // another process could make a pipe of this name.
+            let Ok(following) = instance(&wname, false, &attributes) else { return };
+            let file = std::mem::replace(&mut next, following);
+            if !connected {
+                continue;
             }
             let peer = peer_of(&file);
             let stream = PipeStream::new(file);
@@ -262,7 +273,7 @@ pub fn connect(name: &str) -> io::Result<PipeStream> {
     let wname = wide(name);
     let mut tries = 0;
     let file = loop {
-        match std::fs::OpenOptions::new().read(true).write(true).open(name) {
+        match open(name) {
             Ok(f) => break f,
             Err(e) if e.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) && tries < 5 => {
                 tries += 1;
