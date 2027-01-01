@@ -290,3 +290,6 @@ overflow-checks = false
 opt-level = 3
 lto = "thin"
 codegen-units = 1
+# The linker leaves the table of the names out for x86_64 alone. It is 2 MB of
+# podportal for aarch64, and no program reads it.
+strip = "symbols"
