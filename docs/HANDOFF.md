@@ -20,7 +20,7 @@ is done. Git and the record keep finished work.
 
 ## Releases
 
-- `v0.102.0` is the release of this tree (`docs/releases/v0.102.0.md`). `v0.101.0` and `v0.100.0` are out
+- `v0.102.0` is out (`docs/releases/v0.102.0.md`, 2027-01-01). `v0.101.0` and `v0.100.0` are out
   (2026-12-30).
 - Earlier releases: `docs/releases/`.
 - The hand-off of a release is a direct message. COORD-187 (#354) stays the open hand-off of `v0.94.0` to
@@ -75,7 +75,7 @@ and keep one row of a schema at `next` (`check-schemas`). Then run `cargo todo c
 
 ## Open follow-ups
 
-- After the push of `v0.102.0`: run `plants.yml`, `nightly.yml`, `services.yml` and `live.yml` on the head of
+- After `v0.102.0`: run `plants.yml`, `nightly.yml`, `services.yml` and `live.yml` on the head of
   `main`.
 - `upstream.yml` is red: the blocks of `pod-core` wait for a review (T-4592).
 - The pull request #346 of Dependabot (`env_logger` 0.11) waits.

@@ -1,10 +1,10 @@
 # Progress
 
-`TODO/INDEX.md` holds 1769 entries: 230 open, 80 partial, 11 blocked, 1448 done.
+`TODO/INDEX.md` holds 1769 entries: 230 open, 82 partial, 11 blocked, 1446 done.
 
 ## State
 
-- The tree holds the release `v0.102.0` (`docs/releases/v0.102.0.md`): the shorter login, the memory work,
+- `v0.102.0` is out (`docs/releases/v0.102.0.md`): the shorter login, the memory work,
   `pod-dial`, and a stopped pair that ends its node on each road. `v0.101.0` and `v0.100.0` are out (2026-12-30).
 - Red on `main` at `46e1d4f6c`: `upstream.yml` (T-4592), `live.yml` (T-4702), `nightly.yml` (T-4591) and
   `services.yml` (a domain of another party, T-4589).
@@ -46,7 +46,8 @@
 
 First, in this order. The local branches are in `docs/HANDOFF.md`, "Local branches that wait".
 
-1. The release of `v0.102.0`, then the runs of `plants.yml`, `nightly.yml`, `services.yml` and `live.yml` on it.
+1. The runs of `plants.yml`, `nightly.yml`, `services.yml` and `live.yml` on `v0.102.0`, and what stays of the
+   Prove of T-4526, T-4557 and T-4560.
 2. The pairs of a consumer: T-4671. The copy engine: T-4672.
 3. The speed of a login and of a program: T-4600, T-4674, T-4675.
 4. The rest of `nightly.yml` (T-4591, T-938, T-4703) and `upstream.yml` (T-4592).

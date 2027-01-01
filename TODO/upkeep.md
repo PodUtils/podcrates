@@ -12217,7 +12217,7 @@ cargo test -p pod-release --all-features --lib keep::tests
 
 ## Done
 
-2027-01-01, commits `2cb345d22` and `1ca56c796`. Both selected sets reproduced the busy file and passed 200 runs each. Test: `keep::tests::rollback_needs_a_kept_binary_that_runs`. At `cd1625c49`, on Linux, the command of the Prove passes.
+2027-01-01, commits `2cb345d22` and `1ca56c796`. Both selected sets reproduced the busy file and passed 200 runs each. Test: `keep::tests::rollback_needs_a_kept_binary_that_runs`. On Linux, at the code of `cd1625c49`, the command of the Prove passes.
 
 # T-4669: A test helper compiles without the features that it needs
 
@@ -12248,7 +12248,7 @@ cargo test -p pod-core -p pod-devtunnel -p pod-offline --all-features
 
 ## Done
 
-2027-01-01, commit `dd4f8344d`. The four lint checks passed two times with the gates. At `cd1625c49`, on Linux, the tests of the Prove pass.
+2027-01-01, commit `dd4f8344d`. The four lint checks passed two times with the gates. On Linux, at the code of `cd1625c49`, the tests of the Prove pass.
 
 # T-4670: The documents of the crates of the relay against their code
 
@@ -12339,7 +12339,7 @@ cargo test -p pod-services-watch --all-features
 
 ## Done
 
-2027-01-01, commit `595d1a620`. Tests: `a_silent_stun_server_is_no_answer`, `a_resolver_with_no_connection_is_no_answer`. At `cd1625c49`, on Linux, the tests of the Prove pass.
+2027-01-01, commit `595d1a620`. Tests: `a_silent_stun_server_is_no_answer`, `a_resolver_with_no_connection_is_no_answer`. On Linux, at the code of `cd1625c49`, the tests of the Prove pass.
 
 # T-4702: `live.yml`: one failed step stops the later ones, and the transit test fails on a 429 of the relay
 
@@ -12432,4 +12432,4 @@ cargo test --locked --workspace --all-features
 
 ## Done
 
-2027-01-01, commits `abd657cea` and `fad5978bf`. At `cd1625c49`, on Linux, the command of the Prove passes.
+2027-01-01, commits `abd657cea` and `fad5978bf`. The command of the Prove passes in the full check of the release commit.

@@ -11206,7 +11206,7 @@ sh scripts/plant-each.sh netstack-end-is-not-told
 **Milestone:** M1
 **Priority:** P1
 **Effort:** M
-**Status:** done
+**Status:** partial
 
 ## Problem
 
@@ -11252,7 +11252,7 @@ sh scripts/plant-each.sh netstack-packet-buffer-not-given-back netstack-broken-s
 
 ## Done
 
-2027-01-01, commits `98ab67dc0`, `485e4f0b3`, `c82effa54` and `c76afdbdc`. The loopback takes its packets from the pool, and a closed socket gives its heap rings of 65,535 bytes and more to the same pool. Measured for 1 GiB on the loopback: 890.70 allocations and 1,088,890 bytes asked for each MiB, now 41.15 and 6,573. The 1,000 open sockets of the consumer show no saving of resident memory. At `cd1625c49`, on Linux, the commands of the Prove pass.
+2027-01-01 (partial), commits `98ab67dc0`, `485e4f0b3`, `c82effa54` and `c76afdbdc`. The loopback takes its packets from the pool, and a closed socket gives its heap rings of 65,535 bytes and more to the same pool. Measured for 1 GiB on the loopback: 890.70 allocations and 1,088,890 bytes asked for each MiB, now 41.15 and 6,573. The 1,000 open sockets of the consumer show no saving of resident memory. On Linux, at the code of `cd1625c49`, the tests of `pod-netstack` pass. What is open: the Miri command and the plants of the Prove on the code of the release.
 
 # T-4574: `pod-netstack`: an abort, a close and the wake of a write can get lost
 

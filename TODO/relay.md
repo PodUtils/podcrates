@@ -18196,7 +18196,7 @@ cargo test -p pod-relay-serve --all-features --test ssh_reverse_restart
 
 ## Done
 
-2027-01-01 (partial), commits `fc8194bac` to `c5d646e72`, `45f7f4b39` and `67058fcd6` with T-4523 in their message. A stream waits for replacement pairs when its caller sets a wait, the client says which limit of a relay it met, and a full node has its own reason. Two local relays and a stand-in carried 2 GiB each way on one stream, also when the active relay was killed and started again. At `cd1625c49`, on Linux, the commands of the Prove pass. What is open: the measure between two machines.
+2027-01-01 (partial), commits `fc8194bac` to `c5d646e72`, `45f7f4b39` and `67058fcd6` with T-4523 in their message. A stream waits for replacement pairs when its caller sets a wait, the client says which limit of a relay it met, and a full node has its own reason. Two local relays and a stand-in carried 2 GiB each way on one stream, also when the active relay was killed and started again. On Linux, at the code of `cd1625c49`, the commands of the Prove pass. What is open: the measure between two machines.
 
 # T-4525: `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json`
 
@@ -18254,7 +18254,7 @@ cargo test -p pod-relay-serve --all-features --test relay_limits --test ssh_forw
 
 ## Done
 
-2027-01-01, commit `eb637c86f`. The public documents of the default relay gave the version 2026-12-29-r1 and no cap of bytes on both roads. At `cd1625c49`, on Linux, the commands of the Prove pass. Test: `crates/pod-relay-serve/tests/ssh_reverse_cap.rs`. Not proven: the enforcement on the default relay; no load went to it.
+2027-01-01, commit `eb637c86f`. The public documents of the default relay gave the version 2026-12-29-r1 and no cap of bytes on both roads. On Linux, at the code of `cd1625c49`, the commands of the Prove pass. Test: `crates/pod-relay-serve/tests/ssh_reverse_cap.rs`. Not proven: the enforcement on the default relay; no load went to it.
 
 # T-4522: `pod-portal`: a server of WebSockets that copies each one to a fixed local target, and `podportal`
 
@@ -18434,7 +18434,7 @@ option in the Worker of the default relay, and the uploads of podnet through it.
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** done
+**Status:** partial
 
 ## Problem
 
@@ -18607,7 +18607,7 @@ Not proven, and not part of this entry's result:
 - The rule on the other roads, and under 768 KiB.
 - The cause of the 1.1 cores of podnet. The sizes above are read, not measured.
 
-2027-01-01, commits `6ae1d67b5` and `4e050b71d`. A sender counts the next payload and the headers of the records when it decides to ask for a sample of the path. Tests: `a_full_floor_window_can_measure_the_path_again` and the test of one-byte records. At `cd1625c49`, on Linux, the commands of the Prove pass, with the four plants. Measured before the last change of the pipe, on one machine of 4 processors over the loopback, 32 transfers of 1 GiB of each of four kinds, the two versions in turn: v0.101.0 crossed 10 s in 2 of 128, the repair in 0 of 128. Medians in seconds, v0.101.0 then the repair: resumable from the node 1.254 and 0.663, from the operator 1.327 and 0.680; sealed from the node 2.128 and 1.719, from the operator 2.248 and 1.762. A second reader with other builds on the same machine saw transfers over 10 s in each build (31, 32 and 30 of 128): a machine under load can still hold a transfer up.
+2027-01-01 (partial), commits `6ae1d67b5` and `4e050b71d`. A sender counts the next payload and the headers of the records when it decides to ask for a sample of the path. Tests: `a_full_floor_window_can_measure_the_path_again` and the test of one-byte records. On Linux, at the code of `cd1625c49`, the `cargo test` commands of the Prove pass. Measured before the last change of the pipe, on one machine of 4 processors over the loopback, 32 transfers of 1 GiB of each of four kinds, the two versions in turn: v0.101.0 crossed 10 s in 2 of 128, the repair in 0 of 128. Medians in seconds, v0.101.0 then the repair: resumable from the node 1.254 and 0.663, from the operator 1.327 and 0.680; sealed from the node 2.128 and 1.719, from the operator 2.248 and 1.762. A second reader with other builds on the same machine saw transfers over 10 s in each build (31, 32 and 30 of 128): a machine under load can still hold a transfer up. What is open: the four plants and the measure `reverse_rate` of the Prove on the code of the release.
 
 # T-4534: `pod-portal`: a stall that comes late, connects refused at a replacement, a head with two readings, and the slot of a stopped client
 
@@ -19558,7 +19558,7 @@ sh scripts/plant-each.sh relay-t4557-a-block-for-each-message
 
 ## Done
 
-2027-01-01 (partial), commits `c5e669b82` to `099980397` with T-4557 in their message, and `cd1625c49`. A session uses its buffers again, reads start small, the handshakes size their buffers, an active pool of `pod-ws` keeps 4 MiB in 128 buffers at most, and the pipe between the layers is a ring of `pod-session` that gives back its spare storage. Measured by a second reader: 1,065,838 bytes asked for each sealed connection of a batch of 32, now 231,160; 475,750 and 148,713 for a resumable one. A write and a read of one byte and of 32 KiB take the time of the duplex stream of Tokio (medians of ten pairs, 0.99 to 1.02). At `cd1625c49`, on Linux, the commands of the Prove pass, with the plant. What is left: in a Tokio runtime with no timer, the tasks of `pod_ws::Pool` and of the pipe that release quiet storage panic; the storage is released at once.
+2027-01-01 (partial), commits `c5e669b82` to `099980397` with T-4557 in their message, and `cd1625c49`. A session uses its buffers again, reads start small, the handshakes size their buffers, an active pool of `pod-ws` keeps 4 MiB in 128 buffers at most, and the pipe between the layers is a ring of `pod-session` that gives back its spare storage. Measured by a second reader: 1,065,838 bytes asked for each sealed connection of a batch of 32, now 231,160; 475,750 and 148,713 for a resumable one. A write and a read of one byte and of 32 KiB take the time of the duplex stream of Tokio (medians of ten pairs, 0.99 to 1.02). On Linux, at the code of `cd1625c49`, the `cargo test` commands of the Prove pass. What is left: the plant of the Prove on the code of the release, and in a Tokio runtime with no timer, the tasks of `pod_ws::Pool` and of the pipe that release quiet storage panic; the storage is released at once.
 
 # T-4581: `pod-relay`: an upload that starts at once is refused before the node is ready
 
@@ -21117,7 +21117,7 @@ cargo test -p pod-e2e --all-features
 
 ## Done
 
-2027-01-01, commits `790c1c36f`, `27fc339ba`, `cf791cbf0`, `a1d6f619b`, `ea5d47b29` and `4ed9d4f74`. A node of v0.101.0 that refuses can be heard as a cut (69) and not as a refusal (77): update the node first. Tests: `crates/pod-ways/tests/login.rs` and `crates/pod-e2e/tests/early.rs`. At `cd1625c49`, on Linux, the commands of the Prove pass. Measured on a road of 60 ms, median of 25: a sealed login 290 ms, now 159 ms. Measured by podnet on one day: 1.432 s with its beta.32, 1.324 s with its beta.31, 1.286 s with these crates; the login is faster than that of beta.31, which is the mark of the Approach.
+2027-01-01, commits `790c1c36f`, `27fc339ba`, `cf791cbf0`, `a1d6f619b`, `ea5d47b29` and `4ed9d4f74` (the last two are proven by the full check of the release commit). A node of v0.101.0 that refuses can be heard as a cut (69) and not as a refusal (77): update the node first. Tests: `crates/pod-ways/tests/login.rs` and `crates/pod-e2e/tests/early.rs`. On Linux, at the code of `cd1625c49`, the commands of the Prove pass. Measured on a road of 60 ms, median of 25: a sealed login 290 ms, now 159 ms. Measured by podnet on one day: 1.432 s with its beta.32, 1.324 s with its beta.31, 1.286 s with these crates; the login is faster than that of beta.31, which is the mark of the Approach.
 
 # T-4663: `pod-e2e`: a constructor of `ends::Node` with admission and door
 
@@ -21317,7 +21317,7 @@ cargo test -p pod-ways --all-features --test choice
 
 ## Done
 
-2027-01-01, commit `c23b7221d`. Test: `a_doubted_road_does_not_hold_the_next_one`. At `cd1625c49`, on Linux, the tests of the Prove pass.
+2027-01-01, commit `c23b7221d`. Test: `a_doubted_road_does_not_hold_the_next_one`. On Linux, at the code of `cd1625c49`, the tests of the Prove pass.
 
 # T-4674: `pod-ways`: a long-lived operator keeps one greeted spare link
 

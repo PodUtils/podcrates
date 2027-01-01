@@ -8961,4 +8961,4 @@ cargo test -p pod-cloudflare --all-features
 
 ## Done
 
-2027-01-01, commit `b1e652880`. A name that is one label too deep is asked again, three issues at most; then the start ends with a protocol failure that says so. Test: `provision_replaces_only_nested_names_within_three_issues`. At `cd1625c49`, on Linux, the command of the Prove passes.
+2027-01-01, commit `b1e652880`. A name that is one label too deep is asked again, three issues at most; then the start ends with a protocol failure that says so. Test: `provision_replaces_only_nested_names_within_three_issues`. On Linux, at the code of `cd1625c49`, the command of the Prove passes.

@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1769 entries: 230 open, 80 partial, 11 blocked, 1448 done.**
+**1769 entries: 230 open, 82 partial, 11 blocked, 1446 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 14 | 33 | 0 | 400 | 447 |
+| P1 | 14 | 35 | 0 | 398 | 447 |
 | P2 | 110 | 26 | 7 | 764 | 907 |
 | P3 | 106 | 19 | 4 | 278 | 407 |
-| **All** | 230 | 80 | 11 | 1448 | 1769 |
+| **All** | 230 | 82 | 11 | 1446 | 1769 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1692,7 +1692,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4523](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream past the limits of a relay's session and past the loss of a relay, and the limits as a document |
 | [T-4524](adapters.md) | P1 | S | M3 | defect | done | `pod-warp`: a new TUN session sends TCP at once, and the caller filters its packets (PodUtils/podnet#1075) |
 | [T-4525](relay.md) | P1 | M | M2 | defect | done | `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json` |
-| [T-4526](relay.md) | P1 | M | M2 | feature | done | `pod-relay`: one stream over the reverse road carries 10 MB/s and more: the relay publishes its queue, and the window follows it |
+| [T-4526](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream over the reverse road carries 10 MB/s and more: the relay publishes its queue, and the window follows it |
 | [T-4527](relay.md) | P1 | S | M2 | feature | done | `pod-relay`: a pair says that its node serves the resumable layer (PodUtils/podnet, item N4) |
 | [T-4528](transport.md) | P2 | M | M1 | defect | open | `pod-ws`: `watch_liveness` counts a client that nobody reads as silent, and the default `bridge` cuts its raw stream at a Close |
 | [T-4529](roads.md) | P1 | L | M4 | feature | done | `podrelay`: nets that the relay does not know before: a signed list for each owner's key, legs by key between its members, and pairs that survive a restart |
@@ -1722,7 +1722,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4557](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`, `pod-session`, `pod-e2e`, `pod-relay`, `podrelay`: a bulk stream asks for large blocks of memory for each message |
 | [T-4558](foundation.md) | P1 | M | M0 | feature | done | `pod-alloc`: one memory allocator for the static Linux binaries, with one pin and one setting |
 | [T-4559](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a reset and a timeout after the end of the read side are invisible |
-| [T-4560](transport.md) | P1 | M | M1 | feature | done | `pod-netstack`: each packet and each closed connection costs new memory |
+| [T-4560](transport.md) | P1 | M | M1 | feature | partial | `pod-netstack`: each packet and each closed connection costs new memory |
 | [T-4561](relay.md) | P1 | M | M4 | feature | done | `pod-relay`, `podrelay`: a wish for the place of a pair, the contract 2026-12-25-r4, and the cause in two refusals |
 | [T-4562](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: an owner check of 1 ms, a hand-over that survives the death of the new server, and the small faults of the third trial |
 | [T-4563](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a segment behind the receive buffer stops the reactor |
