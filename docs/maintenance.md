@@ -228,10 +228,11 @@ A consumer writes the commit of its take as a COORD issue
 ## Talk between sessions
 
 The session of podcrates coordinates the sessions of podrunner (the
-flagship), podssh, podnet and podvm (the owner's rulings "Coordinator" and
-"COORD only"). The owner starts the sessions. The coordinator sends each
-ask and each order by a COORD issue, and sends no direct message. The
-rules of a COORD issue:
+flagship), podssh, podnet and podvm (the owner's ruling "Coordinator").
+An ask or an order goes as a letter through the mailbox of the operator
+session, or as a session message (the owner's ruling "Letters and session
+messages"). What must stay public goes into a COORD issue. The rules of a
+COORD issue:
 
 * Each session writes only to issues of its own repository: the GitHub
   access of a consumer session covers its own repository, and this

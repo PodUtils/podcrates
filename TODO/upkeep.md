@@ -12559,3 +12559,58 @@ Run the test on a real Windows and read `icacls` of the directory after each ste
 ```sh
 cargo test -p pod-core --all-features --test files_win
 ```
+
+# T-4728: `nightly.yml`: `eight_sessions_of_one_process_share_one_connection_to_the_daemon` meets its limit on riscv64
+
+**Source:** `nightly.yml`, 2026-12-31 and 2027-01-01.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test of `crates/pod-relay-serve/tests/ssh_h2.rs` was red two times in the riscv64 job. One time it ran for more than 300 s.
+
+## Premise
+
+- Read: the test moves 4 MiB each way in eight sessions at once, and the job runs under an emulator. A comment of the test gives an earlier case of the same kind.
+- Not known: whether a session stands still or is slow.
+
+## Approach
+
+Print the bytes of each session when the limit is near. If each one moves, take less data under an emulator. If one stands still, repair the road.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test ssh_h2
+```
+
+# T-4729: `pod-link`: `tests/udp_loss.rs` was red one time
+
+**Source:** a run of the tests, 2027-01-01.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A test of `crates/pod-link/tests/udp_loss.rs` was red one time, and no record says which one.
+
+## Premise
+
+- Not known: the test, the host and the cause. The log was not kept.
+
+## Approach
+
+Run the file 400 times on a busy host of four CPUs, and keep the log of each red run. Repair the test or the code. With no red run, close the entry with the numbers.
+
+## Prove
+
+```sh
+cargo test -p pod-link --all-features --test udp_loss
+```

@@ -21862,3 +21862,33 @@ Give the counts in both refusals, and count the life from the ready message.
 ```sh
 cargo test -p pod-session -p pod-portal --all-features
 ```
+
+# T-4727: `pod-session`, `pod-e2e`: the fixed limits of 30 s follow the road
+
+**Source:** podssh, 2027-01-01.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+On the file-host road of podssh each message is a file and a note, and a reader looks for new ones each 2 to 15 s. The layer calls a link dead after 30 s with no answer: 2 of 16 sessions resumed for that alone. Each lost 17 to 39 s and no byte.
+
+## Premise
+
+- Read: `FIRST_BYTE_WAIT` and `HANDSHAKE_LIMIT` of `crates/pod-session/src/client.rs`, `HANDSHAKE_LIMIT` of `far.rs`, `UNADMITTED_WAIT` of `keep/admit.rs` and `HANDSHAKE_LIMIT` of `crates/pod-e2e/src/lib.rs` are 30 s on each road.
+- Measured by podssh, v0.102.0 on that road: a login after 18 s, the first answer of a command after 177 s.
+
+## Approach
+
+Take the round trip of the road from the handshake. The limit for a dead link and for a handshake of a resume is 30 s and a number of round trips above it, with a bound. A fast road keeps its 30 s.
+
+## Prove
+
+A stand-in road that gives each message after 15 s carries 16 sessions, and none resumes. A link that is dead on a fast road is left after 30 s as before.
+
+```sh
+cargo test -p pod-session -p pod-e2e --all-features
+```
