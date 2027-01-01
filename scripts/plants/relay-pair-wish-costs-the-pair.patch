@@ -1,18 +1,19 @@
 diff --git a/crates/pod-relay/src/pair/once.rs b/crates/pod-relay/src/pair/once.rs
+index ab150e8ec..393410f14 100644
 --- a/crates/pod-relay/src/pair/once.rs
 +++ b/crates/pod-relay/src/pair/once.rs
-@@ -27,7 +27,7 @@
- ) -> Result<(Pair, bool), PairError> {
+@@ -51,7 +51,7 @@ pub(super) struct Asked<'a> {
+ 
+ /// Ask for a pair: the pair, and the body of the answer.
+ pub(super) async fn ask(ctx: &PairContext<'_>, asked: Asked<'_>) -> Result<(Pair, Zeroizing<Vec<u8>>), PairError> {
+-    let Asked { once, identity, mut near, token, more, least_ms } = asked;
++    let Asked { once, identity, near, token, more, least_ms } = asked;
      let query = if once { "?once=1" } else { "" };
-     let (host, port) = (&ctx.relay.host, ctx.relay.port);
--    let (mut near, mut again) = (near, false);
-+    let mut again = false;
-     loop {
-         let wish = place::asked(near);
-         let asked =
-@@ -39,7 +39,6 @@
-                 let once = pair.once;
-                 return Ok((pair, once));
+     let (host, port, path) = (&ctx.relay.host, ctx.relay.port, "/v1/pair");
+     let mut again = false;
+@@ -68,7 +68,6 @@ pub(super) async fn ask(ctx: &PairContext<'_>, asked: Asked<'_>) -> Result<(Pair
+                 let body = Zeroizing::new(response.body);
+                 return parse_least(ctx.relay, &body, now_ms(), least_ms).map(|pair| (pair, body));
              }
 -            400 if near.is_some() => near = None,
              409 if !again => again = true,
