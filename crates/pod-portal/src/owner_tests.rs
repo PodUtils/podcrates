@@ -369,13 +369,18 @@ fn a_program_can_be_named_by_its_digest() {
 fn a_process_can_have_more_proofs() {
     let root = root(&[11], &loopback(11), "");
     let process = root.0.join(format!("proc/{PID}"));
-    let (lease, router) = (root.0.join("workspace/lease-1"), root.0.join("workspace/lease-1/in/router"));
-    fs::create_dir_all(router.parent().unwrap()).unwrap();
+    // One directory in the root of the process and here, as a mount makes it.
+    let (lease, router) = (process.join("root/workspace/lease"), root.0.join("workspace/lease-1/in/router"));
+    fs::create_dir_all(lease.join("in")).unwrap();
+    fs::create_dir_all(root.0.join("workspace")).unwrap();
+    std::os::unix::fs::symlink(&lease, root.0.join("workspace/lease-1")).unwrap();
     fs::write(&router, "one").unwrap();
     fs::write(process.join("comm"), "sshd\n").unwrap();
     std::os::unix::fs::symlink(&router, process.join("exe")).unwrap();
-    fs::create_dir_all(process.join("root/workspace")).unwrap();
-    std::os::unix::fs::symlink(&lease, process.join("root/workspace/lease")).unwrap();
+    // The links of the guest: one that stays inside, and one with a path of here.
+    std::os::unix::fs::symlink("/workspace/../workspace/lease", process.join("root/inside")).unwrap();
+    std::os::unix::fs::symlink(&lease, process.join("root/workspace/outside")).unwrap();
+    std::os::unix::fs::symlink("circle", process.join("root/circle")).unwrap();
     let check = |more: &str| {
         let text = format!(r#"{{"lease":"env-1","port":2022,"pid":{PID},"birth":"777",{more}}}"#);
         let owner = Owner::parse(text.as_bytes()).unwrap_or_else(|code| panic!("{code}: {text}"));
@@ -383,7 +388,8 @@ fn a_process_can_have_more_proofs() {
     };
     let runs = r#""runs":["/workspace/lease-1/vm/bin/none","/workspace/lease-1/in/router"]"#;
     let has = r#""root_has":{"at":"/workspace/lease","is":"/workspace/lease-1"}"#;
-    for good in [r#""comm":"sshd""#, runs, has, &format!("{runs},{has}")] {
+    let by_link = r#""root_has":{"at":"/../inside","is":"/workspace/lease-1"}"#;
+    for good in [r#""comm":"sshd""#, runs, has, by_link, &format!("{runs},{has}")] {
         assert_eq!(check(good), Ok(()), "{good}");
     }
     for bad in [
@@ -392,6 +398,8 @@ fn a_process_can_have_more_proofs() {
         r#""root_has":{"at":"/workspace/none","is":"/workspace/lease-1"}"#,
         r#""root_has":{"at":"/workspace/lease","is":"/workspace"}"#,
         r#""root_has":{"at":"/workspace/lease","is":"/none"}"#,
+        r#""root_has":{"at":"/workspace/outside","is":"/workspace/lease-1"}"#,
+        r#""root_has":{"at":"/circle","is":"/workspace/lease-1"}"#,
     ] {
         assert_eq!(check(bad), Err(Code::OwnerChanged), "{bad}");
     }

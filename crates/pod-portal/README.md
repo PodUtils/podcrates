@@ -326,7 +326,7 @@ Each one must be true at each connection, else the code is `owner_changed`:
 | --- | --- |
 | `"comm":"sshd"` | the name of the process (`/proc/PID/comm`). A process can change its own name, so this finds a mistake and no enemy |
 | `"runs":["/PATH",...]` | the process runs the file that is at one of these paths now |
-| `"root_has":{"at":"/PATH","is":"/PATH"}` | `at` in the root of the process (`/proc/PID/root`) is the same file or directory as `is` on this host: the mount of a guest or of a container |
+| `"root_has":{"at":"/PATH","is":"/PATH"}` | `at` in the root of the process (`/proc/PID/root`) is the same file or directory as `is` on this host: the mount of a guest or of a container. A link in that root goes on inside it |
 
 A proof beside `exe` or `exe_sha256`, or one of another form, is
 `owner_file_bad`. A proof that this user cannot read is `owner_unreadable`.
