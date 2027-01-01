@@ -37,7 +37,7 @@ windows-sys = { version = "0.101", features = [
 # A path only: pod-testkit depends on this crate, and cargo publish drops a
 # dev-dependency with no version (scripts/check-publish-order.py).
 pod-testkit = { path = "../pod-testkit" }
-tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "macros", "test-util"] }
+tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "macros", "test-util", "io-std"] }
 # The test of the log schema reads it as JSON.
 serde_json = { workspace = true }
 

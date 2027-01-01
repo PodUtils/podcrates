@@ -76,3 +76,85 @@ async fn throughput() {
         }
     }
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "compares four local readers"]
+fn compare() {
+    use std::process::Command;
+    let (reader_cpu, writer_cpu) = reader_and_writer();
+    for run in 1..=5 {
+        for method in ["blocking", "tokio", "asyncfd", "held"] {
+            let (reader, mut writer) = std::io::pipe().unwrap();
+            let child = Command::new(std::env::current_exe().unwrap())
+                .args(["--ignored", "--exact", "speed::reader", "--nocapture"])
+                .env("PIPE_READER", method)
+                .env("PIPE_CPU", reader_cpu.to_string())
+                .stdin(reader)
+                .spawn()
+                .unwrap();
+            println!("round {run}");
+            let sender = std::thread::spawn(move || {
+                pin(writer_cpu);
+                writer.write_all(&[1]).unwrap();
+                let block = [0x5a; 65536];
+                for _ in 0..16384 {
+                    writer.write_all(&block).unwrap();
+                }
+            });
+            assert!(child.wait_with_output().unwrap().status.success());
+            sender.join().unwrap();
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "child of compare"]
+fn reader() {
+    use std::os::fd::{AsFd, AsRawFd};
+    use tokio::io::unix::AsyncFd;
+    let Ok(method) = std::env::var("PIPE_READER") else { return };
+    pin(std::env::var("PIPE_CPU").unwrap().parse().unwrap());
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let file = std::fs::File::from(std::io::stdin().as_fd().try_clone_to_owned().unwrap());
+        let mut file = &file;
+        let mut stdin = tokio::io::stdin();
+        let mut held = super::HeldStdin::open(Settings::default()).unwrap();
+        if method == "held" {
+            assert_eq!(held.read_u8().await.unwrap(), 1);
+            held.said_yes().unwrap();
+        } else {
+            file.read_exact(&mut [0]).unwrap();
+        }
+        let fd = (method == "asyncfd").then(|| {
+            assert_eq!(unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) }, 0);
+            AsyncFd::new(file.try_clone().unwrap()).unwrap()
+        });
+        let mut block = [0; 65536];
+        let start = Instant::now();
+        let mut total = 0;
+        let mut calls = 0;
+        loop {
+            let n = match method.as_str() {
+                "held" => held.read(&mut block).await.unwrap(),
+                "tokio" => stdin.read(&mut block).await.unwrap(),
+                "asyncfd" => fd
+                    .as_ref()
+                    .unwrap()
+                    .async_io(tokio::io::Interest::READABLE, |mut f| f.read(&mut block))
+                    .await
+                    .unwrap(),
+                _ => file.read(&mut block).unwrap(),
+            };
+            if n == 0 {
+                break;
+            }
+            total += n;
+            calls += 1;
+        }
+        assert_eq!(total, 1 << 30);
+        println!("sample {method} {:.4} GiB/s {calls} reads", 1.0 / start.elapsed().as_secs_f64());
+    });
+}
