@@ -1,10 +1,10 @@
 diff --git a/crates/pod-warp/src/resolver.rs b/crates/pod-warp/src/resolver.rs
-index bdb6d01d1..b5929a660 100644
+index b2d04c9bf..2406cc2c0 100644
 --- a/crates/pod-warp/src/resolver.rs
 +++ b/crates/pod-warp/src/resolver.rs
-@@ -285,7 +285,7 @@ pub(crate) async fn udp_checked(
+@@ -307,7 +307,7 @@ pub(crate) async fn udp_checked(
+                     }
                  }
-                 Ok(Ok((_, from))) => silent &= from != server,
                  Ok(Err(e)) => return Err(e.to_string().into()),
 -                Err(_) => break,
 +                Err(_) => return Ok((Vec::new(), None)),
