@@ -47,7 +47,8 @@ const TROJAN_PASSWORD: &str = "a-password-of-the-fuzz-target";
 /// A Trojan request at a server (`fuzzing::trojan_parse`): the first byte
 /// picks whether the hash of the password goes first, so that the bytes
 /// reach the address. A request that parses is at most `MAX_REQUEST` bytes,
-/// no prefix of it is a request, and a CONNECT writes back to its bytes;
+/// no prefix of it is a request, and a CONNECT writes back to its bytes, but
+/// for an address that came as a name;
 /// bytes of `MAX_REQUEST` or more are never "too short".
 pub fn trojan_request_accept(data: &[u8]) {
     let Some((&pick, rest)) = data.split_first() else { return };
@@ -62,7 +63,9 @@ pub fn trojan_request_accept(data: &[u8]) {
             assert!((60..=MAX_REQUEST).contains(&request.used) && request.used <= bytes.len());
             assert_eq!(trojan_parse(&bytes[..request.used], &password), Ok(Some(request.clone())));
             assert_eq!(trojan_parse(&bytes[..request.used - 1], &password), Ok(None));
-            if request.command == Command::Connect && !request.host.is_empty() {
+            // An address that came as a name is written as an address: other bytes.
+            let name = bytes[59] == 3 && request.host.parse::<std::net::IpAddr>().is_ok();
+            if request.command == Command::Connect && !request.host.is_empty() && !name {
                 let host =
                     if request.host.contains(':') { format!("[{}]", request.host) } else { request.host.clone() };
                 let again = trojan_request(TROJAN_PASSWORD, &host, request.port).expect("a host that parsed writes");
