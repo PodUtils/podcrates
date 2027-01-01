@@ -12,8 +12,9 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite};
 use zeroize::Zeroizing;
 
 use super::{Channel, Start, receive, send};
-use crate::frame::{self, DATA, END, VERDICT};
-use crate::{Error, MAX_EARLY};
+use crate::frame::{self, DATA, END, LENGTH, VERDICT};
+use crate::hold::{self, held};
+use crate::{Error, MAX_EARLY, TAG};
 
 /// How long a node that refused reads on for the end of the refused one's
 /// bytes: the way there and back of a slow road.
@@ -23,6 +24,11 @@ const REFUSED_WAIT: Duration = Duration::from_secs(5);
 const REFUSED_BYTES: u64 = 256 * 1024;
 /// The bytes of one read of the application before the verdict.
 const READ: usize = 4 * 1024;
+/// The bytes of a message on the stream beside those of the application.
+const HEAD: usize = LENGTH + 1 + TAG;
+/// How long an operator whose early data failed to go out looks for the
+/// verdict that came before.
+const LAST_WORD: Duration = Duration::from_secs(5);
 
 /// The node's verdict, the first message after the handshake, from `r`. It
 /// can give the `seed` of the session's tokens of one leg.
@@ -43,20 +49,25 @@ pub(super) async fn verdict<R: AsyncRead + Unpin>(
     }
 }
 
-/// Read what a refused end still sends, and drop it, until its end or a
-/// bound.
+/// Read what a refused end still sends, and drop it, until its end, a bound
+/// or a handover, which does not wait for a session that ends.
 pub(super) async fn drop_rest<R: AsyncRead + Unpin>(r: &mut R) {
     let mut rest = r.take(REFUSED_BYTES);
     let read = async {
         let mut buf = vec![0u8; READ];
         while matches!(rest.read(&mut buf).await, Ok(n) if n > 0) {}
     };
-    let _ = tokio::time::timeout(REFUSED_WAIT, read).await;
+    let hold = hold::current();
+    tokio::select! {
+        _ = tokio::time::timeout(REFUSED_WAIT, read) => {}
+        () = held(hold.as_deref()) => {}
+    }
 }
 
 impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
-    /// The node's verdict, while the first [`MAX_EARLY`] bytes of `app` go out
-    /// as data. The result is where the carry goes on with `app`.
+    /// The node's verdict, while the first bytes of `app` go out as data:
+    /// [`MAX_EARLY`] bytes at most, the head of each message counted. The
+    /// result is where the carry goes on with `app`.
     pub(crate) async fn verdict_beside<A: AsyncRead + Unpin>(&mut self, app: &mut A) -> Result<Start, Error> {
         let Channel { transport, state, sent, received, seed, chunk, .. } = self;
         let (state, chunk) = (&*state, *chunk);
@@ -76,8 +87,15 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Channel<T> {
                     let kind = if n == 0 { END } else { DATA };
                     // A node reads nothing before its verdict: this fits the
                     // pipe under the channel.
-                    send(state, sent, &mut to_node, kind, &plain[..n]).await?;
-                    left -= n;
+                    if let Err(failed) = send(state, sent, &mut to_node, kind, &plain[..n]).await {
+                        // A node that refused and went: its refusal is why.
+                        let said = tokio::time::timeout(LAST_WORD, verdict).await;
+                        return Err(match said {
+                            Ok(Err(Error::Refused(why))) => Error::Refused(why),
+                            _ => failed,
+                        });
+                    }
+                    left = left.saturating_sub(HEAD + n);
                     start.out_ended = n == 0;
                 }
             }
