@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1791 entries: 240 open, 86 partial, 11 blocked, 1454 done.**
+**1794 entries: 243 open, 86 partial, 11 blocked, 1454 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 17 | 36 | 0 | 399 | 452 |
-| P2 | 116 | 29 | 7 | 771 | 923 |
-| P3 | 107 | 19 | 4 | 278 | 408 |
-| **All** | 240 | 86 | 11 | 1454 | 1791 |
+| P2 | 117 | 29 | 7 | 771 | 924 |
+| P3 | 109 | 19 | 4 | 278 | 410 |
+| **All** | 243 | 86 | 11 | 1454 | 1794 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1838,3 +1838,6 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4724](relay.md) | P2 | S | M2 | feature | done | `pod-core`: a program ends the pause of its node early |
 | [T-4725](relay.md) | P2 | S | M2 | feature | open | `pod-ways`: the doors of a `Stand` hear the wake of the program |
 | [T-4726](relay.md) | P3 | S | M2 | defect | open | The refusal of a node gives its counts, and `podportal` counts the life of a server from its first service |
+| [T-4727](relay.md) | P2 | S | M2 | defect | open | `pod-session`, `pod-e2e`: the fixed limits of 30 s follow the road |
+| [T-4728](upkeep.md) | P3 | S | M5 | defect | open | `nightly.yml`: `eight_sessions_of_one_process_share_one_connection_to_the_daemon` meets its limit on riscv64 |
+| [T-4729](upkeep.md) | P3 | S | M5 | defect | open | `pod-link`: `tests/udp_loss.rs` was red one time |

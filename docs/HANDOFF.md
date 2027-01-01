@@ -39,7 +39,7 @@ reader reads each one before its merge. Do not push a branch, and do not use `gi
 | --- | --- |
 | `lease-103` | Labels, owner tokens and a fixed end of relay pairs, and the far end in `podportal` (T-4671). |
 | `copy-103` | `pod-copy` (T-4672). |
-| `resume-103` | A `podportal` session that goes on after a broken WebSocket, not finished (T-4600). |
+| `resume-103` | A `podportal` session that goes on after a broken WebSocket (T-4600). A second reader has it. |
 | `warm-103` | A greeted spare link (T-4674). |
 | `spread-103` | The clients of a deployment spread over its hosts (T-4705). |
 | `retry-after-103`, `retry-103b` | A dial waits as `Retry-After` asks (T-4707). Not on `main`. |
