@@ -433,8 +433,9 @@ where
     // One start: the bytes that go with it go once.
     let mut app = Early::new(app);
     let first = app.beside(dialer.link()).await?;
-    let client = client::start_early(first, settings, &mut OsEntropy, app.held()).await.map_err(Failure::from)?;
-    app.went(app.held().len());
+    let client =
+        client::start_early(first, settings, &mut OsEntropy, app.first(&settings)).await.map_err(Failure::from)?;
+    app.went(app.first(&settings).len());
     let client = client.with_hearing(hearing);
     let connect = |_: &Ended| async move {
         match dialer.link().await {

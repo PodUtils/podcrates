@@ -65,9 +65,19 @@ impl<A> Early<A> {
         &self.held
     }
 
-    /// The first `n` bytes held went out: a session took them.
+    /// The bytes held that fit one start of a session of `settings`, for a
+    /// caller that starts one time.
+    pub fn first(&self, settings: &Settings) -> &[u8] {
+        &self.held[..self.held.len().min(most(settings))]
+    }
+
+    /// The first `n` bytes held went out: a session took them. With none
+    /// left, their memory goes too.
     pub fn went(&mut self, n: usize) {
         self.held.drain(..n.min(self.held.len()));
+        if self.held.is_empty() {
+            self.held = Vec::new();
+        }
     }
 }
 
@@ -100,9 +110,6 @@ impl<A: AsyncRead + Unpin> AsyncRead for Early<A> {
             let n = self.held.len().min(buf.remaining());
             buf.put_slice(&self.held[..n]);
             self.went(n);
-            if self.held.is_empty() {
-                self.held = Vec::new();
-            }
             return Poll::Ready(Ok(()));
         }
         if let Some(failed) = self.failed.take() {
@@ -129,6 +136,12 @@ impl<A: AsyncWrite + Unpin> AsyncWrite for Early<A> {
     }
 }
 
+/// The most first bytes of a session of `settings`: its replay buffer keeps
+/// them.
+fn most(settings: &Settings) -> usize {
+    EARLY_DATA.min(settings.replay_capacity)
+}
+
 /// The bytes of `open` and of `first` behind it, for one write. Only a new
 /// session has first bytes, and they fit its replay buffer.
 pub(crate) fn flight(open: &Record, first: &[u8], settings: &Settings) -> io::Result<Vec<u8>> {
@@ -137,7 +150,7 @@ pub(crate) fn flight(open: &Record, first: &[u8], settings: &Settings) -> io::Re
         return Ok(out);
     }
     let new = matches!(open, Record::Open { opening: super::record::Opening::New { .. }, .. });
-    let most = EARLY_DATA.min(settings.replay_capacity);
+    let most = most(settings);
     if !new || first.len() > most {
         let why = format!("{} first bytes, where a new session takes {most} with its opening", first.len());
         return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
@@ -195,10 +208,21 @@ mod tests {
         user.shutdown().await.unwrap();
         early.beside(tokio::time::sleep(std::time::Duration::from_secs(1))).await;
         assert_eq!(early.held().len(), EARLY_DATA, "no more than the bound");
+        let small = Settings { replay_capacity: 100, ..Settings::default() };
+        assert_eq!((early.first(&small).len(), early.first(&Settings::default()).len()), (100, EARLY_DATA));
         let mut all = Vec::new();
         early.read_to_end(&mut all).await.unwrap();
         assert_eq!(all, [7; 2 * EARLY_DATA]);
         early.beside(std::future::ready(())).await;
         assert_eq!(early.read(&mut [0; 9]).await.unwrap(), 0, "the end stays the end");
+    }
+
+    /// A session that took each byte held leaves no memory of them.
+    #[tokio::test(start_paused = true)]
+    async fn the_bytes_that_went_leave_no_memory() {
+        let mut early = Early::new(&[7u8; EARLY_DATA][..]);
+        early.beside(tokio::time::sleep(std::time::Duration::from_secs(1))).await;
+        early.went(EARLY_DATA);
+        assert_eq!(early.held.capacity(), 0);
     }
 }

@@ -176,11 +176,11 @@ where
         Ok(link) => link,
         Err(failure) => return HeldEnd::Failed(failure),
     };
-    let client = match client::start_early(first, held.settings, &mut OsEntropy, app.held()).await {
+    let client = match client::start_early(first, held.settings, &mut OsEntropy, app.first(&held.settings)).await {
         Ok(client) => client,
         Err(e) => return HeldEnd::Failed(e.into()),
     };
-    app.went(app.held().len());
+    app.went(app.first(&held.settings).len());
     // The dial that ended the resumes, for its class.
     let stopped: Arc<Mutex<Option<Failure>>> = Arc::default();
     let connect = |_: &Ended| {
