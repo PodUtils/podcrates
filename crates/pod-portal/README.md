@@ -293,6 +293,10 @@ session of an operator to one local target.
 `podportal connect` carries one session on its standard input and output, as the
 ProxyCommand of an SSH client. `docs/stdio-resume.md` has its promise: what the
 bytes do over a lost link, and that each exit code but 0 and 74 moved no byte.
+It reads its input while it connects, so that the first line of SSH saves a round
+trip: a failure after that is 74, and its line has `cause=WORD;`. With
+`--hold-stdin` it reads nothing before the node took the session, and a failure to
+start has the code of its cause.
 
 Both take the first one of `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY` and
 `http_proxy` that is set, but for a host of `NO_PROXY`. The proxy can be

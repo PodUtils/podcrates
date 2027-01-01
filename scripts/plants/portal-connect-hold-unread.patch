@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/bin/podportal/connect.rs b/crates/pod-portal/src/bin/podportal/connect.rs
+index 46a629383..6dc626184 100644
+--- a/crates/pod-portal/src/bin/podportal/connect.rs
++++ b/crates/pod-portal/src/bin/podportal/connect.rs
+@@ -188,7 +188,7 @@ pub fn run(flags: &ConnectFlags, given: Option<Zeroizing<String>>) -> Result<i32
+     let several = Several::new(config).map_err(road::config)?;
+     let ended = runtime.block_on(async {
+         let settings = Settings { require_layer: true, half_close: true, ..Settings::default() };
+-        let held = match flags.hold_stdin {
++        let held = match flags.hold_stdin && several.said().len() > 1 {
+             true => Some(several.start(settings).await.map_err(|e| missed(&e))?),
+             false => None,
+         };

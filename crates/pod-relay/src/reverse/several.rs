@@ -36,6 +36,7 @@ use std::time::Duration;
 
 use pod_core::{Class, Stage};
 use pod_session::client::{self, Client, ClientError};
+use pod_session::early::{Early, ssh_line};
 use pod_session::resume::{self, Note};
 use pod_session::{End, Ended, Hearing, OsEntropy, Settings};
 use pod_ws::{ConnectError, DialError, Trust};
@@ -359,14 +360,42 @@ impl Several {
     /// gives way to the next one can have given them to the node already, so
     /// give bytes that do no harm twice.
     pub async fn start_early(&self, settings: Settings, first: &[u8]) -> Result<Session, NotStarted> {
+        self.started(settings, &mut Early::new(tokio::io::empty()), Some(first)).await
+    }
+
+    /// [`Several::start`], and `app` is read while the leg opens. Its first line
+    /// of SSH goes with the opening when it is there by then, and nothing waits
+    /// for it. Any other bytes stay in `app`, which goes to [`Session::carry`]
+    /// after a start and has each byte after a failed one.
+    pub async fn start_beside<A>(&self, settings: Settings, app: &mut Early<A>) -> Result<Session, NotStarted>
+    where
+        A: AsyncRead + Unpin,
+    {
+        let session = self.started(settings, app, None).await?;
+        // Nothing reads `app` from the opening on: this is the line that went.
+        app.went(ssh_line(app.held()).len());
+        Ok(session)
+    }
+
+    /// `given` goes with the opening, else the first line of SSH in `app`.
+    async fn started<A>(
+        &self,
+        settings: Settings,
+        app: &mut Early<A>,
+        given: Option<&[u8]>,
+    ) -> Result<Session, NotStarted>
+    where
+        A: AsyncRead + Unpin,
+    {
         let legs = Arc::new(Legs::new(self.relays.clone(), self.replacement_wait));
         let mut last = None;
         for _ in 0..self.relays.count() {
-            let link = match legs.open(false).await {
+            let link = match app.beside(legs.open(false)).await {
                 Ok(Some(link)) => link,
                 Ok(None) => break,
                 Err(missed) => return Err(last.unwrap_or(NotStarted::Missed(missed))),
             };
+            let first = given.unwrap_or_else(|| ssh_line(app.held()));
             match client::start_early(link, self.now(settings), &mut OsEntropy, first).await {
                 Ok(client) => {
                     legs.took(false);

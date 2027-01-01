@@ -13,6 +13,8 @@ It prints one JSON object for each of these:
 * the memory of podrelay with no pair, with --waiting labelled pairs, and with a
   node at each of them, and the memory of one node;
 * the time of the list and of the revoke of these labels, and what the nodes did;
+* the time from the start of `connect` to the answer to the first line of an SSH
+  client, with the line in the opening and with --hold-stdin;
 * the speed from the node and to it, of one stream, of eight streams on eight
   pairs of one label, and of eight streams on one pair.
 
@@ -144,12 +146,17 @@ def node(podportal, relay, pair, target):
 
 
 async def target(size):
-    """Take a byte: `d` gives `size` bytes, `u` takes them and says so."""
+    """Take a byte: `d` gives `size` bytes, `u` takes them and says so, `S` gives its line back."""
     block = secrets.token_bytes(MIB)
 
     async def serve(reader, writer):
         try:
-            if await reader.readexactly(1) == b"d":
+            first = await reader.readexactly(1)
+            if first == b"S":
+                writer.write(first + await reader.readline())
+                await writer.drain()
+                await reader.read()
+            elif first == b"d":
                 for _ in range(size // MIB):
                     writer.write(block)
                     await writer.drain()
@@ -207,6 +214,30 @@ async def speed(args, relay, way, port, streams, pairs, down):
     }), flush=True)
 
 
+async def first_line(args, relay, way, port):
+    (pair, operator), line = relay.pair("line", way.port), b"SSH-2.0-a_client\r\n"
+    at_node = await asyncio.to_thread(node, args.podportal, relay, pair, port)
+
+    def once(flags):
+        started = time.monotonic()
+        child = program(args.podportal, relay, ["connect", *flags], operator, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        child.stdin.write(line)
+        child.stdin.flush()
+        whole = child.stdout.readline() == line
+        ended = time.monotonic()
+        child.stdin.close()
+        return 1000 * (ended - started) if whole and child.wait() == 0 else float("nan")
+
+    rows = {"early": [], "held": []}
+    for _ in range(10):
+        rows["early"].append(await asyncio.to_thread(once, []))
+        rows["held"].append(await asyncio.to_thread(once, ["--hold-stdin"]))
+    relay.ask("POST", "/v1/labels/line/revoke", {}, relay.owner)
+    await asyncio.to_thread(at_node.wait)
+    print(json.dumps({"measure": "first_line", "round_trip_ms": 2 * args.delay,
+                      **{f"{name}_ms_middle": round(sorted(each)[5], 1) for name, each in rows.items()}}), flush=True)
+
+
 async def waiting(args, relay, way, port):
     pid = relay.process.pid
     rows = {"measure": "waiting", "pairs": args.waiting, "relay_kib_before": memory(pid)}
@@ -245,6 +276,7 @@ async def run(args):
             port = await target(args.mib * MIB)
             # First: the buffers of a copy stay in the memory of the relay for a time.
             await waiting(args, relay, way, port)
+            await first_line(args, relay, way, port)
             for streams, pairs in ((1, 1), (8, 8), (8, 1)):
                 for down in (True, False):
                     await speed(args, relay, way, port, streams, pairs, down)

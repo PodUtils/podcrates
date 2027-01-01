@@ -242,7 +242,14 @@ of the pair now, in milliseconds since the epoch.
 podportal connect carries one session on its standard input and output. Each
 exit code but 0 and 74 is a promise: no byte of the input was read, and none
 was written to the output. The caller can then take another way with the same
-streams. After the first byte moved, each failure has the exit code 74.
+streams. After the first byte moved, each failure has the exit code 74, and
+its line has cause= with the word of the cause.
+.PP
+podportal connect reads its input while it connects. The first line of an SSH
+client goes with the opening of the session, which saves a round trip. So a
+failure to start is a 74 when the client wrote its line. With \-\-hold\-stdin,
+podportal reads nothing before the node took the session. Use it when you have
+a second way for the same streams.
 .PP
 podportal node and podportal connect write no name of the relay, no name of a
 proxy and no token.
@@ -503,6 +510,11 @@ Usage: \fBpodportal connect [OPTIONS]\fR
 \fB\-\-pair\-file\fR \fIFILE\fR
 The operator's part of the pair, a private file. PODPORTAL_PAIR can hold it in
 place of a file.
+.TP
+\fB\-\-hold\-stdin\fR
+Read nothing from the standard input before the node took the session. It
+costs one round trip. A failure before that has the exit code of its cause,
+and another way can take the same input.
 .TP
 \fB\-\-ca\-file\fR \fIFILE\fR
 Trust only the CA certificates of this PEM file, for the relay and for an

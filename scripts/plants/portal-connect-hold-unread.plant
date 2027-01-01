@@ -1,0 +1,6 @@
+# --hold-stdin changes nothing: a start that failed took the first line of the
+# client, and its second way has none.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test a_code_of_a_cause_says_that_no_byte_moved \.\.\. FAILED'
+RUN='cargo test -p pod-portal --all-features --test node -- a_code_of_a_cause_says_that_no_byte_moved --exact'

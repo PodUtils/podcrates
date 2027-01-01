@@ -118,11 +118,11 @@ impl Road {
         node
     }
 
-    fn connect(&self, pair: &Pair, input: Stdio) -> Ended {
+    fn connect(&self, pair: &Pair, input: Stdio, flags: &[&str]) -> Ended {
         let file = PathBuf::from(self.dir.path("operator"));
         let _ = std::fs::remove_file(&file);
         pair::write_operator_file(&file, pair).unwrap();
-        let mut command = self.command(&["connect", "--pair-file", file.to_str().unwrap()]);
+        let mut command = self.command(&[&["connect", "--pair-file", file.to_str().unwrap()], flags].concat());
         Ended(command.stdin(input).spawn().unwrap())
     }
 }
@@ -219,6 +219,23 @@ fn pattern(len: usize) -> Vec<u8> {
     (0..len as u32).map(|n| (n.wrapping_mul(2_654_435_761) >> 24) as u8).collect()
 }
 
+/// The exit code and the words of an operator of `pair` with the first line of
+/// SSH on its input, and what it left there.
+fn spent(road: &Road, pair: &Pair, flags: &[&str]) -> (Option<i32>, String, String) {
+    let (mut reader, mut writer) = std::io::pipe().unwrap();
+    writer.write_all(b"SSH-2.0-test\r\n").unwrap();
+    drop(writer);
+    let input: OwnedFd = reader.try_clone().unwrap().into();
+    let mut operator = road.connect(pair, input.into(), flags);
+    let mut out = Vec::new();
+    operator.0.stdout.take().unwrap().read_to_end(&mut out).unwrap();
+    assert!(out.is_empty());
+    let (ended, said) = operator.end();
+    let mut left = String::new();
+    reader.read_to_string(&mut left).unwrap();
+    (ended, said, left)
+}
+
 /// The bytes come back whole over cuts of each link, and exit 0 follows the end
 /// of the input. A new owner of the target needs no new pair: the next session
 /// has it, and a wrong owner gets none.
@@ -235,7 +252,7 @@ async fn a_session_is_whole_over_cuts_and_its_target_is_checked_each_time() {
     owned_by(&file, &owner);
     let mut node = road.node(&pair, &["--to", &to, "--to-owner", &file, "--sessions", "4", "--keep", "60s"]);
 
-    let mut operator = road.connect(&pair, Stdio::piped());
+    let mut operator = road.connect(&pair, Stdio::piped(), &[]);
     let (mut input, mut output) = (operator.0.stdin.take().unwrap(), operator.0.stdout.take().unwrap());
     let sent = pattern(24 * MIB);
     let all = sent.clone();
@@ -267,12 +284,12 @@ async fn a_session_is_whole_over_cuts_and_its_target_is_checked_each_time() {
         (json!({ "port": 1, "pid": 1, "birth": "1" }), "owner_changed"),
     ] {
         owned_by(&file, &wrong);
-        let mut operator = road.connect(&pair, Stdio::null());
+        let mut operator = road.connect(&pair, Stdio::null(), &[]);
         let (ended, said) = operator.end();
         assert!(ended != Some(0) && said.contains(code), "{wrong}: {ended:?} {said}");
     }
     owned_by(&file, &owner);
-    let mut operator = road.connect(&pair, Stdio::piped());
+    let mut operator = road.connect(&pair, Stdio::piped(), &[]);
     operator.0.stdin.take().unwrap().write_all(b"again").unwrap();
     let mut said = String::new();
     operator.0.stdout.take().unwrap().read_to_string(&mut said).unwrap();
@@ -292,19 +309,18 @@ async fn a_code_of_a_cause_says_that_no_byte_moved() {
     road.ssh.pairs.end(&gone.name, 1001, "operator stopped reverse relay");
     let (_, mut nowhere) = road.pair(None);
     nowhere.relay.port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    for (pair, code) in [(&absent, 75), (&stopped, 77), (&nowhere, 69)] {
-        let (mut reader, mut writer) = std::io::pipe().unwrap();
-        writer.write_all(b"SSH-2.0-test\r\n").unwrap();
-        drop(writer);
-        let input: OwnedFd = reader.try_clone().unwrap().into();
-        let mut operator = road.connect(pair, input.into());
-        let mut out = Vec::new();
-        operator.0.stdout.take().unwrap().read_to_end(&mut out).unwrap();
-        let (ended, said) = operator.end();
-        assert_eq!((ended, out.len()), (Some(code), 0), "{said}");
-        let mut left = String::new();
-        reader.read_to_string(&mut left).unwrap();
-        assert_eq!(left, "SSH-2.0-test\r\n", "{code}: the input is untouched");
+    for (pair, code, cause) in [(&absent, 75, "tempfail"), (&stopped, 77, "refused"), (&nowhere, 69, "unavailable")] {
+        let (ended, said, left) = spent(&road, pair, &["--hold-stdin"]);
+        assert_eq!((ended, left.as_str()), (Some(code), "SSH-2.0-test\r\n"), "the input is untouched: {said}");
+        assert!(!said.contains("cause="), "{said}");
+        // The line was read for the opening: the code makes no promise.
+        let (ended, said, left) = spent(&road, pair, &[]);
+        assert_eq!((ended, left.as_str()), (Some(74), ""), "{said}");
+        assert!(said.contains(&format!("cause={cause};")), "{said}");
+        // An input with no byte yet gave none.
+        let mut idle = road.connect(pair, Stdio::piped(), &[]);
+        let (_open, (ended, said)) = (idle.0.stdin.take(), idle.end());
+        assert_eq!(ended, Some(code), "{said}");
     }
     let mut bad = road.command(&["connect"]);
     let mut bad = Ended(bad.env("PODPORTAL_PAIR", "{}").spawn().unwrap());
@@ -314,13 +330,13 @@ async fn a_code_of_a_cause_says_that_no_byte_moved() {
 
     let (made, pair) = road.pair(None);
     let mut node = road.node(&pair, &["--to", &to]);
-    let mut operator = road.connect(&pair, Stdio::piped());
+    let mut operator = road.connect(&pair, Stdio::piped(), &[]);
     let mut input = operator.0.stdin.take().unwrap();
     input.write_all(b"one").unwrap();
     operator.0.stdout.as_mut().unwrap().read_exact(&mut [0; 3]).unwrap();
     road.ssh.pairs.end(&made.name, 1001, "operator stopped reverse relay");
     let (ended, said) = operator.end();
-    assert!(ended == Some(74) && said.contains("a part of the bytes can have arrived"), "{ended:?} {said}");
+    assert!(ended == Some(74) && said.contains("cause=refused;"), "{ended:?} {said}");
     let (ended, said) = node.child.end();
     assert!(ended == Some(77) && said.contains("the owner ended the pair"), "{ended:?} {said}");
 }
@@ -335,7 +351,7 @@ async fn a_signal_frees_the_place_of_the_session() {
     let (port, _) = echo().await;
     let _node = road.node(&pair, &["--to", &format!("127.0.0.1:{port}"), "--sessions", "1"]);
     for signal in [libc::SIGHUP, libc::SIGTERM, libc::SIGINT, 0] {
-        let mut operator = road.connect(&pair, Stdio::piped());
+        let mut operator = road.connect(&pair, Stdio::piped(), &[]);
         let mut input = operator.0.stdin.take().unwrap();
         input.write_all(b"one").unwrap();
         let read = operator.0.stdout.as_mut().unwrap().read_exact(&mut [0; 3]);

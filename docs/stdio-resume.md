@@ -36,7 +36,7 @@ other program of PodUtils that does the same keeps it too: an operator of
 | 75 | no node is there, or it has no room: try again later | no |
 | 77 | the pair ended, or the relay refused its token | no |
 | 78 | the pair, the proxy or the trust cannot be used as it is set | no |
-| 74 | the session failed after its first byte | yes |
+| 74 | the session failed after a byte was read or written | yes |
 
 * Each code but 0 and 74 is a promise: the program read no byte of its input and
   wrote none to its output. The caller can take another way with the same
@@ -45,6 +45,10 @@ other program of PodUtils that does the same keeps it too: an operator of
 * After the first byte moved, in one direction or the other, each failure is 74.
   A part of the bytes can have arrived, and the caller cannot know how many. It
   starts again only what it can repeat.
+* The line of a 74 starts with the word of its class, and then has
+  `cause=WORD;`: `unavailable`, `tempfail`, `timeout`, `refused`, `protocol`, or
+  another name of a class of `pod-core`. It is one fixed word, so a program can
+  read it. `refused` is final: the pair is over.
 * 0 does not say that the program behind the target used the bytes. That is the
   work of the protocol above: SSH does it.
 * A client of SSH writes its first line at once. A target that refuses after the
@@ -55,7 +59,20 @@ hears the end of the session, and its place is free. An SSH client sends one to
 its ProxyCommand. A program that is killed cannot say this: the node then keeps
 the session until its deadline.
 
-A program that keeps this promise must not read ahead. A blocked read can take
-bytes in the moment in which the session fails, and nobody has them then.
-`podportal connect` waits until the input has bytes, and takes them under a lock
-that the end of the session takes too.
+## The first line goes early
+
+An SSH client writes its first line at once. So the program reads its input while
+it connects, and the line `SSH-...` goes to the node with the opening of the
+session: the login is one round trip shorter. Only this line goes early, and it
+does no harm twice. All other bytes wait for the word of the node.
+
+Then a start that fails has read a byte, and its code is 74 with the cause. A
+start that fails before the client wrote a byte has the code of its cause.
+
+`--hold-stdin` reads nothing before the node took the session. It costs the round
+trip, and each failure to start has the code of its cause. Give it where there is
+a second way for the same streams. The flag has this name in each program.
+
+A program must know if it read a byte. A blocked read can take bytes in the
+moment in which the session fails. `podportal connect` waits until the input has
+bytes, and takes them under a lock that the end of the session takes too.

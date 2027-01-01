@@ -4,7 +4,11 @@
 //! The exit codes make a promise. Each code but 0 and 74 says that no byte of
 //! the standard input was read and none of the standard output was written, so
 //! the caller can take another way with the same streams. After the first byte
-//! moved, each failure is 74.
+//! moved, each failure is 74, and `cause=` in its line has the word of the cause.
+//!
+//! The input is read while the relay is asked, so that the first line of SSH
+//! goes with the opening of the session: a round trip sooner. So most failures
+//! are 74. With `--hold-stdin` no byte moves before the node took the session.
 //!
 //! SIGHUP, which an SSH client sends its ProxyCommand at its exit, SIGTERM and
 //! SIGINT end the input. So the node hears the end of the session, and does not
@@ -24,7 +28,8 @@ use pod_relay::pair::parse_operator_part;
 use pod_relay::reverse::several::{Config, NotStarted, Place, Session, Several};
 use pod_relay::reverse::{OperatorLimits, Wire};
 use pod_session::client::Outcome;
-use pod_session::{End, Settings};
+use pod_session::early::Early;
+use pod_session::{End, GiveUp, Settings};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
@@ -44,6 +49,11 @@ pub struct ConnectFlags {
     /// in place of a file.
     #[arg(long, value_name = "FILE")]
     pub pair_file: Option<PathBuf>,
+    /// Read nothing from the standard input before the node took the session. It
+    /// costs one round trip. A failure before that has the exit code of its cause,
+    /// and another way can take the same input.
+    #[arg(long)]
+    pub hold_stdin: bool,
     #[command(flatten)]
     pub way: WayFlags,
 }
@@ -178,10 +188,17 @@ pub fn run(flags: &ConnectFlags, given: Option<Zeroizing<String>>) -> Result<i32
     let several = Several::new(config).map_err(road::config)?;
     let ended = runtime.block_on(async {
         let settings = Settings { require_layer: true, half_close: true, ..Settings::default() };
-        let session = several.start(settings).await.map_err(|e| missed(&e))?;
+        let held = match flags.hold_stdin {
+            true => Some(several.start(settings).await.map_err(|e| missed(&e))?),
+            false => None,
+        };
         let (input, end) = Input::start(gate.clone()).map_err(internal)?;
-        let output = Output { out: tokio::io::stdout(), gate: gate.clone() };
-        let carried = carried(session, tokio::io::join(input, output));
+        let mut app = Early::new(tokio::io::join(input, Output { out: tokio::io::stdout(), gate: gate.clone() }));
+        let session = match held {
+            Some(session) => session,
+            None => several.start_beside(settings, &mut app).await.map_err(|e| missed(&e))?,
+        };
+        let carried = carried(session, app);
         tokio::pin!(carried);
         tokio::select! {
             ended = &mut carried => return ended,
@@ -208,7 +225,10 @@ pub fn run(flags: &ConnectFlags, given: Option<Zeroizing<String>>) -> Result<i32
         Err(failure) if moved => Err(Failure::caused(
             Stage::Session,
             Class::IoErr,
-            "the session ended after its first byte; a part of the bytes can have arrived",
+            format!(
+                "cause={}; a byte of the input or the output moved, and a part of them can have arrived",
+                failure.class.name()
+            ),
             failure,
         )),
         Err(failure) => Err(failure),
@@ -239,6 +259,13 @@ where
             // The words of the node: a refusal of its target names no path.
             End::Closed(why) if why.is_empty() => Ok(()),
             End::Closed(why) => failed(Class::Unavailable, &format!("the node ended the session: {why}")),
+            // `Stopped`: no relay holds the pair any more.
+            End::GaveUp(gave) if matches!(gave.cause, GiveUp::Stopped | GiveUp::Refused) => {
+                failed(Class::Refused, "the pair of the session is over, or the node refused it")
+            }
+            End::GaveUp(gave) if gave.cause == GiveUp::WindowEnded => {
+                failed(Class::Timeout, "no new link carried the session on in time")
+            }
             _ => failed(Class::Unavailable, "no new link carried the session on"),
         },
         _ => failed(Class::Protocol, "the node has no resumable session"),
