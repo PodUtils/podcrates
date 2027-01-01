@@ -224,3 +224,7 @@ async fn named_byte_pipe_previews_then_commits() {
     held.said_yes().unwrap();
     assert_eq!(held.read_u8().await.unwrap(), b'k');
 }
+
+#[cfg(any(target_os = "linux", windows))]
+#[path = "proxy_command/speed.rs"]
+mod speed;
