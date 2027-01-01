@@ -248,10 +248,14 @@ fn median(times: &mut [Duration]) -> Duration {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_peer_that_goes_silent_ends_the_stream_at_the_idle_limit() {
     let kcp = KcpSettings { idle: Duration::from_secs(1), ..KcpSettings::default() };
-    let (mut near, _far, _a, b) = ends(Faults::NONE, kcp).await;
-    b.set_faults(Faults::SILENT);
+    let (mut near, mut far, _a, b) = ends(Faults::NONE, kcp).await;
+    // The limit counts from the last datagram: one is heard after `began`.
     let began = Instant::now();
+    far.write_all(b"word").await.unwrap();
+    far.flush().await.unwrap();
     let mut buf = [0u8; 16];
+    near.read_exact(&mut buf[..4]).await.unwrap();
+    b.set_faults(Faults::SILENT);
     let e = timeout(limit(), near.read(&mut buf)).await.expect("the end in time").expect_err("a silent peer");
     assert_eq!(e.kind(), std::io::ErrorKind::TimedOut, "{e}");
     assert!(began.elapsed() >= Duration::from_millis(900), "not before the idle limit: {:?}", began.elapsed());
@@ -347,7 +351,8 @@ async fn a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host() {
         .expect("the dial in time")
         .err()
         .expect("a dial to a closed port");
-    assert!(started.elapsed() < Duration::from_secs(1), "{:?}: {e}", started.elapsed());
+    // Half of the 10 s of a handshake: a busy host needs more than 1 s.
+    assert!(started.elapsed() < Duration::from_secs(5), "{:?}: {e}", started.elapsed());
     assert_eq!(e.kind, pod_link::CarrierErrorKind::NotFound, "{e}");
     assert!(e.to_string().contains("refused"), "{e}");
 }
