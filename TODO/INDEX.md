@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1801 entries: 246 open, 86 partial, 11 blocked, 1458 done.**
+**1801 entries: 246 open, 84 partial, 11 blocked, 1460 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 16 | 36 | 0 | 400 | 452 |
+| P1 | 16 | 34 | 0 | 402 | 452 |
 | P2 | 121 | 29 | 7 | 773 | 930 |
 | P3 | 109 | 19 | 4 | 279 | 411 |
-| **All** | 246 | 86 | 11 | 1458 | 1801 |
+| **All** | 246 | 84 | 11 | 1460 | 1801 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
