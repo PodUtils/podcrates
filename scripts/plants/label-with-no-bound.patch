@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-core/src/ssh/pairs/labels.rs b/crates/pod-relay-core/src/ssh/pairs/labels.rs
+index 2495ea093..d07b924f9 100644
+--- a/crates/pod-relay-core/src/ssh/pairs/labels.rs
++++ b/crates/pod-relay-core/src/ssh/pairs/labels.rs
+@@ -77,7 +77,7 @@ pub struct Revoked {
+ pub(super) fn past<S: Sockets>(map: &BTreeMap<String, Arc<Pair<S>>>, label: &Label) -> Option<&'static str> {
+     let of_owner = map.values().filter_map(|pair| pair.label.as_ref()).filter(|held| held.owner == label.owner);
+     let (all, same) = of_owner.fold((0, 0), |(all, same), held| (all + 1, same + usize::from(held.name == label.name)));
+-    match (same >= PER_LABEL, all >= PER_OWNER) {
++    match (same > usize::MAX - 1, all > usize::MAX - 1) {
+         (true, _) => Some("label"),
+         (false, true) => Some("owner"),
+         (false, false) => None,

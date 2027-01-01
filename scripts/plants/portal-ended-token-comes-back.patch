@@ -1,13 +1,13 @@
 diff --git a/crates/pod-portal/src/bin/podportal/replace.rs b/crates/pod-portal/src/bin/podportal/replace.rs
-index 85075488..6ea11aa9 100644
+index dd2ed45db..8baa203a1 100644
 --- a/crates/pod-portal/src/bin/podportal/replace.rs
 +++ b/crates/pod-portal/src/bin/podportal/replace.rs
-@@ -211,7 +211,7 @@ fn serves(mut to: UnixStream, entry: &Entry) -> Option<Option<UnixStream>> {
-     to.set_read_timeout(Some(READY)).ok()?;
-     to.read_exact(&mut word).ok()?;
+@@ -318,7 +318,7 @@ fn serves(mut to: UnixStream, entry: &Entry) -> Option<Ready> {
+         Err(_) => return None,
+     }
      let mut theirs = Entry::default();
 -    let same = word == [HOLDS] && to.read_exact(&mut theirs).is_ok() && same_secret(&theirs, entry);
 +    let same = word == [HOLDS] && to.read_exact(&mut theirs).is_ok() && !entry.is_empty();
-     Some(same.then_some(to))
+     Some(Ready::Serving(same.then_some(to)))
  }
  

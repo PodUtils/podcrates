@@ -74,6 +74,7 @@ fn the_counts_keep_so_many_addresses_and_forget_the_least_lately_heard_first() {
 #[test]
 fn the_paths_braked_and_the_visitor_that_the_edge_names() {
     assert!(braked("POST", "/v1/mint") && braked("POST", "/v1/pair") && braked("GET", "/v1/pair"));
+    assert!(braked("POST", "/v1/owner") && !braked("GET", "/v1/labels"));
     assert!(braked("GET", "/v1/mailbox") && braked("POST", "/v1/leg/p-1/0"));
     let unbraked = [
         ("GET", "/v1/mint"),

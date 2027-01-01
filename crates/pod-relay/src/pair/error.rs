@@ -42,6 +42,18 @@ pub enum PairError {
     NotMade {
         detail: String,
     },
+    /// `403` for the token of an owner of labelled pairs, with what the relay
+    /// said: it is wrong, its time passed, or its owner ended it.
+    OwnerRefused {
+        detail: String,
+    },
+    /// The relay has no labels, or no end that a maker asks for.
+    NoLabels,
+    /// `503` for a stop or a revoke: each pair ended, and the relay did not
+    /// write it, so its restart can bring them back. Ask again.
+    NotKept {
+        detail: String,
+    },
     /// The pair has less than 10 minutes left.
     ShortLived {
         left_ms: i64,
@@ -89,6 +101,13 @@ impl std::fmt::Display for PairError {
                 f,
                 "the relay refused to make a pair (403{detail}): a relay that makes pairs for the keys of a list \
                  alone refuses each other key"
+            ),
+            PairError::OwnerRefused { detail } => {
+                write!(f, "the relay refused the owner's token (403{detail})")
+            }
+            PairError::NotKept { detail } => write!(f, "the relay did not write the end to its file (503{detail})"),
+            PairError::NoLabels => f.write_str(
+                "the relay serves no labelled pairs and no end that is asked for: it needs podrelay with labels",
             ),
             PairError::ShortLived { left_ms } => {
                 write!(f, "the pair has {} min left, under the 10 min that a node needs", left_ms / 60_000)
@@ -144,6 +163,14 @@ pub(crate) fn refused(status: u16, response: &pod_proxy::http::Response) -> Pair
         429 => PairError::RateLimited { retry_after: response.header_text("retry-after", 64), detail },
         503 => PairError::NotIssued { detail },
         _ => PairError::Failed { status, detail },
+    }
+}
+
+/// [`refused`] for a stop and a revoke.
+pub(crate) fn not_ended(e: PairError) -> PairError {
+    match e {
+        PairError::NotIssued { detail } => PairError::NotKept { detail },
+        other => other,
     }
 }
 

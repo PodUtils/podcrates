@@ -1,0 +1,6 @@
+# A node renews its pair by itself, past the end that its maker asked for: the
+# pair outlives its lease.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test ssh::pairs::labels::tests::a_renewal_does_not_move_a_fixed_end \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --lib -- ssh::pairs::labels::tests::a_renewal_does_not_move_a_fixed_end --exact'

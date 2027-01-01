@@ -13,7 +13,7 @@
 use std::time::Duration;
 
 use pod_proxy::http::Response;
-use pod_ws::client::{https_post_json, https_post_json_up_to};
+use pod_ws::client::{https_post_json, https_post_json_up_to, https_with_token};
 use pod_ws::{ConnectError, Trust};
 use serde_json::{Value, json};
 
@@ -26,6 +26,10 @@ use crate::context::Context;
 /// relay's own (`pod_relay_core::ssh::keys`), so that the two sides cannot
 /// drift apart.
 pub use pod_relay_core::ssh::keys::{LABEL, message, proof};
+
+/// The most bytes of an answer to a request with a token, as of one with
+/// none.
+const ANSWER_MOST: usize = 64 * 1024;
 
 /// The `Host` of a request to `host:port`, as pod-ws writes it.
 pub fn host_header(host: &str, port: u16) -> String {
@@ -90,8 +94,32 @@ pub async fn post_by(
     trust: &Trust,
     timeout: Duration,
 ) -> Result<Response, ConnectError> {
-    let target = format!("{path}{query}");
-    let first = https_post_json(&ctx.way, host, port, &target, extra.to_string().as_bytes(), trust, timeout).await?;
+    post_as(ctx, identity, None, host, port, path, query, extra, trust, timeout).await
+}
+
+/// [`post_by`] with `token` in the header of each request: the owner's of a
+/// labelled pair.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn post_as(
+    ctx: &Context,
+    identity: Option<&pod_identity::Identity>,
+    token: Option<&str>,
+    host: &str,
+    port: u16,
+    path: &str,
+    query: &str,
+    extra: &Value,
+    trust: &Trust,
+    timeout: Duration,
+) -> Result<Response, ConnectError> {
+    let (way, target) = (&ctx.way, format!("{path}{query}"));
+    let send = async |body: &[u8]| match token {
+        Some(token) => {
+            https_with_token(way, "POST", host, port, &target, body, token, ANSWER_MOST, trust, timeout).await
+        }
+        None => https_post_json(way, host, port, &target, body, trust, timeout).await,
+    };
+    let first = send(extra.to_string().as_bytes()).await?;
     let Some(challenge) = challenge_of(&first) else { return Ok(first) };
     let loaded;
     let identity = match identity {
@@ -104,7 +132,7 @@ pub async fn post_by(
         }
     };
     let body = proven(identity, host, port, path, &challenge, extra);
-    https_post_json(&ctx.way, host, port, &target, &body, trust, timeout).await
+    send(&body).await
 }
 
 /// The body of a proven request: the proof of `identity` for `challenge`,

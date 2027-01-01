@@ -28,7 +28,14 @@ cli = [
     "pod-manual/clap",
     "tokio/signal",
     "tokio/rt-multi-thread",
+    "tokio/io-std",
+    "node",
+    "dep:pod-session",
+    "dep:pod-tls",
 ]
+# The local side of a node of a relay's pair (`pod_relay::reverse`), with the
+# check of the owner of its target.
+node = ["dep:pod-relay"]
 
 [dependencies]
 # The failure and its class, the head of a request, the planned stop, the
@@ -58,6 +65,11 @@ pod-manual = { workspace = true, optional = true }
 pod-control = { workspace = true, optional = true }
 # The token of a file or of a variable, wiped after its digest.
 zeroize = { workspace = true, optional = true }
+# The node and the operator of a pair, the resumable layer of their sessions,
+# and the TLS to the relay.
+pod-relay = { workspace = true, features = ["pair"], optional = true }
+pod-session = { workspace = true, optional = true }
+pod-tls = { workspace = true, features = ["ring"], optional = true }
 
 [target.'cfg(unix)'.dependencies]
 # SIOCOUTQ, and getenv for the wipe of a variable that holds the token.
@@ -72,12 +84,23 @@ pod-hold = { workspace = true, optional = true }
 pod-testkit = { workspace = true, features = ["refused", "schema"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
 
+# The relay of the tests of `node` and `connect`, behind the TLS of a certificate
+# of the test.
+pod-relay-serve = { workspace = true }
+pod-relay-core = { workspace = true }
+rcgen = { version = "0.14" }
+tokio-rustls = { workspace = true }
+
 [target.'cfg(unix)'.dev-dependencies]
 # The signals to the binary in the tests.
 libc = "0.2"
 
 [[test]]
 name = "cli"
+required-features = ["cli"]
+
+[[test]]
+name = "node"
 required-features = ["cli"]
 
 [[test]]

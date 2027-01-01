@@ -1,0 +1,6 @@
+# The relay takes a token of an owner with any MAC: anybody lists and ends the
+# pairs of an owner whose id it knows.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test ssh::owner::tests::a_changed_field_and_another_form_are_forbidden \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --lib -- ssh::owner::tests::a_changed_field_and_another_form_are_forbidden --exact'

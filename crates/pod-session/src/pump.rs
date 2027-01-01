@@ -321,7 +321,8 @@ where
             if heartbeat { beat(&outbox, &heard, hearing, state, watch).await } else { std::future::pending().await }
         };
         let stalls = stall::look(&waits, state, watch);
-        tokio::pin!(up, down, writer, beat, stalls);
+        let mut down = Box::pin(down);
+        tokio::pin!(up, writer, beat, stalls);
         let mut app_ended = false;
         loop {
             tokio::select! {
@@ -338,9 +339,13 @@ where
                         End::Closed(reason)
                     }
                     // An application that stopped reading ended the session
-                    // too, and `CLOSE` says so.
+                    // too, and `CLOSE` says so. The bytes that still come are
+                    // dropped until the far end ends the link: a road with both
+                    // ways in one task would else hold the `CLOSE` behind them.
                     End::LocalEnd => {
-                        finish(&outbox, Finish::Close, writer.as_mut()).await;
+                        drop(down);
+                        let rest = tokio::time::timeout(FINISH, discard(&mut link_r));
+                        let _ = tokio::join!(finish(&outbox, Finish::Close, writer.as_mut()), rest);
                         End::LocalEnd
                     }
                     other => other,
@@ -435,6 +440,12 @@ async fn linger<L: AsyncRead + AsyncWrite>(mut read: ReadHalf<L>, mut write: Wri
 async fn finish<F: Future<Output = Written> + Unpin>(outbox: &Outbox, last: Finish, writer: F) {
     outbox.finish(last);
     let _ = tokio::time::timeout(FINISH, writer).await;
+}
+
+/// Read `link` to its end, and drop the bytes.
+async fn discard<L: AsyncRead + Unpin>(link: &mut L) {
+    let mut buf = vec![0u8; CHUNK];
+    while link.read(&mut buf).await.is_ok_and(|n| n > 0) {}
 }
 
 /// A `PING` after [`Beat::ping_every`] with nothing sent, and the end of the

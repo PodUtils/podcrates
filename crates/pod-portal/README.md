@@ -13,6 +13,8 @@ podportal serve --target vm=@/run/portal/vm.json --target host=127.0.0.1:2222 \
     --status-socket /run/portal/status.sock
 podportal status --socket /run/portal/status.sock --json
 podportal check-owner /run/portal/vm.json
+podportal node --pair-file - --to 127.0.0.1:2222 --to-owner /run/portal/sshd.json --json
+podportal connect --pair-file /run/portal/operator.json
 ```
 
 `podportal man` has each flag, variable and exit code (`man/podportal.1`).
@@ -266,6 +268,48 @@ secret, an address or a path of the host.
 | `owner_unreadable` | 502 | `/proc/PID/fd` cannot be read (a process that is not dumpable, or another user's), the table of the sockets cannot, or the check did not end in time |
 | `refused` | 502 | the dial failed |
 
+## The node of a pair
+
+`podportal node` is for a machine that no connection from outside can reach. It
+connects to the relay of a pair (`docs/wire.md`, section 4) and gives each
+session of an operator to one local target.
+
+* The node gets its own part of the pair alone, on the standard input, in
+  `PODPORTAL_PAIR` or in a private file: `relay`, `name`, `node_token` and
+  `expires`. A machine that is taken over then holds no token of the operator,
+  of the stop or of the owner.
+* `--to-owner FILE` has the owner file of the target (below). It is read, and its
+  process is checked, for each session, before the connect and after it. New
+  values need no new pair and no new start.
+* A session outlives a lost link for `--keep` (10 minutes). `--sessions` (16)
+  bounds the ones that run and wait, with 4 MiB for each at most.
+* All sessions of a pair share the one connection between the node and the relay.
+  So many streams at once have the speed of one connection. For a bulk copy, make
+  several pairs under one label and start one node for each, all with the same
+  target. Give the streams to the pairs in turn.
+* `--json` writes a line for each step: `ready`, `up`, `down` with why,
+  `renewed` and `not_renewed`. Each one has `pair` and `expires`, the end of the
+  pair now. `--status-file FILE` keeps `pid`, `pair`, `online` and `expires` in
+  one file, which is replaced whole at each step.
+* The node renews its pair. A pair with a fixed end keeps that end, and then the
+  node ends with 77.
+
+`podportal connect` carries one session on its standard input and output, as the
+ProxyCommand of an SSH client. `docs/stdio-resume.md` has its promise: what the
+bytes do over a lost link, and that each exit code but 0 and 74 moved no byte.
+It reads its input while it connects, so that the first line of SSH saves a round
+trip: a failure after that is 74, and its line has `cause=WORD;`. With
+`--hold-stdin` it reads nothing before the node took the session, and a failure to
+start has the code of its cause.
+
+Both take the first one of `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY` and
+`http_proxy` that is set, but for a host of `NO_PROXY`. The proxy can be
+`http://`, `https://` or `socks5h://`, with Basic credentials. A password for an
+`http://` proxy needs `--allow-cleartext-proxy-password`, as each host on the way
+to the proxy can read it. `--ca-file`, else `SSL_CERT_FILE`, has the certificates
+for the relay and for an `https://` proxy. No line names the relay, the proxy or
+a token.
+
 ## The owner file
 
 `{"port":2022,"pid":4242,"start":"1234567"}`: `start` is field 22 of
@@ -274,6 +318,18 @@ the file for each connection, so a supervisor that starts the process again
 writes the new values, and the next connection works. Write a new file and
 rename it over the old one: a file that is half written is
 `owner_file_bad`.
+
+`birth` is another name of `start`. A file with a process can have more proofs.
+Each one must be true at each connection, else the code is `owner_changed`:
+
+| The field | The proof |
+| --- | --- |
+| `"comm":"sshd"` | the name of the process (`/proc/PID/comm`). A process can change its own name, so this finds a mistake and no enemy |
+| `"runs":["/PATH",...]` | the process runs the file that is at one of these paths now |
+| `"root_has":{"at":"/PATH","is":"/PATH"}` | `at` in the root of the process (`/proc/PID/root`) is the same file or directory as `is` on this host: the mount of a guest or of a container. A link in that root goes on inside it |
+
+A proof beside `exe` or `exe_sha256`, or one of another form, is
+`owner_file_bad`. A proof that this user cannot read is `owner_unreadable`.
 
 Two other forms name the program of the process, so a new process of the same
 program needs no new file:
@@ -456,7 +512,9 @@ lines, and drops lines when 1024 wait.
 | `Portal::new(settings, notes)`, `serve(listener)`, `stop()`, `hand_over()`, `status()` | the server: the accept loop runs until its future is dropped, and `stop` ends the connections; `hand_over` is `stop` for a server whose listener another one has, and lets each accepted request have its answer |
 | `Token::new(header, form, token)`, `Token::of_digest(header, form, digest)`, `opens(&request)`, `digest_hex()`, `Form` | the token: the server keeps its SHA-256 alone and compares in constant time |
 | `Target::parse(text, remote)`, `To` | a target of `NAME=ADDR:PORT` or `NAME=@FILE` |
-| `Owner::read(file)`, `check()`, `By` | the owner file with its three forms, and its check (Linux; `owner_unreadable` on another system) |
+| `To::dial(limit)` | a connection to the target, with the check of its owner before and after the connect: for a node of a relay too |
+| `Owner::read(file)`, `check()`, `By`, `Proof`, `Inside` | the owner file with its three forms and its proofs, and its check (Linux; `owner_unreadable` on another system) |
+| `node::Local` (feature `node`) | a `Handler` of `pod_relay::reverse` whose sessions each take `To::dial` |
 | `Code::{name, status, sentence, class}` | the answers |
 | `Status`, `TargetStatus`, `ConnectionStatus` | the state, with serde |
 | `Portal::started(Started)` | what the status shows of the start of the process |
@@ -465,7 +523,8 @@ lines, and drops lines when 1024 wait.
 
 The library reads no variable, prints nothing and starts no thread of its
 own. Feature `cli`: the binary, with clap, `pod-manual`,
-`pod-control` and `pod-hold` (the pass of a descriptor, Linux).
+`pod-control` and `pod-hold` (the pass of a descriptor, Linux), and the feature
+`node`. Feature `node`: `node::Local`, with `pod-relay`.
 
 ## From `dbrelay ws-serve`
 
@@ -478,13 +537,27 @@ own. Feature `cli`: the binary, with clap, `pod-manual`,
 | `DBRELAY_LEASE_TOKEN` | `PODPORTAL_TOKEN` or `--token-file`, with the same two flags |
 | `-origin` | `--origin`, any exact origin, repeatable |
 | 4 connections, `busy` | `--max-connections` (32), with the count and the limit in the body |
-| `-uml`: the check of the mount and of the program of the guest's router | none: the owner file has the process id and the start time |
-| the name `sshd` of the process | none, for the same reason |
+| `-uml`: the check of the mount and of the program of the guest's router | `root_has` and `runs` of the owner file |
+| the name `sshd` of the process | `comm` of the owner file |
+
+`dbrelay ws-dial` is `podportal node`:
+
+| dbrelay ws-dial | podportal node |
+| --- | --- |
+| `-url`, `DBR_TOKEN` | the node's part of a pair, with `--pair-file -` or `PODPORTAL_PAIR` |
+| `-pool 8` | none: one socket carries 64 sessions |
+| `-ttl` | the end of the pair (`"ttl_s"` of `POST /v1/pair`) |
+| `-lease`, `-port`, `-pid`, `-birth`, `-uml` | `--to-owner FILE`, or `--to ADDR:PORT` with no check |
+| the exit code 3, a lost lease | 77 |
 
 `python3 -I scripts/portal-compare.py --podportal EXE --dbrelay EXE`
 measures both on one Linux host in alternation, in about a minute: the
 latency of a one-byte echo, the throughput each way, the memory and the CPU
 time.
+
+`python3 -I scripts/portal-node.py PODRELAY PODPORTAL` measures the node and the
+operator over a `podrelay`: the speed of one stream and of eight, and the memory
+of 100 nodes that wait.
 
 `python3 -I scripts/portal-login.py --podportal EXE` measures a login: the memory
 of 1000 connections that wait ahead, the owner check with many sockets on the

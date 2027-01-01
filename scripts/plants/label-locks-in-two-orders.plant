@@ -1,0 +1,5 @@
+# The write of the pairs takes the floors of the owners under the map.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test no_two_calls_wait_for_each_other \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --test pairs_together -- no_two_calls_wait_for_each_other --exact'

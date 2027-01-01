@@ -6,9 +6,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use super::labels::KeptFloor;
 use super::nets::Net;
 use super::stopped::KeptMark;
-use super::{Pair, Pairs, Sockets, lock, parse_digest};
+use super::{Label, Pair, Pairs, Sockets, lock, parse_digest};
+use crate::ssh::owner::Owner;
 
 impl<S: Sockets> Pairs<S> {
     /// Write the pairs of the net of `owner`, or the ones of no net.
@@ -21,10 +23,13 @@ impl<S: Sockets> Pairs<S> {
         // expired, so that the file has the bound of the table.
         let seen = self.seen.load(Ordering::SeqCst);
         let live = |p: &Pair<S>| p.owner() == owner && p.expires_ms() > seen;
+        // The floors of the owners are beside the pairs of no net. Their lock is
+        // never taken under the one of the map.
+        let owners = if owner.is_none() { lock(&self.floors).kept(seen) } else { Vec::new() };
         let file = {
             let map = lock(&self.map);
             let pairs = map.values().filter(|p| live(p)).map(|p| p.kept()).collect();
-            File { pairs, stopped: lock(&self.stopped).kept(owner, seen) }
+            File { pairs, stopped: lock(&self.stopped).kept(owner, seen), owners }
         };
         let none = file.pairs.is_empty() && file.stopped.is_empty();
         let body = serde_json::to_vec(&file).map_err(|e| e.to_string())?;
@@ -42,6 +47,8 @@ pub(super) struct File {
     pub(super) pairs: Vec<Kept>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) stopped: Vec<KeptMark>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) owners: Vec<KeptFloor>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -70,6 +77,14 @@ pub(super) struct Kept {
     pub(super) net: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) member: Option<String>,
+    /// The owner of its label, and the label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) owner: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) label: Option<String>,
+    /// No renewal moves its end.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub(super) fixed: bool,
 }
 
 impl Kept {
@@ -86,7 +101,16 @@ impl Kept {
                 Some(Net { owner, member })
             }
         };
+        let label = match (&self.owner, &self.label) {
+            (None, None) => None,
+            (owner, label) => {
+                let owner = owner.as_deref().and_then(Owner::parse);
+                let label = owner.zip(label.as_deref()).and_then(|(owner, label)| Label::new(owner, label));
+                Some(label.ok_or_else(|| format!("pair {}: its label is not an owner and a name", self.name))?)
+            }
+        };
         let mut pair = Pair::new(self.name, self.expires, session_bytes, digests);
+        (pair.label, pair.fixed) = (label, self.fixed);
         // Its maker's share holds across a restart.
         (pair.once, pair.spent, pair.maker, pair.net) = (self.once, AtomicBool::new(self.spent), self.maker, net);
         // The stop token to come, which its node asked for.

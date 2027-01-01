@@ -8,7 +8,9 @@
 //!   each connection reads again;
 //! * [`Code`]: the stable word of each answer before the upgrade;
 //! * [`Status`]: the counts, the targets and the open connections;
-//! * [`Note`]: one line of the log, which the caller writes.
+//! * [`Note`]: one line of the log, which the caller writes;
+//! * `node` (feature `node`): the node and the operator of a pair of a relay, for
+//!   a target that no WebSocket from outside can reach.
 //!
 //! A client can open a connection ahead of its login, with `?dial=lazy` in the
 //! query of the upgrade: its target is dialed at its first data.
@@ -27,6 +29,8 @@ mod hung;
 #[cfg(target_os = "linux")]
 mod listeners;
 mod memory;
+#[cfg(feature = "node")]
+pub mod node;
 mod note;
 mod owner;
 mod portal;
@@ -47,7 +51,7 @@ pub use code::Code;
 pub use hung::{HungEnded, OldServer};
 pub use memory::Fits;
 pub use note::{Note, Notes};
-pub use owner::{By, Owner};
+pub use owner::{By, Inside, Owner, Proof};
 pub use portal::{Bounds, MESSAGE_MOST, Portal, Settings};
 pub use state::{ConnectionStatus, Started, Status, TargetStatus};
 pub use target::{Target, To};

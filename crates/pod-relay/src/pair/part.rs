@@ -42,6 +42,21 @@ pub(crate) struct PartStored {
     layered: Option<bool>,
 }
 
+/// The operator's part from its text, as a variable or a pipe gives it; a whole
+/// pair has its fields too, and its connect token alone is taken. `Err` says
+/// what is wrong with it, and no token.
+pub fn parse_operator_part(text: &str) -> Result<OperatorPart, &'static str> {
+    let stored: PartStored = serde_json::from_str(text).map_err(|_| "it holds no operator's part of a pair")?;
+    let PartStored { relay, name, connect_token, expires, once, layered } = stored;
+    let connect_token = Zeroizing::new(connect_token);
+    check_node_name(&name).map_err(|_| "it names no pair")?;
+    if !valid_token(&connect_token) {
+        return Err("it holds no usable connect token");
+    }
+    let relay = parse_relay(&relay).map_err(|_| "it names no relay")?;
+    Ok(OperatorPart { relay, name, connect_token, expires_ms: expires, once, layered })
+}
+
 impl OperatorPart {
     /// A part of these words, checked as a pair's answer is: a name that
     /// keeps to its path, a token of a token's shape, a relay's name, and

@@ -145,6 +145,7 @@ gives the form of the vectors, and section 8 the versions.
 - The relay role adds `"once": true` to a pair whose connect token takes one upgrade.
 - `GET /v1/status/<name>` with the connect token answers `{"online": BOOL, "sessions": N}`; the relay role adds `"expires": MS`.
 - `POST /v1/stop/<name>` with the stop token answers `{"stopped": BOOL, "sessions": N}`.
+- A stop that the relay could not write to its file is `503`: the pair ended, a restart can bring it back, and the same request again writes it.
 - `POST /v1/renew/<name>` with the node token or the stop token answers `{"name": NAME, "expires": MS}`.
 - A renewal moves the end to 72 hours from then, never earlier than it was; the three tokens stay.
 - A renewal with the connect token, or of a pair that ended, gets the `403` of a failed authentication.
@@ -152,6 +153,33 @@ gives the form of the vectors, and section 8 the versions.
 - A failed authentication is `403 reverse: forbidden`, whichever token failed.
 - The node token of a pair that its owner stopped gets `403 reverse: pair stopped`, at the node's upgrade and at a renewal, until the end that the pair had. Each other token of it gets `403 reverse: forbidden`.
 - A node that reads `reverse: pair stopped` ends on each of its ways, and does not try again. It takes no other body for a stop.
+
+### Labels
+
+- A `podrelay` serves labelled pairs where `/relays.json` has `labels` with `version` 1; the default relay has none.
+- `POST /v1/owner` with `{}` answers `{owner_token, owner, expires}`; `expires` is milliseconds since the epoch.
+- `"life_s": N` asks for a life of N seconds, 60 to 2592000 (30 days); the default is 604800 (7 days).
+- With an owner token in `X-Relay-Token`, the new token is of the same owner. With none, the owner is new.
+- Where the relay mints for keys, the request has the proof of a key, as `/v1/pair`; the key names the owner, the same one each time.
+- `"end_others": true` ends each token of the owner that was issued before; the answer has the next one and `"ended_others": true`.
+- That needs an owner token, or the proof of a key where the relay mints for keys.
+- An owner token is `own1.` OWNER `.` ISSUED `.` EXPIRY `.` MAC. A client treats it as opaque text.
+- OWNER is 32 lowercase hex digits; ISSUED and EXPIRY are decimal milliseconds since the epoch, with no leading zero.
+- MAC is the lowercase hex of HMAC-SHA256 under a secret of the scope `forward`, over `pod-owner-v1`, a newline, OWNER, a newline, ISSUED, a newline, EXPIRY.
+- `POST /v1/pair` takes `"label": TEXT` with an owner token in `X-Relay-Token`; the answer repeats it.
+- A label is 1 to 64 bytes of `a-z`, `0-9`, `.`, `-` and `_`, not first `.` or `-`. Two owners can use one label.
+- `POST /v1/pair` takes `"ttl_s": N`, 60 to 259200, with a label or with none; the answer has `"fixed": true`.
+- A renewal of a pair with a fixed end answers `200` with that end, and does not move it.
+- A label or a `ttl_s` of another form is `400`, and a label with no good owner token `403`: the relay makes no pair.
+- An older relay ignores both. A client that asked for one and does not read it in the answer stops the pair.
+- `GET /v1/labels` answers `{owner, expires, labels: [{label, pairs, online, sessions}]}`.
+- `GET /v1/labels/<label>` answers `{label, pairs: [{name, online, sessions, expires, fixed, halted}]}`; a label with no pair has an empty list.
+- `POST /v1/labels/<label>/revoke` ends each pair of the label and answers `{label, revoked, nodes, sessions}`.
+- Each of these pairs ends as `/v1/stop/` ends one: each socket gets `1001 operator stopped reverse relay`, and a node that was away reads `reverse: pair stopped`. A repeat answers `"revoked": 0`.
+- A revoke that the relay could not write to its file is `503`: the pairs ended, and the client asks again.
+- These requests take an owner token in `X-Relay-Token` alone, never in the URL.
+- Each other token is `403 reverse: forbidden`. A token with a right MAC can get `403 reverse: owner token expired` or `403 reverse: owner token ended by its owner`.
+- A pair past the bound of its label or of its owner is `429` with `Retry-After`.
 
 ### Sockets
 

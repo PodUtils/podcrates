@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/reverse/several.rs b/crates/pod-relay/src/reverse/several.rs
+index 153d34966..10a90358b 100644
+--- a/crates/pod-relay/src/reverse/several.rs
++++ b/crates/pod-relay/src/reverse/several.rs
+@@ -395,7 +395,7 @@ impl Several {
+                 Ok(None) => break,
+                 Err(missed) => return Err(last.unwrap_or(NotStarted::Missed(missed))),
+             };
+-            let first = given.unwrap_or_else(|| ssh_line(app.held()));
++            let first = given.unwrap_or_else(|| app.held());
+             match client::start_early(link, self.now(settings), &mut OsEntropy, first).await {
+                 Ok(client) => {
+                     legs.took(false);

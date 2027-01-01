@@ -3,12 +3,15 @@
 //! hangs.
 
 use std::collections::HashSet;
+use std::fs::Metadata;
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::os::unix::fs::MetadataExt as _;
+use std::path::{Component, Path, PathBuf};
 
 use pod_hostprobe::net::listen::host::socket_link_inode;
 
 use crate::code::Code;
+use crate::owner::{Inside, Proof};
 
 /// The index of field 22 in the fields after the name, which starts at
 /// field 3.
@@ -46,6 +49,32 @@ impl Process {
         ids.len() == 4 && ids.iter().all(|id| *id == Ok(uid))
     }
 
+    /// Whether each fact of `proof` is true of the process now, with the files
+    /// of this host under `root`.
+    pub(crate) fn proves(&self, root: &Path, proof: &Proof) -> Result<(), Code> {
+        if let Some(name) = &proof.comm {
+            let comm = std::fs::read_to_string(self.dir.join("comm")).map_err(unproven)?;
+            if comm.trim_end_matches('\n') != name {
+                return Err(Code::OwnerChanged);
+            }
+        }
+        let here = |path: &Path| root.join(path.strip_prefix("/").unwrap_or(path));
+        if !proof.runs.is_empty() {
+            let runs = std::fs::metadata(self.dir.join("exe")).map_err(unproven)?;
+            let is = |path: &PathBuf| std::fs::metadata(here(path)).is_ok_and(|there| same_file(&runs, &there));
+            if !proof.runs.iter().any(is) {
+                return Err(Code::OwnerChanged);
+            }
+        }
+        if let Some(Inside { at, is }) = &proof.root_has {
+            let inside = inside(&self.dir.join("root"), at).map_err(unproven)?;
+            if !std::fs::metadata(here(is)).is_ok_and(|there| same_file(&inside, &there)) {
+                return Err(Code::OwnerChanged);
+            }
+        }
+        Ok(())
+    }
+
     /// The inodes of the sockets that the process holds, from the links of
     /// its directory `fd`. The kernel hides them where the process is not
     /// dumpable or another user's.
@@ -65,6 +94,47 @@ impl Process {
         }
         Ok(out)
     }
+}
+
+/// What `at` is in the directory `root`, as a process with that root finds it.
+/// A link goes on inside: one of the guest's with a path of this host would else
+/// name the file of this host.
+fn inside(root: &Path, at: &Path) -> std::io::Result<Metadata> {
+    const LINKS: usize = 40;
+    let parts = |path: &Path| path.components().rev().map(|part| part.as_os_str().to_owned()).collect::<Vec<_>>();
+    let (mut todo, mut found, mut links) = (parts(at), PathBuf::new(), 0);
+    while let Some(part) = todo.pop() {
+        match Path::new(&part).components().next() {
+            Some(Component::Normal(name)) => {
+                let here = root.join(&found).join(name);
+                if !std::fs::symlink_metadata(&here)?.is_symlink() {
+                    found.push(name);
+                    continue;
+                }
+                links += 1;
+                if links > LINKS {
+                    return Err(std::io::Error::other("too many links"));
+                }
+                todo.extend(parts(&std::fs::read_link(here)?));
+            }
+            Some(Component::RootDir) => found.clear(),
+            Some(Component::ParentDir) => drop(found.pop()),
+            _ => {}
+        }
+    }
+    // No part of `found` is a link; `/proc/PID/root` itself is one.
+    std::fs::metadata(root.join(found))
+}
+
+/// Whether two entries are one file or one directory.
+fn same_file(a: &Metadata, b: &Metadata) -> bool {
+    (a.dev(), a.ino()) == (b.dev(), b.ino())
+}
+
+/// The code of a fact that cannot be read: the kernel hides it, or the process
+/// or the file is gone.
+fn unproven(e: std::io::Error) -> Code {
+    if e.kind() == ErrorKind::PermissionDenied { Code::OwnerUnreadable } else { Code::OwnerChanged }
 }
 
 /// The process ids of the `/proc` under `root`.

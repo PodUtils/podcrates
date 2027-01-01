@@ -3,11 +3,15 @@
 //! (call C130). The user got the pair elsewhere, so the other two tokens and
 //! the expiry are not known here.
 
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use super::{Pair, PairError};
-use crate::cache::valid_token;
-use crate::relay::{Relay, check_named};
+use super::{Pair, PairError, error};
+use crate::cache::{self, valid_token};
+use crate::relay::{Relay, check_named, parse_relay};
+use crate::token::relay_name;
 
 /// The expiry of a pair whose expiry the node does not know: never. A `403`
 /// is then a refused token, not an expiry, and the relay's Close
@@ -38,6 +42,65 @@ impl Pair {
             placement: super::Placement::default(),
         })
     }
+}
+
+/// The node's part of a pair in a file: no token of the operator's or of the
+/// stop.
+#[derive(Serialize)]
+struct NodePartRef<'a> {
+    relay: String,
+    name: &'a str,
+    node_token: &'a str,
+    expires: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    layered: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct NodePart {
+    relay: String,
+    name: String,
+    node_token: String,
+    #[serde(default)]
+    expires: Option<i64>,
+    #[serde(default)]
+    layered: Option<bool>,
+}
+
+/// Write the node's part of `pair` to `path`, a new file of mode 0600, for the
+/// host of the node: it can run the node and renew the pair, and it cannot
+/// stop another part of it. An existing file is never replaced.
+pub fn write_node_file(path: &Path, pair: &Pair) -> std::io::Result<()> {
+    let part = NodePartRef {
+        relay: relay_name(&pair.relay),
+        name: &pair.name,
+        node_token: pair.node_token(),
+        expires: pair.expires_ms,
+        layered: pair.layered,
+    };
+    let body = Zeroizing::new(serde_json::to_vec_pretty(&part).map_err(std::io::Error::other)?);
+    let mut file = cache::create_new_private(path)?;
+    std::io::Write::write_all(&mut file, &body)?;
+    file.sync_all()
+}
+
+/// The node's part in the private file `path`: one that [`write_node_file`]
+/// wrote, or a whole pair, whose other tokens are left out.
+pub fn read_node_file(path: &Path) -> Result<Pair, PairError> {
+    let text = Zeroizing::new(cache::read_private(path).map_err(|line| error::file(path, line))?);
+    let refused = |why: String| PairError::File { path: path.to_path_buf(), why };
+    parse_node_part(&text).map_err(refused)
+}
+
+/// The node's part from its text, as a host gets it on a pipe; `Err` says what
+/// is wrong with it, and no token.
+pub fn parse_node_part(text: &str) -> Result<Pair, String> {
+    let part: NodePart = serde_json::from_str(text).map_err(|_| "it holds no node's part of a pair")?;
+    let token = Zeroizing::new(part.node_token);
+    let relay = parse_relay(&part.relay).map_err(|_| "it names no relay")?;
+    let mut pair = Pair::for_node(relay, &part.name, &token).map_err(|e| e.to_string())?;
+    (pair.expires_ms, pair.layered) = (part.expires.unwrap_or(UNKNOWN_EXPIRY), part.layered);
+    Ok(pair)
 }
 
 #[cfg(test)]

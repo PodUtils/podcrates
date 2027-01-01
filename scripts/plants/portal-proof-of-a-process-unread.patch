@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/owner.rs b/crates/pod-portal/src/owner.rs
+index 8ffb363d9..a7385bb08 100644
+--- a/crates/pod-portal/src/owner.rs
++++ b/crates/pod-portal/src/owner.rs
+@@ -218,7 +218,7 @@ mod linux {
+             return Err(Code::OwnerChanged);
+         }
+         if let Some(process) = &named {
+-            process.proves(root, &owner.proof)?;
++            let _ = process.proves(root, &owner.proof);
+         }
+         let rows = on_port(root, owner.port, order, &memory.six)?;
+         let Some((first, inode)) = rows.first() else { return Err(Code::NoListener) };

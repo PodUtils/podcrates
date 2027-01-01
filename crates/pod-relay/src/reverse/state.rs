@@ -5,15 +5,19 @@
 //! caller gives each socket (`Settings::node`) and reads back.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, AtomicU64, Ordering};
 
 use pod_core::{Event, Events, NoEvents};
+
+use crate::pair::given::UNKNOWN_EXPIRY;
 
 /// The state of one node.
 pub struct NodeState {
     upgrading: AtomicBool,
     rotates: AtomicU64,
     spares_said: AtomicU8,
+    /// The end of the pair, in ms since the epoch.
+    pair_ends: AtomicI64,
     /// Where the node's lines go: its spares, a session's close, the budget
     /// of its layer.
     pub events: Arc<dyn Events>,
@@ -41,8 +45,20 @@ impl NodeState {
             upgrading: AtomicBool::new(false),
             rotates: AtomicU64::new(0),
             spares_said: AtomicU8::new(0),
+            pair_ends: AtomicI64::new(UNKNOWN_EXPIRY),
             events,
         }
+    }
+
+    /// The end of the pair that the relay took last, in milliseconds since the
+    /// epoch, as each renewal moves it: for the status of the node. `None`
+    /// before the first socket, and while the node does not know it.
+    pub fn pair_ends_ms(&self) -> Option<i64> {
+        Some(self.pair_ends.load(Ordering::SeqCst)).filter(|end| *end != UNKNOWN_EXPIRY)
+    }
+
+    pub(crate) fn set_pair_ends(&self, ends_ms: i64) {
+        self.pair_ends.store(ends_ms, Ordering::SeqCst);
     }
 
     /// Send a line of the node.

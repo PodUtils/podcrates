@@ -43,7 +43,7 @@ pub fn road(target: &str) -> Road {
         ssh::path::MINT => Road::Ssh,
         _ if path.starts_with(CONNECT) || path.starts_with(TOKEN_FORM) => Road::Ssh,
         _ if routes::layer_serves(path) || routes::reverse_serves(path) || routes::mailbox_serves(path) => Road::Ssh,
-        _ if routes::leg_serves(path) || routes::net_serves(path) => Road::Ssh,
+        _ if routes::leg_serves(path) || routes::net_serves(path) || routes::labels_serves(path) => Road::Ssh,
         _ if routes::http_road_serves(path) || path.starts_with(routes::path::SPLIT_HTTP) => Road::Ssh,
         ssh::path::TRACE => Road::Ssh,
         _ if routes::probe_serves(path) => Road::Ssh,

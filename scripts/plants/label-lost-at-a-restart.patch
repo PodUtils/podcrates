@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-core/src/ssh/pairs/kept.rs b/crates/pod-relay-core/src/ssh/pairs/kept.rs
+index 28f7c0721..ff7a338c6 100644
+--- a/crates/pod-relay-core/src/ssh/pairs/kept.rs
++++ b/crates/pod-relay-core/src/ssh/pairs/kept.rs
+@@ -101,7 +101,7 @@ impl Kept {
+             }
+         };
+         let mut pair = Pair::new(self.name, self.expires, session_bytes, digests);
+-        (pair.label, pair.fixed) = (label, self.fixed);
++        (pair.label, pair.fixed) = (label.filter(|_| false), self.fixed);
+         // Its maker's share holds across a restart.
+         (pair.once, pair.spent, pair.maker, pair.net) = (self.once, AtomicBool::new(self.spent), self.maker, net);
+         // The stop token to come, which its node asked for.

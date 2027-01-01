@@ -1,0 +1,14 @@
+diff --git a/crates/pod-relay-core/src/ssh/pairs.rs b/crates/pod-relay-core/src/ssh/pairs.rs
+index cf6279678..4437fd3d2 100644
+--- a/crates/pod-relay-core/src/ssh/pairs.rs
++++ b/crates/pod-relay-core/src/ssh/pairs.rs
+@@ -373,9 +373,6 @@ impl<S: Sockets> Pairs<S> {
+         if pair.lock().ended || pair.expires_ms() <= now_ms {
+             return Ok(None);
+         }
+-        if pair.fixed {
+-            return Ok(Some(pair.expires_ms()));
+-        }
+         self.seen.store(now_ms, Ordering::SeqCst);
+         let before = pair.expires.fetch_max(now_ms.saturating_add(LIFETIME_MS), Ordering::SeqCst);
+         if let Err(why) = self.save(pair.owner()) {

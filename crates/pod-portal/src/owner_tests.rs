@@ -54,7 +54,7 @@ fn root(held: &[u64], v4: &str, v6: &str) -> Root {
 }
 
 fn owner() -> Owner {
-    Owner { port: 2022, by: By::Process { pid: PID, start: "777".into() } }
+    Owner { port: 2022, by: By::Process { pid: PID, start: "777".into() }, proof: Proof::default() }
 }
 
 fn loopback(inode: u64) -> String {
@@ -314,7 +314,7 @@ fn a_program_is_the_file_that_the_process_runs() {
     let memory = Memory::default();
     let at = Ok("127.0.0.1:2022".to_string());
     let check = |exe: &Path, uid| {
-        let owner = Owner { port: 2022, by: By::File { exe: exe.into(), uid } };
+        let owner = Owner { port: 2022, by: By::File { exe: exe.into(), uid }, proof: Proof::default() };
         check_at(&root.0, &owner, Order::Any, &memory).map(|(at, _)| at.to_string())
     };
     assert_eq!(check(&exe, 7), at);
@@ -351,7 +351,7 @@ fn a_program_can_be_named_by_its_digest() {
     let memory = Memory::default();
     let check = |text: &str, uid| {
         let by = By::Digest { sha256: Sha256::digest(text).into(), uid };
-        check_at(&root.0, &Owner { port: 2022, by }, Order::Any, &memory).map(drop)
+        check_at(&root.0, &Owner { port: 2022, by, proof: Proof::default() }, Order::Any, &memory).map(drop)
     };
     for _ in 0..2 {
         assert_eq!(check("one", 7), Ok(()));
@@ -360,6 +360,69 @@ fn a_program_can_be_named_by_its_digest() {
     assert_eq!(check("one", 8), Err(Code::ForeignListener), "another user");
     fs::write(&exe, "two").unwrap();
     assert_eq!((check("one", 7), check("two", 7)), (Err(Code::ForeignListener), Ok(())));
+}
+
+/// The proofs of a process: its name, its program at one of several paths, and a
+/// directory of its root. Each one is read again, and one that is not true, or
+/// is gone, is another process.
+#[test]
+fn a_process_can_have_more_proofs() {
+    let root = root(&[11], &loopback(11), "");
+    let process = root.0.join(format!("proc/{PID}"));
+    // One directory in the root of the process and here, as a mount makes it.
+    let (lease, router) = (process.join("root/workspace/lease"), root.0.join("workspace/lease-1/in/router"));
+    fs::create_dir_all(lease.join("in")).unwrap();
+    fs::create_dir_all(root.0.join("workspace")).unwrap();
+    std::os::unix::fs::symlink(&lease, root.0.join("workspace/lease-1")).unwrap();
+    fs::write(&router, "one").unwrap();
+    fs::write(process.join("comm"), "sshd\n").unwrap();
+    std::os::unix::fs::symlink(&router, process.join("exe")).unwrap();
+    // The links of the guest: one that stays inside, and one with a path of here.
+    std::os::unix::fs::symlink("/workspace/../workspace/lease", process.join("root/inside")).unwrap();
+    std::os::unix::fs::symlink(&lease, process.join("root/workspace/outside")).unwrap();
+    std::os::unix::fs::symlink("circle", process.join("root/circle")).unwrap();
+    let check = |more: &str| {
+        let text = format!(r#"{{"lease":"env-1","port":2022,"pid":{PID},"birth":"777",{more}}}"#);
+        let owner = Owner::parse(text.as_bytes()).unwrap_or_else(|code| panic!("{code}: {text}"));
+        check_at(&root.0, &owner, Order::Any, &Memory::default()).map(drop)
+    };
+    let runs = r#""runs":["/workspace/lease-1/vm/bin/none","/workspace/lease-1/in/router"]"#;
+    let has = r#""root_has":{"at":"/workspace/lease","is":"/workspace/lease-1"}"#;
+    let by_link = r#""root_has":{"at":"/../inside","is":"/workspace/lease-1"}"#;
+    for good in [r#""comm":"sshd""#, runs, has, by_link, &format!("{runs},{has}")] {
+        assert_eq!(check(good), Ok(()), "{good}");
+    }
+    for bad in [
+        r#""comm":"ssh""#,
+        r#""runs":["/workspace/lease-1/in"]"#,
+        r#""root_has":{"at":"/workspace/none","is":"/workspace/lease-1"}"#,
+        r#""root_has":{"at":"/workspace/lease","is":"/workspace"}"#,
+        r#""root_has":{"at":"/workspace/lease","is":"/none"}"#,
+        r#""root_has":{"at":"/workspace/outside","is":"/workspace/lease-1"}"#,
+        r#""root_has":{"at":"/circle","is":"/workspace/lease-1"}"#,
+    ] {
+        assert_eq!(check(bad), Err(Code::OwnerChanged), "{bad}");
+    }
+    // The file at the path is another one now.
+    fs::rename(&router, root.0.join("old")).unwrap();
+    fs::write(&router, "one").unwrap();
+    assert_eq!(check(runs), Ok(()), "the link of this test follows the path");
+    fs::remove_file(process.join("exe")).unwrap();
+    std::os::unix::fs::symlink(root.0.join("old"), process.join("exe")).unwrap();
+    assert_eq!(check(runs), Err(Code::OwnerChanged));
+    let by = |text: &str| Owner::parse(text.as_bytes());
+    for bad in [
+        r#"{"port":1,"pid":2,"start":"3","comm":""}"#,
+        r#"{"port":1,"pid":2,"start":"3","comm":7}"#,
+        r#"{"port":1,"pid":2,"start":"3","birth":"3"}"#,
+        r#"{"port":1,"pid":2,"start":"3","runs":["bin/x"]}"#,
+        r#"{"port":1,"pid":2,"start":"3","runs":"/bin/x"}"#,
+        r#"{"port":1,"pid":2,"start":"3","root_has":{"at":"/a"}}"#,
+        r#"{"port":1,"pid":2,"start":"3","root_has":{"at":"a","is":"/b"}}"#,
+        r#"{"port":1,"exe":"/bin/sh","uid":7,"comm":"sh"}"#,
+    ] {
+        assert_eq!(by(bad), Err(Code::OwnerFileBad), "{bad}");
+    }
 }
 
 /// The start time of this process, as a supervisor reads it.
@@ -377,7 +440,7 @@ fn this_process_owns_its_listener_and_init_does_not() {
     }
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap();
-    let of = |pid| Owner { port: at.port(), by: By::Process { pid, start: start_of(pid) } };
+    let of = |pid| Owner { port: at.port(), by: By::Process { pid, start: start_of(pid) }, proof: Proof::default() };
     let own = of(std::process::id());
     assert_eq!(own.check(), Ok(at));
     let told = of(1).check().unwrap_err();

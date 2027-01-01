@@ -1,0 +1,6 @@
+# The opening of a session has any first bytes, and not the first line of SSH
+# alone: they can do harm twice, and they go a second time in the session.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test the_first_line_goes_with_the_opening_and_nothing_else_does \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --test ssh_reverse_first_line'

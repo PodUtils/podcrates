@@ -6,6 +6,9 @@
 mod args;
 #[path = "podportal/board.rs"]
 mod board;
+#[cfg(unix)]
+#[path = "podportal/connect.rs"]
+mod connect;
 #[cfg(target_os = "linux")]
 #[path = "podportal/kin.rs"]
 mod kin;
@@ -18,12 +21,16 @@ mod log;
 mod manual;
 #[path = "podportal/memory.rs"]
 mod memory;
+#[path = "podportal/node.rs"]
+mod node;
 #[cfg(target_os = "linux")]
 #[path = "podportal/replace.rs"]
 mod replace;
 #[cfg(not(target_os = "linux"))]
 #[path = "podportal/replace_none.rs"]
 mod replace;
+#[path = "podportal/road.rs"]
+mod road;
 #[path = "podportal/run.rs"]
 mod run;
 #[path = "podportal/start.rs"]
@@ -43,7 +50,7 @@ use manual::{EXIT_OK, EXIT_USAGE};
 #[global_allocator]
 static ALLOC: pod_alloc::Alloc = pod_alloc::Alloc;
 
-/// Copy each WebSocket to a fixed local TCP target.
+/// Copy each WebSocket to a fixed local TCP target, or be the node of a pair.
 // The help and the manual come from the model of pod-manual: the parser of
 // clap gives no help of its own.
 #[derive(Parser)]
@@ -70,6 +77,19 @@ enum Cmd {
         /// Write the state as one JSON object.
         #[arg(long)]
         json: bool,
+    },
+    /// Be the node of a pair: stand at its relay, and give each session of an
+    /// operator to a local target. It needs no open port.
+    Node {
+        #[command(flatten)]
+        flags: Box<node::NodeFlags>,
+    },
+    /// Carry one session to the node of a pair on the standard input and output,
+    /// as an SSH ProxyCommand.
+    #[cfg(unix)]
+    Connect {
+        #[command(flatten)]
+        flags: Box<connect::ConnectFlags>,
     },
     /// Check one owner file as a connection does, and write the code: ok,
     /// or the code of the refusal.
@@ -162,6 +182,9 @@ fn start(given: args::Given) -> i32 {
         Cmd::Serve { flags } if flags.supervise => kin::run(&flags, given),
         Cmd::Serve { flags } => run::serve(&flags, given),
         Cmd::Status { socket, json } => board::ask(&socket, json).and_then(|text| say(&text)).map(|()| EXIT_OK),
+        Cmd::Node { flags } => node::run(&flags, given.pair),
+        #[cfg(unix)]
+        Cmd::Connect { flags } => connect::run(&flags, given.pair),
         Cmd::CheckOwner { file } => return check_owner(&file),
     };
     done.unwrap_or_else(|e| failed(&e))

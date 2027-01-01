@@ -1,0 +1,6 @@
+# The list and the end of a label take the pairs of each owner that uses the
+# same label.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test ssh::pairs::labels::tests::a_label_is_its_owners_alone \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --lib -- ssh::pairs::labels::tests::a_label_is_its_owners_alone --exact'

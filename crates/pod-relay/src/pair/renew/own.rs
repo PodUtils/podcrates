@@ -3,8 +3,9 @@
 //! never ends. A failure is tried again, less and less often, and more often
 //! once the end is near. A relay that renews no pair is said once, with the
 //! end of the pair. A relay that says that the owner stopped the pair ends the
-//! renewal, and the node with it. The new end goes into the file of the pair.
-//! The operators hear nothing: each token stays.
+//! renewal, and the node with it. A pair whose end its maker asked for keeps
+//! that one, and the node does not ask often. The new end goes into the file of
+//! the pair. The operators hear nothing: each token stays.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -24,7 +25,7 @@ use crate::context::Context;
 use crate::pair::given::UNKNOWN_EXPIRY;
 use crate::pair::{Pair, PairContext, PairError, load, now_ms, read_file, store, stored_body, with_token};
 use crate::reverse::stopped::Stopped;
-use crate::reverse::{NodeConfig, Step, Steps, Wire};
+use crate::reverse::{NodeConfig, NodeState, Step, Steps, Wire};
 
 /// The life of a pair whose age the node does not know.
 const LIFE: Duration = Duration::from_millis(PAIR_LIFE_MS);
@@ -165,6 +166,12 @@ async fn renewing(held: &Held, world: &impl World) -> Option<Stopped> {
         match ask(world, &held.pair).await {
             Ok(Renewed::Until(ends_ms)) => {
                 let before = held.ends_ms();
+                if ends_ms <= before && before != UNKNOWN_EXPIRY {
+                    // An end that the maker of the pair asked for: no renewal
+                    // moves it, and none is an error.
+                    (failed, told, wait) = (0, false, REFUSED_AGAIN);
+                    continue;
+                }
                 let ends_ms = if before == UNKNOWN_EXPIRY { ends_ms } else { ends_ms.max(before) };
                 held.ends_ms.store(ends_ms, Ordering::SeqCst);
                 world.step(Step::Renewed(ends_ms));
@@ -286,6 +293,7 @@ pub(crate) struct Renewer<'a> {
     file: Option<PathBuf>,
     say: Option<&'a (dyn Fn(String) + Send + Sync)>,
     steps: Steps,
+    node: Arc<NodeState>,
 }
 
 impl<'a> Renewer<'a> {
@@ -302,6 +310,7 @@ impl<'a> Renewer<'a> {
             file: config.settings.pair_file.clone(),
             say: config.say,
             steps: config.settings.steps.clone(),
+            node: config.settings.node.clone(),
         }
     }
 
@@ -380,6 +389,9 @@ impl World for Renewer<'_> {
     }
 
     fn step(&self, step: Step) {
+        if let Step::Renewed(ends_ms) = step {
+            self.node.set_pair_ends(ends_ms);
+        }
         self.steps.tell(step);
     }
 }

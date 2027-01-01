@@ -325,6 +325,12 @@ tokio call them; a Worker can call them too.
 * `pairs`: `Pairs::stop` ends a pair by the word of its owner and marks it until
   the end that it had; `Pairs::was_stopped` says so for the right node token
   alone. The words are `contract::ssh::reverse::PAIR_STOPPED` and `FORBIDDEN`.
+* `owner`: the token of an owner of labelled pairs (`own1`): `mint`, `verify`,
+  `Owner::of_key`, and the words of each refusal.
+* `pairs`: `Pairs::make_as` takes a `Wish`: a label, an end that no renewal
+  moves, a connect token of one upgrade. `labelled` lists the pairs of an owner,
+  `revoke` stops a label in one step, `owned` checks the token of an owner, and
+  `end_tokens` ends each one of before.
 * `keys` (feature `keys`): the mint for keys, the proof of a key of a
   challenge, a list of keys and the members of a net. `keys::net` (feature
   `net`): the verdict of a net's document (`pod_identity::net`) on a key:

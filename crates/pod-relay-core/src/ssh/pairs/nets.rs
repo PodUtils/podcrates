@@ -120,6 +120,7 @@ impl<S: Sockets> Pairs<S> {
             stop: base36(from, 64).map_err(NoPair::Failed)?,
             expires_ms: now_ms.saturating_add(LIFETIME_MS),
             once: false,
+            fixed: false,
         };
         self.seen.store(now_ms, Ordering::SeqCst);
         // An expired pair has no place, in the table and in the file.

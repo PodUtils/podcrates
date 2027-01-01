@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/bin/podportal/connect.rs b/crates/pod-portal/src/bin/podportal/connect.rs
+index 3f8d4f9d9..336d6eb9d 100644
+--- a/crates/pod-portal/src/bin/podportal/connect.rs
++++ b/crates/pod-portal/src/bin/podportal/connect.rs
+@@ -221,7 +221,7 @@ pub fn run(flags: &ConnectFlags, given: Option<Zeroizing<String>>) -> Result<i32
+         let whole = async {
+             let read = || Input::read(parts, gate.clone()).map_err(internal);
+             let mut app = Early::new(tokio::io::join(input, Output { out: tokio::io::stdout(), gate: gate.clone() }));
+-            let session = if flags.hold_stdin {
++            let session = if flags.hold_stdin && several.said().len() > 1 {
+                 let session = several.start(settings).await.map_err(|e| missed(&e))?;
+                 read()?;
+                 session

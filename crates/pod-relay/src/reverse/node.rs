@@ -306,6 +306,7 @@ where
                 retry = 0;
                 held = None;
                 own.joined(&config.pair);
+                config.settings.node.set_pair_ends(config.pair.expires_ms);
                 config.settings.steps.tell(Step::Up);
                 // Only now can an operator reach the node: a user, and a
                 // test, wait for this line, not for the start.

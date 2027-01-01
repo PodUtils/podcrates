@@ -1,0 +1,5 @@
+# A restart forgets the label of each pair: its owner cannot find or end it.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test ssh::pairs::labels::tests::a_restart_keeps_the_labels \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --lib -- ssh::pairs::labels::tests::a_restart_keeps_the_labels --exact'

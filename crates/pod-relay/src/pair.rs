@@ -25,6 +25,7 @@ mod error;
 pub mod given;
 /// A pair that its owner halts and resumes in podssh's relay role (podssh T-647).
 pub mod halt;
+pub mod label;
 /// A leg to a member's node at a member's relay role, by its key (podssh T-434).
 pub mod leg;
 pub mod nets;
@@ -45,6 +46,7 @@ pub mod stored;
 
 pub use error::PairError;
 pub(crate) use error::{check_label, not_made, refused};
+pub use part::parse_operator_part;
 pub use place::{LocationHint, Placement};
 pub use sign::{LAYER_MARK, read_token_text};
 pub use stored::{labels, labels_from, newest, newest_from};
@@ -144,6 +146,12 @@ struct PairAnswer {
 /// A pair from the body of a 2xx answer of `/v1/pair`: the name as podssh T-076
 /// checks names, each token's shape, and at least 10 minutes left.
 pub fn parse(relay: &Relay, body: &[u8], now_ms: i64) -> Result<Pair, PairError> {
+    parse_least(relay, body, now_ms, MIN_REMAINING_MS)
+}
+
+/// [`parse`] of a pair that has `least_ms` left at least: one whose maker
+/// asked for a short life.
+fn parse_least(relay: &Relay, body: &[u8], now_ms: i64, least_ms: i64) -> Result<Pair, PairError> {
     let answer: PairAnswer = serde_json::from_slice(body).map_err(|_| PairError::BadAnswer("not the expected JSON"))?;
     let PairAnswer { name, node_token, connect_token, stop_token, expires } = answer;
     let (node_token, connect_token, stop_token) =
@@ -153,7 +161,7 @@ pub fn parse(relay: &Relay, body: &[u8], now_ms: i64) -> Result<Pair, PairError>
         return Err(PairError::BadAnswer("a token does not have the shape of a token"));
     }
     let left_ms = expires.saturating_sub(now_ms);
-    if left_ms < MIN_REMAINING_MS {
+    if left_ms < least_ms {
         return Err(PairError::ShortLived { left_ms });
     }
     let once = once::said_once(body);
@@ -205,7 +213,8 @@ pub struct Stopped {
 
 /// `POST /v1/stop/<name>` with `stop_token`. The relay ends the pair's
 /// credentials whatever it answers (`{"stopped": false}` was seen to end
-/// them), so a caller forgets its copies whatever the result: see [`revoke`].
+/// them), so a caller forgets its copies, but for a `503`
+/// ([`PairError::NotKept`]), after which it asks again: see [`revoke`].
 pub async fn stop(ctx: &PairContext<'_>, pair: &Pair) -> Result<Stopped, PairError> {
     let path = format!("/v1/stop/{}", checked(&pair.name)?);
     let response = with_token(ctx, "POST", &path, pair.stop_token()).await?;
@@ -213,19 +222,20 @@ pub async fn stop(ctx: &PairContext<'_>, pair: &Pair) -> Result<Stopped, PairErr
         200..=299 => {
             serde_json::from_slice(&response.body).map_err(|_| PairError::BadAnswer("not the expected answer to stop"))
         }
-        status => Err(refused(status, &response)),
+        status => Err(error::not_ended(refused(status, &response))),
     }
 }
 
 /// Stop the pair stored under `label`, and delete the local copy whatever the
-/// relay answered. When the relay could not be reached, it answered nothing:
-/// the copy is kept, because its `stop_token` is the only way to stop the
-/// pair before it expires.
+/// relay answered. When the relay could not be reached, it answered nothing,
+/// and a `503` says that a restart of the relay can bring the pair back: the
+/// copy is kept, because its `stop_token` is the only way to stop the pair
+/// before it expires.
 pub async fn revoke(ctx: &PairContext<'_>, label: &str) -> Result<Stopped, PairError> {
     let cache = &ctx.ctx.cache;
     let pair = load(cache, label)?.ok_or_else(|| PairError::BadLabel(format!("no pair is stored under {label:?}")))?;
     let result = stop(ctx, &pair).await;
-    if !matches!(result, Err(PairError::Connect(_))) {
+    if !matches!(result, Err(PairError::Connect(_) | PairError::NotKept { .. })) {
         remove(cache, label)?;
     }
     result
@@ -309,19 +319,6 @@ struct OperatorPartRef<'a> {
     layered: Option<bool>,
 }
 
-/// The operator's part, as it is read back; a whole pair has these fields too.
-#[derive(Deserialize)]
-struct OperatorStored {
-    relay: String,
-    name: String,
-    connect_token: String,
-    expires: i64,
-    #[serde(default)]
-    once: bool,
-    #[serde(default)]
-    layered: Option<bool>,
-}
-
 /// The operator's part of a pair: the relay, the pair's name and the connect
 /// token, for `/v1/connect/<name>` and the status. No token of the node's or
 /// of the stop.
@@ -372,17 +369,7 @@ impl std::fmt::Debug for OperatorPart {
 /// [`read_file`].
 pub fn read_operator_file(path: &Path) -> Result<OperatorPart, PairError> {
     let text = Zeroizing::new(cache::read_private(path).map_err(|line| error::file(path, line))?);
-    let refused = |why: &str| PairError::File { path: path.to_path_buf(), why: why.to_string() };
-    let stored: OperatorStored =
-        serde_json::from_str(&text).map_err(|_| refused("it holds no operator's part of a pair"))?;
-    let OperatorStored { relay, name, connect_token, expires, once, layered } = stored;
-    let connect_token = Zeroizing::new(connect_token);
-    check_node_name(&name).map_err(|_| refused("it names no pair"))?;
-    if !valid_token(&connect_token) {
-        return Err(refused("it holds no usable connect token"));
-    }
-    let relay = parse_relay(&relay).map_err(|_| refused("it names no relay"))?;
-    Ok(OperatorPart { relay, name, connect_token, expires_ms: expires, once, layered })
+    parse_operator_part(&text).map_err(|why| PairError::File { path: path.to_path_buf(), why: why.to_string() })
 }
 
 /// `pair-<label>.json`. A label is the user's name for a pair (podssh T-083); it must

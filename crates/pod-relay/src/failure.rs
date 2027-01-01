@@ -41,6 +41,45 @@ pub fn open(e: &OpenError) -> (Stage, Class) {
     }
 }
 
+/// The words of a failure of `stage` and `class`, and nothing else: no host, no
+/// address, no path, no name of a pair and no token, for a log or a terminal
+/// that must show none. The words of the error itself name the relay. Each
+/// error of this crate gives the two: `Failure::from(e)`,
+/// [`NotStarted::stage_and_class`](crate::reverse::several::NotStarted::stage_and_class).
+pub fn quiet(stage: Stage, class: Class) -> String {
+    if let (Stage::Tls, Class::Refused) = (stage, class) {
+        return "this host does not trust the certificate of the relay: its name, its time or its CA (tls, refused)"
+            .into();
+    }
+    let part = match stage {
+        Stage::Proxy => "the proxy",
+        Stage::Dns => "the resolver of names",
+        Stage::Connect | Stage::Network => "the network to the relay",
+        Stage::Tls => "the TLS with the relay",
+        Stage::WebSocket => "the WebSocket to the relay",
+        Stage::Quic => "the QUIC to the relay",
+        Stage::Relay => "the relay",
+        Stage::Session => "the session with the node",
+        Stage::Host => "this host",
+        other => other.name(),
+    };
+    let what = match class {
+        Class::Usage => "cannot take what was asked",
+        Class::Config => "cannot be used as it is set",
+        Class::Unavailable | Class::NotFound => "is not available",
+        Class::TempFail => "has no room or no node now; try again later",
+        Class::Timeout => "did not answer in time",
+        Class::Protocol => "gave an answer that is not of its protocol",
+        Class::Refused | Class::Revoked => "refused the token or the key",
+        Class::Policy => "does not permit it",
+        Class::Unsupported | Class::Suite => "does not support it",
+        Class::Permission => "has a file with the wrong owner or mode",
+        Class::CantCreate | Class::IoErr => "could not write",
+        Class::Internal | Class::Data => "failed",
+    };
+    format!("{part} {what} ({}, {})", stage.name(), class.name())
+}
+
 impl From<TokenError> for Failure {
     fn from(e: TokenError) -> Failure {
         let (stage, class) = token(&e);
@@ -86,7 +125,11 @@ mod pair {
             PairError::Connect(c) => c.stage_and_class(),
             PairError::RateLimited { .. } => (Stage::Relay, Class::TempFail),
             PairError::NotIssued { .. } => (Stage::Relay, Class::Unsupported),
-            PairError::Forbidden { .. } | PairError::NotMade { .. } => (Stage::Relay, Class::Refused),
+            PairError::Forbidden { .. } | PairError::NotMade { .. } | PairError::OwnerRefused { .. } => {
+                (Stage::Relay, Class::Refused)
+            }
+            PairError::NoLabels => (Stage::Relay, Class::Unsupported),
+            PairError::NotKept { .. } => (Stage::Relay, Class::TempFail),
             PairError::ShortLived { .. } => (Stage::Relay, Class::Revoked),
             PairError::BadAnswer(_) => (Stage::Relay, Class::Protocol),
             PairError::BadLabel(_) => (Stage::Relay, Class::Usage),

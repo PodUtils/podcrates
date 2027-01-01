@@ -1,0 +1,6 @@
+# The end of an application that stopped reading stands behind the bytes that
+# still come, and the far end keeps the session for a resume.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test the_node_hears_the_end_of_a_session_whose_target_sends_on \.\.\. FAILED'
+RUN='cargo test -p pod-portal --all-features --test node -- the_node_hears_the_end_of_a_session_whose_target_sends_on --exact'

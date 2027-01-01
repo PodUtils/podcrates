@@ -2,7 +2,8 @@
 .nh
 .ad l
 .SH NAME
-podportal \- Copy each WebSocket to a fixed local TCP target
+podportal \- Copy each WebSocket to a fixed local TCP target, or be the node
+of a pair
 .SH SYNOPSIS
 \fBpodportal COMMAND [OPTIONS]\fR
 .PP
@@ -18,6 +19,14 @@ Read the manual.
 .TP
 \fBserve\fR
 Serve WebSockets until SIGTERM or SIGINT
+.PP
+\fBUse a relay:\fR
+.TP
+\fBnode\fR
+The flags of the node
+.TP
+\fBconnect\fR
+The flags of the operator
 .PP
 \fBLook at a server and its targets:\fR
 .TP
@@ -60,6 +69,12 @@ Then it checks that the process holds each socket that listens on the port,
 and that each one is on the loopback. When the target sets SO_REUSEPORT,
 another program of the same user can open a listener on the same address and
 take a login. Do not set SO_REUSEPORT on a target.
+.PP
+With pid, an owner file can have more proofs, and each one must be true. comm
+is the name of the process. runs is a list of paths, and the process must run
+the file that is at one of them now. root_has is an object with at and is: the
+path at in the root of the process must be the same file or directory as the
+path is on this host. The field birth is another name of start.
 .PP
 An owner file can name the program in place of the process. Then a new process
 of the program needs no new file. One form has port, exe and uid. The process
@@ -207,6 +222,35 @@ portal.gives_up.
 .PP
 With \-\-wait\-port, a server waits for a port that another program has.
 Without it, the server ends at once with port_in_use.
+.PP
+podportal node is for a machine that no WebSocket from outside can reach. It
+connects to the relay of a pair and waits. Each session of an operator is one
+connection to the target of \-\-to or \-\-to\-owner. An owner file is read and
+checked again for each session, so a new process of the target needs no new
+pair. A session goes on over a new link when its link is lost, for \-\-keep at
+most, and no byte is lost or repeated. The node ends with the exit code 77
+when the pair ends or its owner revokes it.
+.PP
+The pair is one JSON object from the program that made it. Give the node the
+node's part alone: with it, a machine cannot reach the other pairs of the
+owner. A renewal of the pair is a task of the node, and a pair with a fixed
+end keeps that end. With \-\-json and in \-\-status\-file, expires is the end
+of the pair now, in milliseconds since the epoch.
+.PP
+podportal connect carries one session on its standard input and output. Each
+exit code but 0 and 74 is a promise: no byte of the input was read, and none
+was written to the output. The caller can then take another way with the same
+streams. After the first byte moved, each failure has the exit code 74, and
+its line has cause= with the word of the cause.
+.PP
+podportal connect reads its input while it connects. The first line of an SSH
+client goes with the opening of the session, which saves a round trip. So a
+failure to start is a 74 when the client wrote its line. With \-\-hold\-stdin,
+podportal reads nothing before the node took the session. Use it when you have
+a second way for the same streams.
+.PP
+podportal node and podportal connect write no name of the relay, no name of a
+proxy and no token.
 .PP
 podportal status asks the server at its \-\-status\-socket. The server that
 starts last has the path. podportal check\-owner does the check of one owner
@@ -391,6 +435,104 @@ Write the state of the server as JSON.
 $ podportal status \-\-socket /run/portal/status.sock \-\-json
 .fi
 .RE
+.SS "podportal node"
+The flags of the node.
+.PP
+Usage: \fBpodportal node [OPTIONS]\fR
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-pair\-file\fR \fIFILE\fR
+The node's part of the pair, a private file, or \- for the standard input.
+PODPORTAL_PAIR can hold it too.
+.TP
+\fB\-\-to\fR \fIADDR:PORT\fR
+The local target of each session. With \-\-to\-owner, the owner file must have
+this port.
+.TP
+\fB\-\-to\-owner\fR \fIFILE\fR
+The owner file of the target. podportal reads it again and checks the process
+for each session, as serve does for a target NAME=@FILE.
+.TP
+\fB\-\-allow\-remote\-target\fR
+Permit a target that is not on the loopback.
+.TP
+\fB\-\-sessions\fR \fIN\fR
+The most sessions at one time, also the ones that wait for a lost operator.
+Each one takes 4 MiB of memory at most. Default: 16.
+.TP
+\fB\-\-keep\fR \fITIME\fR
+Keep a session whose operator is lost for this time. Default: 10m.
+.TP
+\fB\-\-json\fR
+Write one JSON object on the standard output for each step: ready, up, down,
+renewed and not_renewed.
+.TP
+\fB\-\-status\-file\fR \fIFILE\fR
+Keep the state of the node in this file, as one JSON object: the pair, its end
+now and whether operators reach the node.
+.TP
+\fB\-\-ca\-file\fR \fIFILE\fR
+Trust only the CA certificates of this PEM file, for the relay and for an
+https:// proxy. The default is the file of SSL_CERT_FILE, else the
+certificates of the system.
+.TP
+\fB\-\-allow\-cleartext\-proxy\-password\fR
+Send the password of an http:// proxy, which each host on the way to the proxy
+can read. Without this flag, such a proxy is refused.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBRules:\fR
+.PP
+Give only one of \-\-allow\-remote\-target, \-\-to\-owner.
+.PP
+\fBExamples:\fR
+.PP
+Be the node of the pair on the standard input, for one certified process.
+.RS 4
+.nf
+$ podportal node \-\-pair\-file \- \-\-to 127.0.0.1:2222 \-\-to\-owner /run/portal/sshd.json \-\-keep 60s \-\-json
+.fi
+.RE
+.SS "podportal connect"
+The flags of the operator.
+.PP
+Usage: \fBpodportal connect [OPTIONS]\fR
+.PP
+\fBOptions:\fR
+.TP
+\fB\-\-pair\-file\fR \fIFILE\fR
+The operator's part of the pair, a private file. PODPORTAL_PAIR can hold it in
+place of a file.
+.TP
+\fB\-\-hold\-stdin\fR
+Read nothing from the standard input before the node took the session. It
+costs one round trip. A failure before that has the exit code of its cause,
+and another way can take the same input.
+.TP
+\fB\-\-ca\-file\fR \fIFILE\fR
+Trust only the CA certificates of this PEM file, for the relay and for an
+https:// proxy. The default is the file of SSL_CERT_FILE, else the
+certificates of the system.
+.TP
+\fB\-\-allow\-cleartext\-proxy\-password\fR
+Send the password of an http:// proxy, which each host on the way to the proxy
+can read. Without this flag, such a proxy is refused.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the help of this command.
+.PP
+\fBExamples:\fR
+.PP
+Carry one session to the node of the pair, as the ProxyCommand of an SSH
+client.
+.RS 4
+.nf
+$ podportal connect \-\-pair\-file /run/portal/operator.json
+.fi
+.RE
 .SS "podportal check\-owner"
 Check one owner file as a connection does, and write the code: ok, or the code
 of the refusal.
@@ -463,6 +605,24 @@ serve.
 The SHA\-256 of the token, in 64 hex digits. podportal removes the variable
 from its environment. Used by: serve.
 .PP
+\fBThe way to a relay:\fR
+.TP
+\fBPODPORTAL_PAIR\fR
+The part of the pair, as JSON, in place of \-\-pair\-file. podportal removes
+the variable from its environment. Used by: node, connect.
+.TP
+\fBHTTPS_PROXY\fR, \fBhttps_proxy\fR, \fBHTTP_PROXY\fR, \fBhttp_proxy\fR
+The proxy to the relay: http://, https:// or socks5h://, with a user and a
+password where it needs them. The first one that is set counts. Used by: node,
+connect.
+.TP
+\fBNO_PROXY\fR, \fBno_proxy\fR
+The hosts that need no proxy. Used by: node, connect.
+.TP
+\fBSSL_CERT_FILE\fR
+The PEM file of the CA certificates to trust, when \-\-ca\-file is not given.
+Used by: node, connect.
+.PP
 \fBThe pager:\fR
 .TP
 \fBPAGER\fR
@@ -495,11 +655,12 @@ A usage error of the command line.
 The owner file is not valid (owner_file_bad).
 .TP
 \fB66\fR (notfound)
-The owner file does not exist (owner_file_missing).
+The owner file does not exist (owner_file_missing), or the file of the pair.
 .TP
 \fB69\fR (unavailable)
 No server answers at the status socket, the address cannot be used, or no
-process listens (no_listener).
+process listens (no_listener). For node and connect: the relay is not
+available.
 .TP
 \fB70\fR (internal)
 The host gave the program no thread or no signal.
@@ -512,17 +673,24 @@ file (owner_unreadable).
 The log file cannot be made.
 .TP
 \fB74\fR (ioerr)
-A write to the standard output failed.
+A write to the standard output failed. For connect: the session ended after a
+byte of its input or output moved. A part of the bytes can have arrived.
 .TP
 \fB75\fR (tempfail)
 Try again: the port is in use (port_in_use), or the process of the owner file
-changed (owner_changed).
+changed (owner_changed). For node: the relay has another node of the pair. For
+connect: no node is there, or it has no room.
 .TP
 \fB76\fR (protocol)
 The answer at the status socket is not one of podportal.
 .TP
+\fB77\fR (refused)
+The pair ended, its owner revoked it, or the relay refused its token. Do not
+start again.
+.TP
 \fB78\fR (config)
-The token, its digest or its file is not valid. Do not start again.
+The token, its digest, the pair or its file is not valid, or the proxy cannot
+be used. Do not start again.
 .TP
 \fB79\fR (policy)
 The port has another owner (foreign_listener), or it is not on the loopback
@@ -559,6 +727,21 @@ time that it dies.
 .RS 4
 .nf
 $ podportal serve \-\-target vm=127.0.0.1:2022 \-\-token\-file /run/portal/token \-\-status\-socket /run/portal/status.sock \-\-replace \-\-kill\-hung 2s \-\-supervise
+.fi
+.RE
+.PP
+Be the node of the pair on the standard input, for one certified process.
+.RS 4
+.nf
+$ podportal node \-\-pair\-file \- \-\-to 127.0.0.1:2222 \-\-to\-owner /run/portal/sshd.json \-\-keep 60s \-\-json
+.fi
+.RE
+.PP
+Carry one session to the node of the pair, as the ProxyCommand of an SSH
+client.
+.RS 4
+.nf
+$ podportal connect \-\-pair\-file /run/portal/operator.json
 .fi
 .RE
 .PP

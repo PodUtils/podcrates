@@ -11,6 +11,7 @@ use pod_portal::{Form, MESSAGE_MOST, Settings, Target, Token};
 use zeroize::Zeroizing;
 
 use super::log::Shape;
+use super::road::PAIR_VARIABLE;
 
 /// The variable that holds the token.
 const TOKEN_VARIABLE: &str = "PODPORTAL_TOKEN";
@@ -198,16 +199,18 @@ pub struct Flags {
     pub drain: Duration,
 }
 
-/// The values of the two variables, taken out of the environment.
+/// The values of the variables with a credential, taken out of the environment.
 pub struct Given {
     token: Option<Zeroizing<String>>,
     digest: Option<Zeroizing<String>>,
+    /// The pair of a node or of an operator.
+    pub pair: Option<Zeroizing<String>>,
 }
 
 impl Given {
     /// Read the variables and remove them. The process must have one thread.
     pub fn take() -> Given {
-        Given { token: taken(TOKEN_VARIABLE), digest: taken(DIGEST_VARIABLE) }
+        Given { token: taken(TOKEN_VARIABLE), digest: taken(DIGEST_VARIABLE), pair: taken(PAIR_VARIABLE) }
     }
 
     /// The SHA-256 of the token of a variable, as `flags` want it, in hex digits:
@@ -227,7 +230,7 @@ impl Given {
     /// The token `token` alone, with no variable.
     #[cfg(test)]
     pub fn of(token: &str) -> Given {
-        Given { token: Some(Zeroizing::new(token.to_string())), digest: None }
+        Given { token: Some(Zeroizing::new(token.to_string())), digest: None, pair: None }
     }
 }
 

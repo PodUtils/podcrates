@@ -1,0 +1,6 @@
+# A revoke whose file took no write answers as if it had: a restart brings the
+# pairs back, and nobody knows.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test ssh::pairs::labels::tests::a_revoke_that_is_not_written_is_said_and_written_at_the_next_call \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --lib -- ssh::pairs::labels::tests::a_revoke_that_is_not_written_is_said_and_written_at_the_next_call --exact'

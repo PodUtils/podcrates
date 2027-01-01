@@ -14,7 +14,8 @@
 //!   and a wrong token.
 //! * [`slots`]: the open connections of the listener, by address and in all.
 //! * [`pairs`]: the pairs of the reverse road, their tokens, the kept file,
-//!   the tokens of one leg and a key's share of the table.
+//!   the tokens of one leg, a key's share of the table, and the pairs of a
+//!   label.
 //! * [`ids`]: the ids of the sessions of one node's socket.
 //! * [`mailbox`]: the nameplates and the mailboxes of the pairing by a code.
 //! * `keys` (feature `keys`): the mint for keys: a key's proof of a
@@ -25,6 +26,7 @@
 //!   index, the put, and the table with its limits.
 //! * [`once`]: the tokens of one session of the cleartext road and the
 //!   challenges of a key.
+//! * [`owner`]: the token of an owner of labelled pairs.
 //! * [`usage`]: what each key carried, and its budget for a day.
 //! * [`said`]: the shape of the role's event lines.
 //! * [`sni`]: the name and the ALPN of a ClientHello, before any handshake.
@@ -61,6 +63,7 @@ pub mod mailbox;
 #[cfg(feature = "nets")]
 pub mod nets;
 pub mod once;
+pub mod owner;
 pub mod pairs;
 pub mod policy;
 pub mod probe;

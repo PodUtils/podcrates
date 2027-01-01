@@ -70,7 +70,7 @@ use operator::Took;
 use super::keys::{proven, whom};
 use super::mint::json_answer;
 use super::request::{answer, body};
-use super::{Mint, Ssh, now_ms};
+use super::{Mint, Ssh, labels, now_ms};
 
 /// The road pings an operator's socket this often, and drops one that
 /// answers nothing for so many intervals; a node's, sooner ([`lost`]), as it
@@ -152,6 +152,13 @@ pub async fn request<S>(
         if matches!(kind, "node" | "renew") && refused::stopped(&mut stream, &ssh, name, token.as_deref(), from).await {
             return;
         }
+        // A stop that its file did not take.
+        if (kind, head.method.as_str()) == ("stop", "POST")
+            && let Some(done) = ssh.pairs.stop_again(name, token.as_deref(), now)
+        {
+            let of = Of::client(from).with_pair(name);
+            return refused::told_stop(&mut stream, &ssh, &of, done.map(|()| (false, 0))).await;
+        }
         // Its line names the client alone: the pair's name was not proven.
         // The cause follows the client's words, for the owner.
         let line = owner_line(&ssh, kind, name, token.as_deref());
@@ -193,9 +200,8 @@ pub async fn request<S>(
             answer(&mut stream, json_answer(&body)).await
         }
         ("stop", "POST") => {
-            let (stopped, sessions) = ssh.pairs.stop(name, now).unwrap_or((false, 0));
-            ssh.event_of(&of, "reverse stop");
-            answer(&mut stream, json_answer(&json!({ "stopped": stopped, "sessions": sessions }))).await
+            let done = ssh.pairs.stop(name, now).unwrap_or(Ok((false, 0)));
+            refused::told_stop(&mut stream, &ssh, &of, done).await
         }
         ("renew", "POST") => renew(&mut stream, name, token.as_deref(), &ssh, from, &of).await,
         ("rotate", "POST") => rotate(&mut stream, name, &sent, &ssh, &of).await,
@@ -244,26 +250,22 @@ where
         return answer(stream, refusal(413, &why, &[])).await;
     }
     // An object or nothing, as the contract; a key's signed proof comes in it
-    // where the road mints for keys. Another field is ignored, `location_hint`
+    // where the road mints for keys. An unknown field is ignored, `location_hint`
     // too: this relay is one place, and a wish fails no pair.
-    let empty = body.iter().all(u8::is_ascii_whitespace);
-    if !empty && !serde_json::from_slice::<serde_json::Value>(body).is_ok_and(|v| v.is_object()) {
-        return answer(stream, refusal(400, "/v1/pair: the body is a JSON object or nothing", &[])).await;
-    }
+    let wish = match labels::wish(ssh, head, body, from) {
+        Ok(wish) => wish,
+        Err(reply) => return answer(stream, reply).await,
+    };
     // For the keys of a list, as the mint.
     let maker = match proven(ssh, head, sni, pod_relay_core::contract::ssh::path::PAIR, body) {
         Ok(maker) => maker,
         Err(reply) => return answer(stream, reply).await,
     };
-    // `?once=1`: a connect token that takes one upgrade alone; the query
-    // holds no credential, and the proof of a key signs the path.
-    let query = head.target.split_once('?').map(|(_, q)| q).unwrap_or("");
-    let once = query.split('&').any(|p| p == "once=1" || p == "once=true");
     // Within its share of the table, among the keys that the road mints for
     // now.
     let keys = whom(&ssh.mint).map_or(0, |whom| whom.count());
     let asker = maker.map(|key| pairs::Asker { key: key.fingerprint(), keys });
-    let made = match ssh.pairs.make_for(now_ms(), once, asker.as_ref()) {
+    let made = match ssh.pairs.make_as(now_ms(), &wish, asker.as_ref()) {
         Ok(made) => made,
         Err(NotMade::NameInUse) => {
             return answer(stream, refusal(409, "/v1/pair: the name drawn is in use; pair again", &[])).await;
@@ -279,17 +281,14 @@ where
             return answer(stream, refusal(429, &why, &[("Retry-After", "60")])).await;
         }
         Err(NotMade::Failed(why)) => return answer(stream, refusal(503, &format!("/v1/pair: {why}"), &[])).await,
+        Err(NotMade::Labelled { of, most }) => return answer(stream, labels::past(of, most)).await,
     };
     ssh.event_of(&Of::client(from).with_pair(&made.name), "reverse pair");
     let mut body = json!({
         "name": made.name, "node_token": made.node, "connect_token": made.connect,
         "stop_token": made.stop, "expires": made.expires_ms,
     });
-    // Said only when asked, so that the answer of another pair stays the
-    // contract's.
-    if made.once {
-        body["once"] = json!(true);
-    }
+    labels::told(&mut body, &made, &wish);
     answer(stream, json_answer(&body)).await;
 }
 

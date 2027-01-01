@@ -122,6 +122,9 @@ impl<S: Sockets> Pair<S> {
             maker: self.maker.clone(),
             net: self.net.map(|net| hex(&net.owner)),
             member: self.net.map(|net| hex(&net.member)),
+            owner: self.label.as_ref().map(|label| label.owner.hex()),
+            label: self.label.as_ref().map(|label| label.name().to_string()),
+            fixed: self.fixed,
         }
     }
 

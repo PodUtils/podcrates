@@ -1,12 +1,14 @@
 diff --git a/crates/pod-relay-serve/src/ssh/reverse.rs b/crates/pod-relay-serve/src/ssh/reverse.rs
+index 161dc20cf..2bf3a699f 100644
 --- a/crates/pod-relay-serve/src/ssh/reverse.rs
 +++ b/crates/pod-relay-serve/src/ssh/reverse.rs
-@@ -235,7 +235,7 @@
-     // where the road mints for keys. Another field is ignored, `location_hint`
+@@ -240,6 +240,9 @@ where
+     // where the road mints for keys. An unknown field is ignored, `location_hint`
      // too: this relay is one place, and a wish fails no pair.
-     let empty = body.iter().all(u8::is_ascii_whitespace);
--    if !empty && !serde_json::from_slice::<serde_json::Value>(body).is_ok_and(|v| v.is_object()) {
-+    if !empty && !serde_json::from_slice::<serde_json::Value>(body).is_ok_and(|v| v.as_object().is_some_and(|o| o.is_empty())) {
-         return answer(stream, refusal(400, "/v1/pair: the body is a JSON object or nothing", &[])).await;
-     }
-     // For the keys of a list, as the mint.
+     let wish = match labels::wish(ssh, head, body, from) {
++        Ok(_) if !matches!(body.trim_ascii(), b"" | b"{}") => {
++            return answer(stream, refusal(400, "/v1/pair: the body is a JSON object or nothing", &[])).await;
++        }
+         Ok(wish) => wish,
+         Err(reply) => return answer(stream, reply).await,
+     };

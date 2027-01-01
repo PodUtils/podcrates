@@ -10,7 +10,7 @@ use pod_core::Class;
 use pod_relay::reverse::layered::NODE_BUDGET;
 use pod_relay_core::contract::ssh::reverse as contract;
 use pod_relay_core::contract::ssh::{FORWARD_CLOSES, LIMITS, NO_BYTE_CAP, REVERSE_CLOSES, UNPUBLISHED_SESSION_BYTES};
-use pod_relay_core::ssh::{brake, http_road, layer, mailbox, pairs, slots, stop};
+use pod_relay_core::ssh::{brake, http_road, layer, mailbox, owner, pairs, slots, stop};
 use pod_relay_serve::budget;
 use pod_relay_serve::ssh::reverse::queues;
 use pod_relay_serve::ssh::{TOKEN_LIFE_MS, reverse};
@@ -87,6 +87,10 @@ fn limits() -> BTreeMap<&'static str, String> {
         ("reverse-open", time(ms(reverse::OPEN_WAIT))),
         ("reverse-messages", messages.to_string()),
         ("pair-life", time(pairs::LIFETIME_MS)),
+        ("label-pairs", pairs::PER_LABEL.to_string()),
+        ("owner-pairs", pairs::PER_OWNER.to_string()),
+        ("owner-token", time(owner::LIFE_MS)),
+        ("owner-token-most", time(owner::LIFE_MOST_MS)),
         ("node-replace", time(contract::REPLACE_EVERY_MS)),
         ("token-life", time(TOKEN_LIFE_MS)),
         ("node-sessions", reverse::MAX_SESSIONS.to_string()),

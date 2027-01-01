@@ -1,0 +1,6 @@
+# The file has no floor of an owner: a restart takes the tokens again that the
+# owner ended.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test ssh::pairs::labels::tests::an_owner_ends_its_tokens_of_before \.\.\. FAILED'
+RUN='cargo test -p pod-relay-core --all-features --lib -- ssh::pairs::labels::tests::an_owner_ends_its_tokens_of_before --exact'
