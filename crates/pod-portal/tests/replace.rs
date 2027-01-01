@@ -200,7 +200,9 @@ async fn the_last_server_that_lives_serves_after_a_row_of_replacements() {
         let dir = Dir::new(&format!("portal-replace-row{n}"));
         let (socket, log) = (dir.path("status.sock"), dir.path("log"));
         let args = ["--target", &target, "--status-socket", &socket, "--replace", "--drain", "7d", "--log-file", &log];
-        // A row that took longer than the stand-by says nothing.
+        // A row that took longer than the stand-by says nothing. An emulator
+        // can be too slow to make one at all.
+        let mut tries = 0;
         let mut servers = loop {
             let mut row = vec![Server::new(&args, &[("PODPORTAL_TOKEN", TOKEN)])];
             made(&socket).await;
@@ -221,6 +223,12 @@ async fn the_last_server_that_lives_serves_after_a_row_of_replacements() {
             }
             drop(row);
             std::fs::remove_file(&log).unwrap();
+            tries += 1;
+            if tries == 3 {
+                assert!(pod_testkit::host::emulated(), "no row of servers within the stand-by");
+                pod_testkit::host::skip_line("qemu-user starts no row of servers within the stand-by");
+                return;
+            }
         };
         let at = servers[0].at;
         for dead in killed {

@@ -317,6 +317,12 @@ async fn supervised_servers_replace_each_other() {
 #[tokio::test]
 async fn a_new_server_that_cannot_live_gives_the_port_back() {
     pod_testkit::need_loopback!();
+    // The supervisor counts a server that dies within one second. Under
+    // qemu-user the start and the status of a server take longer than that.
+    if pod_testkit::host::emulated() {
+        pod_testkit::host::skip_line("qemu-user starts no server within the second that counts");
+        return;
+    }
     let dir = Dir::new("portal-supervise-gives-up");
     let (socket, target) = (dir.path("status.sock"), format!("vm={}", echo("hello").await));
     let args = ["--target", &target, "--status-socket", &socket, "--replace"];
