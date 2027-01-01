@@ -140,6 +140,7 @@ impl Served {
     }
 
     /// A server at `at`, where nobody listened before.
+    #[cfg(unix)]
     pub(crate) fn at(at: SocketAddr, settings: Settings) -> Served {
         Served::on(std::net::TcpListener::bind(at).unwrap(), settings)
     }
