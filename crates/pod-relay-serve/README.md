@@ -288,6 +288,13 @@ requests, so a machine that holds one cannot see or end the others.
 * A revoke that `pairs.json` did not take is a `503`: the pairs ended, and a
   restart can bring them back. The same request again writes the file, also when
   no pair is left. So does a stop of one pair, with its stop token.
+* A `podrelay` of 0.102.0 or before does not know the labels, the fixed ends and
+  the ended tokens in `pairs.json`, and its first write drops them: the pairs
+  go on with no label and can be renewed, and an ended token opens again. Revoke
+  the labels before you start it on the same `--state`.
+* With `--mint anyone`, an owner that has no pair can lose its floor to
+  strangers, and a token that it ended then opens again until its own end. Use
+  `--mint keys` where a token can be stolen.
 * A label has 64 pairs at most, and an owner 512.
 
 ## The nets
