@@ -22,6 +22,9 @@ is done. Git and the record keep finished work.
 
 - `v0.102.0` is out (`docs/releases/v0.102.0.md`, 2027-01-01). `v0.101.0` and `v0.100.0` are out
   (2026-12-30).
+- `v0.103.0` is in work. Its joined work and what is open: `TODO/PROGRESS.md`, "State". The public branch
+  `wip/next-103` holds the joined work before this record. The run of held standard input on a real Windows is
+  missing (T-4709).
 - Earlier releases: `docs/releases/`.
 - The hand-off of a release is a direct message. COORD-187 (#354) stays the open hand-off of `v0.94.0` to
   `v0.96.0`.
@@ -29,20 +32,29 @@ is done. Git and the record keep finished work.
 
 ## Local branches that wait
 
-`main` is the line of work. These branches are local only. A second reader reads each one before its merge. Do
-not push a branch, and do not use `git push --mirror`.
+`main` is the line of work. Except `wip/next-103` and `wip/lease-103`, these branches are local only. A second
+reader reads each one before its merge. Do not push a branch, and do not use `git push --mirror`.
 
 | Branch | State |
 | --- | --- |
 | `lease-103` | Labels, owner tokens and a fixed end of relay pairs, and the far end in `podportal` (T-4671). |
 | `copy-103` | `pod-copy` (T-4672). |
 | `resume-103` | A `podportal` session that goes on after a broken WebSocket, not finished (T-4600). |
-| `warm-103` | A greeted spare link (T-4674), work in progress. |
-| `start-103` | The start of each program (T-4675). |
-| `wishes-102` | Asks of podnet and of the roads. |
+| `warm-103` | A greeted spare link (T-4674). |
+| `spread-103` | The clients of a deployment spread over its hosts (T-4705). |
+| `retry-after-103`, `retry-103b` | A dial waits as `Retry-After` asks (T-4707). Not on `main`. |
+| `red-102b` | One script for the programs of a release, and aarch64 on arm64 (T-4706). No runner ran it. |
+| `red-103` | Two tests of `nightly.yml` (T-4718, T-4719). |
+| `receipt-103` | The result of a finished session (T-4391). |
+| `portal-103` | `podportal`: one owner after a replacement, and the asks of T-4708, T-4710 and T-4711. |
+| `relayflow-103` | The rate of one flow and of one pair (T-4715). |
+| `lastframes-103` | The last frames of a link that breaks (T-4716). |
 | `warp-speed-103` | The buffers of a connection grow with its path. Its commits name ids that the record does not hold: give them entries before its merge. |
 | `relay-speed-103` | A long round trip with an empty queue starves no stream. |
-| `netstack-103` | Work in progress on a direct path of the user-space stack. |
+| `netstack-103`, `nstack-103` | A direct path of the user-space stack, and the writes of `pod-netstack`. |
+
+The commits of some of these branches name an id that is another entry here: take the ids of this record at the
+merge.
 
 ## Unfinished work on older wip branches
 
@@ -75,8 +87,8 @@ and keep one row of a schema at `next` (`check-schemas`). Then run `cargo todo c
 
 ## Open follow-ups
 
-- After `v0.102.0`: run `plants.yml`, `nightly.yml`, `services.yml` and `live.yml` on the head of
-  `main`.
+- After `v0.102.0`: `plants.yml` passed, and `nightly.yml` is red (T-4591). Run `services.yml` and `live.yml`
+  on the head of `main`.
 - `upstream.yml` is red: the blocks of `pod-core` wait for a review (T-4592).
 - The pull request #346 of Dependabot (`env_logger` 0.11) waits.
 - One hex encoder in `pod-core`, with each caller on it: `pod-e2e` (`legs`),

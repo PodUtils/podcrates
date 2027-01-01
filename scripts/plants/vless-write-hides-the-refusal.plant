@@ -1,6 +1,6 @@
 # pod-egress: a write that fails before the answer gives its own error, and not that the
 # server refused the ID: the test of the last word must fail.
-ENTRY=T-035
+ENTRY=T-4723
 GROUP=egress
 EXPECT='test vless::header::tests::a_write_that_fails_gives_what_the_server_said \.\.\. FAILED'
 RUN='cargo test -p pod-egress --all-features --lib vless::header::tests::a_write_that_fails_gives_what_the_server_said'

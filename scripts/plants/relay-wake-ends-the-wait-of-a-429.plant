@@ -1,6 +1,6 @@
 # pod-relay: the program can end the wait that a busy relay asked for: the test of the
 # waits must fail.
-ENTRY=T-4523
+ENTRY=T-4724
 GROUP=relay
 EXPECT='test the_program_ends_the_waits_of_the_backoff_and_no_wait_of_the_relay \.\.\. FAILED'
 RUN='cargo test -p pod-relay --all-features --test node_wake -- --exact the_program_ends_the_waits_of_the_backoff_and_no_wait_of_the_relay'

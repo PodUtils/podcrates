@@ -1,13 +1,19 @@
 # Progress
 
-`TODO/INDEX.md` holds 1769 entries: 230 open, 82 partial, 11 blocked, 1446 done.
+`TODO/INDEX.md` holds 1791 entries: 240 open, 86 partial, 11 blocked, 1454 done.
 
 ## State
 
 - `v0.102.0` is out (`docs/releases/v0.102.0.md`): the shorter login, the memory work,
   `pod-dial`, and a stopped pair that ends its node on each road. `v0.101.0` and `v0.100.0` are out (2026-12-30).
-- Red on `main` at `46e1d4f6c`: `upstream.yml` (T-4592), `live.yml` (T-4702), `nightly.yml` (T-4591) and
-  `services.yml` (a domain of another party, T-4589).
+- `v0.103.0` is in work. Joined, not released: the faster start of five programs (T-4675), the asks of podnet and
+  podssh (T-4523 step 5, T-4649, T-4651, T-4663, T-4664, T-4667, T-4721 to T-4724), held standard input (T-4709,
+  the run on a real Windows is missing) and repairs of `pod-session` and `pod-portal` (T-2280, T-4391, T-4562).
+- Not joined, each waits for a second reader: T-4671 (`lease-103`), T-4672, T-4674, T-4705, T-4707, T-4715,
+  T-4716.
+- Red on `main` at `b6e1d7d61`: `nightly.yml` (T-4591, T-4718 to T-4720), `upstream.yml` (T-4592) and
+  `services.yml` (a domain of another party, T-4589, among others not read). `live.yml` had no run after its
+  repair (T-4702).
 - The owner's ruling "Relays" (GitHub #312, 2026-12-08): podcrates owns the
   ssh, DERP and iroh relays end to end. The answer is on #312; the plan is
   T-3100 to T-3114 (call C1687).
@@ -46,12 +52,17 @@
 
 First, in this order. The local branches are in `docs/HANDOFF.md`, "Local branches that wait".
 
-1. The runs of `plants.yml`, `nightly.yml`, `services.yml` and `live.yml` on `v0.102.0`, and what stays of the
-   Prove of T-4526, T-4557 and T-4560.
-2. The pairs of a consumer: T-4671. The copy engine: T-4672.
-3. The speed of a login and of a program: T-4600, T-4674, T-4675.
-4. The rest of `nightly.yml` (T-4591, T-938, T-4703) and `upstream.yml` (T-4592).
-5. The asks of podnet: T-4663, T-4664, T-4667; then T-4668.
+1. The release of `v0.103.0`: the full check of the joined work, and held standard input on a real Windows
+   (T-4709).
+2. What stays of the Prove of T-4526, T-4557 and T-4560 on the code of `v0.102.0`, and the runs of `services.yml`
+   and `live.yml`.
+3. The relays under load: the spread over the hosts of a deployment (T-4705), one flow and one pair (T-4715,
+   T-4714), the last frames and the wait after a cut (T-4716, T-4717).
+4. The pairs of a consumer: T-4671. The copy engine: T-4672, then T-4712 and T-4713.
+5. The speed of a login, and a session that goes on: T-4600, T-4674, T-4707.
+6. The asks of dot-bridge: T-4708, T-4710, T-4711.
+7. The red runs: `nightly.yml` (T-4718 to T-4720, T-4591, T-938), `upstream.yml` (T-4592); then T-4706.
+8. T-4668, T-4725, T-4726.
 
 Then the order below.
 

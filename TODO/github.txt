@@ -370,5 +370,6 @@
 363 pull closed
 364 pull closed
 365 pull open
-366 pull open
+366 pull closed
 367 issue open
+368 pull open

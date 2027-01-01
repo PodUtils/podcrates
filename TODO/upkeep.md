@@ -11979,6 +11979,9 @@ What is open: the split of the jobs `aarch64`, `loongarch64` and `macos-15-intel
 
 2027-01-01 (partial), commits `c95b590da`, `0dd9a744f`, `b1e78b5ff` and `dc63021e7`: tests that an emulator cannot run say so, and the bounds that guard a hang fit an emulator. What is open: a `nightly.yml` run that is green.
 
+2027-01-01 (partial), commit `65080774b`: the wrong token of the stop test is never the right one (400 runs with new tokens,
+0 red). The tests that stay red have entries: T-4718, T-4719 and T-4720.
+
 # T-4592: `upstream.yml`: nine crates whose source has new commits
 
 **Source:** `upstream.yml`, run 52306865395, 2026-12-28.
@@ -12289,7 +12292,7 @@ python3 -I scripts/check-size.py
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -12302,13 +12305,21 @@ A program of PodUtils starts for each login, each check and each copy. A start t
 
 ## Approach
 
-Measure each program, build the parser of the named command only, and hold each help text, refusal and exit code the same. The work is on a local branch, not in the release v0.102.0.
+Measure each program, build the parser of the named command only, and hold each help text, refusal and exit code the same. The five derive programs (`podportal`, `podrelay`, `podlab`, `pod-release`, `pod-trial`) build the arguments of the selected command alone. A command with an ID that a global option has stays eager.
 
 ## Prove
 
 ```sh
 cargo test -p pod-manual --all-features
 ```
+
+## Done
+
+2027-01-01, commits `92c11edd7`, `2757a4b97`, `a93ebd3cb`, `2fe6fc45e`, `266e8ba3a`, `d7c98b933` and `94f97a02e`. Median time
+saved at a start on x86_64 musl: `podportal` 79.7 us, `podrelay` 142.7 us, `podlab` 53.5 us, `pod-release` 23.8 us,
+`pod-trial` 12.1 us (a second reading: 96.4, 172.1, 49.8, 21.8 and 23.5 us). A wrong flag takes longer in four of the five.
+With 1000 arguments of 1 KiB, `pod-release` takes 2 MiB more memory. 963 command lines gave the same exit status and output
+as the build before; six crate suites passed 981 tests, 19 ignored. Windows, macOS and aarch64 ran no program of these.
 
 # T-4701: `pod-services-watch`: a silent STUN server and a resolver with no connection are no answer
 
@@ -12433,3 +12444,118 @@ cargo test --locked --workspace --all-features
 ## Done
 
 2027-01-01, commits `abd657cea` and `fad5978bf`. The command of the Prove passes in the full check of the release commit.
+
+# T-4706: CI: one script builds and checks the programs of a release, and aarch64 runs on arm64 before the tag
+
+**Source:** the red runs of 2026-12-31.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+`ci.yml` and `release.yml` build the programs of a release in two ways, so a fault can show after the tag only. An emulator runs the aarch64 tests.
+
+## Premise
+
+- Measured: on a real arm64 runner 158 tests of `pod-portal` and `pod-alloc` and 730 of `pod-session` and `pod-relay-serve` passed, and the six programs start.
+- Not run: the changed workflows.
+
+## Approach
+
+One new script (release-programs.sh in scripts/ci) for both workflows; `release.yml` starts each aarch64 program on arm64 before the tag; the aarch64 tests of `nightly.yml` run on arm64. The work is on the local branch `red-102b`, not run by a runner.
+
+## Prove
+
+```sh
+python3 -I scripts/check-workflows.py
+gh workflow run nightly.yml --ref main
+```
+
+# T-4718: `nightly.yml`: `the_only_relay_gives_a_new_pair_before_the_stream_ends` meets its limit on an emulator
+
+**Source:** `nightly.yml`, run 53121550742, 2027-01-01.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test of `crates/pod-relay-serve/tests/ssh_reverse_repair.rs` fails with `the session ended: Elapsed` on riscv64 and loongarch64.
+
+## Premise
+
+- Read: the logs of the run; each failure is under an emulator.
+- Read: the limit of the test is a fixed time, and the test moves 8 MiB each way through TLS.
+
+## Approach
+
+Scale the limit with `pod_testkit::host::scaled`. The change is on the local branch `red-103`. A run on the emulators shows that no other cause is left.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve --all-features --test ssh_reverse_repair
+gh workflow run nightly.yml --ref main
+```
+
+# T-4719: `nightly.yml`: `a_dead_client_gives_its_slot_back` takes a reading client for a dead one on macOS
+
+**Source:** `nightly.yml`, run 53121550742, 2027-01-01.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test of `crates/pod-portal/tests/serve.rs` gets the close `client_dead` for the client that reads, on `macos-15-intel`.
+
+## Premise
+
+- Read: the log of the run; the test declares a client dead after 1 s.
+- Not measured: a stall of 1 s on that runner.
+
+## Approach
+
+A longer time for a dead client in the test. The change is on the local branch `red-103`.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features --test serve
+gh workflow run nightly.yml --ref main
+```
+
+# T-4720: `nightly.yml`: `a_directory_that_names_nobody_is_taken` fails on a Windows runner
+
+**Source:** `nightly.yml`, run 53121550742, 2027-01-01.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The test of `crates/pod-core/tests/files_win.rs` gets `Ours` where it expects `Nobody`.
+
+## Premise
+
+- Read: the log of the run.
+- Not known: the cause. Not run on a real Windows.
+
+## Approach
+
+Run the test on a real Windows and read `icacls` of the directory after each step, then repair the test or the code.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features --test files_win
+```

@@ -24244,3 +24244,34 @@ cargo test -p pod-enter --all-features --lib userland::runpath
 ```
 
 The test against the loader proves the repair on a user-mode Linux guest with an Intel CPU only.
+
+# T-4721: `pod-hold`: the caller has the pid of a held start before its execve ends
+
+**Source:** PodUtils/podnet@T-912.
+**Category:** feature
+**Milestone:** M6
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A caller of a held start has no pid while the `execve` of the child waits.
+
+## Premise
+
+- Read: `pod-hold` `spawn`.
+
+## Approach
+
+`spawn::start_with(program, calls, forked, reap)`: `forked` gets the pid just after the fork, and `reap` takes a child whose start failed.
+
+## Prove
+
+```sh
+cargo test -p pod-hold --all-features
+```
+
+## Done
+
+2027-01-01, commit `3ee4496ec`. Tests: `the_caller_ends_a_child_whose_execve_hangs`, `the_caller_reaps_the_child_whose_execve_failed`. Plant `hold-start-reaps-the-child-itself`.

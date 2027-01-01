@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1769 entries: 230 open, 82 partial, 11 blocked, 1446 done.**
+**1791 entries: 240 open, 86 partial, 11 blocked, 1454 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 14 | 35 | 0 | 398 | 447 |
-| P2 | 110 | 26 | 7 | 764 | 907 |
-| P3 | 106 | 19 | 4 | 278 | 407 |
-| **All** | 230 | 82 | 11 | 1446 | 1769 |
+| P1 | 17 | 36 | 0 | 399 | 452 |
+| P2 | 116 | 29 | 7 | 771 | 923 |
+| P3 | 107 | 19 | 4 | 278 | 408 |
+| **All** | 240 | 86 | 11 | 1454 | 1791 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1651,7 +1651,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4380](upkeep.md) | P1 | S | M5 | defect | done | `ci` of the release candidate fails: the test of a box of another uid takes uid 1001, and the example `hostfacts` does not build on Windows |
 | [T-4381](upkeep.md) | P1 | S | M5 | chore | done | `deny` fails: `p521` 0.14.0 is yanked and its ECDSA signer can leak the private key (RUSTSEC-2026-0662) |
 | [T-4390](upkeep.md) | P2 | S | M5 | chore | done | Dependabot updates: the minor and patch group, and arti 0.48 to 0.49 |
-| [T-4391](relay.md) | P2 | S | M2 | defect | done | `pod-session`: the far end's `CLOSE` after a failed read or write of its application carries the cause (PodUtils/podssh#435, COORD-190) |
+| [T-4391](relay.md) | P2 | S | M2 | defect | partial | `pod-session`: the far end's `CLOSE` after a failed read or write of its application carries the cause (PodUtils/podssh#435, COORD-190) |
 | [T-4392](relay.md) | P2 | S | M2 | feature | done | `pod-relay`: each link of the layer keeps its road, and the dialer names the road of the last link (PodUtils/podssh#436, COORD-191) |
 | [T-4393](podvm.md) | P2 | M | M6 | feature | done | `pod-enter`: the outcome of the `/proc` step before the banner, and a plan that requires a `/proc` (PodUtils/podvm#823) |
 | [T-4395](upkeep.md) | P2 | S | M5 | defect | done | A shared `CARGO_TARGET_DIR` of `scripts/agent/check.sh` grows with each tree, and the test build fails with `No space left on device` |
@@ -1790,7 +1790,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4649](roads.md) | P1 | M | M4 | defect | done | Return a DERP node to its first home and find it after a move |
 | [T-4650](relay.md) | P2 | M | M5 | chore | done | CI runs the proofs that a change needs |
 | [T-4651](relay.md) | P1 | L | M2 | feature | done | `pod-ways`: the roads of the relay and of DERP, with one session over both |
-| [T-4652](relay.md) | P1 | M | M2 | feature | partial | `pod-ways`: the file `ways.json`, limits of bytes, and iroh as a road |
+| [T-4652](relay.md) | P1 | M | M2 | feature | done | `pod-ways`: the file `ways.json`, limits of bytes, and iroh as a road |
 | [T-4653](relay.md) | P2 | S | M5 | defect | done | `pod-relay`: the test of the published queue fails in some runs |
 | [T-4654](relay.md) | P1 | S | M2 | defect | done | `pod-session`: a dial does not make the stack of a session large |
 | [T-4655](upkeep.md) | P2 | S | M5 | defect | done | `pod-release`: a rollback refuses the binary that an update of the umask 0002 kept |
@@ -1799,20 +1799,42 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4660](upkeep.md) | P2 | M | M5 | defect | done | The plant `netstack-mark-has-no-fence` is not caught on some processors |
 | [T-4661](upkeep.md) | P2 | S | M5 | defect | done | The nightly part for loongarch64 runs out of disk |
 | [T-4662](upkeep.md) | P2 | S | M5 | defect | done | `pod-release`: a test of the kept binary fails at times with "Text file busy" |
-| [T-4663](relay.md) | P2 | S | M2 | feature | open | `pod-e2e`: a constructor of `ends::Node` with admission and door |
-| [T-4664](relay.md) | P2 | S | M2 | defect | open | `pod-derp`: the reason of a failure replaces the host of the server in the whole text |
+| [T-4663](relay.md) | P2 | S | M2 | feature | done | `pod-e2e`: a constructor of `ends::Node` with admission and door |
+| [T-4664](relay.md) | P2 | S | M2 | defect | done | `pod-derp`: the reason of a failure replaces the host of the server in the whole text |
 | [T-4665](transport.md) | P2 | S | M1 | defect | partial | `pod-warp`: the second session says nothing |
 | [T-4666](roads.md) | P2 | S | M4 | feature | done | `pod-cloudflare`: a quick tunnel refuses a deeper name |
-| [T-4667](relay.md) | P2 | S | M2 | feature | open | `pod-ways`: a cause `Busy` for a 429 |
+| [T-4667](relay.md) | P2 | S | M2 | feature | done | `pod-ways`: a cause `Busy` for a 429 |
 | [T-4668](relay.md) | P3 | S | M5 | defect | partial | `pod-portal`: the tests `replace` and `owner` each fail at times in CI |
 | [T-4669](upkeep.md) | P3 | S | M5 | chore | done | A test helper compiles without the features that it needs |
 | [T-4670](upkeep.md) | P2 | M | M5 | docs | done | The documents of the crates of the relay against their code |
-| [T-4671](relay.md) | P1 | L | M2 | feature | open | `podrelay`, `podportal`: labels, owner tokens and a fixed end for relay pairs, and the far end in `podportal` |
+| [T-4671](relay.md) | P1 | L | M2 | feature | partial | `podrelay`, `podportal`: labels, owner tokens and a fixed end for relay pairs, and the far end in `podportal` |
 | [T-4672](relay.md) | P1 | L | M2 | feature | open | `pod-copy`: one engine for copies of files and trees between two PodUtils peers |
 | [T-4673](relay.md) | P2 | S | M2 | feature | done | `pod-ways`: a road that the caller saw go away gives no head start: `Ways::doubt` |
 | [T-4674](relay.md) | P2 | M | M2 | feature | open | `pod-ways`: a long-lived operator keeps one greeted spare link |
-| [T-4675](upkeep.md) | P2 | M | M5 | feature | open | The start of each program: a small command builds only its own arguments |
+| [T-4675](upkeep.md) | P2 | M | M5 | feature | done | The start of each program: a small command builds only its own arguments |
 | [T-4701](upkeep.md) | P2 | S | M5 | defect | done | `pod-services-watch`: a silent STUN server and a resolver with no connection are no answer |
 | [T-4702](upkeep.md) | P2 | S | M5 | defect | partial | `live.yml`: one failed step stops the later ones, and the transit test fails on a 429 of the relay |
 | [T-4703](upkeep.md) | P3 | S | M5 | defect | partial | `pod-ways`: the offsets of the continuity test do not fit a 32-bit target |
 | [T-4704](upkeep.md) | P2 | S | M5 | chore | done | The updates of Dependabot of 2026-12-31: `tokio`, three more crates and TruffleHog |
+| [T-4705](relay.md) | P1 | M | M2 | feature | open | `podrelay`: the clients of one deployment spread over its hosts, with a drain and a list of the hosts |
+| [T-4706](upkeep.md) | P2 | M | M5 | chore | partial | CI: one script builds and checks the programs of a release, and aarch64 runs on arm64 before the tag |
+| [T-4707](relay.md) | P2 | M | M2 | defect | partial | A dial waits as `Retry-After` asks |
+| [T-4708](relay.md) | P2 | S | M4 | measurement | open | `podportal`: the resident memory grows over many connections |
+| [T-4709](relay.md) | P1 | M | M2 | feature | partial | `pod-core`: held standard input: a command consumes no input before the far end accepts |
+| [T-4710](relay.md) | P2 | S | M4 | feature | open | `podportal`: the pid and the start time of the supervisor in `status --json` |
+| [T-4711](relay.md) | P2 | S | M4 | feature | open | `podportal`: the check of the owner of a target by the program and by the mount |
+| [T-4712](relay.md) | P2 | S | M2 | feature | open | `pod-copy`: a list of names that a copy never takes, and says so |
+| [T-4713](relay.md) | P2 | M | M2 | feature | open | `pod-copy`: owners, ACLs, extended attributes and capabilities as a choice for root on both sides |
+| [T-4714](relay.md) | P2 | M | M2 | feature | open | A copy to one target uses several relay pairs |
+| [T-4715](relay.md) | P1 | M | M2 | measurement | open | `podrelay`: the rate of one flow and of one relay pair |
+| [T-4716](relay.md) | P1 | M | M2 | defect | open | `pod-relay`: the last frames of a link that breaks reach their reader |
+| [T-4717](relay.md) | P1 | M | M2 | defect | open | `pod-relay`: the operator of a session that the node ended does not wait after a cut |
+| [T-4718](upkeep.md) | P2 | S | M5 | defect | open | `nightly.yml`: `the_only_relay_gives_a_new_pair_before_the_stream_ends` meets its limit on an emulator |
+| [T-4719](upkeep.md) | P2 | S | M5 | defect | open | `nightly.yml`: `a_dead_client_gives_its_slot_back` takes a reading client for a dead one on macOS |
+| [T-4720](upkeep.md) | P2 | S | M5 | defect | open | `nightly.yml`: `a_directory_that_names_nobody_is_taken` fails on a Windows runner |
+| [T-4721](podvm.md) | P2 | S | M6 | feature | done | `pod-hold`: the caller has the pid of a held start before its execve ends |
+| [T-4722](roads.md) | P2 | S | M4 | feature | done | `pod-warp`: the door of a later connection stays outside the tunnel |
+| [T-4723](roads.md) | P2 | S | M4 | defect | done | `pod-egress`: a VLESS write that fails gives the refusal of the server |
+| [T-4724](relay.md) | P2 | S | M2 | feature | done | `pod-core`: a program ends the pause of its node early |
+| [T-4725](relay.md) | P2 | S | M2 | feature | open | `pod-ways`: the doors of a `Stand` hear the wake of the program |
+| [T-4726](relay.md) | P3 | S | M2 | defect | open | The refusal of a node gives its counts, and `podportal` counts the life of a server from its first service |

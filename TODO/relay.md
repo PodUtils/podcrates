@@ -15752,6 +15752,13 @@ for i in $(seq 200); do cargo test -q -p pod-session --test session_move -- a_se
 of the test. The test now gives both ends a window and moves at `resume::move_under`, so the count of bytes of the old link
 does not depend on a time. Tests: `a_session_moves_before_each_cap`.
 
+2027-01-01 (partial), commits `98696aa14` and `cf576c8b6`. A move test that fails prints the client outcome, the verified
+bytes each way and the last three link endings, with the record type that the test relay forwarded in each direction, also at
+the exact cap. All-feature tests of `pod-session`: 297 passed. Tests: `session_move`, `session_end`.
+
+What is open: one run of `nightly.yml` on riscv64 lost a link before the far end answered a `CLOSE`
+(`crates/pod-session/tests/session_move.rs`). The cause is not known. The printed line names it at the next failure.
+
 # T-2346: `pod-relay`: the line of the node "could not connect to the relay" keeps "(os error N)" (PodUtils/podssh#389, ask 3)
 
 **Source:** PodUtils/podssh#389 (COORD-166 of podssh, ask 3; author COLLABORATOR).
@@ -17397,7 +17404,7 @@ cargo check --workspace --all-features --all-targets
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** done
+**Status:** partial
 
 ## Problem
 
@@ -17425,6 +17432,17 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 ## Done
 
 2026-12-10, commit: `adbf9311` (branch `w-closecause`). The `CLOSE` of a far end whose application's read failed says `target read failed: WORDS`; after a failed write it says `write failed: WORDS` (the words of `pod_core::text::io_words`, cut to `MAX_REASON`); a clean end has no reason. `End::far_failure()` maps a `CLOSE` with such a reason to a failure. The frame is the same, so an older peer reads the reason as text. A reason does not pass a handover (the flag does). Tests: `crates/pod-session/tests/session_close_cause.rs::a_target_whose_read_resets_gives_a_close_that_says_so`, `crates/pod-session/tests/session_close_cause.rs::a_target_whose_write_fails_gives_a_close_that_says_so`, `crates/pod-session/tests/session_close_cause.rs::a_clean_end_of_the_target_gives_a_close_with_no_reason`, and the unit tests of `cause.rs`. Plant `scripts/plants/session-close-reason-dropped.plant`.
+
+2027-01-01 (partial), commits `6ecbbedac`, `193aad728` and `b0795e922`. The wait for the answer to `CLOSE` ends when the reader
+sees it, so delivery to a slow application is not cut. A failure of the target in the reply to `CLOSE` reaches a client that
+closed first. A refused resume that cannot prove the delivery is `UnknownSession`, not a clean end. Each case failed 2000 of
+2000 scheduled trials before its commit and 0 of 2000 after it. Tests: `session_end`, `session_close_schedule`.
+
+What is open: a command that ended well reports `UnknownSession` when only the answer to `CLOSE` is lost. The far end keeps a
+bounded result of each finished session, which the owner of the session alone gets with a resume: a limit in count and in
+time, no clean end with no proof, and the wire of `v0.100.0` to `v0.102.0` read both ways. Measure the bytes of each result
+and the time of each end of a session. The work is on the local branch `receipt-103`; a second reader reads it before its
+merge.
 
 # T-4392: `pod-relay`: each link of the layer keeps its road, and the dialer names the road of the last link (PodUtils/podssh#436, COORD-191)
 
@@ -18179,7 +18197,7 @@ To do:
 2. The pairs of a `podrelay` across a restart: T-2048.
 3. A driver of the node: it holds a pair at each relay of a list, renews each one before its end, makes a new pair after `Exit::Forbidden`, and gives each new part to the operators inside a session, which call `Several::replace`. Put it beside `several.rs`.
 4. A session whose relays all refuse its pairs ends at once, so a new pair comes too late when the node has one relay alone. Let the caller give a time that such a session waits for `Several::replace`, `layer-wait` at most.
-5. The tokens of one leg at more than one relay: `Leases::attach` (`crates/pod-e2e/src/legs.rs:174`) holds one socket, so the last relay that joined gets the registrations. The legs of `Several` use the connect token of the pair, and need no such token. Hold a socket for each relay, and register each window at each one.
+5. Done: `Leases::scope` holds a socket, a window and its withdrawals for each relay, and `Layered::beside_for` and `reverse::legs::start_at` bind a token of one leg to the relay and the pair. The operator of `Several` uses the connect token of the pair. Both ends of a scoped leg use the same names; an end that is older derives no scoped token.
 6. A text frame on the forward road: the relay closes `1003 text frames are not accepted` (`crates/pod-relay-serve/src/ssh/pump.rs:117`), and the contract gives `1003 unsupported frame type` (`crates/pod-relay-core/src/contract/ssh.rs:171`). Take the words of the contract, in the code and in the test of `crates/pod-relay-serve/tests/ssh_forward.rs`.
 7. A measurement with two relays on two hosts: the pause of a stream when one of them stops, and the rate of a copy of 1 GiB.
 
@@ -18197,6 +18215,10 @@ cargo test -p pod-relay-serve --all-features --test ssh_reverse_restart
 ## Done
 
 2027-01-01 (partial), commits `fc8194bac` to `c5d646e72`, `45f7f4b39` and `67058fcd6` with T-4523 in their message. A stream waits for replacement pairs when its caller sets a wait, the client says which limit of a relay it met, and a full node has its own reason. Two local relays and a stand-in carried 2 GiB each way on one stream, also when the active relay was killed and started again. On Linux, at the code of `cd1625c49`, the commands of the Prove pass. What is open: the measure between two machines.
+
+2027-01-01 (partial), commits `35cb3b139` and `3f060aac8`: step 5. A scope that a new scope replaces frees its socket and keeps
+its withdrawals. Tests: four of `legs::tests` and `a_scoped_leg_token_opens_one_leg_at_its_own_relay`; 13 of 13 leg unit tests
+passed. The steps 1 to 4, 6 and 7 are as above.
 
 # T-4525: `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json`
 
@@ -19252,6 +19274,19 @@ cargo test -p pod-control
 ## Done
 
 2027-01-01 (partial), commit `3428726fb`. A server that ends keeps its status socket until the cleanup ends. 210 loaded runs of the replacement test passed, and 16 streams went through a hand-over and a fallback. What is open: the trial of the consumer.
+
+2027-01-01 (partial), commits `c228a6ce3` and `549e36ba2`. A replacement that dies after it answers `status` and before its
+ready byte gives the status socket back to the old server: 2000 of 2000 scheduled deaths lost it before, 0 of 2000 after. An
+old server that does not hand its standby chain keeps its predecessors when the new server aborts. All-feature tests of
+`pod-portal`: 152 passed, 4 ignored. Tests: `serve`.
+
+What is open, beside the trial of the consumer:
+
+- A replacement that is 32 s late before its ready byte: both servers accept (8 and 40 of 48 new connections). One owner
+  stays after the decision, and the check of the admission settings holds.
+- A new server that dies between the ready marker and the settings digest leaves no server.
+
+The work is on the local branch `portal-103`; a second reader reads it before its merge.
 
 # T-4569: `podrelay`: the Split-HTTP transport gets 404 from the daemon
 
@@ -21034,6 +21069,12 @@ cargo test -p pod-relay-serve --all-features --test ways_roads -- --ignored
 565 s, over IPv4 and IPv6: no byte lost and none twice.
 `a_failed_connection_says_whether_the_node_or_the_way_is_away` holds the causes.
 
+2027-01-01, commits `b8a3ac018`, `6428557f2` and `c7736f26b`. When no road has bytes left, both ends end at once with
+`GiveUp::ByteLimit` and the count of bytes that did not arrive (wire version 9). `ways.json` refuses a limit of 1 to 1023
+bytes. The failure of a target stays a failure, with a road and without one
+(`the_last_road_does_not_turn_a_close_failure_into_success`). 24 of 24 tests of the choice and the measurement passed. An end
+of `v0.102.0` or before does not know the last exchange.
+
 # T-4652: `pod-ways`: the file `ways.json`, limits of bytes, and iroh as a road
 
 **Source:** Owner, 2026-12-29: one file for podssh and podnet; the servers of other parties are on by default.
@@ -21041,7 +21082,7 @@ cargo test -p pod-relay-serve --all-features --test ways_roads -- --ignored
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -21070,8 +21111,8 @@ cargo test -p pod-iroh --all-features --test live_door --test share
 `a_session_uses_one_keeper_from_a_fake_road_to_iroh_and_back` moves a session, and a removed key opens nothing on the
 connection that it has. `a_spoiled_stream_ends_no_watch_of_its_connection` failed before its repair.
 
-Still open: a session whose roads are all at their limit tries on for 600 s. The DERP door does not go back to its first server while
-the other one lives.
+2027-01-01, commits `b8a3ac018` (T-4651) and `cddccba19` (T-4649): a session whose roads are all at their limit ends at once,
+and the DERP door goes back to its first server.
 
 # T-4658: `pod-ways`: a login over a pair with two ways costs one round trip more
 
@@ -21126,7 +21167,7 @@ cargo test -p pod-e2e --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21146,6 +21187,12 @@ Add the constructor, and give the other fields their defaults.
 cargo test -p pod-e2e --all-features
 ```
 
+## Done
+
+2027-01-01, commit `ef7af7db9`. `Node::new(identity, admit, door, events)` sets the other fields to their defaults. Test:
+`the_nodes_of_one_door_hear_one_change` (two nodes of one door, one change ends both). The all-feature tests, Clippy and the
+documentation of the 11 changed packages passed on Linux, and the Windows GNU cross check had no fault.
+
 # T-4664: `pod-derp`: the reason of a failure replaces the host of the server in the whole text
 
 **Source:** podnet, the coordinator, 2026-12-31.
@@ -21153,7 +21200,7 @@ cargo test -p pod-e2e --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21174,6 +21221,12 @@ Replace the host only where it stands as a name of its own.
 cargo test -p pod-derp --all-features
 ```
 
+## Done
+
+2027-01-01, commits `ae529e8bb` and `1a0363724`. "the server" stands for the host only where the host is a name of its own,
+alone or with the port of the server. An empty host leaves the reason as it is. Tests:
+`a_reason_loses_the_name_of_its_server_alone` and `an_empty_host_leaves_the_reason_alone`.
+
 # T-4667: `pod-ways`: a cause `Busy` for a 429
 
 **Source:** podnet, the coordinator, 2026-12-31.
@@ -21181,7 +21234,7 @@ cargo test -p pod-derp --all-features
 **Milestone:** M2
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21200,6 +21253,13 @@ Add the value, and give it to a 429.
 ```sh
 cargo test -p pod-ways --all-features
 ```
+
+## Done
+
+2027-01-01, commits `49c1ef47b` and `e9697be88`. A 429 gives `Cause::Busy` with the time of `Retry-After`, 60 s at most. A race,
+a check and a renewal of a key keep that wait. Tests: `a_busy_road_is_left_alone_for_the_time_that_its_server_named`,
+`a_door_of_a_busy_server_waits_as_asked` (each test of a busy road or door saw 2 requests for 1 before `e9697be88`). A
+caller that matches `Cause` or `Miss` needs the new arms.
 
 # T-4668: `pod-portal`: the tests `replace` and `owner` each fail at times in CI
 
@@ -21240,7 +21300,7 @@ cargo test -p pod-portal --all-features --test owner
 **Milestone:** M2
 **Priority:** P1
 **Effort:** L
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -21253,13 +21313,34 @@ A consumer runs its own rendezvous Worker to give a pair to each machine that it
 
 ## Approach
 
-Labels, owner tokens and a fixed end for pairs in `podrelay`, and the commands `node` and `connect` in `podportal`. The work is on a local branch, not in the release v0.102.0.
+Labels, owner tokens and a fixed end for pairs in `podrelay`, and the commands `node` and `connect` in `podportal`. The work is
+on the branch `lease-103`, not joined.
+
+What is open: the second reader and the merge; the commands of podssh (owner token, pair with a label and a time, list and
+revoke of a label, `--hold-stdin`); the labels at the default relay (`docs/wire.md`, section 4); no run on Windows or macOS,
+and no run against a real guest of the consumer.
+
+## Decision
+
+- A label belongs to an owner, whose token is an HMAC of the relay. The relay keeps no token, only the time before which an
+  owner ended its tokens.
+- `podrelay` serves it, with no Worker.
+- `node` and `connect` are in `podportal`, in one program below 8 MB.
+- The first line of SSH goes with the opening of the session. `--hold-stdin` keeps the exit codes of the causes.
+- A target that needs more than one TCP connection gets several pairs, each with its node.
 
 ## Prove
 
 ```sh
-cargo test -p pod-relay-core -p pod-relay-serve -p pod-portal --all-features
+cargo test -p pod-relay-core -p pod-relay -p pod-relay-serve -p pod-portal --all-features
+python3 -I scripts/portal-node.py PODRELAY PODPORTAL
 ```
+
+## Done
+
+2027-01-01 (partial), commits `47f73517e` to `cb55e1fc5` of the branch `lease-103` (20 commits). Measured at a round trip of
+150 ms on a line that only delays: one stream 30 to 33 MB/s, eight streams 105 to 194 MB/s; `podrelay` holds 84 KiB for a node
+that waits; the answer to the first line takes 412 to 421 ms, and 561 to 604 ms with `--hold-stdin`.
 
 # T-4672: `pod-copy`: one engine for copies of files and trees between two PodUtils peers
 
@@ -21345,4 +21426,439 @@ Keep one `Ways` and one greeted link, renew it before the node drops it, and kee
 
 ```sh
 cargo test -p pod-ways --all-features
+```
+
+# T-4705: `podrelay`: the clients of one deployment spread over its hosts, with a drain and a list of the hosts
+
+**Source:** the owner, 2027-01-01: the relays of one deployment carry many guests.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A client takes the first host of the pool and takes another one only when a dial fails, so all guests start at one host. `podrelay serve` lists itself alone in `/relays.json` and takes no list of the other hosts. An operator cannot take a host out with no error for a user.
+
+## Premise
+
+- Measured with 3 local hosts and 300 guests of 4 connections: 1200, 0 and 0 connections. A host at its memory limit takes each upgrade and then closes 1013.
+- Read: `pod-relay` (`pool`, `rank_list`).
+- Not measured: two hosts on real lines.
+
+## Approach
+
+Each guest picks a host by the weight in the published list, the same host while that host is good. A full, restarting or silent host is left at once, and taken again after a random time. A drain takes a host out within a time that the operator sets. `podrelay serve` takes the hosts of its pool with weight and region, from the command line and from a file that it reads again; each host lists all, and `podrelay conform` checks it. `status` or `/health` counts sessions and bytes per second, in all and for the busiest address. The manual gives the guests that one host holds.
+
+The work is on the local branch `spread-103`; its commits name T-4705. A second reader reads it before its merge.
+
+## Prove
+
+```sh
+cargo test -p pod-relay -p pod-relay-serve -p pod-ways --all-features
+cargo test -p pod-relay-serve --all-features --test pool_load -- --ignored --nocapture
+```
+
+# T-4707: A dial waits as `Retry-After` asks
+
+**Source:** `live.yml`, run 52932992916, 2026-12-31.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+The node of the transit road dials again after 1 s when the relay asks for 10 s. Other dialers of the crates have the same fault or a limit of their own.
+
+## Premise
+
+- Read: the log of the run; `pod-piping`, `pod-derp` and `pod-session` wait with the backoff alone.
+
+## Approach
+
+`pod_core::backoff::after` gives at least the wait that the server asks, 300 s at most, plus a random part, and each dialer takes it. The work is on the local branches `retry-after-103` and `retry-103b`, not on `main`. A second reader reads it before its merge. No test of it runs against a public relay.
+
+## Prove
+
+```sh
+cargo test -p pod-core -p pod-ws -p pod-transit --all-features
+```
+
+# T-4708: `podportal`: the resident memory grows over many connections
+
+**Source:** dot-bridge, 2027-01-01.
+**Category:** measurement
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The consumer asks if the growth of the memory over 1,000 connections is meant.
+
+## Premise
+
+- Measured by the consumer, one run each: 0.98.0 from 2.9 to 4.1 MB, 0.101.0 from 4.7 to 7.9 MB.
+- Measured here, three runs each, after 1,000 logins: 0.101.0 7.4 MB, 0.102.0 4.8 MB; after 100,000 logins 0.102.0 5.9 MB. The allocator keeps free pages on idle workers.
+
+## Approach
+
+Measure 1,000, 10,000 and 100,000 logins in a row and 500 streams at once on each release, then limit the memory of idle workers and give the cost in throughput. The work is on the local branch `portal-103`; one commit of it names T-4708.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features
+```
+
+# T-4709: `pod-core`: held standard input: a command consumes no input before the far end accepts
+
+**Source:** podnet, podssh and `podportal connect`, 2026-12-31.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** partial
+
+## Problem
+
+A command can consume the input of its caller before the far end accepts; the caller then cannot try again on the same pipe. A command can also send a preview and report success while the bytes are still in the pipe.
+
+## Premise
+
+- Read: Linux pipes and stream sockets support a preview, Windows byte pipes have `PeekNamedPipe`, an exclusive file can go back to its position, and other inputs wait.
+- Not run: native Windows and macOS.
+
+## Approach
+
+`pod_core::held_stdin` bounds the preview, takes exactly the sent bytes at acceptance, restores a file at a refusal and classifies the failure from the local movement. `run` and `run_file` own the reader.
+
+What is open: on a real Windows, the all-feature tests of `pod-core`, and with an anonymous pipe, a named pipe of bytes (overlapped and synchronous), a message pipe, a file and a console: a refusal leaves the input for the next process, and an idle accepted read ends.
+
+## Prove
+
+```sh
+cargo test -p pod-core --all-features
+cargo test --release -p pod-core --all-features --lib held_stdin::tests::speed::compare -- --ignored --exact --nocapture
+```
+
+## Done
+
+2027-01-01 (partial), commits `5271a3563` to `7b22128ee` (16 commits; they name T-4669, which is another entry). Accepted
+standard input leaves the pipe empty at six sizes with an early end. After acceptance, median 1.393 GiB/s in the rotated
+comparison: 109% of a plain async read and 212% of the standard input of tokio; 94.2% of tokio in the shorter run. All-feature
+tests of `pod-core` on Linux: 261 passed, plus the proxy command program. The Windows GNU cross check had no fault.
+
+# T-4710: `podportal`: the pid and the start time of the supervisor in `status --json`
+
+**Source:** dot-bridge, 2027-01-01.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+Under `--supervise`, `status` gives the pid of the child and the starter gives the pid of the parent, and the consumer waits until both agree. A pid alone can be used again.
+
+## Premise
+
+- Read: `pod-portal` `state.rs` has the pid of the supervisor and no start time.
+
+## Approach
+
+Give the supervisor and the serving process a field each, with the pid and the start time of the kernel, in a versioned schema. The work is on the local branch `portal-103`; its commit names T-4705.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features
+```
+
+# T-4711: `podportal`: the check of the owner of a target by the program and by the mount
+
+**Source:** dot-bridge, 2027-01-01.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The owner file proves a port with a program, and not that the listener belongs to this lease: the same program in another mount namespace passes.
+
+## Premise
+
+- Read: `pod-portal` `owner.rs` takes a port with `exe` or `exe_sha256`, and a uid.
+
+## Approach
+
+An owner file can pin the mount namespace of the listener, for each form of the owner, checked at each session. The work is on the local branch `portal-103`; its commit names T-4706.
+
+## Prove
+
+```sh
+cargo test -p pod-portal --all-features
+```
+
+# T-4712: `pod-copy`: a list of names that a copy never takes, and says so
+
+**Source:** dot-bridge, 2027-01-01.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A copy between machines must not take the files of the machine itself: host keys, `authorized_keys`, state files, pid and port files.
+
+## Premise
+
+- Read: the consumer has a fixed list of names.
+- Not read: the manifest of `pod-copy` against this need.
+
+## Approach
+
+The caller gives a list of names that no copy takes, apart from the exclusions of the user; the report names each one that it skips. A mirror deletes none of them.
+
+## Prove
+
+```sh
+cargo test -p pod-copy --release --all-features
+```
+
+# T-4713: `pod-copy`: owners, ACLs, extended attributes and capabilities as a choice for root on both sides
+
+**Source:** dot-bridge, 2027-01-01.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A copy gives each file to the login user and copies no ACL and no extended attribute, so a copy of a whole machine needs a second transport.
+
+## Premise
+
+- Read: the consumer keeps numeric owners, ACLs and all extended attributes in its copy of a machine.
+- Not measured.
+
+## Approach
+
+A choice of the caller, for root on both sides: numeric owners, ACLs, extended attributes and file capabilities. With no choice, a file with an ACL or a capability on the target is written new.
+
+## Prove
+
+```sh
+cargo test -p pod-copy --release --all-features
+```
+
+# T-4714: A copy to one target uses several relay pairs
+
+**Source:** dot-bridge, 2027-01-01.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+One relay pair with many connections is much slower than several pairs to the same target.
+
+## Premise
+
+- Measured by the consumer: 16 connections over one pair 6.9 MB/s (6,767 entries, 600 MB); 4 pairs 24 to 40 MB/s between two machines.
+- Read: `podportal node` of T-4671 takes several pairs for one target, each with its node.
+
+## Approach
+
+The copy engine and the command that drives it take several pairs for one target and share the streams over them. The cause of the limit of one pair is T-4715.
+
+## Prove
+
+```sh
+cargo test -p pod-copy --release --all-features
+cargo test -p pod-relay -p pod-relay-serve -p pod-ways --all-features
+```
+
+# T-4715: `podrelay`: the rate of one flow and of one relay pair
+
+**Source:** dot-bridge and podnet, 2027-01-01.
+**Category:** measurement
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+One TCP flow over the forward road carried 15 to 21 MB/s where the line carries more. 16 connections over one reverse pair carried 6.9 MB/s where four pairs carried 24 to 40 MB/s.
+
+## Premise
+
+- Read: the figures of the consumers.
+- Not known: the cause.
+
+## Approach
+
+Measure with a delay, a line limit and loss on a `podrelay` of our own: 1, 4 and 16 flows of the forward road, and 1 to 64 streams over one pair and over four, with the processor time and an echo beside the load. Change one thing alone to prove each cause, and repair ours. Goals at 60 ms and 100 MB/s: one flow 60 MB/s, one pair 80% of four, the echo at most 50 ms slower, no more memory for 1,000 idle sessions. The manual gives each setting of a host with its gain.
+
+The work is on the local branch `relayflow-103`; its commits name T-4705.
+
+## Prove
+
+```sh
+cargo test -p pod-relay -p pod-relay-serve -p pod-ways --all-features
+```
+
+# T-4716: `pod-relay`: the last frames of a link that breaks reach their reader
+
+**Source:** podssh with v0.102.0, 2027-01-01.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A session over the reverse road is cut while input runs. The operator can lose the last data of the node and its `CLOSE`, which the relay still delivers.
+
+## Premise
+
+- Read: `broken()` in `crates/pod-relay/src/reverse/operator.rs` waits 500 ms for the `Close` of the relay after a failed send and drops each binary frame of that time. No test proves it.
+
+## Approach
+
+A test first: a link whose writes fail while its reads hold the last data, the `CLOSE` and the end, with and without the layer. Give the local side what arrived before the link ended, then the outcome, within the same 500 ms. Look at each other loop that reads after a failed write (node side, `several`, `legs`, the forward road, `pod-ws`, `pod-derp`, `pod-iroh`). The work is on the local branch `lastframes-103`.
+
+## Prove
+
+```sh
+cargo test -p pod-relay -p pod-relay-serve --all-features
+```
+
+# T-4717: `pod-relay`: the operator of a session that the node ended does not wait after a cut
+
+**Source:** podssh with v0.102.0, 2027-01-01.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+After a cut, the operator can say that the session resumes and stay open, although the node has ended it. Nothing is lost, and the caller waits.
+
+## Premise
+
+- Measured by podssh, cuts still open after 8 s: 14 of 100 with v0.102.0 at both ends, 4 of 120 in a mixed pair, 0 of 160 with v0.100.0.
+- Not known: why v0.102.0 differs.
+
+## Approach
+
+Cut a session at a random moment of a running input, 200 times for each release, and count the sessions that stay open, the wrong exit codes and the missing bytes. Find the cause of each that stays open (T-4716 is one candidate), and end the operator with a word when the node holds the session no more.
+
+## Prove
+
+```sh
+cargo test -p pod-relay -p pod-relay-serve --all-features
+```
+
+# T-4724: `pod-core`: a program ends the pause of its node early
+
+**Source:** PodUtils/podssh@T-1414.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A node that waits for its next try does not know that the network of its host is back.
+
+## Premise
+
+- Read: `pod-core` `backoff`.
+
+## Approach
+
+`pod_core::backoff::with_retry_wake(wake, future)` ends the pause of the backoff alone; `reverse::run` and `far::serve_roaming` use it. A wait that the server asked for stays. A caller limits the rate of its wake.
+
+## Prove
+
+```sh
+cargo test -p pod-core -p pod-relay -p pod-derp --all-features
+```
+
+## Done
+
+2027-01-01, commit `7968a58f4`. Tests: `a_pause_ends_early_inside_the_scope_alone`, `a_pause_that_the_program_ends_brings_the_node_back_at_once`, `node_wake`. Plant `relay-wake-ends-the-wait-of-a-429`.
+
+# T-4725: `pod-ways`: the doors of a `Stand` hear the wake of the program
+
+**Source:** T-4724.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`with_retry_wake` holds for one task, and `Stand` runs each door in a task of its own, so a node with several ways waits the full backoff after the network is back.
+
+## Premise
+
+- Read: `crates/pod-ways/src/stand.rs`.
+
+## Approach
+
+`Stand` takes the wake at its start and puts each door inside it. The waits of a busy server stay.
+
+## Prove
+
+```sh
+cargo test -p pod-ways --all-features --test stand
+```
+
+# T-4726: The refusal of a node gives its counts, and `podportal` counts the life of a server from its first service
+
+**Source:** PodUtils/podssh@T-586 and the red runs of 2026-12-31.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P3
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The refusal at the admission of a node (`NO_ROOM`) does not give the counts that the early refusal gives. The supervisor of `podportal` counts the time that a server lived from its start, not from when it serves.
+
+## Premise
+
+- Read: the code of both.
+- Not measured.
+
+## Approach
+
+Give the counts in both refusals, and count the life from the ready message.
+
+## Prove
+
+```sh
+cargo test -p pod-session -p pod-portal --all-features
 ```

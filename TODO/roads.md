@@ -8932,6 +8932,9 @@ A node at home costs one login (`a_node_at_home_costs_one_login`).
 the 12 places up to a round trip of 1.5 s.
 `one_mib_in_flight_across_promotion` checks the stream at the move.
 
+2027-01-01, commit `cddccba19`. `DerpDoor` shares the loop of `serve_roaming` and tries its first server again. A trial that
+fails cuts no link. An idle alternate stays for 30 s after the return. Tests: `derp_return`, `ways_doors`.
+
 # T-4666: `pod-cloudflare`: a quick tunnel refuses a deeper name
 
 **Source:** podnet, the coordinator, 2026-12-31.
@@ -8962,3 +8965,65 @@ cargo test -p pod-cloudflare --all-features
 ## Done
 
 2027-01-01, commit `b1e652880`. A name that is one label too deep is asked again, three issues at most; then the start ends with a protocol failure that says so. Test: `provision_replaces_only_nested_names_within_three_issues`. On Linux, at the code of `cd1625c49`, the command of the Prove passes.
+
+# T-4722: `pod-warp`: the door of a later connection stays outside the tunnel
+
+**Source:** PodUtils/podnet@T-968.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A door that a transport picks after the routes are made goes into the tunnel.
+
+## Premise
+
+- Read: `pod-warp` `Routes`.
+
+## Approach
+
+`Routes::exempt(&addrs, &tables)`, between the connect and `Routes::up`. A caller returns at the first error and drops the routes.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features
+```
+
+## Done
+
+2027-01-01, commit `4430b4cac`. Test, as root in a network namespace, IPv4 and IPv6: `a_door_that_comes_later_stays_outside_the_tunnel`.
+
+# T-4723: `pod-egress`: a VLESS write that fails gives the refusal of the server
+
+**Source:** PodUtils/podnet@T-1049.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A server that refuses the ID closes the connection, and the first write of the flow says "broken pipe" and not the refusal.
+
+## Premise
+
+- Read: `pod-egress` `vless`.
+
+## Approach
+
+A write that fails before the answer reads for 1 s what the server sent, and wakes the reader also when the write is cancelled.
+
+## Prove
+
+```sh
+cargo test -p pod-egress --all-features
+```
+
+## Done
+
+2027-01-01, commits `313f22782` and `fcaebc353`. Tests: `a_write_that_fails_gives_what_the_server_said`, `a_cancelled_write_leaves_the_reader_awake`. Plant `vless-write-hides-the-refusal`.
