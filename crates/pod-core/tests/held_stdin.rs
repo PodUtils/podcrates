@@ -309,3 +309,38 @@ async fn failure_while_an_accepted_pipe_waits_for_its_first_byte() {
     let class = tokio::time::timeout(Duration::from_secs(5), input.exit_class(Class::Unavailable)).await.unwrap();
     assert_eq!(class, Class::Unavailable);
 }
+
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn mac_pipe_waits_for_yes() {
+    let (mut held, _, mut writer) = pipe(Settings::default());
+    assert_eq!(held.capability(), Capability::WaitForYes);
+    writer.write_all(b"a").unwrap();
+    tokio::select! {
+        biased;
+        _ = held.read_u8() => panic!("pipe was read"),
+        _ = std::future::ready(()) => {}
+    }
+    held.said_yes().unwrap();
+    assert_eq!(held.read_u8().await.unwrap(), b'a');
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[tokio::test]
+async fn terminal_waits_for_yes() {
+    use std::os::fd::FromRawFd;
+    let (mut master, mut slave) = (-1, -1);
+    assert_eq!(
+        unsafe {
+            libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut())
+        },
+        0
+    );
+    let mut master = unsafe { File::from_raw_fd(master) };
+    let slave = unsafe { File::from_raw_fd(slave) };
+    let mut held = HeldStdin::from_file(slave, Settings::default()).unwrap();
+    assert_eq!(held.capability(), Capability::WaitForYes);
+    master.write_all(b"ok\n").unwrap();
+    held.said_yes().unwrap();
+    assert_eq!(held.read_u8().await.unwrap(), b'o');
+}

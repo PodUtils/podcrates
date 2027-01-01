@@ -25,9 +25,15 @@ async fn proxy(verdict: String, count: usize) -> io::Result<u8> {
     let mut first = vec![0; count];
     input.read_exact(&mut first).await?;
     near.write_all(&first).await?;
-    if near.read_u8().await? == 0 {
+    let cause = match tokio::time::timeout(Duration::from_secs(2), near.read_u8()).await {
+        Ok(Ok(1)) => None,
+        Ok(Ok(_)) => Some(Class::Unavailable),
+        Ok(Err(e)) => Some(Class::of_io(e.kind())),
+        Err(_) => Some(Class::Timeout),
+    };
+    if let Some(cause) = cause {
         input.said_no()?;
-        return Ok(input.exit_class(Class::Unavailable).await.exit_code());
+        return Ok(input.exit_class(cause).await.exit_code());
     }
     input.said_yes()?;
     let mut answer = peer.await??;
@@ -68,7 +74,7 @@ fn hash(reader: io::PipeReader) -> String {
     String::from_utf8(out.stdout).unwrap().split_whitespace().next().unwrap().to_ascii_lowercase()
 }
 
-fn retry(verdict: &str, count: usize) {
+fn retry(verdict: &str, count: usize, terminate: bool) {
     let data: Vec<_> = (0u8..=255).cycle().take(1024).collect();
     let (reader, mut writer) = io::pipe().unwrap();
     writer.write_all(&data).unwrap();
@@ -83,7 +89,7 @@ fn retry(verdict: &str, count: usize) {
     #[cfg(unix)]
     let mut child = child;
     #[cfg(unix)]
-    if verdict == "nothing" {
+    if terminate {
         use std::io::BufRead;
         let mut line = String::new();
         io::BufReader::new(child.stderr.take().unwrap()).read_line(&mut line).unwrap();
@@ -96,8 +102,9 @@ fn retry(verdict: &str, count: usize) {
         assert_eq!(out.stdout, data);
         return;
     }
-    if verdict == "no" {
-        assert_eq!(out.status.code(), Some(69), "{}", String::from_utf8_lossy(&out.stderr));
+    if !terminate {
+        let expected = if verdict == "no" { 69 } else { 75 };
+        assert_eq!(out.status.code(), Some(expected), "{}", String::from_utf8_lossy(&out.stderr));
     } else {
         #[cfg(unix)]
         {
@@ -128,13 +135,14 @@ fn main() {
         }
         linux::check();
     }
-    retry("no", 0);
+    retry("no", 0, false);
     #[cfg(any(target_os = "linux", windows))]
     {
-        retry("no", 1);
-        retry("no", 1024);
-        retry("yes", 15);
+        retry("no", 1, false);
+        retry("no", 1024, false);
+        retry("yes", 15, false);
+        retry("nothing", 1, false);
     }
     #[cfg(target_os = "linux")]
-    retry("nothing", 1);
+    retry("nothing", 1, true);
 }
