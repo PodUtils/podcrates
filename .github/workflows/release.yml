@@ -57,7 +57,68 @@ permissions:
   contents: read
 
 jobs:
+  # The aarch64 programs: built as each release built them, then started on a
+  # real arm64 machine. The job release publishes these files, and no others.
+  aarch64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain and targets
+        run: |
+          sh scripts/retry.sh rustup toolchain install
+          sh scripts/retry.sh rustup target add aarch64-unknown-linux-musl
+      - name: zig and cargo-zigbuild
+        run: |
+          set -eu
+          # The versions and the SHA-256 sums of ci.yml: one place for them.
+          sed -n 's/^  \(ZIG_VERSION\|ZIG_SHA256\|ZIGBUILD_VERSION\|ZIGBUILD_SHA256\): \(.*\)$/\1=\2/p' \
+            .github/workflows/ci.yml > "$RUNNER_TEMP/zig.env"
+          [ "$(wc -l < "$RUNNER_TEMP/zig.env")" = 4 ] || { echo "ci.yml does not give the four values of zig"; exit 1; }
+          set -a
+          . "$RUNNER_TEMP/zig.env"
+          set +a
+          sh scripts/ci/zig-tools.sh "$RUNNER_TEMP/tools"
+      # The archives of gVisor (T-1905, call C1076; the ruling "Assets of
+      # other licences"): each archive of the service gvisor-release of
+      # pod-services, unchanged, and gVisor's LICENSE, as a mirror of the
+      # pinned fetch of pod_release::tool. Each file must have the SHA-256
+      # and the length of the service before it goes into dist/. The dry
+      # run fetches and checks them too: the run on the tag only publishes
+      # dist/.
+      - name: The aarch64 programs
+        run: |
+          set -eu
+          sh scripts/ci/release-programs.sh aarch64-unknown-linux-musl
+          mkdir -p arm
+          for bin in podlab pod-fake-github pod-fake-githome pod-release podrelay podportal; do
+            cp "target/aarch64-unknown-linux-musl/release/$bin" "arm/$bin"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aarch64
+          path: arm
+          if-no-files-found: error
+
+  aarch64-start:
+    needs: aarch64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aarch64
+          path: arm
+      - name: Each program starts on arm64
+        run: sh scripts/ci/start-programs.sh arm
+
   release:
+    needs: aarch64-start
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -94,7 +155,7 @@ jobs:
       - name: Toolchain and targets
         run: |
           sh scripts/retry.sh rustup toolchain install
-          sh scripts/retry.sh rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+          sh scripts/retry.sh rustup target add x86_64-unknown-linux-musl
       - name: zig and cargo-zigbuild
         run: |
           set -eu
@@ -157,6 +218,10 @@ jobs:
           pathlib.Path(f"dist/mimalloc-{p['version']}.LICENSE").write_bytes(text)
           EOF
           ls -l dist/mimalloc-*.LICENSE
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aarch64
+          path: arm
       - name: The assets of podlab
         run: |
           set -eu
@@ -165,11 +230,12 @@ jobs:
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
           mkdir -p dist
-          for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
-            sh scripts/ci/release-programs.sh "$t"
-            for bin in podlab pod-fake-github pod-fake-githome pod-release podrelay podportal; do
-              cp "target/$t/release/$bin" "dist/$bin-$t"
-            done
+          sh scripts/ci/release-programs.sh x86_64-unknown-linux-musl
+          for bin in podlab pod-fake-github pod-fake-githome pod-release podrelay podportal; do
+            cp "target/x86_64-unknown-linux-musl/release/$bin" "dist/$bin-x86_64-unknown-linux-musl"
+            # The files that the job aarch64-start started.
+            cp "arm/$bin" "dist/$bin-aarch64-unknown-linux-musl"
+            chmod +x "dist/$bin-aarch64-unknown-linux-musl"
           done
           python3 -I scripts/install/pins.py sums dist podlab-x86_64-unknown-linux-musl podlab-aarch64-unknown-linux-musl
           python3 -I scripts/install/pins.py stamp scripts/install/podlab.sh --version "$v" --assets dist --out dist/podlab-install.sh
