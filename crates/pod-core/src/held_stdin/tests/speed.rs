@@ -87,7 +87,7 @@ fn compare() {
         for method in ["blocking", "tokio", "asyncfd", "held"] {
             let (reader, mut writer) = std::io::pipe().unwrap();
             let child = Command::new(std::env::current_exe().unwrap())
-                .args(["--ignored", "--exact", "speed::reader", "--nocapture"])
+                .args(["--ignored", "--exact", "held_stdin::tests::speed::reader", "--nocapture"])
                 .env("PIPE_READER", method)
                 .env("PIPE_CPU", reader_cpu.to_string())
                 .stdin(reader)

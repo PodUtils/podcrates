@@ -1,7 +1,7 @@
 #![cfg(all(feature = "async", any(unix, windows)))]
 
-use pod_core::Class;
-use pod_core::held_stdin::{Capability, HeldStdin, Movement, Settings};
+use crate::Class;
+use crate::held_stdin::{Capability, HeldStdin, Movement, Settings};
 use std::fs::File;
 use std::io::{self, Read, Seek, Write};
 #[cfg(any(target_os = "linux", windows))]
@@ -242,7 +242,6 @@ async fn named_byte_pipe_previews_then_commits() {
 }
 
 #[cfg(any(target_os = "linux", windows))]
-#[path = "proxy_command/speed.rs"]
 mod speed;
 
 #[cfg(target_os = "linux")]
@@ -392,5 +391,4 @@ async fn plain_read_keeps_the_callers_flags_and_sees_immediate_eof() {
 }
 
 #[cfg(target_os = "linux")]
-#[path = "proxy_command/edge.rs"]
 mod edge;

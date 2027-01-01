@@ -16,18 +16,19 @@ fn deny_tee(action: u32) {
 }
 
 pub(super) fn child(mode: &str) -> bool {
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     if mode == "closed" {
         assert_eq!(unsafe { libc::close(0) }, 0);
-        assert!(HeldStdin::open(Settings::default()).is_err());
+        assert!(runtime.block_on(HeldStdin::run(Settings::default(), async |_| Ok(()))).is_err());
     } else if matches!(mode, "no-tee" | "kill-tee") {
         let strict = mode == "kill-tee";
         deny_tee(if strict { libc::SECCOMP_RET_KILL_PROCESS } else { libc::SECCOMP_RET_ERRNO | libc::EPERM as u32 });
-        let mut held =
-            HeldStdin::open(if strict { Settings { limit: 0, ..Settings::default() } } else { Settings::default() })
-                .unwrap();
-        assert_eq!(held.capability(), Capability::WaitForYes);
-        held.said_no().unwrap();
-        assert!(!held.movement().taken);
+        let settings = if strict { Settings { limit: 0, ..Settings::default() } } else { Settings::default() };
+        let result = runtime.block_on(HeldStdin::run(settings, async |held| {
+            assert_eq!(held.capability(), Capability::WaitForYes);
+            Ok(())
+        }));
+        assert_eq!(result, Err(pod_core::Class::Protocol));
     } else {
         return false;
     }
@@ -46,5 +47,62 @@ pub(super) fn check() {
             .unwrap();
         assert!(status.success());
         assert_eq!(io::read_to_string(reader).unwrap(), "unread");
+    }
+}
+
+pub(super) fn eof_child(mode: &str, size: usize) -> i32 {
+    use tokio::io::AsyncReadExt;
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let result = rt.block_on(HeldStdin::run(Settings { limit: size + 1, ..Settings::default() }, async |held| {
+        let mut early = Vec::new();
+        held.read_to_end(&mut early).await.unwrap();
+        assert_eq!(early.len(), size);
+        io::stdout().write_all(&early).unwrap();
+        held.wrote(size);
+        if mode == "eof-yes" {
+            held.said_yes().unwrap();
+        }
+        Ok(())
+    }));
+    result.map_or_else(|e| i32::from(e.exit_code()), |()| 0)
+}
+
+pub(super) fn eof_processes() {
+    use std::io::Read;
+    use std::os::fd::AsRawFd;
+    for (mode, size) in [
+        ("eof-yes", 0),
+        ("eof-yes", 1),
+        ("eof-yes", 4095),
+        ("eof-yes", 4096),
+        ("eof-yes", 65536),
+        ("eof-yes", 1048576),
+        ("forgot", 0),
+        ("forgot", 4096),
+    ] {
+        let (mut reader, mut writer) = io::pipe().unwrap();
+        if unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_SETPIPE_SZ, size.max(4096)) } < size {
+            assert_eq!(io::Error::last_os_error().kind(), io::ErrorKind::PermissionDenied);
+            eprintln!("cannot enlarge the pipe for {size} bytes");
+            continue;
+        }
+        let bytes: Vec<_> = (0..=250u8).cycle().take(size as usize).collect();
+        writer.write_all(&bytes).unwrap();
+        drop(writer);
+        let out = Command::new(std::env::current_exe().unwrap())
+            .args([mode, &size.to_string()])
+            .stdin(reader.try_clone().unwrap())
+            .output()
+            .unwrap();
+        assert_eq!(out.stdout, bytes);
+        let mut left = Vec::new();
+        reader.read_to_end(&mut left).unwrap();
+        if mode == "eof-yes" {
+            assert!(out.status.success());
+            assert!(left.is_empty());
+        } else {
+            assert_eq!(out.status.code(), Some(if size == 0 { 76 } else { 74 }));
+            assert_eq!(left, bytes);
+        }
     }
 }

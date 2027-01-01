@@ -10,18 +10,14 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 async fn proxy(verdict: String, count: usize) -> io::Result<u8> {
-    let mut input = HeldStdin::open(Settings::default())?;
-    match exchange(&mut input, verdict, count).await {
-        Ok(code) => Ok(code),
-        Err(e) => {
-            // Restore a held file. An accepted input already has its verdict.
-            let _ = input.said_no();
-            Ok(input.exit_class(Class::of_io(e.kind())).await.exit_code())
-        }
-    }
+    let result = HeldStdin::run(Settings::default(), async |input| {
+        exchange(input, verdict, count).await.map_err(|e| Class::of_io(e.kind()))?
+    })
+    .await;
+    Ok(result.map_or_else(Class::exit_code, |()| 0))
 }
 
-async fn exchange(input: &mut HeldStdin, verdict: String, count: usize) -> io::Result<u8> {
+async fn exchange(input: &mut HeldStdin, verdict: String, count: usize) -> io::Result<Result<(), Class>> {
     let (mut near, mut far) = tokio::io::duplex(4096);
     let peer = tokio::spawn(async move {
         let mut opened = vec![0; count];
@@ -43,8 +39,7 @@ async fn exchange(input: &mut HeldStdin, verdict: String, count: usize) -> io::R
         Err(_) => Some(Class::Timeout),
     };
     if let Some(cause) = cause {
-        input.said_no()?;
-        return Ok(input.exit_class(cause).await.exit_code());
+        return Ok(Err(cause));
     }
     input.said_yes()?;
     write_stdout(input, &peer.await??)?;
@@ -52,7 +47,7 @@ async fn exchange(input: &mut HeldStdin, verdict: String, count: usize) -> io::R
     loop {
         let n = input.read(&mut buffer).await?;
         if n == 0 {
-            return Ok(0);
+            return Ok(Ok(()));
         }
         write_stdout(input, &buffer[..n])?;
     }
@@ -154,7 +149,11 @@ fn main() {
         if args.get(1).is_some_and(|arg| linux::child(arg)) {
             return;
         }
+        if let Some(mode @ ("eof-yes" | "forgot")) = args.get(1).map(String::as_str) {
+            std::process::exit(linux::eof_child(mode, args[2].parse().unwrap()));
+        }
         linux::check();
+        linux::eof_processes();
     }
     retry("no", 0, false);
     #[cfg(any(target_os = "linux", windows))]

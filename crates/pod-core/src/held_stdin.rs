@@ -17,6 +17,8 @@ mod ready;
 #[cfg_attr(unix, path = "held_stdin/unix.rs")]
 #[cfg_attr(windows, path = "held_stdin/windows.rs")]
 mod system;
+#[cfg(test)]
+mod tests;
 
 /// Limits stop further preview until the verdict. Zero disables preview.
 #[derive(Clone, Copy, Debug)]
@@ -50,7 +52,7 @@ pub struct Movement {
 }
 
 impl Movement {
-    pub fn exit_class(self, cause: Class) -> Class {
+    fn exit_class(self, cause: Class) -> Class {
         if self.taken || self.written { Class::IoErr } else { cause }
     }
 }
@@ -81,13 +83,48 @@ pub struct HeldStdin {
 }
 
 impl HeldStdin {
+    /// Run a session on stdin. Only an accepted session can return success.
+    pub async fn run<T>(
+        settings: Settings,
+        session: impl AsyncFnOnce(&mut Self) -> Result<T, Class>,
+    ) -> Result<T, Class> {
+        Self::open(settings).map_err(|e| Class::of_io(e.kind()))?.finish(session).await
+    }
+
+    /// Run a session on an exclusive input file or stream.
+    pub async fn run_file<T>(
+        file: File,
+        settings: Settings,
+        session: impl AsyncFnOnce(&mut Self) -> Result<T, Class>,
+    ) -> Result<T, Class> {
+        Self::from_file(file, settings).map_err(|e| Class::of_io(e.kind()))?.finish(session).await
+    }
+
+    async fn finish<T>(mut self, session: impl AsyncFnOnce(&mut Self) -> Result<T, Class>) -> Result<T, Class> {
+        let result = session(&mut self).await;
+        let cause = match result {
+            Ok(value) if self.state == State::Yes => {
+                self.plain.settle(&mut self.movement).await;
+                return Ok(value);
+            }
+            Ok(_) => Class::Protocol,
+            Err(cause) => cause,
+        };
+        if self.state == State::Held
+            && let Err(error) = self.said_no()
+        {
+            return Err(self.exit_class(Class::of_io(error.kind())).await);
+        }
+        Err(self.exit_class(cause).await)
+    }
+
     /// Duplicate stdin. A closed descriptor returns an error without moving a byte.
-    pub fn open(settings: Settings) -> io::Result<Self> {
+    fn open(settings: Settings) -> io::Result<Self> {
         Self::from_file(system::stdin()?, settings)
     }
 
     /// Use this open file description. Its reader and cursor must be exclusive.
-    pub fn from_file(mut file: File, settings: Settings) -> io::Result<Self> {
+    fn from_file(mut file: File, settings: Settings) -> io::Result<Self> {
         let (capability, look) = if settings.limit == 0 || settings.time.is_zero() {
             // A strict hold must also work when a sandbox kills a tee probe.
             (Capability::WaitForYes, None)
@@ -116,7 +153,7 @@ impl HeldStdin {
     pub fn capability(&self) -> Capability {
         self.capability
     }
-    /// Snapshot of completed reads and reported writes. Settle a cancelled read with `exit_class`.
+    /// Snapshot of completed reads and reported writes. The runner settles an outstanding read on return.
     pub fn movement(&self) -> Movement {
         self.movement
     }
@@ -130,7 +167,7 @@ impl HeldStdin {
     }
 
     /// Wait for any outstanding accepted read before classifying a failure.
-    pub async fn exit_class(&mut self, cause: Class) -> Class {
+    async fn exit_class(&mut self, cause: Class) -> Class {
         self.plain.settle(&mut self.movement).await;
         self.movement.exit_class(cause)
     }
@@ -164,7 +201,7 @@ impl HeldStdin {
     }
 
     /// Restore a file cursor. A failed rewind keeps the input marked as taken.
-    pub fn said_no(&mut self) -> io::Result<()> {
+    fn said_no(&mut self) -> io::Result<()> {
         if self.state != State::Held {
             return Err(io::Error::other("stdin verdict already set"));
         }

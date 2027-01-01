@@ -3,7 +3,8 @@ reply. Send the preview with the opening. Call `said_yes` only when the target
 accepts the session. It consumes exactly the prefix returned to the program,
 even if the preview buffer contains more. Continue reading the same value.
 
-On refusal call `said_no`, then `exit_class(cause).await`. Record each successful
+Return the refusal class from the session. The runner restores held input and
+classifies the result. Success requires a completed `said_yes`. Record each successful
 stdout write with `wrote(n)`, including short writes. A positive write or an
 unrestored read selects `Class::IoErr` (74). Seeing bytes alone preserves the
 cause. This describes local I/O. The protocol must separately ensure that a
@@ -35,57 +36,55 @@ or socket every 10 ms because queued bytes can hide further readiness changes.
 A verdict drops the timer. EOF can arrive before the verdict. The program
 must still give the verdict, including after forwarding the last byte.
 
-Use the async reader on a Tokio runtime with I/O and time enabled. Unix
-pipes, terminals and sockets read straight into the caller's buffer after yes.
-On Linux a private nonblocking description of the same pipe permits one read
-per ready block. If procfs cannot reopen it, the reader checks readiness
-before the read. The caller keeps its file status flags. Other
-accepted handles use a blocking read on demand. If selection cancels that
-read, await `exit_class` to settle its actual count. Windows requests cancellation and waits for
-completion. A device driver can delay completion. File preview and rollback
-use synchronous file I/O.
-Call `said_no` explicitly to receive seek errors. Drop can only try the rewind.
+Use a Tokio runtime with I/O and time enabled. On Linux the accepted reader
+uses a separate nonblocking pipe descriptor when procfs permits it. A read
+smaller than `PIPE_BUF` uses `splice` to preserve the tail of a packet.
+When reopen fails, all pipe reads use nonblocking splice. The original file
+status flags stay intact. Other accepted handles can need a blocking task.
+Await the runner to settle outstanding reads. Windows requests cancellation
+before waiting. A device driver can delay completion. Dropping the runner
+before completion can bypass classification. File rollback on drop is best effort.
 
-For podssh proxy, pass the target channel verdict. For podportal connect,
-pass the verdict of the requested connection. The relay accepting the outer
-transport can precede either verdict. This example sends one optional
-opening chunk. Map local I/O errors with the same movement record.
+Both callers below use the target channel's verdict. The transport can send
+one opening chunk while it waits. Its accepted session driver must report
+each successful stdout write with `wrote(n)` before the next await.
 
 ```rust,no_run
 use pod_core::{Class, held_stdin::{HeldStdin, Settings}};
-use tokio::io::{AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use std::{future::Future, io};
+use tokio::io::{AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
-async fn proxy(
+async fn fast_login(
     opening: &mut (impl AsyncWrite + Unpin),
     verdict: impl Future<Output = Result<(), Class>>,
-    settings: Settings,
-) -> Result<HeldStdin, Class> {
+    connected: impl AsyncFnOnce(&mut HeldStdin) -> Result<(), Class>,
+) -> Result<(), Class> {
     let cause = |e: io::Error| Class::of_io(e.kind());
-    let mut input = HeldStdin::open(settings).map_err(cause)?;
-    let mut prefix = [0; 1024];
-    tokio::pin!(verdict);
-    let answer = async {
+    HeldStdin::run(Settings::default(), async |input| {
+        let mut prefix = [0; 1024];
+        tokio::pin!(verdict);
         tokio::select! {
-            answer = &mut verdict => answer,
+            biased;
+            reply = &mut verdict => reply?,
             count = input.read(&mut prefix) => {
                 opening.write_all(&prefix[..count.map_err(cause)?]).await.map_err(cause)?;
                 opening.flush().await.map_err(cause)?;
-                verdict.await
+                verdict.await?;
             }
         }
-    }.await;
-    let failure = match answer {
-        Ok(()) => match input.said_yes() {
-            Ok(()) => return Ok(input),
-            Err(error) => cause(error),
-        },
-        Err(error) => input.said_no().err().map(cause).unwrap_or(error),
-    };
-    Err(input.exit_class(failure).await)
+        input.said_yes().map_err(cause)?;
+        connected(input).await
+    }).await
+}
+
+async fn hold_stdin(
+    verdict: impl Future<Output = Result<(), Class>>,
+    connected: impl AsyncFnOnce(&mut HeldStdin) -> Result<(), Class>,
+) -> Result<(), Class> {
+    HeldStdin::run(Settings { limit: 0, ..Settings::default() }, async |input| {
+        verdict.await?;
+        input.said_yes().map_err(|e| Class::of_io(e.kind()))?;
+        connected(input).await
+    }).await
 }
 ```
-
-Once accepted, keep reading this input. For each stdout write, pass the
-returned count to `input.wrote(n)` before the next await. For a session
-failure return `input.exit_class(cause).await.exit_code()`.
