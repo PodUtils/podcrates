@@ -20,11 +20,9 @@ is done. Git and the record keep finished work.
 
 ## Releases
 
-- `v0.102.0` is out (`docs/releases/v0.102.0.md`, 2027-01-01). `v0.101.0` and `v0.100.0` are out
+- `v0.103.0` and `v0.102.0` are out (2027-01-01). `v0.101.0` and `v0.100.0` are out
   (2026-12-30).
-- `v0.103.0` is prepared (`docs/releases/v0.103.0.md`) and not tagged. What is open before the tag: the full
-  check of the release and a green `ci` run with each job (`docs/maintenance.md`, "A release"). The changed
-  workflows of T-4706 did not run: run `release.yml` with no input first.
+- Before a tag, read each failed STEP of each red run on the commit, not the first one of a run.
 - Earlier releases: `docs/releases/`.
 - The hand-off of a release is a direct message. COORD-187 (#354) stays the open hand-off of `v0.94.0` to
   `v0.96.0`.
@@ -32,8 +30,7 @@ is done. Git and the record keep finished work.
 
 ## Local branches that wait
 
-`main` is the line of work. Except `wip/next-103` and `wip/lease-103`, which hold parts of `v0.103.0`, these
-branches are local only. A second
+`main` is the line of work. These branches are local only. A second
 reader reads each one before its merge. Do not push a branch, and do not use `git push --mirror`.
 
 | Branch | State |

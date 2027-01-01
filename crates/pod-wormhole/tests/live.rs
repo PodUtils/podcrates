@@ -208,7 +208,7 @@ async fn two_ends_meet_at_each_public_ntfy_server() {
 
     let servers: Vec<&pod_services::Service> = pod_services::of_kind("ntfy-server").collect();
     assert!(!servers.is_empty(), "the catalog lists no ntfy server");
-    let mut failed = Vec::new();
+    let (mut paired, mut failed) = (0, Vec::new());
     for service in servers {
         let endpoint = service.endpoint("server").expect("the endpoint server");
         let point = Point::parse(&endpoint.url()).unwrap();
@@ -234,7 +234,12 @@ async fn two_ends_meet_at_each_public_ntfy_server() {
                 Ok::<_, pod_wormhole::Failed>(())
             };
             match run.await {
-                Ok(()) => eprintln!("{shown} ({}): two ends paired through a topic", service.id()),
+                Ok(()) => {
+                    paired += 1;
+                    eprintln!("{shown} ({}): two ends paired through a topic", service.id());
+                }
+                // The limit of a server of another party says nothing about this crate.
+                Err(why) if limited(&why.to_string()) => eprintln!("skip: {shown} ({}): {why}", service.id()),
                 Err(why) => {
                     eprintln!("{shown} ({}): {why}", service.id());
                     failed.push(format!("{} {shown}: {why}", service.id()));
@@ -243,4 +248,10 @@ async fn two_ends_meet_at_each_public_ntfy_server() {
         }
     }
     assert!(failed.is_empty(), "the servers that failed: {failed:?}");
+    assert!(paired > 0, "no ntfy server paired two ends");
+}
+
+/// Whether an ntfy server refused for its own limit.
+fn limited(why: &str) -> bool {
+    why.contains("HTTP 429") || why.contains("limits this end")
 }

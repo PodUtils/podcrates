@@ -22100,6 +22100,8 @@ First a test for each road: the input ends, the command answers after 60 s, and 
 
 The forward road has a word for the end of the input: `?end=frame` (`crates/pod-relay-core/src/ssh/asked.rs`). `podrelay` takes it, and the default relay does not offer it yet. Let the clients of this workspace ask for it where the relay offers it, so that a target sees the end of its input and its answer still comes.
 
+The contract has the close text with one fixed time (`client half-closed, target idle for 15s`). The default relay says `24h` since 2027-01-01, so `podrelay conform` fails for it on "close codes" (`live.yml`, run 53205181603: 186 pass, 1 fail). Let the contract name the text with the time left open, as `24h` and as `86400s`, and take the new documents into `crates/pod-relay-core/vectors/docs`.
+
 ## Prove
 
 ```sh

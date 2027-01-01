@@ -6,17 +6,17 @@
 
 - `v0.102.0` is out (`docs/releases/v0.102.0.md`): the shorter login, the memory work,
   `pod-dial`, and a stopped pair that ends its node on each road. `v0.101.0` and `v0.100.0` are out (2026-12-30).
-- `v0.103.0` is prepared: the version, the record and the notes (`docs/releases/v0.103.0.md`). The tag is not
-  made. It has: labelled pairs and `podportal node` and `connect` (T-4671), sessions that go on after a silent or
+- `v0.103.0` is out (`docs/releases/v0.103.0.md`, 2027-01-01). It has: labelled pairs and `podportal node` and `connect` (T-4671), sessions that go on after a silent or
   cut line (T-4600), held standard input (T-4709), the asks of podnet and
   podssh (T-4523 step 5, T-4649, T-4651, T-4663, T-4664, T-4667, T-4721 to T-4724), the faster start of five
-  programs (T-4675), one script for the programs of a release (T-4706, no runner ran it) and repairs (T-2280,
+  programs (T-4675), one script for the programs of a release (T-4706) and repairs (T-2280,
   T-4391, T-4562, T-4591, T-4669, T-4729, T-4734, T-4735).
 - Not in `v0.103.0`, they come in `v0.104.0`: T-4672, T-4674, T-4705 (with `pod-warp` over several relays),
   T-4707, T-4708, T-4710 to T-4713, T-4715 to T-4717 and T-4730 to T-4733 and T-4736.
 - Red on `main` at `b6e1d7d61`: `nightly.yml` (T-4591, T-4718 to T-4720), `upstream.yml` (T-4592) and
-  `services.yml` (a domain of another party, T-4589, among others not read). `live.yml` had no run after its
-  repair (T-4702).
+  `services.yml` (a domain of another party, T-4589, among others not read). `live.yml` is red on `v0.103.0` for two
+  facts of a live service: a full ntfy server (T-4702), and a close text of the default relay that the contract
+  does not have yet (T-4737).
 - The owner's ruling "Relays" (GitHub #312, 2026-12-08): podcrates owns the
   ssh, DERP and iroh relays end to end. The answer is on #312; the plan is
   T-3100 to T-3114 (call C1687).
@@ -55,7 +55,7 @@
 
 First, in this order. The local branches are in `docs/HANDOFF.md`, "Local branches that wait".
 
-1. The release of `v0.103.0`: the full check and the `ci` run with each job, then the tag.
+1. The release of `v0.104.0`: join the branches that wait, each after a second reader.
 2. What stays of the Prove of T-4526, T-4557 and T-4560 on the code of `v0.102.0`, and the runs of `services.yml`
    and `live.yml`.
 3. The relays under load: the spread over the hosts of a deployment (T-4705), one flow and one pair (T-4715,

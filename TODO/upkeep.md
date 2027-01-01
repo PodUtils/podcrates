@@ -12381,7 +12381,7 @@ gh workflow run live.yml -R PodUtils/podcrates
 
 ## Done
 
-2027-01-01 (partial), commit `fef10cda2`. What is open: a run of `live.yml` with this file.
+2027-01-01 (partial), commit `fef10cda2`. Run 53205181603: each later step ran, and the transit test passed. An ntfy server that refuses for its own limit is no failure now, while one server pairs. What is open: a green run of `live.yml` with this test.
 
 # T-4703: `pod-ways`: the offsets of the continuity test do not fit a 32-bit target
 
@@ -12477,8 +12477,8 @@ gh workflow run nightly.yml --ref main
 ## Done
 
 2027-01-01 (partial), commits `b35be2a65`, `d8f248d49` and `a0f97c038`: one script for `ci.yml` and `release.yml`, the
-start of each aarch64 program on arm64 in `release.yml`, and the aarch64 tests of `nightly.yml` on arm64. What is open:
-a run of each changed workflow.
+start of each aarch64 program on arm64 in `release.yml`, and the aarch64 tests of `nightly.yml` on arm64. `ci.yml`
+(run 53201738101) and `release.yml` (run 53212280888, `v0.103.0`) are green with it. What is open: a run of `nightly.yml`.
 
 # T-4718: `nightly.yml`: `the_only_relay_gives_a_new_pair_before_the_stream_ends` meets its limit on an emulator
 
