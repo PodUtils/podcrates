@@ -381,3 +381,70 @@ async fn unknown_session(session: tokio::task::JoinHandle<Outcome>) {
         "{outcome:?}"
     );
 }
+
+/// At a local CLOSE, a complete answer still counts. A lost answer needs
+/// either a resume or the last exchange on a road with a byte limit.
+#[tokio::test(start_paused = true)]
+async fn the_last_road_does_not_turn_a_close_failure_into_success() {
+    use pod_session::{GiveUp, Sessions};
+
+    const FAILURE: &str = "write failed: broken pipe";
+    for answer in [Some(FAILURE), Some(""), None] {
+        for exhausted in [true, false] {
+            let (link, mut peer) = plain();
+            let mut random = OsEntropy;
+            let (client, ()) = tokio::join!(
+                client::start(link, Ask::New, Settings::default(), &mut random),
+                greet_and_accept(&mut peer, &["replay.v1"]),
+            );
+            let (mut user, app) = tokio::io::duplex(1);
+            user.write_u8(1).await.unwrap();
+            user.shutdown().await.unwrap();
+            let reply = async move {
+                let mut decoder = Decoder::new();
+                let mut buf = [0; 128];
+                loop {
+                    let n = peer.read(&mut buf).await.unwrap();
+                    assert_ne!(n, 0);
+                    decoder.push(&buf[..n]);
+                    while let Some(record) = decoder.next().unwrap() {
+                        if matches!(record, Record::Close { .. }) {
+                            if let Some(reason) = answer {
+                                let close = Record::Close { reason: reason.into() };
+                                peer.write_all(&close.to_bytes().unwrap()).await.unwrap();
+                            }
+                            return;
+                        }
+                    }
+                }
+            };
+            let mut roads = resume::Roads::new(mpsc::channel(1).1);
+            if exhausted {
+                roads.exhausted = Box::pin(std::future::ready(()));
+            }
+            let connect = |_: &Ended| async {
+                assert!(!exhausted && answer.is_none());
+                let (new, far) = plain();
+                tokio::spawn(async move {
+                    let empty = Mutex::new(Sessions::new());
+                    let _ = far::accept(far, Role::NODE, Settings::default(), &empty, &mut OsEntropy).await;
+                });
+                Next::Link(new)
+            };
+            let mut entropy = OsEntropy;
+            let run = resume::run_with_offers(client.unwrap(), app, connect, |_| {}, &mut entropy, Some(roads));
+            let (end, ()) = tokio::time::timeout(LIMIT, async { tokio::join!(run, reply) }).await.unwrap();
+            let Outcome::Layer(ended) = end else { panic!("missing layer") };
+            assert_eq!(ended.sent, 1);
+            match (answer, ended.end) {
+                (Some(""), End::LocalEnd) => {}
+                (Some(FAILURE), end) => assert_eq!(end.far_failure(), Some(FAILURE)),
+                (None, End::GaveUp(why)) if exhausted => {
+                    assert_eq!(why.cause, GiveUp::ByteLimit { delivered: 0, peer_delivered: None });
+                }
+                (None, End::GaveUp(why)) => assert_eq!(why.cause, GiveUp::UnknownSession),
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+}
