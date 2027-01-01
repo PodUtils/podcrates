@@ -301,7 +301,8 @@ impl Leases {
         let mut inner = lock(&self.inner);
         inner.serial += 1;
         let serial = inner.serial;
-        inner.roles.entry(name.to_owned()).or_default().scope = serial;
+        inner.attach(name, None);
+        inner.roles.get_mut(name).unwrap().scope = serial;
         Scope { leases: self.clone(), name: name.to_owned(), serial }
     }
 

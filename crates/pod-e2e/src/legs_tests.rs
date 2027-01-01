@@ -302,3 +302,20 @@ fn a_late_scope_leaves_the_newer_one_of_its_name() {
     drop(lease);
     assert_eq!(split(&kept.lock().unwrap()).1, digests_at(&seed, 1..=WINDOW, "a"));
 }
+
+#[test]
+fn a_replacement_scope_waits_for_its_own_socket() {
+    let leases = Arc::new(Leases::default());
+    let old = leases.scope("one");
+    old.attach(Some(sink().0));
+    let lease = leases.issue().unwrap();
+    let seed = *lease.seed();
+    let new = leases.scope("one");
+    old.attach(None);
+    drop(old);
+    drop(lease);
+    assert!(leases.issue().is_none());
+    let (frames, kept) = sink();
+    new.attach(Some(frames));
+    assert_eq!(split(&kept.lock().unwrap()).1, digests_at(&seed, 1..=WINDOW, "one"));
+}
