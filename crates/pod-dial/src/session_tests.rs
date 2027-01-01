@@ -166,6 +166,25 @@ async fn a_dropped_session_ends_though_its_target_does_not() {
     soon("the end of the tries", ended(&mut done)).await.unwrap();
 }
 
+/// A caller that ended its side and then left: the session ends at the server though
+/// its target does not, and nothing holds the slot for the time of `--resume`.
+#[tokio::test]
+async fn a_caller_that_ended_its_side_and_left_gives_the_slot_back() {
+    pod_testkit::need_loopback!();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let vm = listener.local_addr().unwrap();
+    let (_dir, served, _road, target, _) = keeping("session-left", vm, MINUTES).await;
+    let mut stream = target.open().await.unwrap();
+    stream.write_all(b"bytes").await.unwrap();
+    let (mut silent, _) = soon("the target", listener.accept()).await.unwrap();
+    stream.shutdown().await.unwrap();
+    let mut got = Vec::new();
+    soon("the end of the caller's side", silent.read_to_end(&mut got)).await.unwrap();
+    assert_eq!(got, b"bytes");
+    drop(stream);
+    until("a free slot", || served.portal.status().open == 0).await;
+}
+
 /// The first bytes of a caller go with the opening of its session, before the
 /// server accepted it: no round trip more than over a plain connection.
 #[tokio::test]

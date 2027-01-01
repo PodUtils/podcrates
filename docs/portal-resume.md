@@ -69,8 +69,14 @@ minutes.
 
 * A client must come back to the same process. After `--replace`, the old server
   carries its sessions for `--drain`, and the new one does not know them.
-* A session of a client that is gone for good has its slot for TIME.
-* `portal.memory` counts 10 MiB more for each connection.
+  The client hears within a round trip that the server does not know the session, and
+  `Error::sent()` says whether the target had its bytes: the command can have run.
+* A caller that drops its stream ends the session, also after it ended its side: the
+  slot is free some seconds later. A client that was killed, or that left while the line
+  was away, has its slot for TIME. Such sessions can take each slot: with `--resume 1h`
+  and `--max-connections 20`, 20 of them refuse each login for an hour. The status
+  counts them in `away`.
+* `portal.memory` counts 15 MiB more for each connection.
 * A client sends its first bytes with the opening of the session, or one round trip
   later. One that waited ahead has its session open.
 * An entry in front must pass the query and `X-Podportal-Session`. A client that does

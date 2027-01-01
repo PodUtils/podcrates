@@ -15,7 +15,7 @@ use pod_session::client::{self, Client, ClientError, Outcome};
 use pod_session::early::Early;
 use pod_session::resume::{self, Next, Note};
 use pod_session::ws_link::Link;
-use pod_session::{Ask, End, Ended, OsEntropy, Settings};
+use pod_session::{Ask, End, Ended, Hearing, OsEntropy, Settings};
 use pod_ws::close::code;
 use tokio::io::{AsyncRead, AsyncWrite, DuplexStream, ReadBuf};
 use tokio::sync::watch;
@@ -39,8 +39,9 @@ const PIPE: usize = 256 * 1024;
 /// A WebSocket has no longest time here: the server says when it ends.
 const NEVER: Duration = Duration::from_secs(365 * 86_400);
 
-/// The time for the end of a session whose caller is gone. After it nobody dials
-/// again, and the server forgets the session after its own time.
+/// The time for the last bytes of a session whose caller is gone, and then for its
+/// end. After both nobody dials again, and the server forgets the session after its
+/// own time.
 const LEFT: Duration = Duration::from_secs(5);
 
 /// The longest wait for the first bytes of a caller that just got its stream: they
@@ -217,6 +218,8 @@ impl Layered {
             }
         };
         let (here, mut gone) = watch::channel(());
+        let hearing = Arc::new(Hearing::default());
+        let leaves = hearing.clone();
         tokio::spawn(async move {
             let run = Box::pin(async {
                 let client = match (open, link) {
@@ -230,6 +233,10 @@ impl Layered {
                         }
                     }
                 };
+                // A ping at once: the server keeps a session for its whole time when it
+                // knows that the client has it.
+                hearing.ask_now();
+                let client = client.with_hearing(hearing);
                 let outcome = resume::run(client, app, connect, note, &mut entropy).await;
                 let told = over.lock().unwrap_or_else(PoisonError::into_inner).take();
                 result(outcome, told)
@@ -238,6 +245,8 @@ impl Layered {
                 ended = run => ended,
                 () = async {
                     while gone.changed().await.is_ok() {}
+                    sleep(LEFT).await;
+                    leaves.leave();
                     sleep(LEFT).await;
                 } => Ok(()),
             };

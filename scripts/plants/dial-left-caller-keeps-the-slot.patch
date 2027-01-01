@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
+--- a/crates/pod-dial/src/session.rs
++++ b/crates/pod-dial/src/session.rs
+@@ -274,7 +274,7 @@ impl Layered {
+                 () = async {
+                     while gone.changed().await.is_ok() {}
+                     sleep(LEFT).await;
+-                    leaves.leave();
++                    drop(leaves);
+                     sleep(LEFT).await;
+                 } => Ok(()),
+             };

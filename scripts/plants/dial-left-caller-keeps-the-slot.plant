@@ -1,0 +1,6 @@
+# A caller that ended its side and left tells the server nothing: the test of its slot
+# must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test session::tests::a_caller_that_ended_its_side_and_left_gives_the_slot_back \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- session::tests::a_caller_that_ended_its_side_and_left_gives_the_slot_back'

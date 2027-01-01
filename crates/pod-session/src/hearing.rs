@@ -18,7 +18,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 // tokio's clock, which a test can pause.
 use tokio::time::Instant;
 
@@ -44,6 +44,8 @@ pub struct Hearing {
     round_trip: Mutex<RoundTrip>,
     /// A wish to ask the far end at once, which the link's heartbeat takes.
     asks: Notify,
+    /// The application is gone: the session ends with a `CLOSE`.
+    leaves: watch::Sender<bool>,
 }
 
 impl Default for Hearing {
@@ -55,6 +57,7 @@ impl Default for Hearing {
             spoke: Notify::new(),
             round_trip: Mutex::new(RoundTrip::default()),
             asks: Notify::new(),
+            leaves: watch::Sender::new(false),
         }
     }
 }
@@ -64,6 +67,19 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Hearing {
+    /// The application of this side is gone for good. The link that carries the
+    /// session says so with a `CLOSE` at its next record, also where the application
+    /// ended its bytes before, and where a full buffer lets none go.
+    pub fn leave(&self) {
+        self.leaves.send_replace(true);
+    }
+
+    /// Until [`Hearing::leave`].
+    pub(crate) async fn left(&self) {
+        // The sender is `self`, so there is one.
+        let _ = self.leaves.subscribe().wait_for(|left| *left).await;
+    }
+
     /// Bytes came from the far end: it is there, and each question is
     /// answered.
     pub fn heard(&self) {

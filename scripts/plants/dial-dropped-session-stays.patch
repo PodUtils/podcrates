@@ -1,7 +1,19 @@
+diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
+--- a/crates/pod-dial/src/session.rs
++++ b/crates/pod-dial/src/session.rs
+@@ -277,7 +277,7 @@ impl Layered {
+                 () = async {
+                     while gone.changed().await.is_ok() {}
+                     sleep(LEFT).await;
+-                    leaves.leave();
++                    drop(leaves);
+                     sleep(LEFT).await;
+                 } => Ok(()),
+             };
 diff --git a/crates/pod-dial/src/stream.rs b/crates/pod-dial/src/stream.rs
 --- a/crates/pod-dial/src/stream.rs
 +++ b/crates/pod-dial/src/stream.rs
-@@ -300,7 +300,7 @@
+@@ -350,7 +350,7 @@ async fn kept(
              };
              if bytes.is_empty() {
                  early.stop();

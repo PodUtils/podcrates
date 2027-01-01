@@ -1,12 +1,12 @@
 diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
 --- a/crates/pod-dial/src/session.rs
 +++ b/crates/pod-dial/src/session.rs
-@@ -232,7 +232,7 @@
+@@ -273,7 +273,7 @@ impl Layered {
                  ended = run => ended,
                  () = async {
                      while gone.changed().await.is_ok() {}
 -                    sleep(LEFT).await;
 +                    sleep(1000 * LEFT).await;
+                     leaves.leave();
+                     sleep(LEFT).await;
                  } => Ok(()),
-             };
-             tell.send_replace(Some(ended));
