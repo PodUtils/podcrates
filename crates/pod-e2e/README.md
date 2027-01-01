@@ -158,10 +158,14 @@ send the same bytes one round trip later.
 
 ### The early data
 
-* The operator sends `MAX_EARLY` (16 KiB) at most before the verdict.
+* The operator sends `MAX_EARLY` (16 KiB) at most before the verdict, the
+  head of each message counted.
 * It goes only to a node whose key the operator accepted.
 * A node that refuses the operator reads it and drops it: 256 KiB and 5 s at
   most. So the refusal reaches the operator before the end of the stream.
+  A handover of the node ends that wait.
+* A write of the early data that fails does not hide a refusal that came
+  before it.
 * A key that the door let in, and that then waits for the node's person or for
   a target, can send more than an honest operator. It has then the bound of
   each application that reads slowly (`pod_session::pump`).

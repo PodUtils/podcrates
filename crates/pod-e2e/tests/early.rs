@@ -6,15 +6,20 @@
 
 mod e2e_harness;
 
+use std::future::Future;
+use std::io;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
 use e2e_harness::{Fault, LIMIT, PIPE, echo, echo_back, identity, node, run};
 use pod_e2e::ends;
 use pod_e2e::person::{Answer, Asker, Gate, Question};
 use pod_e2e::{self as e2e, Error, HANDSHAKE_LIMIT, MAGIC, MAX_EARLY, Refusal};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use pod_session::SessionId;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
 use tokio::sync::{Notify, oneshot};
 
 /// Bytes that differ along their length, more than the early data.
@@ -60,6 +65,29 @@ async fn early_data_has_a_bound_and_waits_for_the_verdict() {
     tokio::time::timeout(LIMIT, app_r.read_exact(&mut back)).await.unwrap().unwrap();
     assert!(back == bytes, "the target's bytes are not the operator's");
     assert_eq!(r.opened.load(Ordering::SeqCst), 1);
+}
+
+/// An application that gives one byte at a time: the head of each message
+/// counts, so the bytes on the stream have the same bound, which fits the pipe
+/// under the channel.
+#[tokio::test(start_paused = true)]
+async fn early_data_of_single_bytes_has_the_same_bound() {
+    let (yes, asked) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    let (mut node_end, lines) = node(identity(2), |_| Ok(()));
+    node_end.gate = Some(person(yes.clone(), asked.clone()));
+    let mut r = run(identity(1), |_| Ok(()), (node_end, lines), Fault::None, Fault::None);
+    tokio::time::timeout(LIMIT, asked.notified()).await.unwrap();
+    let bytes = &many()[..2000];
+    for byte in bytes {
+        r.app.write_all(&[*byte]).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    let carried = r.carried.lock().unwrap().len();
+    assert!(carried < MAX_EARLY + 2048, "{carried} bytes went before the verdict");
+    yes.notify_one();
+    let mut back = vec![0u8; bytes.len()];
+    tokio::time::timeout(LIMIT, r.app.read_exact(&mut back)).await.unwrap().unwrap();
+    assert!(back == bytes, "the target's bytes are not the operator's");
 }
 
 /// An application that ended its bytes before the verdict: the target gets
@@ -135,6 +163,83 @@ async fn a_refused_peer_that_sends_on_holds_the_node_for_a_short_time() {
     assert_eq!(opened.load(Ordering::SeqCst), 0);
     proven.await.unwrap();
     down.abort();
+}
+
+/// A stream whose writes fail once the far end is gone, and whose reads still
+/// give what came before.
+struct Gone {
+    inner: DuplexStream,
+    /// The writes that still go out.
+    writes: usize,
+    gone: oneshot::Receiver<()>,
+}
+
+impl AsyncRead for Gone {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_read(cx, buf)
+    }
+}
+
+impl AsyncWrite for Gone {
+    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
+        if self.writes == 0 {
+            let _ = ready!(Pin::new(&mut self.gone).poll(cx));
+            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
+        }
+        self.writes -= 1;
+        Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
+/// A node that refused and went, as one of an older release does, while the
+/// operator writes its early data: the operator hears the refusal, not the
+/// write that failed.
+#[tokio::test(start_paused = true)]
+async fn a_write_that_fails_does_not_hide_the_refusal() {
+    let (near, far) = tokio::io::duplex(PIPE);
+    let (left, gone) = oneshot::channel();
+    tokio::spawn(async move {
+        let asked = e2e::respond(far, &identity(2)).await.unwrap();
+        let refused = asked.refuse(Refusal::NotAllowed);
+        let _ = tokio::time::timeout(Duration::from_secs(1), refused).await;
+        let _ = left.send(());
+    });
+    let first = e2e::First::new(&identity(1), None).unwrap();
+    // The first message and the proof go out.
+    let mut link = Gone { inner: near, writes: 2, gone };
+    link.write_all(first.bytes()).await.unwrap();
+    let offered = first.answered(link).await.unwrap();
+    let outcome = offered.accept_early(None, None, &mut &b"the first line"[..], e2e::MAX_DATA).await.map(drop);
+    assert!(matches!(&outcome, Err(Error::Refused(Refusal::NotAllowed))), "{outcome:?}");
+}
+
+/// A handover of the node does not wait for a session that the node refused
+/// and whose peer stays.
+#[tokio::test(start_paused = true)]
+async fn a_handover_does_not_wait_for_a_refused_session() {
+    let (node_end, _lines) = node(identity(2), |_| Err("not in the test's list".into()));
+    let (holds, id) = (node_end.holds.clone(), SessionId([1; 16]));
+    let (mut link, node_link) = pod_session::pipe::pair(PIPE);
+    let opened = Arc::new(AtomicUsize::new(0));
+    let open = echo(opened.clone());
+    let task = async move { ends::serve_node(node_link, &node_end, open).await };
+    pod_session::handover::scope(id, async { drop(tokio::spawn(holds.holding(task))) }).await;
+    let offered = e2e::initiate(&mut link, &identity(1)).await.unwrap();
+    let outcome = offered.accept(None).await.map(drop);
+    assert!(matches!(&outcome, Err(Error::Refused(Refusal::NotAllowed))), "{outcome:?}");
+    let start = tokio::time::Instant::now();
+    let moved = tokio::time::timeout(LIMIT, holds.move_out(link, id)).await.unwrap();
+    assert!(moved.is_err(), "a refused session moved");
+    assert!(start.elapsed() < Duration::from_secs(1), "the handover waited {:?}", start.elapsed());
+    assert_eq!(opened.load(Ordering::SeqCst), 0);
 }
 
 /// What one node does with `bytes` from a peer that then waits: how long it
