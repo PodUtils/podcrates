@@ -405,7 +405,7 @@ for its aborted connection at a shutdown (a test failed one run in two).
 **Milestone:** M3
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -434,6 +434,10 @@ sh scripts/agent/check.sh
 ## Start condition
 
 T-029 is done.
+
+## Done
+
+2027-01-01 (partial), commits `0b31ff657` to `29da10b06`, `06f935a92` to `00778ba38` with T-030 in their message. `tunnel::start_quick` is the quick node, proven with a stand-in on the loopback; `crates/pod-cloudflare/PODSSH.md` maps the calls of podssh. What is open: the one live request got HTTP 403 at the provisioning, so no live tunnel is proven, and the take of podssh and podnet.
 
 # T-113: `pod-cloudflare`: the connector of the fleet, part 1: remote config, readiness, drain, revoked token, Access JWT, colos (GitHub #35)
 

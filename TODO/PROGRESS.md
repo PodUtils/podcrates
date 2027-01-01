@@ -1,16 +1,13 @@
 # Progress
 
-`TODO/INDEX.md` holds 1758 entries: 233 open, 81 partial, 11 blocked, 1433 done.
+`TODO/INDEX.md` holds 1769 entries: 230 open, 80 partial, 11 blocked, 1448 done.
 
 ## State
 
-- `v0.101.0` is out (`docs/releases/v0.101.0.md`, 2026-12-30): one session over a relay, DERP and iroh.
-- `v0.100.0` is out (`docs/releases/v0.100.0.md`, 2026-12-30): the reverse road keeps its sessions, new options of
-  `podportal`, a reset after the last byte, and CI that runs the proofs that a change needs.
-- The runs of GitHub Actions start on a push and on a schedule, and the
-  dispatch probe passes (T-2411 done): dispatch each workflow directly.
-- On `33fb09fc`, `ci`, `plants`, `deny`, `adoption`, `secrets` and `release` are green. Red: `upstream.yml` (run
-  52526113349). `plants.yml`, `nightly.yml` and `services.yml` wait for a run on the head of `main`.
+- The tree holds the release `v0.102.0` (`docs/releases/v0.102.0.md`): the shorter login, the memory work,
+  `pod-dial`, and a stopped pair that ends its node on each road. `v0.101.0` and `v0.100.0` are out (2026-12-30).
+- Red on `main` at `46e1d4f6c`: `upstream.yml` (T-4592), `live.yml` (T-4702), `nightly.yml` (T-4591) and
+  `services.yml` (a domain of another party, T-4589).
 - The owner's ruling "Relays" (GitHub #312, 2026-12-08): podcrates owns the
   ssh, DERP and iroh relays end to end. The answer is on #312; the plan is
   T-3100 to T-3114 (call C1687).
@@ -32,17 +29,8 @@
   else publishes in the form that PodUtils needs (the owner, 2026-11-20).
 - PodUtils/podos exists and holds `PodUtils/podos#1` (moved from #278;
   T-1671 done).
-- The session of podcrates coordinates the five sessions: podcrates,
-  podrunner (the flagship), podssh, podnet and podvm (the rulings
-  "Coordinator" and "COORD only": COORD issues alone; COORD-136, #227, has
-  the channel and the rules). There is no order between the projects: each
-  repository follows its own work order (the ruling "Each project its own
-  order", 2026-12-01).
-  The channel of cfb and githome is #223: podcrates answers each in one
-  comment that it edits, with the UTC time of each update. cfb gets its CI
-  from githome alone, and it is offline until the CI of podrunner and
-  githome is complete. podrunner's answer to COORD-135
-  (PodUtils/podrunner#294) is in T-922 and T-923.
+- The lead session gives each project its messages: no COORD issue while the sessions run on one computer
+  (the owner, 2026-12-29). Each repository follows its own work order (the ruling "Each project its own order").
 - The asks of podswarm wait until the podswarm session starts, but for
   T-444, T-447 and T-448 (the ruling "podswarm", call C245). The rest of M8
   that no consumer needs waits (the ruling "Priority").
@@ -56,14 +44,13 @@
 
 ## Work order
 
-First, in this order. The branches are in `docs/HANDOFF.md`, "Local branches that wait".
+First, in this order. The local branches are in `docs/HANDOFF.md`, "Local branches that wait".
 
-1. T-4658: the round trip of a login over two ways.
-2. The merge of the local branches: the repair of T-4526, and T-4557 with T-4560 after a second reader.
-3. The push of `main` with each run that it starts, then the follow-ups of the CI change (`docs/HANDOFF.md`).
-4. Review and merge `dial-100` with its security review.
-5. The red run of `upstream.yml` (T-4592) and the pull requests of Dependabot.
-6. The split of the jobs at their time limit (T-4591), then T-4590 and T-4589.
+1. The release of `v0.102.0`, then the runs of `plants.yml`, `nightly.yml`, `services.yml` and `live.yml` on it.
+2. The pairs of a consumer: T-4671. The copy engine: T-4672.
+3. The speed of a login and of a program: T-4600, T-4674, T-4675.
+4. The rest of `nightly.yml` (T-4591, T-938, T-4703) and `upstream.yml` (T-4592).
+5. The asks of podnet: T-4663, T-4664, T-4667; then T-4668.
 
 Then the order below.
 
@@ -97,7 +84,7 @@ container that maps a range of ids).
 The asks of the triage of 2026-12-03 and later, in this order:
 the P3 asks T-2048 and
 T-2049 (these two wait for T-036: no crate `pod-relay-serve`). Then the red runs of
-the State: T-1871 (the limit of a shard of `plants.yml`), T-1741 (when `services.yml` passes with `v0.88.0`), T-1736 (when `ci` passes).
+the State: T-1741 (when `services.yml` passes with `v0.88.0`), T-1736 (when `ci` passes).
 Then, in podcrates:
 the red nightly (T-916, T-938), T-1053 (a lossy run of E2-1 that takes 20 s),
 the next scheduled `services.yml` run and the red live runs (T-963,

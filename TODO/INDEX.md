@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1758 entries: 233 open, 81 partial, 11 blocked, 1433 done.**
+**1769 entries: 230 open, 80 partial, 11 blocked, 1448 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 14 | 36 | 0 | 395 | 445 |
-| P2 | 112 | 26 | 7 | 755 | 900 |
-| P3 | 107 | 17 | 4 | 277 | 405 |
-| **All** | 233 | 81 | 11 | 1433 | 1758 |
+| P1 | 14 | 33 | 0 | 400 | 447 |
+| P2 | 110 | 26 | 7 | 764 | 907 |
+| P3 | 106 | 19 | 4 | 278 | 407 |
+| **All** | 230 | 80 | 11 | 1448 | 1769 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-027](adapters.md) | P2 | S | M3 | feature | done | `pod-transit`: the transit relay carrier |
 | [T-028](adapters.md) | P1 | L | M3 | feature | done | `pod-warp`: the WARP adapter |
 | [T-029](adapters.md) | P1 | L | M3 | feature | done | `pod-cloudflare`: the edge client, the tunnel and the quick tunnels (the base of podnet) |
-| [T-030](adapters.md) | P1 | M | M3 | feature | open | `pod-cloudflare`: podssh's quick tunnels onto the edge client |
+| [T-030](adapters.md) | P1 | M | M3 | feature | partial | `pod-cloudflare`: podssh's quick tunnels onto the edge client |
 | [T-031](roads.md) | P2 | M | M4 | feature | done | `pod-derp`: the DERP client and the DERP carrier of a node |
 | [T-032](roads.md) | P3 | S | M4 | feature | done | `pod-piping`: the Piping Server carrier |
 | [T-033](roads.md) | P3 | S | M4 | feature | done | `pod-opentunnel`: the OpenTunnel carrier |
@@ -811,7 +811,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-929](fleet.md) | P1 | S | M8 | defect | done | `static-probe`: the report of `pod-job` lacks the new fields of `RunReport`, so the workspace does not build |
 | [T-930](services.md) | P2 | S | M5 | defect | done | `pod-services`: the Syncthing relay DVWOU27 moved to 61.223.4.2; cloudflared 2026.11.1 changed `quick_tunnel.go` (services 44282821174) |
 | [T-931](adapters.md) | P3 | S | M3 | defect | done | `pod-cloudflare`: a quick tunnel opens two edge connections; cloudflared opens one |
-| [T-932](upkeep.md) | P2 | M | M5 | chore | open | A check of the temp files that the crates of podcrates make (PodUtils/podvm#567, lesson 5) |
+| [T-932](upkeep.md) | P2 | M | M5 | chore | partial | A check of the temp files that the crates of podcrates make (PodUtils/podvm#567, lesson 5) |
 | [T-933](upkeep.md) | P2 | S | M5 | defect | done | `pod-cloudflare`: three tests fail on Windows, where they ran for the first time (nightly 44275593101) |
 | [T-934](transport.md) | P2 | S | M1 | defect | done | `pod-proxy`: an exec proxy runs `sh -c`, which breaks a Windows path and needs `sh` on Windows |
 | [T-935](foundation.md) | P2 | S | M0 | defect | done | `pod-core`: two renames onto one name at once give "Access is denied" on Windows |
@@ -1249,7 +1249,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-1868](relay.md) | P2 | S | M2 | defect | done | `pod-relay`: the test of the chunk of the operator's input asks a large frame of the default, which a socket does not promise |
 | [T-1869](upkeep.md) | P1 | S | M5 | defect | done | the gates of `eea6387`: the static probe on Windows and the plant of the byte budget of the layer |
 | [T-1870](adapters.md) | P2 | S | M3 | defect | done | `pod-warp`: the test of an idle session that a proxy cut reads the count of the reconnects before `Live` writes it |
-| [T-1871](upkeep.md) | P1 | S | M5 | defect | partial | `plants.yml`: a group of plants heavier than its share (the relay group) needs a limit of 90 minutes for its shard |
+| [T-1871](upkeep.md) | P1 | S | M5 | defect | done | `plants.yml`: a group of plants heavier than its share (the relay group) needs a limit of 90 minutes for its shard |
 | [T-1895](podvm.md) | P3 | M | M6 | feature | done | `pod-enter`: a program name that is not UTF-8 does not resolve on the ladder and on the entry with no chroot |
 | [T-1896](foundation.md) | P3 | S | M5 | chore | done | `pod-warp` and `pod-netlab`: the number of a flag through `pod_core::number`, not a parser of their own |
 | [T-1900](transport.md) | P3 | S | M1 | defect | done | `pod-derp`: `at_proxy` reads `ConnectError::Dial` by name, and the chain holds the dial now |
@@ -1691,8 +1691,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4522](relay.md) | P1 | M | M4 | feature | partial | `pod-portal`: a server of WebSockets that copies each one to a fixed local target, and `podportal` |
 | [T-4523](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream past the limits of a relay's session and past the loss of a relay, and the limits as a document |
 | [T-4524](adapters.md) | P1 | S | M3 | defect | done | `pod-warp`: a new TUN session sends TCP at once, and the caller filters its packets (PodUtils/podnet#1075) |
-| [T-4525](relay.md) | P1 | M | M2 | defect | partial | `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json` |
-| [T-4526](relay.md) | P1 | M | M2 | feature | partial | `pod-relay`: one stream over the reverse road carries 10 MB/s and more: the relay publishes its queue, and the window follows it |
+| [T-4525](relay.md) | P1 | M | M2 | defect | done | `podrelay`: no cap of the bytes of a session by default, a flag for a cap, and the cap of the reverse road in `/relays.json` |
+| [T-4526](relay.md) | P1 | M | M2 | feature | done | `pod-relay`: one stream over the reverse road carries 10 MB/s and more: the relay publishes its queue, and the window follows it |
 | [T-4527](relay.md) | P1 | S | M2 | feature | done | `pod-relay`: a pair says that its node serves the resumable layer (PodUtils/podnet, item N4) |
 | [T-4528](transport.md) | P2 | M | M1 | defect | open | `pod-ws`: `watch_liveness` counts a client that nobody reads as silent, and the default `bridge` cuts its raw stream at a Close |
 | [T-4529](roads.md) | P1 | L | M4 | feature | done | `podrelay`: nets that the relay does not know before: a signed list for each owner's key, legs by key between its members, and pairs that survive a restart |
@@ -1722,7 +1722,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4557](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`, `pod-session`, `pod-e2e`, `pod-relay`, `podrelay`: a bulk stream asks for large blocks of memory for each message |
 | [T-4558](foundation.md) | P1 | M | M0 | feature | done | `pod-alloc`: one memory allocator for the static Linux binaries, with one pin and one setting |
 | [T-4559](transport.md) | P1 | S | M1 | defect | done | `pod-netstack`: a reset and a timeout after the end of the read side are invisible |
-| [T-4560](transport.md) | P1 | M | M1 | feature | partial | `pod-netstack`: each packet and each closed connection costs new memory |
+| [T-4560](transport.md) | P1 | M | M1 | feature | done | `pod-netstack`: each packet and each closed connection costs new memory |
 | [T-4561](relay.md) | P1 | M | M4 | feature | done | `pod-relay`, `podrelay`: a wish for the place of a pair, the contract 2026-12-25-r4, and the cause in two refusals |
 | [T-4562](relay.md) | P1 | M | M4 | defect | partial | `pod-portal`: an owner check of 1 ms, a hand-over that survives the death of the new server, and the small faults of the third trial |
 | [T-4563](transport.md) | P0 | S | M1 | defect | done | `pod-netstack`: a segment behind the receive buffer stops the reactor |
@@ -1754,7 +1754,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4589](upkeep.md) | P3 | S | M5 | defect | partial | `pod-services`: a piping server that its owner suspended, and a domain that ends on 2027-01-17 |
 | [T-4590](upkeep.md) | P3 | S | M1 | feature | open | `pod-devtunnel`: upstream opens `forwarded-tcpip` for a port that the host announces |
 | [T-4591](upkeep.md) | P2 | M | M5 | defect | partial | `nightly.yml`: tests of the reverse road and of `pod-offline` that an emulator makes red, and three jobs at their time limit |
-| [T-4592](upkeep.md) | P2 | M | M5 | chore | open | `upstream.yml`: nine crates whose source has new commits |
+| [T-4592](upkeep.md) | P2 | M | M5 | chore | partial | `upstream.yml`: nine crates whose source has new commits |
 | [T-4593](relay.md) | P1 | M | M2 | feature | partial | `pod-e2e`: an open session goes on when the owner removes its key from the net |
 | [T-4594](transport.md) | P2 | S | M1 | feature | done | `pod-netstack`: a reset that goes after the last byte is acknowledged |
 | [T-4595](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`: two ends whose Pings cross on a full link stop each other |
@@ -1794,14 +1794,25 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4653](relay.md) | P2 | S | M5 | defect | done | `pod-relay`: the test of the published queue fails in some runs |
 | [T-4654](relay.md) | P1 | S | M2 | defect | done | `pod-session`: a dial does not make the stack of a session large |
 | [T-4655](upkeep.md) | P2 | S | M5 | defect | done | `pod-release`: a rollback refuses the binary that an update of the umask 0002 kept |
-| [T-4658](relay.md) | P1 | M | M2 | defect | open | `pod-ways`: a login over a pair with two ways costs one round trip more |
-| [T-4659](upkeep.md) | P2 | S | M5 | defect | partial | `plants.yml`: shard 0 of 8 runs over 90 minutes |
-| [T-4660](upkeep.md) | P2 | M | M5 | defect | partial | The plant `netstack-mark-has-no-fence` is not caught on some processors |
-| [T-4661](upkeep.md) | P2 | S | M5 | defect | partial | The nightly part for loongarch64 runs out of disk |
-| [T-4662](upkeep.md) | P2 | S | M5 | defect | partial | `pod-release`: a test of the kept binary fails at times with "Text file busy" |
+| [T-4658](relay.md) | P1 | M | M2 | defect | done | `pod-ways`: a login over a pair with two ways costs one round trip more |
+| [T-4659](upkeep.md) | P2 | S | M5 | defect | done | `plants.yml`: shard 0 of 8 runs over 90 minutes |
+| [T-4660](upkeep.md) | P2 | M | M5 | defect | done | The plant `netstack-mark-has-no-fence` is not caught on some processors |
+| [T-4661](upkeep.md) | P2 | S | M5 | defect | done | The nightly part for loongarch64 runs out of disk |
+| [T-4662](upkeep.md) | P2 | S | M5 | defect | done | `pod-release`: a test of the kept binary fails at times with "Text file busy" |
 | [T-4663](relay.md) | P2 | S | M2 | feature | open | `pod-e2e`: a constructor of `ends::Node` with admission and door |
 | [T-4664](relay.md) | P2 | S | M2 | defect | open | `pod-derp`: the reason of a failure replaces the host of the server in the whole text |
-| [T-4665](transport.md) | P2 | S | M1 | defect | open | `pod-warp`: the second session says nothing |
-| [T-4666](roads.md) | P2 | S | M4 | feature | open | `pod-cloudflare`: a quick tunnel refuses a deeper name |
+| [T-4665](transport.md) | P2 | S | M1 | defect | partial | `pod-warp`: the second session says nothing |
+| [T-4666](roads.md) | P2 | S | M4 | feature | done | `pod-cloudflare`: a quick tunnel refuses a deeper name |
 | [T-4667](relay.md) | P2 | S | M2 | feature | open | `pod-ways`: a cause `Busy` for a 429 |
-| [T-4668](relay.md) | P3 | S | M5 | defect | open | `pod-portal`: the tests `replace` and `owner` each fail at times in CI |
+| [T-4668](relay.md) | P3 | S | M5 | defect | partial | `pod-portal`: the tests `replace` and `owner` each fail at times in CI |
+| [T-4669](upkeep.md) | P3 | S | M5 | chore | done | A test helper compiles without the features that it needs |
+| [T-4670](upkeep.md) | P2 | M | M5 | docs | done | The documents of the crates of the relay against their code |
+| [T-4671](relay.md) | P1 | L | M2 | feature | open | `podrelay`, `podportal`: labels, owner tokens and a fixed end for relay pairs, and the far end in `podportal` |
+| [T-4672](relay.md) | P1 | L | M2 | feature | open | `pod-copy`: one engine for copies of files and trees between two PodUtils peers |
+| [T-4673](relay.md) | P2 | S | M2 | feature | done | `pod-ways`: a road that the caller saw go away gives no head start: `Ways::doubt` |
+| [T-4674](relay.md) | P2 | M | M2 | feature | open | `pod-ways`: a long-lived operator keeps one greeted spare link |
+| [T-4675](upkeep.md) | P2 | M | M5 | feature | open | The start of each program: a small command builds only its own arguments |
+| [T-4701](upkeep.md) | P2 | S | M5 | defect | done | `pod-services-watch`: a silent STUN server and a resolver with no connection are no answer |
+| [T-4702](upkeep.md) | P2 | S | M5 | defect | partial | `live.yml`: one failed step stops the later ones, and the transit test fails on a 429 of the relay |
+| [T-4703](upkeep.md) | P3 | S | M5 | defect | partial | `pod-ways`: the offsets of the continuity test do not fit a 32-bit target |
+| [T-4704](upkeep.md) | P2 | S | M5 | chore | done | The updates of Dependabot of 2026-12-31: `tokio`, three more crates and TruffleHog |

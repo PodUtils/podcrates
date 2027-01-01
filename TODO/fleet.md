@@ -3259,6 +3259,8 @@ What stays: a parser driven by the model and contract tests from the
 rules, the take of podvm (its help and its manual from `pod-manual`,
 `CLI man --no-pager`, the checks in its CI), and the hand-off of the tag on PodUtils/podcrates#181.
 
+2027-01-01 (partial), commits `4520fc1d9` to `89871b331`, `ca37dc2fd`, `45c6341e8`, `2aea279c9` and `9fa25777c`. A parser comes from the model (`pod_manual::clap::from_model`), the rules give contract tests, each program with a manual has a Bash completion script, and a program builds its manual only on request. What is open: the take of podvm and the hand-off of the tag.
+
 # T-701: `pod-lab`: the host classes of podssh and podnet as profiles, with the lane of each project (PodUtils/podssh#268, PodUtils/podnet#585)
 
 **Source:** PodUtils/podssh#268 (COORD-081 of podssh), PodUtils/podnet#585 (COORD-091 of podnet), the answers to PodUtils/podcrates#180; the owner's ruling "Discipline" (2026-11-15).

@@ -3257,7 +3257,7 @@ sh scripts/ci/each-crate.sh
 
 `fuzzing::tests::each_target_survives_mutations` of `pod-cloudflare`
 panics on each 32-bit target: "attempt to multiply with overflow" at
-`crates/pod-cloudflare/src/cloudflare/capnp/reader.rs:132`, in
+`crates/pod-cloudflare/src/cloudflare/capnp/reader.rs:141`, in
 `get_struct_list`. The product `count * size` is a `usize`: a count of
 2^30 and a size of 8 words overflow 32 bits. The edge sends this message,
 so a peer controls both values. A release build wraps the product, and the
@@ -3647,7 +3647,7 @@ cargo test -p pod-guest --lib
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -3669,6 +3669,10 @@ List each place with `python3 -I scripts/codegraph.py similar temp file scratch`
 cargo test --workspace --all-features
 sh scripts/agent/check.sh
 ```
+
+## Done
+
+2027-01-01 (partial), commits `2122426a8` and `91a0c3337`. A test reserves its scratch path before it uses the name (`pod_testkit::scratch`), and socket paths stay within the limit of Apple. What is open: the audit of the temporary files of the product code.
 
 # T-933: `pod-cloudflare`: three tests fail on Windows, where they ran for the first time (nightly 44275593101)
 
@@ -3753,6 +3757,8 @@ The next run of `nightly.yml`: each cross job ends, none cancelled.
 2026-11-25, seen: `nightly.yml` run 45603454952 at `cd7cb5a`: `cross (riscv64gc-unknown-linux-musl, riscv64, 150)` (job 139168091852) was cancelled at its limit of 150 minutes in `session_handover` of `pod-e2e`, after 374 of 557 test binaries (the run 45504345202 ran 557 in the limit). The runner was slow: `modes` of `pod-term` took 1900 s (816 s before), `pairing` of `pod-offline` 968 s, `new_address` of `pod-iroh` 758 s. The margin of 150 minutes does not hold on a slow night; the step has no limit for a binary, so one binary of 1900 s takes a share of the job. Next: measure the seconds of the 20 longest binaries of the two runs and decide on a split of the job by crate or a limit for a binary (`scripts/ci/test-limited.sh` runs the binaries of the jobs `test` only).
 
 - 2026-12-03, commit 45c0dd1, partial (the proof is the next run of `nightly.yml`: each job `cross` ends, none cancelled). Measures: the riscv64 jobs of the nightly runs 45985960020, 46135405563, 46252377362, 46411305575 and 46725371411 met the limit of 150 minutes four times; 46135405563 ended in 149 minutes. "Build the tests" takes 10 to 12 minutes; "Run the tests" is the sum of the seconds of the binaries (8239 s for 581 binaries in 46135405563; 8251 to 8505 s for 363 to 418 binaries in the cancelled jobs). The longest: `modes` of `pod-term` 1529 to 2700 s (the limit of a binary in 46725371411), `pairing` of `pod-offline` 919 to 976 s, `new_address` 338 to 546 s, `blocking_streamed` 256 to 362 s; the 534 binaries under 30 s take 2.3 s on average. The jobs of arm took 63 to 79 minutes, armv7 48 to 76 and powerpc64le 46 to 84 of their 90 (runs 45985960020 to 47004040054). The fix: the binaries of riscv64 run in four shards and those of arm, armv7 and powerpc64le in two, each shard a job (`cross (TARGET, N of M)`) under the limit of 90 minutes; the limit of 150 of the riscv64 row is gone. `scripts/ci/test-shard.py` gives each binary to the shard with the least load, from the heaviest down, by the seconds of `scripts/ci/emulated-seconds.txt` (the most of the five riscv64 jobs for each of the 55 binaries of 30 s or more; 3 s for each other). On the real seconds of 46135405563 the four shards take 1702, 2384, 2079 and 2074 s: 52 minutes with the build for the longest; with the most of each binary in five jobs, 2970 s each, 62 minutes. Two shards of arm take 1822 and 2271 s, of armv7 1600 and 2283 s, of powerpc64le 1575 and 2818 s (58 minutes with the build). Each line of a binary names its package (`== PACKAGE EXE`), so that the next seconds come from the log. `python3 -I scripts/ci/test-shard.py --self-test` (in the step) passes; `python3 -I scripts/check-workflows.py`: 0 faults. Not verified: a run of `nightly.yml` with the shards. The slowest binaries are T-1957.
+
+2027-01-01 (partial), commits `917af3455`, `ef767a79d`, `7faaf773c`, `a761e1f7b` and `aef53efa6`. The cross jobs build one time and test in parts. In the run 53002067928 of `nightly.yml` each riscv64 part ended within its limit; one part each of arm and armv7 was cancelled at 90 minutes. What is open: a run in which no cross job is cancelled.
 
 # T-943: The static job of `aarch64-apple-darwin` in `ci.yml` gets no runner, four runs in a row
 
@@ -8267,7 +8273,7 @@ passes.
 **Milestone:** M5
 **Priority:** P1
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -8297,6 +8303,10 @@ python3 -I scripts/check-workflows.py
 The next run of `plants.yml` passes each shard.
 
 Facts of `plants` 48315894944: the limit of 90 minutes is in `plants.yml`. Shard 2 ran 89 minutes and was cancelled at the limit, with 75 plants caught. Two plants of it (`enter-pid-init-keeps-fds`, `enter-proc-outcome-dropped`) ran 30 minutes each to their own `LIMIT` (T-4196). The other plants of the shard took 122 s at most. The shard needs T-4196, and not a longer limit.
+
+## Done
+
+2027-01-01, commit `22f96efaa` (`scripts/plant-shard.py`). The run 53002063412 of `plants.yml` passed each of its eight shards within the limit of 90 minutes; the longest took 63 minutes. `python3 -I scripts/check-workflows.py` passes.
 
 # T-1963: Tests of `pod-core` and `pod-enter` fail when `TMPDIR` is a long path
 
@@ -11011,7 +11021,7 @@ Two runs in a row pass in an Incus container as root, and `ls /proc/sys/fs/binfm
 
 ## Problem
 
-- Windows: `error[E0425]: cannot find type UnixStream in module tokio::net` at `crates/pod-relay-serve/src/conn.rs:107` and `UnixListener` at `crates/pod-relay-serve/src/lib.rs:209`. Both came with the owner's control socket (T-3368, commit `772043c0`). `ssh/control.rs` had a `cfg(unix)` gate, but `serve_local` and `conn::local` had none, the binary imported `Control` on each OS, and one test of the binary called `std::os::unix`.
+- Windows: `error[E0425]: cannot find type UnixStream in module tokio::net` at `crates/pod-relay-serve/src/conn.rs:107` and `UnixListener` at `crates/pod-relay-serve/src/lib.rs:210`. Both came with the owner's control socket (T-3368, commit `772043c0`). `ssh/control.rs` had a `cfg(unix)` gate, but `serve_local` and `conn::local` had none, the binary imported `Control` on each OS, and one test of the binary called `std::os::unix`.
 - macOS: `cannot find function ptsname_r in crate libc` at `crates/pod-testkit/src/pty.rs:23`. It came with T-3064 (commit `a19c310d`). macOS has no `ptsname_r`.
 - `pod-term/tests/termios_kernel.rs` calls `ptsname_r` too: that file is `cfg(target_os = "linux")` already, so it needs no change.
 
@@ -11663,6 +11673,10 @@ cargo test -p pod-session -p pod-core --all-features
 cargo test -p pod-relay --all-features --test cleartext_tried --test forward_plain
 ```
 
+## Done
+
+2027-01-01 (partial), commit `49ee07a72`: a helper of the file tests builds on Unix only, and the test checks for Windows and Apple pass with no warning. What is open: the tests on Windows and macOS.
+
 # T-4539: The nightly is red for tests that measure the speed of an emulator or need 127.0.0.2
 
 **Source:** the nightly run 51759701831 at `4cc78b26`, the jobs `cross` of loongarch64, powerpc64le and riscv64gc, and `test (macos-15)`.
@@ -11881,6 +11895,8 @@ cargo test -p pod-services -p pod-piping --all-features
 
 What is open: step 2, on 2027-01-17.
 
+2027-01-01 (partial), commit `5147f9e70`: a domain of another party that ends names the party. What is open: step 2, on 2027-01-17.
+
 # T-4590: `pod-devtunnel`: upstream opens `forwarded-tcpip` for a port that the host announces
 
 **Source:** the read of T-4587, 2026-12-29.
@@ -11961,6 +11977,8 @@ test met its limit of 180 s, and the log does not say where. The native i686 job
 
 What is open: the split of the jobs `aarch64`, `loongarch64` and `macos-15-intel` at their time limit, and a `nightly.yml` run that shows the result.
 
+2027-01-01 (partial), commits `c95b590da`, `0dd9a744f`, `b1e78b5ff` and `dc63021e7`: tests that an emulator cannot run say so, and the bounds that guard a hang fit an emulator. What is open: a `nightly.yml` run that is green.
+
 # T-4592: `upstream.yml`: nine crates whose source has new commits
 
 **Source:** `upstream.yml`, run 52306865395, 2026-12-28.
@@ -11968,7 +11986,7 @@ What is open: the split of the jobs `aarch64`, `loongarch64` and `macos-15-intel
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -11989,6 +12007,10 @@ in `SOURCES` of the crate.
 ```sh
 python3 -I scripts/check-sources.py
 ```
+
+## Done
+
+2027-01-01 (partial), commits `75d266663`, `3a457a86e`, `aedb24cce`, `2cf698b2f` and `d19bcf333`. The port policy applies to trace and link targets, and the consumer files of `pod-cover`, `pod-derp`, `pod-gsr`, `pod-identity`, `pod-relay`, `pod-relay-core`, `pod-relay-serve`, `pod-warp` and of the policy of the net are reviewed. What is open: the blocks of `pod-core`, and a green run of `upstream.yml`.
 
 # T-4617: Two tests fail on a guest: a socket name that is not UTF-8, and a wait that ends a part of a tick early
 
@@ -12069,7 +12091,7 @@ rollback after the take is refused with the new words.
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -12092,6 +12114,10 @@ gh run view 52840708470 -R PodUtils/podcrates
 gh workflow run plants.yml -R PodUtils/podcrates
 ```
 
+## Done
+
+2027-01-01, commit `22f96efaa`. The shards are balanced by the measured time of each group (`scripts/plant-shard.py`). The run 53002063412 of `plants.yml` passed its eight shards; the longest took 63 minutes.
+
 # T-4660: The plant `netstack-mark-has-no-fence` is not caught on some processors
 
 **Source:** the coordinator, 2026-12-31.
@@ -12099,7 +12125,7 @@ gh workflow run plants.yml -R PodUtils/podcrates
 **Milestone:** M5
 **Priority:** P2
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -12121,6 +12147,10 @@ A repair is being finished on a local branch, not merged.
 sh scripts/plant-each.sh netstack-mark-has-no-fence
 ```
 
+## Done
+
+2027-01-01, commit `548e006ec`. The plant runs with a fixed schedule of Miri: 20 of 20 runs caught it, and the control passed. The run 53002063412 of `plants.yml` passed (`scripts/plant-shard.py`).
+
 # T-4661: The nightly part for loongarch64 runs out of disk
 
 **Source:** the coordinator, 2026-12-31.
@@ -12128,7 +12158,7 @@ sh scripts/plant-each.sh netstack-mark-has-no-fence
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -12151,6 +12181,10 @@ gh run view 52752939236 -R PodUtils/podcrates
 gh workflow run nightly.yml -R PodUtils/podcrates
 ```
 
+## Done
+
+2027-01-01, commits `917af3455`, `ef767a79d`, `7faaf773c`, `a761e1f7b` and `aef53efa6`. Each test is packed when its build ends (`scripts/ci/test-cross-pack.py`). In the run 53002067928 of `nightly.yml` the build for loongarch64 passed in 18 minutes, and both parts of the tests ran to their ends with no fault of the disk. The failed tests of those parts are of an emulator (T-4591).
+
 # T-4662: `pod-release`: a test of the kept binary fails at times with "Text file busy"
 
 **Source:** the coordinator, 2026-12-31.
@@ -12158,7 +12192,7 @@ gh workflow run nightly.yml -R PodUtils/podcrates
 **Milestone:** M5
 **Priority:** P2
 **Effort:** S
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -12180,3 +12214,222 @@ A repair is being finished on a local branch, not merged.
 ```sh
 cargo test -p pod-release --all-features --lib keep::tests
 ```
+
+## Done
+
+2027-01-01, commits `2cb345d22` and `1ca56c796`. Both selected sets reproduced the busy file and passed 200 runs each. Test: `keep::tests::rollback_needs_a_kept_binary_that_runs`. At `cd1625c49`, on Linux, the command of the Prove passes.
+
+# T-4669: A test helper compiles without the features that it needs
+
+**Source:** the coordinator, 2026-12-31.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A test helper of `pod-core`, of `pod-devtunnel` and of `pod-offline` did not say which features it needs, so a lint of some sets of features failed.
+
+## Premise
+
+- Measured: four strict lint checks failed.
+
+## Approach
+
+Give each helper and each test target its features.
+
+## Prove
+
+```sh
+cargo test -p pod-core -p pod-devtunnel -p pod-offline --all-features
+```
+
+## Done
+
+2027-01-01, commit `dd4f8344d`. The four lint checks passed two times with the gates. At `cd1625c49`, on Linux, the tests of the Prove pass.
+
+# T-4670: The documents of the crates of the relay against their code
+
+**Source:** the coordinator, 2026-12-31.
+**Category:** docs
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** done
+
+## Problem
+
+The READMEs of `pod-session`, `pod-e2e`, `pod-relay`, `pod-relay-serve`, `pod-derp`, `pod-iroh` and `pod-ways`, `docs/wire.md` and `docs/design.md` said things that the code does not do, and left out things that it does.
+
+## Premise
+
+- Read: each page against its code.
+
+## Approach
+
+Correct each page. Move the build and release sections of `docs/design.md` to `docs/design-build.md`.
+
+## Prove
+
+```sh
+python3 -I scripts/check-design-paths.py
+python3 -I scripts/check-size.py
+```
+
+## Done
+
+2027-01-01, commits `614ddec99` to `37fe8cef3`. The commands of the Prove pass on the tree of the release.
+
+# T-4675: The start of each program: a small command builds only its own arguments
+
+**Source:** podnet, 2026-12-31.
+**Category:** feature
+**Milestone:** M5
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A program of PodUtils starts for each login, each check and each copy. A start that builds the parser of all commands with their help texts costs time.
+
+## Premise
+
+- Measured by podnet on its own program: 61 ms for a start, 42 ms of them the parser of all commands; 19 ms after it built the named command only.
+- Not measured for the programs of podcrates with this change.
+
+## Approach
+
+Measure each program, build the parser of the named command only, and hold each help text, refusal and exit code the same. The work is on a local branch, not in the release v0.102.0.
+
+## Prove
+
+```sh
+cargo test -p pod-manual --all-features
+```
+
+# T-4701: `pod-services-watch`: a silent STUN server and a resolver with no connection are no answer
+
+**Source:** the scheduled runs of `services.yml`.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+A watch took a STUN server that said nothing, and a resolver whose connect met its limit, for a failure of the service and not for no answer (call C153).
+
+## Premise
+
+- Read: `crates/pod-services-watch/src/stun.rs` and `dns.rs`.
+
+## Approach
+
+Give both as no answer.
+
+## Prove
+
+```sh
+cargo test -p pod-services-watch --all-features
+```
+
+## Done
+
+2027-01-01, commit `595d1a620`. Tests: `a_silent_stun_server_is_no_answer`, `a_resolver_with_no_connection_is_no_answer`. At `cd1625c49`, on Linux, the tests of the Prove pass.
+
+# T-4702: `live.yml`: one failed step stops the later ones, and the transit test fails on a 429 of the relay
+
+**Source:** `live.yml`, run 52932992916, 2026-12-31.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+A step of `live.yml` that failed on a service of another party stopped each later step. The transit test failed when the public relay answered 429.
+
+## Premise
+
+- Read: the log of the run.
+
+## Approach
+
+Run each step after a failed one. Wait out a 429 of the relay a few times, and say in the run that the other party limits it.
+
+## Prove
+
+```sh
+gh workflow run live.yml -R PodUtils/podcrates
+```
+
+## Done
+
+2027-01-01 (partial), commit `fef10cda2`. What is open: a run of `live.yml` with this file.
+
+# T-4703: `pod-ways`: the offsets of the continuity test do not fit a 32-bit target
+
+**Source:** `nightly.yml`, run 53002067928, 2026-12-31.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P3
+**Effort:** S
+**Status:** partial
+
+## Problem
+
+The test computed an offset as a product that is past a `usize` of 32 bits.
+
+## Premise
+
+- Read: `crates/pod-ways/tests/continuity.rs`.
+
+## Approach
+
+Compute the offset in `u64`.
+
+## Prove
+
+```sh
+gh workflow run nightly.yml -R PodUtils/podcrates
+```
+
+## Done
+
+2027-01-01 (partial), commit `f1346fbc8`. The test passes on 64 bits. What is open: the jobs of the 32-bit targets of a `nightly.yml` run.
+
+# T-4704: The updates of Dependabot of 2026-12-31: `tokio`, three more crates and TruffleHog
+
+**Source:** the pull requests #365 and #366.
+**Category:** chore
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+Dependabot held updates of the dependencies and of the scanner of credentials.
+
+## Premise
+
+- Read: the two pull requests.
+
+## Approach
+
+Take `tokio` 1.55.1, `async-trait` 0.1.95, `curve25519-dalek` 5.1.1, `flate2` 1.2.0 and TruffleHog 3.101.0.
+
+## Prove
+
+```sh
+cargo test --locked --workspace --all-features
+```
+
+## Done
+
+2027-01-01, commits `abd657cea` and `fad5978bf`. At `cd1625c49`, on Linux, the command of the Prove passes.

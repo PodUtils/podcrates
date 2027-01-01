@@ -11206,7 +11206,7 @@ sh scripts/plant-each.sh netstack-end-is-not-told
 **Milestone:** M1
 **Priority:** P1
 **Effort:** M
-**Status:** partial
+**Status:** done
 
 ## Problem
 
@@ -11249,6 +11249,10 @@ MIRIFLAGS=-Zmiri-disable-isolation cargo +nightly miri test -p pod-netstack --li
 sh scripts/plant-each.sh netstack-ranges-have-no-bound netstack-pool-has-no-bound
 sh scripts/plant-each.sh netstack-packet-buffer-not-given-back netstack-broken-socket-gives-its-memory-back
 ```
+
+## Done
+
+2027-01-01, commits `98ab67dc0`, `485e4f0b3`, `c82effa54` and `c76afdbdc`. The loopback takes its packets from the pool, and a closed socket gives its heap rings of 65,535 bytes and more to the same pool. Measured for 1 GiB on the loopback: 890.70 allocations and 1,088,890 bytes asked for each MiB, now 41.15 and 6,573. The 1,000 open sockets of the consumer show no saving of resident memory. At `cd1625c49`, on Linux, the commands of the Prove pass.
 
 # T-4574: `pod-netstack`: an abort, a close and the wake of a write can get lost
 
@@ -11347,6 +11351,8 @@ no fence on both sides 0 of 8. The test now stores to cold memory before the mar
 ## Done
 
 2026-12-26, the commit of this entry. Tests in `crates/pod-netstack/src/stack/tests/`: `a_packet_during_the_service_does_not_wait_for_the_tick`, `a_burst_of_large_datagrams_does_not_wait_for_the_tick` and `a_pass_takes_a_bound_of_packets` in `passes.rs`; `a_write_after_a_reset_fails_with_unread_bytes`, `a_write_after_the_own_shutdown_fails` and `unread_bytes_do_not_hold_the_fin_and_are_not_lost` in `ends.rs`; `a_mark_and_the_room_do_not_miss_each_other` in `marks.rs`. Each plant is caught.
+
+2027-01-01, commit `548e006ec`: the plant `netstack-mark-has-no-fence` runs with a fixed schedule of Miri (T-4660).
 
 # T-4578: `pod-netstack`: the RST of a timed-out connection is lost with the address of its listener
 
@@ -11611,7 +11617,7 @@ sh scripts/plant-each.sh netstack-reset-does-not-wait-for-the-bytes netstack-res
 **Milestone:** M1
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -11630,3 +11636,7 @@ Reproduce it, then let the second session give its lines.
 ```sh
 cargo test -p pod-warp --all-features
 ```
+
+## Done
+
+2027-01-01 (partial), commits `0d6ede680`, `5d5e25e2f`, `da5d53a78`, `a6b4c56c1`, `b9959317d`, `97efeaecf`, `29acadd7a` and `c474ada3a`. The end of a carried network ends both sessions, only a silent data path is tried again, and a check has one time limit. Tests with a stand-in prove this. What is open: a capture of two sessions from podnet, which saw the silent session.

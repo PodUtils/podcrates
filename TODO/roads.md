@@ -7370,7 +7370,7 @@ cargo test -p pod-derp --all-features keys
 Two tests of `pod-relay-serve` fail on both Windows jobs:
 
 - `crates/pod-relay-serve/src/unit.rs:90` `unit::tests::the_unit_keeps_each_secret_as_a_credential_and_out_of_exec_start`: the line `Environment="PODRELAY_IROH_SECRET_FILE=/run/credentials/podrelay.service/iroh-secret"` is not in the text.
-- `crates/pod-relay-serve/src/bin/podrelay/tests.rs:133` `tests::print_unit_keeps_each_secret_file_out_of_exec_start`: `text.contains("Environment=\"PODRELAY_IROH_SECRET_FILE=/run/credentials/podrelay.service/iroh-secret\"\n")` is false.
+- `crates/pod-relay-serve/src/bin/podrelay/tests.rs:143` `tests::print_unit_keeps_each_secret_file_out_of_exec_start`: `text.contains("Environment=\"PODRELAY_IROH_SECRET_FILE=/run/credentials/podrelay.service/iroh-secret\"\n")` is false.
 
 ## Premise
 
@@ -8235,7 +8235,7 @@ cargo test -p pod-relay-serve --all-features --test ssh_cover_default
 
 # T-3694: The relay deployment: a neutral hostname, and the current names kept as aliases (PodUtils/podssh#406, ask 3, part 2)
 
-**Source:** PodUtils/podssh#406 (COORD-170, ask 3; GitHub #400 and its comment; the ruling "Relays").
+**Source:** PodUtils/podssh#406 (COORD-170, ask 3; GitHub #400 and its comment; the ruling "Relays"); GitHub #367.
 **Category:** feature
 **Milestone:** M4
 **Priority:** P2
@@ -8939,7 +8939,7 @@ the 12 places up to a round trip of 1.5 s.
 **Milestone:** M4
 **Priority:** P2
 **Effort:** S
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -8958,3 +8958,7 @@ Accept a deeper name of a quick tunnel, or give the reason of the refusal.
 ```sh
 cargo test -p pod-cloudflare --all-features
 ```
+
+## Done
+
+2027-01-01, commit `b1e652880`. A name that is one label too deep is asked again, three issues at most; then the start ends with a protocol failure that says so. Test: `provision_replaces_only_nested_names_within_three_issues`. At `cd1625c49`, on Linux, the command of the Prove passes.
