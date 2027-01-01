@@ -228,12 +228,16 @@ async fn a_session_that_waits_has_its_slot() {
     let (other, _) = client(&dir, served.at);
     let mut stream = target.open().await.unwrap();
     login(&mut stream).await;
+    // What a caller asks that gave the stream away.
+    let end = stream.end();
+    assert_eq!((end.resumes(), end.away()), (true, None));
     road.block();
-    until("the client is away", || away(&served) == 1).await;
+    until("the client is away", || away(&served) == 1 && end.away().is_some()).await;
     assert_eq!(other.dial().await.unwrap_err().word(), "busy");
     road.open();
     told.until(event::BACK, 1).await;
     echo(&mut stream).await;
+    assert_eq!((end.resumes(), end.away(), end.get()), (true, None, None));
 }
 
 /// The words of a server and the first bytes: a full one at the first byte, one
@@ -276,6 +280,7 @@ async fn an_end_with_no_layer_works_as_before() {
     let (_dir, served, road, mut target, told) = keeping("session-plain", host.at, MINUTES).await;
     Arc::get_mut(&mut target.0).unwrap().route.resume = false;
     let mut stream = target.open().await.unwrap();
+    assert!(!stream.end().resumes());
     login(&mut stream).await;
     road.cut();
     assert!(soon("the end", stream.read_u8()).await.is_err());

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
+--- a/crates/pod-dial/src/session.rs
++++ b/crates/pod-dial/src/session.rs
+@@ -205,7 +205,7 @@
+             move |note: Note| match note {
+                 Note::Lost { why } if begun.load(Ordering::SeqCst) => {
+                     moved.store(true, Ordering::SeqCst);
+-                    since(Some(Instant::now()));
++                    since(None);
+                     inner.say(event::AWAY, &format!("the session waits for a new connection: {why}"));
+                 }
+                 Note::Resumed { resent, after } => {

@@ -22,6 +22,7 @@ use tokio::sync::watch;
 use tokio::time::{Instant, sleep, timeout};
 
 use crate::Error;
+use crate::stream::Away;
 use crate::target::{Asks, Inner, Session, event};
 
 /// The header of a server that keeps the session, and its value.
@@ -68,6 +69,7 @@ pub(crate) struct Layered {
     pub(crate) begun: Arc<AtomicBool>,
     /// The session left its first WebSocket.
     pub(crate) moved: Arc<AtomicBool>,
+    pub(crate) away: Away,
     dropped: Arc<AtomicBool>,
     /// Its drop tells the task.
     _here: watch::Sender<()>,
@@ -171,6 +173,7 @@ impl Layered {
             (Some(link), None)
         };
         let over: Arc<Mutex<Option<Bad>>> = Arc::default();
+        let away = Away::default();
 
         let connect = {
             let (inner, begun, over) = (inner.clone(), begun.clone(), over.clone());
@@ -197,13 +200,16 @@ impl Layered {
             }
         };
         let note = {
-            let (inner, begun, moved) = (inner.clone(), begun.clone(), moved.clone());
+            let (inner, begun, moved, away) = (inner.clone(), begun.clone(), moved.clone(), away.clone());
+            let since = move |at: Option<Instant>| *away.lock().unwrap_or_else(PoisonError::into_inner) = at;
             move |note: Note| match note {
                 Note::Lost { why } if begun.load(Ordering::SeqCst) => {
                     moved.store(true, Ordering::SeqCst);
+                    since(Some(Instant::now()));
                     inner.say(event::AWAY, &format!("the session waits for a new connection: {why}"));
                 }
                 Note::Resumed { resent, after } => {
+                    since(None);
                     let after = after.as_secs();
                     inner.say(event::BACK, &format!("the session goes on after {after} s, {resent} bytes sent again"));
                 }
@@ -237,7 +243,7 @@ impl Layered {
             };
             tell.send_replace(Some(ended));
         });
-        Ok(Layered { pipe, done, begun, moved, dropped, _here: here })
+        Ok(Layered { pipe, done, begun, moved, away, dropped, _here: here })
     }
 }
 
