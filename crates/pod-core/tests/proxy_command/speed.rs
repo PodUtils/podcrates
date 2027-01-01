@@ -130,7 +130,8 @@ fn reader() {
         }
         let fd = (method == "asyncfd").then(|| {
             assert_eq!(unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) }, 0);
-            AsyncFd::new(file.try_clone().unwrap()).unwrap()
+            unsafe { AsyncFd::register_with_interest(file.try_clone().unwrap(), tokio::io::Interest::READABLE) }
+                .unwrap()
         });
         let mut block = [0; 65536];
         let start = Instant::now();

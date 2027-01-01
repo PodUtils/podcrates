@@ -390,3 +390,7 @@ async fn plain_read_keeps_the_callers_flags_and_sees_immediate_eof() {
     assert_eq!(n, 0);
     assert_eq!(flags(), before);
 }
+
+#[cfg(target_os = "linux")]
+#[path = "proxy_command/edge.rs"]
+mod edge;

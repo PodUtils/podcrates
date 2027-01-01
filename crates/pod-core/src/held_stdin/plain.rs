@@ -66,7 +66,7 @@ impl Reader {
                 self.direct = super::ready::ReadyFile::open(file)?;
                 self.checked = true;
             }
-            if let Some(fd) = &self.direct {
+            if let Some(fd) = &mut self.direct {
                 movement.taken |= ready!(fd.poll(cx, buf))? != 0;
                 return Poll::Ready(Ok(()));
             }

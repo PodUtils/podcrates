@@ -2,12 +2,12 @@ use pod_core::held_stdin::{Capability, HeldStdin, Settings};
 use std::io::{self, Write};
 use std::process::Command;
 
-fn deny_tee() {
+fn deny_tee(action: u32) {
     let rule = |code: u32, jf, k| libc::sock_filter { code: code as u16, jt: 0, jf, k };
     let mut rules = [
         rule(libc::BPF_LD | libc::BPF_W | libc::BPF_ABS, 0, 0),
         rule(libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K, 1, libc::SYS_tee as u32),
-        rule(libc::BPF_RET | libc::BPF_K, 0, libc::SECCOMP_RET_ERRNO | libc::EPERM as u32),
+        rule(libc::BPF_RET | libc::BPF_K, 0, action),
         rule(libc::BPF_RET | libc::BPF_K, 0, libc::SECCOMP_RET_ALLOW),
     ];
     let program = libc::sock_fprog { len: rules.len() as u16, filter: rules.as_mut_ptr() };
@@ -19,9 +19,12 @@ pub(super) fn child(mode: &str) -> bool {
     if mode == "closed" {
         assert_eq!(unsafe { libc::close(0) }, 0);
         assert!(HeldStdin::open(Settings::default()).is_err());
-    } else if mode == "no-tee" {
-        deny_tee();
-        let mut held = HeldStdin::open(Settings::default()).unwrap();
+    } else if matches!(mode, "no-tee" | "kill-tee") {
+        let strict = mode == "kill-tee";
+        deny_tee(if strict { libc::SECCOMP_RET_KILL_PROCESS } else { libc::SECCOMP_RET_ERRNO | libc::EPERM as u32 });
+        let mut held =
+            HeldStdin::open(if strict { Settings { limit: 0, ..Settings::default() } } else { Settings::default() })
+                .unwrap();
         assert_eq!(held.capability(), Capability::WaitForYes);
         held.said_no().unwrap();
         assert!(!held.movement().taken);
@@ -32,7 +35,7 @@ pub(super) fn child(mode: &str) -> bool {
 }
 
 pub(super) fn check() {
-    for mode in ["closed", "no-tee"] {
+    for mode in ["closed", "no-tee", "kill-tee"] {
         let (reader, mut writer) = io::pipe().unwrap();
         writer.write_all(b"unread").unwrap();
         drop(writer);

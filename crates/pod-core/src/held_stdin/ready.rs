@@ -7,6 +7,11 @@ use std::task::{Context, Poll, ready};
 use tokio::io::{Interest, ReadBuf, unix::AsyncFd};
 
 enum Method {
+    #[cfg(target_os = "linux")]
+    Pipe {
+        nonblocking: bool,
+        scratch: Option<(io::PipeReader, io::PipeWriter)>,
+    },
     Nonblocking,
     Socket,
     CheckReady,
@@ -49,19 +54,51 @@ impl ReadyFile {
         } else {
             Method::CheckReady
         };
+        #[cfg(target_os = "linux")]
+        let method = if ty.is_fifo() {
+            Method::Pipe { nonblocking: matches!(method, Method::Nonblocking), scratch: None }
+        } else {
+            method
+        };
         // SAFETY: the registered Arc owns this descriptor until deregistration.
         let fd = unsafe { AsyncFd::register_with_interest(owned, Interest::READABLE) }?;
         Ok(Some(Self { fd, method }))
     }
 
-    pub(super) fn poll(&self, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<usize>> {
+    pub(super) fn poll(&mut self, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<usize>> {
         let budget = ready!(tokio::task::coop::poll_proceed(cx));
         let file = self.fd.get_ref().as_ref();
         let raw = file.as_raw_fd();
-        let mut guard: Option<tokio::io::unix::AsyncFdReadyGuard<'_, Arc<File>>> = None;
         loop {
+            let mut guard = ready!(self.fd.poll_read_ready(cx))?;
             let bytes = buf.initialize_unfilled();
-            let read = match self.method {
+            let read = match &mut self.method {
+                #[cfg(target_os = "linux")]
+                Method::Pipe { nonblocking, scratch } => {
+                    if *nonblocking && bytes.len() >= libc::PIPE_BUF {
+                        (&*file).read(bytes)
+                    } else {
+                        // The writer can enable packet mode. A short read discards its tail.
+                        if scratch.is_none() {
+                            *scratch = Some(io::pipe()?);
+                        }
+                        let (reader, writer) = scratch.as_mut().unwrap();
+                        let n = unsafe {
+                            libc::splice(
+                                raw,
+                                std::ptr::null_mut(),
+                                writer.as_raw_fd(),
+                                std::ptr::null_mut(),
+                                bytes.len(),
+                                libc::SPLICE_F_NONBLOCK,
+                            )
+                        };
+                        usize::try_from(n).map_err(|_| io::Error::last_os_error()).and_then(|n| {
+                            reader.read_exact(&mut bytes[..n])?;
+                            Ok(n)
+                        })
+                    }
+                }
                 Method::Socket => {
                     let n = unsafe { libc::recv(raw, bytes.as_mut_ptr().cast(), bytes.len(), libc::MSG_DONTWAIT) };
                     usize::try_from(n).map_err(|_| io::Error::last_os_error())
@@ -84,10 +121,7 @@ impl ReadyFile {
                     return Poll::Ready(Ok(n));
                 }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                    if let Some(mut stale) = guard.take() {
-                        stale.clear_ready();
-                    }
-                    guard = Some(ready!(self.fd.poll_read_ready(cx))?);
+                    guard.clear_ready();
                 }
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
                 Err(e) => return Poll::Ready(Err(e)),
