@@ -52,6 +52,8 @@ pub mod entropy;
 pub mod event;
 pub mod failure;
 pub mod files;
+#[cfg(all(feature = "async", any(unix, windows)))]
+pub mod held_stdin;
 pub mod http1;
 pub mod listen;
 pub mod lock;
