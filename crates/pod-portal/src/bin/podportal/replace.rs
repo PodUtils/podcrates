@@ -298,7 +298,15 @@ fn answer(handed: bool, streams: usize) -> Outcome {
 fn serves(mut to: UnixStream, entry: &Entry) -> Option<Option<UnixStream>> {
     let mut word = [0];
     to.set_read_timeout(Some(READY)).ok()?;
-    to.read_exact(&mut word).ok()?;
+    match to.read_exact(&mut word) {
+        Ok(_) => {}
+        // The new server may already have renamed its status socket.
+        // Its death must restore both the listener and the public path.
+        Err(e) if matches!(e.kind(), ErrorKind::UnexpectedEof | ErrorKind::ConnectionReset) => {
+            return Some(Some(to));
+        }
+        Err(_) => return None,
+    }
     let mut theirs = Entry::default();
     let same = word == [HOLDS] && to.read_exact(&mut theirs).is_ok() && same_secret(&theirs, entry);
     Some(same.then_some(to))

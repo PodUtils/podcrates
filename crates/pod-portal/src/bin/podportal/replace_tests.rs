@@ -39,11 +39,10 @@ async fn a_listener_on_trial_comes_back_when_the_new_server_ends() {
     assert_eq!(handing.answer(&ask).unwrap(), json!({ "handed": false, "streams": 0 }), "one new server at a time");
     drop((first, trial));
 
-    let deadline = Instant::now() + limit;
-    while handing.answer(&ask).unwrap()["handed"] != true {
-        assert!(Instant::now() < deadline, "the listener did not come back");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    let trial = tokio::time::timeout(limit, handing.gone()).await.unwrap();
+    let (listener, old) = trial.died().await.expect("the new server died before its ready byte");
+    let handing = Handing::new(listener, [7; 32], old);
+    assert_eq!(handing.answer(&ask).unwrap()["handed"], true);
     let (_second, new) = taken(&here);
     let mut new = Old(vec![new]);
     new.serves(&[7; 32]).unwrap();

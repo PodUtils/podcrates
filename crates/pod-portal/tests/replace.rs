@@ -391,3 +391,30 @@ async fn a_status_socket_at_a_long_path_takes_each_command() {
         assert_eq!(std::fs::read_dir(&deep).unwrap().count(), 0);
     }
 }
+
+/// A replacement can publish its status socket and die before its ready byte.
+#[tokio::test]
+async fn a_death_after_the_status_rename_restores_the_old_socket() {
+    use std::os::fd::AsRawFd as _;
+    use std::os::unix::net::UnixListener;
+
+    pod_testkit::need_loopback!();
+    let dir = Dir::new("portal-replace-early-death");
+    let socket = dir.path("status.sock");
+    let target = format!("vm={}", echo("").await);
+    let old =
+        Server::new(&["--target", &target, "--status-socket", &socket, "--replace"], &[("PODPORTAL_TOKEN", TOKEN)]);
+    answers(&socket, old.child.id()).await;
+    let pass = dir.path("pass");
+    let here = UnixListener::bind(&pass).unwrap();
+    let mut control = pod_control::Client::connect_unix(socket.as_ref(), Default::default()).unwrap();
+    let params = serde_json::json!({ "listen": old.at, "to": pass, "chain": true });
+    assert_eq!(control.call("hand-over", params).unwrap()["handed"], true);
+    let (wire, _) = here.accept().unwrap();
+    let listener = pod_hold::netns::recv_fd(wire.as_raw_fd()).unwrap();
+    let staged = dir.path("new");
+    let board = UnixListener::bind(&staged).unwrap();
+    std::fs::rename(staged, &socket).unwrap();
+    drop((board, listener, wire));
+    answers(&socket, old.child.id()).await;
+}
