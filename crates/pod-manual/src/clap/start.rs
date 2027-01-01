@@ -5,9 +5,11 @@ use std::ffi::OsString;
 use ::clap::{ArgMatches, Command, Error, FromArgMatches, error::ErrorKind};
 
 /// Parse the original words, including the program name. Put
-/// `#[command(defer = true)]` on each derived subcommand enum. Clap then
-/// registers names and aliases but builds arguments only on the selected
-/// path. Give a fresh command for each call.
+/// `#[command(defer = true)]` on a derived subcommand enum to build the
+/// arguments only on the selected path. Give a fresh command for each call.
+/// Keep the enum eager if a child defines an argument with the same ID as
+/// a parent global argument. Clap must see the local ID before it copies
+/// the global argument to the child.
 ///
 /// Use the full tree for help, completion, hidden commands and errors.
 /// Put the help of a command on its variant. A doc comment on a
