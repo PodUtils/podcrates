@@ -192,7 +192,6 @@ fn plain() -> (DuplexStream, DuplexStream) {
 #[derive(Clone, Copy)]
 enum After {
     Now,
-    Forgotten,
     Expired,
     MovedThenExpired,
 }
@@ -250,14 +249,6 @@ async fn start(from: From, after: After) -> Run {
                 while kept.expire_at(expiry).await == 0 {
                     tokio::task::yield_now().await;
                 }
-            }
-            if let After::Forgotten = after {
-                let gone = async {
-                    while !kept.sessions.lock().unwrap().is_empty() {
-                        tokio::time::sleep(Duration::from_millis(10)).await;
-                    }
-                };
-                tokio::time::timeout(LIMIT, gone).await.expect("the far end forgot the session");
             }
             links_tx.send(far_link).unwrap();
             Next::Link(client_link)
@@ -325,7 +316,7 @@ async fn the_far_ends_close_that_its_link_lost_comes_on_the_next() {
 /// client's resume finds the session gone, and cannot confirm delivery.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_forgotten_session_cannot_confirm_a_lost_close_reply() {
-    let run = start(From::Far, After::Forgotten).await;
+    let run = start(From::Far, After::Expired).await;
     let sent = pseudo_random(100_000, 53);
     let (_app_r, mut app_w) = tokio::io::split(run.app);
     app_w.write_all(&sent).await.unwrap();

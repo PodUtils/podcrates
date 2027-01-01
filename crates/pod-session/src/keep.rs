@@ -11,10 +11,10 @@
 //! the handshakes, which [`super::far::accept`] numbers before it answers,
 //! not by the order in which their tasks start.
 //!
-//! A session that ended at this side, whose client acknowledged each byte
-//! but lost the link before it answered the `CLOSE`, keeps its id alone
-//! until the deadline: its target is shut and its buffer goes, and a resume
-//! hears the `CLOSE` again. Each slot is charged against the far end's
+//! A session that ended, whose client can have lost the link before the last
+//! `CLOSE` of either side, keeps its id alone until the deadline: its target is
+//! shut and its buffer goes, and a resume hears the `CLOSE`, with the failure of
+//! the application where there was one. Each slot is charged against the far end's
 //! budget by what it can hold ([`super::budget`]). A session whose
 //! client asked it to end with its link ([`super::once`], podssh T-612) is
 //! forgotten, and its target shut, as its link ends, whatever the end. A new
@@ -71,11 +71,10 @@ enum Slot<A> {
     Live { watch: Arc<Watch>, done: Arc<Notify>, state: Arc<Mutex<Link>>, admitted: Admitted, number: u64 },
     /// No link: the target and the state wait until `until`.
     Idle { app: A, carry: Box<Carry>, until: Instant, admitted: Admitted },
-    /// The session ended at this side and its client had each byte, but its
-    /// answer to the `CLOSE` was lost with the link: no target and no
-    /// buffer, only the id, whose secret the handshake of a resume proves,
-    /// until `until`. The resume then gets the `CLOSE`, with
-    /// `reason`: empty, or why a handover could not carry it on.
+    /// The session ended, and the last `CLOSE` of either side can be lost with the
+    /// link: no target and no buffer, only the id, whose secret the handshake of a
+    /// resume proves, until `until`. The resume then gets the `CLOSE`, with
+    /// `reason`: empty, or why the application failed or nothing carries it on.
     Closed { until: Instant, reason: String },
 }
 
@@ -112,6 +111,16 @@ impl<A> Slot<A> {
 /// target. A resume could then only carry the `CLOSE` again.
 fn closed_but_unanswered(end: &End, carry: &Carry) -> bool {
     matches!(end, End::Closing) && carry.app_ended() && carry.undelivered() == 0 && lock(&carry.state).kept() == 0
+}
+
+/// Whether the client may not know how the session ended: its `CLOSE` was answered
+/// on a link that can be dead, or this side's application failed for `why`.
+fn unheard(end: &End, why: &str) -> bool {
+    match end {
+        End::Closed(reason) => reason.is_empty(),
+        End::LocalEnd => !why.is_empty(),
+        _ => false,
+    }
 }
 
 /// The sessions of a far end, with their targets, across links.
@@ -395,10 +404,13 @@ where
         }
         let ended = pump::run(&mut app, link, decoder, &mut carry, watch).await;
         // Its client asked for no resume: nothing waits for one.
-        let kept = ended.end.resumable() && !lock(&carry.state).once();
+        let once = lock(&carry.state).once();
+        let kept = ended.end.resumable() && !once;
         let ending = lock(&self.ending).get(&id).cloned();
-        if kept && (ending.is_some() || closed_but_unanswered(&ended.end, &carry)) {
-            self.keep_id_alone(id, app, admitted, ending.unwrap_or_default()).await;
+        let why = lock(&carry.state).close_reason();
+        if kept && (ending.is_some() || closed_but_unanswered(&ended.end, &carry)) || !once && unheard(&ended.end, &why)
+        {
+            self.keep_id_alone(id, app, admitted, ending.unwrap_or(why)).await;
         } else if kept {
             self.idle(id, app, carry, admitted);
         } else {
@@ -445,6 +457,7 @@ where
     /// waits for this link finds it.
     async fn keep_id_alone(&self, id: SessionId, mut app: A, admitted: Admitted, reason: String) {
         lock(&self.sessions).detach(&id);
+        self.room_for_an_id();
         let until = Instant::now() + self.wait(&admitted);
         lock(&self.slots).insert(id, Slot::Closed { until, reason });
         let _ = app.shutdown().await;

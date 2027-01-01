@@ -1,0 +1,6 @@
+# The far end forgets a session as it answers the CLOSE, and the answer can be lost:
+# the test of a good end must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test a_lost_answer_to_a_close_is_still_a_good_end \.\.\. FAILED'
+RUN='cargo test -p pod-session --test session_late -- a_lost_answer_to_a_close_is_still_a_good_end'

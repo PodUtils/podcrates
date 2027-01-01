@@ -1,8 +1,6 @@
 //! What a resume finds after the far end heard, or said, something that the client
 //! does not know: a resume that was late on its way, and a `CLOSE` that was lost.
 
-#![allow(dead_code)]
-
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
@@ -192,4 +190,54 @@ async fn a_resume_that_comes_late_takes_nothing() {
     session.app.write_all(b"up").await.unwrap();
     let mut got = [0; 2];
     timeout(LIMIT, session.target.read_exact(&mut got)).await.expect("in time").unwrap();
+}
+
+/// The client ended its side last, and the answer to its `CLOSE` was lost: each byte
+/// arrived, and the resume says so.
+#[tokio::test]
+async fn a_lost_answer_to_a_close_is_still_a_good_end() {
+    let mut session = session(settings()).await;
+    session.says(b"word").await;
+    session.target.shutdown().await.unwrap();
+    assert_eq!(session.app.read(&mut [0; 4]).await.unwrap(), 0, "the end of the target");
+    session.road(Road::Deaf);
+    session.app.write_all(b"last").await.unwrap();
+    session.app.shutdown().await.unwrap();
+    let mut got = Vec::new();
+    timeout(LIMIT, session.target.read_to_end(&mut got)).await.expect("in time").unwrap();
+    assert_eq!(got, b"last");
+    sleep(Duration::from_millis(100)).await;
+    session.road(Road::Cut);
+    let end = session.end().await;
+    let good = matches!(&end, End::LocalEnd) || matches!(&end, End::Closed(why) if why.is_empty());
+    assert!(good, "{end:?}");
+}
+
+/// The target was reset while the far end's words were lost: the resume says it, and
+/// it is no good end.
+#[tokio::test]
+async fn a_lost_close_still_says_that_the_target_failed() {
+    let mut session = session(settings()).await;
+    session.says(b"word").await;
+    sleep(Duration::from_millis(600)).await;
+    session.road(Road::Deaf);
+    session.reset.send_replace(true);
+    sleep(Duration::from_millis(200)).await;
+    session.road(Road::Cut);
+    let end = session.end().await;
+    assert_eq!(end.far_failure(), Some("target read failed: connection reset"), "{end:?}");
+}
+
+/// A write to the target failed: the same.
+#[tokio::test]
+async fn a_lost_close_still_says_that_a_write_failed() {
+    let mut session = session(settings()).await;
+    session.says(b"word").await;
+    session.road(Road::Deaf);
+    drop(std::mem::replace(&mut session.target, tokio::io::duplex(1).0));
+    session.app.write_all(b"more").await.unwrap();
+    sleep(Duration::from_millis(200)).await;
+    session.road(Road::Cut);
+    let end = session.end().await;
+    assert!(end.far_failure().is_some(), "{end:?}");
 }

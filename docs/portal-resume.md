@@ -29,6 +29,8 @@ first (`GREETING`), and names in it how long it keeps a session.
   resumes wait with no proof of a session, 30 s each.
 * A resume that a slow line brings after the session went on takes nothing: it asks for
   bytes that its client has since.
+* The id of a session that ended stays for TIME, with no target and no slot, where the
+  client can have lost the last word. Its resume hears how the session ended.
 * The end of the client's bytes ends that direction alone. The target sends on.
 * The Close `1001` with `the server stops` or `ahead_over` is final. A client does
   not come back after it.

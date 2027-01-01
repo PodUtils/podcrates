@@ -1,0 +1,6 @@
+# A resume hears a CLOSE with no reason from a target that failed: the test of the
+# failure must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test a_lost_close_still_says_that_the_target_failed \.\.\. FAILED'
+RUN='cargo test -p pod-session --test session_late -- a_lost_close_still_says_that_the_target_failed'

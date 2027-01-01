@@ -1,0 +1,12 @@
+diff --git a/crates/pod-session/src/keep.rs b/crates/pod-session/src/keep.rs
+--- a/crates/pod-session/src/keep.rs
++++ b/crates/pod-session/src/keep.rs
+@@ -117,7 +117,7 @@ fn closed_but_unanswered(end: &End, carry: &Carry) -> bool {
+ /// on a link that can be dead, or this side's application failed for `why`.
+ fn unheard(end: &End, why: &str) -> bool {
+     match end {
+-        End::Closed(reason) => reason.is_empty(),
++        End::Closed(_) => false,
+         End::LocalEnd => !why.is_empty(),
+         _ => false,
+     }

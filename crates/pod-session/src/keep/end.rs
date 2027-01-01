@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// The most ids of ended sessions: logins that end in a row take no more memory.
+const IDS: usize = 4096;
+
 impl<A> Keeper<A>
 where
     A: AsyncRead + AsyncWrite + Unpin + Send,
@@ -68,5 +71,42 @@ where
             }
             tokio::time::sleep(STOP_CHECK).await;
         }
+    }
+
+    /// Forget the id that waits for the shortest time yet, where there are [`IDS`].
+    pub(super) fn room_for_an_id(&self) {
+        let oldest = {
+            let mut slots = lock(&self.slots);
+            let closed = slots.iter().filter(|(_, slot)| matches!(slot, Slot::Closed { .. }));
+            let ids: Vec<_> = closed.map(|(id, slot)| (slot.until(), *id)).collect();
+            if ids.len() < IDS {
+                return;
+            }
+            let oldest = ids.iter().min_by_key(|(until, _)| *until).map(|(_, id)| *id);
+            oldest.inspect(|id| drop(slots.remove(id)))
+        };
+        if let Some(id) = oldest {
+            self.forget(&id);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Secret;
+
+    /// The newest ones stay: a client comes back soon.
+    #[tokio::test(start_paused = true)]
+    async fn the_ids_of_ended_sessions_have_a_bound() {
+        let keeper = Keeper::<tokio::io::DuplexStream>::new(Duration::from_secs(3600));
+        let id = |n: usize| SessionId((n as u128).to_be_bytes());
+        for n in 0..IDS + 10 {
+            lock(&keeper.sessions).insert(id(n), Secret::from_bytes([7; 32]));
+            keeper.keep_id_alone(id(n), tokio::io::duplex(1).0, admitted_at_once(), String::new()).await;
+            tokio::time::advance(Duration::from_millis(1)).await;
+        }
+        assert_eq!((keeper.closed(), lock(&keeper.sessions).len()), (IDS, IDS));
+        assert!(lock(&keeper.sessions).contains(&id(IDS + 9)) && !lock(&keeper.sessions).contains(&id(9)));
     }
 }
