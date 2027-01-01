@@ -367,7 +367,8 @@ Computed from the sizes of the buffers, not measured:
   160 MiB for the whole server. This is the worst case, when 32 clients with a
   token each send a message of 1 MiB in fragments at the same time.
 * `--resume` adds 10 MiB for each connection: the bytes that the other side did not
-  acknowledge, 4 MiB each way at most, and the pipes of the layer.
+  acknowledge, 4 MiB each way at most, and the pipes of the layer. A client that is
+  not `pod-dial` can have a larger window, and then make the server hold 33 MiB.
 * 32 connections with `--max-message 256KiB`: 42 MiB, and 64 MiB for the whole
   server.
 * A client that sends messages of 32 KiB: less than 0.5 MiB for each

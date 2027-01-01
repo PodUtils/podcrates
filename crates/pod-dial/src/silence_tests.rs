@@ -143,6 +143,35 @@ async fn a_command_writes_into_a_cut_and_goes_on() {
     outlives(Line::Cut, Duration::from_secs(5)).await;
 }
 
+/// A target that reads nothing, over a good line: the server takes the bytes and
+/// acknowledges none, so the writer fills the replay buffer, and waits at its bound.
+/// Over a dead line it waits sooner, as the link itself takes no more.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_target_that_reads_nothing_stops_the_writer_at_the_bound() {
+    pod_testkit::need_loopback!();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let vm = listener.local_addr().unwrap();
+    let (_dir, served, _road, target, _) = keeping("silence-target", vm, Duration::from_secs(300)).await;
+    let stream = target.open().await.unwrap();
+    let (_mute, _) = soon("the target", listener.accept()).await.unwrap();
+    let way = Way::default();
+    let writer = tokio::spawn(writes(stream, way.clone(), Arc::default()));
+    let steady = async {
+        loop {
+            let before = now(&way.taken);
+            sleep(Duration::from_secs(1)).await;
+            if before > HELD / 2 && before == now(&way.taken) {
+                return before;
+            }
+        }
+    };
+    let stood = soon("the writer waits", steady).await;
+    let held = stood - served.portal.status().connections[0].bytes_in as usize;
+    assert!((HELD / 2..=HELD).contains(&held), "{held} bytes are held, {HELD} at most");
+    assert!(!writer.is_finished());
+    writer.abort();
+}
+
 /// The mark: a running command outlives a line that stands still or is cut for ten
 /// minutes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

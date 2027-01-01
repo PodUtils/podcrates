@@ -1,6 +1,6 @@
-# The client takes 64 MiB into a silence, past the bound that is promised: the test
-# of a command that writes into a cut must fail.
+# The client holds 16 MiB for a target that reads nothing, past the bound that is
+# promised: the test of the bound must fail.
 ENTRY=T-4600
 GROUP=relay
-EXPECT='test session::silence_tests::a_command_writes_into_a_cut_and_goes_on \.\.\. FAILED'
-RUN='cargo test -p pod-dial --lib -- session::silence_tests::a_command_writes_into_a_cut_and_goes_on'
+EXPECT='test session::silence_tests::a_target_that_reads_nothing_stops_the_writer_at_the_bound \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- session::silence_tests::a_target_that_reads_nothing_stops_the_writer_at_the_bound'
