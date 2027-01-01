@@ -12,7 +12,7 @@ use pod_relay::relay::Relay;
 use pod_relay::reverse::several::{Config, Several, node::Node};
 use pod_relay::reverse::{Exit, Wire};
 use relays_harness::reverse_harness::{context, echo};
-use relays_harness::{LIMIT, LOSS, assert_ended_well, layer, sessions, start, stream};
+use relays_harness::{LIMIT, LOSS, WHOLE, assert_ended_well, layer, sessions, start, stream};
 use tokio::sync::{mpsc, watch};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -66,7 +66,9 @@ async fn the_only_relay_gives_a_new_pair_before_the_stream_ends() {
         let exits = serving.await.unwrap();
         assert!(matches!(exits.as_slice(), [(0, Exit::Stopped)]));
     };
-    tokio::time::timeout(3 * LIMIT, test).await.expect("the session ended");
+    // 8 MiB each way through TLS: minutes under an emulator, with each step
+    // in turn.
+    tokio::time::timeout(pod_testkit::host::scaled(WHOLE), test).await.expect("the session ended");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
