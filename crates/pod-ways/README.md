@@ -43,11 +43,11 @@ whose link writes in a task of its own implements `Road::settle`, so that
 a program can exit after the session.
 
 Each `Miss` has a `Cause` beside its words, for the exit code of a program:
-`Away`, `Config`, `Proxy`, `Clock`, `Expired`, `Refused`, `Offline` or
+`Away`, `Config`, `Proxy`, `Clock`, `Expired`, `Refused`, `Busy`, `Offline` or
 `Stopped`. It changes no retry of a road. When no road greets, `Ways::link`
 gives the highest cause in this list among eligible roads: `Stopped` when the
 relay said that the owner stopped the pair, else `Offline` when one server answered and
-had no node, `Refused` when one refused and none said that, `Away` when each
+had no node, `Busy` for a 429, `Refused` when one refused and none said that, `Away` when each
 road was silent. An empty list gives `Miss::Over(Cause::Away, …)`.
 If all roads need a seal or have spent their bytes, expect
 `Miss::Over(Cause::Config, …)` for a nonempty list.
@@ -59,6 +59,11 @@ of the road cannot work. Such a road is asked again after 1 minute, then
 less often, up to 15 minutes. When all eligible roads rest, a new race can try a road
 30 s after its refusal. `Ways::renew` ends the wait of a road that has a new
 pair.
+
+Return `Miss::Busy` for a server that takes no more requests for now, as a relay
+with a 429, with the wait of its `Retry-After` when it gives one. The road, or the
+door, is not asked before it, a minute at most. `Miss::retry_after` gives that
+wait to the program.
 
 Create one `Ways` with the roads and an optional list of road names.
 Call `Ways::sealed` when the session is sealed end to end above the layer.

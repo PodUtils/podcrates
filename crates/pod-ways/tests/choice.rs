@@ -193,12 +193,18 @@ async fn a_refused_road_rests_and_is_asked_again() {
 #[tokio::test(start_paused = true)]
 async fn a_failed_race_says_what_it_is_of() {
     let again = |cause| Reply::Refuse(Miss::Again(cause, "no".into()));
+    let busy = |wait| Reply::Refuse(Miss::Busy(wait, "HTTP 429".into()));
     let rows = [
         (vec![again(Cause::Away), again(Cause::Away)], Cause::Away),
         (vec![again(Cause::Refused), again(Cause::Away)], Cause::Refused),
         (vec![again(Cause::Refused), again(Cause::Offline)], Cause::Offline),
         (vec![again(Cause::Proxy), again(Cause::Away)], Cause::Proxy),
         (vec![again(Cause::Clock), again(Cause::Proxy)], Cause::Clock),
+        // A busy server can take the client in a minute, and a refusal of another
+        // one does not change that.
+        (vec![busy(None), again(Cause::Away)], Cause::Busy),
+        (vec![busy(None), again(Cause::Refused)], Cause::Busy),
+        (vec![busy(None), again(Cause::Offline)], Cause::Offline),
         // The link opens, and no node greets on it.
         (vec![again(Cause::Away), Reply::Silent], Cause::Offline),
         (vec![Reply::Refuse(Miss::Over(Cause::Stopped, "no".into())), again(Cause::Away)], Cause::Stopped),
@@ -215,7 +221,7 @@ async fn a_failed_race_says_what_it_is_of() {
             let ways = Ways::new(roads.iter().map(|r| r.clone() as Arc<dyn Road>).collect(), &[], Arc::new(NoEvents));
             let missed = ways.link().await.err().expect("no road greets");
             assert_eq!(missed.cause(), want, "{missed:?}, turned: {turned}");
-            assert!(matches!(missed, Miss::Again(..)));
+            assert!(!matches!(missed, Miss::Over(..)), "{missed:?}");
             let refused = roads.iter().zip(ways.health()).filter(|(_, (_, h))| h.asks_again.is_some()).count();
             assert_eq!(refused, usize::from(want == Cause::Stopped), "a refusal by a server is tried again");
         }
@@ -223,6 +229,28 @@ async fn a_failed_race_says_what_it_is_of() {
     let over = Fake::new("road", 1, false, Reply::Refuse(Miss::Over(Cause::Expired, "no".into())));
     let ways = Ways::new(vec![over], &[], Arc::new(NoEvents));
     assert!(matches!(ways.link().await, Err(Miss::Over(Cause::Expired, _))));
+}
+
+/// A busy server is not asked before the time that it named, a minute at most, and
+/// the caller hears that time. The other road takes the session meanwhile.
+#[tokio::test(start_paused = true)]
+async fn a_busy_road_is_left_alone_for_the_time_that_its_server_named() {
+    for (named, held) in [(20, 20), (3600, 60)] {
+        let wait = Duration::from_secs(named);
+        let busy = Fake::new("busy", 1, false, Reply::Refuse(Miss::Busy(Some(wait), "HTTP 429".into())));
+        let other = Fake::new("other", 2, false, Reply::Refuse(Miss::Again(Cause::Away, "down".into())));
+        let ways = Ways::new(vec![busy.clone(), other.clone()], &[], Arc::new(NoEvents));
+        let missed = ways.link().await.err().expect("no road greets");
+        assert_eq!((missed.cause(), missed.retry_after()), (Cause::Busy, Some(wait)), "{missed:?}");
+        *other.reply.lock().unwrap() = good(0);
+        *busy.reply.lock().unwrap() = good(0);
+        sleep(Duration::from_secs(held - 1)).await;
+        drop(ways.link().await.expect("the other road"));
+        assert_eq!(busy.calls().len(), 1, "asked before its time");
+        sleep(Duration::from_secs(1)).await;
+        drop(ways.link().await.expect("a road"));
+        assert_eq!(busy.calls().len(), 2, "the better road again at its time");
+    }
 }
 
 #[tokio::test(start_paused = true)]

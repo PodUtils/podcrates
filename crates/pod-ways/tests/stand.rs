@@ -19,6 +19,7 @@ struct Gate {
     refuse: AtomicBool,
     over: AtomicBool,
     stopped: AtomicBool,
+    busy: AtomicBool,
     panics: AtomicUsize,
     seen: Mutex<Option<Seen>>,
 }
@@ -34,6 +35,7 @@ fn gate(id: &str, provider: &str) -> Arc<Gate> {
         refuse: AtomicBool::new(false),
         over: AtomicBool::new(false),
         stopped: AtomicBool::new(false),
+        busy: AtomicBool::new(false),
         panics: AtomicUsize::new(0),
         seen: Mutex::default(),
     })
@@ -68,6 +70,9 @@ impl Door for Gate {
             }
             if self.stopped.load(Ordering::SeqCst) {
                 return Err(Miss::Over(Cause::Stopped, "The owner stopped the pair.".into()));
+            }
+            if self.busy.load(Ordering::SeqCst) {
+                return Err(Miss::Busy(Some(Duration::from_secs(40)), "HTTP 429".into()));
             }
             self.allow.notified().await;
             let service = async {
@@ -203,6 +208,19 @@ async fn a_stop_of_the_pair_of_one_door_closes_each_door() {
     assert_eq!(listens(), before, "a door came back");
     assert!(!stand.ready().await);
     stand.stop().await;
+}
+
+/// A door of a busy server waits the time that the server named.
+#[tokio::test(start_paused = true)]
+async fn a_door_of_a_busy_server_waits_as_asked() {
+    let door = gate("one", "A");
+    door.busy.store(true, Ordering::SeqCst);
+    let stand = Stand::start(vec![door.clone()], idle(), Arc::new(NoEvents));
+    sleep(Duration::from_secs(39)).await;
+    assert_eq!(door.listens.lock().unwrap().len(), 1);
+    assert_eq!(stand.doors()[0].failure.as_ref().map(Miss::cause), Some(Cause::Busy));
+    sleep(Duration::from_secs(2)).await;
+    assert_eq!(door.listens.lock().unwrap().len(), 2);
 }
 
 #[tokio::test(start_paused = true)]

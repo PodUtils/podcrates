@@ -1,0 +1,7 @@
+# pod-ways: a busy road is asked again before the time that its server named: the test
+# of that time must fail.
+ENTRY=T-4667
+GROUP=relay
+EXPECT='test a_busy_road_is_left_alone_for_the_time_that_its_server_named \.\.\. FAILED'
+RUN='cargo test -p pod-ways --test choice -- --exact a_busy_road_is_left_alone_for_the_time_that_its_server_named'
+LIMIT=1800

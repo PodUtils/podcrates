@@ -16,7 +16,7 @@ use pod_session::pipe::Pipe;
 use pod_ws::Trust;
 use tokio::sync::{mpsc, watch};
 
-use super::{cause_of, cause_of_end, same_relay};
+use super::{again, cause_of_end, same_relay};
 use crate::{Cause, Door, Facts, Miss, Open, Seen, Serving, Shared};
 
 /// What a node joins its relay with.
@@ -134,7 +134,7 @@ impl RelayDoor {
             }
             By::Held if self.yields.load(Ordering::SeqCst) => Miss::Over(Cause::Refused, TAKEN.into()),
             By::Held => Miss::Again(Cause::Refused, why),
-            By::Connect(e) => Miss::Again(cause_of(e), why),
+            By::Connect(e) => again(e, why),
             By::Link => Miss::Again(Cause::Away, why),
         }
     }

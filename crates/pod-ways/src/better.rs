@@ -23,9 +23,9 @@ use pod_session::beside::{Offer, faster};
 use tokio::sync::mpsc::Sender;
 use tokio::time::{Instant, sleep, timeout_at};
 
+use crate::Ways;
 use crate::health::lock;
 use crate::ways::{Attempts, Greeting, STAGGER};
-use crate::{Miss, Ways};
 
 /// The wait between two probes, scaled by a random factor in [0.5, 1.5).
 const PROBE_EVERY: u32 = 60;
@@ -156,7 +156,7 @@ impl Ways {
             };
             match result {
                 Ok(_) if at == on.at => (current, timing) = (Now::Took(now.elapsed()), false),
-                Err(Miss::Again(..) | Miss::Over(..)) if at == on.at => (current, timing) = (Now::Any, false),
+                Err(_) if at == on.at => (current, timing) = (Now::Any, false),
                 Ok(link) => {
                     until.get_or_insert(Instant::now() + STAGGER);
                     greeted.push((at, now.elapsed(), link));

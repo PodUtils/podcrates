@@ -77,6 +77,15 @@ impl<'a> Attempts<'a> {
 
 type Winner = (usize, Greeting);
 
+/// Whether a road that failed is dialled again in the same race.
+fn dials_again(miss: &Miss) -> bool {
+    match miss {
+        Miss::Again(..) => true,
+        Miss::Busy(..) => miss.wait() <= REDIAL,
+        Miss::Over(..) => false,
+    }
+}
+
 /// A lane starts its next road early if its immediate predecessor failed.
 async fn lane(roads: &[Arc<Entry>], order: &[usize], failed: &UnboundedSender<usize>) -> Option<Winner> {
     let mut attempts = Attempts::default();
@@ -94,7 +103,7 @@ async fn lane(roads: &[Arc<Entry>], order: &[usize], failed: &UnboundedSender<us
             (at, result) = attempts.next() => match result {
                 Ok(link) => return Some((at, link)),
                 Err(miss) => {
-                    if let Miss::Again(..) = miss {
+                    if dials_again(&miss) {
                         let _ = failed.send(at);
                     }
                     if at == order[next - 1] {
@@ -120,8 +129,8 @@ async fn again(roads: &[Arc<Entry>], mut failed: UnboundedReceiver<usize>) -> Wi
             biased;
             (at, result) = attempts.next() => match result {
                 Ok(link) => return (at, link),
-                Err(Miss::Again(..)) => due.push_back((Instant::now() + REDIAL, at)),
-                Err(Miss::Over(..)) => {}
+                Err(miss) if dials_again(&miss) => due.push_back((Instant::now() + REDIAL, at)),
+                Err(_) => {}
             },
             Some(at) = failed.recv() => due.push_back((Instant::now() + REDIAL, at)),
             Some((_, at)) = async { sleep_until(next?.0).await; next } => {
@@ -290,7 +299,12 @@ impl Ways {
             let reason = if reasons.is_empty() { "No road gave a greeting.".into() } else { reasons.join(". ") };
             let causes = health.iter().filter_map(|(_, h)| h.failure.as_ref().map(Miss::cause));
             let cause = causes.max().unwrap_or(Cause::Away);
-            return Err(if refused { Miss::Over(cause, reason) } else { Miss::Again(cause, reason) });
+            let waits = health.iter().filter_map(|(_, h)| h.failure.as_ref()?.retry_after());
+            return Err(match cause {
+                _ if refused => Miss::Over(cause, reason),
+                Cause::Busy => Miss::Busy(waits.min(), reason),
+                _ => Miss::Again(cause, reason),
+            });
         };
         let entry = &self.roads[at];
         entry.emit("way.took", &entry.health());

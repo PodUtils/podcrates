@@ -56,6 +56,7 @@ fn cause_of(e: &ConnectError) -> Cause {
         ConnectError::Dial(e) if e.at_proxy() => Cause::Proxy,
         ConnectError::Tls(failure) if failure.cut.is_none() && pod_tls::clock_refused(&failure.why) => Cause::Clock,
         ConnectError::Refused { status: 407, .. } => Cause::Proxy,
+        ConnectError::Refused { status: 429, .. } => Cause::Busy,
         // A page of a proxy or a filter on the way says nothing of the pair.
         // `upgrade_refused` leaves 401 out.
         ConnectError::Refused { status: 401, relay: false, body } if !relay_words(body) => Cause::Proxy,
@@ -63,6 +64,15 @@ fn cause_of(e: &ConnectError) -> Cause {
         ConnectError::Refused { status: 401 | 403, .. } => Cause::Refused,
         ConnectError::Refused { status: 503, relay, body } if has_no_node(body, *relay) => Cause::Offline,
         _ => Cause::Away,
+    }
+}
+
+/// The miss of a connection to a relay that failed and that can work later, in the
+/// words `why`.
+fn again(e: &ConnectError, why: String) -> Miss {
+    match cause_of(e) {
+        Cause::Busy => Miss::Busy(e.retry_after(), why),
+        cause => Miss::Again(cause, why),
     }
 }
 
@@ -140,13 +150,13 @@ impl Road for RelayRoad {
         Box::pin(async {
             let part = lock(&self.state).part.clone();
             let (link, mut leg, said) = leg::open(&part, &self.with).await.map_err(|miss| {
-                let cause = match &miss {
-                    Missed::Connect(e) => cause_of(e),
-                    Missed::Unheard { over: Some(end), .. } => cause_of_end(*end),
-                    Missed::Unheard { over: None, .. } => Cause::Offline,
-                };
                 let words = miss.to_string();
-                if miss.is_over() { Miss::Over(cause, words) } else { Miss::Again(cause, words) }
+                match &miss {
+                    Missed::Connect(e) if miss.is_over() => Miss::Over(cause_of(e), words),
+                    Missed::Connect(e) => again(e, words),
+                    Missed::Unheard { over: Some(end), .. } => Miss::Over(cause_of_end(*end), words),
+                    Missed::Unheard { over: None, .. } => Miss::Again(Cause::Offline, words),
+                }
             })?;
             if let Some(said) = said {
                 lock(&self.state).said = said;
@@ -213,9 +223,22 @@ mod tests {
             (401, false, "reverse: forbidden", Cause::Refused),
             (403, true, "Forbidden", Cause::Refused),
             (401, true, "", Cause::Refused),
+            (429, false, "too many requests", Cause::Busy),
+            (429, true, "", Cause::Busy),
         ] {
             let answer = ConnectError::Refused { status, body: body.into(), relay };
             assert_eq!(cause_of(&answer), want, "{status}, the relay's mark {relay}: {body:?}");
+        }
+    }
+
+    /// A 429 is a busy relay, with the wait of its `Retry-After`.
+    #[test]
+    fn a_429_gives_the_wait_that_the_relay_asked_for() {
+        for (body, wait) in [("reverse: too many (Retry-After: 7 s)", Some(7)), ("reverse: too many", None)] {
+            let answer = ConnectError::Refused { status: 429, body: body.into(), relay: true };
+            let miss = again(&answer, answer.to_string());
+            assert_eq!((miss.cause(), miss.retry_after()), (Cause::Busy, wait.map(std::time::Duration::from_secs)));
+            assert!(miss.to_string().contains("429"), "{miss}");
         }
     }
 }

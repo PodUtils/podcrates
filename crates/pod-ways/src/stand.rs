@@ -258,7 +258,7 @@ async fn work(door: &dyn Door, shared: &Arc<Shared>, seen: &Seen) {
             backoff(1).mul_f64(rest(refusals - 1).as_secs_f64())
         } else {
             tries += 1;
-            backoff(tries)
+            backoff(tries).max(why.wait())
         };
         seen.tell(State::Down, Some(why), Some(Instant::now() + wait));
         tokio::select! {

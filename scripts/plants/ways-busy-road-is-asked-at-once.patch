@@ -1,0 +1,12 @@
+diff --git a/crates/pod-ways/src/health.rs b/crates/pod-ways/src/health.rs
+--- a/crates/pod-ways/src/health.rs
++++ b/crates/pod-ways/src/health.rs
+@@ -146,7 +146,7 @@ impl Entry {
+                     h.refusals += 1;
+                     (h.refused_at, h.asks_again) = (Some(now), Some(now + rest));
+                 } else if let Some(wait) = miss.retry_after().map(|_| miss.wait()) {
+-                    (h.refused_at, h.asks_again) = (None, Some(now + wait));
++                    (h.refused_at, h.asks_again) = (None, Some(now + wait / 1000));
+                 }
+                 if let Some(bound) = expired_bound {
+                     h.bound = (bound * 2).min(Duration::from_secs(24));

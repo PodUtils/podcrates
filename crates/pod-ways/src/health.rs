@@ -50,7 +50,7 @@ pub struct Health {
     pub last_good: Option<Instant>,
     /// The latest failure, cleared when the road greets again.
     pub failure: Option<Miss>,
-    /// When a road that refused is asked again.
+    /// When a road that refused, or that is busy, is asked again.
     pub asks_again: Option<Instant>,
     pub(crate) bound: Duration,
     /// The caller saw the road away lately ([`crate::Ways::doubt`]).
@@ -149,6 +149,8 @@ impl Entry {
                     let rest = rest(h.refusals);
                     h.refusals += 1;
                     (h.refused_at, h.asks_again) = (Some(now), Some(now + rest));
+                } else if let Some(wait) = miss.retry_after().map(|_| miss.wait()) {
+                    (h.refused_at, h.asks_again) = (None, Some(now + wait));
                 }
                 if let Some(bound) = expired_bound {
                     h.bound = (bound * 2).min(Duration::from_secs(24));

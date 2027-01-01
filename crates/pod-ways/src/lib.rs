@@ -75,14 +75,15 @@ impl Limits {
 /// What a failure is of, for the exit code and the words of a program. It
 /// changes no retry. In the order in which one road speaks for all of them:
 /// the last one goes first ([`Ways::link`]), as a refusal by one server says
-/// more than the silence of the others, and a server that has no node for a
-/// good credential says more than a refusal, which a filter can give too. A
-/// stop says the most: the node ends on each road, so the others have no node.
+/// more than the silence of the others. A server that is busy, or that has no
+/// node for a good credential, says more than a refusal, which a filter can give
+/// too: the road can be good soon.
+/// A stop ends the node on each road and has priority over these causes.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Cause {
     /// The road does not answer: a dial, a name, a timeout, a server that is
-    /// down, full or restarts, a link that broke. The default.
+    /// down or restarts, a link that broke. The default.
     Away,
     /// The configuration of the road cannot work.
     Config,
@@ -94,6 +95,9 @@ pub enum Cause {
     Expired,
     /// The server refused the token or the key.
     Refused,
+    /// The server takes no more requests of this client for now (429): a program
+    /// ends with 75, not with 69.
+    Busy,
     /// The server answers, and the node is not there or does not answer.
     Offline,
     /// The owner stopped the pair. A door with it ends the node on each door
@@ -111,6 +115,9 @@ pub enum Miss {
     /// that starts gives those for a road that is good a minute later. The one
     /// `403` that is not is the word of a relay to the node of a stopped pair.
     Again(Cause, String),
+    /// The server is busy ([`Cause::Busy`]), with the wait that it asked for, if it
+    /// named one. The road or the door is not asked before it, a minute at most.
+    Busy(Option<std::time::Duration>, String),
     /// The far party said in words of its own protocol that this pair, key or
     /// ticket is over, or the configuration cannot work. The road or the door
     /// is asked again seldom, from 1 to 15 minutes apart.
@@ -121,14 +128,28 @@ impl Miss {
     pub fn cause(&self) -> Cause {
         match self {
             Self::Again(cause, _) | Self::Over(cause, _) => *cause,
+            Self::Busy(..) => Cause::Busy,
         }
     }
+
+    /// The wait that a busy server asked for, for the words of a program.
+    pub fn retry_after(&self) -> Option<std::time::Duration> {
+        if let Self::Busy(wait, _) = self { *wait } else { None }
+    }
+
+    /// How long a busy server is left alone.
+    pub(crate) fn wait(&self) -> std::time::Duration {
+        self.retry_after().unwrap_or_default().min(BUSY_MOST)
+    }
 }
+
+/// The most of a wait that a server asks for.
+const BUSY_MOST: std::time::Duration = std::time::Duration::from_secs(60);
 
 impl std::fmt::Display for Miss {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Again(_, reason) | Self::Over(_, reason) => f.write_str(reason),
+            Self::Again(_, reason) | Self::Busy(_, reason) | Self::Over(_, reason) => f.write_str(reason),
         }
     }
 }
