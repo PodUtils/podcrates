@@ -55,6 +55,9 @@ impl Why {
 /// port. A longer name that holds the host stays, and so does a proxy on the same
 /// host, by its other port or by the word before it.
 fn unnamed(server: &Server, why: &str) -> String {
+    if server.host.is_empty() {
+        return why.to_owned();
+    }
     let six = server.host.contains(':');
     let name = if six { format!("[{}]", server.host) } else { server.host.clone() };
     let port = format!(":{}", server.port);
@@ -154,4 +157,10 @@ mod tests {
         let six = Server { host: "::1".into(), port: 443 };
         assert_eq!(unnamed(&six, "to [::1]:443, [::1]:80"), "to the server, [::1]:80");
     }
+}
+
+#[test]
+fn an_empty_host_leaves_the_reason_alone() {
+    let server = Server { host: String::new(), port: 443 };
+    assert_eq!(unnamed(&server, "no name"), "no name");
 }
