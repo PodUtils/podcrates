@@ -9091,3 +9091,39 @@ cargo test -p pod-warp --all-features
 ## Done
 
 2027-01-01, commit `61d3ec896`. Test: `a_port_with_no_answer_gives_its_turn_to_the_next`. `wg::connect_over` and `PORTS` are new. Measured by podnet with new ports after 2, 6 and 10 s: 60 of 60 starts, 8 of them by a later port. The times of this commit ran in the tests and not at the edge. Read, not measured: with a round trip of more than 1 s the peer can take a later handshake after the first answer came; T-4734 then makes a new session after 15 s.
+
+# T-4738: `pod-warp`: one flow through WARP is as fast as the edge allows
+
+**Source:** podnet and the refutation of its limit, 2027-01-01.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+One TCP flow through WARP over HTTP/2 has 10 to 18 MB/s. The same edge gives 22 to 23 MB/s to a client with an MTU of 1500.
+
+## Premise
+
+- Measured at one exit, 12 ms from the edge, 10 runs of 30 s: one flow has about 16,000 packets each second, whatever the size of a packet. Segments of 648, 948, 1228 and 1448 bytes gave 10.6, 15.4, 19.3 and 22.6 MB/s. A delay of 10 and 25 ms did not change it. Two flows in one session gave 36.7 MB/s.
+- Measured: 1500-byte pings pass both ways over HTTP/2. The comment of `NetSettings::mtu` says that the front door drops a packet above 1280. Over WireGuard, 1420 passes and 1500 does not. HTTP/3 was not measured.
+- Measured: the edge offers the segment for each session. Of 44 new sessions, 25 had 1107, 2 had 1257 and 17 had 1460. It can change while a session lives.
+- Measured at 12 ms: a `TCP_BUFFER` of 512 KiB, 1, 4 and 8 MiB gave 14.6, 16.6, 15.3 and 18.6 MB/s. Most packets come out of order.
+- Not known: if the same rate holds at other exits, for an upload, and for the L4 door, which has no inner packets.
+
+## Approach
+
+1. The MTU is 1500 over HTTP/2 and what was measured over each other road. Correct the comment. `tun.rs` takes packets of the host up to the same size.
+2. The first check of a session reads the segment that the edge offers. A session with a small one serves, and a second one opens beside it; the better one takes the new flows. Say what it costs at the start of a login.
+3. The buffer of a flow grows with its path, and a flow with no traffic holds little. Measure the memory of 64 idle and of 64 busy flows.
+4. Measure the L4 door from a host with good UDP.
+
+## Prove
+
+One flow of 30 s, 10 runs, at two exits: the median is 22 MB/s or more with a segment of 1448. Eight flows and a login are not slower.
+
+```sh
+cargo test -p pod-warp -p pod-netstack --all-features
+```

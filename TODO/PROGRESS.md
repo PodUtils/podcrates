@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1802 entries: 247 open, 84 partial, 11 blocked, 1460 done.
+`TODO/INDEX.md` holds 1803 entries: 248 open, 84 partial, 11 blocked, 1460 done.
 
 ## State
 
@@ -64,7 +64,7 @@ First, in this order. The local branches are in `docs/HANDOFF.md`, "Local branch
 5. The speed of a login: T-4674 and T-4707.
 6. The asks of dot-bridge: T-4708, T-4710, T-4711.
 7. The red runs: `nightly.yml` (T-4718 to T-4720, T-4591, T-938), `upstream.yml` (T-4592); then T-4706.
-8. T-4737, T-4736, T-4727, T-4730, T-4731, T-4733, T-4732, then T-4668, T-4725, T-4726, T-4728.
+8. T-4738, T-4737, T-4736, T-4727, T-4730, T-4731, T-4733, T-4732, then T-4668, T-4725, T-4726, T-4728.
 
 Then the order below.
 
