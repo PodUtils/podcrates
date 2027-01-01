@@ -344,12 +344,12 @@ where
     // One start: the bytes that go with it go once.
     let mut app = Early::new(app);
     let first = app.beside(dialer.link()).await?;
-    let client = match client::start_early(first, settings, &mut OsEntropy, app.held()).await {
+    let client = match client::start_early(first, settings, &mut OsEntropy, app.first(&settings)).await {
         Ok(client) => client.with_hearing(hearing),
         Err(_) if dialer.refused().await => return Err(Failure::Refused),
         Err(e) => return Err(Failure::Failed(e.to_string())),
     };
-    app.went(app.held().len());
+    app.went(app.first(&settings).len());
     let connect = |_: &pod_session::Ended| async move {
         match dialer.link().await {
             Ok(stream) => Next::Link(stream),

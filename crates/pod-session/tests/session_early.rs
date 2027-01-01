@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use pod_session::client::{self, ClientError, Found};
 use pod_session::early::EARLY_DATA;
+use pod_session::held::{self, Held};
 use pod_session::keep::Keeper;
 use pod_session::record::HEADER;
 use pod_session::resume::{self, Next};
@@ -151,6 +152,24 @@ async fn too_many_first_bytes_are_refused_here() {
             Ok(_) => panic!("the session took {} bytes", first.len()),
         }
     }
+}
+
+/// A held link whose replay buffer is smaller than what its application has at
+/// the start: the session starts with what the buffer keeps.
+#[tokio::test(start_paused = true)]
+async fn a_small_replay_buffer_takes_a_part_of_the_first_bytes() {
+    let (links, mut targets) = far_end();
+    let (mut user, app) = duplex(PIPE);
+    user.write_all(FIRST).await.unwrap();
+    let held = Held { settings: Settings { replay_capacity: 8, ..Held::settings() }, ..Held::default() };
+    let dial = move || std::future::ready(Ok(road(links.clone(), false)));
+    let run = tokio::spawn(async move { held::run(&held, dial, app, |_| {}).await });
+    let Ok(Some(mut target)) = tokio::time::timeout(LIMIT, targets.recv()).await else {
+        panic!("the session did not start: {:?}", run.await)
+    };
+    let mut got = vec![0u8; FIRST.len()];
+    tokio::time::timeout(LIMIT, target.read_exact(&mut got)).await.unwrap().unwrap();
+    assert_eq!(got, FIRST);
 }
 
 /// A far end with no layer gets the first bytes as they are, before the
