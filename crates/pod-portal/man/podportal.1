@@ -23,12 +23,10 @@ Serve WebSockets until SIGTERM or SIGINT
 \fBUse a relay:\fR
 .TP
 \fBnode\fR
-Be the node of a pair: stand at its relay, and give each session of an
-operator to a local target. It needs no open port
+The flags of the node
 .TP
 \fBconnect\fR
-Carry one session to the node of a pair on the standard input and output, as
-an SSH ProxyCommand
+The flags of the operator
 .PP
 \fBLook at a server and its targets:\fR
 .TP
@@ -438,8 +436,7 @@ $ podportal status \-\-socket /run/portal/status.sock \-\-json
 .fi
 .RE
 .SS "podportal node"
-Be the node of a pair: stand at its relay, and give each session of an
-operator to a local target. It needs no open port.
+The flags of the node.
 .PP
 Usage: \fBpodportal node [OPTIONS]\fR
 .PP
@@ -500,8 +497,7 @@ $ podportal node \-\-pair\-file \- \-\-to 127.0.0.1:2222 \-\-to\-owner /run/port
 .fi
 .RE
 .SS "podportal connect"
-Carry one session to the node of a pair on the standard input and output, as
-an SSH ProxyCommand.
+The flags of the operator.
 .PP
 Usage: \fBpodportal connect [OPTIONS]\fR
 .PP

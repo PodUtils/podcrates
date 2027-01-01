@@ -45,8 +45,8 @@ llms-full.txt has the manual and the documents in one file.
 
 - `podportal serve`: Serve WebSockets until SIGTERM or SIGINT
 - `podportal status`: Show the state of a server: its targets, its connections and its refusals
-- `podportal node`: Be the node of a pair: stand at its relay, and give each session of an operator to a local target. It needs no open port
-- `podportal connect`: Carry one session to the node of a pair on the standard input and output, as an SSH ProxyCommand
+- `podportal node`: The flags of the node
+- `podportal connect`: The flags of the operator
 - `podportal check-owner`: Check one owner file as a connection does, and write the code: ok, or the code of the refusal
 - `podportal man`: The manual: each command, exit code and variable. A pager shows it on a terminal
 
