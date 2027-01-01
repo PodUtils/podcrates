@@ -168,3 +168,35 @@ async fn resumes_that_prove_nothing_have_places_of_their_own() {
     };
     tokio::time::timeout(limit(), again).await.expect("the places come back");
 }
+
+/// The sessions of clients that left keep no login out, and a client that comes
+/// back to a full server has its session. With one more away than the limit, the
+/// one that is away the longest ends.
+#[tokio::test]
+async fn a_session_that_waits_for_its_client_keeps_no_login_out() {
+    pod_testkit::need_loopback!();
+    let settings = settings(&[format!("vm={}", echo("hello").await)]);
+    let served = Served::new(Settings { resume: Duration::from_secs(600), max_connections: 2, ..settings }).await;
+    let first = lost(&served).await;
+    let second = shaken(&served, "/ws/vm?session=new", Ask::New).await.unwrap();
+    let known = second.established().map(|e| (e.id, *e.secret.bytes())).expect("a session");
+    drop(second);
+    served.until("two are away", |status| status.away == 2).await;
+
+    let here = [
+        shaken(&served, "/ws/vm?session=new", Ask::New).await.expect("a login beside two that wait"),
+        shaken(&served, "/ws/vm?session=new", Ask::New).await.expect("one more"),
+    ];
+    assert_eq!((served.portal.status().open, served.portal.status().away), (4, 2));
+    let answer = ask(served.at, "/ws/vm?session=new", &good()).await.map(drop).unwrap_err();
+    assert_eq!((answer.status, answer.code()), (503, "busy"), "the limit holds for those who are here");
+
+    let back = shaken(&served, "/ws/vm?session=resume", resume(known.0, known.1)).await.expect("a full server");
+    served.until("one is away", |status| status.away == 1).await;
+    drop(back);
+    served.until("two are away again", |status| status.away == 2).await;
+    drop(here);
+    served.until("the longest ones ended", |status| (status.open, status.away) == (2, 2)).await;
+    let gone = shaken(&served, "/ws/vm?session=resume", resume(first.0, first.1)).await.map(drop).unwrap_err();
+    assert!(gone.to_string().contains("away_full"), "{gone}");
+}

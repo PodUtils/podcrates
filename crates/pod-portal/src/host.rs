@@ -94,7 +94,18 @@ impl Shared {
         link.number += 1;
         let number = link.number;
         link.here.push((number, Arc::downgrade(session)));
-        (number, link.away.take().map(|since| since.elapsed()))
+        let away = link.away.take().map(|since| since.elapsed());
+        drop(link);
+        self.tells();
+        (number, away)
+    }
+
+    /// The places of the server hear whether the client is away: a session
+    /// that waits takes no place of a login.
+    fn tells(&self) {
+        if let Some(portal) = self.portal.upgrade() {
+            portal.state.looks(self.id.load(Ordering::SeqCst), &|| self.is_away());
+        }
     }
 
     /// The WebSocket `number` carries the session no more: whether the client is
@@ -106,11 +117,18 @@ impl Shared {
             return false;
         }
         link.away = Some(Instant::now());
+        drop(link);
+        self.tells();
         true
     }
 
     pub(crate) fn is_away(&self) -> bool {
-        lock(&self.link).away.is_some()
+        self.away().is_some()
+    }
+
+    /// Since when the client is away.
+    pub(crate) fn away(&self) -> Option<Instant> {
+        lock(&self.link).away
     }
 
     /// Why the session ends: the first word counts.
@@ -194,6 +212,8 @@ impl Host {
         self.shared.id.store(slot.id, Ordering::SeqCst);
         let heard = self.shared.clone();
         slot.opened(Arc::new(move || heard.heard()));
+        // The client can have left while the target was dialed.
+        self.shared.tells();
         self.to = To::Open(Watched::new(up, stall, Arc::default()), slot);
     }
 

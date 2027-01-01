@@ -48,6 +48,10 @@ pub(crate) const HOLD: usize = WINDOW + (1 << 20);
 /// The most resumes whose session is not proven yet.
 pub(crate) const RESUMES: usize = 64;
 
+/// Why a session ends that was away the longest when as many as the limit of
+/// the connections were.
+const AWAY_FULL: &str = "away_full";
+
 /// What the client asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Asked {
@@ -96,6 +100,15 @@ impl Layer {
     /// The sessions whose client is away.
     pub(crate) fn away(&self) -> usize {
         self.known().values().filter_map(Weak::upgrade).filter(|shared| shared.is_away()).count()
+    }
+
+    /// The session whose client is away the longest, when more than `most` are.
+    fn over(&self, most: usize) -> Option<(SessionId, Arc<Shared>)> {
+        let known = self.known();
+        let away = known.iter().filter_map(|(id, shared)| shared.upgrade().map(|shared| (*id, shared)));
+        let away: Vec<_> = away.filter_map(|(id, shared)| shared.away().map(|since| (since, id, shared))).collect();
+        let longest = away.iter().min_by_key(|(since, ..)| *since).filter(|_| away.len() > most);
+        longest.map(|(_, id, shared)| (*id, shared.clone()))
     }
 
     /// A place for a resume that is not proven yet.
@@ -184,6 +197,10 @@ pub(crate) async fn carry(
     if shared.left(link_number) && !replaced {
         let why = ended.map(|ended| ended.end.loss()).unwrap_or_default();
         portal.note(shared.line(portal, Note::info("portal.away")).with("text", why));
+        if let Some((id, longest)) = layer.over(portal.settings.max_connections) {
+            longest.ends(AWAY_FULL);
+            keeper.end(&id, AWAY_FULL).await;
+        }
     }
     // The last bytes and the Close go out in the tasks of the link.
     let _ = timeout(times.close, async {

@@ -49,9 +49,10 @@ impl Settings {
         self.memory_fixed() + self.max_connections as u64 * (self.buffers() + COPIES * self.max_message as u64)
     }
 
-    /// The buffers of one connection.
+    /// The buffers of one connection, and what a session keeps whose client is
+    /// away: there can be as many of them.
     fn buffers(&self) -> u64 {
-        BUFFERS + if self.resume.is_zero() { 0 } else { KEPT }
+        BUFFERS + if self.resume.is_zero() { 0 } else { 2 * KEPT }
     }
 
     /// What keeps the server under `limit` bytes, when it can hold more.
@@ -103,7 +104,7 @@ mod tests {
     #[test]
     fn a_server_that_keeps_sessions_needs_more() {
         let settings = Settings { resume: std::time::Duration::from_secs(600), ..settings() };
-        assert_eq!(settings.memory_most() - self::settings().memory_most(), 32 * 15 * MIB);
+        assert_eq!(settings.memory_most() - self::settings().memory_most(), 2 * 32 * 15 * MIB);
     }
 
     /// Each value that is given keeps under the limit, and the next one does

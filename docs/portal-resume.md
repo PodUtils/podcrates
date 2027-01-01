@@ -19,8 +19,11 @@ first (`GREETING`), and names in it how long it keeps a session.
 
 ## The session
 
-* The target and the slot of `--max-connections` belong to the session. A resume
-  takes no slot, so it works on a full server.
+* The target belongs to the session. A session whose client is away takes no place of
+  `--max-connections`. It has a place again when its client comes back, also on a full
+  server.
+* As many sessions as `--max-connections` can be away. With one more, the session
+  whose client is away the longest ends, and that client hears `away_full`.
 * A session that waits ahead has its handshake done. Its target is dialed at its
   first byte, as with `dial=lazy` alone.
 * When a WebSocket breaks, the session waits for TIME. The status counts it in
@@ -77,10 +80,8 @@ minutes.
   `Error::sent()` says whether the target had its bytes: the command can have run.
 * A caller that drops its stream ends the session, also after it ended its side: the
   slot is free some seconds later. A client that was killed, or that left while the line
-  was away, has its slot for TIME. Such sessions can take each slot: with `--resume 1h`
-  and `--max-connections 20`, 20 of them refuse each login for an hour. The status
-  counts them in `away`.
-* `portal.memory` counts 15 MiB more for each connection.
+  was away, leaves a session for TIME. It keeps no login out. The status counts it in `away`.
+* `portal.memory` counts 30 MiB more for each connection of the limit.
 * A client sends its first bytes with the opening of the session, or one round trip
   later. One that waited ahead has its session open.
 * An entry in front must pass the query and `X-Podportal-Session`. With no query, the

@@ -168,10 +168,19 @@ struct Inner {
 }
 
 struct Live {
+    /// No WebSocket carries the session: it takes no place of a login.
+    away: bool,
     target: usize,
     since: SystemTime,
     counts: Arc<Counts>,
     heard: Option<Heard>,
+}
+
+impl Inner {
+    /// The connections that take a place of the limit.
+    fn here(&self) -> usize {
+        self.live.values().filter(|live| !live.away).count()
+    }
 }
 
 /// A count whose log has one line in [`TELL_EVERY`].
@@ -253,7 +262,7 @@ impl State {
     /// the slots in use when each is taken, or when others wait for one.
     pub(crate) fn take(self: &Arc<State>, target: usize) -> Result<Slot, usize> {
         let mut inner = self.inner();
-        let open = inner.live.len();
+        let open = inner.here();
         if open >= self.limit || inner.line.len() > 0 {
             return Err(open);
         }
@@ -263,8 +272,17 @@ impl State {
     fn slot(self: &Arc<State>, inner: &mut Inner, target: usize) -> Slot {
         inner.next += 1;
         let (id, counts) = (inner.next, Arc::new(Counts::default()));
-        inner.live.insert(id, Live { target, since: SystemTime::now(), counts: counts.clone(), heard: None });
+        inner.live.insert(id, Live { away: false, target, since: SystemTime::now(), counts: counts.clone(), heard: None });
         Slot { state: self.clone(), id, counts }
+    }
+
+    /// The client of the connection `id` left or came back. `away` is asked
+    /// under the lock, so the last of two calls at once has the truth.
+    pub(crate) fn looks(self: &Arc<State>, id: u64, away: &dyn Fn() -> bool) {
+        if let Some(live) = self.inner().live.get_mut(&id) {
+            live.away = away();
+        }
+        self.fill();
     }
 
     /// Change the line of the logins that wait for a slot.
@@ -277,7 +295,7 @@ impl State {
         loop {
             let (give, slot) = {
                 let mut inner = self.inner();
-                if inner.live.len() >= self.limit {
+                if inner.here() >= self.limit {
                     return;
                 }
                 let Some((target, give)) = inner.line.oldest() else { return };
