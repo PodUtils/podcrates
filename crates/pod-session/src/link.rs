@@ -141,6 +141,10 @@ pub struct Link {
     app_failed: Option<String>,
     /// Whether the peer's `END` came: none of its bytes follow it.
     peer_ended: bool,
+    /// A record came that the client of a new session sends after its `ACCEPT`.
+    opened: bool,
+    /// The first bytes of the peer came with its `OPEN`.
+    early: bool,
     failed: Option<LinkError>,
 }
 
@@ -165,6 +169,8 @@ impl Link {
             end_sent: false,
             app_failed: None,
             peer_ended: false,
+            opened: false,
+            early: false,
             failed: None,
         }
     }
@@ -320,6 +326,7 @@ impl Link {
         if let Some(failed) = &self.failed {
             return Err(failed.clone());
         }
+        self.opened |= !(self.early && matches!(record, Record::Data { offset: 0, .. }));
         let event = self.event(record);
         if let Err(e) = &event {
             self.failed = Some(e.clone());
@@ -476,6 +483,7 @@ impl Link {
         // acknowledgement in effect.
         self.acked = self.inbound.received();
         self.heads = 0;
+        self.opened = true;
         self.failed = None;
         Ok(again)
     }

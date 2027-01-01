@@ -27,6 +27,9 @@ first (`GREETING`), and names in it how long it keeps a session.
   `away`, and the log has `portal.away` and `portal.back`.
 * A resume needs the id and the secret, which the first handshake set. At most 64
   resumes wait with no proof of a session, 30 s each.
+* A line that is cut in the opening can leave a session that its client does not
+  know. Until the client said something after the answer, as the ping of `pod-dial`, the
+  session waits for two minutes at most.
 * A resume that a slow line brings after the session went on takes nothing: it asks for
   bytes that its client has since.
 * The id of a session that ended stays for TIME, with no target and no slot, where the

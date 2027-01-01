@@ -31,7 +31,7 @@ mod resumed;
 mod roads;
 mod sweep;
 
-pub use admit::{Admitted, UNADMITTED_WAIT, admitted_at_once};
+pub use admit::{Admitted, UNADMITTED_WAIT, UNOPENED_WAIT, admitted_at_once};
 pub use place::Place;
 pub use resumed::RESUME;
 use resumed::{NotTaken, Taken};
@@ -438,15 +438,9 @@ where
         lock(&self.ending).remove(id);
     }
 
-    /// How long a session with no link waits for a resume: the deadline, or
-    /// less while its client was not let in.
-    fn wait(&self, admitted: &Admitted) -> Duration {
-        if admitted.load(Ordering::SeqCst) { self.deadline } else { self.deadline.min(UNADMITTED_WAIT) }
-    }
-
     /// The session waits for a resume.
     fn idle(&self, id: SessionId, app: A, carry: Carry, admitted: Admitted) {
-        let until = Instant::now() + self.wait(&admitted);
+        let until = Instant::now() + self.wait_of(&carry, &admitted);
         lock(&self.slots).insert(id, Slot::Idle { app, carry: Box::new(carry), until, admitted });
     }
 

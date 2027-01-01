@@ -241,3 +241,32 @@ async fn a_lost_close_still_says_that_a_write_failed() {
     let end = session.end().await;
     assert!(end.far_failure().is_some(), "{end:?}");
 }
+
+/// The `ACCEPT` of a new session was lost: its client has no secret to come back with.
+/// The session does not wait for the whole deadline, and one with a client does.
+#[tokio::test]
+async fn a_session_that_its_client_never_got_waits_a_short_time() {
+    use pod_session::{ClientHandshake, Record};
+    let first = Record::Data { offset: 0, bytes: b"first".to_vec() }.to_bytes().unwrap();
+    let ping = Record::Ping { value: 2 }.to_bytes().unwrap();
+    // What goes with the OPEN, what goes after the ACCEPT, and whether it waits on.
+    for (with, after, kept) in [(&first, None, 0), (&first, Some(&ping), 1), (&Vec::new(), Some(&first), 1)] {
+        let keeper = Arc::new(Keeper::new(Duration::from_secs(600)));
+        let far = Far { keeper, roads: Arc::default(), settings: settings() };
+        let ((_target, host), (_reset, resets)) = (tokio::io::duplex(PIPE), watch::channel(false));
+        let mut link = link(&far, Some(Target::new(host, resets)));
+        let features = ["replay.v1", pod_session::HEARTBEAT];
+        let (_, open) = ClientHandshake::start(Ask::New, &features, &mut OsEntropy).unwrap();
+        link.write_all(&[open.to_bytes().unwrap(), with.clone()].concat()).await.unwrap();
+        if let Some(after) = after {
+            sleep(Duration::from_millis(200)).await;
+            link.write_all(after).await.unwrap();
+        }
+        sleep(Duration::from_millis(200)).await;
+        assert_eq!(far.keeper.kept(), 1);
+        drop(link);
+        sleep(Duration::from_millis(200)).await;
+        far.keeper.expire_at(tokio::time::Instant::now() + Duration::from_secs(121)).await;
+        assert_eq!(far.keeper.kept(), kept, "{after:?}");
+    }
+}

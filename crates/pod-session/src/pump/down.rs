@@ -151,6 +151,9 @@ where
     // This link's round trip is its own: the last link's road may not be its
     // road.
     hearing.new_link();
+    if decoder.buffered() > 0 {
+        lock(state).first_bytes_came_early();
+    }
     loop {
         loop {
             let record = match decoder.next() {
