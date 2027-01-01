@@ -300,9 +300,10 @@ async fn a_session_that_waited_for_its_time_is_gone() {
     assert_eq!((e.word(), e.exit_code(), e.sent()), ("lost", 75, Sent::Yes), "{e}");
 }
 
-/// The limit counts the sessions that wait, and a resume needs no free slot.
+/// A session that waits takes no place of a login, and comes back to a full
+/// server.
 #[tokio::test]
-async fn a_session_that_waits_has_its_slot() {
+async fn a_session_that_waits_keeps_no_login_out() {
     pod_testkit::need_loopback!();
     let host = Host::new().await;
     let dir = Dir::new("session-full");
@@ -319,6 +320,7 @@ async fn a_session_that_waits_has_its_slot() {
     until("the client is away", || away(&served) == 1 && end.away().is_some()).await;
     let waits = end.away().unwrap();
     assert_eq!((waits.until - waits.since, end.away()), (MINUTES, Some(waits)), "one value for one wait");
+    let _here = other.dial().await.expect("a login beside a session that waits");
     assert_eq!(other.dial().await.unwrap_err().word(), "busy");
     road.open();
     told.until(event::BACK, 1).await;
