@@ -36,7 +36,10 @@ A verdict drops the timer. EOF can arrive before the verdict. The program
 must still give the verdict, including after forwarding the last byte.
 
 Use the async reader on a Tokio runtime with I/O and time enabled. Unix
-pipes, terminals and sockets read straight into the caller's buffer after yes. Other
+pipes, terminals and sockets read straight into the caller's buffer after yes.
+On Linux a private nonblocking description of the same pipe permits one read
+per ready block. If procfs cannot reopen it, the reader checks readiness
+before the read. The caller keeps its file status flags. Other
 accepted handles use a blocking read on demand. If selection cancels that
 read, await `exit_class` to settle its actual count. Windows requests cancellation and waits for
 completion. A device driver can delay completion. File preview and rollback

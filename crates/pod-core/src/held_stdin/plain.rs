@@ -15,7 +15,7 @@ type ReadTask = JoinHandle<(Vec<u8>, io::Result<usize>)>;
 #[derive(Default)]
 pub(super) struct Reader {
     #[cfg(unix)]
-    direct: Option<tokio::io::unix::AsyncFd<Arc<File>>>,
+    direct: Option<super::ready::ReadyFile>,
     #[cfg(unix)]
     checked: bool,
     #[cfg(windows)]
@@ -62,49 +62,13 @@ impl Reader {
     ) -> Poll<io::Result<()>> {
         #[cfg(unix)]
         {
-            use std::io::IsTerminal;
-            use std::os::fd::AsRawFd;
-            use std::os::unix::fs::FileTypeExt;
             if !self.checked {
-                let ty = file.metadata()?.file_type();
-                if ty.is_fifo() || ty.is_socket() || file.is_terminal() {
-                    // SAFETY: the registered Arc owns this descriptor until deregistration.
-                    self.direct = Some(unsafe {
-                        tokio::io::unix::AsyncFd::register_with_interest(file.clone(), tokio::io::Interest::READABLE)
-                    }?);
-                }
+                self.direct = super::ready::ReadyFile::open(file)?;
                 self.checked = true;
             }
             if let Some(fd) = &self.direct {
-                loop {
-                    let mut guard = ready!(fd.poll_read_ready(cx))?;
-                    // A previous read can leave stale readiness. Keep the caller's O_NONBLOCK flag intact.
-                    let mut poll = libc::pollfd { fd: file.as_raw_fd(), events: libc::POLLIN, revents: 0 };
-                    match unsafe { libc::poll(&mut poll, 1, 0) } {
-                        -1 => {
-                            let e = io::Error::last_os_error();
-                            if e.kind() == io::ErrorKind::Interrupted {
-                                continue;
-                            }
-                            return Poll::Ready(Err(e));
-                        }
-                        0 => {
-                            guard.clear_ready();
-                            continue;
-                        }
-                        _ => {}
-                    }
-                    match file.as_ref().read(buf.initialize_unfilled()) {
-                        Ok(n) => {
-                            movement.taken |= n != 0;
-                            buf.advance(n);
-                            return Poll::Ready(Ok(()));
-                        }
-                        Err(e) if e.kind() == io::ErrorKind::WouldBlock => guard.clear_ready(),
-                        Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                        Err(e) => return Poll::Ready(Err(e)),
-                    }
-                }
+                movement.taken |= ready!(fd.poll(cx, buf))? != 0;
+                return Poll::Ready(Ok(()));
             }
         }
         if self.bytes.len() == self.at {

@@ -374,3 +374,19 @@ async fn a_verdict_cancels_the_registered_timer() {
         assert_eq!(count.0.load(Ordering::SeqCst), 0);
     }
 }
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn plain_read_keeps_the_callers_flags_and_sees_immediate_eof() {
+    use std::os::fd::AsRawFd;
+    let (mut held, other, mut writer) = pipe(Settings::default());
+    let flags = || unsafe { libc::fcntl(other.as_raw_fd(), libc::F_GETFL) };
+    let before = flags();
+    writer.write_all(b"a").unwrap();
+    drop(writer);
+    assert_eq!(held.read_u8().await.unwrap(), b'a');
+    held.said_yes().unwrap();
+    let n = tokio::time::timeout(Duration::from_secs(2), held.read(&mut [0])).await.unwrap().unwrap();
+    assert_eq!(n, 0);
+    assert_eq!(flags(), before);
+}

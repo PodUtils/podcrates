@@ -97,9 +97,10 @@ impl Active {
             return Err(io::Error::last_os_error());
         }
         let thread = unsafe { OwnedHandle::from_raw_handle(thread) };
-        *self.0.lock().unwrap() = Some((thread, file.clone()));
         let handle = file.as_raw_handle();
-        let result = if unsafe { GetFileType(handle) } == FILE_TYPE_CHAR {
+        let character = unsafe { GetFileType(handle) } == FILE_TYPE_CHAR;
+        *self.0.lock().unwrap() = Some((thread, file.clone()));
+        let result = if character {
             // ReadFile handles console input in the console's input code page.
             let mut n = 0;
             if unsafe { ReadFile(handle, buf.as_mut_ptr(), buf.len() as u32, &mut n, null_mut()) } == 0 {

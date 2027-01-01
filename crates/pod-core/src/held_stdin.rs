@@ -12,6 +12,8 @@ use tokio::io::{AsyncRead, ReadBuf};
 use tokio::time::{Instant, Sleep};
 
 mod plain;
+#[cfg(unix)]
+mod ready;
 #[cfg_attr(unix, path = "held_stdin/unix.rs")]
 #[cfg_attr(windows, path = "held_stdin/windows.rs")]
 mod system;
