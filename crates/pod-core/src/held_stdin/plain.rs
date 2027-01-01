@@ -1,7 +1,9 @@
 use super::Movement;
 use std::fs::File;
 use std::future::{Future, poll_fn};
-use std::io::{self, Read};
+use std::io;
+#[cfg(unix)]
+use std::io::Read;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, ready};
@@ -16,6 +18,8 @@ pub(super) struct Reader {
     direct: Option<tokio::io::unix::AsyncFd<Arc<File>>>,
     #[cfg(unix)]
     checked: bool,
+    #[cfg(windows)]
+    active: Arc<super::system::Active>,
     task: Option<ReadTask>,
     bytes: Vec<u8>,
     at: usize,
@@ -39,6 +43,13 @@ impl Reader {
     }
 
     pub(super) async fn settle(&mut self, movement: &mut Movement) {
+        #[cfg(windows)]
+        if let Some(task) = &self.task {
+            task.abort();
+            while !task.is_finished() && !self.active.cancel() {
+                tokio::task::yield_now().await;
+            }
+        }
         let _ = poll_fn(|cx| self.complete(movement, cx)).await;
     }
 
@@ -51,11 +62,12 @@ impl Reader {
     ) -> Poll<io::Result<()>> {
         #[cfg(unix)]
         {
+            use std::io::IsTerminal;
             use std::os::fd::AsRawFd;
             use std::os::unix::fs::FileTypeExt;
             if !self.checked {
                 let ty = file.metadata()?.file_type();
-                if ty.is_fifo() || ty.is_socket() {
+                if ty.is_fifo() || ty.is_socket() || file.is_terminal() {
                     // SAFETY: the registered Arc owns this descriptor until deregistration.
                     self.direct = Some(unsafe {
                         tokio::io::unix::AsyncFd::register_with_interest(file.clone(), tokio::io::Interest::READABLE)
@@ -101,8 +113,13 @@ impl Reader {
                 let mut bytes = std::mem::take(&mut self.bytes);
                 self.at = 0;
                 let len = buf.remaining().min(1024 * 1024);
+                #[cfg(windows)]
+                let active = self.active.clone();
                 self.task = Some(tokio::task::spawn_blocking(move || {
                     bytes.resize(len, 0);
+                    #[cfg(windows)]
+                    let n = active.read(file, &mut bytes);
+                    #[cfg(unix)]
                     let n = file.as_ref().read(&mut bytes);
                     (bytes, n)
                 }));

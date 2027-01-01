@@ -209,17 +209,33 @@ async fn null_is_immediate_eof() {
 async fn named_byte_pipe_previews_then_commits() {
     use std::os::windows::io::FromRawHandle;
     use windows_sys::Win32::{
-        Foundation::INVALID_HANDLE_VALUE, Storage::FileSystem::PIPE_ACCESS_INBOUND, System::Pipes::CreateNamedPipeW,
+        Foundation::INVALID_HANDLE_VALUE,
+        Storage::FileSystem::{FILE_FLAG_OVERLAPPED, PIPE_ACCESS_INBOUND},
+        System::Pipes::CreateNamedPipeW,
     };
     let path = format!(r"\\.\pipe\pod-core-held-{}", std::process::id());
     let name: Vec<_> = path.encode_utf16().chain([0]).collect();
-    let raw = unsafe { CreateNamedPipeW(name.as_ptr(), PIPE_ACCESS_INBOUND, 0, 1, 4096, 4096, 0, std::ptr::null()) };
+    let raw = unsafe {
+        CreateNamedPipeW(
+            name.as_ptr(),
+            PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
+            0,
+            1,
+            4096,
+            4096,
+            0,
+            std::ptr::null(),
+        )
+    };
     assert_ne!(raw, INVALID_HANDLE_VALUE);
     let server = unsafe { File::from_raw_handle(raw) };
     let mut writer = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    let mut refused = HeldStdin::from_file(server.try_clone().unwrap(), Settings::default()).unwrap();
     let mut held = HeldStdin::from_file(server, Settings::default()).unwrap();
     assert_eq!(held.capability(), Capability::Pipe);
     writer.write_all(b"ok").unwrap();
+    assert_eq!(refused.read_u8().await.unwrap(), b'o');
+    refused.said_no().unwrap();
     assert_eq!(held.read_u8().await.unwrap(), b'o');
     held.said_yes().unwrap();
     assert_eq!(held.read_u8().await.unwrap(), b'k');
@@ -278,4 +294,18 @@ async fn strict_hold_waits_for_yes_and_tracks_successful_stdout_counts() {
     input.said_yes().unwrap();
     assert_eq!(input.read_u8().await.unwrap(), b'x');
     assert!(input.movement().taken);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn failure_while_an_accepted_pipe_waits_for_its_first_byte() {
+    let (mut input, _, _writer) = pipe(Settings::default());
+    input.said_yes().unwrap();
+    tokio::select! {
+        biased;
+        _ = input.read_u8() => panic!("pipe is empty"),
+        _ = std::future::ready(()) => {}
+    }
+    let class = tokio::time::timeout(Duration::from_secs(5), input.exit_class(Class::Unavailable)).await.unwrap();
+    assert_eq!(class, Class::Unavailable);
 }

@@ -15,13 +15,13 @@ refused opening has no remote side effects.
 | Linux pipe without usable `tee` | An unsupported or permission-denied probe returns `WaitForYes`. A sandbox that kills a process on the syscall cannot return an error. |
 | Linux or macOS stream socket | `MSG_PEEK` leaves the head queued. There must be one reader. Datagram sockets wait for yes. |
 | macOS pipe | `WaitForYes`. There is no pipe preview. |
-| Unix or Windows regular file | `SeekBack`. A preview read advances the shared file cursor. No seeks back to the initial position. Yes keeps the current position. A duplicate handle observes the advance and rewind. A changed cursor causes an error. Concurrent reads or seeks, file edits and abrupt termination make rollback unreliable. Use a zero limit when these matter. |
+| Unix or Windows regular file | `SeekBack`. A preview read advances the shared file cursor. A refusal seeks back to the initial position. Acceptance keeps the current position. A duplicate handle observes the advance and rewind. A changed cursor causes an error. Concurrent reads or seeks, file edits and abrupt termination make rollback unreliable. Use a zero limit when these matter. |
 | Unix terminal | `WaitForYes`. The line discipline owns the pending input. |
 | Unix `/dev/null` | `Empty`. Immediate EOF. |
 | Closed stdin | Opening returns an error without moving a byte. Open before anything can reuse a closed descriptor. |
 | Windows anonymous pipe | `PeekNamedPipe` previews the byte stream. No read, synchronous or overlapped, is submitted while held. |
 | Windows named pipe | Same preview for a readable byte-type pipe. Message-type and unrecognized handles wait for yes. The caller must have no outstanding reads. With queued bytes the peek alone can hide the writer's close until yes drains them. |
-| Windows console | `WaitForYes`. Console input records have no byte-stream preview. |
+| Windows console | `WaitForYes`. Console input records have no byte-stream preview. After yes, ReadFile uses the console input code page. |
 
 Use `Settings::limit = 0` for `--hold-stdin` or a shared input. A second
 reader can consume bytes between the look and the commit. Comparing the
@@ -36,15 +36,17 @@ A verdict drops the timer. EOF can arrive before the verdict. The program
 must still give the verdict, including after forwarding the last byte.
 
 Use the async reader on a Tokio runtime with I/O and time enabled. Unix
-pipes and sockets read straight into the caller's buffer after yes. Other
+pipes, terminals and sockets read straight into the caller's buffer after yes. Other
 accepted handles use a blocking read on demand. If selection cancels that
-read, await `exit_class` to settle its actual count. This can wait for input
-or writer close. A file preview and its rollback use synchronous file I/O.
+read, await `exit_class` to settle its actual count. Windows requests cancellation and waits for
+completion. A device driver can delay completion. File preview and rollback
+use synchronous file I/O.
 Call `said_no` explicitly to receive seek errors. Drop can only try the rewind.
 
-For podssh proxy and podportal connect the same call sequence applies.
-Here the opening gives a byte count and the verdict arrives independently.
-The caller handles early EOF according to its opening protocol.
+For podssh proxy, pass the target channel verdict. For podportal connect,
+pass the verdict of the requested connection. The relay accepting the outer
+transport can precede either verdict. This example sends one optional
+opening chunk. Map local I/O errors with the same movement record.
 
 ```rust,no_run
 use pod_core::{Class, held_stdin::{HeldStdin, Settings}};
@@ -55,26 +57,32 @@ async fn proxy(
     opening: &mut (impl AsyncWrite + Unpin),
     verdict: impl Future<Output = Result<(), Class>>,
     settings: Settings,
-) -> io::Result<Result<HeldStdin, Class>> {
-    let mut input = HeldStdin::open(settings)?;
+) -> Result<HeldStdin, Class> {
+    let cause = |e: io::Error| Class::of_io(e.kind());
+    let mut input = HeldStdin::open(settings).map_err(cause)?;
     let mut prefix = [0; 1024];
     tokio::pin!(verdict);
-    let answer = tokio::select! {
-        answer = &mut verdict => answer,
-        count = input.read(&mut prefix) => {
-            opening.write_all(&prefix[..count?]).await?;
-            opening.flush().await?;
-            verdict.await
+    let answer = async {
+        tokio::select! {
+            answer = &mut verdict => answer,
+            count = input.read(&mut prefix) => {
+                opening.write_all(&prefix[..count.map_err(cause)?]).await.map_err(cause)?;
+                opening.flush().await.map_err(cause)?;
+                verdict.await
+            }
         }
+    }.await;
+    let failure = match answer {
+        Ok(()) => match input.said_yes() {
+            Ok(()) => return Ok(input),
+            Err(error) => cause(error),
+        },
+        Err(error) => input.said_no().err().map(cause).unwrap_or(error),
     };
-    match answer {
-        Ok(()) => { input.said_yes()?; Ok(Ok(input)) }
-        Err(cause) => {
-            let rollback = input.said_no();
-            let class = input.exit_class(cause).await;
-            rollback?;
-            Ok(Err(class))
-        }
-    }
+    Err(input.exit_class(failure).await)
 }
 ```
+
+Once accepted, keep reading this input. For each stdout write, pass the
+returned count to `input.wrote(n)` before the next await. For a session
+failure return `input.exit_class(cause).await.exit_code()`.

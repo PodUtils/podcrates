@@ -71,3 +71,63 @@ impl Look {
         Ok(())
     }
 }
+
+use std::os::windows::io::{FromRawHandle, OwnedHandle};
+use std::sync::{Arc, Mutex};
+use windows_sys::Win32::{
+    Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle, ERROR_NOT_FOUND},
+    Storage::FileSystem::{FILE_TYPE_CHAR, ReadFile},
+    System::{
+        IO::{CancelIoEx, CancelSynchronousIo},
+        Threading::{GetCurrentProcess, GetCurrentThread},
+    },
+};
+
+/// Keep the pool thread here only while this read can be cancelled.
+#[derive(Default)]
+pub(super) struct Active(Mutex<Option<(OwnedHandle, Arc<File>)>>);
+
+impl Active {
+    pub(super) fn read(&self, file: Arc<File>, buf: &mut [u8]) -> io::Result<usize> {
+        let process = unsafe { GetCurrentProcess() };
+        let mut thread = null_mut();
+        if unsafe { DuplicateHandle(process, GetCurrentThread(), process, &mut thread, 0, 0, DUPLICATE_SAME_ACCESS) }
+            == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        let thread = unsafe { OwnedHandle::from_raw_handle(thread) };
+        *self.0.lock().unwrap() = Some((thread, file.clone()));
+        let handle = file.as_raw_handle();
+        let result = if unsafe { GetFileType(handle) } == FILE_TYPE_CHAR {
+            // ReadFile handles console input in the console's input code page.
+            let mut n = 0;
+            if unsafe { ReadFile(handle, buf.as_mut_ptr(), buf.len() as u32, &mut n, null_mut()) } == 0 {
+                Err(io::Error::last_os_error())
+            } else {
+                Ok(n as usize)
+            }
+        } else {
+            file.as_ref().read(buf)
+        };
+        self.0.lock().unwrap().take();
+        result
+    }
+
+    pub(super) fn cancel(&self) -> bool {
+        let active = self.0.lock().unwrap();
+        let Some((thread, file)) = active.as_ref() else {
+            return false;
+        };
+        // Both kinds of handle are legal. Only this read uses the duplicate.
+        // Hold the lock so the pool cannot reuse the thread during cancellation.
+        if unsafe { CancelSynchronousIo(thread.as_raw_handle()) } != 0 {
+            return true;
+        }
+        if unsafe { CancelIoEx(file.as_raw_handle(), std::ptr::null()) } != 0 {
+            return true;
+        }
+        // NOT_FOUND can mean that the thread is just about to issue its read.
+        io::Error::last_os_error().raw_os_error() != Some(ERROR_NOT_FOUND as i32)
+    }
+}

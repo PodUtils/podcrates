@@ -114,6 +114,7 @@ impl HeldStdin {
     pub fn capability(&self) -> Capability {
         self.capability
     }
+    /// Snapshot of completed reads and reported writes. Settle a cancelled read with `exit_class`.
     pub fn movement(&self) -> Movement {
         self.movement
     }
