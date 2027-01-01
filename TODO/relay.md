@@ -21892,3 +21892,125 @@ A stand-in road that gives each message after 15 s carries 16 sessions, and none
 ```sh
 cargo test -p pod-session -p pod-e2e --all-features
 ```
+
+# T-4730: `pod-session`: one flow of a pair has a window of 12 MiB where the relay takes it
+
+**Source:** the refutation of claimed limits, 2027-01-01.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+The window of one flow of a pair is 6 MiB at most (`PAIR_WINDOW_MAX`), so a flow over 285 ms has 16 to 18 MB/s. With 12 MiB the same path gave 22 to 27 MB/s.
+
+## Premise
+
+- Read: the reason for 6 MiB in `crates/pod-session/src/replay.rs` is a node that ends a session past 8 MiB. The layer behind that queue takes 33 MiB for a slow target and then stops reading (`crates/pod-session/src/pump/down.rs`, `HOLD_MAX`), in the nodes of earlier versions too.
+- Read: the window is three quarters of the queue that the relay publishes, and `podrelay --reverse-queue-mib` takes 1 to 64.
+- Not run: a slow target with more than 8 MiB in flight.
+
+## Approach
+
+First the test of a target that takes nothing for 10 s, with a queue of 16 MiB and a node of `v0.102.0` and of this version. When each session lives, raise the limit to 12 MiB and hold it against `MAX_CAPACITY`. Correct the comment and the README of `pod-relay`.
+
+## Prove
+
+One flow of 256 MiB at 285 ms has 20 MB/s or more with `--reverse-queue-mib 16`. A relay with 8 MiB gives the speed of before.
+
+```sh
+cargo test -p pod-session -p pod-relay --all-features
+```
+
+# T-4731: `podportal`: the sessions of `--resume` go to the new server of `--replace`
+
+**Source:** the refutation of claimed limits, 2027-01-01.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+After `podportal serve --replace` the new server does not know the sessions of `--resume`. A command that runs over one is lost.
+
+## Premise
+
+- Read: the sessions are in a `Keeper` of `pod-session`, which has `hand_over_with` and `take_over`. `Movable` exists for a `TcpStream`, and `--replace` passes a descriptor over a private stream.
+- Read: the new server can die in the first 5 s, and the old one serves again.
+
+## Approach
+
+Hand the sessions over after those 5 s: the state of the layer, the socket of the target, the slot and the name. A session whose target is not open yet stays with the old server until it is. The client sees a line that was lost, and resumes. A server that does not know the hand-over goes on as today.
+
+## Prove
+
+A flow with a running sum in both directions and `--replace` in the middle: the same connection of the target and the right sum, 20 of 20. With the new server killed after 2 s the old one goes on, 20 of 20.
+
+```sh
+cargo test -p pod-portal -p pod-session --all-features
+```
+
+# T-4732: `podrelay`: a restart hands its sockets to the new process
+
+**Source:** the refutation of claimed limits, 2027-01-01.
+**Category:** feature
+**Milestone:** M2
+**Priority:** P3
+**Effort:** L
+**Status:** open
+
+## Problem
+
+A restart of `podrelay` ends the TCP connections that it holds to targets, and with them each flow of a WARP session over HTTP/2.
+
+## Premise
+
+- Read: a resumable layer (`/v1/layer`) lets a client come back to the same process. `pod-session` can hand sessions to another process. `podrelay` does not use it.
+- Read: the sockets of a process that is killed end with it, so this is for a planned restart.
+
+## Approach
+
+At an update the running process gives the sockets of the targets and the state of the layer to the new one, as `podportal` does with its listener. The clients resume.
+
+## Prove
+
+Eight flows over the layer and a restart of the relay in the middle: no flow ends, and each sum is right.
+
+```sh
+cargo test -p pod-relay-serve --all-features
+```
+
+# T-4733: `podrelay`: UDP to a target, for WireGuard over a relay
+
+**Source:** the refutation of claimed limits, 2027-01-01.
+**Category:** research
+**Milestone:** M2
+**Priority:** P2
+**Effort:** M
+**Status:** open
+
+## Problem
+
+WARP over HTTP/2 is one TCP connection through one relay, so the flows in it end with that relay. WARP over WireGuard keeps its state in the guest and at the edge, and a relay carries datagrams alone. `podrelay` has no road for UDP to a target.
+
+## Premise
+
+- Read: Cloudflare describes that the reserved bytes of a WARP packet lead a device with a new address to the same machine. It does not say that TCP flows live on.
+- Read: `UdpHandler` of `crates/pod-relay/src/reverse/udp.rs` carries UDP at the node of a pair.
+- Not measured: a flow in WARP over WireGuard whose path changes. podnet measures it first.
+
+## Approach
+
+When the flow lives over a change of the path, give `podrelay serve` a road for UDP to the targets that its policy allows, with the limits of the TCP road.
+
+## Prove
+
+A download in WARP over WireGuard goes on when its relay is killed and a second one takes the datagrams: the right sum, 5 of 5.
+
+```sh
+cargo test -p pod-relay-serve --all-features
+```

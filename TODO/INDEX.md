@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1794 entries: 243 open, 86 partial, 11 blocked, 1454 done.**
+**1798 entries: 247 open, 86 partial, 11 blocked, 1454 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 17 | 36 | 0 | 399 | 452 |
-| P2 | 117 | 29 | 7 | 771 | 924 |
-| P3 | 109 | 19 | 4 | 278 | 410 |
-| **All** | 243 | 86 | 11 | 1454 | 1794 |
+| P2 | 120 | 29 | 7 | 771 | 927 |
+| P3 | 110 | 19 | 4 | 278 | 411 |
+| **All** | 247 | 86 | 11 | 1454 | 1798 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1841,3 +1841,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4727](relay.md) | P2 | S | M2 | defect | open | `pod-session`, `pod-e2e`: the fixed limits of 30 s follow the road |
 | [T-4728](upkeep.md) | P3 | S | M5 | defect | open | `nightly.yml`: `eight_sessions_of_one_process_share_one_connection_to_the_daemon` meets its limit on riscv64 |
 | [T-4729](upkeep.md) | P3 | S | M5 | defect | open | `pod-link`: `tests/udp_loss.rs` was red one time |
+| [T-4730](relay.md) | P2 | S | M2 | feature | open | `pod-session`: one flow of a pair has a window of 12 MiB where the relay takes it |
+| [T-4731](relay.md) | P2 | M | M4 | feature | open | `podportal`: the sessions of `--resume` go to the new server of `--replace` |
+| [T-4732](relay.md) | P3 | L | M2 | feature | open | `podrelay`: a restart hands its sockets to the new process |
+| [T-4733](relay.md) | P2 | M | M2 | research | open | `podrelay`: UDP to a target, for WireGuard over a relay |
