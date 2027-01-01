@@ -66,6 +66,19 @@ struct Files {
     aside: BTreeMap<OwnerId, u64>,
 }
 
+/// Remove the parts of the writes of `dir` that a stop cut: under the lock no
+/// other process writes one.
+fn drop_parts(dir: &Path) -> io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        if (name.starts_with(".pairs.json-") || name.starts_with(".clock.json-")) && name.ends_with(".tmp") {
+            std::fs::remove_file(&path)?;
+        }
+    }
+    Ok(())
+}
+
 impl State {
     /// The directory `dir`, made when it is missing, closed to others, and
     /// locked.
@@ -74,6 +87,7 @@ impl State {
         files::private_dir(dir).map_err(|e| format!("{shown}: {}", pod_core::text::io_words(&e)))?;
         let lock = FileLock::try_lock(&dir.join("lock"), Mode::Exclusive).map_err(|e| e.chain())?;
         let lock = lock.ok_or_else(|| format!("{shown}: another podrelay uses this directory"))?;
+        drop_parts(dir).map_err(|e| format!("{shown}: {}", pod_core::text::io_words(&e)))?;
         Ok(Arc::new(State { dir: dir.to_path_buf(), events, _lock: lock }))
     }
 

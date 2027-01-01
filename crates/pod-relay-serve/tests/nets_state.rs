@@ -108,9 +108,11 @@ async fn a_restart_in_the_middle_of_a_write_reads_the_old_list() {
     let whole = std::fs::read(file(&dir, OWNER, ".json")).unwrap();
     let part = dir.0.join("nets").join(format!(".{}.json-0123abcd.tmp", owner_id(OWNER).hex()));
     std::fs::write(&part, &whole[..whole.len() / 2]).unwrap();
+    let pairs = dir.0.join(".pairs.json-0123abcd.tmp");
+    std::fs::write(&pairs, b"{").unwrap();
 
     let run = Run::start(&dir).await;
-    assert!(!part.exists(), "the part is gone");
+    assert!(!part.exists() && !pairs.exists(), "the parts are gone");
     let (status, got) = ask(&run.role, OWNER, Ask::Get, LAPTOP, json!({})).await;
     assert_eq!((status, &got["serial"]), (200, &json!(7)));
     run.kill();

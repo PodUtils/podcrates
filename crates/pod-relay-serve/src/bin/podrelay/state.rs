@@ -61,7 +61,9 @@ pub fn install(flags: &Flags, ssh: &mut Ssh, events: Arc<dyn Events>) -> Result<
     };
     let state = State::open(dir, events).map_err(|why| config(format!("--state {why}")))?;
     let read = state.read(ssh.pairs.session_bytes(), served, now_ms());
-    let (pairs, held) = read.map_err(|why| config(format!("--state {why}")))?;
+    let (mut pairs, held) = read.map_err(|why| config(format!("--state {why}")))?;
+    // The queues of the flags, under the ceiling of the daemon.
+    pairs.queues = ssh.pairs.queues.clone();
     let mut words = format!(", the pairs kept in {} ({} now)", dir.display(), pairs.len());
     if let (Some(held), Some(whom)) = (&held, &flags.nets) {
         let (lists, floors) = held.counts();
@@ -169,6 +171,22 @@ mod tests {
         assert_eq!((admits(&key.0), admits(&[0x22; 32])), (Ok(true), Ok(false)));
         std::fs::write(&file, "").unwrap();
         assert!(admits(&key.0).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The pairs of a directory have the queues that the flags made, with
+    /// their ceiling.
+    #[test]
+    fn the_pairs_of_a_state_have_the_queues_of_the_flags() {
+        let dir = std::env::temp_dir().join(format!("podrelay-state-queues-{}", std::process::id()));
+        let mut ssh = Ssh::new(Vec::new(), Arc::new(pod_core::NoEvents)).expect("random bytes");
+        let given = flags(&format!("--reverse-queue-mib 2 --memory-ceiling 64 --state {}", dir.display()));
+        given.limits.put(&mut ssh, given.ceiling()).unwrap();
+        let queues = ssh.pairs.queues.clone();
+        install(&given, &mut ssh, Arc::new(pod_core::NoEvents)).unwrap();
+        assert_eq!(ssh.pairs.queues.one(), 2 << 20);
+        assert!(Arc::ptr_eq(&queues, &ssh.pairs.queues), "the bound of the sum is that of the ceiling");
+        drop(ssh);
         let _ = std::fs::remove_dir_all(dir);
     }
 
