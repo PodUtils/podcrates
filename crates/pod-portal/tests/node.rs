@@ -325,6 +325,31 @@ async fn a_code_of_a_cause_says_that_no_byte_moved() {
     assert!(ended == Some(77) && said.contains("the owner ended the pair"), "{ended:?} {said}");
 }
 
+/// A signal ends the session at the node too: its one place is free for the next
+/// operator at once, though the node keeps a lost one for 10 minutes.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_signal_frees_the_place_of_the_session() {
+    pod_testkit::need_loopback!();
+    let road = Road::start("portal-connect-signal").await;
+    let (_, pair) = road.pair(None);
+    let (port, _) = echo().await;
+    let _node = road.node(&pair, &["--to", &format!("127.0.0.1:{port}"), "--sessions", "1"]);
+    for signal in [libc::SIGHUP, libc::SIGTERM, libc::SIGINT, 0] {
+        let mut operator = road.connect(&pair, Stdio::piped());
+        let mut input = operator.0.stdin.take().unwrap();
+        input.write_all(b"one").unwrap();
+        let read = operator.0.stdout.as_mut().unwrap().read_exact(&mut [0; 3]);
+        assert!(read.is_ok(), "{signal}: {:?}", operator.end());
+        if signal == 0 {
+            drop(input);
+        } else {
+            // SAFETY: a signal to a child that this test holds.
+            assert_eq!(unsafe { libc::kill(operator.0.id() as i32, signal) }, 0);
+        }
+        assert_eq!(operator.end(), (Some(0), String::new()), "{signal}");
+    }
+}
+
 /// The node says the end of its pair as it is now: a renewal moves it, and a
 /// fixed one stays. The state file has it, and says at the end that no operator
 /// reaches the node.

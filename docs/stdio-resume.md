@@ -50,6 +50,11 @@ other program of PodUtils that does the same keeps it too: an operator of
 * A client of SSH writes its first line at once. A target that refuses after the
   session began thus gives 74, with the reason of the node on the error output.
 
+A signal to stop (SIGHUP, SIGTERM, SIGINT) is the end of the input: the node
+hears the end of the session, and its place is free. An SSH client sends one to
+its ProxyCommand. A program that is killed cannot say this: the node then keeps
+the session until its deadline.
+
 A program that keeps this promise must not read ahead. A blocked read can take
 bytes in the moment in which the session fails, and nobody has them then.
 `podportal connect` waits until the input has bytes, and takes them under a lock

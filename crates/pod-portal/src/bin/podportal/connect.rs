@@ -5,6 +5,10 @@
 //! the standard input was read and none of the standard output was written, so
 //! the caller can take another way with the same streams. After the first byte
 //! moved, each failure is 74.
+//!
+//! SIGHUP, which an SSH client sends its ProxyCommand at its exit, SIGTERM and
+//! SIGINT end the input. So the node hears the end of the session, and does not
+//! keep its place for a link that never comes.
 
 use std::io::{self, Read as _, Write as _};
 use std::os::fd::AsRawFd as _;
@@ -12,6 +16,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context as Task, Poll, ready};
+use std::time::Duration;
 
 use pod_core::{Class, Failure, Stage};
 use pod_relay::failure::quiet;
@@ -21,6 +26,7 @@ use pod_relay::reverse::{OperatorLimits, Wire};
 use pod_session::client::Outcome;
 use pod_session::{End, Settings};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
 use zeroize::Zeroizing;
 
@@ -28,6 +34,8 @@ use super::road::{self, WayFlags};
 
 /// The bytes of one read of the standard input.
 const CHUNK: usize = 64 << 10;
+/// How long a session that a signal ends can take for its last bytes.
+const LEAVE: Duration = Duration::from_secs(5);
 
 /// The flags of the operator.
 #[derive(clap::Args, Debug, Clone)]
@@ -63,8 +71,10 @@ struct Input {
 }
 
 impl Input {
-    fn start(gate: Shared) -> io::Result<Input> {
+    /// The input, and what ends it before its own end: an empty part.
+    fn start(gate: Shared) -> io::Result<(Input, mpsc::Sender<io::Result<Vec<u8>>>)> {
         let (send, parts) = mpsc::channel(4);
+        let end = send.clone();
         std::thread::Builder::new().name("stdin".into()).spawn(move || {
             loop {
                 let read = readable().and_then(|()| {
@@ -84,7 +94,7 @@ impl Input {
                 }
             }
         })?;
-        Ok(Input { parts, left: Vec::new(), at: 0 })
+        Ok((Input { parts, left: Vec::new(), at: 0 }, end))
     }
 }
 
@@ -138,8 +148,11 @@ impl AsyncWrite for Output {
     /// the input can go on.
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Task<'_>) -> Poll<io::Result<()>> {
         ready!(Pin::new(&mut self.out).poll_flush(cx))?;
-        // SAFETY: the standard output of this process, which writes nothing more.
-        unsafe { libc::close(1) };
+        // Another file in its place, and not none: the next socket would take a
+        // number that is free.
+        let null = std::fs::OpenOptions::new().write(true).open("/dev/null")?;
+        // SAFETY: two descriptors of this process, which writes nothing more there.
+        unsafe { libc::dup2(null.as_raw_fd(), 1) };
         Poll::Ready(Ok(()))
     }
 }
@@ -166,9 +179,20 @@ pub fn run(flags: &ConnectFlags, given: Option<Zeroizing<String>>) -> Result<i32
     let ended = runtime.block_on(async {
         let settings = Settings { require_layer: true, half_close: true, ..Settings::default() };
         let session = several.start(settings).await.map_err(|e| missed(&e))?;
-        let input = Input::start(gate.clone()).map_err(internal)?;
+        let (input, end) = Input::start(gate.clone()).map_err(internal)?;
         let output = Output { out: tokio::io::stdout(), gate: gate.clone() };
-        carried(session, tokio::io::join(input, output)).await
+        let carried = carried(session, tokio::io::join(input, output));
+        tokio::pin!(carried);
+        tokio::select! {
+            ended = &mut carried => return ended,
+            () = stopped() => {}
+        }
+        let last = async {
+            let _ = end.send(Ok(Vec::new())).await;
+            carried.await
+        };
+        let late = || Failure::new(Stage::Session, Class::Unavailable, "the session did not end after the signal");
+        tokio::time::timeout(LEAVE, last).await.unwrap_or_else(|_| Err(late()))
     });
     // The thread of the input can wait for bytes that nobody wants: from here it
     // takes none.
@@ -188,6 +212,19 @@ pub fn run(flags: &ConnectFlags, given: Option<Zeroizing<String>>) -> Result<i32
             failure,
         )),
         Err(failure) => Err(failure),
+    }
+}
+
+/// Until a signal to stop.
+async fn stopped() {
+    let signals = [SignalKind::hangup(), SignalKind::terminate(), SignalKind::interrupt()].map(signal);
+    let [Ok(mut hangup), Ok(mut terminate), Ok(mut interrupt)] = signals else {
+        return std::future::pending().await;
+    };
+    tokio::select! {
+        _ = hangup.recv() => {}
+        _ = terminate.recv() => {}
+        _ = interrupt.recv() => {}
     }
 }
 
