@@ -85,7 +85,7 @@ async fn another_process_takes_the_preview() {
 async fn append_after_file_preview() {
     let path = std::env::temp_dir().join(format!("held-append-{}", std::process::id()));
     let mut append = File::options().create_new(true).append(true).open(&path).unwrap();
-    let file = File::open(&path).unwrap();
+    let file = File::options().read(true).append(true).open(&path).unwrap();
     std::fs::remove_file(path).unwrap();
     append.write_all(b"a").unwrap();
     let mut held = HeldStdin::from_file(file, Settings::default()).unwrap();
@@ -93,4 +93,18 @@ async fn append_after_file_preview() {
     append.write_all(b"b").unwrap();
     held.said_yes().unwrap();
     assert_eq!(held.read_u8().await.unwrap(), b'b');
+}
+
+#[tokio::test]
+async fn packet_after_stream_bytes_retains_its_last_byte() {
+    let (mut held, _, mut writer) = pipe(Settings::default());
+    held.said_yes().unwrap();
+    writer.write_all(b"x").unwrap();
+    assert_eq!(unsafe { libc::fcntl(writer.as_raw_fd(), libc::F_SETFL, libc::O_DIRECT) }, 0);
+    writer.write_all(&[7; libc::PIPE_BUF]).unwrap();
+    drop(writer);
+    let mut page = [0; libc::PIPE_BUF];
+    held.read_exact(&mut page).await.unwrap();
+    assert_eq!(page[0], b'x');
+    assert_eq!(held.read_u8().await.unwrap(), 7);
 }

@@ -67,8 +67,7 @@ impl Reader {
                 self.checked = true;
             }
             if let Some(fd) = &mut self.direct {
-                movement.taken |= ready!(fd.poll(cx, buf))? != 0;
-                return Poll::Ready(Ok(()));
+                return fd.poll(cx, buf, &mut movement.taken);
             }
         }
         if self.bytes.len() == self.at {

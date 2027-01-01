@@ -123,24 +123,7 @@ impl Look {
                     libc::recv(file.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len(), libc::MSG_DONTWAIT)
                 }),
                 #[cfg(target_os = "linux")]
-                Self::Pipe(read, write) => {
-                    // SPLICE_F_NONBLOCK also protects this drain if a competing reader wins.
-                    let n = count(unsafe {
-                        libc::splice(
-                            file.as_raw_fd(),
-                            std::ptr::null_mut(),
-                            write.as_raw_fd(),
-                            std::ptr::null_mut(),
-                            buf.len(),
-                            libc::SPLICE_F_NONBLOCK,
-                        )
-                    });
-                    if let Ok(n) = n {
-                        movement.taken |= n != 0;
-                        (&*read).read_exact(&mut buf[..n])?;
-                    }
-                    n
-                }
+                Self::Pipe(read, write) => drain(file, read, write, buf, &mut movement.taken),
             };
             let n = match result {
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
@@ -154,4 +137,28 @@ impl Look {
         }
         Ok(())
     }
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn drain(
+    file: &File,
+    mut read: &io::PipeReader,
+    write: &io::PipeWriter,
+    buf: &mut [u8],
+    taken: &mut bool,
+) -> io::Result<usize> {
+    // Split the last packet at the requested byte. A short read could discard its tail.
+    let n = count(unsafe {
+        libc::splice(
+            file.as_raw_fd(),
+            std::ptr::null_mut(),
+            write.as_raw_fd(),
+            std::ptr::null_mut(),
+            buf.len(),
+            libc::SPLICE_F_NONBLOCK,
+        )
+    })?;
+    *taken |= n != 0;
+    read.read_exact(&mut buf[..n])?;
+    Ok(n)
 }

@@ -8,10 +8,7 @@ use tokio::io::{Interest, ReadBuf, unix::AsyncFd};
 
 enum Method {
     #[cfg(target_os = "linux")]
-    Pipe {
-        nonblocking: bool,
-        scratch: Option<(io::PipeReader, io::PipeWriter)>,
-    },
+    Pipe(io::PipeReader, io::PipeWriter),
     Nonblocking,
     Socket,
     CheckReady,
@@ -30,22 +27,6 @@ impl ReadyFile {
             return Ok(None);
         }
         let owned = file.clone();
-        #[cfg(target_os = "linux")]
-        let owned = if ty.is_fifo() {
-            use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-            // dup shares O_NONBLOCK. A separate description leaves the caller's flags alone.
-            let path = format!("/proc/self/fd/{}", file.as_raw_fd());
-            File::options()
-                .read(true)
-                .custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY)
-                .open(path)
-                .ok()
-                .filter(|f| f.metadata().is_ok_and(|m| m.dev() == meta.dev() && m.ino() == meta.ino()))
-                .map(Arc::new)
-                .unwrap_or(owned)
-        } else {
-            owned
-        };
         let flags = unsafe { libc::fcntl(owned.as_raw_fd(), libc::F_GETFL) };
         let method = if ty.is_socket() {
             Method::Socket
@@ -56,7 +37,8 @@ impl ReadyFile {
         };
         #[cfg(target_os = "linux")]
         let method = if ty.is_fifo() {
-            Method::Pipe { nonblocking: matches!(method, Method::Nonblocking), scratch: None }
+            let (read, write) = io::pipe()?;
+            Method::Pipe(read, write)
         } else {
             method
         };
@@ -65,8 +47,12 @@ impl ReadyFile {
         Ok(Some(Self { fd, method }))
     }
 
-    pub(super) fn poll(&mut self, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<usize>> {
-        let budget = ready!(tokio::task::coop::poll_proceed(cx));
+    pub(super) fn poll(
+        &mut self,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+        taken: &mut bool,
+    ) -> Poll<io::Result<()>> {
         let file = self.fd.get_ref().as_ref();
         let raw = file.as_raw_fd();
         loop {
@@ -74,31 +60,7 @@ impl ReadyFile {
             let bytes = buf.initialize_unfilled();
             let read = match &mut self.method {
                 #[cfg(target_os = "linux")]
-                Method::Pipe { nonblocking, scratch } => {
-                    if *nonblocking && bytes.len() >= libc::PIPE_BUF {
-                        (&*file).read(bytes)
-                    } else {
-                        // The writer can enable packet mode. A short read discards its tail.
-                        if scratch.is_none() {
-                            *scratch = Some(io::pipe()?);
-                        }
-                        let (reader, writer) = scratch.as_mut().unwrap();
-                        let n = unsafe {
-                            libc::splice(
-                                raw,
-                                std::ptr::null_mut(),
-                                writer.as_raw_fd(),
-                                std::ptr::null_mut(),
-                                bytes.len(),
-                                libc::SPLICE_F_NONBLOCK,
-                            )
-                        };
-                        usize::try_from(n).map_err(|_| io::Error::last_os_error()).and_then(|n| {
-                            reader.read_exact(&mut bytes[..n])?;
-                            Ok(n)
-                        })
-                    }
-                }
+                Method::Pipe(reader, writer) => super::system::drain(file, reader, writer, bytes, taken),
                 Method::Socket => {
                     let n = unsafe { libc::recv(raw, bytes.as_mut_ptr().cast(), bytes.len(), libc::MSG_DONTWAIT) };
                     usize::try_from(n).map_err(|_| io::Error::last_os_error())
@@ -116,9 +78,9 @@ impl ReadyFile {
             };
             match read {
                 Ok(n) => {
-                    budget.made_progress();
+                    *taken |= n != 0;
                     buf.advance(n);
-                    return Poll::Ready(Ok(n));
+                    return Poll::Ready(Ok(()));
                 }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                     guard.clear_ready();

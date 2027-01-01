@@ -37,10 +37,9 @@ A verdict drops the timer. EOF can arrive before the verdict. The program
 must still give the verdict, including after forwarding the last byte.
 
 Use a Tokio runtime with I/O and time enabled. On Linux the accepted reader
-uses a separate nonblocking pipe descriptor when procfs permits it. A read
-smaller than `PIPE_BUF` uses `splice` to preserve the tail of a packet.
-When reopen fails, all pipe reads use nonblocking splice. The original file
-status flags stay intact. Other accepted handles can need a blocking task.
+moves up to the requested count into a private pipe with nonblocking splice.
+This preserves packet tails, including packets mixed with stream writes.
+The reader does not need procfs. The original file status flags stay intact. Other accepted handles can need a blocking task.
 Await the runner to settle outstanding reads. Windows requests cancellation
 before waiting. A device driver can delay completion. Dropping the runner
 before completion can bypass classification. File rollback on drop is best effort.
