@@ -161,7 +161,9 @@ pub fn shown(status: &Status) -> String {
         "podportal {} (pid {}) on {} since {}{state}",
         status.version, status.pid, status.listen, status.since
     );
-    let _ = writeln!(out, "connections: {} of {} open, {} opened", status.open, status.limit, status.opened_total);
+    // The sessions of `away` have a line of their own and take no place.
+    let here = status.open.saturating_sub(status.away);
+    let _ = writeln!(out, "connections: {here} of {} open, {} opened", status.limit, status.opened_total);
     if status.queue_limit > 0 {
         let (queued, limit, total) = (status.queued, status.queue_limit, status.queued_total);
         let _ = writeln!(out, "queue: {queued} of {limit} wait, {total} waited");

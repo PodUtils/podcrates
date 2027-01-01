@@ -97,7 +97,7 @@ of memory, measured with 1000 of them; the buffers of the kernel come on top.
 ## A session that outlives its WebSocket
 
 `--resume TIME` keeps a session for TIME after its WebSocket broke, for a client
-that asks with `?session=new`: the connection to the target, the slot, and the
+that asks with `?session=new`: the connection to the target, and the
 bytes that the client did not acknowledge. The client comes back with
 `?session=resume`, and no byte is lost. A client that does not ask has a plain
 connection. Give more TIME than the longest silence of the line. A program that
@@ -422,10 +422,11 @@ Computed from the sizes of the buffers, not measured:
 * 32 connections with the default `--max-message` of 1 MiB: 138 MiB, and
   160 MiB for the whole server. This is the worst case, when 32 clients with a
   token each send a message of 1 MiB in fragments at the same time.
-* `--resume` adds 15 MiB for each connection, and 15 MiB for each session whose
-  client is away, of which there can be as many: 4 MiB that the client did not
-  acknowledge, their copy while a resume sends them again, 5 MiB that the target did
-  not take, and the pipes of the layer.
+* With `--resume`, two times as many connections count: as many sessions as
+  `--max-connections` can be away, and their clients come back also to a full
+  server. Each one adds 15 MiB: 4 MiB that the client did not acknowledge, their
+  copy while a resume sends them again, 5 MiB that the target did not take, and the
+  pipes of the layer.
 * 32 connections with `--max-message 256KiB`: 42 MiB, and 64 MiB for the whole
   server.
 * A client that sends messages of 32 KiB: less than 0.5 MiB for each
@@ -460,8 +461,9 @@ listener to a new server ("The replacement of a server"). `reload`, `drain` and
 The result of `status` is `Status`: `version`, `pid`, `since`, `listen`,
 `limit`, `open`, `opened_total`, `ahead`, `ahead_limit`, `ahead_total`,
 `away` and `resume_seconds` (the sessions whose client is away, and how long one
-waits; `open` counts them too, and a login has a place while `open` less `away` is
-under `limit`), `queued`, `queue_limit`, `queued_total` (the logins that wait for a slot now, the
+waits; `open` counts them too and can be over `limit`, and a login has a place while
+`open` less `away` is under `limit`; a session that waits ahead counts in `ahead`
+alone), `queued`, `queue_limit`, `queued_total` (the logins that wait for a slot now, the
 most that can, and those that waited),
 `hung_ended` (the process id of the old server that this one ended, or null),
 `supervisor` and `starts_before` ("A supervisor"),
