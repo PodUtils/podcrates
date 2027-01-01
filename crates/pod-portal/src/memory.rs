@@ -46,7 +46,12 @@ impl Settings {
     /// sends its largest message at the same time. The buffers of the kernel
     /// come on top.
     pub fn memory_most(&self) -> u64 {
-        self.memory_fixed() + self.max_connections as u64 * (BUFFERS + COPIES * self.max_message as u64)
+        self.memory_fixed() + self.max_connections as u64 * (self.buffers() + COPIES * self.max_message as u64)
+    }
+
+    /// The buffers of one connection.
+    fn buffers(&self) -> u64 {
+        BUFFERS + if self.resume.is_zero() { 0 } else { KEPT }
     }
 
     /// What keeps the server under `limit` bytes, when it can hold more.
@@ -56,13 +61,17 @@ impl Settings {
             return None;
         }
         let room = limit.saturating_sub(self.memory_fixed());
-        let connections = room / (BUFFERS + COPIES * self.max_message as u64);
-        let message = (room / self.max_connections.max(1) as u64).saturating_sub(BUFFERS) / COPIES / KIB * KIB;
+        let connections = room / (self.buffers() + COPIES * self.max_message as u64);
+        let message = (room / self.max_connections.max(1) as u64).saturating_sub(self.buffers()) / COPIES / KIB * KIB;
         // Each value is under the one of the settings, which is a `usize`.
         let given = |value: u64| Some(value as usize).filter(|value| *value > 0);
         Some(Fits { most, max_connections: given(connections), max_message: given(message) })
     }
 }
+
+/// What one session keeps for its client with `--resume`: the bytes that a client
+/// did not acknowledge, both ways, and the pipes of its WebSocket.
+const KEPT: u64 = 2 * pod_session::replay::DEFAULT_CAPACITY as u64 + 2 * KIB * KIB;
 
 /// The two buffers of one connection.
 const BUFFERS: u64 = (carry::CHUNK + conn::READ) as u64;
@@ -87,6 +96,13 @@ mod tests {
         assert_eq!(settings.memory_over(settings.memory_most()), None);
         let small = Settings { max_message: 256 << 10, ..settings };
         assert_eq!(small.memory_over(64 * MIB), None);
+    }
+
+    /// A session that waits for its client keeps its bytes.
+    #[test]
+    fn a_server_that_keeps_sessions_needs_more() {
+        let settings = Settings { resume: std::time::Duration::from_secs(600), ..settings() };
+        assert_eq!(settings.memory_most() - self::settings().memory_most(), 32 * 10 * MIB);
     }
 
     /// Each value that is given keeps under the limit, and the next one does

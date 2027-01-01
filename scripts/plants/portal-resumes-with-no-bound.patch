@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/conn.rs b/crates/pod-portal/src/conn.rs
+--- a/crates/pod-portal/src/conn.rs
++++ b/crates/pod-portal/src/conn.rs
+@@ -224,7 +224,7 @@
+     } else {
+         // It takes no slot: its session has one.
+         match layer.resume() {
+-            Some(proving) => (None, Some(proving)),
++            Some(_) => (None, None),
+             None => return full(tcp, Code::Busy, layer::RESUMES, layer::RESUMES).await,
+         }
+     };

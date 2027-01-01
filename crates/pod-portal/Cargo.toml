@@ -38,6 +38,8 @@ pod-core = { workspace = true, features = ["async"] }
 pod-proxy = { workspace = true }
 # The upgrade, the session of a server and its bridge to a raw stream.
 pod-ws = { workspace = true }
+# The sessions that outlive their WebSocket: the resumable layer.
+pod-session = { workspace = true }
 # The parser of the listening sockets of /proc/net/tcp.
 pod-hostprobe = { workspace = true }
 # The digest of a token.

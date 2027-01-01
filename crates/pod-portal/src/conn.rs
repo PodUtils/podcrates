@@ -16,6 +16,8 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
 use crate::code::{Code, Refusal};
+use crate::host::Host;
+use crate::layer::{self, Asked, Layer};
 use crate::note::Note;
 use crate::portal::Portal;
 use crate::state::Slot;
@@ -46,7 +48,7 @@ pub(crate) async fn serve(portal: Arc<Portal>, mut socket: Socket, mut tcp: TcpS
         () = hurried(&portal, &mut socket) => return,
         head = tokio::time::timeout(portal.settings.bounds.head, admitted(&portal, &mut tcp)) => head,
     };
-    let (target, key, pending, lazy) = match head {
+    let (target, key, pending, lazy, asked) = match head {
         Ok(Ok(admitted)) => admitted,
         Ok(Err(Some(refusal))) => {
             portal.refused(&refusal, None, from);
@@ -61,7 +63,12 @@ pub(crate) async fn serve(portal: Arc<Portal>, mut socket: Socket, mut tcp: TcpS
         Ok(Err(None)) | Err(_) => return,
     };
     drop(ticket);
-    let request = Admitted { target, key, pending, from, took: start.elapsed(), whole: Instant::now() };
+    let mut request =
+        Admitted { target, key, pending, from, took: start.elapsed(), whole: Instant::now(), headers: &[] };
+    if let Some(layer) = portal.layer.as_ref().filter(|_| asked != Asked::Plain) {
+        request.headers = if lazy { &[ahead::HEADER, layer::HEADER] } else { &[layer::HEADER] };
+        return Box::pin(kept(&portal, layer, tcp, request, (asked, lazy), &mut socket)).await;
+    }
     let ready = match lazy {
         true => opened_ahead(&portal, tcp, request, &mut socket).await,
         false => opened(&portal, tcp, request, &mut socket).await,
@@ -82,6 +89,8 @@ struct Admitted {
     /// The time from the accept to the whole request, and its end.
     took: Duration,
     whole: Instant,
+    /// The headers of the 101.
+    headers: &'static [(&'static str, &'static str)],
 }
 
 /// The times of a login for the log, in ms.
@@ -164,7 +173,7 @@ async fn reached(portal: &Portal, slot: Slot, target: usize, from: SocketAddr) -
 
 /// Dial the target, then answer the upgrade.
 async fn opened(portal: &Portal, mut tcp: TcpStream, request: Admitted, socket: &mut Socket) -> Option<Ready> {
-    let Admitted { target, key, pending, from, took, whole } = request;
+    let Admitted { target, key, pending, from, took, whole, headers } = request;
     let dialed = async {
         let (slot, queue) = slot(portal, target, from, socket, left(&tcp)).await?;
         let start = Instant::now();
@@ -180,15 +189,67 @@ async fn opened(portal: &Portal, mut tcp: TcpStream, request: Admitted, socket: 
             return None;
         }
     };
-    tcp.write_all(&server::switching(&key)).await.ok()?;
+    tcp.write_all(&server::switching_with(&key, headers)).await.ok()?;
     let steps = Steps { request: millis(took), answer: millis(whole.elapsed()), queue, dial };
     Some(Ready { session: session(portal, tcp, pending, READ), slot, up, ahead: None, steps })
+}
+
+/// Serve a session that outlives its WebSocket, or one more WebSocket of it.
+async fn kept(
+    portal: &Arc<Portal>,
+    layer: &Layer,
+    mut tcp: TcpStream,
+    request: Admitted,
+    (asked, lazy): (Asked, bool),
+    socket: &mut Socket,
+) {
+    let (target, from) = (request.target, request.from);
+    let full = async |tcp, code, open, most| {
+        let refusal = Refusal::full(code, open, most);
+        portal.refused(&refusal, None, from);
+        refuse(tcp, &refusal).await;
+    };
+    if asked == Asked::New && !lazy {
+        let Some(ready) = opened(portal, tcp, request, socket).await else { return };
+        let Ready { session, slot, up, steps, .. } = ready;
+        portal.note(told(portal, &slot, target, from, &steps).with("resume", true));
+        let host = Host::open(portal, target, up, slot);
+        return layer::carry(portal, layer, session, Some(host), None, socket).await;
+    }
+    let (host, proving) = if asked == Asked::New {
+        match portal.state.ahead() {
+            Ok(place) => (Some(Host::waits(portal, target, place, from)), None),
+            Err(open) => return full(tcp, Code::AheadFull, open, portal.settings.max_ahead).await,
+        }
+    } else {
+        // It takes no slot: its session has one.
+        match layer.resume() {
+            Some(proving) => (None, Some(proving)),
+            None => return full(tcp, Code::Busy, layer::RESUMES, layer::RESUMES).await,
+        }
+    };
+    if tcp.write_all(&server::switching_with(&request.key, request.headers)).await.is_ok() {
+        let session = session(portal, tcp, request.pending, READ);
+        layer::carry(portal, layer, session, host, proving, socket).await;
+    }
+}
+
+/// The line of a connection that is open.
+fn told(portal: &Portal, slot: &Slot, target: usize, from: SocketAddr, steps: &Steps) -> Note {
+    Note::info("portal.open")
+        .with("id", slot.id)
+        .with("target", portal.settings.targets[target].name.as_str())
+        .with("from", from.to_string())
+        .with("request_ms", steps.request)
+        .with("answer_ms", steps.answer)
+        .with("queue_ms", steps.queue)
+        .with("dial_ms", steps.dial)
 }
 
 /// Answer the upgrade, wait for the first data, then dial the target. A target
 /// that is not reached is a Close with the word of its refusal.
 async fn opened_ahead(portal: &Portal, mut tcp: TcpStream, request: Admitted, socket: &mut Socket) -> Option<Ready> {
-    let Admitted { target, key, pending, from, took, whole } = request;
+    let Admitted { target, key, pending, from, took, whole, .. } = request;
     let place = match portal.state.ahead() {
         Ok(place) => place,
         Err(open) => {
@@ -246,12 +307,7 @@ async fn run(portal: &Portal, ready: Ready, target: usize, from: SocketAddr, mut
     slot.opened(Arc::new(move || heard.last_heard().elapsed()));
     let name = portal.settings.targets[target].name.as_str();
     let line = |note: Note| note.with("id", slot.id).with("target", name);
-    let mut open = line(Note::info("portal.open"))
-        .with("from", from.to_string())
-        .with("request_ms", steps.request)
-        .with("answer_ms", steps.answer)
-        .with("queue_ms", steps.queue)
-        .with("dial_ms", steps.dial);
+    let mut open = told(portal, &slot, target, from, &steps);
     if let Some((id, waited)) = ahead {
         open = open.with("ahead", id).with("ahead_seconds", waited.as_secs());
     }
@@ -284,7 +340,7 @@ async fn run(portal: &Portal, ready: Ready, target: usize, from: SocketAddr, mut
 }
 
 /// Until a stop that does not wait for a request with no answer.
-async fn hurried(portal: &Portal, socket: &mut Socket) {
+pub(crate) async fn hurried(portal: &Portal, socket: &mut Socket) {
     socket.stopped().await;
     if portal.patient.load(Ordering::SeqCst) {
         std::future::pending::<()>().await;
@@ -309,7 +365,10 @@ fn tune(tcp: &TcpStream, dead_after: Duration) {
 /// first data; else the refusal, or none for a client that left. A head that
 /// is too large or malformed has no token to check: its answer tells nothing of
 /// the state of the server.
-async fn admitted(portal: &Portal, tcp: &mut TcpStream) -> Result<(usize, String, Vec<u8>, bool), Option<Refusal>> {
+async fn admitted(
+    portal: &Portal,
+    tcp: &mut TcpStream,
+) -> Result<(usize, String, Vec<u8>, bool, Asked), Option<Refusal>> {
     let (head, pending): (Request, Vec<u8>) = match read_request_within(tcp, Vec::new(), HEAD).await {
         Ok(read) => read,
         Err(RequestError::Gone(_)) => return Err(None),
@@ -321,7 +380,8 @@ async fn admitted(portal: &Portal, tcp: &mut TcpStream) -> Result<(usize, String
         }
     };
     let (target, key) = portal.settings.admit(&head).map_err(Some)?;
-    Ok((target, key, pending, portal.settings.max_ahead > 0 && ahead::asked(&head)))
+    let lazy = portal.settings.max_ahead > 0 && ahead::asked(&head);
+    Ok((target, key, pending, lazy, layer::asked(&head)))
 }
 
 /// Answer the oldest connection with no whole request, which a newer one cuts.

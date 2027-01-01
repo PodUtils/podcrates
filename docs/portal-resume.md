@@ -1,36 +1,47 @@
-# Resume after a link fails
+# A session that outlives its WebSocket
 
-Proposed interface for T-4600. Enable the mode with `serve --resume TIME`.
-An authenticated client requests the session protocol at upgrade. Confirm
-the version in the 101 (proposed subprotocol: pod-session.v1). Carry the existing pod-session handshake, proof,
-offsets and acknowledgements in binary messages after that response.
-An ordinary upgrade continues to copy raw bytes.
+`podportal serve --resume TIME` (`crates/pod-portal`), and the client of it
+(`crates/pod-dial`). The bytes go over the resumable layer of `crates/pod-session`:
+its records have offsets, and a resume proves the secret of the session.
 
-Use a keeper for each target within the server. Check the token, Origin
-and target name for each link. Use `ws_link::Link` as the carrier.
-Reserve a slot and replay capacity before accepting a new session. Dial
-through the existing owner check once. Store the slot with the target
-stream. A resumed link uses that target, including when all slots are
-occupied. Limit incomplete handshakes separately. Bound replay memory
-across all targets. On link loss, retain the target and its slot until
-the resume deadline. Report the number waiting in JSON status. Release
-the slot on session end or expiry. During drain, keep a bounded deadline
-for held targets. A first implementation requires the client to reach the
-same serving process on reconnect.
+## The upgrade
 
-The keeper implements replay, resume arbitration and expiry. The current
-portal copy owns the slot, stall monitor and byte counts until its
-WebSocket ends. The session layer needs those resources to follow the
-target across links. A WebSocket close ends a link. The session protocol
-carries the half-close of the target and the end of the session. Count bytes
-when the target accepts or supplies them so that replay does not count twice. The default replay capacity is 4 MiB per session.
-Separate keepers need a shared budget. The relay's layer adapter also
-depends on the relay's routing and admission code. These changes span
-admission, accounting, transport, shutdown and a cooperating client.
-Defer implementation. A protocol header alone cannot preserve a stream.
+| The query of the client | The answer of a server with `--resume` |
+| --- | --- |
+| `session=new`, with `dial=lazy` or without | `101` with `X-Podportal-Session: pod-session.v1`, and a new session |
+| `session=resume` | the same `101`, for one more WebSocket of a session |
+| none of them | a plain connection |
 
-Acceptance trial: exchange distinct byte sequences of 64 MiB in each
-direction. Break the carrier for 45 seconds. Resume the same target.
-Check each byte and each half-close. Repeat with a full slot table, an
-expired session and a concurrent reconnect. Verify that expiry returns
-the slot and its replay capacity.
+A server with no `--resume` gives no such header, and the connection is plain. The
+token, the `Origin` and the name of the target are checked for each WebSocket.
+After the `101`, each binary message has bytes of the layer. The server speaks
+first (`GREETING`), and names in it how long it keeps a session.
+
+## The session
+
+* The target and the slot of `--max-connections` belong to the session. A resume
+  takes no slot, so it works on a full server.
+* A session that waits ahead has its handshake done. Its target is dialed at its
+  first byte, as with `dial=lazy` alone.
+* When a WebSocket breaks, the session waits for TIME. The status counts it in
+  `away`, and the log has `portal.away` and `portal.back`.
+* A resume needs the id and the secret, which the first handshake set. At most 64
+  resumes wait with no proof of a session, 30 s each.
+* The end of the client's bytes ends that direction alone. The target sends on.
+* The Close `1001` with `the server stops` or `ahead_over` is final. A client does
+  not come back after it.
+* When the target cannot be reached at the first byte, the end of the session has
+  the word of the refusal, as `busy`.
+
+## The limits
+
+* A client must come back to the same process. After `--replace`, the old server
+  carries its sessions for `--drain`, and the new one does not know them.
+* A session of a client that is gone for good has its slot for TIME.
+* Each session keeps what the other side did not acknowledge: 4 MiB each way at
+  most. `portal.memory` counts 10 MiB for each connection.
+* A client sends its first bytes with the opening of the session, or one round trip
+  later. One that waited ahead has its session open.
+* A dead network is found after 30 s with no byte.
+* An entry in front must pass the query and `X-Podportal-Session`. A client that does
+  not see the header takes the bytes of the layer for those of the target.

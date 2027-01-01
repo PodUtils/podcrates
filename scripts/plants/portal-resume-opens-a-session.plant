@@ -1,0 +1,6 @@
+# A request for a resume opens a new session, with no slot and no target: the test
+# of what a resume needs must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test a_resume_needs_a_session_and_the_token \.\.\. FAILED'
+RUN='cargo test -p pod-portal --test resume -- a_resume_needs_a_session_and_the_token'

@@ -1,0 +1,6 @@
+# A hand-over drops a session between its 101 and its handshake: the test of a
+# hand-over must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test a_hand_over_lets_a_session_open \.\.\. FAILED'
+RUN='cargo test -p pod-portal --test resume -- a_hand_over_lets_a_session_open'

@@ -50,6 +50,12 @@ pub struct Status {
     /// The connections that were opened ahead since the start.
     #[serde(default)]
     pub ahead_total: u64,
+    /// The sessions whose client is away now. Each one has its slot.
+    #[serde(default)]
+    pub away: usize,
+    /// How long such a session waits; 0 when none does.
+    #[serde(default)]
+    pub resume_seconds: u64,
     /// The refusals since the start, for each code.
     pub refused: BTreeMap<String, u64>,
     /// The accepts that failed since the start: no descriptor is left, or
@@ -364,6 +370,8 @@ impl State {
             ahead: inner.ahead,
             ahead_limit: self.ahead_limit,
             ahead_total: inner.ahead_total,
+            away: 0,
+            resume_seconds: 0,
             refused: Code::ALL
                 .iter()
                 .map(|code| (code.name().to_string(), inner.refused.get(code).map_or(0, |r| r.count)))

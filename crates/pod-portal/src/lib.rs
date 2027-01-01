@@ -13,6 +13,9 @@
 //! A client can open a connection ahead of its login, with `?dial=lazy` in the
 //! query of the upgrade: its target is dialed at its first data.
 //!
+//! With [`Settings::resume`], a client can ask for a session that goes on after a
+//! broken WebSocket, with `?session=new` and `?session=resume`.
+//!
 //! A request shows its token before the server tells anything of its state.
 //! A connection with no token yet takes no slot of the open connections. A
 //! head that is too large or malformed is refused with no check of a token:
@@ -22,8 +25,10 @@ mod ahead;
 mod carry;
 mod code;
 mod conn;
+mod host;
 #[cfg(target_os = "linux")]
 mod hung;
+mod layer;
 #[cfg(target_os = "linux")]
 mod listeners;
 mod memory;

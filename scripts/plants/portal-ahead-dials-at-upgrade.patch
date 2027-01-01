@@ -1,13 +1,12 @@
 diff --git a/crates/pod-portal/src/conn.rs b/crates/pod-portal/src/conn.rs
-index 401adc19..d5259d3e 100644
 --- a/crates/pod-portal/src/conn.rs
 +++ b/crates/pod-portal/src/conn.rs
-@@ -272,7 +272,7 @@ async fn admitted(portal: &Portal, tcp: &mut TcpStream) -> Result<(usize, String
+@@ -380,7 +380,7 @@
          }
      };
      let (target, key) = portal.settings.admit(&head).map_err(Some)?;
--    Ok((target, key, pending, portal.settings.max_ahead > 0 && ahead::asked(&head)))
-+    Ok((target, key, pending, portal.settings.max_ahead > 4096 && ahead::asked(&head)))
+-    let lazy = portal.settings.max_ahead > 0 && ahead::asked(&head);
++    let lazy = portal.settings.max_ahead > 4096 && ahead::asked(&head);
+     Ok((target, key, pending, lazy, layer::asked(&head)))
  }
  
- /// Answer the oldest connection with no whole request, which a newer one cuts.
