@@ -207,8 +207,7 @@ impl MasqueSession {
         let Some(udp) = &way.udp else {
             return Err(no_udp("WireGuard", &way.dial.label()));
         };
-        let datagrams = udp.datagrams(peer.endpoint).await?;
-        let (tx, rx, keepalive) = wg::connect(peer, datagrams).await?;
+        let (tx, rx, keepalive) = wg::connect_over(peer, &**udp).await?;
         Ok(Self::of_wg(tx, rx, keepalive))
     }
 

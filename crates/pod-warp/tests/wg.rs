@@ -8,13 +8,15 @@ mod common;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use common::edge::{self, Edge, Route};
-use pod_core::{Class, Dial, Target};
+use pod_core::{BoxFuture, Class, Datagrams, Dial, Failure, RecvMeta, Target, Transmit};
 use pod_testkit::stand;
 use pod_warp::wg::Peer;
-use pod_warp::{MasqueSession, Settings, SystemUdp, Warp, WarpNet, Way};
+use pod_warp::{MasqueSession, Settings, SystemUdp, UdpWay, Warp, WarpNet, Way};
 use pod_wg::standin::{self, DataPath};
 
 /// The bound of each wait: a guard of a hang, five times longer under an
@@ -95,6 +97,73 @@ async fn no_answer_is_a_failure_that_names_the_door() {
     assert!(err.chain().contains("no WireGuard handshake answer"), "{}", err.chain());
     assert!(err.chain().contains(&silent.local_addr().unwrap().to_string()), "{}", err.chain());
     assert_eq!(err.class, Class::Timeout);
+}
+
+/// The UDP of the system, where the first `mute` ports send nothing, and the ports that
+/// were opened.
+struct Ports {
+    mute: usize,
+    opened: AtomicUsize,
+}
+
+impl UdpWay for Ports {
+    fn label(&self) -> String {
+        "ports".into()
+    }
+
+    fn datagrams<'a>(&'a self, door: SocketAddr) -> BoxFuture<'a, Result<Arc<dyn Datagrams>, Failure>> {
+        let nth = self.opened.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            let datagrams = SystemUdp.datagrams(door).await?;
+            Ok(if nth < self.mute { Arc::new(Mute(datagrams)) as Arc<dyn Datagrams> } else { datagrams })
+        })
+    }
+}
+
+#[derive(Debug)]
+struct Mute(Arc<dyn Datagrams>);
+
+impl Datagrams for Mute {
+    fn poll_writable(&self, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        self.0.poll_writable(cx)
+    }
+
+    fn try_send(&self, _: &Transmit<'_>) -> std::io::Result<()> {
+        Ok(())
+    }
+
+    fn poll_recv(
+        &self,
+        cx: &mut Context<'_>,
+        bufs: &mut [std::io::IoSliceMut<'_>],
+        meta: &mut [RecvMeta],
+    ) -> Poll<std::io::Result<usize>> {
+        self.0.poll_recv(cx, bufs, meta)
+    }
+
+    fn local_addr(&self) -> std::io::Result<SocketAddr> {
+        self.0.local_addr()
+    }
+}
+
+/// A way that drops each datagram of one port gets the handshake from the next port, long
+/// before the end of the tries; a port that answers opens no other one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_port_with_no_answer_gives_its_turn_to_the_next() {
+    pod_testkit::need_loopback!();
+    for (mute, opened) in [(0, 1), (1, 2)] {
+        let peer = front_door([0; 3], DataPath::All).await;
+        let ports = Arc::new(Ports { mute, opened: AtomicUsize::new(0) });
+        let way = Way { udp: Some(ports.clone()), ..udp_way() };
+        let session =
+            tokio::time::timeout(limit(), MasqueSession::connect_wg(&peer, &way)).await.expect("in time").unwrap();
+        assert_eq!(ports.opened.load(Ordering::SeqCst), opened);
+        let (mut tx, mut rx) = session.split();
+        let sent = udp_packet(b"one");
+        tx.send_packets(std::slice::from_ref(&sent)).await.unwrap();
+        let packet = tokio::time::timeout(limit(), rx.recv_packet()).await.expect("a packet back").unwrap().unwrap();
+        assert_eq!(&packet[..], &sent[..]);
+    }
 }
 
 /// The stand-in answers a TCP SYN with a SYN-ACK: a dial through the

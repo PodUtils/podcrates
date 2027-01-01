@@ -9059,3 +9059,34 @@ cargo test -p pod-wg -p pod-warp --all-features
 ## Done
 
 2027-01-01. Commit: see `git log --grep T-4734`. `Tunnel` has the rule, and `Received::NoSession` is new. Tests: `crates/pod-wg/src/tunnel/tests.rs`. Measured by podnet at the edge of Cloudflare from Toronto, a new source port in the middle of a download: a new dial works again in 8 of 9 cases, before the change in none of 7 for a minute.
+
+# T-4735: `pod-warp`: a WireGuard handshake with no answer tries another port
+
+**Source:** podnet, 2027-01-01.
+**Category:** defect
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** done
+
+## Problem
+
+Each try of a WireGuard handshake used one port. A way can drop each datagram of one port and carry those of the next one. At the edge of Cloudflare, from Toronto, 6 of 60 starts of WARP over WireGuard failed after 15 s.
+
+## Premise
+
+- Measured by podnet: the start after a failure, from another port, worked each time.
+
+## Approach
+
+With no answer, a new port tries beside the first one after 1, 3 and 7 s. The first answer wins. A port that answers opens no other one.
+
+## Prove
+
+```sh
+cargo test -p pod-warp --all-features
+```
+
+## Done
+
+2027-01-01. Commit: see `git log --grep T-4735`. `wg::connect_over` and `PORTS` are new. Measured by podnet with new ports after 2, 6 and 10 s: 60 of 60 starts, 8 of them by a later port. The times of this commit ran in the tests and not at the edge. Read, not measured: with a round trip of more than 1 s the peer can take a later handshake after the first answer came; T-4734 then makes a new session after 15 s.

@@ -22017,7 +22017,7 @@ WARP over HTTP/2 is one TCP connection through one relay, so the flows in it end
 
 - Read: Cloudflare describes that the reserved bytes of a WARP packet lead a device with a new address to the same machine. It does not say that TCP flows live on.
 - Read: `UdpHandler` of `crates/pod-relay/src/reverse/udp.rs` carries UDP at the node of a pair.
-- Measured by podnet, 2027-01-01, from Toronto with a new source port in the middle of a 10 MB download: 2 of 9 downloads lived before T-4734 and 0 of 9 after it. In most cases another machine of the edge gets the packets, and it does not know the flows.
+- Measured by podnet, 2027-01-01, from Toronto with a new source port in the middle of a 10 MB download: 2 of 10 downloads lived before T-4734 and 0 of 9 after it. In most cases another machine of the edge gets the packets, and it does not know the flows.
 - Not measured: a change of the address, and QUIC with a new path.
 
 ## Approach
