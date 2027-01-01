@@ -189,7 +189,7 @@ async fn a_session_that_waits_for_its_client_keeps_no_login_out() {
     ];
     assert_eq!((served.portal.status().open, served.portal.status().away), (4, 2));
     let answer = ask(served.at, "/ws/vm?session=new", &good()).await.map(drop).unwrap_err();
-    assert_eq!((answer.status, answer.code()), (503, "busy"), "the limit holds for those who are here");
+    assert_eq!((answer.status, answer.code()), (429, "busy"), "the limit holds for those who are here");
 
     let back = shaken(&served, "/ws/vm?session=resume", resume(known.0, known.1)).await.expect("a full server");
     served.until("one is away", |status| status.away == 1).await;
