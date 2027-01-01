@@ -313,10 +313,15 @@ async fn a_code_of_a_cause_says_that_no_byte_moved() {
         let (ended, said, left) = spent(&road, pair, &["--hold-stdin"]);
         assert_eq!((ended, left.as_str()), (Some(code), "SSH-2.0-test\r\n"), "the input is untouched: {said}");
         assert!(!said.contains("cause="), "{said}");
-        // The line was read for the opening: the code makes no promise.
+        // The line was read for the opening: the code makes no promise. A port
+        // that refuses at once can be before the read.
         let (ended, said, left) = spent(&road, pair, &[]);
-        assert_eq!((ended, left.as_str()), (Some(74), ""), "{said}");
-        assert!(said.contains(&format!("cause={cause};")), "{said}");
+        if code == 69 && ended == Some(code) {
+            assert_eq!(left, "SSH-2.0-test\r\n", "{said}");
+        } else {
+            assert_eq!((ended, left.as_str()), (Some(74), ""), "{said}");
+            assert!(said.contains(&format!("cause={cause};")), "{said}");
+        }
         // An input with no byte yet gave none.
         let mut idle = road.connect(pair, Stdio::piped(), &[]);
         let (_open, (ended, said)) = (idle.0.stdin.take(), idle.end());
