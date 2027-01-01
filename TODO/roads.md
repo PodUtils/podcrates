@@ -9058,4 +9058,5 @@ cargo test -p pod-wg -p pod-warp --all-features
 
 ## Done
 
-2027-01-01. Commit: see `git log --grep T-4734`. `Tunnel` has the rule, and `Received::NoSession` is new. Tests: `crates/pod-wg/src/tunnel/tests.rs`. Not proved here: a download through WARP over WireGuard whose path changes (T-4733).
+2027-01-01, commit `efbb3a14a`. `Tunnel` has the rule, and `Received::NoSession` is new. Tests: `a_peer_that_does_not_answer_gets_a_new_handshake` and `a_peer_that_lost_the_session_gets_a_new_handshake_at_once`.
+Not proved here: a download through WARP over WireGuard whose path changes (T-4733).
