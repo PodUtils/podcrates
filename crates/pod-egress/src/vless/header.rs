@@ -12,7 +12,8 @@
 use std::io;
 use std::net::IpAddr;
 use std::pin::Pin;
-use std::task::{Context, Poll, Waker, ready};
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker, ready};
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
@@ -114,6 +115,16 @@ pub struct Answered<S> {
     reader: Option<Waker>,
 }
 
+// A cancelled write must not take the only wake of a pending read.
+struct Both(Waker, Waker);
+
+impl Wake for Both {
+    fn wake(self: Arc<Self>) {
+        self.0.wake_by_ref();
+        self.1.wake_by_ref();
+    }
+}
+
 impl<S: AsyncRead + AsyncWrite + Unpin> Answered<S> {
     pub fn new(inner: S) -> Answered<S> {
         Answered { inner, waiting: Some(Vec::new()), ahead: Vec::new(), at: 0, failed: None, reader: None }
@@ -133,7 +144,14 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Answered<S> {
 
     /// The error of the write of `failed`.
     fn poll_last_word(&mut self, cx: &mut Context<'_>) -> Poll<io::Error> {
-        let said = match self.poll_answer(cx) {
+        let answer = match &self.reader {
+            Some(reader) if !reader.will_wake(cx.waker()) => {
+                let both = Waker::from(Arc::new(Both(reader.clone(), cx.waker().clone())));
+                self.poll_answer(&mut Context::from_waker(&both))
+            }
+            _ => self.poll_answer(cx),
+        };
+        let said = match answer {
             Poll::Ready(Err(AnswerError::Io(_)) | Ok(())) => None,
             Poll::Ready(Err(said)) => Some(said.into_io()),
             Poll::Pending => {
@@ -350,5 +368,31 @@ mod tests {
         for end in [write.await.unwrap().map(|()| 0), read.await.unwrap()] {
             assert!(end.unwrap_err().to_string().contains("refused the ID"));
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_cancelled_write_leaves_the_reader_awake() {
+        let (ours, mut peer) = tokio::io::duplex(64);
+        let (mut reader, mut writer) = tokio::io::split(Answered::new(Closed(ours)));
+        let (ready, waiting) = tokio::sync::oneshot::channel();
+        let read = tokio::spawn(async move {
+            let mut ready = Some(ready);
+            std::future::poll_fn(|cx| {
+                let mut byte = [0];
+                let mut buf = ReadBuf::new(&mut byte);
+                let result = Pin::new(&mut reader).poll_read(cx, &mut buf);
+                if let Some(ready) = ready.take() {
+                    assert!(result.is_pending());
+                    ready.send(()).unwrap();
+                }
+                result.map_ok(|_| byte[0])
+            })
+            .await
+        });
+        waiting.await.unwrap();
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(Pin::new(&mut writer).poll_write(&mut cx, b"x").is_pending());
+        peer.write_all(b"\x00\x00y").await.unwrap();
+        assert_eq!(tokio::time::timeout(LAST_WORD, read).await.unwrap().unwrap().unwrap(), b'y');
     }
 }
