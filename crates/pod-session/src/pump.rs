@@ -361,6 +361,7 @@ where
                     // `CLOSE` is out: the peer answers it with its own. A
                     // stop (a resume on a newer link) cuts the wait short.
                     Written::Closed => match down::remaining(&mut down, &closed, &watch.stop, LINGER).await {
+                        Some(end) if end.far_failure().is_some() => end,
                         Some(End::Closed(_)) => End::LocalEnd,
                         Some(end @ (End::Broken(LinkError::Refused { .. }) | End::LocalEnd)) => end,
                         _ => End::Closing,

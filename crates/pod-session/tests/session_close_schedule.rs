@@ -64,6 +64,11 @@ async fn a_close_already_read_outlives_the_link_timer() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_failed_target_answers_a_local_close() {
+    close_answer(Some("write failed: broken pipe"), false).await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn eof_without_a_close_leaves_the_link_to_resume() {
     close_answer(None, false).await;
 }
