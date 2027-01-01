@@ -74,6 +74,7 @@ where
 {
     let mut buf = vec![0u8; 16 * KIB];
     let mut decoder = Decoder::new();
+    let mut ends = VecDeque::new();
     loop {
         let n = match from.read(&mut buf).await {
             Ok(0) => return "EOF",
@@ -81,13 +82,10 @@ where
             Ok(n) => n,
         };
         let before = left.fetch_sub(n as i64, Ordering::SeqCst);
-        if before <= n as i64 {
-            let _ = to.write_all(&buf[..before.max(0) as usize]).await;
-            return "cap";
-        }
         decoder.push(&buf[..n]);
         while let Some(record) = decoder.next().expect("a relay record") {
             tail.last_read = Some(record.name());
+            ends.push_back((n - decoder.buffered(), record.name()));
             match record {
                 Record::Close { .. } => tail.close_at = Some(start.elapsed()),
                 Record::Data { offset, bytes } => {
@@ -97,10 +95,24 @@ where
                 _ => {}
             }
         }
-        if to.write_all(&buf[..n]).await.is_err() {
-            return "write failed";
+        let limit = n.min(before.max(0) as usize);
+        let mut sent = 0;
+        while sent < limit {
+            match to.write(&buf[sent..limit]).await {
+                Ok(0) | Err(_) => return "write failed",
+                Ok(count) => sent += count,
+            }
+            while let Some(&(end, name)) = ends.front() {
+                if end > sent {
+                    break;
+                }
+                tail.last_forwarded = Some(name);
+                ends.pop_front();
+            }
         }
-        tail.last_forwarded = tail.last_read;
+        if before <= n as i64 {
+            return "cap";
+        }
     }
 }
 
@@ -315,5 +327,24 @@ async fn sessions_at_the_move_under_a_cap_never_meet_it() {
         assert!(moves > 4 * MIB / CAP, "{moves} moves for 4 MiB, with a mark at {move_at} bytes of each link");
         assert!(losses.is_empty(), "no loss, no failed move: {losses:?}; {capped} links met the cap");
         assert_eq!(capped, 0, "no link met the cap of 1 MiB");
+    }
+}
+
+#[tokio::test]
+async fn the_trace_includes_the_record_at_the_exact_cap() {
+    let data = Record::Data { offset: 0, bytes: vec![1] }.to_bytes().unwrap();
+    let mut bytes = data.clone();
+    bytes.extend(Record::Close { reason: String::new() }.to_bytes().unwrap());
+    for (cap, last) in
+        [(0, None), (data.len(), Some("DATA")), (bytes.len() - 1, Some("DATA")), (bytes.len(), Some("CLOSE"))]
+    {
+        let mut output = Vec::new();
+        let mut tail = Tail::default();
+        let left = AtomicI64::new(cap as i64);
+        let end = copy_until(&mut bytes.as_slice(), &mut output, &left, &mut tail, Instant::now()).await;
+        assert_eq!(end, "cap");
+        assert_eq!(output, bytes[..cap]);
+        assert_eq!(tail.last_read, Some("CLOSE"));
+        assert_eq!(tail.last_forwarded, last);
     }
 }
