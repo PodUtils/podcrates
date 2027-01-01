@@ -33,10 +33,10 @@ are the crate's: ring has neither.
 | `Session` | `send_key`, `recv_key`, `local`, `remote`, `send_counter`, `created`; `seal(reserved, packet)` (padded to 16 bytes; an empty packet is a keepalive), `open(message)` (the IP packet, cut at the length of its IP header; empty for a keepalive), `receiver_of(message)`. Its keys are wiped on drop. |
 | `Tunnel` | `new(keys, session, stamps, now)`; `rekey(now)`, `send(packets, now) -> Outgoing`, `receive(message, now) -> Received`, `tick(now)`; `keys()`, `current()`, `rekeying()`. |
 | `Outgoing` | `handshake` (the initiation of a rekey that is due), `messages` (one for each packet). |
-| `Received` | `Packet`, `Keepalive`, `Rekeyed`, `Cookie`, `Ignored`, `Dropped(Error)`. |
+| `Received` | `Packet`, `Keepalive`, `Rekeyed`, `Cookie`, `NoSession`, `Ignored`, `Dropped(Error)`. |
 | `Stamps` | `new(wall, start)`, `next(now)`: the TAI64N timestamp of an initiation. |
 | `MSG_INITIATION`, `MSG_RESPONSE`, `MSG_COOKIE`, `MSG_DATA`; `INITIATION_LEN`, `RESPONSE_LEN`, `COOKIE_REPLY_LEN` | The types and the lengths of the messages. |
-| `REKEY_AFTER` (120 s), `REKEY_TIMEOUT` (5 s), `HANDSHAKE_DEAD` (20 s), `KEEPALIVE` (25 s), `COOKIE_AGE` (115 s) | The timers. |
+| `REKEY_AFTER` (120 s), `REKEY_TIMEOUT` (5 s), `HANDSHAKE_DEAD` (20 s), `SILENT` (15 s), `KEEPALIVE` (25 s), `COOKIE_AGE` (115 s) | The timers. |
 | `Responder` | `new(private, peers)`, `with_entropy(private, peers, entropy)`; `receive(message, from, under_load, now) -> Incoming`, `send(peer, packets, now)`, `tick(now) -> Vec<(peer, message)>`; `public()`, `peers()`, `session(peer)`. `Debug` shows no key. |
 | `Peer` | `public`, `preshared` (`None`: the zero key). `Debug` shows no key. |
 | `Incoming` | `Response { peer, message }`, `CookieReply(message)` (each to send to the source), `Packet { peer, packet }`, `Keepalive { peer }`, `Dropped(Error)` (no answer). |
@@ -50,7 +50,9 @@ are the crate's: ring has neither.
 `Tunnel` is podnet's `State` with the clock of the caller:
 
 * `rekey(now)`: an initiation when the current session is older than
-  `REKEY_AFTER`; the resend of a waiting rekey after `REKEY_TIMEOUT`;
+  `REKEY_AFTER`, when a packet had no answer for `SILENT`, or when the peer
+  says that it does not have the session (`MSG_NO_SESSION`, of the edge of
+  Cloudflare); the resend of a waiting rekey after `REKEY_TIMEOUT`;
   `Error::Dead` when the first initiation of the rekey had no response in
   `HANDSHAKE_DEAD`.
 * `send` seals each packet with the current session, after the rekey that is

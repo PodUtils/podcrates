@@ -19,6 +19,12 @@ pub const REKEY_AFTER: Duration = Duration::from_secs(120);
 pub const REKEY_TIMEOUT: Duration = Duration::from_secs(5);
 /// A handshake with no answer in this time: the path is dead.
 pub const HANDSHAKE_DEAD: Duration = Duration::from_secs(20);
+/// A packet that went out with no message of the peer for this time
+/// (KEEPALIVE_TIMEOUT and REKEY_TIMEOUT): the peer does not have the session.
+pub const SILENT: Duration = Duration::from_secs(15);
+/// The type of the message with which the edge of Cloudflare answers a transport
+/// message of a session that it does not have. It has 16 bytes and no tag.
+pub const MSG_NO_SESSION: u8 = 0xcf;
 /// The persistent keepalive.
 pub const KEEPALIVE: Duration = Duration::from_secs(25);
 
@@ -43,6 +49,10 @@ pub enum Received {
     /// The cookie reply of a responder under load: the next initiation of
     /// the rekey carries its mac2.
     Cookie,
+    /// The peer says that it does not have the session ([`MSG_NO_SESSION`]): the
+    /// rekey is due. The message has no tag, so it starts a handshake and nothing
+    /// else, one in [`REKEY_TIMEOUT`] at most.
+    NoSession,
     /// A message that this tunnel does not take: a response with no rekey,
     /// a transport message for no session, another type.
     Ignored,
@@ -65,6 +75,10 @@ pub struct Tunnel {
     previous: Option<Session>,
     pending: Option<Pending>,
     last_send: Instant,
+    /// The first packet that went out after the last message of the peer.
+    unanswered: Option<Instant>,
+    /// The peer said that it does not have the session.
+    lost: bool,
     stamps: Stamps,
     cookie: Option<Cookie>,
 }
@@ -73,7 +87,17 @@ impl Tunnel {
     /// A tunnel with `session`, whose handshake ended at `now`. `stamps`
     /// gave the timestamp of that handshake: the rekeys go on from it.
     pub fn new(keys: Keys, session: Session, stamps: Stamps, now: Instant) -> Tunnel {
-        Tunnel { keys, current: session, previous: None, pending: None, last_send: now, stamps, cookie: None }
+        Tunnel {
+            keys,
+            current: session,
+            previous: None,
+            pending: None,
+            last_send: now,
+            unanswered: None,
+            lost: false,
+            stamps,
+            cookie: None,
+        }
     }
 
     pub fn keys(&self) -> &Keys {
@@ -98,6 +122,15 @@ impl Tunnel {
         Ok(init)
     }
 
+    /// True when a new session is due: the age of this one, a peer that does not
+    /// answer, or one that lost the session.
+    fn due(&self, now: Instant) -> bool {
+        let age = now.duration_since(self.current.created);
+        age > REKEY_AFTER
+            || (self.lost && age > REKEY_TIMEOUT)
+            || self.unanswered.is_some_and(|since| now.duration_since(since) > SILENT)
+    }
+
     /// A new initiation, or the one that waits when it is new enough. The
     /// message to send, if any. An error when a rekey had no answer in
     /// [`HANDSHAKE_DEAD`].
@@ -112,7 +145,7 @@ impl Tunnel {
                 Ok(Some(m))
             }
             Some(_) => Ok(None),
-            None if now.duration_since(self.current.created) > REKEY_AFTER => {
+            None if self.due(now) => {
                 let init = self.initiate(now)?;
                 let m = init.message.clone();
                 self.pending = Some(Pending { init, first: now, sent: now });
@@ -128,6 +161,9 @@ impl Tunnel {
         let handshake = self.rekey(now)?;
         let reserved = self.keys.reserved;
         let messages = packets.iter().map(|p| self.current.seal(&reserved, p.as_ref())).collect();
+        if packets.iter().any(|p| !p.as_ref().is_empty()) {
+            self.unanswered.get_or_insert(now);
+        }
         self.last_send = now;
         Ok(Outgoing { handshake, messages })
     }
@@ -143,10 +179,14 @@ impl Tunnel {
                     self.previous.as_mut().filter(|s| Some(s.local) == receiver)
                 };
                 let Some(session) = session else { return Received::Ignored };
-                match session.open(message) {
-                    Ok(packet) if packet.is_empty() => Received::Keepalive,
-                    Ok(packet) => Received::Packet(packet),
-                    Err(err) => Received::Dropped(err),
+                let packet = match session.open(message) {
+                    Ok(packet) => packet,
+                    Err(err) => return Received::Dropped(err),
+                };
+                (self.unanswered, self.lost) = (None, false);
+                match packet.is_empty() {
+                    true => Received::Keepalive,
+                    false => Received::Packet(packet),
                 }
             }
             Some(&MSG_RESPONSE) => {
@@ -155,6 +195,7 @@ impl Tunnel {
                     Ok(session) => {
                         let old = std::mem::replace(&mut self.current, session);
                         self.previous = Some(old);
+                        (self.unanswered, self.lost) = (None, false);
                         Received::Rekeyed
                     }
                     Err(err) => {
@@ -177,6 +218,11 @@ impl Tunnel {
                     }
                     Err(err) => Received::Dropped(err),
                 }
+            }
+            // Only an answer to a packet of ours: a stray one starts nothing.
+            Some(&MSG_NO_SESSION) if message.len() == 16 && self.unanswered.is_some() => {
+                self.lost = true;
+                Received::NoSession
             }
             _ => Received::Ignored,
         }

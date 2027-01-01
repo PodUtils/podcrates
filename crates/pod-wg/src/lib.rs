@@ -62,4 +62,6 @@ pub use responder::{
     Responder,
 };
 pub use session::Session;
-pub use tunnel::{HANDSHAKE_DEAD, KEEPALIVE, Outgoing, REKEY_AFTER, REKEY_TIMEOUT, Received, Tunnel};
+pub use tunnel::{
+    HANDSHAKE_DEAD, KEEPALIVE, MSG_NO_SESSION, Outgoing, REKEY_AFTER, REKEY_TIMEOUT, Received, SILENT, Tunnel,
+};

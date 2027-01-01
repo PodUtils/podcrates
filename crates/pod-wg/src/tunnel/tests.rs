@@ -122,3 +122,47 @@ fn a_cookie_reply_puts_mac2_in_the_resend() {
     bad[40] ^= 1;
     assert!(matches!(t.receive(&bad, t0 + secs(128)), Received::Dropped(Error::CookieNotAuthentic)));
 }
+
+/// A peer that answers no packet does not have the session: a new handshake comes after
+/// [`SILENT`], not at the age of the session. An answer, or nothing sent, starts none.
+#[test]
+fn a_peer_that_does_not_answer_gets_a_new_handshake() {
+    let t0 = Instant::now();
+    let (mut t, peer_private) = tunnel(t0);
+    assert!(t.tick(t0 + secs(30)).unwrap().iter().all(|m| m[0] == MSG_DATA), "nothing was sent");
+    t.send(&[[0x45u8; 20]], t0 + secs(31)).unwrap();
+    let mut peer = standin::session(t.current().recv_key);
+    peer.remote = t.current().local;
+    assert!(matches!(t.receive(&peer.seal(&[0; 3], &[]), t0 + secs(40)), Received::Keepalive));
+    assert_eq!(t.rekey(t0 + secs(60)).unwrap(), None, "the peer answered");
+    t.send(&[[0x45u8; 20]], t0 + secs(61)).unwrap();
+    assert!(t.send(&[[0x45u8; 20]], t0 + secs(76)).unwrap().handshake.is_none());
+    let init = t.send(&[[0x45u8; 20]], t0 + secs(77)).unwrap().handshake.expect("16 s with no answer");
+    let (response, ..) = standin::respond(&peer_private, &t.keys().public(), &init);
+    assert!(matches!(t.receive(&response, t0 + secs(77)), Received::Rekeyed));
+    assert_eq!(t.rekey(t0 + secs(100)).unwrap(), None, "the new session has sent nothing");
+}
+
+/// A peer that says that it does not have the session gets a new handshake at once, and
+/// one in [`REKEY_TIMEOUT`] at most. With no packet of ours before it, the message is a stray.
+#[test]
+fn a_peer_that_lost_the_session_gets_a_new_handshake_at_once() {
+    let t0 = Instant::now();
+    let (mut t, peer_private) = tunnel(t0);
+    let mut lost = [0u8; 16];
+    lost[0] = MSG_NO_SESSION;
+    assert!(matches!(t.receive(&lost, t0 + secs(6)), Received::Ignored), "a stray");
+    assert_eq!(t.rekey(t0 + secs(6)).unwrap(), None);
+    t.send(&[[0x45u8; 20]], t0 + secs(7)).unwrap();
+    assert!(matches!(t.receive(&lost[..15], t0 + secs(7)), Received::Ignored));
+    assert!(matches!(t.receive(&lost, t0 + secs(7)), Received::NoSession));
+    let init = t.rekey(t0 + secs(7)).unwrap().expect("an initiation at once");
+    assert!(matches!(t.receive(&lost, t0 + secs(8)), Received::NoSession));
+    assert_eq!(t.rekey(t0 + secs(8)).unwrap(), None, "one initiation in 5 s");
+    let (response, ..) = standin::respond(&peer_private, &t.keys().public(), &init);
+    assert!(matches!(t.receive(&response, t0 + secs(8)), Received::Rekeyed));
+    t.send(&[[0x45u8; 20]], t0 + secs(9)).unwrap();
+    assert!(matches!(t.receive(&lost, t0 + secs(9)), Received::NoSession));
+    assert_eq!(t.rekey(t0 + secs(10)).unwrap(), None, "the session is 2 s old");
+    assert!(t.rekey(t0 + secs(14)).unwrap().is_some());
+}

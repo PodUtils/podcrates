@@ -194,6 +194,13 @@ impl WgRx {
                 Received::Rekeyed => tracing::debug!("a new WireGuard session (rekey)"),
                 Received::Cookie => tracing::debug!("a WireGuard cookie reply: the next try of the rekey has its mac2"),
                 Received::Dropped(err) => tracing::debug!(error = %err, "a WireGuard message is dropped"),
+                Received::NoSession => {
+                    tracing::debug!("the WireGuard peer does not have the session");
+                    let handshake = lock(&self.state).rekey(Instant::now())?;
+                    if let Some(m) = handshake {
+                        self.sock.send(&m).await?;
+                    }
+                }
                 Received::Keepalive | Received::Ignored => {}
             }
         }
