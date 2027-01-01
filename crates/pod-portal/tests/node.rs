@@ -417,6 +417,38 @@ async fn a_signal_in_a_bulk_copy_or_in_the_start_frees_the_place() {
     }
 }
 
+/// A target that sends on, and an operator that ends: its reader goes, as that of
+/// an SSH client that was killed, or a signal comes and nobody reads the output.
+/// The node has the end each time, and its one place is free.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_node_hears_the_end_of_a_session_whose_target_sends_on() {
+    pod_testkit::need_loopback!();
+    let road = Road::start("portal-connect-sends-on").await;
+    let (_, pair) = road.pair(None);
+    let source = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let to = format!("127.0.0.1:{}", source.local_addr().unwrap().port());
+    tokio::spawn(async move {
+        while let Ok((mut tcp, _)) = source.accept().await {
+            tokio::spawn(async move { while tcp.write_all(&[7; 4096]).await.is_ok() {} });
+        }
+    });
+    let _node = road.node(&pair, &["--to", &to, "--sessions", "1"]);
+    for signal in [false, false, true, false] {
+        let mut operator = road.connect(&pair, Stdio::piped(), &[]);
+        let mut out = operator.0.stdout.take().unwrap();
+        out.read_exact(&mut vec![0; 8 * MIB]).unwrap();
+        if !signal {
+            drop(out);
+            assert_eq!(operator.end(), (Some(0), String::new()));
+            continue;
+        }
+        // SAFETY: a signal to a child that this test holds.
+        assert_eq!(unsafe { libc::kill(operator.0.id() as i32, libc::SIGTERM) }, 0);
+        let (ended, said) = operator.end();
+        assert!(ended == Some(74) && said.contains("did not end after the signal"), "{ended:?} {said}");
+    }
+}
+
 /// The node says the end of its pair as it is now: a renewal moves it, and a
 /// fixed one stays. The state file has it, and says at the end that no operator
 /// reaches the node.
