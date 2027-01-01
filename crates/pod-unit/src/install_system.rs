@@ -281,8 +281,8 @@ pub(crate) fn this_secret_closed(path: &Path, account: &str) -> Result<(), Strin
     let sid = sid_of(account)?;
     closed_but_for(path, &file, Others::NoAccess, &[&sid, SERVICE]).map_err(|why| {
         format!(
-            "{why}; give a file that no other may read: icacls \"{shown}\" /setowner \"*S-1-5-32-544\" && icacls \
-             \"{shown}\" /reset && icacls \"{shown}\" /inheritance:r /grant:r \"*S-1-5-18:F\" \"*S-1-5-32-544:F\" \
+            "{why}; give a file that no other may read: icacls \"{shown}\" /setowner \"*S-1-5-32-544\", then icacls \
+             \"{shown}\" /reset, then icacls \"{shown}\" /inheritance:r /grant:r \"*S-1-5-18:F\" \"*S-1-5-32-544:F\" \
              \"*{SERVICE}:R\""
         )
     })

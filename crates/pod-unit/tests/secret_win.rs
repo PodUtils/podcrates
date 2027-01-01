@@ -3,7 +3,6 @@
 
 #![cfg(windows)]
 
-use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -31,8 +30,13 @@ fn a_secret_that_others_can_read_is_refused_and_the_remedy_works() {
         return;
     }
     let (_, remedy) = why.split_once("no other may read: ").expect("a remedy");
-    let ran = Command::new("cmd").raw_arg(format!("/D /S /C \"{remedy}\"")).output().unwrap();
-    assert!(ran.status.success(), "{remedy}: {}", String::from_utf8_lossy(&ran.stderr));
+    for command in remedy.split(", then ") {
+        // PowerShell of Windows: it runs each command, as cmd.exe does.
+        let command = format!("{command}; exit $LASTEXITCODE");
+        let ran = Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &command]).output();
+        let ran = ran.unwrap();
+        assert!(ran.status.success(), "{command}: {}", String::from_utf8_lossy(&ran.stderr));
+    }
     assert_eq!(host.secret_closed(&secret, account), Ok(()));
     assert!(icacls(&secret, &["/grant", "*S-1-5-19:(R)"]));
     let why = host.secret_closed(&secret, account).unwrap_err();
