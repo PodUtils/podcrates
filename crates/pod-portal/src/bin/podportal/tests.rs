@@ -39,10 +39,9 @@ fn each_text_of_the_manual_keeps_the_rules() {
     assert_none(texts(&m));
     assert_none(model(&m));
     let names: Vec<_> = m.commands.iter().map(|c| c.name()).collect();
-    for name in ["serve", "node", "connect", "status", "check-owner", "man"] {
-        assert!(names.iter().any(|n| n == name), "{name} is not a command of the manual: {names:?}");
-    }
-    assert_eq!(names.len(), 7, "{names:?}");
+    let wanted = ["serve", "node", "connect", "status", "check-owner", "man"];
+    let missing: Vec<_> = wanted.into_iter().filter(|name| !names.iter().any(|n| n == name)).collect();
+    assert!(missing.is_empty() && names.len() == 1 + wanted.len(), "{missing:?} of {names:?}");
 }
 
 #[test]
