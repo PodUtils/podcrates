@@ -169,3 +169,11 @@ fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
 fn the_binary_runs_on_the_allocator_that_ships() {
     assert_eq!(pod_alloc::secure_level(), pod_alloc::SHIPS);
 }
+
+#[path = "../../../../pod-manual/tests/common/start.rs"]
+mod start;
+
+#[test]
+fn a_small_command_builds_only_its_arguments() {
+    start::assert_one_command::<super::cli::Cli>(&["podlab", "check", "sample"]);
+}

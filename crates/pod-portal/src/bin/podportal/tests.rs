@@ -271,3 +271,11 @@ fn the_status_for_a_person_has_one_line_for_each_part() {
 fn the_binary_runs_on_the_allocator_that_ships() {
     assert_eq!(pod_alloc::secure_level(), pod_alloc::SHIPS);
 }
+
+#[path = "../../../../pod-manual/tests/common/start.rs"]
+mod start;
+
+#[test]
+fn a_small_command_builds_only_its_arguments() {
+    start::assert_one_command::<super::Cli>(&["podportal", "status", "--json", "--socket", "missing"]);
+}

@@ -129,3 +129,11 @@ fn a_fifo_at_the_manifest_s_path_is_refused_at_once() {
     assert_eq!(err.class(), pod_core::Class::Config);
     assert!(err.why().contains("not a regular file"), "{}", err.why());
 }
+
+#[path = "../../../../pod-manual/tests/common/start.rs"]
+mod start;
+
+#[test]
+fn a_small_command_builds_only_its_arguments() {
+    start::assert_one_command::<super::Cli>(&["pod-trial", "check", "missing", "out"]);
+}

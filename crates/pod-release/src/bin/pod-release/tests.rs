@@ -136,3 +136,11 @@ fn the_rules_of_the_manual_are_the_rules_of_the_parser() {
     assert_eq!(verify.len(), 10, "{verify:?}");
     assert!(rules("sums").contains(&Rule::Excludes { flags: vec!["--all".into(), "FILE".into()] }));
 }
+
+#[path = "../../../../pod-manual/tests/common/start.rs"]
+mod start;
+
+#[test]
+fn a_small_command_builds_only_its_arguments() {
+    start::assert_one_command::<super::Cli>(&["pod-release", "sums", "missing"]);
+}

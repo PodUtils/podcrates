@@ -173,3 +173,11 @@ fn a_file_of_secrets_holds_one_on_each_line_the_current_first() {
 fn the_binary_runs_on_the_allocator_that_ships() {
     assert_eq!(pod_alloc::secure_level(), pod_alloc::SHIPS);
 }
+
+#[path = "../../../../pod-manual/tests/common/start.rs"]
+mod start;
+
+#[test]
+fn a_small_command_builds_only_its_arguments() {
+    start::assert_one_command::<super::Cli>(&["podrelay", "docs", "sample"]);
+}
