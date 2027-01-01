@@ -242,6 +242,48 @@ async fn a_lost_close_still_says_that_a_write_failed() {
     assert!(end.far_failure().is_some(), "{end:?}");
 }
 
+/// A target that takes nothing, and one resume after the other: the far end holds the
+/// window of its client, and not one more for each resume. No byte is lost.
+#[tokio::test]
+async fn the_bytes_held_do_not_grow_with_each_resume() {
+    const WINDOW: usize = 256 * 1024;
+    let session = session(Settings { replay_capacity: WINDOW, ..settings() }).await;
+    let (taken, far, mut app) = (Arc::new(Mutex::new(0)), session.far.clone(), session.app);
+    let count = taken.clone();
+    let writer = tokio::spawn(async move {
+        for at in 0u32..1 << 20 {
+            app.write_all(&at.to_be_bytes().repeat(256)).await.unwrap();
+            *count.lock().unwrap() += 1024;
+        }
+    });
+    let steady = async || loop {
+        let before = *taken.lock().unwrap();
+        sleep(Duration::from_millis(400)).await;
+        if before == *taken.lock().unwrap() {
+            return before;
+        }
+    };
+    for resumes in 1..=6 {
+        timeout(LIMIT, steady()).await.expect("the writer waits");
+        far.roads.lock().unwrap().last().unwrap().send_replace(Road::Cut);
+        let resumed = async {
+            while far.roads.lock().unwrap().len() <= resumes {
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+        timeout(LIMIT, resumed).await.expect("a new link");
+    }
+    let held = timeout(LIMIT, steady()).await.expect("the writer waits");
+    assert!(held <= WINDOW + 4 * PIPE, "{held} bytes are held for a window of {WINDOW}");
+    writer.abort();
+    let mut target = session.target;
+    for at in 0..(held / 1024 - 1) as u32 {
+        let mut got = [0; 1024];
+        timeout(LIMIT, target.read_exact(&mut got)).await.expect("in time").unwrap();
+        assert_eq!(got[..], at.to_be_bytes().repeat(256)[..], "part {at}");
+    }
+}
+
 /// The `ACCEPT` of a new session was lost: its client has no secret to come back with.
 /// The session does not wait for the whole deadline, and one with a client does.
 #[tokio::test]

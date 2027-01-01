@@ -24,7 +24,7 @@ struct Kept {
 impl Kept {
     fn received(&self) -> u64 {
         match &self.state {
-            Some(state) => state.lock().unwrap_or_else(|e| e.into_inner()).received(),
+            Some(state) => state.lock().unwrap_or_else(|e| e.into_inner()).told(),
             None => self.received,
         }
     }

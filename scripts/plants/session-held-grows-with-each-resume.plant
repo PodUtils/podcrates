@@ -1,0 +1,6 @@
+# The handshake of a resume acknowledges the bytes that the application did not take:
+# the test of the bytes held must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test the_bytes_held_do_not_grow_with_each_resume \.\.\. FAILED'
+RUN='cargo test -p pod-session --test session_late -- the_bytes_held_do_not_grow_with_each_resume'

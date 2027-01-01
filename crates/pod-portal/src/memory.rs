@@ -2,7 +2,7 @@
 //! and the settings that keep it under a limit.
 
 use crate::portal::Settings;
-use crate::{carry, conn, quiet};
+use crate::{carry, conn, layer, quiet};
 
 const KIB: u64 = 1024;
 
@@ -69,9 +69,10 @@ impl Settings {
     }
 }
 
-/// What one session keeps for its client with `--resume`: the bytes that a client
-/// did not acknowledge, both ways, and the pipes of its WebSocket.
-const KEPT: u64 = 2 * pod_session::replay::DEFAULT_CAPACITY as u64 + 2 * KIB * KIB;
+/// What one session keeps for its client with `--resume`: the bytes that the client
+/// did not acknowledge, their copy while a resume sends them again, the bytes that the
+/// target did not take, and the pipes of its WebSocket.
+const KEPT: u64 = 2 * pod_session::replay::DEFAULT_CAPACITY as u64 + layer::HOLD as u64 + 2 * KIB * KIB;
 
 /// The two buffers of one connection.
 const BUFFERS: u64 = (carry::CHUNK + conn::READ) as u64;
@@ -102,7 +103,7 @@ mod tests {
     #[test]
     fn a_server_that_keeps_sessions_needs_more() {
         let settings = Settings { resume: std::time::Duration::from_secs(600), ..settings() };
-        assert_eq!(settings.memory_most() - self::settings().memory_most(), 32 * 10 * MIB);
+        assert_eq!(settings.memory_most() - self::settings().memory_most(), 32 * 15 * MIB);
     }
 
     /// Each value that is given keeps under the limit, and the next one does

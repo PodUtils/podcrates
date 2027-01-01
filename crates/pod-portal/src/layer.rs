@@ -19,6 +19,7 @@ use std::time::Duration;
 use pod_core::http1::Request;
 use pod_core::stop::Socket;
 use pod_session::keep::{Keeper, sweep};
+use pod_session::replay::DEFAULT_CAPACITY as WINDOW;
 use pod_session::ws_link::Link;
 use pod_session::{End, OsEntropy, Role, SessionId, far};
 use pod_ws::RelaySession;
@@ -39,6 +40,10 @@ const ASKED: [(&str, Asked); 2] = [("session=new", Asked::New), ("session=resume
 
 /// The header of the 101 of a server that keeps the session.
 pub(crate) const HEADER: (&str, &str) = ("X-Podportal-Session", "pod-session.v1");
+
+/// The most bytes of a client that a session holds for its target: the window of
+/// `pod-dial`, and some more. A client with a larger one is not read past it.
+pub(crate) const HOLD: usize = WINDOW + (1 << 20);
 
 /// The most resumes whose session is not proven yet.
 pub(crate) const RESUMES: usize = 64;
@@ -74,7 +79,7 @@ impl Layer {
     pub(crate) fn of(settings: &Settings) -> Option<Layer> {
         let time = settings.resume;
         // No relay with a bound of its own is between the two ends.
-        let own = pod_session::Settings { resume_deadline: time, ..pod_session::Settings::default() };
+        let own = pod_session::Settings { resume_deadline: time, hold: HOLD, ..pod_session::Settings::default() };
         (!time.is_zero()).then(|| Layer {
             keeper: Arc::new(Keeper::new(time)),
             sweeps: AtomicBool::new(false),

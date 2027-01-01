@@ -50,9 +50,9 @@ minutes.
 
 * **Each end holds a bounded part.** For each direction, the side that sends keeps
   4 MiB that the other side did not acknowledge, and up to 2 MiB in its pipes. The side
-  that receives holds at most the same window for a slow reader. A client of another
-  kind can have a larger window: the server holds 33 MiB of it at most, and does not
-  read more.
+  that receives holds at most the same window for a slow reader, also after many
+  resumes: a resume asks again for the bytes that the reader did not take. The server
+  holds 5 MiB of a client at most, and reads a client with a larger window no more.
 * **A program that writes faster waits.** At 20 MB/s, the 4 MiB and the buffers of the
   kernel are full after less than a second. Then `podportal` reads the target no more,
   the SSH server takes no more output, and the `write` of the program waits. It gets no

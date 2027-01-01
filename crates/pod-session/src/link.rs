@@ -473,15 +473,14 @@ impl Link {
             self.flight.again(peer_received, end);
             let (a, b) = replay.since(peer_received)?;
             let mut offset = peer_received;
+            let size = a.len() + b.len();
+            out.reserve_exact(size + (size / MAX_DATA + 2) * HEAD);
             for chunk in a.chunks(MAX_DATA).chain(b.chunks(MAX_DATA)) {
                 push_data(out, offset, chunk);
                 offset += chunk.len() as u64;
                 again += chunk.len() as u64;
             }
         }
-        // The handshake told the peer this side's received offset: an
-        // acknowledgement in effect.
-        self.acked = self.inbound.received();
         self.heads = 0;
         self.opened = true;
         self.failed = None;

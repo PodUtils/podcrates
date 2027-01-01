@@ -1,0 +1,6 @@
+# A client with no window makes a session hold what it sends: the test of the memory
+# must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test a_client_with_no_window_makes_a_session_hold_what_is_counted \.\.\. FAILED'
+RUN='cargo test -p pod-portal --all-features --test memory -- a_client_with_no_window_makes_a_session_hold_what_is_counted'

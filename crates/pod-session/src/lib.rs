@@ -140,6 +140,11 @@ pub struct Settings {
     pub features: &'static [&'static str],
     /// The capacity of the replay buffer in each direction.
     pub replay_capacity: usize,
+    /// The most bytes of the peer that this end holds for an application that takes
+    /// them slowly; it then reads the link no more. More than the window of each
+    /// peer: its acknowledgements wait behind the bytes. 0: two times
+    /// [`replay::MAX_CAPACITY`] and some more.
+    pub hold: usize,
     /// The most bytes of records that one link carries with no
     /// acknowledgement, the head of each record counted, when fewer than the
     /// buffer's capacity: on the pair's road, under what the
@@ -229,6 +234,7 @@ impl Default for Settings {
         Settings {
             features: FEATURES,
             replay_capacity: replay::DEFAULT_CAPACITY,
+            hold: 0,
             window: None,
             pair_window: replay::PAIR_WINDOW,
             paced: true,
