@@ -10,11 +10,11 @@ two ends, each a process of its own.
 
 It prints one JSON object for each of these:
 
-* the speed from the node and to it, of one stream, of eight streams on eight
-  pairs of one label, and of eight streams on one pair;
 * the memory of podrelay with no pair, with --waiting labelled pairs, and with a
   node at each of them, and the memory of one node;
-* the time of the list and of the revoke of these labels, and what the nodes did.
+* the time of the list and of the revoke of these labels, and what the nodes did;
+* the speed from the node and to it, of one stream, of eight streams on eight
+  pairs of one label, and of eight streams on one pair.
 
 It needs Linux and openssl. It asserts nothing about the numbers.
 """
@@ -43,10 +43,10 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def memory(pid):
+def memory(pid, what="VmRSS"):
     """The resident memory of a process, in KiB."""
     for line in Path(f"/proc/{pid}/status").read_text().splitlines():
-        if line.startswith("VmRSS:"):
+        if line.startswith(f"{what}:"):
             return int(line.split()[1])
     return 0
 
@@ -91,7 +91,8 @@ class Relay:
         self.root, self.port = root, free_port()
         subprocess.run(
             ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "2",
-             "-subj", "/CN=relay.test", "-addext", f"subjectAltName=IP:{HOST},DNS:relay.test",
+             "-subj", "/CN=relay.test", "-addext", "basicConstraints=critical,CA:FALSE",
+             "-addext", f"subjectAltName=IP:{HOST},DNS:relay.test",
              "-keyout", root / "key", "-out", root / "cert"],
             check=True, capture_output=True)
         (root / "secret").write_text(secrets.token_hex(32))
@@ -196,7 +197,8 @@ async def speed(args, relay, way, port, streams, pairs, down):
     results = await asyncio.gather(*copies)
     seconds = max(ended for _, _, ended in results) - started
     relay.ask("POST", "/v1/labels/speed/revoke", {}, relay.owner)
-    codes = [child.wait() for child in nodes]
+    # The loop carries the bytes of the nodes: it must not stop for them.
+    codes = [await asyncio.to_thread(child.wait) for child in nodes]
     print(json.dumps({
         "measure": "speed", "streams": streams, "pairs": pairs, "from": "node" if down else "operator",
         "round_trip_ms": 2 * args.delay, "mib_each": args.mib, "seconds": round(seconds, 2),
@@ -219,6 +221,8 @@ async def waiting(args, relay, way, port):
     rows["relay_kib_nodes"] = memory(pid)
     each = sorted(memory(child.pid) for child in nodes)
     rows["node_kib_middle"] = each[len(each) // 2]
+    each = sorted(memory(child.pid, "RssAnon") for child in nodes)
+    rows["node_kib_own"] = each[len(each) // 2]
     started = time.monotonic()
     listed = [row for name in labels for row in relay.ask("GET", f"/v1/labels/{name}", None, relay.owner)["pairs"]]
     rows["list_ms"] = round(1000 * (time.monotonic() - started), 1)
@@ -239,10 +243,11 @@ async def run(args):
             way = Way(relay.port, args.delay / 2000)
             await way.start()
             port = await target(args.mib * MIB)
+            # First: the buffers of a copy stay in the memory of the relay for a time.
+            await waiting(args, relay, way, port)
             for streams, pairs in ((1, 1), (8, 8), (8, 1)):
                 for down in (True, False):
                     await speed(args, relay, way, port, streams, pairs, down)
-            await waiting(args, relay, way, port)
         finally:
             relay.process.send_signal(signal.SIGKILL)
             relay.process.wait()
