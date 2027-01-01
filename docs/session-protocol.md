@@ -67,9 +67,10 @@ ruling "Coordinator", 2026-11-18): it routes each ask to the session that
 owns it. podrunner is the flagship. There is no order between the
 projects: each repository follows its own work order, and an ask of a
 sibling is an entry in it, as each other entry (the owner's ruling "Each
-project its own order", 2026-12-01). The coordinator writes by COORD issues alone (the
-ruling "COORD only"). Answer the coordinator by a COORD issue
-`(to podcrates)` in your own repository.
+project its own order", 2026-12-01). The coordinator writes by letters through the mailbox of the operator
+session and by session messages, and by a COORD issue where a message must stay public (the ruling "Letters and
+session messages", 2026-12-31). Answer by the same channel; a public answer is a COORD issue `(to podcrates)` in
+your own repository.
 
 A session of a repository of PodUtils can run with no messages to the
 other sessions. GitHub issues are then the channel, and each session

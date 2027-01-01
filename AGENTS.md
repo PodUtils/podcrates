@@ -31,10 +31,10 @@ Each repository of PodUtils follows its own work order: here it is
 `TODO/PROGRESS.md`. An ask of another session is an entry in that order,
 as each other entry (the owner's ruling "Each project its own order",
 `docs/decisions.md`). The session of podcrates coordinates the sessions
-of PodUtils by COORD issues alone (the owner's rulings "Coordinator" and
-"COORD only", `docs/decisions.md`). Any repository under `PodUtils` (all
-27 tool and library repositories, including `podrunner`, `podssh`,
-`podnet`, `podvm`, `static-pkgs` and `podos`) communicates by
+of PodUtils (the owner's ruling "Coordinator", `docs/decisions.md`). The
+sessions talk by letters through the mailbox of the operator session and
+by session messages (the owner's ruling "Letters and session messages").
+What must stay public goes into a COORD issue,
 `COORD-NNN: subject (to OTHER)` or `(to all)` (`docs/session-protocol.md`).
 `docs/HANDOFF.md` gives the first steps of the coordinator.
 
