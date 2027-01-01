@@ -230,6 +230,10 @@ pub fn again_at_once(served: bool, last: Option<Instant>, now: Instant) -> bool 
 /// A socket that this node lost with no Close is its own: the node asks the
 /// relay to replace it (`?replace=1`), so a relay that holds it answers
 /// no `409`. While it runs, the node renews its pair ([`Settings::renew`]).
+///
+/// Inside `pod_core::backoff::with_retry_wake`, the program can end a wait of the
+/// backoff early, as when the network of the host is back; not the wait that the
+/// relay asked for, nor the one of a `409`.
 pub async fn run<H, F>(config: &mut NodeConfig<'_>, handler: Arc<H>, stop: F) -> Exit
 where
     H: Handler,
@@ -416,7 +420,9 @@ where
             // A stream that ended for good: a new socket meets the same end.
             Err(ConnectError::Ended(why)) => return Exit::Unusable(why),
             Err(e) => {
-                asked = e.retry_after();
+                // A `429` with no time is a wait of the relay's too.
+                let limited = matches!(e, ConnectError::Refused { status: 429, .. });
+                asked = e.retry_after().or(limited.then_some(Duration::ZERO));
                 let why = unreached(&e);
                 config.settings.steps.tell(Step::Down { why: why.clone(), by: By::Connect(e) });
                 failed = Some(why);
@@ -445,13 +451,21 @@ where
                     continue;
                 }
                 retry = retry.saturating_add(1);
+                // The wait that the relay asked for, and the window of a `409`.
+                let keeps_time = asked.is_some() || window.is_some();
                 let asked = asked.map_or(Duration::ZERO, |a| a.min(crate::gate::RETRY_AFTER_MOST));
                 let wait = crate::open::backoff(retry).max(asked).min(window.unwrap_or(Duration::MAX));
                 if let (Some(say), Some(why)) = (config.say, ended.as_ref().or(failed.as_ref())) {
                     say(format!("{why}; connecting again in {:.1} s", wait.as_secs_f64()));
                 }
+                let pause = async {
+                    match keeps_time {
+                        true => tokio::time::sleep(wait).await,
+                        false => pod_core::backoff::retry_pause(wait).await,
+                    }
+                };
                 tokio::select! {
-                    () = tokio::time::sleep(wait) => {}
+                    () = pause => {}
                     () = &mut stop => return Exit::Stopped,
                 }
             }

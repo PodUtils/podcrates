@@ -1,0 +1,12 @@
+diff --git a/crates/pod-relay/src/reverse/node.rs b/crates/pod-relay/src/reverse/node.rs
+--- a/crates/pod-relay/src/reverse/node.rs
++++ b/crates/pod-relay/src/reverse/node.rs
+@@ -458,7 +458,7 @@ where
+                 }
+                 retry = retry.saturating_add(1);
+                 // The wait that the relay asked for, and the window of a `409`.
+-                let keeps_time = asked.is_some() || window.is_some();
++                let keeps_time = window.is_some();
+                 let asked = asked.map_or(Duration::ZERO, |a| a.min(crate::gate::RETRY_AFTER_MOST));
+                 let wait = crate::open::backoff(retry).max(asked).min(window.unwrap_or(Duration::MAX));
+                 if let (Some(say), Some(why)) = (config.say, ended.as_ref().or(failed.as_ref())) {

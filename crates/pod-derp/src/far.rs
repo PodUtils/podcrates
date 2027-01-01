@@ -315,10 +315,12 @@ pub async fn serve_roaming<A, O, F>(
         }
         let now = tokio::time::Instant::now();
         let wait = tries.wait(now);
-        if !tries.restarting(now) {
+        if tries.restarting(now) {
+            tokio::time::sleep(wait).await;
+        } else {
             node.say(Event::info(RETRY, format!("connecting again in {} ms", wait.as_millis())));
+            pod_core::backoff::retry_pause(wait).await;
         }
-        tokio::time::sleep(wait).await;
     }
 }
 

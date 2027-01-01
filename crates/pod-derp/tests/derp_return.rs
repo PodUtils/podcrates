@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use pod_core::Event;
+use pod_core::backoff::{RetryWake, with_retry_wake};
 use pod_core::entropy::OsEntropy;
 use pod_derp::dial::Dial;
 use pod_derp::far::{self, Roam};
@@ -14,7 +15,7 @@ use pod_derp::{Dialer, Names, Node, Secret, Server, Ticket};
 use pod_identity::PublicKey;
 use pod_session::{Ask, Settings, client, keep::Keeper};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tokio::time::{Instant, sleep, timeout};
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -31,6 +32,8 @@ struct Road {
     task: tokio::task::JoinHandle<()>,
     /// The other servers hang, in place of a refusal.
     hang: Arc<AtomicBool>,
+    /// Ends the pause of the node between two tries.
+    back: Arc<Notify>,
 }
 
 impl Drop for Road {
@@ -91,8 +94,19 @@ impl Road {
         });
         let settings = Settings { features: pod_derp::FEATURES, ..Settings::default() };
         let keeper = Arc::new(Keeper::new(settings.resume_deadline));
-        let task = tokio::spawn(far::serve_roaming(node, roam, Some(first), settings, 64 << 20, echo, keeper));
-        Self { home, away, dials, dial, ticket, other, moved, events, task, hang }
+        let back = Arc::new(Notify::new());
+        let wake: RetryWake = {
+            let back = back.clone();
+            Arc::new(move |usual| {
+                let back = back.clone();
+                Box::pin(async move {
+                    let _ = timeout(usual, back.notified()).await;
+                })
+            })
+        };
+        let serving = far::serve_roaming(node, roam, Some(first), settings, 64 << 20, echo, keeper);
+        let task = tokio::spawn(with_retry_wake(wake, serving));
+        Self { home, away, dials, dial, ticket, other, moved, events, task, hang, back }
     }
 
     fn down(&self) {
@@ -374,4 +388,31 @@ async fn one_mib_in_flight_across_promotion() {
     .await
     .unwrap();
     assert!(back == bytes);
+}
+
+/// The network of the host is back in the middle of a long pause: the program ends
+/// the pause, and the node is at its server at once.
+#[tokio::test(start_paused = true)]
+async fn a_pause_that_the_program_ends_brings_the_node_back_at_once() {
+    let mut road = Road::start(true).await;
+    road.down();
+    sleep(200 * SECOND).await;
+    while road.dials.try_recv().is_ok() {}
+    // This try fails too: the pause after it is 15 s or more.
+    road.dials.recv().await.unwrap();
+    sleep(SECOND).await;
+    road.home.refuses.store(false, Ordering::SeqCst);
+    assert!(timeout(5 * SECOND, road.dials.recv()).await.is_err(), "no try in the pause");
+    road.back.notify_waiters();
+    timeout(SECOND, road.dials.recv()).await.expect("a try at once").unwrap();
+    exchange_at_home(&road).await;
+}
+
+/// A session over the first server.
+async fn exchange_at_home(road: &Road) {
+    let servers = vec![road.ticket.server.clone()];
+    let dialer =
+        Dialer::with_servers(&road.ticket, servers, road.dial.clone(), Arc::new(|_: Event| {}), Names::default());
+    let link = timeout(5 * SECOND, dialer.unwrap().link()).await.expect("in time");
+    assert!(link.is_ok(), "the node is at its server");
 }

@@ -1,8 +1,8 @@
 diff --git a/crates/pod-relay/src/reverse/node.rs b/crates/pod-relay/src/reverse/node.rs
-index f941ba7..1c587a4 100644
+index 8f7039fc2..44381e9dc 100644
 --- a/crates/pod-relay/src/reverse/node.rs
 +++ b/crates/pod-relay/src/reverse/node.rs
-@@ -166,7 +166,8 @@ pub const AT_ONCE_EVERY: Duration = Duration::from_secs(10);
+@@ -207,7 +207,8 @@ pub const AT_ONCE_EVERY: Duration = Duration::from_secs(10);
  /// and a fault of one frame are no overload; and once each [`AT_ONCE_EVERY`]
  /// at most, `last` being when it last went at once.
  pub fn again_at_once(served: bool, last: Option<Instant>, now: Instant) -> bool {
@@ -11,4 +11,4 @@ index f941ba7..1c587a4 100644
 +    false
  }
  
- /// How a socket that served ended, in the words of the node's line: the
+ /// Run the node until it ends; reconnect after a broken socket, at once the

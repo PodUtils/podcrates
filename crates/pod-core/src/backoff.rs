@@ -6,6 +6,11 @@ use std::time::Duration;
 
 use rand::RngExt;
 
+#[cfg(feature = "async")]
+mod wake;
+#[cfg(feature = "async")]
+pub use wake::{RetryWake, retry_pause, with_retry_wake};
+
 /// The time limit of one connection attempt.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 
