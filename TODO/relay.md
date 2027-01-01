@@ -21161,7 +21161,7 @@ cargo test -p pod-e2e --all-features
 
 ## Premise
 
-- Read: `crates/pod-derp/src/client/said.rs:36` says "replace(&server.host".
+- Read at v0.102.0: `Why::failed` of `pod-derp` replaces the host in the whole text of the reason.
 - Not measured: a reason that this spoils.
 
 ## Approach
