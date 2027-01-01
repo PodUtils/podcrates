@@ -47,6 +47,10 @@ pub fn open(e: &OpenError) -> (Stage, Class) {
 /// error of this crate gives the two: `Failure::from(e)`,
 /// [`NotStarted::stage_and_class`](crate::reverse::several::NotStarted::stage_and_class).
 pub fn quiet(stage: Stage, class: Class) -> String {
+    if let (Stage::Tls, Class::Refused) = (stage, class) {
+        return "this host does not trust the certificate of the relay: its name, its time or its CA (tls, refused)"
+            .into();
+    }
     let part = match stage {
         Stage::Proxy => "the proxy",
         Stage::Dns => "the resolver of names",
