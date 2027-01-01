@@ -189,14 +189,21 @@ pub struct Node {
 
 impl Node {
     /// A node that lets in each operator whose key proves itself: the relay's
-    /// connect token decided who reaches it. Its door is its own: give it the
-    /// door of the process with an admission that can change.
+    /// connect token decided who reaches it. Its door is its own: use
+    /// [`Node::new`] for an admission that can change.
     pub fn open_to_all(identity: Arc<Identity>, events: Arc<dyn Events>) -> Node {
-        let admit: Arc<Admit> = Arc::new(|_: &PublicKey, _: &Ask| Ok(()));
+        Node::new(identity, Arc::new(|_: &PublicKey, _: &Ask| Ok(())), Door::new(), events)
+    }
+
+    /// A node that lets in the operators of `admit`, and asks it again for each
+    /// open session at each change of `door`, the one of the process. It reads
+    /// no credential, asks no person, has no documents of the net and seals
+    /// messages of [`MAX_DATA`]. Its tokens and its holds are its own.
+    pub fn new(identity: Arc<Identity>, admit: Arc<Admit>, door: Arc<Door>, events: Arc<dyn Events>) -> Node {
         Node {
             identity,
             admit,
-            door: Door::new(),
+            door,
             events,
             redeem: None,
             vouched: None,

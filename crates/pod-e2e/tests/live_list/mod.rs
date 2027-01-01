@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use pod_core::{Event, Events};
 use pod_e2e::Ask;
-use pod_e2e::ends::{Admit, Credential, Issued, Node, Redeem, Redemption};
+use pod_e2e::ends::{Admit, Credential, Door, Issued, Node, Redeem, Redemption};
 use pod_identity::{Identity, PublicKey};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
@@ -32,7 +32,7 @@ impl List {
         let (asked, kept) = (list.clone(), said.clone());
         let admit: Arc<Admit> = Arc::new(move |key: &PublicKey, ask: &Ask| asked.answer(key, ask));
         let events: Arc<dyn Events> = Arc::new(move |event: Event| kept.0.lock().unwrap().push(event));
-        let node = Node { admit, ..Node::open_to_all(Arc::new(Identity::from_seed(&[2; 32])), events) };
+        let node = Node::new(Arc::new(Identity::from_seed(&[2; 32])), admit, Door::new(), events);
         (list, node, said)
     }
 

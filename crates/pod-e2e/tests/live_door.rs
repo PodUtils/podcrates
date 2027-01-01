@@ -67,6 +67,21 @@ async fn a_removed_key_ends_its_open_session_and_its_target_closes() {
     assert!(ended[0].contains(live_list::REMOVED), "the reason: {ended:?}");
 }
 
+/// Two roads of a process, each with a node of its own from `Node::new`, and one
+/// door: a change of the list ends the session on each road.
+#[tokio::test]
+async fn the_nodes_of_one_door_hear_one_change() {
+    let (list, first, said) = List::node();
+    let second = Node::new(identity(2), first.admit.clone(), first.door.clone(), first.events.clone());
+    let sessions = [open(&first, 1, None).await, open(&second, 1, None).await];
+    list.remove(identity(1).public());
+    assert_eq!(first.door.changed(), 2);
+    for session in sessions {
+        ends_whole(session).await;
+    }
+    assert_eq!(said.of(EVENT_ENDED).len(), 2);
+}
+
 /// Both sessions ask again at one change, and one alone ends. The session
 /// that stays asked before it carried the bytes that came after the change.
 #[tokio::test]
