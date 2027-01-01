@@ -97,6 +97,28 @@ enum Next {
     Rest,
 }
 
+/// Limit the wait for a record. Once CLOSE arrives, only the application can hold delivery.
+pub(super) async fn remaining(
+    read: impl Future<Output = End>,
+    closed: &Notify,
+    stop: &Notify,
+    limit: std::time::Duration,
+) -> Option<End> {
+    tokio::pin!(read);
+    let until_close = async {
+        tokio::select! {
+            biased;
+            end = &mut read => Some(end),
+            () = closed.notified() => Some(read.await),
+            () = tokio::time::sleep(limit) => None,
+        }
+    };
+    tokio::select! {
+        end = until_close => end,
+        _ = stop.notified() => Some(End::Stopped),
+    }
+}
+
 /// Read the link until it ends, and give the application each new byte.
 /// `heard` is when the far end's last bytes came on this link; `hearing`,
 /// the same across the session's links, for a notice of silence.
@@ -115,6 +137,7 @@ pub(super) async fn run<W, R>(
     hearing: &Hearing,
     watch: &Watch,
     shut: &mut bool,
+    closed: &Notify,
 ) -> End
 where
     W: AsyncWrite + Unpin,
@@ -173,6 +196,7 @@ where
                 }
                 Ok(Event::Reply(record)) => outbox.reply(record),
                 Ok(Event::Closed(reason)) => {
+                    closed.notify_one();
                     return after_delivery(app, undelivered, state, End::Closed(reason)).await;
                 }
                 Ok(Event::Retired) => return End::Retired,

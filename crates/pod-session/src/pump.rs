@@ -300,6 +300,7 @@ where
     let mut retired = false;
     let end = {
         let up = up::run(&mut app_r, again, data_tx, state, (&room, &waits, &outbox), watch, ended_before);
+        let closed = Notify::new();
         let down = down::run(
             &mut app_w,
             &mut link_r,
@@ -312,6 +313,7 @@ where
             hearing,
             watch,
             app_shut,
+            &closed,
         );
         let writer = outbox::write(&mut link_w, &mut data_rx, &outbox, state, watch, hearing);
         let beat = async {
@@ -358,26 +360,16 @@ where
                 written = &mut writer => break match written {
                     // `CLOSE` is out: the peer answers it with its own. A
                     // stop (a resume on a newer link) cuts the wait short.
-                    Written::Closed => tokio::select! {
-                        end = tokio::time::timeout(LINGER, &mut down) => match end {
-                            Ok(End::Closed(_)) => End::LocalEnd,
-                            Ok(end @ (End::Broken(LinkError::Refused { .. }) | End::LocalEnd)) => end,
-                            // No answer: a resume sends the `CLOSE` again.
-                            _ => End::Closing,
-                        },
-                        _ = watch.stop.notified() => End::Closing,
+                    Written::Closed => match down::remaining(&mut down, &closed, &watch.stop, LINGER).await {
+                        Some(End::Closed(_)) => End::LocalEnd,
+                        Some(end @ (End::Broken(LinkError::Refused { .. }) | End::LocalEnd)) => end,
+                        _ => End::Closing,
                     },
-                    // The write side failed, but what came before it still
-                    // waits to be read: the peer's last bytes, its `CLOSE`.
-                    Written::Failed(e) => tokio::select! {
-                        end = tokio::time::timeout(DRAIN, &mut down) => match end {
-                            Ok(end @ (End::Closed(_) | End::Retired | End::Broken(_) | End::LocalEnd)) => end,
-                            // The link's own cause (a relay's Close with its
-                            // code) says more than the write that it broke.
-                            Ok(end @ End::Lost(Some(_))) => end,
-                            _ => End::Lost(Some(e)),
-                        },
-                        _ = watch.stop.notified() => End::Stopped,
+                    // Read the last records that came before the write failed.
+                    Written::Failed(e) => match down::remaining(&mut down, &closed, &watch.stop, DRAIN).await {
+                        Some(end @ (End::Closed(_) | End::Retired | End::Broken(_) | End::LocalEnd | End::Stopped)) => end,
+                        Some(end @ End::Lost(Some(_))) => end,
+                        _ => End::Lost(Some(e)),
                     },
                     // Only `finish` asks the writer to stop.
                     Written::Finished => End::Stopped,
