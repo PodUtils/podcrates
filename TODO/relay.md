@@ -15170,7 +15170,7 @@ a way out is as before. Tests:
 
 ## Premise
 
-- Read: the ask; `crates/pod-session/src/client.rs:268` says "let found = Found::Plain { first: first.first().copied() };" and the next line gives back `Ok(Client { .. })`.
+- Read: the ask; `crates/pod-session/src/client.rs:303` says "let found = Found::Plain { first: first.first().copied() };" and the next line gives back `Ok(Client { .. })`.
 
 ## Approach
 
