@@ -22074,3 +22074,34 @@ Raise the default to 168 hours, and publish it as `max_session_ms`. Let the move
 ```sh
 cargo test -p pod-relay-serve -p pod-relay-core -p pod-session --all-features
 ```
+
+# T-4737: `podrelay`, `pod-relay`: a quiet or half-closed session does not end after seconds
+
+**Source:** the operator of the public relays, 2027-01-01.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** M
+**Status:** open
+
+## Problem
+
+A forward session with no payload ends after 180 s, one of the split HTTP road after 60 s, and a session with one side closed 15 s after the last byte. A quiet login ends. A command that works for a minute after the end of its input loses its answer.
+
+## Premise
+
+- Read: `--idle` and `IDLE_TIMEOUT` of `pod-relay-serve`, `HALF_CLOSE_IDLE_MS` of the contract, `EOF_IDLE` (15 s) and `HALF_CLOSE_IDLE` (2 s) of `crates/pod-relay/src/reverse`. No text gives a reason for the numbers.
+- Read: a reason for an end is a client that left and said nothing.
+- Not measured: the two constants of `pod-relay` with a command that answers late.
+
+## Approach
+
+First a test for each road: the input ends, the command answers after 60 s, and each byte arrives. Then give each number a reason or take it out: a forward session ends for silence after 24 hours, and a client that left is found by the pings of the relay. Change the contract, the vectors and `docs/relay-limits.md` with the code. The default relay changes its own numbers on 2027-01-02. The facts and vectors that then differ: `relay-facts.json`, `middlewares.json` and the documents of the ssh Worker and middleware in `crates/pod-relay-core/vectors`.
+
+The forward road has a word for the end of the input: `?end=frame` (`crates/pod-relay-core/src/ssh/asked.rs`). `podrelay` takes it, and the default relay does not offer it yet. Let the clients of this workspace ask for it where the relay offers it, so that a target sees the end of its input and its answer still comes.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve -p pod-relay-core -p pod-relay --all-features
+```

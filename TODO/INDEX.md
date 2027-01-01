@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1801 entries: 246 open, 84 partial, 11 blocked, 1460 done.**
+**1802 entries: 247 open, 84 partial, 11 blocked, 1460 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 16 | 34 | 0 | 402 | 452 |
+| P1 | 17 | 34 | 0 | 402 | 453 |
 | P2 | 121 | 29 | 7 | 773 | 930 |
 | P3 | 109 | 19 | 4 | 279 | 411 |
-| **All** | 246 | 84 | 11 | 1460 | 1801 |
+| **All** | 247 | 84 | 11 | 1460 | 1802 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1848,3 +1848,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4734](roads.md) | P2 | S | M4 | defect | done | `pod-wg`: a peer that does not answer, or that lost the session, gets a new handshake at once |
 | [T-4735](roads.md) | P2 | S | M4 | defect | done | `pod-warp`: a WireGuard handshake with no answer tries another port |
 | [T-4736](relay.md) | P2 | S | M2 | defect | open | `podrelay`: a forward session has no end at 12 hours by default |
+| [T-4737](relay.md) | P1 | M | M2 | defect | open | `podrelay`, `pod-relay`: a quiet or half-closed session does not end after seconds |
