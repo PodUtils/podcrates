@@ -54,14 +54,14 @@ impl Look {
         if err.raw_os_error() == Some(ERROR_BROKEN_PIPE as i32) { Ok((0, true)) } else { Err(err) }
     }
 
-    pub(super) fn commit(&self, mut file: &File, prefix: &[u8], movement: &mut Movement) -> io::Result<()> {
+    pub(super) fn commit(&self, file: &File, prefix: &[u8], movement: &mut Movement) -> io::Result<()> {
         let mut copy = vec![0; prefix.len()];
         if self.peek(file, &mut copy)?.0 != prefix.len() || copy != prefix {
             return Err(changed());
         }
         let mut at = 0;
         while at < prefix.len() {
-            let n = file.read(&mut copy[at..])?;
+            let n = read_pipe(file, &mut copy[at..])?;
             movement.taken |= n != 0;
             if n == 0 || copy[at..at + n] != prefix[at..at + n] {
                 return Err(changed());
@@ -75,13 +75,42 @@ impl Look {
 use std::os::windows::io::{FromRawHandle, OwnedHandle};
 use std::sync::{Arc, Mutex};
 use windows_sys::Win32::{
-    Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle, ERROR_NOT_FOUND},
+    Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle, ERROR_IO_PENDING, ERROR_MORE_DATA, ERROR_NOT_FOUND},
     Storage::FileSystem::{FILE_TYPE_CHAR, ReadFile},
     System::{
-        IO::{CancelIoEx, CancelSynchronousIo},
-        Threading::{GetCurrentProcess, GetCurrentThread},
+        IO::{CancelIoEx, CancelSynchronousIo, GetOverlappedResult, OVERLAPPED},
+        Threading::{CreateEventW, GetCurrentProcess, GetCurrentThread},
     },
 };
+
+fn read_pipe(file: &File, bytes: &mut [u8]) -> io::Result<usize> {
+    let handle = file.as_raw_handle();
+    let event = unsafe { CreateEventW(std::ptr::null(), 1, 0, std::ptr::null()) };
+    if event.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    let event = unsafe { OwnedHandle::from_raw_handle(event) };
+    // The low bit keeps this private completion off a caller's completion port.
+    let mut request = OVERLAPPED { hEvent: event.as_raw_handle().map_addr(|addr| addr | 1), ..Default::default() };
+    let mut n = 0;
+    let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
+    if unsafe { ReadFile(handle, bytes.as_mut_ptr(), len, &mut n, &mut request) } != 0 {
+        return Ok(n as usize);
+    }
+    let mut err = io::Error::last_os_error();
+    if err.raw_os_error() == Some(ERROR_IO_PENDING as i32) {
+        // Keep both the buffer and request alive until the operation ends.
+        if unsafe { GetOverlappedResult(handle, &request, &mut n, 1) } != 0 {
+            return Ok(n as usize);
+        }
+        err = io::Error::last_os_error();
+    }
+    match err.raw_os_error() {
+        Some(code) if code == ERROR_BROKEN_PIPE as i32 => Ok(0),
+        Some(code) if code == ERROR_MORE_DATA as i32 && n > 0 => Ok(n as usize),
+        _ => Err(err),
+    }
+}
 
 /// Keep the pool thread here only while this read can be cancelled.
 #[derive(Default)]
@@ -98,9 +127,11 @@ impl Active {
         }
         let thread = unsafe { OwnedHandle::from_raw_handle(thread) };
         let handle = file.as_raw_handle();
-        let character = unsafe { GetFileType(handle) } == FILE_TYPE_CHAR;
+        let kind = unsafe { GetFileType(handle) };
         *self.0.lock().unwrap() = Some((thread, file.clone()));
-        let result = if character {
+        let result = if kind == FILE_TYPE_PIPE {
+            read_pipe(&file, buf)
+        } else if kind == FILE_TYPE_CHAR {
             // ReadFile handles console input in the console's input code page.
             let mut n = 0;
             if unsafe { ReadFile(handle, buf.as_mut_ptr(), buf.len() as u32, &mut n, null_mut()) } == 0 {

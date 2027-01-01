@@ -239,6 +239,15 @@ async fn named_byte_pipe_previews_then_commits() {
     assert_eq!(held.read_u8().await.unwrap(), b'o');
     held.said_yes().unwrap();
     assert_eq!(held.read_u8().await.unwrap(), b'k');
+    // Queue an idle read before the writer closes.
+    let mut byte = [0];
+    tokio::select! {
+        biased;
+        _ = held.read(&mut byte) => panic!("pipe is empty"),
+        _ = std::future::ready(()) => {}
+    }
+    drop(writer);
+    assert_eq!(tokio::time::timeout(Duration::from_secs(5), held.read(&mut byte)).await.unwrap().unwrap(), 0);
 }
 
 #[cfg(any(target_os = "linux", windows))]
