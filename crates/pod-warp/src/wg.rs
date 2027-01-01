@@ -22,6 +22,10 @@ use crate::net::WarpNet;
 
 /// The handshakes of a connect, [`REKEY_TIMEOUT`] apart.
 pub const HANDSHAKE_TRIES: u32 = 3;
+/// The starts of the handshakes of [`connect_over`], each from a port of its own. A way
+/// can drop each datagram of one port and carry those of the next one.
+pub const PORTS: [Duration; 4] =
+    [Duration::ZERO, Duration::from_secs(1), Duration::from_secs(3), Duration::from_secs(7)];
 /// The largest message of WireGuard that the tunnel reads.
 const MESSAGE: usize = 2048;
 
@@ -96,6 +100,41 @@ fn lock(state: &Mutex<Tunnel>) -> std::sync::MutexGuard<'_, Tunnel> {
     state.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// The handshake with `peer` over the UDP of `udp`: when one port gets no answer, the next
+/// of [`PORTS`] tries beside it, and the first answer wins. A port that fails gives its turn
+/// to the next one at once.
+pub async fn connect_over(peer: &Peer, udp: &dyn crate::UdpWay) -> Result<(WgTx, WgRx, WgKeepalive), Failure> {
+    let start = tokio::time::Instant::now();
+    let stamps = Arc::new(Mutex::new(Stamps::new(SystemTime::now(), Instant::now())));
+    let mut tries = tokio::task::JoinSet::new();
+    let (mut ports, mut early) = (PORTS.iter().peekable(), false);
+    let mut last = None;
+    while ports.peek().is_some() || !tries.is_empty() {
+        let next = ports.peek().map(|after| if early { start } else { start + **after });
+        tokio::select! {
+            biased;
+            Some(done) = tries.join_next() => match done {
+                Ok(Ok(tunnel)) => return Ok(tunnel),
+                Ok(Err(err)) => (last, early) = (Some(err), true),
+                Err(err) => std::panic::resume_unwind(err.into_panic()),
+            },
+            () = tokio::time::sleep_until(next.unwrap_or(start)), if next.is_some() => {
+                (_, early) = (ports.next(), false);
+                match udp.datagrams(peer.endpoint).await {
+                    Ok(datagrams) => {
+                        let sock = Sock { datagrams, door: peer.endpoint, _keep: None };
+                        let (peer, stamps) = (peer.clone(), stamps.clone());
+                        tries.spawn(async move { handshakes(&peer, sock, &stamps, start).await });
+                    }
+                    Err(err) if tries.is_empty() => return Err(err),
+                    Err(err) => last = Some(err),
+                }
+            }
+        }
+    }
+    Err(last.unwrap_or_else(|| no_answer(peer)))
+}
+
 /// The handshake with `peer` over `datagrams`.
 pub async fn connect(peer: &Peer, datagrams: Arc<dyn Datagrams>) -> Result<(WgTx, WgRx, WgKeepalive), Failure> {
     connect_on(peer, Sock { datagrams, door: peer.endpoint, _keep: None }).await
@@ -110,35 +149,45 @@ pub async fn connect_inside(peer: &Peer, outer: &WarpNet) -> Result<(WgTx, WgRx,
     connect_on(peer, Sock { datagrams, door: peer.endpoint, _keep: Some(outer.clone()) }).await
 }
 
-/// The handshake with `peer` on `sock`: [`HANDSHAKE_TRIES`] tries,
-/// [`REKEY_TIMEOUT`] apart. A cookie reply of a front door under load gives
-/// its mac2 to the next try.
 async fn connect_on(peer: &Peer, sock: Sock) -> Result<(WgTx, WgRx, WgKeepalive), Failure> {
+    let stamps = Mutex::new(Stamps::new(SystemTime::now(), Instant::now()));
+    handshakes(peer, sock, &stamps, tokio::time::Instant::now()).await
+}
+
+fn no_answer(peer: &Peer) -> Failure {
+    let secs = u64::from(HANDSHAKE_TRIES) * REKEY_TIMEOUT.as_secs();
+    let text = format!("no WireGuard handshake answer from {} (UDP) in {secs} s", peer.endpoint);
+    Failure::new(Stage::Warp, Class::Timeout, text)
+}
+
+/// The handshakes with `peer` on `sock`, [`REKEY_TIMEOUT`] apart, to the time of
+/// [`HANDSHAKE_TRIES`] of them after `start`. A cookie reply of a front door under load
+/// gives its mac2 to the next one of this socket: the cookie holds for its port only.
+async fn handshakes(
+    peer: &Peer,
+    sock: Sock,
+    stamps: &Mutex<Stamps>,
+    start: tokio::time::Instant,
+) -> Result<(WgTx, WgRx, WgKeepalive), Failure> {
+    let end = start + REKEY_TIMEOUT * HANDSHAKE_TRIES;
     let mut buf = vec![0u8; MESSAGE];
     let mut last: Option<Failure> = None;
-    let mut stamps = Stamps::new(SystemTime::now(), Instant::now());
     let mut cookie: Option<Cookie> = None;
-    for _ in 0..HANDSHAKE_TRIES {
-        let mut init =
-            pod_wg::initiate_from(&peer.keys, &mut pod_core::entropy::OsEntropy, stamps.next(Instant::now()))?;
+    while tokio::time::Instant::now() < end {
+        let stamp = stamps.lock().unwrap_or_else(|e| e.into_inner()).next(Instant::now());
+        let mut init = pod_wg::initiate_from(&peer.keys, &mut pod_core::entropy::OsEntropy, stamp)?;
         if let Some(cookie) = &cookie {
             init.add_mac2(cookie, Instant::now());
         }
         sock.send(&init.message).await?;
-        let deadline = tokio::time::Instant::now() + REKEY_TIMEOUT;
-        loop {
-            let n = match tokio::time::timeout_at(deadline, sock.recv(&mut buf)).await {
-                Err(_) => break,
-                Ok(Err(err)) => {
-                    last = Some(err);
-                    break;
-                }
-                Ok(Ok(n)) => n,
-            };
+        let deadline = end.min(tokio::time::Instant::now() + REKEY_TIMEOUT);
+        while let Ok(read) = tokio::time::timeout_at(deadline, sock.recv(&mut buf)).await {
+            let n = read?;
             // An empty datagram has no type byte.
             match buf[..n].first() {
                 Some(&MSG_RESPONSE) => match init.finish(&peer.keys, &buf[..n], Instant::now()) {
                     Ok(session) => {
+                        let stamps = stamps.lock().unwrap_or_else(|e| e.into_inner()).clone();
                         let state =
                             Arc::new(Mutex::new(Tunnel::new(peer.keys.clone(), session, stamps, Instant::now())));
                         tracing::debug!(endpoint = %peer.endpoint, "the WireGuard handshake is done");
@@ -160,11 +209,7 @@ async fn connect_on(peer: &Peer, sock: Sock) -> Result<(WgTx, WgRx, WgKeepalive)
             }
         }
     }
-    Err(last.unwrap_or_else(|| {
-        let secs = u64::from(HANDSHAKE_TRIES) * REKEY_TIMEOUT.as_secs();
-        let text = format!("no WireGuard handshake answer from {} (UDP) in {secs} s", peer.endpoint);
-        Failure::new(Stage::Warp, Class::Timeout, text)
-    }))
+    Err(last.unwrap_or_else(|| no_answer(peer)))
 }
 
 impl WgTx {
