@@ -47,5 +47,7 @@ pod-testkit = { workspace = true }
 # The certificate of the TLS in front of the server.
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
 rustls = { workspace = true, features = ["ring"] }
+# The digest of the bytes of a storm.
+sha2 = { workspace = true }
 tokio-rustls = { workspace = true }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }

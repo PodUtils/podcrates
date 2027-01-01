@@ -4769,6 +4769,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "tokio",
  "tokio-rustls",
  "windows-sys 0.101.0",

@@ -315,5 +315,8 @@ pub(crate) async fn ended(done: &mut Done) -> Result<(), Bad> {
 #[path = "silence_tests.rs"]
 mod silence_tests;
 #[cfg(all(test, unix))]
+#[path = "storm_tests.rs"]
+mod storm_tests;
+#[cfg(all(test, unix))]
 #[path = "session_tests.rs"]
 mod tests;
