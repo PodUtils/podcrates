@@ -22065,7 +22065,9 @@ A forward session with no payload ends after 180 s, one of the split HTTP road a
 
 ## Approach
 
-First a test for each road: the input ends, the command answers after 60 s, and each byte arrives. Then give each number a reason or take it out: a forward session ends for silence after 24 hours, and a client that left is found by the pings of the relay. Change the contract, the vectors and `docs/relay-limits.md` with the code. The default relay changes its own numbers on 2027-01-02.
+First a test for each road: the input ends, the command answers after 60 s, and each byte arrives. Then give each number a reason or take it out: a forward session ends for silence after 24 hours, and a client that left is found by the pings of the relay. Change the contract, the vectors and `docs/relay-limits.md` with the code. The default relay changes its own numbers on 2027-01-02. The facts and vectors that then differ: `relay-facts.json`, `middlewares.json` and the documents of the ssh Worker and middleware in `crates/pod-relay-core/vectors`.
+
+A relay cannot tell a target that the input ended. Add a control word for it to the forward road, which an older relay ignores, and close the write side of the target at it.
 
 ## Prove
 
