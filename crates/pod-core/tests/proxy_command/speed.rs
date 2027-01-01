@@ -3,10 +3,33 @@ use std::io::{Read, Write};
 use std::time::{Duration, Instant};
 use tokio::io::AsyncReadExt;
 
+#[cfg(target_os = "linux")]
+fn pin(cpu: usize) {
+    // Pin only this benchmark thread.
+    let mut mask = unsafe { std::mem::zeroed::<libc::cpu_set_t>() };
+    unsafe { libc::CPU_SET(cpu, &mut mask) };
+    assert_eq!(unsafe { libc::sched_setaffinity(0, size_of_val(&mask), &mask) }, 0);
+}
+
+#[cfg(target_os = "linux")]
+fn reader_and_writer() -> (usize, usize) {
+    let mut mask = unsafe { std::mem::zeroed::<libc::cpu_set_t>() };
+    assert_eq!(unsafe { libc::sched_getaffinity(0, size_of_val(&mask), &mut mask) }, 0);
+    let mut allowed = (0..libc::CPU_SETSIZE as usize).filter(|&cpu| unsafe { libc::CPU_ISSET(cpu, &mask) });
+    let reader = allowed.next().unwrap();
+    (reader, allowed.next().unwrap_or(reader))
+}
+
 #[tokio::test]
 #[ignore = "reads ten GiB in five pairs"]
 async fn throughput() {
     const GIB: usize = 1 << 30;
+    #[cfg(target_os = "linux")]
+    let writer_cpu = {
+        let (reader, writer) = reader_and_writer();
+        pin(reader);
+        writer
+    };
     let mut block = vec![0u8; 64 * 1024];
     for run in 1..=5 {
         for preview in [false, true] {
@@ -30,6 +53,8 @@ async fn throughput() {
             let wakes = held.preview_wakeups();
             let start = Instant::now();
             let thread = std::thread::spawn(move || {
+                #[cfg(target_os = "linux")]
+                pin(writer_cpu);
                 let bytes = vec![0x5a; 64 * 1024];
                 for _ in 0..GIB / bytes.len() {
                     writer.write_all(&bytes).unwrap();
