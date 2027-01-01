@@ -16,6 +16,29 @@ async fn a_quiet_pipe_releases_storage_and_keeps_unread_bytes() {
     assert_eq!(b.read_u8().await.unwrap(), b'b');
 }
 
+/// More than 4 KiB that nobody reads do not hold the storage of a burst.
+#[tokio::test(start_paused = true)]
+async fn a_quiet_pipe_with_bytes_that_wait_keeps_their_storage_alone() {
+    let (mut a, mut b) = pair(65536);
+    a.write_all(&vec![7; 65536]).await.unwrap();
+    b.read_exact(&mut vec![0; 60000]).await.unwrap();
+    tokio::time::sleep(REST * 2).await;
+    assert_eq!(b.input.lock().unwrap().bytes.capacity(), 5536);
+    b.read_exact(&mut vec![0; 5536]).await.unwrap();
+}
+
+/// A pipe that moves bytes keeps its storage: no allocation for each burst.
+#[tokio::test(start_paused = true)]
+async fn a_busy_pipe_keeps_its_storage() {
+    let (mut a, mut b) = pair(65536);
+    for _ in 0..40 {
+        a.write_all(&vec![7; 65536]).await.unwrap();
+        b.read_exact(&mut vec![0; 65536]).await.unwrap();
+        assert_eq!(b.input.lock().unwrap().bytes.capacity(), 65536);
+        tokio::time::sleep(REST / 3).await;
+    }
+}
+
 #[tokio::test]
 async fn the_room_limits_vectored_writes_and_the_end_wakes_a_writer() {
     let (mut a, mut b) = pair(4);

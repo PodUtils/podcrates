@@ -1,16 +1,17 @@
 //! A bounded pipe between session layers. An empty direction releases its
 //! storage after a rest, even when neither end polls it again.
 
-use std::collections::VecDeque;
 use std::io::{self, IoSlice};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll, Waker, ready};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::task::coop;
-use tokio::time::Instant;
 
 use pod_ws::body::REST;
+
+mod ring;
+use ring::Ring;
 
 const SMALL: usize = 4 << 10;
 
@@ -26,7 +27,9 @@ impl std::fmt::Debug for Pipe {
     }
 }
 
-/// Two ends, with room for `limit` bytes in each direction.
+/// Two ends, with room for `limit` bytes in each direction. A direction that
+/// held more than 4 KiB starts a task that gives its storage back after a rest:
+/// the runtime needs its timers, as each session of this crate does.
 ///
 /// # Panics
 ///
@@ -42,11 +45,12 @@ pub fn pair(limit: usize) -> (Pipe, Pipe) {
 #[derive(Default)]
 struct Buffer {
     limit: usize,
-    bytes: VecDeque<u8>,
+    bytes: Ring,
     closed: bool,
     reader: Option<Waker>,
     writer: Option<Waker>,
-    small_at: Option<Instant>,
+    /// Bytes moved since the last look of the task that trims.
+    moved: bool,
     trimming: bool,
 }
 
@@ -56,20 +60,26 @@ impl Buffer {
         (self.reader.take(), self.writer.take())
     }
 
+    /// Whether the storage is much larger than the bytes that wait.
+    fn spare(&self) -> bool {
+        self.bytes.capacity() > SMALL && (self.bytes.len() <= SMALL || self.bytes.len() <= self.bytes.capacity() / 4)
+    }
+
+    /// The task that gives the spare storage back once nothing moved for a
+    /// rest, unless it runs. No clock here: this is the path of each read.
     fn trim_after_rest(&mut self, pipe: &Arc<Mutex<Self>>) -> Option<Trim> {
-        if self.bytes.len() > SMALL || self.bytes.capacity() <= SMALL {
-            self.small_at = None;
+        self.moved = true;
+        if !self.spare() {
             return None;
         }
         if self.closed {
-            self.bytes.shrink_to_fit();
+            self.bytes.shrink();
             return None;
         }
-        self.small_at = Some(Instant::now());
         if self.trimming {
             return None;
         }
-        self.trimming = true;
+        (self.trimming, self.moved) = (true, false);
         Some(Trim(Arc::downgrade(pipe)))
     }
 }
@@ -82,8 +92,8 @@ impl Drop for Trim {
         if let Some(pipe) = self.0.upgrade() {
             let mut buf = pipe.lock().unwrap();
             buf.trimming = false;
-            if buf.bytes.len() <= SMALL {
-                buf.bytes.shrink_to_fit();
+            if buf.spare() {
+                buf.bytes.shrink();
             }
         }
     }
@@ -94,13 +104,10 @@ impl Trim {
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
             runtime.spawn(async move {
                 let trim = self;
-                let mut until = Instant::now() + REST;
                 loop {
-                    tokio::time::sleep_until(until).await;
+                    tokio::time::sleep(REST).await;
                     let Some(pipe) = trim.0.upgrade() else { return };
-                    let Some(at) = pipe.lock().unwrap().small_at else { return };
-                    until = at + REST;
-                    if until <= Instant::now() {
+                    if !std::mem::take(&mut pipe.lock().unwrap().moved) {
                         return;
                     }
                 }
@@ -115,17 +122,58 @@ fn wake(waker: Option<Waker>) {
     }
 }
 
+/// Keep the waker of this task, and give the one that it replaces: the caller
+/// drops that one outside the lock.
+fn park(place: &mut Option<Waker>, cx: &Context<'_>) -> Option<Waker> {
+    match place {
+        Some(waker) if waker.will_wake(cx.waker()) => None,
+        place => place.replace(cx.waker().clone()),
+    }
+}
+
+impl Pipe {
+    fn put<'a>(&self, cx: &mut Context<'_>, parts: impl Iterator<Item = &'a [u8]> + Clone) -> Poll<io::Result<usize>> {
+        let budget = ready!(coop::poll_proceed(cx));
+        let mut guard = self.output.lock().unwrap();
+        let buf = &mut *guard;
+        if buf.closed {
+            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
+        }
+        let room = buf.limit - buf.bytes.len();
+        if room == 0 && parts.clone().any(|part| !part.is_empty()) {
+            let old = park(&mut buf.writer, cx);
+            drop(guard);
+            drop(old);
+            return Poll::Pending;
+        }
+        let mut written = 0;
+        for part in parts {
+            let n = (room - written).min(part.len());
+            buf.bytes.push(&part[..n], buf.limit);
+            written += n;
+            if written == room {
+                break;
+            }
+        }
+        buf.moved |= written > 0;
+        let reader = if written == 0 { None } else { buf.reader.take() };
+        drop(guard);
+        wake(reader);
+        budget.made_progress();
+        Poll::Ready(Ok(written))
+    }
+}
+
 impl AsyncRead for Pipe {
     fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, dst: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
         let budget = ready!(coop::poll_proceed(cx));
         let mut buf = self.input.lock().unwrap();
         if !buf.bytes.is_empty() && dst.remaining() > 0 {
             let count = dst.remaining().min(buf.bytes.len());
-            let (a, b) = buf.bytes.as_slices();
-            let first = count.min(a.len());
-            dst.put_slice(&a[..first]);
-            dst.put_slice(&b[..count - first]);
-            buf.bytes.drain(..count);
+            let (a, b) = buf.bytes.front(count);
+            dst.put_slice(a);
+            dst.put_slice(b);
+            buf.bytes.advance(count);
             let trim = buf.trim_after_rest(&self.input);
             let writer = buf.writer.take();
             drop(buf);
@@ -134,7 +182,7 @@ impl AsyncRead for Pipe {
                 trim.start();
             }
         } else if !buf.closed && dst.remaining() > 0 {
-            let old = buf.reader.replace(cx.waker().clone());
+            let old = park(&mut buf.reader, cx);
             drop(buf);
             drop(old);
             return Poll::Pending;
@@ -146,7 +194,7 @@ impl AsyncRead for Pipe {
 
 impl AsyncWrite for Pipe {
     fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, src: &[u8]) -> Poll<io::Result<usize>> {
-        self.poll_write_vectored(cx, &[IoSlice::new(src)])
+        self.put(cx, std::iter::once(src))
     }
 
     fn is_write_vectored(&self) -> bool {
@@ -154,40 +202,7 @@ impl AsyncWrite for Pipe {
     }
 
     fn poll_write_vectored(self: Pin<&mut Self>, cx: &mut Context<'_>, src: &[IoSlice<'_>]) -> Poll<io::Result<usize>> {
-        let budget = ready!(coop::poll_proceed(cx));
-        let mut buf = self.output.lock().unwrap();
-        if buf.closed {
-            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
-        }
-        let room = buf.limit - buf.bytes.len();
-        if room == 0 && src.iter().any(|part| !part.is_empty()) {
-            let old = buf.writer.replace(cx.waker().clone());
-            drop(buf);
-            drop(old);
-            return Poll::Pending;
-        }
-        let mut written = 0;
-        for part in src {
-            let n = (room - written).min(part.len());
-            let used = buf.bytes.len();
-            if used + n > buf.bytes.capacity() {
-                let goal = (used + n).max(buf.bytes.capacity().saturating_mul(2)).min(buf.limit);
-                buf.bytes.reserve_exact(goal - used);
-            }
-            buf.bytes.extend(&part[..n]);
-            written += n;
-            if written == room {
-                break;
-            }
-        }
-        if written > 0 && buf.small_at.is_some() {
-            buf.small_at = (buf.bytes.len() <= SMALL).then(Instant::now);
-        }
-        let reader = if written == 0 { None } else { buf.reader.take() };
-        drop(buf);
-        wake(reader);
-        budget.made_progress();
-        Poll::Ready(Ok(written))
+        self.put(cx, src.iter().map(|part| &**part))
     }
 
     fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
@@ -206,7 +221,7 @@ impl Drop for Pipe {
     fn drop(&mut self) {
         let (reader, writer) = {
             let mut buf = self.input.lock().unwrap();
-            buf.bytes = VecDeque::new();
+            buf.bytes = Ring::default();
             buf.close()
         };
         wake(reader);
