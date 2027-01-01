@@ -141,6 +141,12 @@ fn a_required_address_with_no_route_is_refused() {
     // on-link address needs no route: no ioctl runs.
     let optional = vec!["198.51.100.7".parse().unwrap(), "2001:db8::7".parse().unwrap()];
     let near = vec!["127.0.0.1".parse().unwrap(), "192.0.2.10".parse().unwrap()];
-    let routes = Routes::setup("podnet0", near, optional, false, &tables).unwrap();
+    let mut routes = Routes::setup("podnet0", near.clone(), optional, false, &tables).unwrap();
+    assert!(routes.exempted().is_empty());
+    // An address of a later connection is as one of `required`.
+    let err = routes.exempt(&["198.51.100.8".parse().unwrap()], &tables).unwrap_err();
+    assert_eq!(err.class, pod_core::Class::Unavailable);
+    assert!(err.text().contains("no route to 198.51.100.8"), "{}", err.chain());
+    routes.exempt(&near, &tables).unwrap();
     assert!(routes.exempted().is_empty());
 }

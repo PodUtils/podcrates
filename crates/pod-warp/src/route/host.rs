@@ -178,41 +178,60 @@ impl Routes {
     ) -> Result<Routes, Failure> {
         let mut routes =
             Routes { tun: tun.to_string(), exempt: Vec::new(), exempt6: Vec::new(), ipv6, dns: None, up: false };
-        let all = required.into_iter().map(|ip| (ip, true)).chain(optional.into_iter().map(|ip| (ip, false)));
-        for (ip, needed) in all {
-            let unreachable = match ip {
-                IpAddr::V4(ip) => match super::plan_exempt(ip, &tables.v4, tun) {
-                    Exempt::No => false,
-                    Exempt::Via { dev, gateway } => {
-                        route4(true, ip, 32, gateway, &dev)?;
-                        routes.exempt.push((ip, gateway, dev));
-                        false
-                    }
-                    Exempt::Unreachable => true,
-                },
-                IpAddr::V6(ip) => match super::plan_exempt6(ip, &tables.v6, tun) {
-                    Exempt6::No => false,
-                    Exempt6::Via { dev, gateway } => {
-                        route6(true, ip, 128, gateway, &dev)?;
-                        routes.exempt6.push((ip, gateway, dev));
-                        false
-                    }
-                    Exempt6::Unreachable => true,
-                },
-            };
-            if unreachable && needed {
-                let text = format!(
-                    "no route to {ip}, an address of the MASQUE connection: it cannot stay outside the tunnel (use a proxy on a reachable address)"
-                );
-                return Err(Failure::new(Stage::Host, Class::Unavailable, text));
-            }
-            if unreachable {
+        routes.exempt(&required, tables)?;
+        for ip in optional {
+            if !routes.keep_out(ip, tables)? {
                 tracing::debug!(%ip, "no route: this address of the relay is not kept outside the tunnel");
             }
         }
         Ok(routes)
     }
 
+    /// Keep `addrs`, the addresses of a new MASQUE connection, outside the
+    /// tunnel, as [`Routes::setup`] does with `required`: for a front door that
+    /// no record named at the start. Call it between the connect and
+    /// [`Routes::up`], with the tables of now ([`Tables::system`]): the default
+    /// routes of the TUN are down then. An address that has its host route
+    /// already keeps it. The host routes of before stay until the drop, as a
+    /// later connection can go to an older door.
+    pub fn exempt(&mut self, addrs: &[IpAddr], tables: &Tables) -> Result<(), Failure> {
+        for ip in addrs {
+            if !self.keep_out(*ip, tables)? {
+                let text = format!(
+                    "no route to {ip}, an address of the MASQUE connection: it cannot stay outside the tunnel (use a proxy on a reachable address)"
+                );
+                return Err(Failure::new(Stage::Host, Class::Unavailable, text));
+            }
+        }
+        Ok(())
+    }
+
+    /// Add the host route of `ip` that the default routes of the TUN make
+    /// necessary. `false`: no route of `tables` reaches it.
+    fn keep_out(&mut self, ip: IpAddr, tables: &Tables) -> Result<bool, Failure> {
+        if self.exempted().contains(&ip) {
+            return Ok(true);
+        }
+        match ip {
+            IpAddr::V4(ip) => match super::plan_exempt(ip, &tables.v4, &self.tun) {
+                Exempt::No => {}
+                Exempt::Via { dev, gateway } => {
+                    route4(true, ip, 32, gateway, &dev)?;
+                    self.exempt.push((ip, gateway, dev));
+                }
+                Exempt::Unreachable => return Ok(false),
+            },
+            IpAddr::V6(ip) => match super::plan_exempt6(ip, &tables.v6, &self.tun) {
+                Exempt6::No => {}
+                Exempt6::Via { dev, gateway } => {
+                    route6(true, ip, 128, gateway, &dev)?;
+                    self.exempt6.push((ip, gateway, dev));
+                }
+                Exempt6::Unreachable => return Ok(false),
+            },
+        }
+        Ok(true)
+    }
     /// Set the resolver of this network namespace to `servers` ([`set_dns`]); the drop
     /// puts it back.
     pub fn set_dns(&mut self, servers: &[IpAddr], paths: &Paths) -> Result<(), Failure> {
