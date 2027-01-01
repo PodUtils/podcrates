@@ -126,6 +126,8 @@ pub enum GiveUp {
     WindowEnded,
     /// The caller's `connect` said not to come back (`Next::Stop`).
     Stopped,
+    /// Each road reached its byte limit ([`super::byte_limit`]).
+    ByteLimit { delivered: u64, peer_delivered: Option<u64> },
     /// The far end refused the resume for another reason.
     Refused,
 }
@@ -188,6 +190,7 @@ pub struct Ended {
     /// The count of the bytes received, which is where a resume asks the
     /// peer to send from.
     pub received: u64,
+    /// Bytes read from the application. Replay does not increase this count.
     pub sent: u64,
 }
 

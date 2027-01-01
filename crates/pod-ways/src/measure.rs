@@ -12,7 +12,7 @@ use pod_session::probe::{ECHOES, LAST_WITHOUT_DATA, MAX_BYTES, Probe};
 use tokio::time::{Instant, sleep_until};
 
 use crate::health::Entry;
-use crate::limit::{self, Budget};
+use crate::limit::{self, Allowance};
 use crate::{Cause, Facts, Miss, Ways};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -150,7 +150,7 @@ async fn before<T>(end: Instant, work: impl Future<Output = T>) -> Result<T, ()>
     }
 }
 
-async fn attempt(entry: &Arc<Entry>, row: &mut Measurement, bounds: Bounds, end: Instant, budget: Arc<Budget>) {
+async fn attempt(entry: &Arc<Entry>, row: &mut Measurement, bounds: Bounds, end: Instant, budget: Arc<Allowance>) {
     let start = Instant::now();
     if budget.spent() || entry.spent() {
         row.fail(Cause::Config, limit::REACHED);
@@ -165,7 +165,7 @@ async fn attempt(entry: &Arc<Entry>, row: &mut Measurement, bounds: Bounds, end:
     let work = async {
         let late = |cause| Miss::Again(cause, "The road timed out before the greeting.".into());
         let io = before(greeting_end, entry.road.link()).await.map_err(|_| late(Cause::Away))??;
-        let io = limit::check(limit::wrap(io, entry.clone()), budget);
+        let io = limit::check(limit::wrap(io, entry.clone(), false), budget);
         let probe = before(greeting_end, Probe::greet(io)).await.map_err(|_| late(Cause::Offline))?.map_err(failed)?;
         row.connected = Some(start.elapsed());
         row.echo_supported = Some(probe.is_some());
@@ -203,7 +203,7 @@ impl Ways {
         let defaults = Bounds::default();
         bounds.per_road = bounds.per_road.min(defaults.per_road);
         let end = Instant::now() + bounds.total.min(defaults.total);
-        let budget = Arc::new(Budget::new(bounds.bytes.min(defaults.bytes)));
+        let budget = Arc::new(Allowance::new(bounds.bytes.min(defaults.bytes)));
         let parallel = bounds.parallel.min(defaults.parallel);
         let mut rows: Vec<_> = self
             .roads

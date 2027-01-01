@@ -32,6 +32,8 @@ pub struct Facts {
     /// The road can use a server of another party.
     pub public: bool,
     /// Total session stream bytes on this road, across links in both directions.
+    /// Give [`file::LEAST_BYTES`] or more: with less, a session can carry nothing.
+    /// Zero turns the road off.
     pub session_bytes: Option<u64>,
     /// Upper bound on a dial through the greeting.
     pub greeting_limit: Option<std::time::Duration>,
@@ -87,6 +89,8 @@ pub enum Cause {
     Away,
     /// The configuration of the road cannot work.
     Config,
+    /// Each eligible road reached its session byte limit.
+    ByteLimit,
     /// The proxy on the way out refused, or it is not there.
     Proxy,
     /// The clock of this host is wrong, by a certificate or an answer.

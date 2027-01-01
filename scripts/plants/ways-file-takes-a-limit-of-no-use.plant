@@ -1,0 +1,7 @@
+# pod-ways: ways.json takes a byte limit that cannot carry a session: the test of the
+# smallest limit must fail.
+ENTRY=T-4651
+GROUP=relay
+EXPECT='test a_road_needs_at_least_1024_bytes_or_none \.\.\. FAILED'
+RUN='cargo test -p pod-ways --test file -- --exact a_road_needs_at_least_1024_bytes_or_none'
+LIMIT=1800

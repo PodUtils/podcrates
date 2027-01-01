@@ -146,6 +146,16 @@ after a loss, 12 s on the second, and 24 s thereafter, including dial time.
 The rest of the handshake has up to 30 s within the session deadline.
 The pause between tries varies randomly up to 5 s.
 
+## Session byte limits
+
+At `GiveUp::ByteLimit`, `Ended::sent` counts the bytes the session read
+from the application. It excludes bytes still in the application pipe.
+Replay does not increase the count. `delivered` counts bytes the session
+wrote to the local application. `peer_delivered` gives the final count
+from the other application side. For `Some(n)`, the peer did not deliver
+`sent - n` bytes. For `None`, final delivery is unknown. A missing or
+invalid final ACK gives `None`. A count of zero is `Some(0)`.
+
 ## The record of a shell session
 
 A reboot ends each process, so no session of a live shell survives it.

@@ -158,7 +158,7 @@ pub struct Ways {
     pub(crate) ranks: Vec<Rank>,
     pub(crate) current: Arc<Current>,
     pub(crate) skipped: Vec<(Facts, crate::measure::Permission)>,
-    sealed: bool,
+    pub(crate) sealed: bool,
 }
 
 impl Ways {
@@ -285,8 +285,9 @@ impl Ways {
         let Some((at, greeting)) = won else {
             let health: Vec<_> =
                 self.health().into_iter().enumerate().filter(|(at, _)| self.takes(*at)).map(|(_, road)| road).collect();
-            if health.is_empty() && self.roads.iter().any(|entry| entry.spent()) {
-                return Err(Miss::Over(Cause::Config, "No eligible road has any bytes left.".into()));
+            if health.is_empty() && self.roads.iter().any(|e| e.spent() && (self.sealed || !e.road.facts().sealed_only))
+            {
+                return Err(Miss::Over(Cause::ByteLimit, "Each eligible road reached its session byte limit.".into()));
             }
             if health.is_empty() && !self.roads.is_empty() {
                 return Err(Miss::Over(Cause::Config, "Each road needs a session that is sealed end to end.".into()));
@@ -314,6 +315,8 @@ impl Ways {
     pub(crate) fn selected(&self, index: usize, probe: bool, greeting: Greeting) -> BoxedIo {
         let at = (!probe).then_some(index);
         let link = Box::new(Selected { link: greeting.rewound(), current: self.current.clone(), at });
-        crate::limit::wrap(link, self.roads[index].clone())
+        let capped =
+            self.roads.iter().filter(|e| self.sealed || !e.road.facts().sealed_only).all(|e| e.budget.is_some());
+        crate::limit::wrap(link, self.roads[index].clone(), capped)
     }
 }

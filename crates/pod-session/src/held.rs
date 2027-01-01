@@ -210,6 +210,7 @@ where
 fn ended(outcome: Outcome, refused: Option<Failure>) -> HeldEnd {
     let failure = match outcome {
         Outcome::Layer(Ended { end: End::GaveUp(gave_up), .. }) => match (gave_up.cause, refused) {
+            (GiveUp::ByteLimit { .. }, _) => Failure::new(Stage::Session, Class::Policy, gave_up.reason),
             (GiveUp::Stopped, Some(failure)) => failure,
             (GiveUp::Refused | GiveUp::Stopped, _) => Failure::new(Stage::Session, Class::Refused, gave_up.reason),
             (GiveUp::UnknownSession | GiveUp::WindowEnded, _) => {

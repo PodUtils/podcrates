@@ -10,6 +10,11 @@ use crate::measure::Permission;
 use crate::{Facts, Road, Ways};
 use std::sync::Arc;
 
+/// The smallest byte limit of a road that a file takes, beside 0, which turns the
+/// road off. With the default settings it holds the handshake, the reserve of the
+/// close and some bytes each way: with less, a session can carry nothing.
+pub const LEAST_BYTES: u64 = 1024;
+
 #[derive(Clone, Debug, Default)]
 struct Limit {
     bytes: Option<u64>,
@@ -84,7 +89,11 @@ impl Rules {
                         let value = input.value(&path)?;
                         let n = value.as_u64().ok_or_else(|| input.error(&path, "expected an unsigned integer"))?;
                         match field {
-                            "bytes" => limit.bytes = Some(n),
+                            "bytes" if n == 0 || n >= LEAST_BYTES => limit.bytes = Some(n),
+                            "bytes" => {
+                                let least = format!("expected {LEAST_BYTES} bytes or more, or 0 to turn the road off");
+                                return Err(input.error(&path, &least));
+                            }
                             "greeting_ms" if n > 0 => limit.greeting = Some(Duration::from_millis(n)),
                             "greeting_ms" => return Err(input.error(&path, "expected a positive time")),
                             _ => return Err(input.error(&path, "unknown key")),

@@ -189,7 +189,10 @@ where
     };
     let settings = parts.settings;
     let hearing = parts.hearing;
-    let (mut offers, of_road) = roads.map(|roads| (roads.offers, roads.settings)).unzip();
+    let (mut offers, of_road, mut exhausted) = match roads {
+        Some(roads) => (Some(roads.offers), Some(roads.settings), roads.exhausted),
+        None => (None, None, Box::pin(std::future::pending()) as pod_core::BoxFuture<'_, ()>),
+    };
     let mut link = parts.link;
     let mut carry = Carry::new(early::link(&settings, &established, &parts.sent)).with_hearing(hearing.clone());
     if !lock(&carry.state).acknowledges() {
@@ -361,18 +364,15 @@ where
         if !matches!(ended.end, End::Closing) {
             say_lost(&mut unsaid, &mut note);
         }
-        let bounds = of_road.is_none();
-        let resumed = Box::pin(resume_loop(
-            &ended,
-            &established,
-            &mut carry,
-            settings,
-            (&mut connect, bounds),
-            &mut note,
-            unsaid,
-            entropy,
-        ));
-        match resumed.await {
+        let dials = (&mut connect, of_road.is_none());
+        let resumed = tokio::select! {
+            biased;
+            () = &mut exhausted => Resumed::Over(carry.byte_limit()),
+            resumed = Box::pin(resume_loop(
+                &ended, &established, &mut carry, settings, dials, &mut note, unsaid, entropy,
+            )) => resumed,
+        };
+        match resumed {
             Resumed::On(new, new_decoder) => {
                 road += 1;
                 hearing.heard();

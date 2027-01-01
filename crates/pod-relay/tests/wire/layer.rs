@@ -117,3 +117,87 @@ fn the_secret_and_each_proof_are_the_page_s() {
         }
     }
 }
+
+/// Forward one complete record. A second record stays in the pipe.
+async fn forward(from: &mut tokio::io::DuplexStream, to: &mut tokio::io::DuplexStream) -> Record {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut decoder = Decoder::new();
+    loop {
+        let byte = from.read_u8().await.unwrap();
+        decoder.push(&[byte]);
+        to.write_u8(byte).await.unwrap();
+        if let Some(record) = decoder.next().unwrap() {
+            return record;
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_byte_limit_close_exchanges_delivery_counts_in_order() {
+    use pod_session::{Ask, End, GiveUp, OsEntropy, Settings, byte_limit, client, far, keep::Keeper};
+    use std::time::Duration;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+    use tokio::time::timeout;
+
+    let vector = of_kind("layer", "record").into_iter().find(|v| name(v) == "byte limit proof").unwrap();
+    let reserved = number(&vector["fields"], "offset");
+    assert_eq!(reserved, u64::MAX - 1);
+    let settings = Settings::default();
+    let keeper = Keeper::new(settings.resume_deadline);
+    let (near, far_link) = duplex(4096);
+    let (mut ours, mut theirs) = (OsEntropy, OsEntropy);
+    let (c, accepted) = tokio::join!(
+        client::start(near, Ask::New, settings, &mut ours),
+        far::accept(far_link, Role::NODE, settings, &keeper.sessions, &mut theirs)
+    );
+    let c = c.unwrap();
+    let established = c.established().unwrap();
+    let (id, secret) = (established.id, secret::Secret::from_bytes(*established.secret.bytes()));
+    let (mut app, driver) = duplex(64);
+    let (mut target, service) = duplex(64);
+    let first = async {
+        tokio::select! {
+            _ = c.run(driver) => panic!("early end"),
+            () = async {
+                app.write_all(b"up").await.unwrap();
+                target.write_all(b"out").await.unwrap();
+                let mut data = [0; 3];
+                target.read_exact(&mut data[..2]).await.unwrap();
+                assert_eq!(&data[..2], b"up");
+                app.read_exact(&mut data).await.unwrap();
+                assert_eq!(&data,b"out");
+            } => {}
+        }
+    };
+    let (_, lost) = tokio::join!(first, keeper.run_new(accepted.unwrap(), service));
+    assert!(lost.end.resumable());
+
+    let (near, mut a) = duplex(4096);
+    let (mut b, far_link) = duplex(4096);
+    let close = async { byte_limit::close(client::greeted(near).await.unwrap(), id, &secret, 3).await };
+    let answer = async {
+        let accepted = far::accept(far_link, Role::NODE, settings, &keeper.sessions, &mut OsEntropy).await.unwrap();
+        keeper.run_resumed(accepted).await.unwrap()
+    };
+    let transcript = async {
+        assert!(matches!(forward(&mut b, &mut a).await, Record::Greeting(_)));
+        assert!(
+            matches!(forward(&mut a,&mut b).await, Record::Open { hello, opening: Opening::Resume { id: old } } if old == id && hello.features.is_empty())
+        );
+        assert!(matches!(forward(&mut a,&mut b).await, Record::Proof { offset, .. } if offset == reserved));
+        assert!(matches!(forward(&mut b, &mut a).await, Record::Accept(Acceptance::Resume { offset: 2, .. })));
+        // Until the client ACK, the keeper sends neither replay nor its own ACK.
+        assert!(timeout(Duration::from_millis(1), b.read_u8()).await.is_err());
+        assert_eq!(forward(&mut a, &mut b).await, Record::Ack { offset: 3 });
+        assert_eq!(forward(&mut b, &mut a).await, Record::Ack { offset: 2 });
+        assert_eq!(a.read(&mut [0]).await.unwrap(), 0);
+        assert_eq!(b.read(&mut [0]).await.unwrap(), 0);
+    };
+    let (count, ended, ()) =
+        timeout(Duration::from_secs(2), async { tokio::join!(close, answer, transcript) }).await.unwrap();
+    assert_eq!(count, Some(2));
+    let End::GaveUp(why) = ended.end else { panic!("expected byte limit") };
+    assert_eq!(why.cause, GiveUp::ByteLimit { delivered: 2, peer_delivered: Some(3) });
+    assert_eq!(keeper.kept(), 0);
+    assert_eq!(target.read(&mut [0]).await.unwrap(), 0);
+}

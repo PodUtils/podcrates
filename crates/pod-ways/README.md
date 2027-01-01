@@ -288,6 +288,25 @@ facts to `Rules::facts`. Build the roads and doors from the returned facts.
 Pass `Rules::order()` to `Ways::new`. Use one Ways per session. Each entry
 keeps the remaining `Facts::session_bytes` across races, moves and renewals.
 
+When all eligible roads have byte limits, a road reserves room when a
+session first sends OPEN on it. It keeps the size of its greeting plus
+256 bytes for the final authenticated close, inside the road's cap. The
+client stops with `GiveUp::ByteLimit` when these roads have no data
+allowance left. The node and client exchange the counts delivered to
+their applications. Each reports the missing bytes if the count is known.
+If the close cannot reach the node within one second, the client reports
+unconfirmed delivery. An unreachable node keeps its usual deadline.
+
+The README of pod-session, "Session byte limits", gives the meaning of
+each count.
+
+Allow for the first GREETING, OPEN and ACCEPT in addition to the reserve.
+With default settings these records use 123, 118 and 54 bytes. The reserve
+uses 379 bytes. This gives 674 bytes to start and 688 bytes to send one
+byte in one DATA record. Allow more for replies, control records and new
+links. A change of features can change the sizes. If the first OPEN and
+the reply cannot fit, the road stops before it sends OPEN.
+
 ## Measure the roads
 
 Call `Ways::measure` on the Ways that owns the session's byte allowances.

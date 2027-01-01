@@ -102,9 +102,11 @@ The greeting_ms value caps each attempt in milliseconds. Use a positive
 integer. The bytes value counts reads and writes on all selected links of
 this road for one session. It includes the session handshake and replay.
 It excludes probes that the client discards and carrier overhead.
-Zero disables the road. At the limit, way.limit identifies the road.
-The session resumes on another road. A carrier can also have a separate
-limit on each link.
+Zero disables the road. Each other value is 1024 or more: less cannot carry
+a session. At the limit, way.limit identifies the road.
+The session resumes on another road. When each road has a limit and none has
+bytes left, the session ends at both ends, and each one says how many bytes did
+not arrive. A carrier can also have a separate limit on each link.
 
 Command line options take precedence. A list replaces the corresponding
 list. Server lists replace those of the same kind. A limit replaces the

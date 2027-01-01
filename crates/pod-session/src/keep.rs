@@ -251,6 +251,13 @@ where
                 return Err(not.to_string());
             }
         };
+        if established.peer_received == crate::byte_limit::OFFSET {
+            lock(&self.slots).remove(&id);
+            self.forget(&id);
+            done.notify_waiters();
+            drop(app);
+            return Ok(crate::byte_limit::answer(link, decoder, carry, &self.tell).await);
+        }
         let mut again = Vec::new();
         let sent_again = resumed::send_again(&established, &carry.state, &mut again);
         let again_bytes = match sent_again {

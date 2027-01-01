@@ -1,6 +1,6 @@
 # The wire of the relay of PodUtils
 
-Wire version: 8
+Wire version: 9
 
 This page gives the bytes of the relay's roads of PodUtils in one place, with
 a version. It is for another implementation: podnet, a Worker, a relay of
@@ -322,7 +322,7 @@ gives the form of the vectors, and section 8 the versions.
 - For a voluntary move, the candidate far end offers `better.v1` in GREETING. The client requests it in its resume OPEN.
 - With this feature, the far end keeps the old link after it sends ACCEPT. The client checks the proof and replay offset, then sends PING with value 0 to confirm. The far end consumes this record before it gives the link to the keeper. A failed handshake leaves the old link in place. After the confirmation the client sends RETIRE on the old link.
 - The old link carries the session until the confirmation. So each side can acknowledge more there than the offset of its proof. After a voluntary move, a side sends again from the larger of the two: the proved offset, and the last offset that the peer acknowledged.
-- Each side then sends again from the other's offset.
+- For a resume that carries data, each side then sends again from the other's offset.
 
 ### The link check
 
@@ -334,6 +334,32 @@ gives the form of the vectors, and section 8 the versions.
 - For a rate check, the client sends one DATA at offset 0, and the far end answers ACK with its length.
 - The client then sends PING with value 4. The far end sends the same DATA back and ends the link.
 
+### Close at the session byte limit
+
+The client reserves offset `18446744073709551614` (`u64::MAX - 1`,
+hex `fffffffffffffffe`) in a resume PROOF for this close. The proof
+covers this value in place of the client's received offset. The layer
+version stays at 1. See the byte limit proof in `layer.json`.
+
+1. When all eligible roads reach their limits, the client uses a fresh link.
+   The keeper sends GREETING. The client sends a resume OPEN with no
+   features, then PROOF with the reserved offset.
+2. The keeper verifies the proof and sends the usual resume ACCEPT.
+   Its offset counts received bytes. The keeper takes the session from
+   the old link, forgets it and releases the target. Neither side replays data.
+3. The client checks ACCEPT and sends ACK first. Its offset counts bytes
+   written to the client application. The keeper reads that ACK and sends
+   its ACK with the count written to the target. The link ends without CLOSE.
+4. Each side counts bytes read from its application once. Subtract the
+   final peer ACK from this count to get the number of undelivered bytes.
+   A missing ACK or a count above the number sent leaves delivery unknown.
+   The client allows 1 s for the close. The keeper allows 1 s for the ACK
+   exchange and tries to send its own count even if the client ACK is absent.
+
+A keeper that does not know the offset cannot send again from it. It ends the
+session and the target, and sends REFUSE with code 3: the client reports that the
+delivery is not known. A client that does not know the offset sends no such PROOF. It
+gives up at its resume deadline, and the keeper keeps the target until its own.
 ### After the handshake
 
 - Each side numbers its bytes from offset 0, across each link.
@@ -454,3 +480,4 @@ The digest is SHA-256, in hex, of the vector files in the order of their names: 
 | 6 | 2026-12-25 | ce60a509d2d022cf44337b7dcfe9eb91cc584e17225e2c3b2bab1945d7832f00 |
 | 7 | 2026-12-26 | da67fcb13e49a6a60b45f1820338a14d378a65368ad1c5aaa0a04a86a04728a9 |
 | 8 | 2026-12-26 | 0682f31c3c6bd0000cbc9f61bca140db358832089d13a3a090b3b9deecad2228 |
+| 9 | 2026-12-30 | 0609950fc000cb89071196bbf02decc5f02ca6fc85b7fbffcab8fa825657255a |

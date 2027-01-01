@@ -39,12 +39,12 @@ fn the_private_manual_example_and_flags() {
     );
     assert_eq!(rules.servers("derp"), ["my-server"]);
     assert!(!rules.public());
-    let flags = Rules::parse(r#"{"order":["mail"],"public":true,"limits":{"derp":{"bytes":8}},"rescue_only":[],"servers":{"derp":["second"]}}"#, &known).unwrap();
+    let flags = Rules::parse(r#"{"order":["mail"],"public":true,"limits":{"derp":{"bytes":2048}},"rescue_only":[],"servers":{"derp":["second"]}}"#, &known).unwrap();
     let combined = rules.with_flags(flags);
     let all = combined.facts(&known);
     assert_eq!(all.len(), 4);
     assert_eq!(all[0].id, "mail");
-    assert_eq!(all[1], Facts { session_bytes: Some(8), rescue_only: false, ..selected[1].clone() });
+    assert_eq!(all[1], Facts { session_bytes: Some(2048), rescue_only: false, ..selected[1].clone() });
     assert_eq!(combined.servers("derp"), ["second"]);
     assert!(Rules::default().public());
 }
@@ -73,9 +73,22 @@ fn errors_name_the_key_and_line() {
         assert!(!why.chars().any(|c| c.is_control() || c == '\u{202e}'), "{why:?}");
     }
     // A file that was cut anywhere gives an error, never the rules of a part.
-    let whole = r#"{"forbid":["mail"],"limits":{"derp":{"bytes":8}},"public":false}"#;
+    let whole = r#"{"forbid":["mail"],"limits":{"derp":{"bytes":2048}},"public":false}"#;
     assert!(Rules::parse(whole, &roads()).is_ok());
     for end in 0..whole.len() {
         assert!(Rules::parse(&whole[..end], &roads()).is_err(), "{end}");
+    }
+}
+
+#[test]
+fn a_road_needs_at_least_1024_bytes_or_none() {
+    for bytes in [1, 1023] {
+        let text = format!(r#"{{"limits":{{"derp":{{"bytes":{bytes}}}}}}}"#);
+        let why = Rules::parse(&text, &roads()).unwrap_err();
+        assert!(why.contains("limits.derp.bytes") && why.contains("1024"), "{why}");
+    }
+    for bytes in [0, 1024] {
+        let rules = Rules::parse(&format!(r#"{{"limits":{{"derp":{{"bytes":{bytes}}}}}}}"#), &roads()).unwrap();
+        assert_eq!(rules.facts(&roads())[0].session_bytes, Some(bytes));
     }
 }

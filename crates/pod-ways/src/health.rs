@@ -109,7 +109,7 @@ impl Entry {
         entry
     }
     pub fn spent(&self) -> bool {
-        self.budget.as_ref().is_some_and(crate::limit::Budget::spent)
+        self.budget.as_ref().is_some_and(|b| b.data.spent())
     }
     pub fn health(&self) -> Health {
         lock(&self.health).clone()

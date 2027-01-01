@@ -1,5 +1,5 @@
 {
-  "wire": 8,
+  "wire": 9,
   "part": "layer",
   "about": "The records of the resumable layer, the decoder's refusals, and the secret and proofs.",
   "vectors": [
@@ -100,6 +100,16 @@
         "proof": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
       },
       "hex": "04000000280000000000001000404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+    },
+    {
+      "name": "byte limit proof",
+      "kind": "record",
+      "record": "PROOF",
+      "fields": {
+        "offset": 18446744073709551614,
+        "proof": "5cfe4b44ba7f2d37b88ae01867c246452fb6da95b5013ab089541d9f4bee045f"
+      },
+      "hex": "0400000028fffffffffffffffe5cfe4b44ba7f2d37b88ae01867c246452fb6da95b5013ab089541d9f4bee045f"
     },
     {
       "name": "refuse of an unknown session",
@@ -312,6 +322,11 @@
           "offset": 9007199254740991,
           "client": "b1e54a7877d041178d419a92a959d4829b275692af7b4336c54e965b19f76f14",
           "far": "5c7951fef3a11ad2ff8cd1234f1e38ecd154fd0f7ffb0d73f94b57916ba5a244"
+        },
+        {
+          "offset": 18446744073709551614,
+          "client": "5cfe4b44ba7f2d37b88ae01867c246452fb6da95b5013ab089541d9f4bee045f",
+          "far": "c41bcba0cff8cf774e652c6ee3d65c5c6bc9e58324cd6921386cca4e27a73422"
         }
       ]
     }

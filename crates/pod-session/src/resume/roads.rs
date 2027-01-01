@@ -13,6 +13,8 @@ use super::*;
 /// deadline alone: a bound of its own would cut off a road that the race
 /// starts late.
 pub struct Roads<L> {
+    /// Resolves when no eligible road has bytes left for this session.
+    pub exhausted: pod_core::BoxFuture<'static, ()>,
     /// Probes of better roads, in order.
     pub offers: mpsc::Receiver<beside::Offer<L>>,
     /// The settings of a link on the road that carries the session now, from
@@ -24,7 +26,7 @@ pub struct Roads<L> {
 impl<L> Roads<L> {
     /// Roads that all have the settings of the session.
     pub fn new(offers: mpsc::Receiver<beside::Offer<L>>) -> Roads<L> {
-        Roads { offers, settings: Box::new(|settings| settings) }
+        Roads { exhausted: Box::pin(std::future::pending()), offers, settings: Box::new(|settings| settings) }
     }
 }
 

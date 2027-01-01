@@ -60,6 +60,36 @@ impl Ways {
         true
     }
 
+    /// Only the close handshake can use these bytes. A partial data record on
+    /// the last link cannot carry a close.
+    pub(crate) async fn close_at_limit(&self, farewell: &Farewell, delivered: u64) -> Option<u64> {
+        let until = Instant::now() + Duration::from_secs(1);
+        let mut attempts = Vec::new();
+        for entry in &self.roads {
+            if entry.road.facts().sealed_only && !self.sealed {
+                continue;
+            }
+            let attempt: BoxFuture<'_, Option<u64>> = Box::pin(async {
+                let link = crate::limit::closing(entry).await?;
+                let greeting = pod_session::client::greeted(link).await.ok()?;
+                pod_session::byte_limit::close(greeting, farewell.id, &farewell.secret, delivered).await
+            });
+            attempts.push(attempt);
+        }
+        let answer = poll_fn(|cx| {
+            let mut at = 0;
+            while at < attempts.len() {
+                match attempts[at].as_mut().poll(cx) {
+                    Poll::Ready(Some(reason)) => return Poll::Ready(Some(reason)),
+                    Poll::Ready(None) => drop(attempts.swap_remove(at)),
+                    Poll::Pending => at += 1,
+                }
+            }
+            if attempts.is_empty() { Poll::Ready(None) } else { Poll::Pending }
+        });
+        timeout_at(until, answer).await.ok().flatten()
+    }
+
     /// Say `farewell` on a new link of road `at`.
     async fn said(&self, at: usize, farewell: &Farewell) -> bool {
         let Ok(greeting) = greet(&self.roads[at]).await else { return false };

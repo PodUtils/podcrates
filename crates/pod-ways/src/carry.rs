@@ -5,7 +5,7 @@ use std::time::Duration;
 use pod_core::BoxedIo;
 use pod_session::client::{Client, Outcome};
 use pod_session::resume::{Next, Note, Roads, run_with_offers};
-use pod_session::{End, Ended, Entropy, Settings};
+use pod_session::{End, Ended, Entropy, GiveUp, Settings};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
 use tokio::time::timeout;
@@ -54,16 +54,40 @@ impl Ways {
             Some(on) => roads[on.at].road.limits().settings(given),
             None => given,
         };
-        let roads = Roads { offers: probes, settings: Box::new(of_road) };
+        let farewell = crate::Farewell::of(&client);
+        let notices = self
+            .roads
+            .iter()
+            .filter(|e| self.sealed || !e.road.facts().sealed_only)
+            .map(|e| e.budget.as_ref().map(|b| b.data.notice()))
+            .collect::<Option<Vec<_>>>();
+        let exhausted = Box::pin(async move {
+            if let Some(notices) = notices.filter(|n| !n.is_empty()) {
+                for notice in notices {
+                    notice.await;
+                }
+            } else {
+                std::future::pending().await
+            }
+        });
+        let roads = Roads { exhausted, offers: probes, settings: Box::new(of_road) };
         // On the heap: the layer's future is larger than a small thread's
         // stack in a debug build.
         let layer = Box::pin(run_with_offers(client, app, connect, heard, entropy, Some(roads)));
-        let outcome = tokio::select! {
+        let mut outcome = tokio::select! {
             biased;
             outcome = layer => outcome,
             never = self.probe(offers) => match never {},
         };
         self.current.carries(false);
+        if let Outcome::Layer(Ended { end: End::GaveUp(why), sent, .. }) = &mut outcome
+            && let GiveUp::ByteLimit { delivered, .. } = why.cause
+            && let Some(farewell) = farewell
+        {
+            let answer = self.close_at_limit(&farewell, delivered).await;
+            why.delivery(*sent, answer);
+            return outcome;
+        }
         if let Some(on) = self.current.on() {
             let _ = timeout(SETTLE, self.roads[on.at].road.settle()).await;
         }
