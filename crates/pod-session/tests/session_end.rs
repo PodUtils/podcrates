@@ -4,8 +4,7 @@
 //! that ends between the two leaves the session to a resume, which sends the
 //! `CLOSE` again. And a link whose writes fail still gives what it carried
 //! before: the far end's last bytes and its `CLOSE` are read, not lost. A
-//! `CLOSE` whose answer was lost, at a far end that had it, ends the session
-//! with no loss said.
+//! forgotten session cannot confirm delivery when the last reply was lost.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -117,12 +116,13 @@ async fn a_link_that_fails_its_writes_still_gives_what_came() {
 #[derive(Clone, Copy)]
 enum From {
     Client,
+    ClientDataAndClose,
     Far,
 }
 
 /// Copy records from `from` to `to` until the first `CLOSE`, which never
 /// passes.
-async fn until_close<R, W>(from: &mut R, to: &mut W)
+async fn until_close<R, W>(from: &mut R, to: &mut W, lose_data: bool)
 where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
@@ -138,6 +138,9 @@ where
         while let Ok(Some(record)) = decoder.next() {
             if matches!(record, Record::Close { .. }) {
                 return;
+            }
+            if lose_data && matches!(record, Record::Data { .. }) {
+                continue;
             }
             if to.write_all(&record.to_bytes().unwrap()).await.is_err() {
                 return;
@@ -156,13 +159,13 @@ fn cut_at_close(from: From) -> (DuplexStream, DuplexStream) {
         let (mut cr, mut cw) = tokio::io::split(relay_client);
         let (mut fr, mut fw) = tokio::io::split(relay_far);
         match from {
-            From::Client => tokio::select! {
-                _ = until_close(&mut cr, &mut fw) => {}
+            From::Client | From::ClientDataAndClose => tokio::select! {
+                _ = until_close(&mut cr, &mut fw, matches!(from, From::ClientDataAndClose)) => {}
                 _ = tokio::io::copy(&mut fr, &mut cw) => {}
             },
             From::Far => tokio::select! {
                 _ = tokio::io::copy(&mut cr, &mut fw) => {}
-                _ = until_close(&mut fr, &mut cw) => {}
+                _ = until_close(&mut fr, &mut cw, false) => {}
             },
         }
     });
@@ -190,6 +193,7 @@ fn plain() -> (DuplexStream, DuplexStream) {
 enum After {
     Now,
     Forgotten,
+    Expired,
 }
 
 /// A session whose first link loses the first `CLOSE` of `from`, and whose
@@ -238,6 +242,12 @@ async fn start(from: From, after: After) -> Run {
         let (client_link, far_link) = plain();
         let (links_tx, kept) = (links_tx.clone(), kept.clone());
         async move {
+            if let After::Expired = after {
+                let expiry = tokio::time::Instant::now() + LIMIT * 4;
+                while kept.expire_at(expiry).await == 0 {
+                    tokio::task::yield_now().await;
+                }
+            }
             if let After::Forgotten = after {
                 let gone = async {
                     while !kept.sessions.lock().unwrap().is_empty() {
@@ -309,10 +319,9 @@ async fn the_far_ends_close_that_its_link_lost_comes_on_the_next() {
 
 /// The client's application ends; the far end has its `CLOSE` and forgets
 /// the session, and the relay loses the far end's answer with the link. The
-/// client's resume finds the session gone, and the session ends there with
-/// no loss said: none was.
+/// client's resume finds the session gone, and cannot confirm delivery.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_close_whose_answer_its_link_lost_ends_with_no_loss_said() {
+async fn a_forgotten_session_cannot_confirm_a_lost_close_reply() {
     let run = start(From::Far, After::Forgotten).await;
     let sent = pseudo_random(100_000, 53);
     let (_app_r, mut app_w) = tokio::io::split(run.app);
@@ -322,8 +331,27 @@ async fn a_close_whose_answer_its_link_lost_ends_with_no_loss_said() {
     let mut got = Vec::new();
     tokio::time::timeout(SOON, target_r.read_to_end(&mut got)).await.expect("the target's session ended").unwrap();
     assert_eq!(Sha256::digest(&got), Sha256::digest(&sent));
-    let outcome = tokio::time::timeout(LIMIT, run.session).await.unwrap().unwrap();
-    assert!(matches!(&outcome, Outcome::Layer(Ended { end: End::LocalEnd, .. })), "{outcome:?}");
-    let notes = run.notes.lock().unwrap().clone();
-    assert!(notes.is_empty(), "no loss and no resume said: {notes:?}");
+    unknown_session(run.session).await;
+}
+
+/// The link lost both DATA and CLOSE. An expired session has no delivery receipt.
+#[tokio::test]
+async fn an_expired_session_cannot_confirm_missing_bytes() {
+    let run = start(From::ClientDataAndClose, After::Expired).await;
+    let (mut app, mut target) = (run.app, run.target);
+    app.write_all(b"request").await.unwrap();
+    app.shutdown().await.unwrap();
+    let mut got = Vec::new();
+    tokio::time::timeout(LIMIT, target.read_to_end(&mut got)).await.unwrap().unwrap();
+    assert!(got.is_empty());
+    unknown_session(run.session).await;
+}
+
+async fn unknown_session(session: tokio::task::JoinHandle<Outcome>) {
+    let outcome = tokio::time::timeout(LIMIT, session).await.unwrap().unwrap();
+    assert!(
+        matches!(outcome, Outcome::Layer(Ended { end: End::GaveUp(ref why), .. })
+        if why.cause == pod_session::pump::GiveUp::UnknownSession),
+        "{outcome:?}"
+    );
 }

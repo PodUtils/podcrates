@@ -244,15 +244,13 @@ impl Carry {
     }
 
     /// Whether this side's application ended its bytes, on this link or an
-    /// earlier one: a far end that then no longer knows the session had its
-    /// `CLOSE`.
+    /// earlier one.
     pub fn app_ended(&self) -> bool {
         self.app_ended
     }
 
     /// Whether this side's `CLOSE` is due or went: its application ended its
-    /// bytes, and no `END` keeps the session open for the peer's. A
-    /// far end that then no longer knows the session had the `CLOSE`.
+    /// bytes, and no `END` keeps the session open for the peer's.
     pub fn closing(&self) -> bool {
         self.app_ended && lock(&self.state).closes_at_end()
     }

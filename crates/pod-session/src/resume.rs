@@ -66,8 +66,7 @@ pub const MOVE_AGE: Duration = Duration::from_secs(11 * 3600);
 /// How long a `REFUSE` may take to go out before the link is dropped.
 const REFUSE_WAIT: Duration = Duration::from_secs(5);
 /// How long a resume after a `CLOSE` with no answer goes on before its loss
-/// is said: a first new link learns sooner whether the far end had the
-/// `CLOSE`, as a spare opens after a question waited as long at most.
+/// is said if the first attempt has not ended yet.
 const LOSS_GRACE: Duration = beside::SPARE_AFTER;
 
 /// Why a resume on a new link failed.
@@ -340,13 +339,6 @@ where
                     decoder = new_decoder;
                     continue;
                 }
-                // This side's `CLOSE` went, and the far end forgot the
-                // session: it had the `CLOSE`, and its answer was lost.
-                Ok(Err(Failed::Forgotten(_))) if carry.closing() => {
-                    let _ = app.shutdown().await;
-                    let end = End::LocalEnd;
-                    return Outcome::Layer(Ended { end, received: ended.received, sent: ended.sent });
-                }
                 Ok(Err(failed @ (Failed::Final(_) | Failed::Stopped(_) | Failed::Forgotten(_)))) => {
                     let cause = failed.cause();
                     return gave_up(&mut app, GaveUp { cause, reason: failed.reason() }, &ended).await;
@@ -364,9 +356,7 @@ where
         // A resume is a question too: the far end is silent until a new
         // link carries its bytes.
         carry.hearing().asked();
-        // A `CLOSE` with no answer is most often one that the far end had,
-        // its answer gone with the link: that loss waits until the resume
-        // says whether the session goes on.
+        // Report a missing close reply with the outcome of the first resume.
         let mut unsaid = (!lost_said).then(|| Note::Lost { why: ended.end.loss() });
         if !matches!(ended.end, End::Closing) {
             say_lost(&mut unsaid, &mut note);

@@ -4,9 +4,8 @@ use super::*;
 
 /// New links after a loss, with the backoff, until one resumes the session or
 /// the deadline passes. `unsaid` is a loss not said yet: it comes before the
-/// next step said, or once the resume outlasts [`LOSS_GRACE`]; a far end that
-/// forgot a session whose application ended had its `CLOSE`, and then no
-/// loss was. Without `bounds`, `connect` bounds its own roads ([`Roads`]).
+/// next step said, or once the resume outlasts [`LOSS_GRACE`]; a refusal of an unknown
+/// session cannot confirm delivery. Without `bounds`, `connect` bounds its own roads ([`Roads`]).
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn resume_loop<L, C, F, N>(
     ended: &Ended,
@@ -65,8 +64,6 @@ where
                 return Resumed::On(new, new_decoder);
             }
             Err(Failed::Again(why)) => why,
-            // The peer forgot the session after it received our CLOSE.
-            Err(Failed::Forgotten(_)) if carry.closing() => return Resumed::Over(End::LocalEnd),
             Err(Failed::Forgotten(why)) => {
                 let kept = established.peer_deadline.unwrap_or(settings.resume_deadline);
                 let gone = away(lost_wall, (settings.wall_clock)(), lost.elapsed());
