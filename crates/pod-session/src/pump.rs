@@ -339,9 +339,8 @@ where
                         End::Closed(reason)
                     }
                     // An application that stopped reading ended the session
-                    // too, and `CLOSE` says so. The bytes that still come are
-                    // dropped until the far end ends the link: a road with both
-                    // ways in one task would else hold the `CLOSE` behind them.
+                    // too, and `CLOSE` says so. What still comes is dropped: a road
+                    // with both ways in one task would else hold the `CLOSE` back.
                     End::LocalEnd => {
                         drop(down);
                         let mut none = tokio::io::sink();

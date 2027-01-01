@@ -30,7 +30,6 @@ cli = [
     "tokio/rt-multi-thread",
     "tokio/io-std",
     "node",
-    "dep:pod-session",
     "dep:pod-tls",
 ]
 # The local side of a node of a relay's pair (`pod_relay::reverse`), with the
@@ -70,7 +69,6 @@ zeroize = { workspace = true, optional = true }
 # The node and the operator of a pair, the resumable layer of their sessions,
 # and the TLS to the relay.
 pod-relay = { workspace = true, features = ["pair"], optional = true }
-pod-session = { workspace = true, optional = true }
 pod-tls = { workspace = true, features = ["ring"], optional = true }
 
 [target.'cfg(unix)'.dependencies]
