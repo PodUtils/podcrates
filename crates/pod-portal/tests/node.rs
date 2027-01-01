@@ -366,6 +366,52 @@ async fn a_signal_frees_the_place_of_the_session() {
     }
 }
 
+/// The one place is free after a signal in the middle of a bulk copy, whose bytes
+/// fill each buffer, and after one at any moment of the start.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_signal_in_a_bulk_copy_or_in_the_start_frees_the_place() {
+    pod_testkit::need_loopback!();
+    let road = Road::start("portal-connect-signals").await;
+    let (_, pair) = road.pair(None);
+    let (port, _) = echo().await;
+    let _node = road.node(&pair, &["--to", &format!("127.0.0.1:{port}"), "--sessions", "1"]);
+    let signal = |operator: &Ended, signal| {
+        // SAFETY: a signal to a child that this test holds.
+        assert_eq!(unsafe { libc::kill(operator.0.id() as i32, signal) }, 0);
+    };
+    let free = |after: &str| {
+        let mut next = road.connect(&pair, Stdio::piped(), &["--hold-stdin"]);
+        next.0.stdin.take().unwrap().write_all(b"next").unwrap();
+        let mut back = String::new();
+        next.0.stdout.take().unwrap().read_to_string(&mut back).unwrap();
+        assert_eq!((back.as_str(), next.end()), ("next", (Some(0), String::new())), "{after}");
+    };
+    for flags in [&[][..], &["--hold-stdin"]] {
+        let zero = std::fs::File::open("/dev/zero").unwrap();
+        let mut operator = road.connect(&pair, zero.into(), flags);
+        let mut out = operator.0.stdout.take().unwrap();
+        out.read_exact(&mut vec![0; 8 * MIB]).unwrap();
+        let rest = std::thread::spawn(move || std::io::copy(&mut out, &mut std::io::sink()));
+        // As at Ctrl-C: the terminal sends one, and then the SSH client.
+        signal(&operator, libc::SIGINT);
+        signal(&operator, libc::SIGHUP);
+        // 74 on a slow host alone: its last bytes take more than 5 s.
+        let (ended, said) = operator.end();
+        assert!(ended == Some(0) || said.contains("did not end after the signal"), "{flags:?}: {ended:?} {said}");
+        rest.join().unwrap().unwrap();
+        free("a bulk copy");
+    }
+    for wait in 0..24 {
+        let mut operator = road.connect(&pair, Stdio::piped(), &[]);
+        let _ = operator.0.stdin.as_mut().unwrap().write_all(b"SSH-2.0-start\r\n");
+        std::thread::sleep(Duration::from_millis(5 * wait));
+        // No SIGHUP: under nohup it is ignored until the program takes it.
+        signal(&operator, libc::SIGTERM);
+        operator.end();
+        free(&format!("a signal after {} ms", 5 * wait));
+    }
+}
+
 /// The node says the end of its pair as it is now: a renewal moves it, and a
 /// fixed one stays. The state file has it, and says at the end that no operator
 /// reaches the node.

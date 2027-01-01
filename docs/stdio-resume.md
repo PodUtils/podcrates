@@ -59,6 +59,10 @@ hears the end of the session, and its place is free. An SSH client sends one to
 its ProxyCommand. A program that is killed cannot say this: the node then keeps
 the session until its deadline.
 
+The bytes that were read go out before that end. A session that takes more than
+5 s for them, or whose target sends on, is cut at both ends, and the code is 74.
+A second signal, 1 s after the first one or later, ends the program at once.
+
 ## The first line goes early
 
 An SSH client writes its first line at once. So the program reads its input while

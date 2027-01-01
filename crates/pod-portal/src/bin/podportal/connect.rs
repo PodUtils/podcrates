@@ -11,15 +11,15 @@
 //! are 74. With `--hold-stdin` no byte moves before the node took the session.
 //!
 //! SIGHUP, which an SSH client sends its ProxyCommand at its exit, SIGTERM and
-//! SIGINT end the input. So the node hears the end of the session, and does not
-//! keep its place for a link that never comes.
+//! SIGINT end the input, also while the session opens. So the node hears the end
+//! of the session, and does not keep its place for a link that never comes.
 
 use std::io::{self, Read as _, Write as _};
 use std::os::fd::AsRawFd as _;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::task::{Context as Task, Poll, ready};
+use std::task::{Context as Task, Poll, Waker, ready};
 use std::time::Duration;
 
 use pod_core::{Class, Failure, Stage};
@@ -39,8 +39,13 @@ use super::road::{self, WayFlags};
 
 /// The bytes of one read of the standard input.
 const CHUNK: usize = 64 << 10;
-/// How long a session that a signal ends can take for its last bytes.
+/// How long a session that a signal ends can take for its last bytes, and then
+/// for the word to the node that nobody takes the rest.
 const LEAVE: Duration = Duration::from_secs(5);
+
+/// A signal this soon after the first one is of the same stop: Ctrl-C reaches
+/// this program and its SSH client, which then sends its own.
+const AGAIN: Duration = Duration::from_secs(1);
 
 /// The flags of the operator.
 #[derive(clap::Args, Debug, Clone)]
@@ -62,7 +67,12 @@ pub struct ConnectFlags {
 #[derive(Default)]
 struct Gate {
     moved: bool,
+    /// No byte of the input is taken.
     closed: bool,
+    /// The output takes none either: the session ends at both ends.
+    cut: bool,
+    /// Who waits for the output.
+    waits: Option<Waker>,
 }
 
 type Shared = Arc<Mutex<Gate>>;
@@ -80,12 +90,20 @@ struct Input {
     at: usize,
 }
 
+/// The sender of the parts of an [`Input`]; an empty one is its end.
+type Parts = mpsc::Sender<io::Result<Vec<u8>>>;
+
 impl Input {
-    /// The input, and what ends it before its own end: an empty part.
-    fn start(gate: Shared) -> io::Result<(Input, mpsc::Sender<io::Result<Vec<u8>>>)> {
+    /// The input, which reads nothing before [`Input::read`].
+    fn new() -> (Input, Parts) {
         let (send, parts) = mpsc::channel(4);
-        let end = send.clone();
-        std::thread::Builder::new().name("stdin".into()).spawn(move || {
+        (Input { parts, left: Vec::new(), at: 0 }, send)
+    }
+
+    /// Start the thread that reads the standard input for `send`.
+    fn read(send: Parts, gate: Shared) -> io::Result<()> {
+        let thread = std::thread::Builder::new().name("stdin".into());
+        let started = thread.spawn(move || {
             loop {
                 let read = readable().and_then(|()| {
                     let mut gate = lock(&gate);
@@ -103,8 +121,8 @@ impl Input {
                     return;
                 }
             }
-        })?;
-        Ok((Input { parts, left: Vec::new(), at: 0 }, end))
+        });
+        started.map(drop)
     }
 }
 
@@ -144,20 +162,34 @@ struct Output {
     gate: Shared,
 }
 
+impl Output {
+    /// Whether the output takes bytes still, for a caller that `cx` wakes.
+    fn goes(&self, cx: &Task<'_>, moves: bool) -> io::Result<()> {
+        let mut gate = lock(&self.gate);
+        if gate.cut {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
+        gate.moved |= moves;
+        gate.waits = Some(cx.waker().clone());
+        Ok(())
+    }
+}
+
 impl AsyncWrite for Output {
     fn poll_write(mut self: Pin<&mut Self>, cx: &mut Task<'_>, bytes: &[u8]) -> Poll<io::Result<usize>> {
-        lock(&self.gate).moved |= !bytes.is_empty();
+        self.goes(cx, !bytes.is_empty())?;
         Pin::new(&mut self.out).poll_write(cx, bytes)
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Task<'_>) -> Poll<io::Result<()>> {
+        self.goes(cx, false)?;
         Pin::new(&mut self.out).poll_flush(cx)
     }
 
     /// The end of the node's bytes: the reader of the output hears it now, and
     /// the input can go on.
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Task<'_>) -> Poll<io::Result<()>> {
-        ready!(Pin::new(&mut self.out).poll_flush(cx))?;
+        ready!(self.as_mut().poll_flush(cx))?;
         // Another file in its place, and not none: the next socket would take a
         // number that is free.
         let null = std::fs::OpenOptions::new().write(true).open("/dev/null")?;
@@ -188,28 +220,54 @@ pub fn run(flags: &ConnectFlags, given: Option<Zeroizing<String>>) -> Result<i32
     let several = Several::new(config).map_err(road::config)?;
     let ended = runtime.block_on(async {
         let settings = Settings { require_layer: true, half_close: true, ..Settings::default() };
-        let held = match flags.hold_stdin {
-            true => Some(several.start(settings).await.map_err(|e| missed(&e))?),
-            false => None,
+        let (input, parts) = Input::new();
+        let end = parts.clone();
+        let whole = async {
+            let read = || Input::read(parts, gate.clone()).map_err(internal);
+            let mut app = Early::new(tokio::io::join(input, Output { out: tokio::io::stdout(), gate: gate.clone() }));
+            let session = if flags.hold_stdin {
+                let session = several.start(settings).await.map_err(|e| missed(&e))?;
+                read()?;
+                session
+            } else {
+                read()?;
+                several.start_beside(settings, &mut app).await.map_err(|e| missed(&e))?
+            };
+            carried(session, app).await
         };
-        let (input, end) = Input::start(gate.clone()).map_err(internal)?;
-        let mut app = Early::new(tokio::io::join(input, Output { out: tokio::io::stdout(), gate: gate.clone() }));
-        let session = match held {
-            Some(session) => session,
-            None => several.start_beside(settings, &mut app).await.map_err(|e| missed(&e))?,
-        };
-        let carried = carried(session, app);
-        tokio::pin!(carried);
+        tokio::pin!(whole);
         tokio::select! {
-            ended = &mut carried => return ended,
+            ended = &mut whole => return ended,
             () = stopped() => {}
         }
+        // No byte is taken from here on. The end waits for room behind those that
+        // were, so the session goes on beside it.
+        lock(&gate).closed = true;
         let last = async {
-            let _ = end.send(Ok(Vec::new())).await;
-            carried.await
+            let (ended, _) = tokio::join!(whole, end.send(Ok(Vec::new())));
+            ended
         };
+        tokio::pin!(last);
         let late = || Failure::new(Stage::Session, Class::Unavailable, "the session did not end after the signal");
-        tokio::time::timeout(LEAVE, last).await.unwrap_or_else(|_| Err(late()))
+        let leaves = async {
+            if let Ok(ended) = tokio::time::timeout(LEAVE, &mut last).await {
+                return ended;
+            }
+            // A target that sends on, or an output that nobody reads.
+            let waits = {
+                let mut gate = lock(&gate);
+                gate.cut = true;
+                gate.waits.take()
+            };
+            waits.into_iter().for_each(Waker::wake);
+            let _ = tokio::time::timeout(LEAVE, &mut last).await;
+            Err(late())
+        };
+        tokio::select! {
+            ended = leaves => ended,
+            // A later signal waits for nothing.
+            () = async { tokio::time::sleep(AGAIN).await; stopped().await } => Err(late()),
+        }
     });
     // The thread of the input can wait for bytes that nobody wants: from here it
     // takes none.
@@ -218,7 +276,10 @@ pub fn run(flags: &ConnectFlags, given: Option<Zeroizing<String>>) -> Result<i32
         gate.closed = true;
         gate.moved
     };
-    let _ = io::stdout().flush();
+    // A write that nobody reads holds the output: only a whole session waits.
+    if ended.is_ok() {
+        let _ = io::stdout().flush();
+    }
     runtime.shutdown_background();
     match ended {
         Ok(()) => Ok(super::manual::EXIT_OK),
