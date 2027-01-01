@@ -12,9 +12,10 @@
 //! `resume::move_under` of the cap and the window of the pair's road, whose
 //! heads the window counts (T-1450): no link meets the cap.
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream};
@@ -23,7 +24,7 @@ use tokio::sync::mpsc;
 use pod_session::client::{self, Outcome};
 use pod_session::keep::Keeper;
 use pod_session::resume::{self, Next, Note};
-use pod_session::{Ask, End, Ended, OsEntropy, Role, Settings, far};
+use pod_session::{Ask, Decoder, End, Ended, OsEntropy, Record, Role, Settings, far};
 
 const PIPE: usize = 256 * 1024;
 const KIB: usize = 1 << 10;
@@ -44,43 +45,87 @@ fn pseudo_random(len: usize, seed: u32) -> Vec<u8> {
         .collect()
 }
 
-async fn copy_until<R, W>(from: &mut R, to: &mut W, left: &AtomicI64) -> bool
+#[derive(Default)]
+struct Tail {
+    last_read: Option<&'static str>,
+    last_forwarded: Option<&'static str>,
+    data_end: u64,
+    close_at: Option<Duration>,
+}
+
+impl std::fmt::Display for Tail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let read = self.last_read.unwrap_or("-");
+        let forwarded = self.last_forwarded.unwrap_or("-");
+        write!(f, "read {read}, forwarded {forwarded}, DATA end {}", self.data_end)?;
+        if let Some(at) = self.close_at {
+            write!(f, ", CLOSE at {at:?}")?;
+        }
+        Ok(())
+    }
+}
+
+type History = Arc<Mutex<VecDeque<String>>>;
+
+async fn copy_until<R, W>(from: &mut R, to: &mut W, left: &AtomicI64, tail: &mut Tail, start: Instant) -> &'static str
 where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
 {
     let mut buf = vec![0u8; 16 * KIB];
+    let mut decoder = Decoder::new();
     loop {
         let n = match from.read(&mut buf).await {
-            Ok(0) | Err(_) => return false,
+            Ok(0) => return "EOF",
+            Err(_) => return "read failed",
             Ok(n) => n,
         };
         let before = left.fetch_sub(n as i64, Ordering::SeqCst);
         if before <= n as i64 {
             let _ = to.write_all(&buf[..before.max(0) as usize]).await;
-            return true;
+            return "cap";
+        }
+        decoder.push(&buf[..n]);
+        while let Some(record) = decoder.next().expect("a relay record") {
+            tail.last_read = Some(record.name());
+            match record {
+                Record::Close { .. } => tail.close_at = Some(start.elapsed()),
+                Record::Data { offset, bytes } => {
+                    tail.data_end = offset + bytes.len() as u64;
+                    decoder.recycle(bytes);
+                }
+                _ => {}
+            }
         }
         if to.write_all(&buf[..n]).await.is_err() {
-            return false;
+            return "write failed";
         }
+        tail.last_forwarded = tail.last_read;
     }
 }
 
 /// A link through a stand-in relay that ends it at `cap` bytes both ways,
 /// as the relay ends a session with `1009 session byte cap`; each cap met is
 /// counted in `capped`.
-fn capped_link(capped: Arc<AtomicUsize>, cap: usize) -> (DuplexStream, DuplexStream) {
+fn capped_link(capped: Arc<AtomicUsize>, cap: usize, history: History) -> (DuplexStream, DuplexStream) {
     let (client, relay_client) = tokio::io::duplex(PIPE);
     let (relay_far, far) = tokio::io::duplex(PIPE);
     tokio::spawn(async move {
         let left = AtomicI64::new(cap as i64);
         let (mut cr, mut cw) = tokio::io::split(relay_client);
         let (mut fr, mut fw) = tokio::io::split(relay_far);
-        let met = tokio::select! {
-            met = copy_until(&mut cr, &mut fw, &left) => met,
-            met = copy_until(&mut fr, &mut cw, &left) => met,
+        let start = Instant::now();
+        let (mut up, mut down) = (Tail::default(), Tail::default());
+        let (side, end) = tokio::select! {
+            end = copy_until(&mut cr, &mut fw, &left, &mut up, start) => ("client", end),
+            end = copy_until(&mut fr, &mut cw, &left, &mut down, start) => ("far", end),
         };
-        if met {
+        let mut history = history.lock().unwrap();
+        if history.len() == 3 {
+            history.pop_front();
+        }
+        history.push_back(format!("{side} {end} at {:?}, up [{up}], down [{down}]", start.elapsed()));
+        if end == "cap" {
             capped.fetch_add(1, Ordering::SeqCst);
         }
     });
@@ -156,15 +201,16 @@ async fn moved(settings: Settings, cap: usize, paced: bool, len: usize, fails: b
         });
     }
 
-    let (client_link, far_link) = capped_link(capped.clone(), cap);
+    let history = History::default();
+    let (client_link, far_link) = capped_link(capped.clone(), cap, history.clone());
     links_tx.send(far_link).unwrap();
     let client = client::start(client_link, Ask::New, settings, &mut OsEntropy).await.unwrap();
     let notes: Arc<Mutex<Vec<Note>>> = Arc::default();
     let connect = {
-        let (links_tx, capped) = (links_tx.clone(), capped.clone());
+        let (links_tx, capped, history) = (links_tx.clone(), capped.clone(), history.clone());
         move |_: &Ended| {
             let link = (!fails).then(|| {
-                let (client_link, far_link) = capped_link(capped.clone(), cap);
+                let (client_link, far_link) = capped_link(capped.clone(), cap, history.clone());
                 links_tx.send(far_link).unwrap();
                 client_link
             });
@@ -189,9 +235,18 @@ async fn moved(settings: Settings, cap: usize, paced: bool, len: usize, fails: b
     assert_eq!(Sha256::digest(&at_target), Sha256::digest(&up), "the client's bytes reached the target whole");
     assert_eq!(Sha256::digest(&at_client), Sha256::digest(&down), "the target's bytes reached the client whole");
 
-    let outcome = tokio::time::timeout(LIMIT, session).await.unwrap().unwrap();
-    assert!(matches!(&outcome, Outcome::Layer(e) if matches!(e.end, End::LocalEnd | End::Closed(_))), "{outcome:?}");
+    let outcome = tokio::time::timeout(LIMIT, session)
+        .await
+        .unwrap_or_else(|_| {
+            panic!("session still open, verified {len} bytes each way, last links {:?}", history.lock().unwrap())
+        })
+        .unwrap();
     let notes = notes.lock().unwrap().clone();
+    let clean = matches!(&outcome, Outcome::Layer(e) if matches!(e.end, End::LocalEnd | End::Closed(_)) && e.end.far_failure().is_none());
+    if !clean || notes.iter().any(|note| matches!(note, Note::Lost { .. })) {
+        eprintln!("move ended {outcome:?}, verified {len} bytes each way, last links {:?}", history.lock().unwrap());
+    }
+    assert!(clean, "{outcome:?}");
     (notes, capped.load(Ordering::SeqCst))
 }
 

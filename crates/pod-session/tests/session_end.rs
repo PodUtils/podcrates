@@ -194,6 +194,7 @@ enum After {
     Now,
     Forgotten,
     Expired,
+    MovedThenExpired,
 }
 
 /// A session whose first link loses the first `CLOSE` of `from`, and whose
@@ -210,7 +211,8 @@ struct Run {
 }
 
 async fn start(from: From, after: After) -> Run {
-    let settings = Settings::default();
+    let moving = matches!(after, After::MovedThenExpired);
+    let settings = if moving { Settings { move_bytes: 4096, ..Settings::default() } } else { Settings::default() };
     // The far end keeps a lost session for a minute: longer than the test.
     let keeper = Arc::new(Keeper::new(Duration::from_secs(60)));
     let (links_tx, mut links_rx) = mpsc::unbounded_channel::<DuplexStream>();
@@ -234,15 +236,16 @@ async fn start(from: From, after: After) -> Run {
             });
         }
     });
-    let (client_link, far_link) = cut_at_close(from);
+    let (client_link, far_link) = if moving { plain() } else { cut_at_close(from) };
     links_tx.send(far_link).unwrap();
     let client = client::start(client_link, Ask::New, settings, &mut OsEntropy).await.unwrap();
     let kept = held.clone();
-    let connect = move |_: &Ended| {
-        let (client_link, far_link) = plain();
+    let connect = move |end: &Ended| {
+        let next_move = moving && matches!(end.end, End::Moving);
+        let (client_link, far_link) = if next_move { cut_at_close(from) } else { plain() };
         let (links_tx, kept) = (links_tx.clone(), kept.clone());
         async move {
-            if let After::Expired = after {
+            if !next_move && matches!(after, After::Expired | After::MovedThenExpired) {
                 let expiry = tokio::time::Instant::now() + LIMIT * 4;
                 while kept.expire_at(expiry).await == 0 {
                     tokio::task::yield_now().await;
@@ -337,8 +340,31 @@ async fn a_forgotten_session_cannot_confirm_a_lost_close_reply() {
 /// The link lost both DATA and CLOSE. An expired session has no delivery receipt.
 #[tokio::test]
 async fn an_expired_session_cannot_confirm_missing_bytes() {
-    let run = start(From::ClientDataAndClose, After::Expired).await;
+    lost_bytes(After::Expired).await;
+}
+
+#[tokio::test]
+async fn a_completed_move_cannot_confirm_later_missing_bytes() {
+    lost_bytes(After::MovedThenExpired).await;
+}
+
+async fn lost_bytes(after: After) {
+    let run = start(From::ClientDataAndClose, after).await;
     let (mut app, mut target) = (run.app, run.target);
+    if matches!(after, After::MovedThenExpired) {
+        let first = [3; 4096];
+        app.write_all(&first).await.unwrap();
+        let mut got = [0; 4096];
+        tokio::time::timeout(LIMIT, target.read_exact(&mut got)).await.unwrap().unwrap();
+        assert_eq!(first, got);
+        tokio::time::timeout(LIMIT, async {
+            while !run.notes.lock().unwrap().iter().any(|n| matches!(n, Note::Moved { .. })) {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the first link retired");
+    }
     app.write_all(b"request").await.unwrap();
     app.shutdown().await.unwrap();
     let mut got = Vec::new();
