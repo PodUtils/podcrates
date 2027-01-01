@@ -16,10 +16,7 @@ type Text = Arc<Mutex<Option<String>>>;
 fn counted() -> Random {
     static DRAWN: AtomicU64 = AtomicU64::new(0);
     Arc::new(|out: &mut [u8]| {
-        for chunk in out.chunks_mut(32) {
-            let drawn = digest(&format!("together {}", DRAWN.fetch_add(1, SeqCst)));
-            chunk.copy_from_slice(&drawn[..chunk.len()]);
-        }
+        out.fill_with(|| digest(&DRAWN.fetch_add(1, SeqCst).to_string())[0]);
         Ok(())
     })
 }

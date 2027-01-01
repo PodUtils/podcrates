@@ -1,28 +1,17 @@
 //! The tests of the marks of stopped pairs: who hears of a stop, until when,
 //! after a restart, and at the bounds of the table and of its files.
 
-use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
+use super::super::draw::counted;
 use super::super::nets::{KeepNet, NET_FILE_MOST, Net};
-use super::super::{FILE_MOST, Keep, LIFETIME_MS, Made, Random};
+use super::super::{FILE_MOST, Keep, LIFETIME_MS, Made};
 use super::*;
 
 const NOW: u64 = 1_700_000_000_000;
 const HOME: [u8; 32] = [0xa0; 32];
 const LAB: [u8; 32] = [2; 32];
-
-/// Randomness of a test: a count that never comes twice.
-fn counted() -> Random {
-    static DRAWN: AtomicU64 = AtomicU64::new(0);
-    Arc::new(|out: &mut [u8]| {
-        for chunk in out.chunks_mut(32) {
-            let drawn = digest(&format!("stopped {}", DRAWN.fetch_add(1, Ordering::SeqCst)));
-            chunk.copy_from_slice(&drawn[..chunk.len()]);
-        }
-        Ok(())
-    })
-}
 
 /// The files of a test: the one of the pairs of no net, and the one of the
 /// net [`HOME`].

@@ -2,26 +2,15 @@
 //! that no renewal moves, the file, and the tokens that an owner ended.
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::atomic::AtomicBool;
 
-use super::super::{FILE_MOST, Keep, LIFETIME_MS, Made, NotMade, Random, Role, digest};
+use super::super::draw::counted;
+use super::super::{FILE_MOST, Keep, LIFETIME_MS, Made, NotMade, Role};
 use super::*;
 
 const NOW: u64 = 1_700_000_000_000;
 const ONE: Owner = Owner([1; 16]);
 const TWO: Owner = Owner([2; 16]);
-
-/// Randomness of a test: a count that never comes twice.
-fn counted() -> Random {
-    static DRAWN: AtomicU64 = AtomicU64::new(0);
-    Arc::new(|out: &mut [u8]| {
-        for chunk in out.chunks_mut(32) {
-            let drawn = digest(&format!("labels {}", DRAWN.fetch_add(1, Ordering::SeqCst)));
-            chunk.copy_from_slice(&drawn[..chunk.len()]);
-        }
-        Ok(())
-    })
-}
 
 fn secrets() -> Vec<Secret> {
     vec![Secret::new(b"test-labels-secret-0123456789abcdef").unwrap()]

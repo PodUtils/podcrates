@@ -58,3 +58,17 @@ pub fn base36(from: &Random, n: usize) -> Result<String, String> {
     }
     Ok(out)
 }
+
+/// Randomness of a test: a count that never comes twice.
+#[cfg(test)]
+pub(super) fn counted() -> Random {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static DRAWN: AtomicU64 = AtomicU64::new(0);
+    Arc::new(|out: &mut [u8]| {
+        for chunk in out.chunks_mut(32) {
+            let drawn = digest(&format!("drawn {}", DRAWN.fetch_add(1, Ordering::SeqCst)));
+            chunk.copy_from_slice(&drawn[..chunk.len()]);
+        }
+        Ok(())
+    })
+}
