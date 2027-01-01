@@ -1,0 +1,6 @@
+# A session that fails after its first byte ends with the code of its cause: the
+# caller takes another way, and sends the same bytes again.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test a_code_of_a_cause_says_that_no_byte_moved \.\.\. FAILED'
+RUN='cargo test -p pod-portal --all-features --test node -- a_code_of_a_cause_says_that_no_byte_moved --exact'

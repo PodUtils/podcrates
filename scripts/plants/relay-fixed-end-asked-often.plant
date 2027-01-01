@@ -1,0 +1,6 @@
+# A node asks for the renewal of a fixed end more and more often as it comes
+# near.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test pair::renew::own::tests::a_pair_of_a_fixed_end_is_asked_for_once \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --lib -- pair::renew::own::tests::a_pair_of_a_fixed_end_is_asked_for_once --exact'

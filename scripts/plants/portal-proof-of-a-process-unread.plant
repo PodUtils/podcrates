@@ -1,0 +1,6 @@
+# The proofs of an owner file are read and not used: a process that is not the
+# router of the guest gets its sessions.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test owner::tests::a_process_can_have_more_proofs \.\.\. FAILED'
+RUN='cargo test -p pod-portal --all-features --lib -- owner::tests::a_process_can_have_more_proofs --exact'

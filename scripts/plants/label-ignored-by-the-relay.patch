@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/pair/label.rs b/crates/pod-relay/src/pair/label.rs
+index c3919885f..71b57774b 100644
+--- a/crates/pod-relay/src/pair/label.rs
++++ b/crates/pod-relay/src/pair/label.rs
+@@ -183,7 +183,7 @@ pub async fn create(ctx: &PairContext<'_>, asking: &Asking<'_>) -> Result<Pair,
+     })?;
+     let said: Said = serde_json::from_slice(&body).unwrap_or_default();
+     let label = asking.label.map(|(_, label)| label);
+-    if said.label.as_deref() != label || (asking.life.is_some() && !said.fixed) {
++    if said.label.is_some() && said.label.as_deref() != label {
+         let _ = stop(ctx, &pair).await;
+         return Err(PairError::NoLabels);
+     }

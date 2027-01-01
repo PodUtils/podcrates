@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay/src/pair/renew/own.rs b/crates/pod-relay/src/pair/renew/own.rs
+index 7bcf92f50..43e7aa3ff 100644
+--- a/crates/pod-relay/src/pair/renew/own.rs
++++ b/crates/pod-relay/src/pair/renew/own.rs
+@@ -161,7 +161,7 @@ async fn renewing(held: &Held, world: &impl World) {
+         match ask(world, &held.pair).await {
+             Ok(Renewed::Until(ends_ms)) => {
+                 let before = held.ends_ms();
+-                if ends_ms <= before && before != UNKNOWN_EXPIRY {
++                if ends_ms < before && before != UNKNOWN_EXPIRY {
+                     // An end that the maker of the pair asked for: no renewal
+                     // moves it, and none is an error.
+                     (failed, told, wait) = (0, false, REFUSED_AGAIN);

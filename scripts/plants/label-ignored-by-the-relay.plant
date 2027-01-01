@@ -1,0 +1,6 @@
+# An older relay makes a pair with no label that lives 72 h, and its maker takes
+# it for the one that it asked for.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test a_pair_that_is_not_the_one_asked_for_is_stopped \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --test pair_label -- a_pair_that_is_not_the_one_asked_for_is_stopped --exact'

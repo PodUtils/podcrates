@@ -1,0 +1,13 @@
+diff --git a/crates/pod-portal/src/bin/podportal/connect.rs b/crates/pod-portal/src/bin/podportal/connect.rs
+index a3207b222..a1be34bda 100644
+--- a/crates/pod-portal/src/bin/podportal/connect.rs
++++ b/crates/pod-portal/src/bin/podportal/connect.rs
+@@ -175,7 +175,7 @@ pub fn run(flags: &ConnectFlags, given: Option<Zeroizing<String>>) -> Result<i32
+     let moved = {
+         let mut gate = lock(&gate);
+         gate.closed = true;
+-        gate.moved
++        gate.moved && !gate.closed
+     };
+     let _ = io::stdout().flush();
+     runtime.shutdown_background();
