@@ -253,8 +253,8 @@ that the host does not let `podrelay` read (its mode, its user) stop the start
 each other net goes on, and that net takes no index from before the file was
 written. With no `--state` the pairs are in memory.
 
-A pair that its owner stops (`POST /v1/stop/NAME`, or a revoke of its label) leaves a mark until the end
-that the pair had. A node that shows the right node token of that pair, at its
+A pair that its owner stops (`POST /v1/stop/NAME`, or a revoke of its label)
+leaves a mark until the end that the pair had. A node that shows the right node token of that pair, at its
 upgrade or at a renewal, gets `403 reverse: pair stopped` and ends. Each other
 token, name and request gets `403 reverse: forbidden`, so nobody can ask which
 pairs there are. A mark is the name, the end and the digest of the node token. It

@@ -174,7 +174,7 @@ gives the form of the vectors, and section 8 the versions.
 - `GET /v1/labels` answers `{owner, expires, labels: [{label, pairs, online, sessions}]}`.
 - `GET /v1/labels/<label>` answers `{label, pairs: [{name, online, sessions, expires, fixed, halted}]}`; a label with no pair has an empty list.
 - `POST /v1/labels/<label>/revoke` ends each pair of the label and answers `{label, revoked, nodes, sessions}`.
-- Each socket of these pairs gets `1001 operator stopped reverse relay`. A repeat answers `"revoked": 0`.
+- Each of these pairs ends as `/v1/stop/` ends one: each socket gets `1001 operator stopped reverse relay`, and a node that was away reads `reverse: pair stopped`. A repeat answers `"revoked": 0`.
 - A revoke that the relay could not write to its file is `503`: the pairs ended, and the client asks again.
 - These requests take an owner token in `X-Relay-Token` alone, never in the URL.
 - Each other token is `403 reverse: forbidden`. A token with a right MAC can get `403 reverse: owner token expired` or `403 reverse: owner token ended by its owner`.
