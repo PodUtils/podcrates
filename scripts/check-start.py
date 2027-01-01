@@ -25,9 +25,9 @@ OTHER = {
 }
 
 
-def run(directory, program, args):
+def run(directory, program, args, env=()):
     result = subprocess.run(
-        [program, *args], executable=directory / program, env={"LC_ALL": "C"},
+        [program, *args], executable=directory / program, env={"LC_ALL": "C", **dict(env)},
         stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
     )
     if result.returncode < 0 or result.returncode == 101:
@@ -109,13 +109,20 @@ def cases(before, program):
 
 def main(before, after):
     for program in [*SMALL, *OTHER]:
-        lines = dict.fromkeys(cases(before, program))
-        for args in lines:
-            old = run(before, program, args)
-            new = run(after, program, args)
+        lines = dict.fromkeys((args, ()) for args in cases(before, program))
+        if program == "podrelay":
+            # Render the unit without opening any of its credential files.
+            for key in ("TLS_KEY", "IROH_SECRET", "FORWARD_SECRET", "COVER_ISSUER_KEY", "DERP_KEYS_TOKEN"):
+                variable = f"PODRELAY_{key}_FILE"
+                for rest in [(), ("--iroh-open",)]:
+                    lines[(("print-unit", "--name", "sample", *rest), ((variable, "/missing"),))] = None
+        for args, env in lines:
+            old = run(before, program, args, env)
+            new = run(after, program, args, env)
             for field, a, b in zip(("exit", "stdout", "stderr"), old, new):
                 if a != b:
-                    raise SystemExit(f"{program} {args}: {field} differs")
+                    variables = ", ".join(name for name, _ in env)
+                    raise SystemExit(f"{program} {args} {variables}: {field} differs")
         print(f"{program}: {len(lines)} lines agree")
 
 
