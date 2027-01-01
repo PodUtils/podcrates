@@ -1,0 +1,13 @@
+diff --git a/crates/pod-relay-serve/src/ssh/published.rs b/crates/pod-relay-serve/src/ssh/published.rs
+index e29e6809e..6c8fd657b 100644
+--- a/crates/pod-relay-serve/src/ssh/published.rs
++++ b/crates/pod-relay-serve/src/ssh/published.rs
+@@ -183,7 +183,7 @@ async fn pump(
+                     let n = bytes.len() as u64;
+                     match leg.send_body(bytes).await {
+                         Ok(()) => up += n,
+-                        Err(_) => lost = Some(Instant::now() + LAST_FRAMES),
++                        Err(_) => break "its leg ended".to_string(),
+                     }
+                 }
+                 // The visitor's input ended: the node may still answer.

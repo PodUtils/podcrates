@@ -1,0 +1,7 @@
+# A send to the node that failed ends the visitor of a published name at once,
+# and the last bytes of the node are lost. The test of them must fail.
+ENTRY=T-4716
+GROUP=relay
+EXPECT='test ssh::published::tests::a_visitor_gets_the_node_s_last_bytes_of_a_leg_whose_sends_fail \.\.\. FAILED'
+RUN='cargo test -p pod-relay-serve --all-features --lib published'
+LIMIT=1800
