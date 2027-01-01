@@ -196,11 +196,20 @@ impl Road {
                 }
                 tokio::spawn(async move {
                     let mut far = TcpStream::connect(server).await.unwrap();
-                    tokio::select! {
-                        _ = tokio::io::copy_bidirectional(&mut near, &mut far) => return,
-                        _ = now.wait_for(|does| does.stopped || does.cuts > cuts) => {}
+                    let mut copy = std::pin::pin!(tokio::io::copy_bidirectional(&mut near, &mut far));
+                    loop {
+                        tokio::select! {
+                            biased;
+                            _ = now.wait_for(|does| does.stopped || does.cuts > cuts) => {}
+                            _ = &mut copy => return,
+                        }
+                        // A line that stands still: the bytes wait, and go on later.
+                        let goes_on = now.wait_for(|does| !does.stopped || does.cuts > cuts).await.is_ok();
+                        // The road of a test that ended carries nothing.
+                        if !goes_on || now.borrow().cuts > cuts {
+                            return;
+                        }
                     }
-                    let _ = now.wait_for(|does| does.cuts > cuts).await;
                 });
             }
         });
@@ -218,10 +227,10 @@ impl Road {
     }
 
     pub(crate) fn open(&self) {
-        self.does.send_modify(|does| does.blocked = false);
+        self.does.send_modify(|does| (does.blocked, does.stopped) = (false, false));
     }
 
-    /// Stop each connection with no word.
+    /// Stop each connection with no word, a later one too, until [`Road::open`].
     pub(crate) fn stop(&self) {
         self.does.send_modify(|does| does.stopped = true);
     }

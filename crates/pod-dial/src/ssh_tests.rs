@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::process::{Child, Command};
 
-use crate::testing::{Dir, Host, Served, Told, client, settings, soon};
+use crate::testing::{Dir, Host, Road, Served, Told, client, settings, soon};
 use crate::{Target, event};
 
 const SSHD: &str = "/usr/sbin/sshd";
@@ -66,14 +66,20 @@ async fn port(target: Target) -> SocketAddr {
     at
 }
 
-/// The output of `command` over ssh to `at`, and the time of the login.
-async fn ssh(dir: &Dir, at: SocketAddr, command: &str) -> (String, Duration) {
-    let start = Instant::now();
+/// `ssh` to `at` for `command`.
+fn to(dir: &Dir, at: SocketAddr, command: &str) -> Command {
     let options = ["BatchMode=yes", "StrictHostKeyChecking=no", "UserKnownHostsFile=/dev/null", "LogLevel=ERROR"];
     let mut ssh = Command::new("ssh");
     ssh.args(["-F", "none", "-p", &at.port().to_string()]).arg("-i").arg(dir.0.join("user"));
     ssh.args(options.iter().flat_map(|option| ["-o", option])).args(["127.0.0.1", command]);
-    let done = soon("the login", ssh.stdin(Stdio::null()).kill_on_drop(true).output()).await.unwrap();
+    ssh.stdin(Stdio::null()).kill_on_drop(true);
+    ssh
+}
+
+/// The output of `command` over ssh to `at`, and the time of the login.
+async fn ssh(dir: &Dir, at: SocketAddr, command: &str) -> (String, Duration) {
+    let start = Instant::now();
+    let done = soon("the login", to(dir, at, command).output()).await.unwrap();
     assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
     (String::from_utf8(done.stdout).unwrap(), start.elapsed())
 }
@@ -106,6 +112,51 @@ async fn the_ssh_of_the_host_logs_in() {
     let both = tokio::join!(ssh(&dir, near, "head -c 3000000 /dev/zero | wc -c"), ssh(&dir, near, "echo four"));
     assert_eq!((both.0.0.trim(), both.1.0.as_str()), ("3000000", "four\n"));
     assert_eq!(told.count(event::DIALED) + told.count(event::TAKEN), 4, "{}", told.text());
+}
+
+/// A command that writes all the time, while the line stands still for `silence`: its
+/// output is the one of the same command on this host, and it ends with its code.
+async fn a_command_goes_on(name: &str, silence: Duration) {
+    pod_testkit::need_loopback!();
+    if let Some(why) = missing() {
+        return pod_testkit::host::skip_line(&why);
+    }
+    const WRITES: &str = "i=0; while [ $i -lt 400 ]; do seq $i $((i + 20000)); i=$((i + 1)); sleep 0.02; done; exit 7";
+    let dir = Dir::new(name);
+    let (_sshd, at) = sshd(&dir).await;
+    let resume = silence + Duration::from_secs(300);
+    let served = Served::new(pod_portal::Settings { resume, ..settings(at) }).await;
+    let road = Road::to(served.at).await;
+    let (target, told) = client(&dir, road.at);
+    let near = port(target).await;
+    let mut remote = to(&dir, near, WRITES);
+    let remote = tokio::spawn(async move { remote.output().await.unwrap() });
+    crate::testing::until("the command writes", || {
+        served.portal.status().connections.first().is_some_and(|connection| connection.bytes_out > 1_000_000)
+    })
+    .await;
+    road.stop();
+    tokio::time::sleep(silence).await;
+    assert!(!remote.is_finished(), "the command ended in the silence: {}", told.text());
+    road.open();
+    let limit = pod_testkit::host::scaled(Duration::from_secs(120));
+    let remote = tokio::time::timeout(limit, remote).await.expect("the command goes on").unwrap();
+    assert_eq!(remote.status.code(), Some(7), "{}", String::from_utf8_lossy(&remote.stderr));
+    let here = Command::new("sh").args(["-c", WRITES]).output().await.unwrap();
+    assert!(remote.stdout == here.stdout, "{} of {} bytes", remote.stdout.len(), here.stdout.len());
+    assert!(told.count(event::BACK) >= 1, "{}", told.text());
+}
+
+#[tokio::test]
+#[ignore = "takes a minute"]
+async fn a_command_over_ssh_outlives_a_line_that_stands_still() {
+    a_command_goes_on("ssh-still", Duration::from_secs(45)).await;
+}
+
+#[tokio::test]
+#[ignore = "takes eleven minutes"]
+async fn a_command_over_ssh_outlives_ten_minutes_of_silence() {
+    a_command_goes_on("ssh-ten", Duration::from_secs(600)).await;
 }
 
 /// The time of an open and of `ssh HOST true` on this host, with nothing ahead and

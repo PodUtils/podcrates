@@ -10,7 +10,7 @@ use crate::testing::{Dir, HELLO, Host, Road, Served, Told, client, login, settin
 use crate::{Sent, Target};
 
 /// A server that keeps a session for `time`, behind a road that a test cuts.
-async fn keeping(name: &str, vm: SocketAddr, time: Duration) -> (Dir, Served, Road, Target, Told) {
+pub(super) async fn keeping(name: &str, vm: SocketAddr, time: Duration) -> (Dir, Served, Road, Target, Told) {
     let dir = Dir::new(name);
     let served = Served::new(Server { resume: time, ..server(vm) }).await;
     let road = Road::to(served.at).await;
@@ -25,7 +25,7 @@ fn away(served: &Served) -> usize {
 }
 
 /// The byte at `at` of a stream that has no period of a power of two.
-fn byte(at: usize) -> u8 {
+pub(super) fn byte(at: usize) -> u8 {
     (at % 251) as u8 ^ (at >> 16) as u8
 }
 

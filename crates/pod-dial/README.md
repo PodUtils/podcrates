@@ -158,6 +158,9 @@ rules of the server.
 * The end of the caller's side ends that direction alone: the target sends on for as
   long as it wants.
 * A dead network is found after 30 s here, whatever `Route::idle` is.
+* While the stream waits, a write of the caller waits too, once 4 MiB and the pipes are
+  full. It does not fail. `docs/portal-resume.md`, "A line that stands still", has the
+  rule for a program that writes.
 
 ## The errors
 

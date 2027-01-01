@@ -283,8 +283,14 @@ impl Inner {
 
     /// Whether the server can be reached at all, after a dial that did not reach
     /// it: a host with no network must not run the command for each try.
-    async fn lit(&self, way: &Way) -> Result<(), Error> {
-        if self.config.runs.is_none() || !self.dark.load(Ordering::SeqCst) {
+    async fn lit(&self, way: &Way, asks: Asks) -> Result<(), Error> {
+        // The layer gives a try up before the dial fails, and nothing says so here:
+        // the next one looks first, until one reached the server.
+        let dark = match asks {
+            Asks::Resume => self.dark.swap(true, Ordering::SeqCst),
+            _ => self.dark.load(Ordering::SeqCst),
+        };
+        if self.config.runs.is_none() || !dark {
             return Ok(());
         }
         let tcp = way.tcp(&self.url.host, self.url.port, self.route.limit).await;
@@ -295,7 +301,7 @@ impl Inner {
         // A config that cannot work runs no command.
         let trust = self.trust.get_or_try_init(|| self.trusted()).await?;
         self.tell_proxy(&self.route.way);
-        self.lit(&self.route.way).await?;
+        self.lit(&self.route.way, asks).await?;
         let changes = self.config.account.changes();
         let secrets = Arc::new(secret::headers(&self.config, why, &self.route.variables).await?);
         let (proved, given) = (Instant::now(), secrets.clone());

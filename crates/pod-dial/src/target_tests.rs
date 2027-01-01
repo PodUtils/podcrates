@@ -376,6 +376,28 @@ mod command {
         assert_eq!((runs(&dir).as_str(), served.portal.status().opened_total), ("dial\ndial\n", 1));
     }
 
+    /// A try to come back that is given up before it fails, as the layer does with a
+    /// line that stands still: the next ones run no command while the line is dead.
+    #[tokio::test]
+    async fn a_try_that_was_given_up_costs_one_run() {
+        pod_testkit::need_loopback!();
+        let dir = Dir::new("given-up");
+        let mute = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (target, _) = with(&dir, mute.local_addr().unwrap(), TOKEN, TOKEN);
+        let given_up = async {
+            tokio::select! {
+                _ = target.0.dial(Asks::Resume) => panic!("nobody answered"),
+                tcp = mute.accept() => tcp.unwrap().0.readable().await.unwrap(),
+            }
+        };
+        soon("the request", given_up).await;
+        drop(mute);
+        for _ in 0..3 {
+            assert_eq!(target.0.dial(Asks::Resume).await.map(drop).unwrap_err().word(), "network");
+        }
+        assert_eq!(runs(&dir), "dial\n");
+    }
+
     /// A line break in the output is refused before a byte goes out.
     #[tokio::test]
     async fn an_output_cannot_write_a_header_of_its_own() {

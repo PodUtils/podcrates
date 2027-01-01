@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
+--- a/crates/pod-dial/src/session.rs
++++ b/crates/pod-dial/src/session.rs
+@@ -115,7 +115,7 @@
+ 
+ fn settings() -> Settings {
+     // No relay with a bound of its own is between the two ends.
+-    let own = Settings { move_bytes: 0, move_age: NEVER, half_close: true, require_layer: true, ..Settings::default() };
++    let own = Settings { replay_capacity: 64 << 20, move_bytes: 0, move_age: NEVER, half_close: true, require_layer: true, ..Settings::default() };
+     own.off_the_pair()
+ }
+ 
