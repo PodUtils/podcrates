@@ -272,7 +272,9 @@ impl State {
     fn slot(self: &Arc<State>, inner: &mut Inner, target: usize) -> Slot {
         inner.next += 1;
         let (id, counts) = (inner.next, Arc::new(Counts::default()));
-        inner.live.insert(id, Live { away: false, target, since: SystemTime::now(), counts: counts.clone(), heard: None });
+        inner
+            .live
+            .insert(id, Live { away: false, target, since: SystemTime::now(), counts: counts.clone(), heard: None });
         Slot { state: self.clone(), id, counts }
     }
 
