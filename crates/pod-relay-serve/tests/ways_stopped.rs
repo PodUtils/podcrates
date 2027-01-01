@@ -159,7 +159,9 @@ async fn the_right_node_token_alone_hears_of_the_stop() {
     assert_eq!(live, [FORBIDDEN, FORBIDDEN], "a pair that lives");
     stop(&role, &pair).await;
     assert_eq!(refused(&role, &pair.name, pair.node_token()).await, [STOPPED, STOPPED]);
-    let wrong = format!("{}0", &pair.node_token()[..63]);
+    // Another last digit: a token can end with each one.
+    let (most, last) = pair.node_token().split_at(63);
+    let wrong = format!("{most}{}", if last == "0" { "1" } else { "0" });
     for token in [wrong.as_str(), pair.connect_token(), pair.stop_token(), other.node_token()] {
         assert_eq!(refused(&role, &pair.name, token).await, [FORBIDDEN, FORBIDDEN]);
     }
