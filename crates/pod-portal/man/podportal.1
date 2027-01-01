@@ -129,6 +129,19 @@ ahead_over. A stop and a replacement end each connection that waits ahead at
 once with the code 1001. They do not wait for \-\-drain. No byte of the client
 went to the target then, so the client can open the next connection.
 .PP
+With \-\-resume TIME, a session can go on after its WebSocket broke. The
+client asks with ?session=new in the request, and the answer 101 has the
+header X\-Podportal\-Session: pod\-session.v1. When the WebSocket breaks,
+podportal keeps the connection to the target, and its place of
+\-\-max\-connections, for TIME. The client comes back with ?session=resume and
+proves that the session is its own. Each side then sends the bytes that the
+other side did not get. The token, the Origin and the target name are checked
+each time. A client that does not ask has a plain connection. Give more TIME
+than the longest silence of the line. Each end holds 4 MiB and its pipes at
+most, so a program that writes more into the silence waits until the client is
+back. The client must reach the same podportal: a server that replaced it does
+not know the session. The status shows the sessions whose client is away.
+.PP
 Each binary message has the bytes of one read of the target, at most 256 KiB.
 There is no compression. podportal sends a ping each \-\-ping. A client that
 sends nothing for \-\-dead\-after, no pong either, loses its place. It gets
@@ -335,6 +348,11 @@ upgrade. Default: 32.
 .TP
 \fB\-\-ahead\-life\fR \fITIME\fR
 The longest time that a connection waits ahead. Default: 30m.
+.TP
+\fB\-\-resume\fR \fITIME\fR
+Keep a session for this time after its WebSocket broke, with its target and
+its place, for a client that asks for it. The client comes back and goes on
+with no byte lost. With 0, a session ends with its WebSocket. Default: 0s.
 .TP
 \fB\-\-ping\fR \fITIME\fR
 The time between two pings of the server. Default: 20s.

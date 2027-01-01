@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/layer.rs b/crates/pod-portal/src/layer.rs
+--- a/crates/pod-portal/src/layer.rs
++++ b/crates/pod-portal/src/layer.rs
+@@ -114,7 +114,7 @@
+     let session = Arc::new(session);
+     let link = Link::start_shared(session.clone(), Vec::new(), "the client");
+     let unknown = |_: &SessionId| Err("a resume names its session".to_string());
+-    let room: Option<far::Room<'_>> = if host.is_none() { Some(&unknown) } else { None };
++    let room: Option<far::Room<'_>> = if host.is_none() && portal.settings.resume.is_zero() { Some(&unknown) } else { None };
+     let (keeper, times) = (&layer.keeper, portal.times());
+     let mut entropy = OsEntropy;
+     let greeted = far::accept_with_room(link, Role::NODE, layer.settings, &keeper.sessions, &mut entropy, room);

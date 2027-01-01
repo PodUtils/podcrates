@@ -1,0 +1,6 @@
+# A stream that waits for a new WebSocket does not say so, and its caller takes it
+# for gone: the test of a session that waits must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test session::tests::a_session_that_waits_has_its_slot \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- session::tests::a_session_that_waits_has_its_slot'

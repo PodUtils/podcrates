@@ -161,6 +161,7 @@ fn the_flags_have_the_defaults_of_the_contract() {
     let secs = Duration::from_secs;
     assert_eq!((f.ping, f.dead_after, f.drain, f.wait_port), (secs(20), secs(60), secs(0), secs(0)));
     assert_eq!((f.queue, settings(&["--queue", "3s"]).queue), (secs(0), secs(3)));
+    assert_eq!((f.resume, settings(&["--resume", "10m"]).resume), (secs(0), secs(600)), "off by default");
     assert_eq!(settings(&[]).stall_after, secs(120));
     assert_eq!(settings(&["--dead-after", "90s"]).stall_after, secs(180), "two times --dead-after");
     assert_eq!(settings(&["--stall-after", "10m"]).stall_after, secs(600));
@@ -191,6 +192,7 @@ fn a_flag_with_a_bad_value_is_refused() {
         ["--max-connections", "0"],
         ["--ahead-life", "0s"],
         ["--queue", "61s"],
+        ["--resume", "2d"],
         ["--ping", "20"],
         ["--ping", "0s"],
         ["--dead-after", "1m30"],

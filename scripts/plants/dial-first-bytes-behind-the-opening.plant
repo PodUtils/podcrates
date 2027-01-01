@@ -1,0 +1,6 @@
+# The first bytes of a caller wait for the answer to the opening: the test of the
+# first bytes must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test session::tests::the_first_bytes_go_with_the_opening \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- session::tests::the_first_bytes_go_with_the_opening'

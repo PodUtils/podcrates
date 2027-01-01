@@ -1,0 +1,12 @@
+diff --git a/crates/pod-session/src/replay.rs b/crates/pod-session/src/replay.rs
+--- a/crates/pod-session/src/replay.rs
++++ b/crates/pod-session/src/replay.rs
+@@ -89,7 +89,7 @@ impl NotKept {
+     /// The peer has the bytes since it asked: the resume was late on its way. An
+     /// offset that this side never sent is no late one.
+     pub(crate) fn late(&self) -> bool {
+-        self.asked < self.start
++        self.asked < self.start && self.start > self.end
+     }
+ 
+     /// The `REFUSE` that ends the session: both offsets in its reason.

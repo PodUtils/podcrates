@@ -11,12 +11,18 @@ use tokio::time::Instant;
 
 use super::{Keeper, Slot, lend, lock};
 use crate::budget::Census;
+use crate::pump::Carry;
 use crate::secret::SessionId;
 
 /// How long a session whose client was not let in yet waits for a resume:
 /// the channel's handshake has as long for each step, and a session kept
 /// longer would only hold a visitor's handshake.
 pub const UNADMITTED_WAIT: Duration = Duration::from_secs(30);
+
+/// How long a session waits whose client may not have its `ACCEPT`. A client that
+/// has it, and whose own bytes do not go through, finds its dead link within 30 s
+/// and comes back in this time.
+pub const UNOPENED_WAIT: Duration = Duration::from_secs(120);
 
 /// Whether what runs above the layer let a session's client in: the
 /// end-to-end channel's admission of its key. A session counts
@@ -57,6 +63,20 @@ impl<A> Keeper<A>
 where
     A: AsyncRead + AsyncWrite + Unpin + Send,
 {
+    /// How long a session with no link waits for a resume: the deadline, or
+    /// less while its client was not let in.
+    pub(super) fn wait(&self, admitted: &Admitted) -> Duration {
+        if admitted.load(Ordering::SeqCst) { self.deadline } else { self.deadline.min(UNADMITTED_WAIT) }
+    }
+
+    /// [`Keeper::wait`], and less for a session whose client may not have the
+    /// `ACCEPT`: with no secret it cannot come back, and its target would wait for
+    /// nobody.
+    pub(super) fn wait_of(&self, carry: &Carry, admitted: &Admitted) -> Duration {
+        let opened = lock(&carry.state).opened();
+        if opened { self.wait(admitted) } else { self.wait(admitted).min(UNOPENED_WAIT) }
+    }
+
     /// What holds the budget, a session whose buffer can still fill
     /// charged `each`: the bytes charged, the sessions that a link carries,
     /// those that wait for their client, and when the first of those is

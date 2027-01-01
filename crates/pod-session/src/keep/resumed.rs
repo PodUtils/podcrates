@@ -13,6 +13,7 @@ use std::sync::Mutex;
 use super::{Tell, lock};
 use crate::handshake::Established;
 use crate::link::Link;
+use crate::record::{Record, cut_reason};
 use crate::replay::NotKept;
 use crate::secret::SessionId;
 
@@ -24,10 +25,24 @@ pub const RESUME: &str = "session.resume";
 /// there can pass the offset that it proved.
 pub(super) fn send_again(established: &Established, state: &Mutex<Link>, again: &mut Vec<u8>) -> Result<u64, NotKept> {
     let mut link = lock(state);
+    let from = from(established, &link);
+    link.resume(from, again)
+}
+
+/// Where this side sends from after the resume of `established`.
+fn from(established: &Established, link: &Link) -> u64 {
     let proved = established.peer_received;
     let moved = established.features.iter().any(|f| f == crate::beside::better::FEATURE);
-    let from = if moved { link.moved_to(proved) } else { proved };
-    link.resume(from, again)
+    if moved { link.moved_to(proved) } else { proved }
+}
+
+/// An error where the resume of `established` was late on its way.
+pub(super) fn fits(established: &Established, state: &Mutex<Link>) -> Result<(), NotKept> {
+    let link = lock(state);
+    match link.resume_range(from(established, &link)) {
+        Err(not_kept) if not_kept.late() => Err(not_kept),
+        _ => Ok(()),
+    }
 }
 
 /// Why a resume did not take its session.
@@ -40,6 +55,18 @@ pub(super) enum NotTaken {
     Newer(u64),
     /// The old link did not stop in time.
     Stuck,
+    /// The resume was late on its way: its client has bytes since, and this side
+    /// keeps them no more.
+    Late(NotKept),
+}
+
+/// The last word to the client of a resume that did not take its session.
+pub(super) fn word(not: &NotTaken) -> Option<Record> {
+    match not {
+        NotTaken::Ended(reason) => Some(Record::Close { reason: cut_reason(reason) }),
+        NotTaken::Late(not_kept) => Some(not_kept.refusal()),
+        NotTaken::Newer(_) | NotTaken::Stuck => None,
+    }
 }
 
 impl std::fmt::Display for NotTaken {
@@ -48,6 +75,7 @@ impl std::fmt::Display for NotTaken {
             NotTaken::Ended(_) => "the session ended on its old link",
             NotTaken::Newer(_) => "a newer link resumed the session",
             NotTaken::Stuck => "the old link of the session did not stop",
+            NotTaken::Late(not_kept) => return not_kept.fmt(f),
         })
     }
 }

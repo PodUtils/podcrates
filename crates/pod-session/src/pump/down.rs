@@ -29,10 +29,10 @@ use super::outbox::Outbox;
 use super::{ACK_DELAY, End, Watch, lock};
 
 /// The most bytes held for a slow application before the link is no longer
-/// read. An acknowledgement covers the bytes written, so a peer with
-/// a replay buffer sends at most its window past them, and twice the largest
-/// window (once more after a resume, whose offset covers the bytes held) is
-/// never met; a peer with no replay buffer meets it, and waits.
+/// read, where the settings give no bound ([`crate::Settings::hold`]). An
+/// acknowledgement, and the offset of a resume, cover the bytes written, so a peer
+/// with a replay buffer sends at most its window past them, and twice the largest
+/// window is never met; a peer with no replay buffer meets it, and waits.
 const HOLD_MAX: usize = 2 * MAX_CAPACITY + (1 << 20);
 /// The bytes of one read of the link while they come, and of the read that waits
 /// with none before it.
@@ -44,6 +44,16 @@ fn taken(undelivered: &mut VecDeque<u8>, n: usize) {
     undelivered.drain(..n);
     if undelivered.is_empty() && undelivered.capacity() > MAX_CAPACITY {
         *undelivered = VecDeque::new();
+    }
+}
+
+/// Room for `more` bytes: twice the memory at each growth, and no more than `most`
+/// where the bytes fit it.
+fn grow(undelivered: &mut VecDeque<u8>, more: usize, most: usize) {
+    let after = undelivered.len() + more;
+    if after > undelivered.capacity() {
+        let to = (2 * undelivered.capacity()).min(most).max(after);
+        undelivered.reserve_exact(to - undelivered.len());
     }
 }
 
@@ -143,6 +153,7 @@ where
     W: AsyncWrite + Unpin,
     R: AsyncRead + Unpin,
 {
+    let hold = if watch.held == 0 { HOLD_MAX } else { watch.held };
     let mut buf = vec![0u8; FIRST_READ];
     // When the buffers go, if no byte comes before.
     let mut rest_at: Option<Instant> = None;
@@ -151,6 +162,9 @@ where
     // This link's round trip is its own: the last link's road may not be its
     // road.
     hearing.new_link();
+    if decoder.buffered() > 0 {
+        lock(state).first_bytes_came_early();
+    }
     loop {
         loop {
             let record = match decoder.next() {
@@ -191,6 +205,7 @@ where
                 // Held for the application, which takes it below, while the
                 // link is read on.
                 Ok(Event::Deliver(bytes)) => {
+                    grow(undelivered, bytes.len(), hold);
                     undelivered.extend(&bytes);
                     decoder.recycle(bytes);
                 }
@@ -235,7 +250,7 @@ where
         if !undelivered.is_empty() {
             waits.holding();
         }
-        let reading = undelivered.len() < HOLD_MAX;
+        let reading = undelivered.len() < hold;
         // The application first: bytes wait here only while it is slow.
         let next = tokio::select! {
             biased;
@@ -307,5 +322,15 @@ mod tests {
         taken(&mut bytes, window);
         assert!(bytes.is_empty());
         assert_eq!(bytes.capacity(), window);
+    }
+
+    #[test]
+    fn the_bytes_held_take_no_more_memory_than_their_bound() {
+        let (most, mut bytes) = (5 << 20, VecDeque::new());
+        while bytes.len() < most {
+            grow(&mut bytes, 1 << 16, most);
+            bytes.extend(&[7; 1 << 16]);
+        }
+        assert_eq!(bytes.capacity(), most);
     }
 }

@@ -1,0 +1,6 @@
+# A session whose ACCEPT was lost waits for the whole deadline: the test of its short
+# wait must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test a_session_that_its_client_never_got_waits_a_short_time \.\.\. FAILED'
+RUN='cargo test -p pod-session --test session_late -- a_session_that_its_client_never_got_waits_a_short_time'

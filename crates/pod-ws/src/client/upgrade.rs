@@ -84,19 +84,19 @@ where
     opened(tls, request, key).await.map(|opened| (opened.stream, opened.pending, opened.protocol))
 }
 
-/// [`upgrade_answering`], with the first value of the header `wanted` of the
+/// [`upgrade_answering`], with the first value of each header of `wanted` in the
 /// `101`: a server says there how it serves the session.
 pub(crate) async fn upgrade_hearing<S>(
     tls: S,
     request: &[u8],
     key: &str,
-    wanted: &str,
-) -> Result<(S, Vec<u8>, Option<String>, Option<String>), ConnectError>
+    wanted: &[&str],
+) -> Result<(S, Vec<u8>, Option<String>, Vec<Option<String>>), ConnectError>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
     let opened = opened(tls, request, key).await?;
-    let heard = value(&opened.headers, wanted);
+    let heard = wanted.iter().map(|wanted| value(&opened.headers, wanted)).collect();
     Ok((opened.stream, opened.pending, opened.protocol, heard))
 }
 

@@ -53,17 +53,15 @@ of its user: no other process keeps it, and there is no local socket.
 | A certificate authority of a company? | `ca_file` comes beside the roots of the caller | with the roots of the system alone, a proxy that signs TLS again fails. With the file alone, the way with no such proxy fails |
 | The order of several ways to a machine? | podssh | `Error::other_way` says whether another way to the same target can work |
 
-From `pod-relay` it takes nothing: its pair and its resumable layer need a node.
+The resumable layer is the one of `pod-session`, as `pod-relay` uses it. From
+`pod-relay` it takes nothing: its pair needs a node.
 
 ## What comes later
 
-* **A session that goes on after a broken connection (T-4600).** The stream dials
-  again with the id of the session and an offset, in the task that makes the one
-  second dial now.
 * **Several logins on one connection (T-4609).** `Target::open` gives a stream of a
   connection that is open already.
 
-Both fit under `Target::open`: the caller has a stream of bytes and its end.
+It fits under `Target::open`: the caller has a stream of bytes and its end.
 
 ## Not built
 

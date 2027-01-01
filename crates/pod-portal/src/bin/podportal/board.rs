@@ -42,6 +42,7 @@ impl pod_control::Host for Board {
         }
         metrics.counters.insert("ahead_total".into(), status.ahead_total);
         metrics.gauges.insert("ahead".into(), i64::try_from(status.ahead).unwrap_or(i64::MAX));
+        metrics.gauges.insert("away".into(), i64::try_from(status.away).unwrap_or(i64::MAX));
         metrics.counters.insert("queued_total".into(), status.queued_total);
         metrics.gauges.insert("queued".into(), i64::try_from(status.queued).unwrap_or(i64::MAX));
         metrics.counters.insert("accepts_failed_total".into(), status.accepts_failed);
@@ -174,6 +175,9 @@ pub fn shown(status: &Status) -> String {
     if status.ahead_total > 0 {
         let (ahead, limit, total) = (status.ahead, status.ahead_limit, status.ahead_total);
         let _ = writeln!(out, "ahead: {ahead} of {limit} wait, {total} opened");
+    }
+    if status.resume_seconds > 0 {
+        let _ = writeln!(out, "away: {} sessions wait, each one for {} s", status.away, status.resume_seconds);
     }
     for target in &status.targets {
         let _ = write!(out, "target {} ({}): {} open", target.name, target.kind, target.open);

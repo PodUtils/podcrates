@@ -1,0 +1,6 @@
+# A client dials again after the Close of a server that stops: the test of the stop
+# must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test session::tests::a_stop_ends_a_session_and_the_client_does_not_come_back \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- session::tests::a_stop_ends_a_session_and_the_client_does_not_come_back'

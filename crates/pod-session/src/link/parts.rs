@@ -128,6 +128,8 @@ impl Link {
             end_sent,
             app_failed: app_failed.then(String::new),
             peer_ended,
+            opened: true,
+            early: false,
             failed: None,
         })
     }

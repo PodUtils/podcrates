@@ -1,0 +1,5 @@
+# A refused sign-in ends a session whose command still runs: the test of it must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test session::tests::a_refused_sign_in_does_not_end_a_session \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- session::tests::a_refused_sign_in_does_not_end_a_session'

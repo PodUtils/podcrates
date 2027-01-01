@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/layer.rs b/crates/pod-portal/src/layer.rs
+--- a/crates/pod-portal/src/layer.rs
++++ b/crates/pod-portal/src/layer.rs
+@@ -79,7 +79,7 @@ impl Layer {
+     pub(crate) fn of(settings: &Settings) -> Option<Layer> {
+         let time = settings.resume;
+         // No relay with a bound of its own is between the two ends.
+-        let own = pod_session::Settings { resume_deadline: time, hold: HOLD, ..pod_session::Settings::default() };
++        let own = pod_session::Settings { resume_deadline: time, hold: 4 * HOLD, ..pod_session::Settings::default() };
+         (!time.is_zero()).then(|| Layer {
+             keeper: Arc::new(Keeper::new(time)),
+             sweeps: AtomicBool::new(false),

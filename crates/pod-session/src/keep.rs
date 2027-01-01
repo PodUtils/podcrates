@@ -11,10 +11,10 @@
 //! the handshakes, which [`super::far::accept`] numbers before it answers,
 //! not by the order in which their tasks start.
 //!
-//! A session that ended at this side, whose client acknowledged each byte
-//! but lost the link before it answered the `CLOSE`, keeps its id alone
-//! until the deadline: its target is shut and its buffer goes, and a resume
-//! hears the `CLOSE` again. Each slot is charged against the far end's
+//! A session that ended, whose client can have lost the link before the last
+//! `CLOSE` of either side, keeps its id alone until the deadline: its target is
+//! shut and its buffer goes, and a resume hears the `CLOSE`, with the failure of
+//! the application where there was one. Each slot is charged against the far end's
 //! budget by what it can hold ([`super::budget`]). A session whose
 //! client asked it to end with its link ([`super::once`], podssh T-612) is
 //! forgotten, and its target shut, as its link ends, whatever the end. A new
@@ -31,7 +31,7 @@ mod resumed;
 mod roads;
 mod sweep;
 
-pub use admit::{Admitted, UNADMITTED_WAIT, admitted_at_once};
+pub use admit::{Admitted, UNADMITTED_WAIT, UNOPENED_WAIT, admitted_at_once};
 pub use place::Place;
 pub use resumed::RESUME;
 use resumed::{NotTaken, Taken};
@@ -50,9 +50,9 @@ use super::Settings;
 use super::budget::{Tell, Told};
 use super::decode::Decoder;
 use super::far::{Accepted, last_word};
+use super::handshake::Established;
 use super::link::Link;
 use super::pump::{self, Carry, End, Ended, Stall, Watch};
-use super::record::Record;
 use super::secret::SessionId;
 use super::sessions::Sessions;
 
@@ -71,11 +71,10 @@ enum Slot<A> {
     Live { watch: Arc<Watch>, done: Arc<Notify>, state: Arc<Mutex<Link>>, admitted: Admitted, number: u64 },
     /// No link: the target and the state wait until `until`.
     Idle { app: A, carry: Box<Carry>, until: Instant, admitted: Admitted },
-    /// The session ended at this side and its client had each byte, but its
-    /// answer to the `CLOSE` was lost with the link: no target and no
-    /// buffer, only the id, whose secret the handshake of a resume proves,
-    /// until `until`. The resume then gets the `CLOSE`, with
-    /// `reason`: empty, or why a handover could not carry it on.
+    /// The session ended, and the last `CLOSE` of either side can be lost with the
+    /// link: no target and no buffer, only the id, whose secret the handshake of a
+    /// resume proves, until `until`. The resume then gets the `CLOSE`, with
+    /// `reason`: empty, or why the application failed or nothing carries it on.
     Closed { until: Instant, reason: String },
 }
 
@@ -112,6 +111,16 @@ impl<A> Slot<A> {
 /// target. A resume could then only carry the `CLOSE` again.
 fn closed_but_unanswered(end: &End, carry: &Carry) -> bool {
     matches!(end, End::Closing) && carry.app_ended() && carry.undelivered() == 0 && lock(&carry.state).kept() == 0
+}
+
+/// Whether the client may not know how the session ended: its `CLOSE` was answered
+/// on a link that can be dead, or this side's application failed for `why`.
+fn unheard(end: &End, why: &str) -> bool {
+    match end {
+        End::Closed(reason) => reason.is_empty(),
+        End::LocalEnd => !why.is_empty(),
+        _ => false,
+    }
 }
 
 /// The sessions of a far end, with their targets, across links.
@@ -240,13 +249,13 @@ where
             *at = (*at).max(number);
         }
         let (watch, done) = (Arc::new(self.watch(&id, &settings)), Arc::new(Notify::new()));
-        let (mut app, mut carry, admitted, stopped) = match self.take(&id, number, &watch, &done).await {
+        let (app, mut carry, admitted, stopped) = match self.take(&established, number, &watch, &done).await {
             Ok(taken) => taken,
             Err(not) => {
                 resumed::not_taken(&self.tell, &id, (number, &by), &resumed::why_not(&not));
                 // The client hears the session's end, not a lost link.
-                if let NotTaken::Ended(reason) = &not {
-                    last_word(&mut link, &Record::Close { reason: super::record::cut_reason(reason) }).await;
+                if let Some(word) = resumed::word(&not) {
+                    last_word(&mut link, &word).await;
                 }
                 return Err(not.to_string());
             }
@@ -262,11 +271,10 @@ where
         let sent_again = resumed::send_again(&established, &carry.state, &mut again);
         let again_bytes = match sent_again {
             Ok(n) => n,
+            // One that was late on its way, or one that ends the session.
             Err(not_kept) => {
-                resumed::not_taken(&self.tell, &id, (number, &by), &format!("{not_kept}; the session ends"));
-                lock(&self.slots).remove(&id);
-                self.forget(&id);
-                let _ = app.shutdown().await;
+                resumed::not_taken(&self.tell, &id, (number, &by), &not_kept.to_string());
+                self.waits_or_ends(id, app, carry, admitted, not_kept.late()).await;
                 done.notify_waiters();
                 last_word(&mut link, &not_kept.refusal()).await;
                 return Err(not_kept.to_string());
@@ -297,16 +305,20 @@ where
     /// finds this link, and stops it.
     async fn take(
         &self,
-        id: &SessionId,
+        established: &Established,
         number: u64,
         watch: &Arc<Watch>,
         done: &Arc<Notify>,
     ) -> Result<(A, Carry, Admitted, Option<u64>), NotTaken> {
-        let deadline = Instant::now() + STOP_WAIT;
+        let (id, deadline) = (&established.id, Instant::now() + STOP_WAIT);
         let mut stopped = None;
         loop {
             let stopping = {
                 let mut slots = lock(&self.slots);
+                // A late resume does not stop the link that went on.
+                if let Some(Slot::Live { state, .. }) = slots.get(id) {
+                    resumed::fits(established, state).map_err(NotTaken::Late)?;
+                }
                 // Read under the lock of the slots: a newer resume raised it
                 // before it took the slot, so an older one stops no newer link.
                 match lock(&self.newest).get(id) {
@@ -392,10 +404,13 @@ where
         }
         let ended = pump::run(&mut app, link, decoder, &mut carry, watch).await;
         // Its client asked for no resume: nothing waits for one.
-        let kept = ended.end.resumable() && !lock(&carry.state).once();
+        let once = lock(&carry.state).once();
+        let kept = ended.end.resumable() && !once;
         let ending = lock(&self.ending).get(&id).cloned();
-        if kept && (ending.is_some() || closed_but_unanswered(&ended.end, &carry)) {
-            self.keep_id_alone(id, app, admitted, ending.unwrap_or_default()).await;
+        let why = lock(&carry.state).close_reason();
+        if kept && (ending.is_some() || closed_but_unanswered(&ended.end, &carry)) || !once && unheard(&ended.end, &why)
+        {
+            self.keep_id_alone(id, app, admitted, ending.unwrap_or(why)).await;
         } else if kept {
             self.idle(id, app, carry, admitted);
         } else {
@@ -423,15 +438,9 @@ where
         lock(&self.ending).remove(id);
     }
 
-    /// How long a session with no link waits for a resume: the deadline, or
-    /// less while its client was not let in.
-    fn wait(&self, admitted: &Admitted) -> Duration {
-        if admitted.load(Ordering::SeqCst) { self.deadline } else { self.deadline.min(UNADMITTED_WAIT) }
-    }
-
     /// The session waits for a resume.
     fn idle(&self, id: SessionId, app: A, carry: Carry, admitted: Admitted) {
-        let until = Instant::now() + self.wait(&admitted);
+        let until = Instant::now() + self.wait_of(&carry, &admitted);
         lock(&self.slots).insert(id, Slot::Idle { app, carry: Box::new(carry), until, admitted });
     }
 
@@ -442,6 +451,7 @@ where
     /// waits for this link finds it.
     async fn keep_id_alone(&self, id: SessionId, mut app: A, admitted: Admitted, reason: String) {
         lock(&self.sessions).detach(&id);
+        self.room_for_an_id();
         let until = Instant::now() + self.wait(&admitted);
         lock(&self.slots).insert(id, Slot::Closed { until, reason });
         let _ = app.shutdown().await;

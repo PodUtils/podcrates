@@ -10,6 +10,7 @@
 //! look, so that it is full soon.
 
 use std::io;
+use std::ops::Deref;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::task::{Context, Poll, ready};
@@ -89,7 +90,7 @@ struct Wait {
 
 /// The stream `up`, whose write fails with `TimedOut` once `up` took no byte
 /// for `limit`. A write that does not wait makes no system call of its own.
-pub(crate) struct Watched<'a, I> {
+pub(crate) struct Watched<I, H> {
     up: I,
     limit: Duration,
     /// The bytes that `up` took.
@@ -97,11 +98,12 @@ pub(crate) struct Watched<'a, I> {
     /// It outlives a write that `up` took in a part, until the target
     /// acknowledges a byte.
     wait: Option<Wait>,
-    held: &'a Held,
+    /// Shared with the other parts of the connection.
+    held: H,
 }
 
-impl<'a, I: Up> Watched<'a, I> {
-    pub(crate) fn new(up: I, limit: Duration, held: &'a Held) -> Watched<'a, I> {
+impl<I: Up, H: Deref<Target = Held>> Watched<I, H> {
+    pub(crate) fn new(up: I, limit: Duration, held: H) -> Watched<I, H> {
         Watched { up, limit, sent: 0, wait: None, held }
     }
 
@@ -137,13 +139,13 @@ pub(crate) fn words(limit: Duration) -> String {
     format!("the target took no bytes for {} s", limit.as_secs())
 }
 
-impl<I: Up> AsyncRead for Watched<'_, I> {
+impl<I: Up, H: Deref<Target = Held> + Unpin> AsyncRead for Watched<I, H> {
     fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.get_mut().up).poll_read(cx, buf)
     }
 }
 
-impl<I: Up> AsyncWrite for Watched<'_, I> {
+impl<I: Up, H: Deref<Target = Held> + Unpin> AsyncWrite for Watched<I, H> {
     fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, bytes: &[u8]) -> Poll<io::Result<usize>> {
         let this = self.get_mut();
         if let Poll::Ready(done) = Pin::new(&mut this.up).poll_write(cx, bytes) {

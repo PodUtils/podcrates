@@ -81,6 +81,8 @@ pub struct Watch {
     /// settings of its road ([`crate::Settings::chunk`]); 0 is
     /// [`super::CHUNK`].
     pub chunk: usize,
+    /// The most bytes held for a slow application ([`crate::Settings::hold`]).
+    pub held: usize,
     /// The heartbeat of the link, from the settings of its road.
     pub beat: Beat,
     /// Where a far end says a wait of the link that holds ([`super::STALL`]).
@@ -120,7 +122,7 @@ impl Watch {
     /// window and whether it follows the path, the number of the relay, the
     /// chunk and the heartbeat.
     pub fn settled(self, settings: &crate::Settings) -> Watch {
-        let paced = self.within(settings.window).paced(settings.follows_path());
+        let paced = Watch { held: settings.hold, ..self }.within(settings.window).paced(settings.follows_path());
         paced.over(settings.road).chunked(settings.chunk).beating(settings.beat())
     }
 

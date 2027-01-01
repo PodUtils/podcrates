@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/host.rs b/crates/pod-portal/src/host.rs
+--- a/crates/pod-portal/src/host.rs
++++ b/crates/pod-portal/src/host.rs
+@@ -102,7 +102,7 @@ impl Shared {
+     pub(crate) fn left(&self, number: u64) -> bool {
+         let mut link = lock(&self.link);
+         link.here.retain(|(here, _)| *here != number);
+-        if !link.here.is_empty() || link.over {
++        if !link.here.is_empty() || link.over || lock(&self.why).is_some() {
+             return false;
+         }
+         link.away = Some(Instant::now());

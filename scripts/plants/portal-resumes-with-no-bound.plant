@@ -1,0 +1,6 @@
+# Clients that ask for a resume and prove nothing have no bound: the test of their
+# places must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test resumes_that_prove_nothing_have_places_of_their_own \.\.\. FAILED'
+RUN='cargo test -p pod-portal --test resume -- resumes_that_prove_nothing_have_places_of_their_own'

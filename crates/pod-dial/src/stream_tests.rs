@@ -1,7 +1,6 @@
 use std::net::SocketAddr;
 
 use pod_ws::server;
-use tokio::io::AsyncReadExt as _;
 use tokio::net::TcpListener;
 
 use super::*;
@@ -32,7 +31,7 @@ async fn scripted(play: Play) -> (SocketAddr, Arc<Mutex<Vec<Vec<u8>>>>) {
                 let read = pod_proxy::http::request::read_request_within(&mut tcp, Vec::new(), bounds).await;
                 let (head, pending) = read.map_err(drop).unwrap();
                 let key = server::check_upgrade(&head).map_err(drop).unwrap();
-                let lazy = head.target.ends_with("?dial=lazy");
+                let lazy = head.target.split(['?', '&']).any(|part| part == "dial=lazy");
                 let header: &[(&str, &str)] = if lazy { &[("X-Podportal-Dial", "lazy")] } else { &[] };
                 tcp.write_all(&server::switching_with(&key, header)).await.unwrap();
                 let session = server::session(tcp, pending, None);

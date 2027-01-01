@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
+--- a/crates/pod-dial/src/session.rs
++++ b/crates/pod-dial/src/session.rs
+@@ -235,7 +235,7 @@ impl Layered {
+                 Note::Lost { why } if begun.load(Ordering::SeqCst) => {
+                     moved.store(true, Ordering::SeqCst);
+                     let (since, time) = (Instant::now(), keeps.get().copied().unwrap_or(RESUME_DEADLINE));
+-                    waits(Some(Away { since, until: since + time }));
++                    waits(None.filter(|_: &Away| since + time > since));
+                     inner.say(event::AWAY, &format!("the session waits for a new connection: {why}"));
+                 }
+                 Note::Resumed { resent, after } => {

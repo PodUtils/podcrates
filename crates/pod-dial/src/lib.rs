@@ -36,6 +36,7 @@ mod job;
 mod near;
 mod runs;
 mod secret;
+mod session;
 mod stream;
 mod target;
 mod watch;
@@ -43,7 +44,7 @@ mod watch;
 pub use config::Config;
 pub use error::{Error, Sent};
 pub use hold::{Ahead, Held};
-pub use stream::{End, KEPT, Stream};
+pub use stream::{Away, End, KEPT, Stream};
 pub use target::{Route, Target, Variables, event};
 
 #[cfg(all(test, unix))]

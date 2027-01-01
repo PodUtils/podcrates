@@ -32,7 +32,7 @@ pub(crate) const HEADER: (&str, &str) = ("X-Podportal-Dial", "lazy");
 pub(crate) const READ: usize = 1024;
 
 /// The reason of the Close for a connection that waited for its longest time.
-const OVER: &str = "ahead_over";
+pub(crate) const OVER: &str = "ahead_over";
 
 /// Whether the request asks for a dial at the first data.
 pub(crate) fn asked(head: &Request) -> bool {

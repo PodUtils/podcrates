@@ -15,7 +15,8 @@ use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::Error;
-use crate::target::{Dialed, Inner, Session, event};
+use crate::session::{self, Bad, Done, Layered};
+use crate::target::{Asks, Dialed, Inner, Session, event};
 use crate::watch::PING;
 
 /// The times of a connection that waits, which the caller sets.
@@ -71,6 +72,8 @@ pub(crate) struct Place {
 
 struct Waiting {
     session: Session,
+    /// The session that outlives this WebSocket, where the server keeps one.
+    layer: Option<Layered>,
     since: Instant,
     proved: Instant,
     /// The count of the changes for the user before it.
@@ -107,7 +110,7 @@ impl Held {
             };
             let waiting = inner.place.lock().take();
             if let Some(waiting) = waiting {
-                close(&waiting.session).await;
+                close(waiting).await;
             }
             ended
         });
@@ -136,13 +139,8 @@ impl Place {
     }
 
     /// Take `session` out, if it still waits.
-    fn remove(&self, session: &Session) -> bool {
-        let mut waiting = self.lock();
-        let there = waiting.as_ref().is_some_and(|waiting| Arc::ptr_eq(&waiting.session, session));
-        if there {
-            *waiting = None;
-        }
-        there
+    fn remove(&self, session: &Session) -> Option<Waiting> {
+        self.lock().take_if(|waiting| Arc::ptr_eq(&waiting.session, session))
     }
 }
 
@@ -164,7 +162,7 @@ enum Over {
 impl Inner {
     /// The connection that waits, for one caller: none that is silent, that
     /// waited through a sleep of the host, or whose proof is old.
-    pub(crate) fn taken(&self) -> Option<Session> {
+    pub(crate) fn taken(&self) -> Option<(Session, Option<Layered>)> {
         let times = &self.place.times;
         let mut place = self.place.lock();
         let good = place.as_ref().is_some_and(|waiting| {
@@ -177,11 +175,11 @@ impl Inner {
         let waiting = if good { place.take() } else { None }?;
         drop(place);
         self.place.taken.notify_one();
-        Some(waiting.session)
+        Some((waiting.session, waiting.layer))
     }
 
     /// Keep a connection in the place until that cannot be done.
-    async fn holding(&self) -> Error {
+    async fn holding(self: &Arc<Inner>) -> Error {
         let mut tries = 0;
         loop {
             let dialed = match self.ahead().await {
@@ -213,10 +211,10 @@ impl Inner {
     }
 
     /// A new session that waits for its first byte.
-    async fn ahead(&self) -> Result<Dialed, Error> {
-        let dialed = self.dial(true).await?;
+    async fn ahead(self: &Arc<Inner>) -> Result<Dialed, Error> {
+        let dialed = self.dial(Asks::Lazy).await?;
         if !dialed.lazy {
-            close(&dialed.session).await;
+            close(waiting(dialed)).await;
             let words = "the server dials each target at once, so no connection can wait for one";
             return Err(Error::new("not_ahead", Stage::WebSocket, Class::Config, words));
         }
@@ -224,20 +222,19 @@ impl Inner {
     }
 
     fn put(&self, dialed: Dialed) {
-        let Dialed { session, proved, changes, .. } = dialed;
-        let (since, wake) = (Instant::now(), Wake::new(Reading::now()));
-        *self.place.lock() = Some(Waiting { session, since, proved, changes, wake });
+        *self.place.lock() = Some(waiting(dialed));
     }
 
     /// Until the connection in the place is over. It is proved and renewed.
-    async fn over(&self) -> Over {
+    async fn over(self: &Arc<Inner>) -> Over {
         let times = self.place.times;
         // A proof or a renewal that failed for now comes again after a pause.
         let mut pauses = [None; 2];
         loop {
-            let Some((session, since, proved, changes)) =
-                self.place.lock().as_ref().map(|w| (w.session.clone(), w.since, w.proved, w.changes))
-            else {
+            let Some((session, since, proved, changes)) = self.place.lock().as_ref().map(|w| {
+                let done = w.layer.as_ref().map(|layer| layer.done.clone());
+                ((w.session.clone(), done), w.since, w.proved, w.changes)
+            }) else {
                 return Over::Taken;
             };
             let due = [proved + times.prove.unwrap_or_default(), since + times.ahead.renew];
@@ -263,16 +260,16 @@ impl Inner {
 
     /// The connection is one of a sign-in that ended: it is closed. After "signed
     /// out", no other one can be had.
-    async fn not_right(&self, session: &Session, e: Error) -> Over {
-        if self.place.remove(session) {
-            close(session).await;
+    async fn not_right(&self, session: &Watched, e: Error) -> Over {
+        if let Some(waiting) = self.place.remove(&session.0) {
+            close(waiting).await;
         }
         if e.signed_out() { Over::Final(e) } else { Over::Lost(e) }
     }
 
     /// Prove the right to `session` again. A proof that fails for good closes
     /// it.
-    async fn proved(&self, session: &Session) -> Result<(), Over> {
+    async fn proved(&self, session: &Watched) -> Result<(), Over> {
         let proved = tokio::select! {
             biased;
             over = self.lost(session) => return Err(over),
@@ -287,8 +284,8 @@ impl Inner {
             }
             Err(e) if e.again() => Err(Over::Later(e)),
             Err(e) => {
-                if self.place.remove(session) {
-                    close(session).await;
+                if let Some(waiting) = self.place.remove(&session.0) {
+                    close(waiting).await;
                 }
                 Err(Over::Final(e))
             }
@@ -297,7 +294,7 @@ impl Inner {
 
     /// Put a new connection in the place of `old`, which waits until then. The
     /// new one is needed too when the old one goes in that time.
-    async fn renewed(&self, old: &Session) -> Result<(), Over> {
+    async fn renewed(self: &Arc<Inner>, old: &Watched) -> Result<(), Over> {
         let mut dial = std::pin::pin!(self.ahead());
         let mut waits = true;
         let dialed = loop {
@@ -314,17 +311,17 @@ impl Inner {
         };
         match dialed {
             Ok(dialed) => {
-                let gone = self.place.remove(old);
+                let gone = self.place.remove(&old.0);
                 self.put(dialed);
                 self.say(event::RENEWED, "a new connection waits ahead");
-                if gone {
-                    close(old).await;
+                if let Some(gone) = gone {
+                    close(gone).await;
                 }
                 Ok(())
             }
             Err(e) if e.again() => Err(Over::Later(e)),
             Err(e) => {
-                if self.place.remove(old) {
+                if let Some(old) = self.place.remove(&old.0) {
                     close(old).await;
                 }
                 Err(Over::Final(e))
@@ -334,16 +331,16 @@ impl Inner {
 
     /// Until `session` is taken, or its connection ended. It is then not in the
     /// place.
-    async fn lost(&self, session: &Session) -> Over {
+    async fn lost(&self, (session, done): &Watched) -> Over {
         loop {
             let ended = tokio::select! {
                 biased;
                 () = self.place.taken.notified() => None,
-                ended = watched(session) => Some(ended),
+                ended = watched(session, done.clone()) => Some(ended),
                 slept = self.looked(session) => Some(slept),
             };
             let waits = match ended {
-                Some(e) if self.place.remove(session) => return Over::Lost(e),
+                Some(e) if self.place.remove(session).is_some() => return Over::Lost(e),
                 Some(_) => false,
                 // The word can be of the connection before this one.
                 None => self.place.lock().as_ref().is_some_and(|waiting| Arc::ptr_eq(&waiting.session, session)),
@@ -376,8 +373,23 @@ impl Inner {
     }
 }
 
+/// A connection that waits, and the end of its session where the server keeps one.
+type Watched = (Session, Option<Done>);
+
+fn waiting(dialed: Dialed) -> Waiting {
+    let Dialed { session, layer, proved, changes, .. } = dialed;
+    Waiting { session, layer, since: Instant::now(), proved, changes, wake: Wake::new(Reading::now()) }
+}
+
 /// Until the connection of `session` ended. The pings are answered.
-async fn watched(session: &Session) -> Error {
+async fn watched(session: &Session, done: Option<Done>) -> Error {
+    if let Some(mut done) = done {
+        return match session::ended(&mut done).await {
+            Ok(()) => Error::lost("the server ended the session"),
+            Err(Bad::Closed(code, reason)) => Error::closed(Some(code), &reason),
+            Err(Bad::Lost(e)) => e,
+        };
+    }
     match session.first_data().await {
         Ok(First::Closed) => match session.read_frame().await {
             Ok(frame) if frame.opcode == OPCODE_CLOSE => {
@@ -392,7 +404,14 @@ async fn watched(session: &Session) -> Error {
 }
 
 /// Close a session that nobody needs.
-async fn close(session: &Session) {
+async fn close(waiting: Waiting) {
+    let Waiting { session, layer, .. } = waiting;
+    if let Some(layer) = layer {
+        // Its own end, so that the server keeps nothing for it.
+        let mut done = layer.done.clone();
+        drop(layer);
+        let _ = timeout(CLOSE, session::ended(&mut done)).await;
+    }
     let _ = timeout(CLOSE, session.send_close(code::NORMAL, "")).await;
 }
 

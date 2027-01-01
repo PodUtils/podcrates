@@ -1,0 +1,12 @@
+diff --git a/crates/pod-session/src/keep.rs b/crates/pod-session/src/keep.rs
+--- a/crates/pod-session/src/keep.rs
++++ b/crates/pod-session/src/keep.rs
+@@ -404,7 +404,7 @@ where
+         let why = lock(&carry.state).close_reason();
+         if kept && (ending.is_some() || closed_but_unanswered(&ended.end, &carry)) || !once && unheard(&ended.end, &why)
+         {
+-            self.keep_id_alone(id, app, admitted, ending.unwrap_or(why)).await;
++            self.keep_id_alone(id, app, admitted, ending.unwrap_or_default()).await;
+         } else if kept {
+             self.idle(id, app, carry, admitted);
+         } else {

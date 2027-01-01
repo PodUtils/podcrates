@@ -16,6 +16,7 @@ use crate::command::For;
 use crate::guard::guarded;
 use crate::hold::{Ahead, Held, Place, Times};
 use crate::near::Near;
+use crate::session::{self, Layered};
 use crate::{Config, Error, Stream, secret};
 
 /// The reader of the caller's environment: for the variables of the command.
@@ -44,6 +45,11 @@ pub mod event {
     /// A connection ended before the target sent a byte, and the stream dials
     /// the one time more.
     pub const AGAIN: &str = "dial.again";
+    /// The WebSocket of an open session broke, and the session waits for a new
+    /// one.
+    pub const AWAY: &str = "dial.away";
+    /// A new WebSocket carries the session, and no byte is lost.
+    pub const BACK: &str = "dial.back";
     /// The dials go through a proxy, or directly: at the first dial and at each
     /// change. The text has no user and no password of the proxy.
     pub const PROXY: &str = "dial.proxy";
@@ -51,7 +57,7 @@ pub mod event {
 
 /// The query of a connection that waits, and the header with the answer of a
 /// server that lets it wait.
-const LAZY: (&str, &str, &str) = ("?dial=lazy", "X-Podportal-Dial", "lazy");
+const LAZY: (&str, &str, &str) = ("dial=lazy", "X-Podportal-Dial", "lazy");
 
 /// The largest message of the server that a session takes.
 const MESSAGE: usize = 1 << 20;
@@ -83,6 +89,9 @@ pub struct Route {
     /// bytes: 15 minutes. The server has one too (`--stall-after`), and says
     /// `target_stalled`.
     pub stall: Duration,
+    /// Ask the server to keep the session after a broken WebSocket: yes. A server
+    /// with no `--resume` gives a plain connection.
+    pub resume: bool,
     /// The times of a connection that waits ahead.
     pub ahead: Ahead,
 }
@@ -93,7 +102,7 @@ impl Route {
     pub fn new(way: Way, trust: Trust) -> Route {
         let (events, variables) = (Arc::new(NoEvents), Arc::new(|_: &str| None));
         let (limit, idle, ahead) = (CONNECT_TIMEOUT, Some(IDLE), Ahead::default());
-        Route { way, trust, events, variables, limit, idle, stall: STALL, ahead }
+        Route { way, trust, events, variables, limit, idle, stall: STALL, resume: true, ahead }
     }
 }
 
@@ -125,11 +134,26 @@ pub(crate) struct Inner {
     pub(crate) place: Place,
 }
 
+/// What a dial is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Asks {
+    /// A session for a caller.
+    Now,
+    /// One that waits ahead.
+    Lazy,
+    /// One more WebSocket of a session.
+    Resume,
+}
+
 /// An open session.
 pub(crate) struct Dialed {
     pub(crate) session: Session,
     /// The server dials the target at the first byte.
     pub(crate) lazy: bool,
+    /// The server keeps the session after this WebSocket.
+    pub(crate) keeps: bool,
+    /// The session that outlives this WebSocket.
+    pub(crate) layer: Option<Layered>,
     /// When the command of the config succeeded for it.
     pub(crate) proved: Instant,
     /// The count of the changes for the user before it.
@@ -166,9 +190,9 @@ impl Target {
     /// A stream to the target: the connection that waits, or a new one. Two
     /// callers never get one connection. A drop of the future gives the dial up.
     pub async fn open(&self) -> Result<Stream, Error> {
-        if let Some(session) = self.0.taken() {
+        if let Some((session, layer)) = self.0.taken() {
             self.0.say(event::TAKEN, "a connection that waited is in use");
-            return Ok(Stream::start(self.0.clone(), session, true));
+            return Ok(Stream::start(self.0.clone(), (session, layer), true));
         }
         self.dial().await
     }
@@ -177,9 +201,9 @@ impl Target {
     /// that wants fresh credentials.
     pub async fn dial(&self) -> Result<Stream, Error> {
         // On the heap: the future of a caller stays small.
-        let dialed = Box::pin(self.0.dial(false)).await?;
+        let dialed = Box::pin(self.0.dial(Asks::Now)).await?;
         self.0.say(event::DIALED, "a connection is open");
-        Ok(Stream::start(self.0.clone(), dialed.session, false))
+        Ok(Stream::start(self.0.clone(), (dialed.session, dialed.layer), false))
     }
 
     /// Keep one connection open ahead of each [`Target::open`], until the
@@ -234,17 +258,17 @@ impl Inner {
     /// A new session. The server refused the credentials: the command runs one
     /// time again, as a cookie can end between two dials. A second refusal is the
     /// answer to each later dial for a time, with no run and no dial.
-    pub(crate) async fn dial(&self, lazy: bool) -> Result<Dialed, Error> {
+    pub(crate) async fn dial(self: &Arc<Inner>, asks: Asks) -> Result<Dialed, Error> {
         let account = &self.config.account;
         if let Some(e) = account.braked(&self.name) {
             return Err(e);
         }
         let changes = account.changes();
-        let mut dialed = self.once(lazy, For::Dial).await;
+        let mut dialed = self.once(asks, For::Dial).await;
         if let Some(e) = dialed.as_ref().err().filter(|e| e.of_credentials()) {
             self.warn(event::REFUSED, e);
             if self.config.runs.is_some() {
-                dialed = self.once(lazy, For::Refused).await;
+                dialed = self.once(asks, For::Refused).await;
             }
         }
         match &dialed {
@@ -259,19 +283,25 @@ impl Inner {
 
     /// Whether the server can be reached at all, after a dial that did not reach
     /// it: a host with no network must not run the command for each try.
-    async fn lit(&self, way: &Way) -> Result<(), Error> {
-        if self.config.runs.is_none() || !self.dark.load(Ordering::SeqCst) {
+    async fn lit(&self, way: &Way, asks: Asks) -> Result<(), Error> {
+        // The layer gives a try up before the dial fails, and nothing says so here:
+        // the next one looks first, until one reached the server.
+        let dark = match asks {
+            Asks::Resume => self.dark.swap(true, Ordering::SeqCst),
+            _ => self.dark.load(Ordering::SeqCst),
+        };
+        if self.config.runs.is_none() || !dark {
             return Ok(());
         }
         let tcp = way.tcp(&self.url.host, self.url.port, self.route.limit).await;
         tcp.map(drop).map_err(|e| Error::dial(&self.url, &ConnectError::Dial(e)))
     }
 
-    async fn once(&self, lazy: bool, why: For) -> Result<Dialed, Error> {
+    async fn once(self: &Arc<Inner>, asks: Asks, why: For) -> Result<Dialed, Error> {
         // A config that cannot work runs no command.
         let trust = self.trust.get_or_try_init(|| self.trusted()).await?;
         self.tell_proxy(&self.route.way);
-        self.lit(&self.route.way).await?;
+        self.lit(&self.route.way, asks).await?;
         let changes = self.config.account.changes();
         let secrets = Arc::new(secret::headers(&self.config, why, &self.route.variables).await?);
         let (proved, given) = (Instant::now(), secrets.clone());
@@ -279,19 +309,33 @@ impl Inner {
         let headers = Headers::new(move |_| given.to_vec()).in_cleartext(true);
         let way = self.route.way.clone().with_headers(headers);
         let mut url = self.url.clone();
-        if lazy {
-            url.target.push_str(LAZY.0);
+        let session = match asks {
+            Asks::Resume => Some("session=resume"),
+            _ => self.route.resume.then_some("session=new"),
+        };
+        let query = [(asks == Asks::Lazy).then_some(LAZY.0), session];
+        for (part, sign) in query.into_iter().flatten().zip(['?', '&']) {
+            url.target.push(sign);
+            url.target.push_str(part);
         }
         let limits = Limits { message: MESSAGE, frame: MESSAGE };
         // An upgrade does not go over HTTP/2.
         let asking = Asking { alpn: &[b"http/1.1"], limits, ..Asking::default() };
         // The silence of the server is the look of the stream or of the wait.
         let times = (self.route.limit, None);
-        let dialed = dial_hearing(&url, &asking, LAZY.1, &way, trust, times).await;
+        let dialed = dial_hearing(&url, &asking, &[LAZY.1, session::HEADER.0], &way, trust, times).await;
         let (session, heard) = dialed.map_err(|e| Error::dial(&self.url, &e).masked(&secrets))?;
         let session = session.with_write_timeout(self.route.stall);
-        let lazy = lazy && heard.is_some_and(|heard| heard.eq_ignore_ascii_case(LAZY.2));
-        Ok(Dialed { session: Arc::new(session), lazy, proved, changes })
+        let said = |n: usize, word: &str| {
+            heard.get(n).and_then(Option::as_ref).is_some_and(|heard| heard.eq_ignore_ascii_case(word))
+        };
+        let lazy = asks == Asks::Lazy && said(0, LAZY.2);
+        let (session, keeps) = (Arc::new(session), said(1, session::HEADER.1));
+        let layer = match keeps && asks != Asks::Resume {
+            true => Some(Layered::open(self, &session, asks == Asks::Lazy).await?),
+            false => None,
+        };
+        Ok(Dialed { session, lazy, keeps, layer, proved, changes })
     }
 }
 

@@ -1,0 +1,6 @@
+# A resume that was late on its way ends the session that went on: the test of it
+# must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test a_resume_that_comes_late_takes_nothing \.\.\. FAILED'
+RUN='cargo test -p pod-session --test session_late -- a_resume_that_comes_late_takes_nothing'

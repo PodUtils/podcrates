@@ -1,0 +1,12 @@
+diff --git a/crates/pod-portal/src/layer.rs b/crates/pod-portal/src/layer.rs
+--- a/crates/pod-portal/src/layer.rs
++++ b/crates/pod-portal/src/layer.rs
+@@ -121,7 +121,7 @@
+     let accepted = tokio::select! {
+         accepted = greeted => accepted,
+         // A hand-over lets the client open what it was promised.
+-        () = conn::hurried(portal, socket) => return,
++        () = socket.stopped() => return,
+     };
+     let Ok(accepted) = accepted else { return };
+     drop(proving);

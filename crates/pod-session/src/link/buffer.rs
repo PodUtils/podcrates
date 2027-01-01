@@ -6,6 +6,25 @@ use super::Link;
 use crate::replay::{NotKept, Replay};
 
 impl Link {
+    /// The offset that the handshake of a resume tells the peer: as an
+    /// acknowledgement, it covers the bytes written to the application. The peer
+    /// sends the bytes held again, which costs less than a window more in the memory
+    /// of this side after each resume.
+    pub(crate) fn told(&self) -> u64 {
+        self.delivered().max(self.acked)
+    }
+
+    /// Whether the client of a new session has its `ACCEPT`, as far as this side can
+    /// know: a client that pings says so within seconds.
+    pub(crate) fn opened(&self) -> bool {
+        self.opened || !self.heartbeat
+    }
+
+    /// Bytes came before the `ACCEPT` went: the first `DATA` says nothing of it.
+    pub(crate) fn first_bytes_came_early(&mut self) {
+        self.early = true;
+    }
+
     /// Check the replay offset before a better road takes the session.
     pub(crate) fn resume_range(&self, peer_received: u64) -> Result<u64, NotKept> {
         let sent = self.outbound.sent();

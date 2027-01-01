@@ -94,6 +94,17 @@ After each of them the target has no byte of the client, so the client can send
 the same bytes again on a new connection. One connection that waits costs 12 KiB
 of memory, measured with 1000 of them; the buffers of the kernel come on top.
 
+## A session that outlives its WebSocket
+
+`--resume TIME` keeps a session for TIME after its WebSocket broke, for a client
+that asks with `?session=new`: the connection to the target, the slot, and the
+bytes that the client did not acknowledge. The client comes back with
+`?session=resume`, and no byte is lost. A client that does not ask has a plain
+connection. Give more TIME than the longest silence of the line. A program that
+writes into the silence waits, and each end holds 4 MiB and its pipes at most.
+`docs/portal-resume.md` has the upgrade, the session and the limits;
+`crates/pod-dial` is a client.
+
 ## A target that stands still
 
 * The buffers of the sockets take some MB first. The server reads the client
@@ -411,6 +422,9 @@ Computed from the sizes of the buffers, not measured:
 * 32 connections with the default `--max-message` of 1 MiB: 138 MiB, and
   160 MiB for the whole server. This is the worst case, when 32 clients with a
   token each send a message of 1 MiB in fragments at the same time.
+* `--resume` adds 15 MiB for each connection: 4 MiB that the client did not
+  acknowledge, their copy while a resume sends them again, 5 MiB that the target did
+  not take, and the pipes of the layer.
 * 32 connections with `--max-message 256KiB`: 42 MiB, and 64 MiB for the whole
   server.
 * A client that sends messages of 32 KiB: less than 0.5 MiB for each
@@ -444,7 +458,8 @@ listener to a new server ("The replacement of a server"). `reload`, `drain` and
 
 The result of `status` is `Status`: `version`, `pid`, `since`, `listen`,
 `limit`, `open`, `opened_total`, `ahead`, `ahead_limit`, `ahead_total`,
-`queued`, `queue_limit`, `queued_total` (the logins that wait for a slot now, the
+`away` and `resume_seconds` (the sessions whose client is away, and how long one
+waits), `queued`, `queue_limit`, `queued_total` (the logins that wait for a slot now, the
 most that can, and those that waited),
 `hung_ended` (the process id of the old server that this one ended, or null),
 `supervisor` and `starts_before` ("A supervisor"),
@@ -467,7 +482,8 @@ goes on: the port alone decides whether it starts.
 Each line is one JSON object of `schemas/log.v1.schema.json`, on the error
 output or in `--log-file`. The events: `portal.up`, `portal.refused`,
 `portal.ahead`, `portal.ahead_close` (with `why`), `portal.open` (with
-`ahead`, the `id` of its `portal.ahead`, where it waited), `portal.close`
+`ahead`, the `id` of its `portal.ahead`, where it waited, and `resume` for a session
+that outlives its WebSocket), `portal.away`, `portal.back` (with `away_seconds`), `portal.close`
 (with `why`), `portal.accept_failed`, `portal.memory`, `portal.no_status`,
 `portal.not_replaced`, `portal.hung_ended`, `portal.waits`, `portal.log_kept`, `portal.handed_over`,
 `portal.serves_again`, `portal.starts_again`, `portal.gives_up`,
@@ -502,6 +518,7 @@ lines, and drops lines when 1024 wait.
 | `client_broke_the_protocol` | a frame that RFC 6455 forbids |
 | `message_too_large` | a message over `--max-message` |
 | `stopped` | the server stopped |
+| `client_away` | the client of a kept session did not come back within `--resume` |
 | `ahead_over` | it waited ahead for `--ahead-life` |
 
 ## API

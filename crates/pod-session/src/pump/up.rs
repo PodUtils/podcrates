@@ -83,6 +83,8 @@ where
         }
         rest = &rest[end..];
     }
+    // They can be a whole window, and the link can live for days.
+    drop(again);
     // An input that ended may not end twice (a terminal waits again).
     if ended {
         waits.up(UpWait::Done);

@@ -392,6 +392,10 @@ where
                     break End::Stopped;
                 }
                 end = &mut beat => break end,
+                () = hearing.left() => {
+                    finish(&outbox, Finish::Close, writer.as_mut()).await;
+                    break End::LocalEnd;
+                }
                 never = &mut stalls => match never {},
             }
         }

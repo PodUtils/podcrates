@@ -1,0 +1,6 @@
+# The bytes of the layer go to the caller where an entry took the header away: the
+# test of it must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test session::tests::an_entry_that_takes_the_header_away_is_said \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- session::tests::an_entry_that_takes_the_header_away_is_said'

@@ -1,0 +1,6 @@
+# The last WebSocket that came decides alone whether the client is away: the test of
+# two resumes at once must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test host::tests::a_session_is_away_when_its_last_websocket_left \.\.\. FAILED'
+RUN='cargo test -p pod-portal --lib -- host::tests::a_session_is_away_when_its_last_websocket_left'

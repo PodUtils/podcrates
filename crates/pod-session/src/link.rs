@@ -141,6 +141,10 @@ pub struct Link {
     app_failed: Option<String>,
     /// Whether the peer's `END` came: none of its bytes follow it.
     peer_ended: bool,
+    /// A record came that the client of a new session sends after its `ACCEPT`.
+    opened: bool,
+    /// The first bytes of the peer came with its `OPEN`.
+    early: bool,
     failed: Option<LinkError>,
 }
 
@@ -165,6 +169,8 @@ impl Link {
             end_sent: false,
             app_failed: None,
             peer_ended: false,
+            opened: false,
+            early: false,
             failed: None,
         }
     }
@@ -320,6 +326,7 @@ impl Link {
         if let Some(failed) = &self.failed {
             return Err(failed.clone());
         }
+        self.opened |= !(self.early && matches!(record, Record::Data { offset: 0, .. }));
         let event = self.event(record);
         if let Err(e) = &event {
             self.failed = Some(e.clone());
@@ -466,16 +473,16 @@ impl Link {
             self.flight.again(peer_received, end);
             let (a, b) = replay.since(peer_received)?;
             let mut offset = peer_received;
+            let size = a.len() + b.len();
+            out.reserve_exact(size + (size / MAX_DATA + 2) * HEAD);
             for chunk in a.chunks(MAX_DATA).chain(b.chunks(MAX_DATA)) {
                 push_data(out, offset, chunk);
                 offset += chunk.len() as u64;
                 again += chunk.len() as u64;
             }
         }
-        // The handshake told the peer this side's received offset: an
-        // acknowledgement in effect.
-        self.acked = self.inbound.received();
         self.heads = 0;
+        self.opened = true;
         self.failed = None;
         Ok(again)
     }

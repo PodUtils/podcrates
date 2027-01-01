@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/target.rs b/crates/pod-dial/src/target.rs
+--- a/crates/pod-dial/src/target.rs
++++ b/crates/pod-dial/src/target.rs
+@@ -287,7 +287,7 @@
+         // The layer gives a try up before the dial fails, and nothing says so here:
+         // the next one looks first, until one reached the server.
+         let dark = match asks {
+-            Asks::Resume => self.dark.swap(true, Ordering::SeqCst),
++            Asks::Resume => self.dark.load(Ordering::SeqCst),
+             _ => self.dark.load(Ordering::SeqCst),
+         };
+         if self.config.runs.is_none() || !dark {

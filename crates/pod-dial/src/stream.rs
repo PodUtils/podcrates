@@ -13,11 +13,14 @@ use std::time::Duration;
 use pod_ws::close::{close_code_and_reason, code};
 use pod_ws::frame::{OPCODE_CLOSE, OPCODE_TEXT};
 use pod_ws::{Reads, SessionError};
-use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt as _, DuplexStream, ReadBuf, ReadHalf, WriteHalf};
+use tokio::io::{
+    AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, DuplexStream, ReadBuf, ReadHalf, WriteHalf,
+};
 use tokio::sync::watch;
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
-use crate::target::{Inner, Session, event};
+use crate::session::{self, Bad, Layered};
+use crate::target::{Asks, Inner, Session, event};
 use crate::watch::Look;
 use crate::{Error, Sent, error};
 
@@ -40,29 +43,70 @@ const ANSWER: Duration = Duration::from_secs(10);
 /// did not answer, so they can go two times.
 const SSH: &[u8] = b"SSH-";
 /// The reason of the Close of a connection that waited for its longest time.
-const OVER: &str = "ahead_over";
+pub(crate) const OVER: &str = "ahead_over";
 
 /// The bytes of a target. A read after the end gives the end, or the [`Error`]
 /// of a connection that broke ([`Error::of`]).
 pub struct Stream {
+    /// Its drop tells the task that the caller is gone. The first field: the task
+    /// must know it when it sees the end of the pipe.
+    _here: watch::Sender<()>,
     pipe: DuplexStream,
     end: End,
-    /// Its drop tells the task that the caller is gone.
-    _here: watch::Sender<()>,
 }
 
 /// How a [`Stream`] ended, for a caller that gave the stream away.
 #[derive(Debug, Clone, Default)]
-pub struct End(Arc<Mutex<Option<Result<(), Error>>>>);
+pub struct End(Arc<Ending>);
+
+#[derive(Debug, Default)]
+struct Ending {
+    ended: Mutex<Option<Result<(), Error>>>,
+    /// The session that outlives its WebSocket, where the server keeps one.
+    away: Mutex<Option<Waits>>,
+}
+
+/// A session that waits for a new WebSocket. It is the same value for one wait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Away {
+    /// When the one before it was given up, some 30 s after its last byte.
+    pub since: Instant,
+    /// When the stream ends at the latest, where no new one comes.
+    pub until: Instant,
+}
+
+/// None while the session has a WebSocket.
+pub(crate) type Waits = Arc<Mutex<Option<Away>>>;
 
 impl End {
     /// `None` while the stream is open.
     pub fn get(&self) -> Option<Result<(), Error>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        self.0.ended.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Whether the stream goes on after a broken WebSocket: the server keeps its
+    /// session. Such a stream ends by itself. Its caller does not end it for a
+    /// silence: a dead line is found 30 s after its last byte, and until then
+    /// [`End::away`] gives none.
+    pub fn resumes(&self) -> bool {
+        self.0.away.lock().unwrap_or_else(PoisonError::into_inner).is_some()
+    }
+
+    /// The wait of the stream for a new WebSocket. It is silent then, and not gone:
+    /// it comes back, or it ends by itself. None while it has one, after its end,
+    /// and for a stream that does not resume.
+    pub fn away(&self) -> Option<Away> {
+        let away = self.0.away.lock().unwrap_or_else(PoisonError::into_inner);
+        let waits = *away.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner);
+        waits.filter(|_| self.get().is_none())
+    }
+
+    fn carried_by(&self, layer: Option<&Layered>) {
+        *self.0.away.lock().unwrap_or_else(PoisonError::into_inner) = layer.map(|layer| layer.away.clone());
     }
 
     fn set(&self, ended: Result<(), Error>) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(ended);
+        *self.0.ended.lock().unwrap_or_else(PoisonError::into_inner) = Some(ended);
     }
 }
 
@@ -74,18 +118,20 @@ impl std::fmt::Debug for Stream {
 
 impl Stream {
     /// A stream over `session`, which `waited` ahead or was dialed now.
-    pub(crate) fn start(inner: Arc<Inner>, session: Session, waited: bool) -> Stream {
+    pub(crate) fn start(inner: Arc<Inner>, session: Open, waited: bool) -> Stream {
         let (pipe, far) = tokio::io::duplex(PIPE);
         let end = End::default();
+        end.carried_by(session.1.as_ref());
         let told = end.clone();
         let (here, gone) = watch::channel(());
         tokio::spawn(async move {
             let (read, mut write) = tokio::io::split(far);
             // The end first: the reader looks for it at the end of the pipe.
-            told.set(carry(&inner, (session, waited), (read, &mut write), gone).await);
+            let ended = carry(&inner, (session, waited), (read, &mut write), &told, gone).await;
+            told.set(ended);
             let _ = write.shutdown().await;
         });
-        Stream { pipe, end, _here: here }
+        Stream { _here: here, pipe, end }
     }
 
     /// How the stream ends, for a caller that gives the stream away.
@@ -93,6 +139,9 @@ impl Stream {
         self.end.clone()
     }
 }
+
+/// A connection, and the session that outlives it where the server keeps one.
+pub(crate) type Open = (Session, Option<Layered>);
 
 /// The first bytes of the caller, while a second dial can send them again.
 struct Early(Mutex<Option<Vec<u8>>>);
@@ -152,16 +201,20 @@ impl Ended {
 
 /// Copy until the stream ends, over one more session where that is right.
 async fn carry(
-    inner: &Inner,
-    (mut session, mut waited): (Session, bool),
+    inner: &Arc<Inner>,
+    ((mut session, mut layer), mut waited): (Open, bool),
     (mut read, write): (ReadHalf<DuplexStream>, &mut WriteHalf<DuplexStream>),
+    told: &End,
     mut gone: watch::Receiver<()>,
 ) -> Result<(), Error> {
     let early = Early(Mutex::new(waited.then(Vec::new)));
     let (mut first, mut before) = (Vec::new(), Sent::No);
     loop {
-        let copy = copy(&session, (&mut read, write), (&early, first), (waited, inner.route.idle), &mut gone);
-        let (ended, sent) = copy.await;
+        let (ends, bytes) = ((&mut read, &mut *write), (&early, first));
+        let (ended, sent) = match layer.take() {
+            Some(layer) => kept(&session, layer, ends, bytes, waited, &mut gone).await,
+            None => copy(&session, ends, bytes, (waited, inner.route.idle, inner.route.resume), &mut gone).await,
+        };
         let sent = sent.max(before);
         let Some(again) = early.again(&ended) else { return ended.result().map_err(|e| e.with_sent(sent)) };
         if let Err(e) = ended.result() {
@@ -169,11 +222,13 @@ async fn carry(
         }
         let dialed = tokio::select! {
             // On the heap: a stream that does not dial again keeps no room for it.
-            dialed = async { Box::pin(inner.dial(false)).await } => dialed,
+            dialed = async { Box::pin(inner.dial(Asks::Now)).await } => dialed,
             // Nobody needs the second connection.
             _ = gone.changed() => return Ok(()),
         };
-        session = dialed.map_err(|e| e.with_sent(sent))?.session;
+        let dialed = dialed.map_err(|e| e.with_sent(sent))?;
+        (session, layer) = (dialed.session, dialed.layer);
+        told.carried_by(layer.as_ref());
         (first, before, waited) = (again, sent, false);
     }
 }
@@ -185,7 +240,7 @@ async fn copy(
     session: &Session,
     (read, write): (&mut ReadHalf<DuplexStream>, &mut WriteHalf<DuplexStream>),
     (early, first): (&Early, Vec<u8>),
-    (waited, idle): (bool, Option<Duration>),
+    (waited, idle, mut asked): (bool, Option<Duration>, bool),
     gone: &mut watch::Receiver<()>,
 ) -> (Ended, Sent) {
     let (given, look) = (AtomicBool::new(false), Look::default());
@@ -240,6 +295,10 @@ async fn copy(
             if message.body.is_empty() {
                 continue;
             }
+            if std::mem::take(&mut asked) && session::greets(&message.body) {
+                // No byte of the layer is a byte of the target.
+                return Ended::Lost(session::no_header());
+            }
             early.stop();
             if write.write_all(&message.body).await.is_err() {
                 let _ = timeout(CLOSE, session.send_close(code::NORMAL, "")).await;
@@ -255,9 +314,94 @@ async fn copy(
         e = look.silent(session, idle) => Ended::Lost(e),
         () = look.left(gone) => Ended::Local,
     };
-    let sent = if !given.into_inner() || (waited && ended.reached_nothing()) {
+    // A server that waits for the layer gives the target no other bytes.
+    let layer = matches!(&ended, Ended::Lost(e) if *e == session::no_header());
+    let sent = if !given.into_inner() || (waited && ended.reached_nothing()) || layer {
         Sent::No
     } else if look.reached(session) {
+        Sent::Yes
+    } else {
+        Sent::Unknown
+    };
+    (ended, sent)
+}
+
+/// [`copy`] for a session that outlives its WebSocket: `session` is the first one.
+/// The end of the caller's side ends that direction alone.
+async fn kept(
+    session: &Session,
+    mut layer: Layered,
+    (read, write): (&mut ReadHalf<DuplexStream>, &mut WriteHalf<DuplexStream>),
+    (early, first): (&Early, Vec<u8>),
+    waited: bool,
+    gone: &mut watch::Receiver<()>,
+) -> (Ended, Sent) {
+    let (given, answered, look) = (AtomicBool::new(false), AtomicBool::new(false), Look::default());
+    let (begun, moved, mut done) = (layer.begun.clone(), layer.moved.clone(), layer.done.clone());
+    let (mut from, mut to) = tokio::io::split(&mut layer.pipe);
+    let left = gone.clone();
+    let up = async {
+        let mut reads = Reads::new(session.pool().clone(), CHUNK);
+        let mut first = Some(first).filter(|first| !first.is_empty());
+        loop {
+            let bytes = match first.take() {
+                Some(first) => first.into(),
+                None => reads.next(read).await.unwrap_or_else(|_| Vec::new().into()),
+            };
+            if bytes.is_empty() {
+                early.stop();
+                if left.has_changed().is_err() {
+                    // Nobody reads the target any more. The drop of the layer
+                    // ends the session, after the bytes that it has.
+                    return Ended::Local;
+                }
+                let _ = to.shutdown().await;
+                break;
+            }
+            early.keep(&bytes);
+            given.store(true, Ordering::SeqCst);
+            begun.store(true, Ordering::SeqCst);
+            if to.write_all(&bytes).await.is_err() {
+                break;
+            }
+            look.went.fetch_add(1, Ordering::SeqCst);
+        }
+        // The other way says how the session ends.
+        std::future::pending::<Ended>().await
+    };
+    let down = async {
+        let mut bytes = vec![0; CHUNK];
+        while let Ok(n @ 1..) = from.read(&mut bytes).await {
+            early.stop();
+            answered.store(true, Ordering::SeqCst);
+            if write.write_all(&bytes[..n]).await.is_err() {
+                return Ended::Local;
+            }
+        }
+        match session::ended(&mut done).await {
+            Ok(()) => Ended::Closed(None, String::new()),
+            Err(Bad::Closed(code, reason)) => Ended::Closed(Some(code), reason),
+            Err(Bad::Lost(e)) => Ended::Lost(e),
+        }
+    };
+    let mute = async {
+        let ended = silent(session).await;
+        // Another WebSocket can carry the session now.
+        if moved.load(Ordering::SeqCst) || answered.load(Ordering::SeqCst) {
+            std::future::pending::<()>().await;
+        }
+        ended
+    };
+    let ended = tokio::select! {
+        biased;
+        ended = down => ended,
+        ended = up => ended,
+        ended = mute, if waited => ended,
+        () = look.left(gone) => Ended::Local,
+    };
+    let sent = if !given.into_inner() || (waited && ended.reached_nothing()) {
+        Sent::No
+    } else if answered.into_inner() {
         Sent::Yes
     } else {
         Sent::Unknown

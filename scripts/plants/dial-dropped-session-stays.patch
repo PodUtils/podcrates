@@ -1,0 +1,24 @@
+diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
+--- a/crates/pod-dial/src/session.rs
++++ b/crates/pod-dial/src/session.rs
+@@ -277,7 +277,7 @@ impl Layered {
+                 () = async {
+                     while gone.changed().await.is_ok() {}
+                     sleep(LEFT).await;
+-                    leaves.leave();
++                    drop(leaves);
+                     sleep(LEFT).await;
+                 } => Ok(()),
+             };
+diff --git a/crates/pod-dial/src/stream.rs b/crates/pod-dial/src/stream.rs
+--- a/crates/pod-dial/src/stream.rs
++++ b/crates/pod-dial/src/stream.rs
+@@ -350,7 +350,7 @@ async fn kept(
+             };
+             if bytes.is_empty() {
+                 early.stop();
+-                if left.has_changed().is_err() {
++                if left.has_changed().is_err() && first.is_some() {
+                     // Nobody reads the target any more. The drop of the layer
+                     // ends the session, after the bytes that it has.
+                     return Ended::Local;

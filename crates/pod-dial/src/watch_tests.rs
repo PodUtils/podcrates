@@ -15,7 +15,7 @@ fn over(dir: &Dir, room: usize, stall: Duration) -> (Target, Stream, DuplexStrea
     let (near, far) = tokio::io::duplex(room);
     let session = RelaySession::new(Road::Carried(Box::new(near)), Vec::new(), None, stall);
     let session = session.with_limits(pod_ws::Limits { message: 1 << 20, frame: 1 << 20 });
-    let stream = Stream::start(target.0.clone(), Arc::new(session), false);
+    let stream = Stream::start(target.0.clone(), (Arc::new(session), None), false);
     (target, stream, far)
 }
 

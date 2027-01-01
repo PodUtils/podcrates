@@ -134,8 +134,36 @@ it: that of a stream when its last bytes went, or 5 s after the last one that di
   says `target_stalled`.
 * A server started with a `--ping` of more than 60 s needs a longer `Route::idle`:
   while an upload waits, no answer to a ping of this end comes.
-* A WebSocket has no half-close. After the end of the caller's side, the bytes of
+* A plain WebSocket has no half-close. After the end of the caller's side, the bytes of
   the target still come for 5 s.
+
+## A broken WebSocket
+
+With a server that has `--resume`, a stream goes on after a broken WebSocket: the
+library dials again, proves the session, and each side sends the bytes that the
+other one did not get. The caller sees a pause. `docs/portal-resume.md` has the
+rules of the server.
+
+* It is asked for when `Route::resume` is true, the default. A server with no
+  `--resume` gives a plain connection.
+* The tries go on for as long as the server keeps the session, with a pause of 5 s
+  at most. Each one runs the command, but not while the server is out of reach. The
+  events are `dial.away` and `dial.back`.
+* A caller that judges a silent connection asks `End::resumes()`: such a stream is
+  not gone, and it ends by itself. `End::away()` says since when it waits, and until
+  when. It does so 30 s after the last byte, and not before.
+* A refusal (`signed_out`, `forbidden`, the page of another network) does not end the
+  stream, as its command still runs: the tries go on, and `dial.refused` says why. A
+  new sign-in with `Config::changed()` saves it. A stop of the server ends it.
+* The drop of the stream ends the session at the server, 10 s later at most.
+* It costs no round trip: the first bytes of the caller, 16 KiB at most, go with the
+  opening of the session when they come within 20 ms after `open`.
+* The end of the caller's side ends that direction alone: the target sends on for as
+  long as it wants.
+* A dead network is found after 30 s here, whatever `Route::idle` is.
+* While the stream waits, a write of the caller waits too, once 4 MiB and the pipes are
+  full. It does not fail. `docs/portal-resume.md`, "A line that stands still", has the
+  rule for a program that writes.
 
 ## The errors
 
@@ -161,7 +189,8 @@ it: that of a stream when its last bytes went, or 5 s after the last one that di
 ## The events
 
 `dial.proxy`, `dial.dialed`, `dial.waiting`, `dial.taken`, `dial.renewed`,
-`dial.lost`, `dial.failed`, `dial.refused`, `dial.again` (the module `event`). Each
+`dial.lost`, `dial.failed`, `dial.refused`, `dial.again`, `dial.away`, `dial.back`
+(the module `event`). Each
 text starts with the name of the target. No event, no error and no `Debug` has a
 secret or the password of a proxy.
 
@@ -180,14 +209,10 @@ is gone, and gets the headers of the next dial. Use it on a host with one user.
 | Item | What |
 | --- | --- |
 | `Config::{read, parse, shown, changed}` | the config, and the word that something changed for the user (a sign-in, a sign-out) |
-| `Route { way, trust, events, variables, limit, idle, stall, ahead }`, `Route::new(way, trust)` | what the caller brings. `limit` (20 s) bounds each step of a dial; `idle` (60 s) ends a stream on which the server is silent; `stall` (15 minutes) bounds a write |
+| `Route { way, trust, events, variables, limit, idle, stall, resume, ahead }`, `Route::new(way, trust)` | what the caller brings. `limit` (20 s) bounds each step of a dial; `idle` (60 s) ends a stream on which the server is silent; `stall` (15 minutes) bounds a write; `resume` (true) asks for a session that outlives its WebSocket |
 | `Ahead { silent, renew }` | the times of a connection that waits |
 | `Target::{new, name, open, dial, hold}` | a target; `dial` takes no connection that waits. A drop of the future of `open` or `dial` leaves nothing behind |
 | `Held::ended()` | why no connection can be kept |
-| `Stream`, `Stream::end()`, `End::get()` | the bytes, and how they ended |
+| `Stream`, `Stream::end()`, `End::{get, resumes, away}` | the bytes, and how they ended; whether the stream goes on after a broken WebSocket, and since when and until when it waits for a new one (`Away`). A caller does not end a stream that resumes for its silence |
 | `Error::{word, class, exit_code, again, other_way, sent, said, signed_out, wait, stage, of}`, `Sent::known()` | the errors |
 | `KEPT` | the most first bytes of a second dial |
-
-A `Stream` says nothing of the WebSocket under it. So a session that goes on after
-a broken connection, and several logins on one connection, fit under
-`Target::open` with no new API.

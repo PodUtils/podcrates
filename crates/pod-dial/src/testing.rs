@@ -156,6 +156,13 @@ impl Served {
         Served { at, portal, listener, accepts }
     }
 
+    /// A new server takes the listener, while this one still carries what it has.
+    #[cfg(unix)]
+    pub(crate) fn beside(&self, settings: Settings) -> Served {
+        self.accepts.abort();
+        Served::on(self.listener.try_clone().unwrap(), settings)
+    }
+
     /// A new server takes the listener, as `podportal serve --replace` does.
     pub(crate) async fn replaced(self, settings: Settings) -> Served {
         self.accepts.abort();
@@ -172,6 +179,8 @@ struct Does {
     cuts: usize,
     /// No byte goes on, and no end comes.
     stopped: bool,
+    /// Each connection ends at once.
+    blocked: bool,
 }
 
 /// A road to a server that a test can cut or stop.
@@ -189,13 +198,29 @@ impl Road {
             while let Ok((mut near, _)) = listener.accept().await {
                 let mut now = now.clone();
                 let cuts = now.borrow().cuts;
+                if now.borrow().blocked {
+                    continue;
+                }
                 tokio::spawn(async move {
                     let mut far = TcpStream::connect(server).await.unwrap();
-                    tokio::select! {
-                        _ = tokio::io::copy_bidirectional(&mut near, &mut far) => return,
-                        _ = now.wait_for(|does| does.stopped || does.cuts > cuts) => {}
+                    let mut copy = std::pin::pin!(tokio::io::copy_bidirectional(&mut near, &mut far));
+                    loop {
+                        tokio::select! {
+                            biased;
+                            told = now.wait_for(|does| does.stopped || does.cuts > cuts) => {
+                                if told.is_err() {
+                                    // The road of a test that ended carries nothing.
+                                    return;
+                                }
+                            }
+                            _ = &mut copy => return,
+                        }
+                        // A line that stands still: the bytes wait, and go on later.
+                        let goes_on = now.wait_for(|does| !does.stopped || does.cuts > cuts).await.is_ok();
+                        if !goes_on || now.borrow().cuts > cuts {
+                            return;
+                        }
                     }
-                    let _ = now.wait_for(|does| does.cuts > cuts).await;
                 });
             }
         });
@@ -204,10 +229,19 @@ impl Road {
 
     /// End each connection. A later one is carried.
     pub(crate) fn cut(&self) {
-        self.does.send_modify(|does| *does = Does { cuts: does.cuts + 1, stopped: false });
+        self.does.send_modify(|does| *does = Does { cuts: does.cuts + 1, stopped: false, blocked: false });
     }
 
-    /// Stop each connection with no word.
+    /// End each connection, and each later one, until [`Road::open`].
+    pub(crate) fn block(&self) {
+        self.does.send_modify(|does| *does = Does { cuts: does.cuts + 1, stopped: false, blocked: true });
+    }
+
+    pub(crate) fn open(&self) {
+        self.does.send_modify(|does| (does.blocked, does.stopped) = (false, false));
+    }
+
+    /// Stop each connection with no word, a later one too, until [`Road::open`].
     pub(crate) fn stop(&self) {
         self.does.send_modify(|does| does.stopped = true);
     }

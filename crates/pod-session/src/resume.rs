@@ -435,7 +435,7 @@ where
     L: AsyncRead + AsyncWrite + Unpin,
 {
     let Greeted { mut link, mut first, .. } = greeted;
-    let received = lock(state).received();
+    let received = lock(state).told();
     let ask = Ask::Resume { id: established.id, secret: Secret::from_bytes(*established.secret.bytes()), received };
     let mut names = settings.names();
     names.retain(|name| *name != beside::better::FEATURE);

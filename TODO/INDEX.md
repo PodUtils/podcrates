@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1794 entries: 243 open, 86 partial, 11 blocked, 1454 done.**
+**1794 entries: 242 open, 87 partial, 11 blocked, 1454 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 17 | 36 | 0 | 399 | 452 |
+| P1 | 16 | 37 | 0 | 399 | 452 |
 | P2 | 117 | 29 | 7 | 771 | 924 |
 | P3 | 109 | 19 | 4 | 278 | 410 |
-| **All** | 243 | 86 | 11 | 1454 | 1794 |
+| **All** | 242 | 87 | 11 | 1454 | 1794 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1760,7 +1760,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4595](relay.md) | P1 | M | M2 | defect | partial | `pod-ws`: two ends whose Pings cross on a full link stop each other |
 | [T-4596](relay.md) | P1 | S | M2 | defect | partial | `pod-relay`: the door of a node bounds the life of a grant |
 | [T-4597](relay.md) | P1 | M | M2 | defect | partial | `pod-iroh`: the far end asks its admission for each session |
-| [T-4600](relay.md) | P1 | M | M2 | feature | open | `podportal`: a session that goes on after a broken WebSocket |
+| [T-4600](relay.md) | P1 | M | M2 | feature | partial | `podportal`: a session that goes on after a broken WebSocket |
 | [T-4601](relay.md) | P1 | S | M2 | feature | done | `podportal`: a new server takes the port from one that hangs |
 | [T-4602](relay.md) | P1 | M | M2 | feature | done | `podportal`: a parent that starts the server again |
 | [T-4603](relay.md) | P2 | S | M2 | feature | done | `podportal`: the owner of a port by its program |

@@ -86,6 +86,12 @@ impl fmt::Display for NotKept {
 impl std::error::Error for NotKept {}
 
 impl NotKept {
+    /// The peer has the bytes since it asked: the resume was late on its way. An
+    /// offset that this side never sent is no late one.
+    pub(crate) fn late(&self) -> bool {
+        self.asked < self.start
+    }
+
     /// The `REFUSE` that ends the session: both offsets in its reason.
     pub fn refusal(&self) -> super::record::Record {
         super::record::Record::Refuse { code: super::record::RefuseCode::NOT_KEPT, reason: self.to_string() }

@@ -14,6 +14,7 @@ use sha2::{Digest as _, Sha256};
 use tokio::net::TcpListener;
 
 use crate::code::{Code, Refusal};
+use crate::layer::Layer;
 use crate::note::{Note, Notes};
 use crate::quiet::Room;
 use crate::state::{Started, State, Status, TELL_EVERY};
@@ -76,6 +77,9 @@ pub struct Settings {
     pub max_ahead: usize,
     /// The longest time that one of them waits.
     pub ahead_life: Duration,
+    /// How long a session waits for its client after a broken WebSocket, with its
+    /// slot and its target. With 0, a session ends with its WebSocket.
+    pub resume: Duration,
     /// The time between two pings of the server.
     pub ping: Duration,
     /// A client that sends nothing for this time, no pong either, is dead.
@@ -107,6 +111,7 @@ impl Settings {
             queue: Duration::ZERO,
             max_ahead: 32,
             ahead_life: Duration::from_secs(30 * 60),
+            resume: Duration::ZERO,
             ping: Duration::from_secs(20),
             dead_after: Duration::from_secs(60),
             stall_after: Duration::from_secs(120),
@@ -272,6 +277,8 @@ pub struct Portal {
     pub(crate) patient: AtomicBool,
     /// The memory for the clients whose target takes no bytes.
     pub(crate) room: Room,
+    /// The sessions that outlive their WebSocket.
+    pub(crate) layer: Option<Layer>,
     notes: Notes,
 }
 
@@ -291,6 +298,7 @@ impl Portal {
             stop: Stop::default(),
             patient: AtomicBool::new(false),
             room: Room::of_host(),
+            layer: Layer::of(&settings),
             notes,
             settings,
         }))
@@ -308,7 +316,8 @@ impl Portal {
 
     /// The state of the server now.
     pub fn status(&self) -> Status {
-        self.state.status()
+        let away = self.layer.as_ref().map_or(0, Layer::away);
+        Status { away, resume_seconds: self.settings.resume.as_secs(), ..self.state.status() }
     }
 
     /// Accept on `listener` until this future is dropped, which closes the

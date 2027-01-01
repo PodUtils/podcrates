@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
+--- a/crates/pod-dial/src/session.rs
++++ b/crates/pod-dial/src/session.rs
+@@ -125,7 +125,7 @@
+         app.beside(sleep(Duration::from_millis(1))).await;
+     }
+     // One start alone: no byte can go two times.
+-    let first = app.held().to_vec();
++    let first = app.held()[..0].to_vec();
+     let client = greeted.start_early(Ask::New, settings(), entropy, &first).await?;
+     app.went(first.len());
+     Ok(client)

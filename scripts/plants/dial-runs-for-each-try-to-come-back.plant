@@ -1,0 +1,6 @@
+# The command runs for each try to come back over a dead line: the test of a try
+# that was given up must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test target::tests::command::a_try_that_was_given_up_costs_one_run \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- target::tests::command::a_try_that_was_given_up_costs_one_run'
