@@ -49,6 +49,11 @@ pub enum PairError {
     },
     /// The relay has no labels, or no end that a maker asks for.
     NoLabels,
+    /// `503` for a stop or a revoke: each pair ended, and the relay did not
+    /// write it, so its restart can bring them back. Ask again.
+    NotKept {
+        detail: String,
+    },
     /// The pair has less than 10 minutes left.
     ShortLived {
         left_ms: i64,
@@ -100,6 +105,7 @@ impl std::fmt::Display for PairError {
             PairError::OwnerRefused { detail } => {
                 write!(f, "the relay refused the owner's token (403{detail})")
             }
+            PairError::NotKept { detail } => write!(f, "the relay did not write the end to its file (503{detail})"),
             PairError::NoLabels => f.write_str(
                 "the relay serves no labelled pairs and no end that is asked for: it needs podrelay with labels",
             ),
@@ -157,6 +163,14 @@ pub(crate) fn refused(status: u16, response: &pod_proxy::http::Response) -> Pair
         429 => PairError::RateLimited { retry_after: response.header_text("retry-after", 64), detail },
         503 => PairError::NotIssued { detail },
         _ => PairError::Failed { status, detail },
+    }
+}
+
+/// [`refused`] for a stop and a revoke.
+pub(crate) fn not_ended(e: PairError) -> PairError {
+    match e {
+        PairError::NotIssued { detail } => PairError::NotKept { detail },
+        other => other,
     }
 }
 

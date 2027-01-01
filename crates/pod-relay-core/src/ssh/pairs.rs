@@ -214,6 +214,9 @@ pub struct Pairs<S: Sockets = ()> {
     /// The owners that ended their tokens of before. The lock of `map` can be
     /// taken under this one, never the other way round.
     floors: Mutex<labels::Floors>,
+    /// The stopped pairs whose end the file did not take, for a stop that asks
+    /// again. Its lock is taken alone.
+    unwritten: Mutex<BTreeMap<String, Arc<Pair<S>>>>,
     /// Where they are kept, when the user named a file.
     keep: Option<Keep>,
     /// Where the pairs of each net are kept.
@@ -240,9 +243,12 @@ impl<S: Sockets> Pairs<S> {
         let (map, serial, stopping) = (Mutex::default(), AtomicU64::new(0), AtomicBool::new(false));
         let session_bytes = LIMITS.max_reverse_session_bytes;
         let (keep, keep_net, saving, seen) = (None, None, Mutex::default(), AtomicU64::new(0));
-        let (stopped, floors) = (Mutex::default(), Mutex::default());
-        let room = None;
-        Pairs { map, stopped, floors, keep, keep_net, saving, seen, random, serial, stopping, room, session_bytes }
+        let (stopped, floors, unwritten, room) = (Mutex::default(), Mutex::default(), Mutex::default(), None);
+        #[rustfmt::skip]
+        let pairs = Pairs {
+            map, stopped, floors, unwritten, keep, keep_net, saving, seen, random, serial, stopping, room, session_bytes,
+        };
+        pairs
     }
 
     /// The same pairs, with a cap of `bytes` for each session, both ways

@@ -213,7 +213,8 @@ pub struct Stopped {
 
 /// `POST /v1/stop/<name>` with `stop_token`. The relay ends the pair's
 /// credentials whatever it answers (`{"stopped": false}` was seen to end
-/// them), so a caller forgets its copies whatever the result: see [`revoke`].
+/// them), so a caller forgets its copies, but for a `503`
+/// ([`PairError::NotKept`]), after which it asks again: see [`revoke`].
 pub async fn stop(ctx: &PairContext<'_>, pair: &Pair) -> Result<Stopped, PairError> {
     let path = format!("/v1/stop/{}", checked(&pair.name)?);
     let response = with_token(ctx, "POST", &path, pair.stop_token()).await?;
@@ -221,19 +222,20 @@ pub async fn stop(ctx: &PairContext<'_>, pair: &Pair) -> Result<Stopped, PairErr
         200..=299 => {
             serde_json::from_slice(&response.body).map_err(|_| PairError::BadAnswer("not the expected answer to stop"))
         }
-        status => Err(refused(status, &response)),
+        status => Err(error::not_ended(refused(status, &response))),
     }
 }
 
 /// Stop the pair stored under `label`, and delete the local copy whatever the
-/// relay answered. When the relay could not be reached, it answered nothing:
-/// the copy is kept, because its `stop_token` is the only way to stop the
-/// pair before it expires.
+/// relay answered. When the relay could not be reached, it answered nothing,
+/// and a `503` says that a restart of the relay can bring the pair back: the
+/// copy is kept, because its `stop_token` is the only way to stop the pair
+/// before it expires.
 pub async fn revoke(ctx: &PairContext<'_>, label: &str) -> Result<Stopped, PairError> {
     let cache = &ctx.ctx.cache;
     let pair = load(cache, label)?.ok_or_else(|| PairError::BadLabel(format!("no pair is stored under {label:?}")))?;
     let result = stop(ctx, &pair).await;
-    if !matches!(result, Err(PairError::Connect(_))) {
+    if !matches!(result, Err(PairError::Connect(_) | PairError::NotKept { .. })) {
         remove(cache, label)?;
     }
     result

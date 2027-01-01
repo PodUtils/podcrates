@@ -145,6 +145,7 @@ gives the form of the vectors, and section 8 the versions.
 - The relay role adds `"once": true` to a pair whose connect token takes one upgrade.
 - `GET /v1/status/<name>` with the connect token answers `{"online": BOOL, "sessions": N}`; the relay role adds `"expires": MS`.
 - `POST /v1/stop/<name>` with the stop token answers `{"stopped": BOOL, "sessions": N}`.
+- A stop that the relay could not write to its file is `503`: the pair ended, a restart can bring it back, and the same request again writes it.
 - `POST /v1/renew/<name>` with the node token or the stop token answers `{"name": NAME, "expires": MS}`.
 - A renewal moves the end to 72 hours from then, never earlier than it was; the three tokens stay.
 - A renewal with the connect token, or of a pair that ended, gets the `403` of a failed authentication.

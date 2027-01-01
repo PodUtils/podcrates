@@ -333,7 +333,7 @@ fn a_full_file_is_within_its_bound() {
     let one = pairs.make_as(NOW, &wish, Some(&asker)).unwrap();
     pairs.rotate(&one.name, [0xff; 32], NOW).unwrap();
     let stopped = pairs.make(NOW).unwrap();
-    pairs.stop(&stopped.name, NOW).unwrap();
+    pairs.stop(&stopped.name, NOW).unwrap().unwrap();
     pairs.end_tokens(&ONE, NOW).unwrap();
     let text = lock(&disk.text).clone().unwrap();
     let at = |list: &str| text.find(&format!("],\"{list}\"")).expect(list) as u64;

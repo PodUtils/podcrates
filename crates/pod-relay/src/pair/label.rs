@@ -235,10 +235,11 @@ pub async fn list(ctx: &PairContext<'_>, owner: &OwnerToken, label: &str) -> Res
 }
 
 /// End each pair of `label` of `owner`, with its node and its sessions. To
-/// ask again is no error. After [`PairError::NotIssued`] (`503`) ask again: the
+/// ask again is no error. After [`PairError::NotKept`] (`503`) ask again: the
 /// pairs ended, and the relay did not write it.
 pub async fn revoke(ctx: &PairContext<'_>, owner: &OwnerToken, label: &str) -> Result<Revoked, PairError> {
-    let body = request(ctx, owner, "POST", &format!("{}/revoke", path_of(label)?)).await?;
+    let asked = request(ctx, owner, "POST", &format!("{}/revoke", path_of(label)?)).await;
+    let body = asked.map_err(error::not_ended)?;
     serde_json::from_slice(&body).map_err(|_| PairError::BadAnswer("not the expected answer to a revoke"))
 }
 

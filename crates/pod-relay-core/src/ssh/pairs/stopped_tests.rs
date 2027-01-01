@@ -1,11 +1,11 @@
 //! The tests of the marks of stopped pairs: who hears of a stop, until when,
 //! after a restart, and at the bounds of the table and of its files.
 
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex};
 
 use super::super::nets::{KeepNet, NET_FILE_MOST, Net};
-use super::super::{FILE_MOST, Keep, LIFETIME_MS, Made, Random, Role};
+use super::super::{FILE_MOST, Keep, LIFETIME_MS, Made, Random};
 use super::*;
 
 const NOW: u64 = 1_700_000_000_000;
@@ -69,7 +69,7 @@ fn the_node_token_of_a_stopped_pair_alone_hears_of_the_stop() {
     let [made, lives, ended] = [(); 3].map(|()| pairs.make(NOW).unwrap());
     assert!(!hears(&pairs, &made, NOW), "it lives");
     let end = pairs.renew(&made.name, NOW + 1_000).unwrap().unwrap();
-    assert_eq!(pairs.stop(&made.name, NOW + 2_000), Some((false, 0)));
+    assert_eq!(pairs.stop(&made.name, NOW + 2_000), Some(Ok((false, 0))));
     assert_eq!(pairs.stop(&made.name, NOW + 2_000), None, "a second stop");
     pairs.end(&ended.name, 1001, "pair expired");
     assert!(pairs.find(&made.name, Role::Node, Some(&made.node), NOW + 2_000).is_none());
@@ -81,6 +81,39 @@ fn the_node_token_of_a_stopped_pair_alone_hears_of_the_stop() {
     }
     assert!(!hears(&pairs, &lives, NOW + 2_000) && !hears(&pairs, &ended, NOW + 2_000));
     assert!(!pairs.was_stopped("p-other", Some(&made.node), NOW + 2_000), "a pair that nobody made");
+}
+
+/// A stop that the file did not take says so. The pair has ended, and its stop
+/// token alone writes it again, until a write takes it.
+#[test]
+fn a_stop_that_is_not_written_is_said_and_written_when_it_is_asked_again() {
+    let (text, full) = (Arc::new(Mutex::new(None::<String>)), Arc::new(AtomicBool::new(false)));
+    let open = || {
+        let (into, full) = (text.clone(), full.clone());
+        let keep: Keep = Arc::new(move |body: &[u8]| {
+            if full.load(Ordering::SeqCst) {
+                return Err("no space".into());
+            }
+            *lock(&into) = Some(String::from_utf8(body.to_vec()).unwrap());
+            Ok(())
+        });
+        let kept = lock(&text).clone();
+        Pairs::<()>::open(counted(), kept.as_deref(), keep, "pairs.json", NOW).unwrap()
+    };
+    let pairs = open();
+    let made = pairs.make(NOW).unwrap();
+    full.store(true, Ordering::SeqCst);
+    assert_eq!(pairs.stop(&made.name, NOW), Some(Err("no space".into())));
+    assert!(pairs.is_empty() && hears(&pairs, &made, NOW) && open().len() == 1, "a restart would bring it back");
+    for token in [None, Some(made.node.as_str()), Some(made.connect.as_str())] {
+        assert_eq!(pairs.stop_again(&made.name, token, NOW), None);
+    }
+    let again = |now| pairs.stop_again(&made.name, Some(&made.stop), now);
+    assert_eq!(again(NOW), Some(Err("no space".into())));
+    full.store(false, Ordering::SeqCst);
+    assert_eq!(again(made.expires_ms), None, "past its end");
+    assert_eq!((again(NOW), again(NOW)), (Some(Ok(())), None));
+    assert!(open().is_empty() && hears(&open(), &made, NOW));
 }
 
 /// A pair whose end passed before its stop leaves no mark.

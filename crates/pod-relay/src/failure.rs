@@ -129,6 +129,7 @@ mod pair {
                 (Stage::Relay, Class::Refused)
             }
             PairError::NoLabels => (Stage::Relay, Class::Unsupported),
+            PairError::NotKept { .. } => (Stage::Relay, Class::TempFail),
             PairError::ShortLived { .. } => (Stage::Relay, Class::Revoked),
             PairError::BadAnswer(_) => (Stage::Relay, Class::Protocol),
             PairError::BadLabel(_) => (Stage::Relay, Class::Usage),

@@ -287,7 +287,7 @@ requests, so a machine that holds one cannot see or end the others.
   end. With `--mint keys` the key alone ends the tokens.
 * A revoke that `pairs.json` did not take is a `503`: the pairs ended, and a
   restart can bring them back. The same request again writes the file, also when
-  no pair is left.
+  no pair is left. So does a stop of one pair, with its stop token.
 * A label has 64 pairs at most, and an owner 512.
 
 ## The nets

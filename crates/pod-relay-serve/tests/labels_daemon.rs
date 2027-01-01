@@ -355,8 +355,8 @@ async fn a_restart_keeps_the_labels_where_there_is_a_state() {
     assert_eq!(node.code(), Some(77));
 }
 
-/// A state that takes no write: a revoke says so, and the same request again
-/// writes it; the tokens of an owner do not end.
+/// A state that takes no write: a revoke and a stop say so, and the same request
+/// again writes it; the tokens of an owner do not end.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_state_that_takes_no_write_is_said() {
     use std::os::unix::fs::PermissionsExt as _;
@@ -365,6 +365,7 @@ async fn a_state_that_takes_no_write_is_said() {
     let client = Client::of(&daemon);
     let owner = client.owner().await;
     client.pair(&owner, "l").await;
+    let one = client.pair(&owner, "one").await;
     let state = daemon.dir.join("state");
     let allow = |mode| std::fs::set_permissions(&state, std::fs::Permissions::from_mode(mode)).unwrap();
     allow(0o500);
@@ -378,7 +379,16 @@ async fn a_state_that_takes_no_write_is_said() {
     let failed = label::owner_token(&client.at(), Some(&owner), None, true).await.unwrap_err();
     assert!(failed.to_string().contains("no token ended"), "{failed}");
     assert_eq!(client.count(&owner, "l").await, 0, "ended here, and the token opens");
+    for _ in 0..2 {
+        let failed = pair::stop(&client.at(), &one).await.unwrap_err();
+        assert!(matches!(failed, PairError::NotKept { .. }), "{failed}");
+        assert!(failed.to_string().contains("a restart can bring it back"), "{failed}");
+    }
     allow(0o700);
+    assert!(pair::stop(&client.at(), &one).await.is_ok(), "the same stop writes it");
+    assert!(matches!(pair::stop(&client.at(), &one).await, Err(PairError::Forbidden { .. })));
+    daemon.start(&["one"]);
+    assert_eq!(client.count(&owner, "one").await, 0);
     assert_eq!(label::revoke(&client.at(), &owner, "l").await.unwrap().pairs, 0);
     daemon.start(&["one"]);
     assert_eq!(client.count(&owner, "l").await, 0);

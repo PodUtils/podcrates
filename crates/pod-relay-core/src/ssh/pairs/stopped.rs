@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::kept::is_pair_name;
 use super::nets::PER_NET;
-use super::{MAX_PAIRS, Pair, Pairs, Sockets, digest, hex, lock, parse_digest, same};
+use super::{MAX_PAIRS, Pair, Pairs, Role, Sockets, digest, hex, lock, parse_digest, same};
 use crate::contract::ssh::reverse::STOPPED;
 
 /// The mark of a stopped pair.
@@ -106,8 +106,9 @@ impl Marks {
 impl<S: Sockets> Pairs<S> {
     /// End the pair `name` by the word of its owner at `now_ms`, as
     /// [`Pairs::end`], and mark it as stopped until its end. The caller checked
-    /// the stop token.
-    pub fn stop(&self, name: &str, now_ms: u64) -> Option<(bool, usize)> {
+    /// the stop token. An error is a file that took no write: the pair has ended
+    /// here, a restart can bring it back, and [`Pairs::stop_again`] writes again.
+    pub fn stop(&self, name: &str, now_ms: u64) -> Option<Result<(bool, usize), String>> {
         let pair = {
             // One step for a request that looks for the pair, then for its mark.
             let mut map = lock(&self.map);
@@ -116,8 +117,28 @@ impl<S: Sockets> Pairs<S> {
             pair
         };
         self.seen.store(now_ms, Ordering::SeqCst);
-        let _ = self.save(pair.owner());
-        Some(pair.shut(STOPPED.code, STOPPED.reason))
+        let saved = self.save(pair.owner());
+        let ended = pair.shut(STOPPED.code, STOPPED.reason);
+        if saved.is_err() {
+            let mut unwritten = lock(&self.unwritten);
+            unwritten.retain(|_, pair| pair.expires_ms() > now_ms);
+            unwritten.insert(pair.name.clone(), pair);
+        }
+        Some(saved.map(|()| ended))
+    }
+
+    /// Write the stop of the pair `name`, which the file did not take before, for
+    /// its stop token `token`; `None` where no such stop waits.
+    pub fn stop_again(&self, name: &str, token: Option<&str>, now_ms: u64) -> Option<Result<(), String>> {
+        let pair = lock(&self.unwritten).get(name).cloned()?;
+        if pair.expires_ms() <= now_ms || !token.is_some_and(|token| pair.takes(Role::Stop, token)) {
+            return None;
+        }
+        let saved = self.save(pair.owner());
+        if saved.is_ok() {
+            lock(&self.unwritten).remove(name);
+        }
+        Some(saved)
     }
 
     /// Whether the owner stopped the pair `name`, before the end that it had,

@@ -152,6 +152,13 @@ pub async fn request<S>(
         if matches!(kind, "node" | "renew") && refused::stopped(&mut stream, &ssh, name, token.as_deref(), from).await {
             return;
         }
+        // A stop that its file did not take.
+        if (kind, head.method.as_str()) == ("stop", "POST")
+            && let Some(done) = ssh.pairs.stop_again(name, token.as_deref(), now)
+        {
+            let of = Of::client(from).with_pair(name);
+            return refused::told_stop(&mut stream, &ssh, &of, done.map(|()| (false, 0))).await;
+        }
         // Its line names the client alone: the pair's name was not proven.
         // The cause follows the client's words, for the owner.
         let line = owner_line(&ssh, kind, name, token.as_deref());
@@ -193,9 +200,8 @@ pub async fn request<S>(
             answer(&mut stream, json_answer(&body)).await
         }
         ("stop", "POST") => {
-            let (stopped, sessions) = ssh.pairs.stop(name, now).unwrap_or((false, 0));
-            ssh.event_of(&of, "reverse stop");
-            answer(&mut stream, json_answer(&json!({ "stopped": stopped, "sessions": sessions }))).await
+            let done = ssh.pairs.stop(name, now).unwrap_or(Ok((false, 0)));
+            refused::told_stop(&mut stream, &ssh, &of, done).await
         }
         ("renew", "POST") => renew(&mut stream, name, token.as_deref(), &ssh, from, &of).await,
         ("rotate", "POST") => rotate(&mut stream, name, &sent, &ssh, &of).await,
