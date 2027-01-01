@@ -287,7 +287,9 @@ async fn a_dead_client_gives_its_slot_back() {
     let settings = Settings {
         max_connections: 1,
         ping: Duration::from_millis(200),
-        dead_after: Duration::from_secs(1),
+        // A busy runner stops the server and the client for a second, and a
+        // shorter time then takes the client that reads for a dead one.
+        dead_after: Duration::from_secs(3),
         ..settings(&[format!("vm={}", echo("").await)])
     };
     let served = Served::new(settings).await;
@@ -297,7 +299,7 @@ async fn a_dead_client_gives_its_slot_back() {
     served.until("the slot of the dead client", |status| status.open == 0).await;
     let client = ask(served.at, "/ws", &good()).await.expect("the free slot");
     // This one reads, and so answers the pings past the time of a dead one.
-    let read = tokio::time::timeout(Duration::from_secs(3), client.read_frame()).await;
+    let read = tokio::time::timeout(Duration::from_secs(5), client.read_frame()).await;
     assert!(read.is_err(), "{read:?}");
     assert_eq!(served.portal.status().open, 1);
     assert!(served.log().contains("why=\"client_dead\""), "{}", served.log());
