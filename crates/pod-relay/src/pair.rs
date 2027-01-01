@@ -25,7 +25,6 @@ mod error;
 pub mod given;
 /// A pair that its owner halts and resumes in podssh's relay role (podssh T-647).
 pub mod halt;
-/// The labelled pairs of an owner: made, listed and ended together (T-4671).
 pub mod label;
 /// A leg to a member's node at a member's relay role, by its key (podssh T-434).
 pub mod leg;
