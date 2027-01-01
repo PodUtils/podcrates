@@ -256,7 +256,8 @@ impl Ways {
 
     /// Select a stream for the first handshake. [`Ways::carry`] then runs the
     /// session. An empty list gives [`Miss::Over`] with [`Cause::Away`].
-    /// A list with no eligible road gives [`Miss::Over`] with [`Cause::Config`].
+    /// A list that needs a seal gives [`Cause::Config`]. If each eligible road
+    /// spent its bytes, the cause is [`Cause::ByteLimit`].
     /// Otherwise a failed race gives [`Miss::Over`] only if each eligible
     /// road has a lasting refusal. The highest [`Cause`] wins. See [`Ways::health`].
     pub async fn link(&self) -> Result<BoxedIo, Miss> {

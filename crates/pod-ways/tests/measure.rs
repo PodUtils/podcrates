@@ -143,21 +143,25 @@ async fn rules_times_rates_and_the_words_of_the_road() {
 async fn byte_limits_count_the_greeting_and_survive_checks() {
     let peers = Peers::default();
     let size = hello(false).len();
-    let ways = build(&format!(r#"{{"limits":{{"metered":{{"bytes":{}}}}}}}"#, size + 1), &["metered"], &peers);
-    let good = ways.measure(Bounds::default()).await;
-    assert_eq!(good[0].echo_supported, Some(false));
+    let greetings = 1024_usize.div_ceil(size);
+    let limit = greetings * size + 1;
+    let ways = build(&format!(r#"{{"limits":{{"metered":{{"bytes":{limit}}}}}}}"#), &["metered"], &peers);
+    for _ in 0..greetings {
+        let good = ways.measure(Bounds::default()).await;
+        assert_eq!(good[0].echo_supported, Some(false));
+    }
     let exhausted = ways.measure(Bounds::default()).await;
     assert_eq!(exhausted[0].failure.as_ref().unwrap().cause, Cause::Config);
     assert!(exhausted[0].connected.is_none());
     let off = ways.measure(Bounds::default()).await;
     assert_eq!(off[0].permission, Permission::Off);
-    assert_eq!(peers.lock().unwrap().len(), 2);
+    assert_eq!(peers.lock().unwrap().len(), greetings + 1);
 
     let ways = build("{}", &["old", "metered"], &peers);
     let rows = ways.measure(Bounds { bytes: size as u64, parallel: 1, ..Bounds::default() }).await;
     assert_eq!(rows[0].echo_supported, Some(false));
     assert_eq!(rows[1].failure.as_ref().unwrap().cause, Cause::Config);
-    assert_eq!(peers.lock().unwrap().len(), 3);
+    assert_eq!(peers.lock().unwrap().len(), greetings + 2);
 }
 
 #[tokio::test(start_paused = true)]

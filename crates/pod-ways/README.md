@@ -43,14 +43,15 @@ whose link writes in a task of its own implements `Road::settle`, so that
 a program can exit after the session.
 
 Each `Miss` has a `Cause` beside its words, for the exit code of a program:
-`Away`, `Config`, `Proxy`, `Clock`, `Expired`, `Refused`, `Busy`, `Offline` or
+`Away`, `Config`, `ByteLimit`, `Proxy`, `Clock`, `Expired`, `Refused`, `Busy`, `Offline` or
 `Stopped`. It changes no retry of a road. When no road greets, `Ways::link`
 gives the highest cause in this list among eligible roads: `Stopped` when the
 relay said that the owner stopped the pair, else `Offline` when one server answered and
 had no node, `Busy` for a 429, `Refused` when one refused and none said that, `Away` when each
 road was silent. An empty list gives `Miss::Over(Cause::Away, …)`.
-If all roads need a seal or have spent their bytes, expect
-`Miss::Over(Cause::Config, …)` for a nonempty list.
+If all roads need a seal, expect `Miss::Over(Cause::Config, …)` for a
+nonempty list without a seal. If every eligible road has spent its bytes,
+expect `Miss::Over(Cause::ByteLimit, …)`.
 
 Return `Miss::Again` for each failure that can pass, each HTTP status except 429
 included. Return `Miss::Over` only when the far party says in its own

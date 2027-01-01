@@ -428,7 +428,7 @@ async fn a_spent_rescue_road_gives_the_session_another_link() {
 async fn file_caps_each_greeting_and_all_links_together() {
     let mut road = Fake::new("one", 0, false, Reply::Silent);
     let known = [road.facts.clone()];
-    let rules = pod_ways::file::Rules::parse(r#"{"limits":{"one":{"greeting_ms":200,"bytes":4}}}"#, &known).unwrap();
+    let rules = pod_ways::file::Rules::parse(r#"{"limits":{"one":{"greeting_ms":200,"bytes":1024}}}"#, &known).unwrap();
     Arc::get_mut(&mut road).unwrap().facts = rules.facts(&known).remove(0);
     let ways = Ways::new(vec![road.clone()], rules.order(), Arc::new(NoEvents));
     let start = Instant::now();
@@ -436,7 +436,12 @@ async fn file_caps_each_greeting_and_all_links_together() {
     assert_eq!(start.elapsed(), Duration::from_millis(200));
     *road.reply.lock().unwrap() = good(0);
     let mut first = ways.link().await.unwrap();
-    assert_eq!(first.write(&[1; 3]).await.unwrap(), 3);
+    let mut peer = road.peers.lock().unwrap().pop().unwrap();
+    let mut bytes = [0; 1023];
+    let (write, read) = tokio::join!(first.write_all(&[1; 1023]), peer.read_exact(&mut bytes));
+    write.unwrap();
+    read.unwrap();
+    assert_eq!(bytes, [1; 1023]);
     let mut second = ways.link().await.unwrap();
     assert_eq!(second.read(&mut [0; 4]).await.unwrap(), 1);
     for _ in 0..2 {
@@ -444,7 +449,7 @@ async fn file_caps_each_greeting_and_all_links_together() {
         assert!(second.read(&mut [0]).await.is_err());
     }
     ways.renew("one");
-    assert!(ways.link().await.is_err());
+    assert!(matches!(ways.link().await, Err(Miss::Over(Cause::ByteLimit, _))));
     assert!(ways.test().await[0].1.is_err());
     assert_eq!(road.calls().len(), 3);
 }
