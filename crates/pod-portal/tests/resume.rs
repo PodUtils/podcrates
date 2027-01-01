@@ -10,7 +10,7 @@ use common::{Served, UPGRADE, ask, echo, good, limit, settings, soon};
 use pod_portal::Settings;
 use pod_session::client::{self, Client, ClientError};
 use pod_session::ws_link::Link;
-use pod_session::{Ask, HandshakeError, OsEntropy, RefuseCode, Secret, SessionId};
+use pod_session::{Ask, End, HandshakeError, OsEntropy, RefuseCode, Secret, SessionId};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
 /// A server that keeps a session for some minutes.
@@ -197,6 +197,9 @@ async fn a_session_that_waits_for_its_client_keeps_no_login_out() {
     served.until("two are away again", |status| status.away == 2).await;
     drop(here);
     served.until("the longest ones ended", |status| (status.open, status.away) == (2, 2)).await;
-    let gone = shaken(&served, "/ws/vm?session=resume", resume(first.0, first.1)).await.map(drop).unwrap_err();
-    assert!(gone.to_string().contains("away_full"), "{gone}");
+    // The id of a session that ended stays: its client hears why in the last word.
+    let gone = shaken(&served, "/ws/vm?session=resume", resume(first.0, first.1)).await.expect("the id is known");
+    let (_near, app) = tokio::io::duplex(64);
+    let client::Outcome::Layer(ended) = soon("the last word", gone.run(app)).await else { panic!("no layer") };
+    assert!(matches!(&ended.end, End::Closed(why) if why == "away_full"), "{:?}", ended.end);
 }
