@@ -19,6 +19,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
+use super::broken::{BROKE, broken, write_now};
 use super::control::{self, NodeOutbound};
 use super::said::Said;
 use super::wire::{self, Socket, Wire};
@@ -122,7 +123,7 @@ pub enum Outcome {
 }
 
 impl Outcome {
-    fn from_close(body: &[u8], text: Option<String>, closing: bool) -> Self {
+    pub(super) fn from_close(body: &[u8], text: Option<String>, closing: bool) -> Self {
         let (code, reason) = close_code_and_reason(body);
         let reason = text.unwrap_or(reason);
         match code {
@@ -304,7 +305,7 @@ where
     // than the operator asked, also for the input that came before `ready`.
     for bytes in queue.chunks(chunk_of(limits.chunk)) {
         if session.send_binary(bytes).await.is_err() {
-            return broken(&mut frames, None).await;
+            return broken(&mut frames, None, Some(local_write), false, BROKE).await;
         }
     }
     drop(queue);
@@ -352,7 +353,7 @@ where
                 Some(bytes) => {
                     // One read is one frame, bare: the operator adds no id.
                     if session.send_body(bytes).await.is_err() {
-                        return broken(&mut frames, text_reason).await;
+                        return broken(&mut frames, text_reason, Some(local_write), false, BROKE).await;
                     }
                 }
                 None => input_ended(session, limits, &mut closing, &mut quiet_since, &mut draining).await,
@@ -374,39 +375,13 @@ where
                 }
                 return Outcome::LocalEnd;
             }
-            dead = &mut liveness => return Outcome::Ended { code: 1006, reason: dead.to_string() },
-        }
-    }
-}
-
-/// Write `bytes` to the local side and flush it.
-async fn write_now<W: AsyncWrite + Unpin>(local: &mut W, bytes: &[u8]) -> std::io::Result<()> {
-    local.write_all(bytes).await?;
-    local.flush().await
-}
-
-/// How long a send that failed waits for the relay's Close that may have
-/// crossed it.
-const CLOSE_CROSSED: Duration = Duration::from_millis(500);
-
-/// A send that failed: the relay's Close, when one came before the link
-/// ended, so that a planned stop (`1012`) is not taken for a lost link;
-/// else a link that broke.
-async fn broken(
-    frames: &mut mpsc::Receiver<Result<Message, SessionError>>,
-    mut text_reason: Option<String>,
-) -> Outcome {
-    let until = Instant::now() + CLOSE_CROSSED;
-    while let Ok(Some(Ok(f))) = tokio::time::timeout_at(until, frames.recv()).await {
-        if f.opcode == frame::OPCODE_TEXT {
-            if let Ok(NodeOutbound::Close { reason: Some(reason), .. }) = control::parse_operator_control(&f.body) {
-                text_reason = Some(reason);
+            // A Ping that could not go out is a failed send too.
+            dead = &mut liveness => {
+                let local = (!draining).then_some(local_write);
+                return broken(&mut frames, text_reason, local, closing.is_some(), &dead.to_string()).await;
             }
-        } else if f.opcode == frame::OPCODE_CLOSE {
-            return Outcome::from_close(&f.body, text_reason, false);
         }
     }
-    Outcome::Ended { code: 1006, reason: "the relay connection broke".into() }
 }
 
 /// The input ended: with `eof_idle`, the node's bytes go on, and the wait

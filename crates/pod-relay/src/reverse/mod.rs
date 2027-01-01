@@ -14,6 +14,7 @@
 //! session (`Settings::half_close`) and the wait of an operator for the
 //! node's last bytes (`OperatorLimits::eof_idle`).
 
+mod broken;
 pub mod close_say;
 pub mod closes;
 pub mod control;
