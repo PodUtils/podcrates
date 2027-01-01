@@ -19,6 +19,13 @@ use super::{Others, Whose};
 
 /// SYSTEM, the Administrators and TrustedInstaller, which own the host.
 const HOST: [&str; 3] = ["S-1-5-18", "S-1-5-32-544", "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"];
+/// OWNER RIGHTS: the owner of the file, whoever it is. CPython gives it to
+/// each directory of mode 0700.
+const OWNER_RIGHTS: &str = "S-1-3-4";
+/// CREATOR OWNER, in an entry for the children alone: who makes the child.
+const CREATOR_OWNER: &str = "S-1-3-0";
+/// The right to delete what is in a directory, also what its own list keeps.
+const DELETE_CHILD: u32 = 0x40;
 
 /// The rights that change a file: write, append, its extended attributes
 /// and attributes, delete, its access list and its owner, and the generic
@@ -76,7 +83,9 @@ pub(crate) fn judge(acl: &Acl, user: &str, others: Others) -> Result<(), String>
 /// [`judge`], where each SID of `also` may own the file and do all as `user`
 /// may.
 pub(crate) fn judge_but_for(acl: &Acl, user: &str, others: Others, also: &[&str]) -> Result<(), String> {
-    let trusted = |sid: &str| trusted(principal(sid), user) || also.contains(&principal(sid));
+    // The owner is judged first, so its own rights open nothing.
+    let trusted =
+        |sid: &str| trusted(principal(sid), user) || also.contains(&principal(sid)) || principal(sid) == OWNER_RIGHTS;
     if !trusted(&acl.owner) {
         return Err(format!(
             "it is another user's: its owner is {}, not you, SYSTEM or the Administrators",
@@ -97,6 +106,44 @@ pub(crate) fn judge_but_for(acl: &Acl, user: &str, others: Others, also: &[&str]
     Ok(())
 }
 
+/// [`judge`] of a directory that others have no access to. An entry for its
+/// children alone counts, as each new file takes it, and so does the right to
+/// delete what is in the directory.
+pub(crate) fn judge_dir(acl: &Acl, user: &str) -> Result<(), String> {
+    let of_dir = |e: &Entry| Entry {
+        inherit_only: e.inherit_only && e.sid == CREATOR_OWNER,
+        mask: if e.mask & DELETE_CHILD != 0 { e.mask | 0x2 } else { e.mask },
+        ..e.clone()
+    };
+    let entries = acl.entries.as_ref().map(|list| list.iter().map(of_dir).collect());
+    judge(&Acl { owner: acl.owner.clone(), entries }, user, Others::NoAccess)
+}
+
+/// The commands that close the file `shown` of `user` beyond `others`. Each
+/// one runs in `cmd.exe` and in PowerShell, and names `user` by the SID: the
+/// name can be of two accounts, and that of SYSTEM is not in `%USERNAME%`. Of
+/// a file that others may read, those who can write it keep the right to read
+/// and run it, as a program that a service starts.
+pub(crate) fn remedy(acl: &Acl, user: &str, others: Others, shown: &str) -> String {
+    let writes = |e: &&Entry| e.allow && !e.inherit_only && e.mask & WRITE != 0 && !trusted(&e.sid, user);
+    let mut writers: Vec<&str> = acl.entries.iter().flatten().filter(writes).map(|e| &*e.sid).collect();
+    writers.sort_unstable();
+    writers.dedup();
+    if others == Others::Read && !writers.is_empty() && writers.iter().all(|sid| is_sid(sid)) {
+        let grants: String = writers.iter().map(|sid| format!(" \"*{sid}:RX\"")).collect();
+        return format!(
+            "let them read it alone: icacls \"{shown}\" /inheritance:d, then icacls \"{shown}\" /grant:r{grants}"
+        );
+    }
+    format!("make it private: icacls \"{shown}\" /reset, then icacls \"{shown}\" /inheritance:r /grant:r \"*{user}:F\"")
+}
+
+/// Whether `text` is a SID alone: an entry with a condition or of a type that
+/// is not read has more.
+fn is_sid(text: &str) -> bool {
+    text.strip_prefix("S-1-").is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
+}
+
 /// Whose `acl` is, more strictly than [`judge`]: what an administrator makes
 /// is owned by the group Administrators, so that owner says nothing of the
 /// user. There the one account that the list lets write does; two of them, or
@@ -110,7 +157,7 @@ pub(crate) fn whose(acl: &Acl, user: &str) -> Whose {
     }
     let writes = |e: &&Entry| e.allow && !e.inherit_only && e.mask & WRITE != 0;
     let writers: Vec<&str> = acl.entries.iter().flatten().filter(writes).map(|e| principal(&e.sid)).collect();
-    match writers.iter().find(|sid| **sid != user && account(sid)) {
+    match writers.iter().find(|sid| !trusted(sid, user) && account(sid)) {
         Some(other) => Whose::Unclear(other.to_string()),
         None if writers.contains(&user) => Whose::Ours,
         None => Whose::Nobody,
@@ -127,12 +174,17 @@ pub(crate) fn alone(acl: &Acl, user: &str) -> bool {
     acl.owner == user && entries.iter().any(all) && entries.iter().all(known)
 }
 
-/// Whether a SID can be a user's: one of this host or a domain, or of Entra.
-/// Below 1000 are the groups that each of them has, and a few users that
-/// nobody logs in as; 500 is the Administrator.
+/// Whether a SID can be a user's: one of this host or a domain, or of Entra,
+/// or the account of a service (LocalService, NetworkService, `NT SERVICE\NAME`
+/// but not the group of them all, and a pool of IIS). Below 1000 are the
+/// groups that each host has, and a few users that nobody logs in as; 500 is
+/// the Administrator.
 fn account(sid: &str) -> bool {
     let number = || sid.rsplit('-').next().and_then(|n| n.parse::<u32>().ok());
-    sid.starts_with("S-1-12-1-")
+    ["S-1-5-19", "S-1-5-20"].contains(&sid)
+        || sid.starts_with("S-1-5-80-") && sid != "S-1-5-80-0"
+        || sid.starts_with("S-1-5-82-")
+        || sid.starts_with("S-1-12-1-")
         || sid.starts_with("S-1-5-21-") && number().is_some_and(|number| number == 500 || number >= 1000)
 }
 
@@ -146,10 +198,7 @@ pub(crate) fn without_writers(acl: &Acl, user: &str) -> String {
     let no_list = [&no_list[..], &[everyone]].concat();
     // A name that is no SID is an entry with a condition or of a type that is
     // not known: it gives nothing here.
-    let plain = |e: &&Entry| {
-        let sid = e.sid.strip_prefix("S-1-");
-        !e.inherit_only && e.sid != user && sid.is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
-    };
+    let plain = |e: &&Entry| !e.inherit_only && e.sid != user && is_sid(&e.sid);
     let entries: Vec<&Entry> = acl.entries.as_ref().unwrap_or(&no_list).iter().filter(plain).collect();
     let mut list = String::from("D:P");
     // The entries that take away come first, as Windows orders a list.
@@ -239,6 +288,51 @@ mod tests {
         assert!(judge(&acl, USER, Others::NoAccess).unwrap_err().contains("others can read it: Everyone"));
     }
 
+    /// The rights of the owner open nothing beyond the owner.
+    #[test]
+    fn the_rights_of_the_owner_do_not_open_a_file() {
+        let of = |owner: &str| {
+            let entries = Some(vec![entry("S-1-5-18", 0x1F_01FF), entry(OWNER_RIGHTS, 0x1F_01FF)]);
+            judge(&Acl { owner: owner.into(), entries }, USER, Others::NoAccess)
+        };
+        assert_eq!(of(USER), Ok(()));
+        assert!(of("S-1-5-21-1-2-3-1002").unwrap_err().contains("another user's"));
+    }
+
+    /// What the new files of a directory take opens the directory.
+    #[test]
+    fn judge_dir_counts_what_the_children_take() {
+        let of = |more: Entry| {
+            let entries = Some([profile(), vec![more]].concat());
+            judge_dir(&Acl { owner: USER.into(), entries }, USER)
+        };
+        let children = |sid: &str| Entry { inherit_only: true, ..entry(sid, 0x12_0089) };
+        assert!(of(children("S-1-5-32-545")).unwrap_err().contains("others can read it: the group Users"));
+        assert_eq!(of(children(CREATOR_OWNER)), Ok(()), "who may make a file there is of this user or the host");
+        assert!(of(entry("S-1-5-32-545", DELETE_CHILD)).unwrap_err().contains("others can change it: the group Users"));
+        assert_eq!(of(Entry { allow: false, ..entry("S-1-1-0", 0x1F_01FF) }), Ok(()));
+    }
+
+    /// The words name this user by the SID, and who can only read or run a
+    /// file that others may read keeps that right.
+    #[test]
+    fn the_remedy_names_the_user_by_the_sid() {
+        let of =
+            |entries: Option<Vec<Entry>>, others| remedy(&Acl { owner: USER.into(), entries }, USER, others, "C:\\a b");
+        let private = format!(
+            "make it private: icacls \"C:\\a b\" /reset, then icacls \"C:\\a b\" /inheritance:r /grant:r \"*{USER}:F\""
+        );
+        let list = [profile(), vec![entry("S-1-5-32-545", 0x13_01BF), entry("S-1-1-0", 0x12_00A9)]].concat();
+        assert_eq!(of(Some(list.clone()), Others::NoAccess), private);
+        assert_eq!(
+            of(Some(list), Others::Read),
+            "let them read it alone: icacls \"C:\\a b\" /inheritance:d, then icacls \"C:\\a b\" /grant:r \"*S-1-5-32-545:RX\""
+        );
+        assert_eq!(of(None, Others::Read), private, "no list names nobody");
+        let condition = entry(&format!("S-1-1-0{UNDER_A_CONDITION}"), 0x2);
+        assert_eq!(of(Some(vec![condition]), Others::Read), private);
+    }
+
     /// Two administrators of one host: what each makes is owned by their
     /// group, and still it is the one's or the other's.
     #[test]
@@ -257,6 +351,11 @@ mod tests {
             // Domain Users, Users and Everyone are nobody.
             (GROUP, &["S-1-5-21-1-2-3-513", "S-1-5-32-545", "S-1-1-0"], Whose::Nobody),
             (GROUP, &["S-1-12-1-7-8-9-10"], Whose::Unclear("S-1-12-1-7-8-9-10".into())),
+            // The account of a service is another user, the group of all
+            // services and TrustedInstaller are not.
+            (GROUP, &["S-1-5-19"], Whose::Unclear("S-1-5-19".into())),
+            (GROUP, &[USER, "S-1-5-80-1-2-3-4-5"], Whose::Unclear("S-1-5-80-1-2-3-4-5".into())),
+            (GROUP, &[USER, "S-1-5-80-0", HOST[2]], Whose::Ours),
         ] {
             let entries = writers.iter().map(|sid| entry(sid, 0x1F_01FF)).collect();
             assert_eq!(whose(&Acl { owner: owner.into(), entries: Some(entries) }, USER), want, "{owner} {writers:?}");

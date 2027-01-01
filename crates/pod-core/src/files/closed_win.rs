@@ -33,7 +33,7 @@ use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 
-use super::closed::{Acl, Entry, UNDER_A_CONDITION, judge, judge_but_for, owned, whose, without_writers};
+use super::closed::{Acl, Entry, UNDER_A_CONDITION, judge, judge_but_for, owned, remedy, whose, without_writers};
 use super::{Others, Whose};
 
 /// `ACCESS_ALLOWED_ACE_TYPE` and `ACCESS_DENIED_ACE_TYPE`, and the two with a
@@ -50,11 +50,7 @@ pub(crate) fn closed(path: &Path, file: &File, others: Others) -> Result<(), Str
     let shown = path.display();
     let (user, acl) = judged(path, file)?;
     judge(&acl, user, others).map_err(|why| match owned(&acl, user) {
-        // The reset takes away the entries that are not of the directory.
-        true => format!(
-            "{shown}: {why}; make it private: icacls \"{shown}\" /reset && icacls \"{shown}\" /inheritance:r /grant:r \
-             \"%USERNAME%:F\""
-        ),
+        true => format!("{shown}: {why}; {}", remedy(&acl, user, others, &shown.to_string())),
         false => format!("{shown}: {why}"),
     })
 }

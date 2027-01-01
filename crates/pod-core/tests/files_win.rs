@@ -84,6 +84,43 @@ fn a_directory_that_names_nobody_is_taken() {
     std::fs::remove_dir_all(&top).unwrap();
 }
 
+/// Run each command of a remedy, in the shell of Windows that `shell` starts.
+fn run(remedy: &str, shell: &str) {
+    for command in remedy.split(", then ") {
+        let mut cmd = Command::new(shell);
+        match shell {
+            "cmd" => cmd.raw_arg(format!("/D /S /C \"{command}\"")),
+            _ => cmd.args(["-NoProfile", "-NonInteractive", "-Command"]).arg(format!("{command}; exit $LASTEXITCODE")),
+        };
+        let ran = cmd.output().unwrap();
+        assert!(ran.status.success(), "{shell}: {command}: {}", String::from_utf8_lossy(&ran.stderr));
+    }
+}
+
+/// The remedy of a file that others may read takes the right to write from
+/// those who have it, and nobody loses the right to read and run it.
+#[test]
+fn the_remedy_of_a_file_that_others_may_read_keeps_the_readers() {
+    let top = scratch("readers");
+    let dir = top.join("dir");
+    std::fs::create_dir(&dir).unwrap();
+    icacls(&dir, &["/grant", "*S-1-5-32-545:(OI)(CI)(M)", "*S-1-5-32-546:(OI)(CI)(RX)"]).unwrap();
+    for shell in ["cmd", "powershell"] {
+        let file = dir.join(format!("a file of {shell}"));
+        std::fs::write(&file, "x").unwrap();
+        icacls(&file, &["/grant", "*S-1-1-0:(W)"]).unwrap();
+        let why = open_closed(&file, Others::Read).unwrap_err();
+        let (_, remedy) = why.split_once("let them read it alone: ").unwrap();
+        run(remedy, shell);
+        open_closed(&file, Others::Read).unwrap();
+        for reader in ["S-1-5-32-545", "S-1-5-32-546", "S-1-5-18"] {
+            let found = icacls(&file, &["/findsid", &format!("*{reader}")]).unwrap();
+            assert!(found.contains("SID Found"), "{reader} can read the file: {found}");
+        }
+    }
+    std::fs::remove_dir_all(&top).unwrap();
+}
+
 /// The remedy that a refusal names closes the file, also where an entry of
 /// the file itself opens it; the refusal of another user's file names none.
 #[test]
@@ -91,12 +128,11 @@ fn the_remedy_of_a_refusal_works() {
     let top = scratch("remedy");
     let file = top.join("a file");
     std::fs::write(&file, "x").unwrap();
-    for grant in ["*S-1-5-32-545:(R)", "*S-1-1-0:(F)"] {
+    for (grant, shell) in [("*S-1-5-32-545:(R)", "cmd"), ("*S-1-1-0:(F)", "powershell")] {
         icacls(&file, &["/grant", grant]).unwrap();
         let why = open_closed(&file, Others::NoAccess).unwrap_err();
         let (_, remedy) = why.split_once("make it private: ").unwrap();
-        let ran = Command::new("cmd").raw_arg(format!("/D /S /C \"{remedy}\"")).output().unwrap();
-        assert!(ran.status.success(), "{remedy}: {}", String::from_utf8_lossy(&ran.stderr));
+        run(remedy, shell);
         open_closed(&file, Others::NoAccess).unwrap();
         assert_eq!(std::fs::read(&file).unwrap(), b"x");
     }

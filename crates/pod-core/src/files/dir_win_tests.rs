@@ -1,8 +1,9 @@
 //! The check and the change of an access list on one open handle, and the
 //! entries of a list that a tool with no words for them cannot make.
 
+use super::super::closed::judge;
 use super::super::closed_win::{create_new_listed, sid_of_account};
-use super::super::{closed, new_temp_dir};
+use super::super::{Others, closed, new_temp_dir};
 use super::*;
 
 fn list_of(dir: &Path) -> Vec<String> {
@@ -66,6 +67,50 @@ fn a_directory_that_names_another_administrator_is_refused_and_stays() {
                 assert!(e.to_string().contains(&format!("its access list names {theirs}")), "{e}");
             }
             assert_eq!(list_of(&dir), ["S-1-5-18", "S-1-5-32-544", theirs]);
+        }
+        Err(e) => eprintln!("skipped: only an administrator gives a directory to their group: {e}"),
+    }
+    std::fs::remove_dir_all(&top).unwrap();
+}
+
+/// A directory whose list opens its new files alone gets a list of its own;
+/// one that names the owner by OWNER RIGHTS, as CPython makes it, stays.
+#[test]
+fn what_the_children_take_is_of_the_directory() {
+    let top = new_temp_dir(&std::env::temp_dir(), "pod-core-dir-children").unwrap();
+    let user = user_sid().unwrap();
+    let (open, python) = (top.join("open"), top.join("python"));
+    create(&open, &descriptor(&format!("D:P(A;OICI;FA;;;{user})(A;OICIIO;GR;;;BU)")).unwrap()).unwrap();
+    make_private_dir(&open).unwrap();
+    std::fs::write(open.join("file"), "x").unwrap();
+    closed(&open.join("file"), &File::open(open.join("file")).unwrap(), Others::NoAccess).unwrap();
+    // The owner is this user, where an administrator makes it too.
+    create(&python, &descriptor(&format!("O:{user}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)")).unwrap())
+        .unwrap();
+    make_private_dir(&python).unwrap();
+    assert_eq!(list_of(&python), ["S-1-5-18", "S-1-5-32-544", "S-1-3-4"], "its list stays");
+    drop(create_new_listed(&python.join("file"), &format!("O:{user}D:(A;;FA;;;OW)")).unwrap());
+    closed(&python.join("file"), &File::open(python.join("file")).unwrap(), Others::NoAccess).unwrap();
+    std::fs::remove_dir_all(&top).unwrap();
+}
+
+/// The directory of the account of a service stays as it is, and the words of
+/// the refusal give it to this user.
+#[test]
+fn a_directory_of_a_service_is_refused_and_the_words_take_it() {
+    use std::os::windows::process::CommandExt;
+    let top = new_temp_dir(&std::env::temp_dir(), "pod-core-dir-service").unwrap();
+    let dir = top.join("dir");
+    match create(&dir, &descriptor("O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;LS)").unwrap()) {
+        Ok(()) => {
+            let why = make_private_dir(&dir).unwrap_err().to_string();
+            assert!(why.contains("its access list names S-1-5-19"), "{why}");
+            assert_eq!(list_of(&dir), ["S-1-5-18", "S-1-5-32-544", "S-1-5-19"]);
+            let (_, take) = why.split_once("as an administrator: ").unwrap();
+            let ran = std::process::Command::new("cmd").raw_arg(format!("/D /S /C \"{take}\"")).output().unwrap();
+            assert!(ran.status.success(), "{take}: {}", String::from_utf8_lossy(&ran.stderr));
+            make_private_dir(&dir).unwrap();
+            assert_eq!(list_of(&dir), ["S-1-5-18", "S-1-5-32-544", user_sid().unwrap()]);
         }
         Err(e) => eprintln!("skipped: only an administrator gives a directory to their group: {e}"),
     }

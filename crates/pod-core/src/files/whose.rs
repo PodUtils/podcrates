@@ -24,7 +24,8 @@ impl Whose {
     /// The error of a caller that does not use the directory `dir`, where it
     /// is not this user's: whose it is, and how this user takes it.
     pub fn refusal(&self, dir: &Path) -> io::Error {
-        let take = format!("if it is yours, take it: icacls \"{}\" /setowner \"%USERNAME%\"", dir.display());
+        let take =
+            format!("if it is yours, take it as an administrator: icacls \"{}\" /setowner \"{}\"", dir.display(), me());
         let why = match self {
             Whose::Ours => "the directory belongs to this user".to_string(),
             Whose::Theirs(who) => format!("the directory belongs to another user ({who})"),
@@ -37,6 +38,16 @@ impl Whose {
         };
         io::Error::new(io::ErrorKind::PermissionDenied, why)
     }
+}
+
+/// This user as `icacls` takes it: by the SID, as the name can be of two
+/// accounts, and that of SYSTEM is not in `%USERNAME%`.
+fn me() -> String {
+    #[cfg(windows)]
+    if let Ok(sid) = super::closed_win::user_sid() {
+        return format!("*{sid}");
+    }
+    "%USERNAME%".into()
 }
 
 /// `dir` made, or found, as a directory of this user alone, for what gives

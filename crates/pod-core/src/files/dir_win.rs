@@ -20,9 +20,9 @@ use windows_sys::Win32::Storage::FileSystem::{
     WRITE_DAC, WRITE_OWNER,
 };
 
-use super::closed::{alone, judge, whose};
+use super::Whose;
+use super::closed::{alone, judge_dir, whose};
 use super::closed_win::{Descriptor, acl_of, attributes_of, descriptor, private_descriptor, user_sid, wide};
-use super::{Others, Whose};
 
 /// A new directory that only the user, SYSTEM and the Administrators may
 /// open, and whose new files and directories get the same list; never one
@@ -102,7 +102,7 @@ fn make_private_with(dir: &Path, checked: impl FnOnce()) -> io::Result<()> {
     let user = user_sid().map_err(io::Error::other)?;
     let (open, rights) = open_dir(dir, &[WRITE_DAC, 0])?;
     let acl = acl_of(&open)?;
-    let Err(why) = judge(&acl, user, Others::NoAccess) else { return Ok(()) };
+    let Err(why) = judge_dir(&acl, user) else { return Ok(()) };
     if let whose @ (Whose::Theirs(_) | Whose::Unclear(_)) = whose(&acl, user) {
         return Err(whose.refusal(dir));
     }
