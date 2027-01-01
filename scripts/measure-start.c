@@ -131,7 +131,10 @@ int main(int argc, char **argv) {
                 run(out, round, dir, &lines[i]);
             }
         }
-        fflush(out);
+        if (fflush(out) == EOF || ferror(out)) {
+            fputs("cannot write the samples\n", stderr);
+            return 1;
+        }
     }
     return fclose(out) != 0;
 }
