@@ -1,5 +1,8 @@
 //! The table of the pairs in the hands of many threads: the order of its locks,
 //! and a revoke beside renewals, a stop, a new pair and the end of the tokens.
+//! A target of wasm has no threads.
+
+#![cfg(not(target_family = "wasm"))]
 
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Barrier, Mutex, mpsc};

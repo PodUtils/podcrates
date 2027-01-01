@@ -344,7 +344,8 @@ where
                     // ways in one task would else hold the `CLOSE` behind them.
                     End::LocalEnd => {
                         drop(down);
-                        let rest = tokio::time::timeout(FINISH, discard(&mut link_r));
+                        let mut none = tokio::io::sink();
+                        let rest = tokio::time::timeout(FINISH, tokio::io::copy(&mut link_r, &mut none));
                         let _ = tokio::join!(finish(&outbox, Finish::Close, writer.as_mut()), rest);
                         End::LocalEnd
                     }
@@ -440,12 +441,6 @@ async fn linger<L: AsyncRead + AsyncWrite>(mut read: ReadHalf<L>, mut write: Wri
 async fn finish<F: Future<Output = Written> + Unpin>(outbox: &Outbox, last: Finish, writer: F) {
     outbox.finish(last);
     let _ = tokio::time::timeout(FINISH, writer).await;
-}
-
-/// Read `link` to its end, and drop the bytes.
-async fn discard<L: AsyncRead + Unpin>(link: &mut L) {
-    let mut buf = vec![0u8; CHUNK];
-    while link.read(&mut buf).await.is_ok_and(|n| n > 0) {}
 }
 
 /// A `PING` after [`Beat::ping_every`] with nothing sent, and the end of the
