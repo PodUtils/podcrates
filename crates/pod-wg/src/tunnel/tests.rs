@@ -36,6 +36,10 @@ fn the_timers_of_a_tunnel() {
     let sent = t.send(&[[0x45u8; 20]], t0 + secs(40)).unwrap();
     assert!(sent.handshake.is_none());
     assert_eq!(sent.messages.len(), 1);
+    // The peer answers: no answer would make a rekey due ([`SILENT`]).
+    let mut peer = standin::session(t.current().recv_key);
+    peer.remote = t.current().local;
+    assert!(matches!(t.receive(&peer.seal(&[0; 3], &[]), t0 + secs(41)), Received::Keepalive));
     assert!(t.tick(t0 + secs(64)).unwrap().is_empty());
     assert!(!t.rekeying());
     // The rekey: due after REKEY_AFTER of the session.
@@ -149,20 +153,27 @@ fn a_peer_that_does_not_answer_gets_a_new_handshake() {
 fn a_peer_that_lost_the_session_gets_a_new_handshake_at_once() {
     let t0 = Instant::now();
     let (mut t, peer_private) = tunnel(t0);
-    let mut lost = [0u8; 16];
-    lost[0] = MSG_NO_SESSION;
-    assert!(matches!(t.receive(&lost, t0 + secs(6)), Received::Ignored), "a stray");
+    let lost = |remote: u32| {
+        let mut message = [0u8; 16];
+        message[0] = MSG_NO_SESSION;
+        message[4..8].copy_from_slice(&remote.to_le_bytes());
+        message
+    };
+    let first = lost(t.current().remote);
+    assert!(matches!(t.receive(&first, t0 + secs(6)), Received::Ignored), "a stray");
     assert_eq!(t.rekey(t0 + secs(6)).unwrap(), None);
     t.send(&[[0x45u8; 20]], t0 + secs(7)).unwrap();
-    assert!(matches!(t.receive(&lost[..15], t0 + secs(7)), Received::Ignored));
-    assert!(matches!(t.receive(&lost, t0 + secs(7)), Received::NoSession));
+    assert!(matches!(t.receive(&first[..15], t0 + secs(7)), Received::Ignored));
+    let other = lost(t.current().remote ^ 1);
+    assert!(matches!(t.receive(&other, t0 + secs(7)), Received::Ignored), "another session");
+    assert!(matches!(t.receive(&first, t0 + secs(7)), Received::NoSession));
     let init = t.rekey(t0 + secs(7)).unwrap().expect("an initiation at once");
-    assert!(matches!(t.receive(&lost, t0 + secs(8)), Received::NoSession));
+    assert!(matches!(t.receive(&first, t0 + secs(8)), Received::NoSession));
     assert_eq!(t.rekey(t0 + secs(8)).unwrap(), None, "one initiation in 5 s");
     let (response, ..) = standin::respond(&peer_private, &t.keys().public(), &init);
     assert!(matches!(t.receive(&response, t0 + secs(8)), Received::Rekeyed));
     t.send(&[[0x45u8; 20]], t0 + secs(9)).unwrap();
-    assert!(matches!(t.receive(&lost, t0 + secs(9)), Received::NoSession));
+    assert!(matches!(t.receive(&lost(t.current().remote), t0 + secs(9)), Received::NoSession));
     assert_eq!(t.rekey(t0 + secs(10)).unwrap(), None, "the session is 2 s old");
     assert!(t.rekey(t0 + secs(14)).unwrap().is_some());
 }
