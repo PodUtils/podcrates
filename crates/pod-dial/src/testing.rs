@@ -200,12 +200,16 @@ impl Road {
                     loop {
                         tokio::select! {
                             biased;
-                            _ = now.wait_for(|does| does.stopped || does.cuts > cuts) => {}
+                            told = now.wait_for(|does| does.stopped || does.cuts > cuts) => {
+                                if told.is_err() {
+                                    // The road of a test that ended carries nothing.
+                                    return;
+                                }
+                            }
                             _ = &mut copy => return,
                         }
                         // A line that stands still: the bytes wait, and go on later.
                         let goes_on = now.wait_for(|does| !does.stopped || does.cuts > cuts).await.is_ok();
-                        // The road of a test that ended carries nothing.
                         if !goes_on || now.borrow().cuts > cuts {
                             return;
                         }
