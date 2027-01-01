@@ -349,7 +349,10 @@ async fn a_node_dials_no_more_targets_at_once_than_its_budget_holds() {
         }
     }
     assert_eq!((gates.len(), refused.len()), (2, 3), "{refused:?}");
-    assert!(refused.iter().all(|why| why.contains("this node keeps 2 resumable sessions")), "{refused:?}");
+    // A session that reserved its place before two others let their clients
+    // in is refused at its own admission, in the short words of the admission.
+    let budget_says = ["this node keeps 2 resumable sessions", "as many sessions as its budget allows"];
+    assert!(refused.iter().all(|why| budget_says.iter().any(|words| why.contains(words))), "{refused:?}");
     assert_eq!(node.kept(), 0, "no target answered yet");
     for gate in gates {
         gate.send(()).unwrap();
