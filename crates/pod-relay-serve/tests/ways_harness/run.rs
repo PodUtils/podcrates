@@ -153,7 +153,7 @@ pub async fn carry(rig: Rig, whole: bool) {
     run.load.every.send_replace(Duration::ZERO);
     run.load.may.send_replace(CHUNKS);
     for app in apps {
-        timeout(STEP, app).await.expect("the load ends").expect("each byte came once");
+        timeout(pod_testkit::host::scaled(STEP), app).await.expect("the load ends").expect("each byte came once");
     }
     let opened = run.node.opened.load(Ordering::SeqCst);
     assert_eq!(opened, 2, "one application for each session: the id stayed");

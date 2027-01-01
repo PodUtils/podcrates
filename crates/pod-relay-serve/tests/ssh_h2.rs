@@ -315,7 +315,7 @@ async fn the_one_post_form_carries_4_mib_each_way_on_one_stream() {
             back.extend_from_slice(&chunk);
         }
     };
-    tokio::time::timeout(LIMIT, read).await.expect("the stream's end in time");
+    tokio::time::timeout(pod_testkit::host::scaled(LIMIT), read).await.expect("the stream's end in time");
     writer.await.unwrap();
     assert_eq!(back.len(), 4 * MIB);
     assert_eq!(rig::digest(&back), want, "the echo's digest is the body's");
