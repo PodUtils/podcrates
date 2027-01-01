@@ -346,9 +346,20 @@ async fn first_link(
 }
 
 /// The caller of the far end ends a session whose client resumes it again and
-/// again: the target closes, and no resume takes the session.
+/// again: the target closes, and no resume takes the session. The end meets a
+/// resume at another point each time, so many sessions end at once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_session_ends_by_the_word_of_the_caller_while_its_client_resumes_it() {
+    let mut sessions = tokio::task::JoinSet::new();
+    for _ in 0..32 {
+        sessions.spawn(ended_while_it_resumes());
+    }
+    while let Some(ended) = sessions.join_next().await {
+        ended.unwrap();
+    }
+}
+
+async fn ended_while_it_resumes() {
     let settings = Settings::default();
     let (keeper, accepted, opened, id, secret) = first_link(settings).await;
     let (target, mut app) = tokio::io::duplex(PIPE);
