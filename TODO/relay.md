@@ -22015,3 +22015,31 @@ A download in WARP over WireGuard goes on when its relay is killed and a second 
 ```sh
 cargo test -p pod-relay-serve --all-features
 ```
+
+# T-4736: `podrelay`: a forward session has no end at 12 hours by default
+
+**Source:** podnet, 2027-01-01.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A forward session ends after 12 hours, and with it each flow of a WARP session that it carries. `--session-hours` takes 1 to 168, and the default is 12.
+
+## Premise
+
+- Measured by podnet: with a limit of one hour, 4 of 4 flows that were open from the start ended at the limit.
+- Read: no document and no comment gives a reason for 12 hours. `crates/pod-session/src/resume.rs` moves a session at 11 hours.
+
+## Approach
+
+Raise the default to 168 hours, and publish it as `max_session_ms`. Let the move of a session follow the published limit and not a constant. Change the contract and the vectors of the documents with it.
+
+## Prove
+
+```sh
+cargo test -p pod-relay-serve -p pod-relay-core -p pod-session --all-features
+```
