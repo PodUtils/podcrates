@@ -204,32 +204,49 @@ async fn null_is_immediate_eof() {
     assert_eq!(input.read(&mut [0]).await.unwrap(), 0);
 }
 
+/// The two ends of a named pipe with `flags` and `mode`.
+#[cfg(windows)]
+fn named_pipe(name: &str, flags: u32, mode: u32) -> (File, File) {
+    use std::os::windows::io::FromRawHandle;
+    use windows_sys::Win32::{
+        Foundation::INVALID_HANDLE_VALUE, Storage::FileSystem::PIPE_ACCESS_INBOUND, System::Pipes::CreateNamedPipeW,
+    };
+    let path = format!(r"\\.\pipe\pod-core-held-{name}-{}", std::process::id());
+    let wide: Vec<_> = path.encode_utf16().chain([0]).collect();
+    let access = PIPE_ACCESS_INBOUND | flags;
+    let raw = unsafe { CreateNamedPipeW(wide.as_ptr(), access, mode, 1, 4096, 4096, 0, std::ptr::null()) };
+    assert_ne!(raw, INVALID_HANDLE_VALUE);
+    let server = unsafe { File::from_raw_handle(raw) };
+    (server, std::fs::OpenOptions::new().write(true).open(path).unwrap())
+}
+
+/// A message that is longer than each read comes whole.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_long_message_of_a_message_pipe_comes_whole() {
+    use windows_sys::Win32::{
+        Storage::FileSystem::FILE_FLAG_OVERLAPPED,
+        System::Pipes::{PIPE_READMODE_MESSAGE, PIPE_TYPE_MESSAGE},
+    };
+    for (name, flags) in [("whole", 0), ("whole-overlapped", FILE_FLAG_OVERLAPPED)] {
+        let (server, mut writer) = named_pipe(name, flags, PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE);
+        let mut held = HeldStdin::from_file(server, Settings::default()).unwrap();
+        assert_eq!(held.capability(), Capability::WaitForYes);
+        let message = [b'm'; 70_000];
+        let writes = std::thread::spawn(move || writer.write_all(&message).unwrap());
+        held.said_yes().unwrap();
+        let mut got = Vec::new();
+        held.read_to_end(&mut got).await.unwrap();
+        writes.join().unwrap();
+        assert_eq!((got.len(), got.iter().all(|b| *b == b'm')), (message.len(), true), "{name}");
+    }
+}
+
 #[cfg(windows)]
 #[tokio::test]
 async fn named_byte_pipe_previews_then_commits() {
-    use std::os::windows::io::FromRawHandle;
-    use windows_sys::Win32::{
-        Foundation::INVALID_HANDLE_VALUE,
-        Storage::FileSystem::{FILE_FLAG_OVERLAPPED, PIPE_ACCESS_INBOUND},
-        System::Pipes::CreateNamedPipeW,
-    };
-    let path = format!(r"\\.\pipe\pod-core-held-{}", std::process::id());
-    let name: Vec<_> = path.encode_utf16().chain([0]).collect();
-    let raw = unsafe {
-        CreateNamedPipeW(
-            name.as_ptr(),
-            PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
-            0,
-            1,
-            4096,
-            4096,
-            0,
-            std::ptr::null(),
-        )
-    };
-    assert_ne!(raw, INVALID_HANDLE_VALUE);
-    let server = unsafe { File::from_raw_handle(raw) };
-    let mut writer = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OVERLAPPED;
+    let (server, mut writer) = named_pipe("bytes", FILE_FLAG_OVERLAPPED, 0);
     let mut refused = HeldStdin::from_file(server.try_clone().unwrap(), Settings::default()).unwrap();
     let mut held = HeldStdin::from_file(server, Settings::default()).unwrap();
     assert_eq!(held.capability(), Capability::Pipe);

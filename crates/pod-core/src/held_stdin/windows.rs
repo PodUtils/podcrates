@@ -107,7 +107,11 @@ fn read_pipe(file: &File, bytes: &mut [u8]) -> io::Result<usize> {
     }
     match err.raw_os_error() {
         Some(code) if code == ERROR_BROKEN_PIPE as i32 => Ok(0),
-        Some(code) if code == ERROR_MORE_DATA as i32 && n > 0 => Ok(n as usize),
+        // The rest of a long message stays for the next read. `ReadFile` can leave
+        // its own count at 0 then, and the request has it.
+        Some(code) if code == ERROR_MORE_DATA as i32 && (n > 0 || request.InternalHigh > 0) => {
+            Ok(request.InternalHigh.max(n as usize))
+        }
         _ => Err(err),
     }
 }
