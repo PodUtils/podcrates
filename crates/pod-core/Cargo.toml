@@ -40,3 +40,9 @@ pod-testkit = { path = "../pod-testkit" }
 tokio = { workspace = true, features = ["io-util", "net", "time", "sync", "rt", "macros", "test-util"] }
 # The test of the log schema reads it as JSON.
 serde_json = { workspace = true }
+
+[[test]]
+name = "proxy_command"
+path = "tests/proxy_command/main.rs"
+harness = false
+required-features = ["async"]

@@ -1,0 +1,226 @@
+#![cfg(all(feature = "async", any(unix, windows)))]
+
+use pod_core::Class;
+use pod_core::held_stdin::{Capability, HeldStdin, Movement, Settings};
+use std::fs::File;
+use std::io::{self, Read, Seek, Write};
+#[cfg(any(target_os = "linux", windows))]
+use std::time::Duration;
+use tokio::io::AsyncReadExt;
+
+fn pipe(settings: Settings) -> (HeldStdin, io::PipeReader, io::PipeWriter) {
+    let (reader, writer) = io::pipe().unwrap();
+    #[cfg(unix)]
+    let owned = std::os::fd::OwnedFd::from(reader.try_clone().unwrap());
+    #[cfg(windows)]
+    let owned = std::os::windows::io::OwnedHandle::from(reader.try_clone().unwrap());
+    (HeldStdin::from_file(File::from(owned), settings).unwrap(), reader, writer)
+}
+
+#[test]
+fn movement_preserves_each_cause_until_a_read_or_write() {
+    for cause in [Class::Usage, Class::NotFound, Class::Unavailable, Class::TempFail, Class::Refused, Class::Config] {
+        for seen in [false, true] {
+            for taken in [false, true] {
+                for written in [false, true] {
+                    let movement = Movement { seen, taken, written };
+                    assert_eq!(movement.exit_class(cause), if taken || written { Class::IoErr } else { cause });
+                }
+            }
+        }
+    }
+}
+
+#[cfg(any(target_os = "linux", windows))]
+#[tokio::test(start_paused = true)]
+async fn growth_while_held_then_deadline_and_yes() {
+    let settings = Settings { limit: 10, time: Duration::from_secs(2) };
+    let (mut held, _, mut writer) = pipe(settings);
+    writer.write_all(b"a").unwrap();
+    assert_eq!(held.read_u8().await.unwrap(), b'a');
+    let mut one = [0; 1];
+    tokio::select! {
+        biased;
+        _ = held.read(&mut one) => panic!("no new input"),
+        _ = std::future::ready(()) => {}
+    }
+    writer.write_all(b"bc").unwrap();
+    assert_eq!(held.read_u8().await.unwrap(), b'b');
+    assert!(held.preview_wakeups() > 0);
+    tokio::time::advance(settings.time).await;
+    tokio::select! {
+        biased;
+        _ = held.read(&mut one) => panic!("deadline must park the preview"),
+        _ = std::future::ready(()) => {}
+    }
+    let wakes = held.preview_wakeups();
+    held.said_yes().unwrap();
+    drop(writer);
+    assert_eq!(held.read_u8().await.unwrap(), b'c');
+    assert_eq!(held.read(&mut one).await.unwrap(), 0);
+    assert_eq!(held.preview_wakeups(), wakes);
+}
+
+#[cfg(any(target_os = "linux", windows))]
+#[tokio::test]
+async fn commit_consumes_only_the_prefix_returned_to_the_program() {
+    for (total, one_byte, count) in [(64 * 1024, false, 1), (1024 * 1024, false, 173), (64 * 1024, true, 137)] {
+        let data: Vec<_> = (0u8..=250).cycle().take(total).collect();
+        let (mut held, _, mut writer) = pipe(Settings { limit: count, ..Settings::default() });
+        let sent = data.clone();
+        let thread = std::thread::spawn(move || {
+            for chunk in sent.chunks(if one_byte { 1 } else { sent.len() }) {
+                writer.write_all(chunk).unwrap();
+            }
+        });
+        let mut bytes = vec![0; count];
+        held.read_exact(&mut bytes).await.unwrap();
+        let mut next = [0];
+        tokio::select! {
+            biased;
+            _ = held.read(&mut next) => panic!("limit must park the preview"),
+            _ = std::future::ready(()) => {}
+        }
+        held.said_yes().unwrap();
+        held.read_to_end(&mut bytes).await.unwrap();
+        thread.join().unwrap();
+        assert_eq!(bytes.len(), total);
+        assert_eq!(bytes, data);
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn full_pipe_keeps_all_bytes_until_yes() {
+    use std::os::fd::AsRawFd;
+    let (mut held, reader, mut writer) = pipe(Settings::default());
+    let size = unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_GETPIPE_SZ) };
+    assert!(size > 0);
+    let bytes: Vec<_> = (0u8..=250).cycle().take(size as usize).collect();
+    writer.write_all(&bytes).unwrap();
+    let mut first = [0; 17];
+    held.read_exact(&mut first).await.unwrap();
+    let queued = || {
+        let mut n = 0;
+        assert_eq!(unsafe { libc::ioctl(reader.as_raw_fd(), libc::FIONREAD, &raw mut n) }, 0);
+        n
+    };
+    assert_eq!(queued(), size);
+    held.said_yes().unwrap();
+    assert_eq!(queued(), size - 17);
+    drop(writer);
+    let mut rest = Vec::new();
+    held.read_to_end(&mut rest).await.unwrap();
+    assert_eq!([first.as_slice(), &rest].concat(), bytes);
+}
+
+#[cfg(any(target_os = "linux", windows))]
+#[tokio::test]
+async fn another_reader_can_take_the_head() {
+    let (mut held, mut other, mut writer) = pipe(Settings::default());
+    writer.write_all(b"abc").unwrap();
+    assert_eq!(held.read_u8().await.unwrap(), b'a');
+    other.read_exact(&mut [0]).unwrap();
+    assert!(held.said_yes().is_err());
+    assert!(!held.movement().taken);
+    drop(writer);
+    let mut rest = Vec::new();
+    other.read_to_end(&mut rest).unwrap();
+    assert_eq!(rest, b"bc");
+}
+
+#[tokio::test]
+async fn writer_closes_without_sending_anything() {
+    let (mut held, _, writer) = pipe(Settings::default());
+    drop(writer);
+    if held.capability() == Capability::WaitForYes {
+        held.said_yes().unwrap();
+    }
+    let mut buf = [0];
+    assert_eq!(held.read(&mut buf).await.unwrap(), 0);
+    assert_eq!(held.movement(), Movement::default());
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn eof_with_a_prefix_still_allows_either_verdict() {
+    for yes in [true, false] {
+        let (mut held, mut other, mut writer) = pipe(Settings::default());
+        writer.write_all(b"bye").unwrap();
+        drop(writer);
+        let mut early = Vec::new();
+        held.read_to_end(&mut early).await.unwrap();
+        assert_eq!(early, b"bye");
+        if yes {
+            held.said_yes().unwrap();
+        } else {
+            held.said_no().unwrap();
+        }
+        let mut left = Vec::new();
+        other.read_to_end(&mut left).unwrap();
+        assert_eq!(left, if yes { &b""[..] } else { b"bye" });
+    }
+}
+
+#[tokio::test]
+async fn no_restores_only_an_exclusive_file_cursor() {
+    let mut original = File::open("Cargo.toml").unwrap();
+    for interfere in [false, true] {
+        original.seek(io::SeekFrom::Start(7)).unwrap();
+        let mut held = HeldStdin::from_file(original.try_clone().unwrap(), Settings::default()).unwrap();
+        assert_eq!(held.capability(), Capability::SeekBack);
+        held.read_exact(&mut [0; 3]).await.unwrap();
+        assert_eq!(original.stream_position().unwrap(), 10);
+        if interfere {
+            original.read_exact(&mut [0]).unwrap();
+        }
+        assert_eq!(held.said_no().is_err(), interfere);
+        assert_eq!(original.stream_position().unwrap(), if interfere { 11 } else { 7 });
+        assert_eq!(held.movement().taken, interfere);
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn socket_preview_survives_a_refusal() {
+    use std::os::fd::OwnedFd;
+    let (socket, mut writer) = std::os::unix::net::UnixStream::pair().unwrap();
+    let mut reader = socket.try_clone().unwrap();
+    let mut held = HeldStdin::from_file(File::from(OwnedFd::from(socket)), Settings::default()).unwrap();
+    assert_eq!(held.capability(), Capability::Socket);
+    writer.write_all(b"hi").unwrap();
+    assert_eq!(held.read_u8().await.unwrap(), b'h');
+    held.said_no().unwrap();
+    let mut bytes = [0; 2];
+    reader.read_exact(&mut bytes).unwrap();
+    assert_eq!(&bytes, b"hi");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn null_is_immediate_eof() {
+    let mut input = HeldStdin::from_file(File::open("/dev/null").unwrap(), Settings::default()).unwrap();
+    assert_eq!(input.capability(), Capability::Empty);
+    assert_eq!(input.read(&mut [0]).await.unwrap(), 0);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn named_byte_pipe_previews_then_commits() {
+    use std::os::windows::io::FromRawHandle;
+    use windows_sys::Win32::{
+        Foundation::INVALID_HANDLE_VALUE, Storage::FileSystem::PIPE_ACCESS_INBOUND, System::Pipes::CreateNamedPipeW,
+    };
+    let path = format!(r"\\.\pipe\pod-core-held-{}", std::process::id());
+    let name: Vec<_> = path.encode_utf16().chain([0]).collect();
+    let raw = unsafe { CreateNamedPipeW(name.as_ptr(), PIPE_ACCESS_INBOUND, 0, 1, 4096, 4096, 0, std::ptr::null()) };
+    assert_ne!(raw, INVALID_HANDLE_VALUE);
+    let server = unsafe { File::from_raw_handle(raw) };
+    let mut writer = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    let mut held = HeldStdin::from_file(server, Settings::default()).unwrap();
+    assert_eq!(held.capability(), Capability::Pipe);
+    writer.write_all(b"ok").unwrap();
+    assert_eq!(held.read_u8().await.unwrap(), b'o');
+    held.said_yes().unwrap();
+    assert_eq!(held.read_u8().await.unwrap(), b'k');
+}
