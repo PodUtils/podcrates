@@ -12,9 +12,11 @@
 use std::io;
 use std::net::IpAddr;
 use std::pin::Pin;
-use std::task::{Context, Poll};
+use std::task::{Context, Poll, Waker, ready};
+use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::time::Sleep;
 
 use super::link::Id;
 
@@ -92,8 +94,13 @@ pub fn not_vless(version: u8) -> String {
     )
 }
 
+/// How long a write that failed waits for what the server said before.
+const LAST_WORD: Duration = Duration::from_secs(1);
+
 /// The stream of a session, which reads VLESS's answer before the target's
-/// bytes and passes writes through.
+/// bytes and passes writes through. A write that fails before the answer gives
+/// the reason that the server's end has: a server that refuses the ID closes the
+/// connection, and the first bytes can meet the closed one.
 pub struct Answered<S> {
     inner: S,
     /// The answer's bytes so far, until it is whole.
@@ -101,11 +108,46 @@ pub struct Answered<S> {
     /// The target's bytes that came with the answer, from `at`.
     ahead: Vec<u8>,
     at: usize,
+    /// A write that failed before the answer, and the end of its wait.
+    failed: Option<(io::Error, Pin<Box<Sleep>>)>,
+    /// The reader that waits: a failed write reads in its place.
+    reader: Option<Waker>,
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> Answered<S> {
     pub fn new(inner: S) -> Answered<S> {
-        Answered { inner, waiting: Some(Vec::new()), ahead: Vec::new(), at: 0 }
+        Answered { inner, waiting: Some(Vec::new()), ahead: Vec::new(), at: 0, failed: None, reader: None }
+    }
+
+    /// `result` of a write, or for a failure before the answer what the server
+    /// said, within [`LAST_WORD`].
+    fn poll_failed<T>(&mut self, cx: &mut Context<'_>, result: io::Result<T>) -> Poll<io::Result<T>> {
+        match result {
+            Err(e) if self.waiting.is_some() => {
+                self.failed = Some((e, Box::pin(tokio::time::sleep(LAST_WORD))));
+                self.poll_last_word(cx).map(Err)
+            }
+            other => Poll::Ready(other),
+        }
+    }
+
+    /// The error of the write of `failed`.
+    fn poll_last_word(&mut self, cx: &mut Context<'_>) -> Poll<io::Error> {
+        let said = match self.poll_answer(cx) {
+            Poll::Ready(Err(AnswerError::Io(_)) | Ok(())) => None,
+            Poll::Ready(Err(said)) => Some(said.into_io()),
+            Poll::Pending => {
+                if let Some((_, until)) = &mut self.failed {
+                    ready!(until.as_mut().poll(cx));
+                }
+                None
+            }
+        };
+        if let Some(reader) = self.reader.take() {
+            reader.wake();
+        }
+        let failed = self.failed.take().map(|(e, _)| e);
+        Poll::Ready(said.or(failed).unwrap_or_else(|| io::ErrorKind::BrokenPipe.into()))
     }
 
     /// Read until VLESS's answer is whole.
@@ -124,7 +166,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Answered<S> {
             }
             let mut chunk = [0u8; 4096];
             let mut read = ReadBuf::new(&mut chunk);
-            std::task::ready!(Pin::new(&mut self.inner).poll_read(cx, &mut read)).map_err(AnswerError::Io)?;
+            ready!(Pin::new(&mut self.inner).poll_read(cx, &mut read)).map_err(AnswerError::Io)?;
             if read.filled().is_empty() {
                 return Poll::Ready(Err(AnswerError::Ended));
             }
@@ -149,7 +191,11 @@ fn whole(bytes: &[u8]) -> Result<Option<usize>, AnswerError> {
 impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for Answered<S> {
     fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
         let this = &mut *self;
-        std::task::ready!(this.poll_answer(cx)).map_err(AnswerError::into_io)?;
+        let answer = this.poll_answer(cx);
+        if answer.is_pending() {
+            this.reader = Some(cx.waker().clone());
+        }
+        ready!(answer).map_err(AnswerError::into_io)?;
         if this.at < this.ahead.len() {
             let n = (this.ahead.len() - this.at).min(buf.remaining());
             buf.put_slice(&this.ahead[this.at..this.at + n]);
@@ -162,11 +208,19 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for Answered<S> {
 
 impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for Answered<S> {
     fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, data: &[u8]) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.inner).poll_write(cx, data)
+        if self.failed.is_some() {
+            return self.poll_last_word(cx).map(Err);
+        }
+        let wrote = ready!(Pin::new(&mut self.inner).poll_write(cx, data));
+        self.poll_failed(cx, wrote)
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.inner).poll_flush(cx)
+        if self.failed.is_some() {
+            return self.poll_last_word(cx).map(Err);
+        }
+        let flushed = ready!(Pin::new(&mut self.inner).poll_flush(cx));
+        self.poll_failed(cx, flushed)
     }
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
@@ -231,5 +285,70 @@ mod tests {
         let e = stream.read(&mut byte).await.unwrap_err();
         assert!(e.to_string().contains("first byte is 72"), "{e}");
         assert!(ENDED.contains("refused the ID"));
+    }
+
+    /// A stream whose writes fail, as those to a connection that the server closed.
+    struct Closed(tokio::io::DuplexStream);
+
+    impl AsyncRead for Closed {
+        fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.0).poll_read(cx, buf)
+        }
+    }
+
+    impl AsyncWrite for Closed {
+        fn poll_write(self: Pin<&mut Self>, _: &mut Context<'_>, _: &[u8]) -> Poll<io::Result<usize>> {
+            Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()))
+        }
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    /// The first bytes meet a connection that the server closed: the error is the
+    /// server's end or its other bytes, also when they come a moment later, and the
+    /// one of the write when the server says nothing or answered before.
+    #[tokio::test(start_paused = true)]
+    async fn a_write_that_fails_gives_what_the_server_said() {
+        for (wire, want) in [
+            (&b""[..], "refused the ID"),
+            (b"HTTP/1.1 400 Bad Request\r\n", "first byte is 72"),
+            (b"\x00\x00the target", "broken pipe"),
+        ] {
+            for later in [Duration::ZERO, LAST_WORD / 2] {
+                let (ours, mut theirs) = tokio::io::duplex(64);
+                let server = async {
+                    tokio::time::sleep(later).await;
+                    theirs.write_all(wire).await.unwrap();
+                    drop(theirs);
+                };
+                let mut stream = Answered::new(Closed(ours));
+                let (wrote, ()) = tokio::join!(stream.write_all(b"x"), server);
+                let e = wrote.unwrap_err();
+                assert!(e.to_string().contains(want), "{wire:?}, {later:?}: {e}");
+            }
+        }
+        let (ours, _silent) = tokio::io::duplex(64);
+        let start = tokio::time::Instant::now();
+        let e = Answered::new(Closed(ours)).write_all(b"x").await.unwrap_err();
+        assert_eq!((e.kind(), start.elapsed() >= LAST_WORD), (io::ErrorKind::BrokenPipe, true));
+    }
+
+    /// The reader of another task hears the end too, though the write read it.
+    #[tokio::test(start_paused = true)]
+    async fn the_write_that_fails_leaves_the_end_to_the_reader() {
+        let (ours, theirs) = tokio::io::duplex(64);
+        let (mut reader, mut writer) = tokio::io::split(Answered::new(Closed(ours)));
+        let read = tokio::spawn(async move { reader.read(&mut [0u8; 1]).await });
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        let write = tokio::spawn(async move { writer.write_all(b"x").await });
+        tokio::time::sleep(LAST_WORD / 2).await;
+        drop(theirs);
+        for end in [write.await.unwrap().map(|()| 0), read.await.unwrap()] {
+            assert!(end.unwrap_err().to_string().contains("refused the ID"));
+        }
     }
 }

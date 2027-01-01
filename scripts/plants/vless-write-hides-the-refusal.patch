@@ -1,0 +1,12 @@
+diff --git a/crates/pod-egress/src/vless/header.rs b/crates/pod-egress/src/vless/header.rs
+--- a/crates/pod-egress/src/vless/header.rs
++++ b/crates/pod-egress/src/vless/header.rs
+@@ -123,7 +123,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Answered<S> {
+     /// said, within [`LAST_WORD`].
+     fn poll_failed<T>(&mut self, cx: &mut Context<'_>, result: io::Result<T>) -> Poll<io::Result<T>> {
+         match result {
+-            Err(e) if self.waiting.is_some() => {
++            Err(e) if self.waiting.is_some() && self.at > 0 => {
+                 self.failed = Some((e, Box::pin(tokio::time::sleep(LAST_WORD))));
+                 self.poll_last_word(cx).map(Err)
+             }

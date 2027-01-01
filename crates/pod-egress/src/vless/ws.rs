@@ -28,6 +28,8 @@ const PIPE: usize = 256 * 1024;
 const CHUNK: usize = frame::FORWARD_SEND_PAYLOAD;
 /// The largest message taken: gorilla's writer sends what each write gave.
 const RECEIVE_CAP: usize = 1024 * 1024;
+/// How long the server's last frames are read after a write that failed.
+const LAST_WORD: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// The upgrade, then VLESS's request in the first binary message; the
 /// stream is one end of a pipe that two tasks copy to and from the session.
@@ -154,14 +156,26 @@ where
     });
     tokio::spawn(async move {
         let liveness = session.watch_liveness(pod_ws::client::LIVENESS_EVERY, pod_ws::client::LIVENESS_ALLOWED);
-        tokio::pin!(liveness);
+        // After a write that failed, what the server said before it is still to
+        // read: its answer, its last bytes and its Close.
+        let last_word = tokio::time::sleep(LAST_WORD);
+        tokio::pin!(liveness, last_word);
+        let mut failed = false;
         loop {
-            let read = tokio::select! {
-                read = session.read_frame() => read,
-                _ = &mut liveness => break,
-                () = up_failed.notified() => break,
+            let read = session.read_frame();
+            tokio::pin!(read);
+            let read = loop {
+                tokio::select! {
+                    read = &mut read => break read.ok(),
+                    _ = &mut liveness => break None,
+                    () = up_failed.notified(), if !failed => {
+                        failed = true;
+                        last_word.as_mut().reset(tokio::time::Instant::now() + LAST_WORD);
+                    }
+                    () = &mut last_word, if failed => break None,
+                }
             };
-            let Ok(f) = read else { break };
+            let Some(f) = read else { break };
             match f.opcode {
                 frame::OPCODE_CLOSE => break,
                 frame::OPCODE_BINARY if !f.payload.is_empty() => {
