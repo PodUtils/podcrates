@@ -60,7 +60,8 @@ pub const BATCH_BYTES: usize = 16 * 1024;
 /// The time limit of a lookup of a name inside the tunnel.
 pub const DNS_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// A WARP session with its stack: a [`Dial`] and a source of [`Datagrams`].
+/// A WARP session with its stack: a [`Dial`](pod_core::Dial) and a source of
+/// [`Datagrams`](pod_core::Datagrams).
 /// A clone is a handle on the same session; the session ends with the last
 /// handle.
 #[derive(Clone)]
