@@ -1,7 +1,8 @@
 name: Nightly cross tests
 
-# The tests of one Linux target of nightly.yml under QEMU: one build, then
-# the test binaries in parts, each a job that takes the build as an artifact.
+# The tests of one Linux target of nightly.yml, under QEMU or on a runner of
+# its architecture: one build, then the test binaries in parts, each a job
+# that takes the build as an artifact.
 
 on:
   workflow_call:
@@ -21,6 +22,11 @@ on:
       skip:
         type: string
         required: true
+      # The runner of the build and of the tests: one of the target's own
+      # architecture needs no QEMU.
+      runner:
+        type: string
+        default: ubuntu-24.04
 
 permissions:
   contents: read
@@ -31,10 +37,12 @@ env:
   ZIG_SHA256: d4c9a0128044a12e7c56b8da0a81bd307c7f8cc4e0be38fc734b7af4ed9d8682
   ZIGBUILD_VERSION: 0.24.1
   ZIGBUILD_SHA256: 3998775f170be8a24708d75f08f6778593f5cf334a1e697dac7e82dee4e76b79
+  ZIG_SHA256_ARM64: b54572516ca1cfb12c0ed937aa6b9e3db4084fd1bffffb2a0cd8036c66636ef3
+  ZIGBUILD_SHA256_ARM64: 863d94ba0177228abd49e165401383fe7beaeba9b1c270d591ba87faf662f41d
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
@@ -65,7 +73,7 @@ jobs:
           path: |
             ${{ runner.temp }}/tools/zig/*.tar.gz
             ${{ runner.temp }}/tools/bin/*.tar.gz
-          key: zig-${{ env.ZIG_SHA256 }}-${{ env.ZIGBUILD_SHA256 }}
+          key: zig-${{ runner.arch }}-${{ env.ZIG_SHA256 }}-${{ env.ZIGBUILD_SHA256 }}
       - name: zig and cargo-zigbuild
         run: sh scripts/ci/zig-tools.sh "$RUNNER_TEMP/tools"
       - name: QEMU for the target
@@ -113,7 +121,7 @@ jobs:
   test:
     needs: build
     if: inputs.parts != '[1]'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -146,7 +154,7 @@ jobs:
           path: |
             ${{ runner.temp }}/tools/zig/*.tar.gz
             ${{ runner.temp }}/tools/bin/*.tar.gz
-          key: zig-${{ env.ZIG_SHA256 }}-${{ env.ZIGBUILD_SHA256 }}
+          key: zig-${{ runner.arch }}-${{ env.ZIG_SHA256 }}-${{ env.ZIGBUILD_SHA256 }}
       - name: zig and cargo-zigbuild
         run: sh scripts/ci/zig-tools.sh "$RUNNER_TEMP/tools"
       - name: QEMU for the target

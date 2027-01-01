@@ -201,7 +201,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: aarch64-unknown-linux-musl, qemu: arm64, parts: '[1,2]' }
+          # On a real arm64 machine: under QEMU the tests that read the
+          # memory or another command line say nothing.
+          - { target: aarch64-unknown-linux-musl, qemu: '', parts: '[1,2]', runner: ubuntu-24.04-arm }
           - { target: armv7-unknown-linux-musleabihf, qemu: arm, parts: '[1,2]' }
           - { target: arm-unknown-linux-musleabihf, qemu: arm, parts: '[1,2]' }
           - { target: riscv64gc-unknown-linux-musl, qemu: riscv64, parts: '[1,2,3,4]', skip: pod-iroh }
@@ -219,3 +221,4 @@ jobs:
       parts: ${{ matrix.parts }}
       package: ${{ matrix.package || '' }}
       skip: ${{ matrix.skip || '' }}
+      runner: ${{ matrix.runner || 'ubuntu-24.04' }}
