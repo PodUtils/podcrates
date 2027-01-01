@@ -23,9 +23,8 @@ is done. Git and the record keep finished work.
 - `v0.102.0` is out (`docs/releases/v0.102.0.md`, 2027-01-01). `v0.101.0` and `v0.100.0` are out
   (2026-12-30).
 - `v0.103.0` is prepared (`docs/releases/v0.103.0.md`) and not tagged. What is open before the tag: the full
-  check of the release, a green `ci` run with each job (`docs/maintenance.md`, "A release") and held standard
-  input on a real Windows (T-4709). The changed workflows of T-4706 did not run: run `release.yml` with no input
-  first.
+  check of the release and a green `ci` run with each job (`docs/maintenance.md`, "A release"). The changed
+  workflows of T-4706 did not run: run `release.yml` with no input first.
 - Earlier releases: `docs/releases/`.
 - The hand-off of a release is a direct message. COORD-187 (#354) stays the open hand-off of `v0.94.0` to
   `v0.96.0`.

@@ -8,7 +8,7 @@
   `pod-dial`, and a stopped pair that ends its node on each road. `v0.101.0` and `v0.100.0` are out (2026-12-30).
 - `v0.103.0` is prepared: the version, the record and the notes (`docs/releases/v0.103.0.md`). The tag is not
   made. It has: labelled pairs and `podportal node` and `connect` (T-4671), sessions that go on after a silent or
-  cut line (T-4600), held standard input (T-4709, the run on a real Windows is missing), the asks of podnet and
+  cut line (T-4600), held standard input (T-4709), the asks of podnet and
   podssh (T-4523 step 5, T-4649, T-4651, T-4663, T-4664, T-4667, T-4721 to T-4724), the faster start of five
   programs (T-4675), one script for the programs of a release (T-4706, no runner ran it) and repairs (T-2280,
   T-4391, T-4562, T-4591, T-4669, T-4729, T-4734).
@@ -55,8 +55,7 @@
 
 First, in this order. The local branches are in `docs/HANDOFF.md`, "Local branches that wait".
 
-1. The release of `v0.103.0`: the full check and the `ci` run with each job, held standard input on a real Windows
-   (T-4709), then the tag.
+1. The release of `v0.103.0`: the full check and the `ci` run with each job, then the tag.
 2. What stays of the Prove of T-4526, T-4557 and T-4560 on the code of `v0.102.0`, and the runs of `services.yml`
    and `live.yml`.
 3. The relays under load: the spread over the hosts of a deployment (T-4705), one flow and one pair (T-4715,

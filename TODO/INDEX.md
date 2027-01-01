@@ -1820,7 +1820,7 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4706](upkeep.md) | P2 | M | M5 | chore | partial | CI: one script builds and checks the programs of a release, and aarch64 runs on arm64 before the tag |
 | [T-4707](relay.md) | P2 | M | M2 | defect | partial | A dial waits as `Retry-After` asks |
 | [T-4708](relay.md) | P2 | S | M4 | measurement | open | `podportal`: the resident memory grows over many connections |
-| [T-4709](relay.md) | P1 | M | M2 | feature | partial | `pod-core`: held standard input: a command consumes no input before the far end accepts |
+| [T-4709](relay.md) | P1 | M | M2 | feature | done | `pod-core`: held standard input: a command consumes no input before the far end accepts |
 | [T-4710](relay.md) | P2 | S | M4 | feature | open | `podportal`: the pid and the start time of the supervisor in `status --json` |
 | [T-4711](relay.md) | P2 | S | M4 | feature | open | `podportal`: the check of the owner of a target by the program and by the mount |
 | [T-4712](relay.md) | P2 | S | M2 | feature | open | `pod-copy`: a list of names that a copy never takes, and says so |

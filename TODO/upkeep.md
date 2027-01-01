@@ -12554,7 +12554,8 @@ The test of `crates/pod-core/tests/files_win.rs` gets `Ours` where it expects `N
 ## Premise
 
 - Read: the log of the run.
-- Not known: the cause. Not run on a real Windows.
+- Measured on 2027-01-01 on a real Windows Server 2025 (10.0.26100): `crates/pod-core/tests/files_win.rs` passed 21
+  times. The cause is in the runner of GitHub.
 
 ## Approach
 
