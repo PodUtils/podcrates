@@ -1,0 +1,6 @@
+# A session whose target ended its direction is not shown as away: the test of some
+# cuts must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test session::tests::cuts_in_the_middle_lose_no_byte \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- session::tests::cuts_in_the_middle_lose_no_byte'

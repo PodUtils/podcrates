@@ -1,0 +1,6 @@
+# The client dials again for a caller that is gone: the test of a dropped session
+# must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test session::tests::a_dropped_session_ends_though_its_target_does_not \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- session::tests::a_dropped_session_ends_though_its_target_does_not'

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/stream.rs b/crates/pod-dial/src/stream.rs
+--- a/crates/pod-dial/src/stream.rs
++++ b/crates/pod-dial/src/stream.rs
+@@ -300,7 +300,7 @@
+             };
+             if bytes.is_empty() {
+                 early.stop();
+-                if left.has_changed().is_err() {
++                if left.has_changed().is_err() && first.is_some() {
+                     // Nobody reads the target any more. The drop of the layer
+                     // ends the session, after the bytes that it has.
+                     return Ended::Local;

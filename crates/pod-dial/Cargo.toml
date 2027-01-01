@@ -15,6 +15,8 @@ pod-core = { workspace = true, features = ["async"] }
 pod-proxy = { workspace = true }
 # The roots of the config beside those of the caller.
 pod-tls = { workspace = true }
+# The session that outlives its WebSocket.
+pod-session = { workspace = true }
 # The dial of a WebSocket, its session, its headers and the clocks of a sleep.
 pod-ws = { workspace = true }
 # The config, the output of the command and the body of a refusal. raw_value:

@@ -1,13 +1,13 @@
 diff --git a/crates/pod-dial/src/target.rs b/crates/pod-dial/src/target.rs
 --- a/crates/pod-dial/src/target.rs
 +++ b/crates/pod-dial/src/target.rs
-@@ -236,9 +236,6 @@
+@@ -260,9 +260,6 @@
      /// answer to each later dial for a time, with no run and no dial.
-     pub(crate) async fn dial(&self, lazy: bool) -> Result<Dialed, Error> {
+     pub(crate) async fn dial(self: &Arc<Inner>, asks: Asks) -> Result<Dialed, Error> {
          let account = &self.config.account;
 -        if let Some(e) = account.braked(&self.name) {
 -            return Err(e);
 -        }
          let changes = account.changes();
-         let mut dialed = self.once(lazy, For::Dial).await;
+         let mut dialed = self.once(asks, For::Dial).await;
          if let Some(e) = dialed.as_ref().err().filter(|e| e.of_credentials()) {

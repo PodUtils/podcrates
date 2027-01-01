@@ -304,20 +304,20 @@ pub async fn dial_asking(
     timeout: Duration,
     idle: Option<Duration>,
 ) -> Result<RelaySession<Stream>, ConnectError> {
-    dial_hearing(url, asking, "", way, trust, (timeout, idle)).await.map(|(session, _)| session)
+    dial_hearing(url, asking, &[], way, trust, (timeout, idle)).await.map(|(session, _)| session)
 }
 
-/// [`dial_asking`], with the first value of the header `wanted` of the `101`:
+/// [`dial_asking`], with the first value of each header of `wanted` in the `101`:
 /// a server says there how it serves the session. `times` has the bound of each
 /// step and the idle bound of the session.
 pub async fn dial_hearing(
     url: &WsUrl,
     asking: &Asking<'_>,
-    wanted: &str,
+    wanted: &[&str],
     way: &Way,
     trust: &Trust,
     times: (Duration, Option<Duration>),
-) -> Result<(RelaySession<Stream>, Option<String>), ConnectError> {
+) -> Result<(RelaySession<Stream>, Vec<Option<String>>), ConnectError> {
     let (timeout, idle) = times;
     let key = handshake::generate_key().map_err(|e| ConnectError::Upgrade(e.to_string()))?;
     let extra = if url.tls { way.extra(&url.host)? } else { way.extra_in_cleartext(&url.host)? };

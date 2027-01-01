@@ -1,11 +1,11 @@
 diff --git a/crates/pod-dial/src/target.rs b/crates/pod-dial/src/target.rs
 --- a/crates/pod-dial/src/target.rs
 +++ b/crates/pod-dial/src/target.rs
-@@ -289,7 +289,6 @@
+@@ -319,7 +319,6 @@
          let times = (self.route.limit, None);
-         let dialed = dial_hearing(&url, &asking, LAZY.1, &way, trust, times).await;
+         let dialed = dial_hearing(&url, &asking, &[LAZY.1, session::HEADER.0], &way, trust, times).await;
          let (session, heard) = dialed.map_err(|e| Error::dial(&self.url, &e).masked(&secrets))?;
 -        let session = session.with_write_timeout(self.route.stall);
-         let lazy = lazy && heard.is_some_and(|heard| heard.eq_ignore_ascii_case(LAZY.2));
-         Ok(Dialed { session: Arc::new(session), lazy, proved, changes })
-     }
+         let said = |n: usize, word: &str| {
+             heard.get(n).and_then(Option::as_ref).is_some_and(|heard| heard.eq_ignore_ascii_case(word))
+         };

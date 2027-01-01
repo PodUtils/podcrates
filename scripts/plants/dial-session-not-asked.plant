@@ -1,0 +1,6 @@
+# The client asks for a session when its caller wants a plain connection, and not
+# when it wants one: the test of a login after a cut must fail.
+ENTRY=T-4600
+GROUP=relay
+EXPECT='test session::tests::a_login_goes_on_after_a_cut \.\.\. FAILED'
+RUN='cargo test -p pod-dial --lib -- session::tests::a_login_goes_on_after_a_cut'

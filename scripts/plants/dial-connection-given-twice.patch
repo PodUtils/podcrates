@@ -1,7 +1,7 @@
 diff --git a/crates/pod-dial/src/hold.rs b/crates/pod-dial/src/hold.rs
 --- a/crates/pod-dial/src/hold.rs
 +++ b/crates/pod-dial/src/hold.rs
-@@ -174,10 +174,9 @@
+@@ -172,10 +172,9 @@
              let right = self.config.account.over(waiting.changes).is_none();
              !slept && proved && right && waiting.session.last_heard().elapsed() < times.ahead.silent
          });
@@ -9,8 +9,8 @@ diff --git a/crates/pod-dial/src/hold.rs b/crates/pod-dial/src/hold.rs
 +        let session = place.as_ref().filter(|_| good)?.session.clone();
          drop(place);
 -        self.place.taken.notify_one();
--        Some(waiting.session)
-+        Some(session)
+-        Some((waiting.session, waiting.layer))
++        Some((session, None))
      }
  
      /// Keep a connection in the place until that cannot be done.

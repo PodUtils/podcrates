@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/target.rs b/crates/pod-dial/src/target.rs
+--- a/crates/pod-dial/src/target.rs
++++ b/crates/pod-dial/src/target.rs
+@@ -305,7 +305,7 @@
+         let mut url = self.url.clone();
+         let session = match asks {
+             Asks::Resume => Some("session=resume"),
+-            _ => self.route.resume.then_some("session=new"),
++            _ => (!self.route.resume).then_some("session=new"),
+         };
+         let query = [(asks == Asks::Lazy).then_some(LAZY.0), session];
+         for (part, sign) in query.into_iter().flatten().zip(['?', '&']) {

@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
+--- a/crates/pod-dial/src/session.rs
++++ b/crates/pod-dial/src/session.rs
+@@ -136,7 +136,7 @@
+     let End::Lost(Some(e)) = &ended.end else { return None };
+     let text = e.to_string();
+     let (code, reason) = text.strip_prefix(CLOSED)?.split_once(' ')?;
+-    FINAL.contains(&reason).then(|| (code.parse().unwrap_or(code::GOING_AWAY), reason.to_string()))
++    (!FINAL.contains(&reason)).then(|| (code.parse().unwrap_or(code::GOING_AWAY), reason.to_string()))
+ }
+ 
+ impl Layered {

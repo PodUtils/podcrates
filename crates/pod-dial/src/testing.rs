@@ -172,6 +172,8 @@ struct Does {
     cuts: usize,
     /// No byte goes on, and no end comes.
     stopped: bool,
+    /// Each connection ends at once.
+    blocked: bool,
 }
 
 /// A road to a server that a test can cut or stop.
@@ -189,6 +191,9 @@ impl Road {
             while let Ok((mut near, _)) = listener.accept().await {
                 let mut now = now.clone();
                 let cuts = now.borrow().cuts;
+                if now.borrow().blocked {
+                    continue;
+                }
                 tokio::spawn(async move {
                     let mut far = TcpStream::connect(server).await.unwrap();
                     tokio::select! {
@@ -204,7 +209,16 @@ impl Road {
 
     /// End each connection. A later one is carried.
     pub(crate) fn cut(&self) {
-        self.does.send_modify(|does| *does = Does { cuts: does.cuts + 1, stopped: false });
+        self.does.send_modify(|does| *does = Does { cuts: does.cuts + 1, stopped: false, blocked: false });
+    }
+
+    /// End each connection, and each later one, until [`Road::open`].
+    pub(crate) fn block(&self) {
+        self.does.send_modify(|does| *does = Does { cuts: does.cuts + 1, stopped: false, blocked: true });
+    }
+
+    pub(crate) fn open(&self) {
+        self.does.send_modify(|does| does.blocked = false);
     }
 
     /// Stop each connection with no word.

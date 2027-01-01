@@ -36,6 +36,7 @@ mod job;
 mod near;
 mod runs;
 mod secret;
+mod session;
 mod stream;
 mod target;
 mod watch;
