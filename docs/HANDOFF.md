@@ -22,9 +22,10 @@ is done. Git and the record keep finished work.
 
 - `v0.102.0` is out (`docs/releases/v0.102.0.md`, 2027-01-01). `v0.101.0` and `v0.100.0` are out
   (2026-12-30).
-- `v0.103.0` is in work. Its joined work and what is open: `TODO/PROGRESS.md`, "State". The public branch
-  `wip/next-103` holds the joined work before this record. The run of held standard input on a real Windows is
-  missing (T-4709).
+- `v0.103.0` is prepared (`docs/releases/v0.103.0.md`) and not tagged. What is open before the tag: the full
+  check of the release, a green `ci` run with each job (`docs/maintenance.md`, "A release") and held standard
+  input on a real Windows (T-4709). The changed workflows of T-4706 did not run: run `release.yml` with no input
+  first.
 - Earlier releases: `docs/releases/`.
 - The hand-off of a release is a direct message. COORD-187 (#354) stays the open hand-off of `v0.94.0` to
   `v0.96.0`.
@@ -32,18 +33,16 @@ is done. Git and the record keep finished work.
 
 ## Local branches that wait
 
-`main` is the line of work. Except `wip/next-103` and `wip/lease-103`, these branches are local only. A second
+`main` is the line of work. Except `wip/next-103` and `wip/lease-103`, which hold parts of `v0.103.0`, these
+branches are local only. A second
 reader reads each one before its merge. Do not push a branch, and do not use `git push --mirror`.
 
 | Branch | State |
 | --- | --- |
-| `lease-103` | Labels, owner tokens and a fixed end of relay pairs, and the far end in `podportal` (T-4671). |
 | `copy-103` | `pod-copy` (T-4672). |
-| `resume-103` | A `podportal` session that goes on after a broken WebSocket (T-4600). A second reader has it. |
 | `warm-103` | A greeted spare link (T-4674). |
 | `spread-103` | The clients of a deployment spread over its hosts (T-4705). |
 | `retry-after-103`, `retry-103b` | A dial waits as `Retry-After` asks (T-4707). Not on `main`. |
-| `red-102b` | One script for the programs of a release, and aarch64 on arm64 (T-4706). No runner ran it. |
 | `red-103` | Two tests of `nightly.yml` (T-4718, T-4719). |
 | `receipt-103` | The result of a finished session (T-4391). |
 | `portal-103` | `podportal`: one owner after a replacement, and the asks of T-4708, T-4710 and T-4711. |

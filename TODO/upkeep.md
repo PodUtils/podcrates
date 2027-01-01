@@ -12465,7 +12465,7 @@ cargo test --locked --workspace --all-features
 
 ## Approach
 
-One new script (release-programs.sh in scripts/ci) for both workflows; `release.yml` starts each aarch64 program on arm64 before the tag; the aarch64 tests of `nightly.yml` run on arm64. The work is on the local branch `red-102b`, not run by a runner.
+One new script (release-programs.sh in scripts/ci) for both workflows; `release.yml` starts each aarch64 program on arm64 before the tag; the aarch64 tests of `nightly.yml` run on arm64. The work is in `v0.103.0`. No runner ran the changed workflows.
 
 ## Prove
 
@@ -12473,6 +12473,12 @@ One new script (release-programs.sh in scripts/ci) for both workflows; `release.
 python3 -I scripts/check-workflows.py
 gh workflow run nightly.yml --ref main
 ```
+
+## Done
+
+2027-01-01 (partial), commits `b35be2a65`, `d8f248d49` and `a0f97c038`: one script for `ci.yml` and `release.yml`, the
+start of each aarch64 program on arm64 in `release.yml`, and the aarch64 tests of `nightly.yml` on arm64. What is open:
+a run of each changed workflow.
 
 # T-4718: `nightly.yml`: `the_only_relay_gives_a_new_pair_before_the_stream_ends` meets its limit on an emulator
 
@@ -12595,7 +12601,7 @@ cargo test -p pod-relay-serve --all-features --test ssh_h2
 **Milestone:** M5
 **Priority:** P3
 **Effort:** S
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -12614,3 +12620,8 @@ Run the file 400 times on a busy host of four CPUs, and keep the log of each red
 ```sh
 cargo test -p pod-link --all-features --test udp_loss
 ```
+
+## Done
+
+2027-01-01 (partial), commit `3590787bb`: the limits of `crates/pod-link/tests/udp_loss.rs` fit a busy host. What is
+open: the 400 runs of the Approach.

@@ -20048,16 +20048,15 @@ the platform does so. The user logs in again, and the running command is lost.
 
 1. `serve --resume TIME`: the client asks with `?session=new` and `?session=resume`, and the `101` has `X-Podportal-Session`, so a client
    with no such layer works as before. The bytes go over the layer of `pod-session`, whose keeper holds the target and its slot
-   (`host.rs`, `layer.rs`). A session that waits counts against the limit of the places, and `status --json` shows it in `away`.
+   (`host.rs`, `layer.rs`). A session whose client is away takes no place of the limit of the connections, as many as the limit can be away, and `status --json` shows them in `away`.
 2. `pod-dial` dials again under the stream of its caller (`session.rs`). It is on by default, and a server without the header gives a
    plain connection.
 
 Open:
 
-- A server that took the place of another one (`--replace`) does not know its sessions: a target would go to it with its descriptor, as
-  `Keeper::hand_over` can give it.
-- A caller that ended its side and then dropped the stream, with a target that never ends: the server holds the slot until `--resume`
-  passed.
+- A server that took the place of another one (`--replace`) does not know its sessions: T-4731.
+- The Prove on the code of `v0.103.0`, with the long tests.
+- No run over a real entry, over a real change of network or on Windows.
 
 ## Prove
 
@@ -20071,6 +20070,15 @@ The marks:
 - a cut of 45 s in the middle of 64 MiB each way loses no byte (`a_cut_of_45_s_in_64_mib_each_way_loses_no_byte`);
 - a command that writes 20 MB/s each way outlives a line that stands still or is cut for 10 minutes, and its writes wait
   (`a_command_outlives_ten_minutes_of_silence`, and `a_command_outlives_each_silence_of_a_bad_night` for 60, 300, 900 and 1500 s).
+
+## Done
+
+2027-01-01 (partial), commits `77b6c58c0` to `fde6fe898`, in `v0.103.0`. A second reading found no byte lost, doubled
+or out of order in 12,000 random schedules. At the branch of that reading, tests of `pod-session`, `pod-portal`,
+`pod-dial`, `pod-ways`, `pod-relay` and `pod-relay-serve`: 1855 passed, 49 ignored, and 10 minutes of silence in three
+forms and over the real `ssh` passed. A session whose client is away got a place of its own after that
+(`a292064cd`). Tests: `a_cut_of_45_s_in_64_mib_each_way_loses_no_byte`, `a_command_outlives_ten_minutes_of_silence`,
+`a_resume_that_comes_late_takes_nothing`. What is open is above.
 
 # T-4601: `podportal`: a new server takes the port from one that hangs
 
@@ -21330,9 +21338,9 @@ A consumer runs its own rendezvous Worker to give a pair to each machine that it
 ## Approach
 
 Labels, owner tokens and a fixed end for pairs in `podrelay`, and the commands `node` and `connect` in `podportal`. The work is
-on the branch `lease-103`, not joined.
+in `v0.103.0`.
 
-What is open: the second reader and the merge; the commands of podssh (owner token, pair with a label and a time, list and
+What is open: the commands of podssh (owner token, pair with a label and a time, list and
 revoke of a label, `--hold-stdin`); the labels at the default relay (`docs/wire.md`, section 4); no run on Windows or macOS,
 and no run against a real guest of the consumer.
 
@@ -21344,6 +21352,9 @@ and no run against a real guest of the consumer.
 - `node` and `connect` are in `podportal`, in one program below 8 MB.
 - The first line of SSH goes with the opening of the session. `--hold-stdin` keeps the exit codes of the causes.
 - A target that needs more than one TCP connection gets several pairs, each with its node.
+- After a signal, the bytes that were read go out for 5 s, then the session is cut at both ends.
+- A stop and a revoke that the file did not take are `503`, and the same request writes again.
+- `--mint keys` is the way for a user whose owner token another party can get.
 
 ## Prove
 
@@ -21357,6 +21368,11 @@ python3 -I scripts/portal-node.py PODRELAY PODPORTAL
 2027-01-01 (partial), commits `47f73517e` to `cb55e1fc5` of the branch `lease-103` (20 commits). Measured at a round trip of
 150 ms on a line that only delays: one stream 30 to 33 MB/s, eight streams 105 to 194 MB/s; `podrelay` holds 84 KiB for a node
 that waits; the answer to the first line takes 412 to 421 ms, and 561 to 604 ms with `--hold-stdin`.
+
+2027-01-01 (partial), commits `f32d57ef2` to `b6155561d`, in `v0.103.0`: the repairs of the second reading, each
+with a test. At `265b967f3`, tests of 12 crates: 2518 passed, 1 failed, a test that sent `SIGHUP`; it sends `SIGTERM`
+now. Tests: `a_signal_in_a_bulk_copy_or_in_the_start_frees_the_place`, `a_clock_that_was_ahead_locks_no_owner_out`,
+`the_node_hears_the_end_of_a_session_whose_target_sends_on`. What is open is above.
 
 # T-4672: `pod-copy`: one engine for copies of files and trees between two PodUtils peers
 
@@ -21568,6 +21584,8 @@ cargo test --release -p pod-core --all-features --lib held_stdin::tests::speed::
 standard input leaves the pipe empty at six sizes with an early end. After acceptance, median 1.393 GiB/s in the rotated
 comparison: 109% of a plain async read and 212% of the standard input of tokio; 94.2% of tokio in the shorter run. All-feature
 tests of `pod-core` on Linux: 261 passed, plus the proxy command program. The Windows GNU cross check had no fault.
+
+The work of these commits is in `v0.103.0`. The run on a real Windows is still open.
 
 # T-4710: `podportal`: the pid and the start time of the supervisor in `status --json`
 
