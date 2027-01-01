@@ -149,10 +149,13 @@ rules of the server.
 * The tries go on for as long as the server keeps the session, with a pause of 5 s
   at most. Each one runs the command, but not while the server is out of reach. The
   events are `dial.away` and `dial.back`.
-* `End::away()` says so to a caller that judges a silent connection: the stream is
-  silent then, and not gone.
-* An error that comes again for each try (`signed_out`, `forbidden`) ends the
-  stream, and so does a stop of the server.
+* A caller that judges a silent connection asks `End::resumes()`: such a stream is
+  not gone, and it ends by itself. `End::away()` says since when it waits, and until
+  when. It does so 30 s after the last byte, and not before.
+* A refusal (`signed_out`, `forbidden`, the page of another network) does not end the
+  stream, as its command still runs: the tries go on, and `dial.refused` says why. A
+  new sign-in with `Config::changed()` saves it. A stop of the server ends it.
+* The drop of the stream ends the session at the server, 10 s later at most.
 * It costs no round trip: the first bytes of the caller, 16 KiB at most, go with the
   opening of the session when they come within 20 ms after `open`.
 * The end of the caller's side ends that direction alone: the target sends on for as
@@ -210,6 +213,6 @@ is gone, and gets the headers of the next dial. Use it on a host with one user.
 | `Ahead { silent, renew }` | the times of a connection that waits |
 | `Target::{new, name, open, dial, hold}` | a target; `dial` takes no connection that waits. A drop of the future of `open` or `dial` leaves nothing behind |
 | `Held::ended()` | why no connection can be kept |
-| `Stream`, `Stream::end()`, `End::{get, resumes, away}` | the bytes, and how they ended; whether the stream goes on after a broken WebSocket, and for how long it waits for a new one |
+| `Stream`, `Stream::end()`, `End::{get, resumes, away}` | the bytes, and how they ended; whether the stream goes on after a broken WebSocket, and since when and until when it waits for a new one (`Away`). A caller does not end a stream that resumes for its silence |
 | `Error::{word, class, exit_code, again, other_way, sent, said, signed_out, wait, stage, of}`, `Sent::known()` | the errors |
 | `KEPT` | the most first bytes of a second dial |

@@ -5,7 +5,7 @@
 use std::io;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
@@ -15,7 +15,7 @@ use pod_session::cause::{READ_FAILED, WRITE_FAILED};
 use pod_session::client::{self, Client, ClientError, Outcome};
 use pod_session::early::Early;
 use pod_session::record::{HEADER as HEAD, MAGIC, kind};
-use pod_session::resume::{self, Next, Note};
+use pod_session::resume::{self, Next, Note, RESUME_DEADLINE};
 use pod_session::ws_link::Link;
 use pod_session::{Ask, End, Ended, Hearing, OsEntropy, Settings};
 use pod_ws::close::code;
@@ -24,7 +24,7 @@ use tokio::sync::watch;
 use tokio::time::{Instant, sleep, timeout};
 
 use crate::Error;
-use crate::stream::Away;
+use crate::stream::{Away, Waits};
 use crate::target::{Asks, Inner, Session, event};
 
 /// The header of a server that keeps the session, and its value.
@@ -72,7 +72,7 @@ pub(crate) struct Layered {
     pub(crate) begun: Arc<AtomicBool>,
     /// The session left its first WebSocket.
     pub(crate) moved: Arc<AtomicBool>,
-    pub(crate) away: Away,
+    pub(crate) away: Waits,
     dropped: Arc<AtomicBool>,
     /// Its drop tells the task.
     _here: watch::Sender<()>,
@@ -188,7 +188,9 @@ impl Layered {
             (Some(link), None)
         };
         let over: Arc<Mutex<Option<Bad>>> = Arc::default();
-        let away = Away::default();
+        let away = Waits::default();
+        // How long the server keeps the session, from its first word.
+        let keeps = Arc::new(OnceLock::new());
 
         let connect = {
             let (inner, begun, over) = (inner.clone(), begun.clone(), over.clone());
@@ -227,15 +229,17 @@ impl Layered {
         };
         let note = {
             let (inner, begun, moved, away) = (inner.clone(), begun.clone(), moved.clone(), away.clone());
-            let since = move |at: Option<Instant>| *away.lock().unwrap_or_else(PoisonError::into_inner) = at;
+            let keeps = keeps.clone();
+            let waits = move |at: Option<Away>| *away.lock().unwrap_or_else(PoisonError::into_inner) = at;
             move |note: Note| match note {
                 Note::Lost { why } if begun.load(Ordering::SeqCst) => {
                     moved.store(true, Ordering::SeqCst);
-                    since(Some(Instant::now()));
+                    let (since, time) = (Instant::now(), keeps.get().copied().unwrap_or(RESUME_DEADLINE));
+                    waits(Some(Away { since, until: since + time }));
                     inner.say(event::AWAY, &format!("the session waits for a new connection: {why}"));
                 }
                 Note::Resumed { resent, after } => {
-                    since(None);
+                    waits(None);
                     let after = after.as_secs();
                     inner.say(event::BACK, &format!("the session goes on after {after} s, {resent} bytes sent again"));
                 }
@@ -262,6 +266,8 @@ impl Layered {
                 // knows that the client has it.
                 hearing.ask_now();
                 let client = client.with_hearing(hearing);
+                let time = client.established().and_then(|established| established.peer_deadline);
+                let _ = keeps.set(time.unwrap_or(RESUME_DEADLINE));
                 let outcome = resume::run(client, app, connect, note, &mut entropy).await;
                 let told = over.lock().unwrap_or_else(PoisonError::into_inner).take();
                 result(outcome, told)

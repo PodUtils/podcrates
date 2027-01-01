@@ -62,8 +62,12 @@ minutes.
 * **What can still end the command** is a keepalive above the session. An SSH client
   with `ServerAliveInterval 15` and the usual count of 3 ends after 45 s with no
   answer, and an SSH server with `ClientAliveInterval` does the same. Turn both off, or
-  give them more time than `--resume`. A caller of `pod-dial` reads `End::away()`: a
-  stream that waits is silent, and not gone.
+  give them more time than `--resume`. A caller of `pod-dial` ends no stream whose
+  `End::resumes()` is true for its silence: `End::away()` says that it waits, and until
+  when, but only 30 s after the last byte.
+* **A refusal does not end it.** When the sign-in ended meanwhile, or another network
+  answers, the client tries on for the time of the session, and the event `dial.refused`
+  says why. An unknown target, or a server with no `--resume`, is the end.
 
 ## The limits
 

@@ -204,6 +204,27 @@ async fn a_refused_sign_in_does_not_end_a_session() {
     assert_eq!(host.logins(), 1);
 }
 
+/// A server that took the place of another one does not know its sessions, or keeps none:
+/// the client hears it at once, and that the target had its bytes.
+#[tokio::test]
+async fn a_new_server_says_at_once_that_it_does_not_know_a_session() {
+    pod_testkit::need_loopback!();
+    for (resume, words) in [(MINUTES, "no longer knows the session"), (Duration::ZERO, "keeps no session")] {
+        let host = Host::new().await;
+        let (_dir, served, road, target, _) = keeping("session-replaced", host.at, MINUTES).await;
+        let mut stream = target.open().await.unwrap();
+        login(&mut stream).await;
+        let _new = served.beside(Server { resume, ..server(host.at) });
+        echo(&mut stream).await;
+        road.cut();
+        let start = Instant::now();
+        let e = soon("the end", stream.read_u8()).await.unwrap_err();
+        let e = Error::of(&e).expect("an error of the crate");
+        assert_eq!((e.word(), e.exit_code(), e.sent()), ("lost", 75, Sent::Yes), "{e}");
+        assert!(e.to_string().contains(words) && start.elapsed() < Duration::from_secs(3), "{e}");
+    }
+}
+
 /// A server that answers one upgrade with `headers`, and greets as one that keeps the
 /// session.
 async fn greeting(listener: &TcpListener, headers: &[(&str, &str)]) -> pod_ws::RelaySession<tokio::net::TcpStream> {
@@ -296,6 +317,8 @@ async fn a_session_that_waits_has_its_slot() {
     assert_eq!((end.resumes(), end.away()), (true, None));
     road.block();
     until("the client is away", || away(&served) == 1 && end.away().is_some()).await;
+    let waits = end.away().unwrap();
+    assert_eq!((waits.until - waits.since, end.away()), (MINUTES, Some(waits)), "one value for one wait");
     assert_eq!(other.dial().await.unwrap_err().word(), "busy");
     road.open();
     told.until(event::BACK, 1).await;

@@ -156,6 +156,13 @@ impl Served {
         Served { at, portal, listener, accepts }
     }
 
+    /// A new server takes the listener, while this one still carries what it has.
+    #[cfg(unix)]
+    pub(crate) fn beside(&self, settings: Settings) -> Served {
+        self.accepts.abort();
+        Served::on(self.listener.try_clone().unwrap(), settings)
+    }
+
     /// A new server takes the listener, as `podportal serve --replace` does.
     pub(crate) async fn replaced(self, settings: Settings) -> Served {
         self.accepts.abort();

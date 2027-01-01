@@ -62,12 +62,21 @@ pub struct End(Arc<Ending>);
 #[derive(Debug, Default)]
 struct Ending {
     ended: Mutex<Option<Result<(), Error>>>,
-    /// The session that outlives its WebSocket: since when it has none.
-    away: Mutex<Option<Away>>,
+    /// The session that outlives its WebSocket, where the server keeps one.
+    away: Mutex<Option<Waits>>,
 }
 
-/// Since when a session waits for a new WebSocket; none while it has one.
-pub(crate) type Away = Arc<Mutex<Option<Instant>>>;
+/// A session that waits for a new WebSocket. It is the same value for one wait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Away {
+    /// When the one before it was given up, some 30 s after its last byte.
+    pub since: Instant,
+    /// When the stream ends at the latest, where no new one comes.
+    pub until: Instant,
+}
+
+/// None while the session has a WebSocket.
+pub(crate) type Waits = Arc<Mutex<Option<Away>>>;
 
 impl End {
     /// `None` while the stream is open.
@@ -76,17 +85,20 @@ impl End {
     }
 
     /// Whether the stream goes on after a broken WebSocket: the server keeps its
-    /// session.
+    /// session. Such a stream ends by itself. Its caller does not end it for a
+    /// silence: a dead line is found 30 s after its last byte, and until then
+    /// [`End::away`] gives none.
     pub fn resumes(&self) -> bool {
         self.0.away.lock().unwrap_or_else(PoisonError::into_inner).is_some()
     }
 
-    /// For how long the stream waits for a new WebSocket. It is silent then, and
-    /// not gone: it comes back, or it ends by itself. None while it has one.
-    pub fn away(&self) -> Option<Duration> {
+    /// The wait of the stream for a new WebSocket. It is silent then, and not gone:
+    /// it comes back, or it ends by itself. None while it has one, after its end,
+    /// and for a stream that does not resume.
+    pub fn away(&self) -> Option<Away> {
         let away = self.0.away.lock().unwrap_or_else(PoisonError::into_inner);
-        let since = *away.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner);
-        since.filter(|_| self.get().is_none()).map(|since| since.elapsed())
+        let waits = *away.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner);
+        waits.filter(|_| self.get().is_none())
     }
 
     fn carried_by(&self, layer: Option<&Layered>) {
