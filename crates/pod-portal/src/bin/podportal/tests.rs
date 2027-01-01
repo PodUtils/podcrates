@@ -245,7 +245,7 @@ fn a_line_of_the_log_is_valid_under_the_schema_of_each_tool() {
 fn the_status_for_a_person_has_one_line_for_each_part() {
     let status: Status = serde_json::from_value(serde_json::json!({
         "version": "1.2.3", "pid": 7, "since": "2027-01-15T08:00:00Z", "listen": "0.0.0.0:8080", "limit": 32,
-        "open": 1, "opened_total": 5, "ahead": 2, "ahead_limit": 32, "ahead_total": 9, "refused": { "busy": 2, "forbidden": 0 }, "accepts_failed": 3,
+        "open": 3, "away": 2, "resume_seconds": 600, "opened_total": 5, "ahead": 2, "ahead_limit": 32, "ahead_total": 9, "refused": { "busy": 2, "forbidden": 0 }, "accepts_failed": 3,
         "draining": false,
         "targets": [
             { "name": "vm", "kind": "owner_file", "open": 1, "last_error": "no_listener",
@@ -259,6 +259,7 @@ fn the_status_for_a_person_has_one_line_for_each_part() {
     let want = "podportal 1.2.3 (pid 7) on 0.0.0.0:8080 since 2027-01-15T08:00:00Z\n\
                 connections: 1 of 32 open, 5 opened\n\
                 ahead: 2 of 32 wait, 9 opened\n\
+                away: 2 sessions wait, each one for 600 s\n\
                 target vm (owner_file): 1 open, last error no_listener at 2027-01-15T08:00:01Z\n\
                 target host (address): 0 open\n\
                 refused busy: 2\n\
