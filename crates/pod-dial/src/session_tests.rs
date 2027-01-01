@@ -185,6 +185,25 @@ async fn a_caller_that_ended_its_side_and_left_gives_the_slot_back() {
     until("a free slot", || served.portal.status().open == 0).await;
 }
 
+/// The server refuses the sign-in of a client that comes back: its command still runs,
+/// so the client tries on, and a new sign-in within the time of the session saves it.
+#[tokio::test]
+async fn a_refused_sign_in_does_not_end_a_session() {
+    pod_testkit::need_loopback!();
+    let host = Host::new().await;
+    let (dir, served, road, target, told) = keeping("session-sign-in", host.at, MINUTES).await;
+    let mut stream = target.open().await.unwrap();
+    login(&mut stream).await;
+    dir.file("token", "a-token-that-ended\n");
+    road.cut();
+    told.until(event::REFUSED, 1).await;
+    assert_eq!((stream.end().get(), away(&served)), (None, 1), "{}", told.text());
+    dir.file("token", &format!("{}\n", crate::testing::TOKEN));
+    told.until(event::BACK, 1).await;
+    echo(&mut stream).await;
+    assert_eq!(host.logins(), 1);
+}
+
 /// The first bytes of a caller go with the opening of its session, before the
 /// server accepted it: no round trip more than over a plain connection.
 #[tokio::test]

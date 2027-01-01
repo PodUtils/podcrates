@@ -1,0 +1,12 @@
+diff --git a/crates/pod-dial/src/session.rs b/crates/pod-dial/src/session.rs
+--- a/crates/pod-dial/src/session.rs
++++ b/crates/pod-dial/src/session.rs
+@@ -212,7 +212,7 @@ impl Layered {
+                         Ok(dialed) if dialed.keeps => Next::Link(Link::start_shared(dialed.session, Vec::new(), WHO)),
+                         Ok(_) => stop(Bad::Lost(Error::lost("the server keeps no session any more"))),
+                         // The server has no such target any more.
+-                        Err(e) if e.class() == Class::Usage => stop(Bad::Lost(e)),
++                        Err(e) if !e.again() || e.class() == Class::Usage => stop(Bad::Lost(e)),
+                         // The command of the session still runs: a sign-in that ended,
+                         // or the page of another network, can pass within its time.
+                         Err(e) => {

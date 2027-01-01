@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
+use pod_core::Class;
 use pod_core::dial::BoxFuture;
 use pod_session::cause::{READ_FAILED, WRITE_FAILED};
 use pod_session::client::{self, Client, ClientError, Outcome};
@@ -178,8 +179,9 @@ impl Layered {
 
         let connect = {
             let (inner, begun, over) = (inner.clone(), begun.clone(), over.clone());
+            let refused: Arc<Mutex<Option<String>>> = Arc::default();
             move |ended: &Ended| {
-                let (inner, told) = (inner.clone(), over.clone());
+                let (inner, told, said) = (inner.clone(), over.clone(), refused.clone());
                 let word = last_word(ended).map(|(code, reason)| Bad::Closed(code, reason));
                 let waited = !begun.load(Ordering::SeqCst);
                 let last = word.or_else(|| waited.then(|| Bad::Lost(Error::lost(ended.end.loss()))));
@@ -194,8 +196,18 @@ impl Layered {
                     match inner.dial(Asks::Resume).await {
                         Ok(dialed) if dialed.keeps => Next::Link(Link::start_shared(dialed.session, Vec::new(), WHO)),
                         Ok(_) => stop(Bad::Lost(Error::lost("the server keeps no session any more"))),
-                        Err(e) if e.again() => Next::Retry(e.to_string()),
-                        Err(e) => stop(Bad::Lost(e)),
+                        // The server has no such target any more.
+                        Err(e) if e.class() == Class::Usage => stop(Bad::Lost(e)),
+                        // The command of the session still runs: a sign-in that ended,
+                        // or the page of another network, can pass within its time.
+                        Err(e) => {
+                            let text = e.to_string();
+                            let before = said.lock().unwrap_or_else(PoisonError::into_inner).replace(text.clone());
+                            if !e.again() && before.as_ref() != Some(&text) {
+                                inner.warn(event::REFUSED, &e);
+                            }
+                            Next::Retry(text)
+                        }
                     }
                 }
             }
