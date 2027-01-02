@@ -12,8 +12,10 @@ other program of PodUtils that does the same keeps it too: an operator of
    two times. The same is true for the bytes of the target on the output. It
    holds while both programs live and each loss of the link is shorter than the
    deadline.
-2. The deadline is the smaller one of the two ends: 600 s by default. The node
-   sets its own with `podportal node --keep TIME`.
+2. The node sets the deadline with `podportal node --keep TIME`: 600 s by
+   default, 72 h at most. It tells it to the other end at the start, and
+   `podportal connect` waits as long as that. A program can wait for less, never
+   for more.
 3. The end of the input reaches the target after its last byte. The output goes
    on until the target ends its own bytes.
 4. A lost link costs a pause. The bytes that wait have a bound of 6 MiB for each
