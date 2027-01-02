@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1806 entries: 249 open, 85 partial, 11 blocked, 1461 done.**
+**1807 entries: 250 open, 85 partial, 11 blocked, 1461 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
 | P1 | 17 | 35 | 0 | 403 | 455 |
-| P2 | 123 | 29 | 7 | 773 | 932 |
+| P2 | 124 | 29 | 7 | 773 | 933 |
 | P3 | 109 | 19 | 4 | 279 | 411 |
-| **All** | 249 | 85 | 11 | 1461 | 1806 |
+| **All** | 250 | 85 | 11 | 1461 | 1807 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1853,3 +1853,4 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4739](relay.md) | P1 | S | M2 | defect | open | `pod-session`: a target that ends while its input runs keeps its last output |
 | [T-4740](relay.md) | P2 | S | M2 | defect | open | `pod-derp`, `pod-relay`: what came before a failed send is read at the places that stay |
 | [T-4741](upkeep.md) | P2 | S | M5 | defect | open | tests: a dead port stays dead, and a check finds a port that is dropped and used again |
+| [T-4742](transport.md) | P2 | S | M4 | feature | open | `pod-tls`: rustls 0.23.49 with the group of the fast handshake |

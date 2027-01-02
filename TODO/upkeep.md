@@ -12645,6 +12645,7 @@ A test binds a port, drops the listener and uses the port as one where nobody li
 
 - Read: the same pattern stands at 14 more places: `pod-cloudflare` (`origin.rs` two times, `ws.rs`), `pod-core` (`tests/traits.rs`), `pod-devtunnel` (`tests/management.rs`), `pod-dial` (`ssh_tests.rs`, `target_tests.rs` two times), `pod-iroh` (`pkarr_lookup.rs`, `record_roads.rs`, `relays.rs`), `pod-relay` (`token_tests.rs`), `pod-release` (`tool/tests.rs`) and `pod-tor` (`tests/transports.rs`).
 - `closed_port()` of the tests of `pod-services-watch` is the same. `answer::a_second_scheduled_run_with_no_answer_fails` failed so, one time in six runs.
+- Another rare one: `find::tests::a_dead_socket_that_a_forked_child_holds_is_not_running` of `pod-warp` failed one time in a full check (`crates/pod-warp/src/find.rs`); the cause is not known.
 - `pod_testkit::refused::refused()` holds a port bound and refused while the test lives.
 
 ## Approach

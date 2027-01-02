@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1806 entries: 249 open, 85 partial, 11 blocked, 1461 done.
+`TODO/INDEX.md` holds 1807 entries: 250 open, 85 partial, 11 blocked, 1461 done.
 
 ## State
 
@@ -14,9 +14,8 @@
 - Not in `v0.103.0`, they come in `v0.104.0`: T-4672, T-4674, T-4705 (with `pod-warp` over several relays),
   T-4707, T-4708, T-4710 to T-4713, T-4715 to T-4717, T-4730 to T-4733 and T-4736 to T-4740.
 - Red on `main` at `b6e1d7d61`: `nightly.yml` (T-4591, T-4718 to T-4720), `upstream.yml` (T-4592) and
-  `services.yml` (a domain of another party, T-4589, among others not read). `live.yml` is red on `v0.103.0` for two
-  facts of a live service: a full ntfy server (T-4702), and a close text of the default relay that the contract
-  does not have yet (T-4737).
+  `services.yml` (a domain of another party, T-4589, among others not read). `live.yml` is red for a
+  close text of the default relay that the contract does not have yet (T-4737).
 - The owner's ruling "Relays" (GitHub #312, 2026-12-08): podcrates owns the
   ssh, DERP and iroh relays end to end. The answer is on #312; the plan is
   T-3100 to T-3114 (call C1687).
@@ -64,7 +63,7 @@ First, in this order. The local branches are in `docs/HANDOFF.md`, "Local branch
 5. The speed of a login: T-4674 and T-4707.
 6. The asks of dot-bridge: T-4708, T-4710, T-4711.
 7. The red runs: `nightly.yml` (T-4718 to T-4720, T-4591, T-938), `upstream.yml` (T-4592); then T-4706.
-8. T-4738, T-4741, T-4737, T-4736, T-4727, T-4730, T-4731, T-4733, T-4732, then T-4668, T-4725, T-4726, T-4728.
+8. T-4738, T-4741, T-4742, T-4737, T-4736, T-4727, T-4730, T-4731, T-4733, T-4732, then T-4668, T-4725, T-4726, T-4728.
 
 Then the order below.
 

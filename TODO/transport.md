@@ -11640,3 +11640,32 @@ cargo test -p pod-warp --all-features
 ## Done
 
 2027-01-01 (partial), commits `0d6ede680`, `5d5e25e2f`, `da5d53a78`, `a6b4c56c1`, `b9959317d`, `97efeaecf`, `29acadd7a` and `c474ada3a`. The end of a carried network ends both sessions, only a silent data path is tried again, and a check has one time limit. Tests with a stand-in prove this. What is open: a capture of two sessions from podnet, which saw the silent session.
+
+# T-4742: `pod-tls`: rustls 0.23.49 with the group of the fast handshake
+
+**Source:** GitHub #369 and the full check of it, 2027-01-02.
+**Category:** feature
+**Milestone:** M4
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+rustls 0.23.49 changes the choice of the key exchange. A server takes P-384 before X25519, also when the client sent a share for X25519 alone, and a client sends its classical share for P-384. The handshake then has one more round trip (`HelloRetryRequest`). Five tests of `pod-tls` fail for it.
+
+## Premise
+
+- Read: the notes of the release name the change, and say that it costs speed. They name no vulnerability.
+- Measured: `tls_hybrid` and `tls_resume` see `FullWithHelloRetryRequest` with `secp384r1` in place of `Full` with X25519.
+- `Cargo.toml` holds rustls below 0.23.49 until this entry is done.
+
+## Approach
+
+Give `ClientConfig::kx_selector` a selector of `pod-tls`: the hybrid group and X25519, as today. A server of this workspace offers its groups so that the shares that came are taken with no retry. Compare the bytes of the hello with the one of before. Name for the consumers what they must do with their own configurations.
+
+## Prove
+
+```sh
+cargo test -p pod-tls --all-features
+```
