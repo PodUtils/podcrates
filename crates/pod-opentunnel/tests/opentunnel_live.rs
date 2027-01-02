@@ -117,8 +117,17 @@ async fn through_opentunnel_a_node_keeps_its_tunnel_and_a_client_echoes_through_
     let store = || Store::in_dirs(vec![dir.clone()], vec![dir.clone()], &service, "live");
     let way = way();
     let api = Api::new(service.clone(), dial::tls(way.clone(), Trust::Default), AGENT);
-    let (node, made) =
-        far::online(api.clone(), store(), &TestCredentials, provider(), say("node")).await.expect("a tunnel");
+    let mut waits = 4;
+    let (node, made) = loop {
+        match far::online(api.clone(), store(), &TestCredentials, provider(), say("node")).await {
+            Ok(tunnel) => break tunnel,
+            Err(why) if !why.to_string().contains("answered 503") => panic!("a tunnel: {why}"),
+            // A busy service says nothing about this crate.
+            Err(why) if waits == 0 => return eprintln!("skip: {why}"),
+            Err(_) => waits -= 1,
+        }
+        tokio::time::sleep(Duration::from_secs(30)).await;
+    };
     let (id, token) = (made.record.id.clone(), made.record.token.clone());
     let mut name = Name::parse(&node.name()).expect("the node's name");
     if std::env::var("POD_OPENTUNNEL_TEST_PLANT").is_ok_and(|v| v == "other-route") {

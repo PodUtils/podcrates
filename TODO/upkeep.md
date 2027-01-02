@@ -12381,7 +12381,7 @@ gh workflow run live.yml -R PodUtils/podcrates
 
 ## Done
 
-2027-01-01 (partial), commit `fef10cda2`. Run 53205181603: each later step ran, and the transit test passed. An ntfy server that refuses for its own limit is no failure now, while one server pairs. What is open: a green run of `live.yml` with this test.
+2027-01-01 (partial), commit `fef10cda2`. Run 53205181603: each later step ran, and the transit test passed. An ntfy server that refuses for its own limit is no failure now, while one server pairs. Run 53222940571: the ntfy step passed, and OpenTunnel answered 503 (busy); its test now waits for it four times and then says so. What is open: a green run of `live.yml` with both, and with T-4737.
 
 # T-4703: `pod-ways`: the offsets of the continuity test do not fit a 32-bit target
 
