@@ -308,10 +308,19 @@ jobs:
             echo "OpenTunnel's service runs on Thursdays and by hand"
             exit 0
           fi
-          timeout 300 cargo test --locked -p pod-opentunnel --test opentunnel_live -- --ignored --nocapture
+          # A busy service makes no tunnel: then neither run says anything about the crate.
+          run() {
+            timeout 300 cargo test --locked -p pod-opentunnel --test opentunnel_live -- --ignored --nocapture > "$RUNNER_TEMP/tunnel.log" 2>&1
+          }
           rc=0
-          POD_OPENTUNNEL_TEST_PLANT=other-route \
-            timeout 300 cargo test --locked -p pod-opentunnel --test opentunnel_live -- --ignored || rc=$?
+          run || rc=$?
+          cat "$RUNNER_TEMP/tunnel.log"
+          [ "$rc" -eq 0 ] || exit "$rc"
+          ! grep -q '^skip: ' "$RUNNER_TEMP/tunnel.log" || exit 0
+          export POD_OPENTUNNEL_TEST_PLANT=other-route
+          run || rc=$?
+          cat "$RUNNER_TEMP/tunnel.log"
+          ! grep -q '^skip: ' "$RUNNER_TEMP/tunnel.log" || exit 0
           if [ "$rc" -eq 0 ]; then
             echo "the check is vacuous: a route that no bridge holds passed"
             exit 1
