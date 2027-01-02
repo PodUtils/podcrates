@@ -35,15 +35,15 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 
 ## Entries
 
-**1803 entries: 248 open, 84 partial, 11 blocked, 1460 done.**
+**1805 entries: 248 open, 85 partial, 11 blocked, 1461 done.**
 
 | Priority | open | partial | blocked | done | total |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 0 | 2 | 0 | 6 | 8 |
-| P1 | 18 | 34 | 0 | 402 | 454 |
-| P2 | 121 | 29 | 7 | 773 | 930 |
+| P1 | 17 | 35 | 0 | 403 | 455 |
+| P2 | 122 | 29 | 7 | 773 | 931 |
 | P3 | 109 | 19 | 4 | 279 | 411 |
-| **All** | 248 | 84 | 11 | 1460 | 1803 |
+| **All** | 248 | 85 | 11 | 1461 | 1805 |
 
 | ID | Priority | Effort | Milestone | Category | Status | Item |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1827,8 +1827,8 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4713](relay.md) | P2 | M | M2 | feature | open | `pod-copy`: owners, ACLs, extended attributes and capabilities as a choice for root on both sides |
 | [T-4714](relay.md) | P2 | M | M2 | feature | open | A copy to one target uses several relay pairs |
 | [T-4715](relay.md) | P1 | M | M2 | measurement | open | `podrelay`: the rate of one flow and of one relay pair |
-| [T-4716](relay.md) | P1 | M | M2 | defect | open | `pod-relay`: the last frames of a link that breaks reach their reader |
-| [T-4717](relay.md) | P1 | M | M2 | defect | open | `pod-relay`: the operator of a session that the node ended does not wait after a cut |
+| [T-4716](relay.md) | P1 | M | M2 | defect | done | `pod-relay`: the last frames of a link that breaks reach their reader |
+| [T-4717](relay.md) | P1 | M | M2 | defect | partial | `pod-relay`: the operator of a session that the node ended does not wait after a cut |
 | [T-4718](upkeep.md) | P2 | S | M5 | defect | open | `nightly.yml`: `the_only_relay_gives_a_new_pair_before_the_stream_ends` meets its limit on an emulator |
 | [T-4719](upkeep.md) | P2 | S | M5 | defect | open | `nightly.yml`: `a_dead_client_gives_its_slot_back` takes a reading client for a dead one on macOS |
 | [T-4720](upkeep.md) | P2 | S | M5 | defect | open | `nightly.yml`: `a_directory_that_names_nobody_is_taken` fails on a Windows runner |
@@ -1850,3 +1850,5 @@ podvm, M7 The widened scope of podvm, M8 The fleet.
 | [T-4736](relay.md) | P2 | S | M2 | defect | open | `podrelay`: a forward session has no end at 12 hours by default |
 | [T-4737](relay.md) | P1 | M | M2 | defect | open | `podrelay`, `pod-relay`: a quiet or half-closed session does not end after seconds |
 | [T-4738](roads.md) | P1 | M | M4 | defect | open | `pod-warp`: one flow through WARP is as fast as the edge allows |
+| [T-4739](relay.md) | P1 | S | M2 | defect | open | `pod-session`: a target that ends while its input runs keeps its last output |
+| [T-4740](relay.md) | P2 | S | M2 | defect | open | `pod-derp`, `pod-relay`: what came before a failed send is read at the places that stay |

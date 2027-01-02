@@ -43,7 +43,6 @@ reader reads each one before its merge. Do not push a branch, and do not use `gi
 | `receipt-103` | The result of a finished session (T-4391). |
 | `portal-103` | `podportal`: one owner after a replacement, and the asks of T-4708, T-4710 and T-4711. |
 | `relayflow-103` | The rate of one flow and of one pair (T-4715). |
-| `lastframes-103` | The last frames of a link that breaks (T-4716). |
 | `warp-speed-103` | The buffers of a connection grow with its path. Its commits name ids that the record does not hold: give them entries before its merge. |
 | `relay-speed-103` | A long round trip with an empty queue starves no stream. |
 | `netstack-103`, `nstack-103` | A direct path of the user-space stack, and the writes of `pod-netstack`. |

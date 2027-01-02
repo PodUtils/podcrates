@@ -1,6 +1,6 @@
 # Progress
 
-`TODO/INDEX.md` holds 1803 entries: 248 open, 84 partial, 11 blocked, 1460 done.
+`TODO/INDEX.md` holds 1805 entries: 248 open, 85 partial, 11 blocked, 1461 done.
 
 ## State
 
@@ -12,7 +12,7 @@
   programs (T-4675), one script for the programs of a release (T-4706) and repairs (T-2280,
   T-4391, T-4562, T-4591, T-4669, T-4729, T-4734, T-4735).
 - Not in `v0.103.0`, they come in `v0.104.0`: T-4672, T-4674, T-4705 (with `pod-warp` over several relays),
-  T-4707, T-4708, T-4710 to T-4713, T-4715 to T-4717 and T-4730 to T-4733 and T-4736.
+  T-4707, T-4708, T-4710 to T-4713, T-4715 to T-4717, T-4730 to T-4733 and T-4736 to T-4740.
 - Red on `main` at `b6e1d7d61`: `nightly.yml` (T-4591, T-4718 to T-4720), `upstream.yml` (T-4592) and
   `services.yml` (a domain of another party, T-4589, among others not read). `live.yml` is red on `v0.103.0` for two
   facts of a live service: a full ntfy server (T-4702), and a close text of the default relay that the contract
@@ -59,7 +59,7 @@ First, in this order. The local branches are in `docs/HANDOFF.md`, "Local branch
 2. What stays of the Prove of T-4526, T-4557 and T-4560 on the code of `v0.102.0`, and the runs of `services.yml`
    and `live.yml`.
 3. The relays under load: the spread over the hosts of a deployment (T-4705), one flow and one pair (T-4715,
-   T-4714), the last frames and the wait after a cut (T-4716, T-4717).
+   T-4714), the wait after a cut (T-4717), the last output of a target (T-4739, T-4740).
 4. The copy engine: T-4672, then T-4712 and T-4713.
 5. The speed of a login: T-4674 and T-4707.
 6. The asks of dot-bridge: T-4708, T-4710, T-4711.

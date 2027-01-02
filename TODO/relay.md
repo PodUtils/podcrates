@@ -21760,7 +21760,7 @@ cargo test -p pod-relay -p pod-relay-serve -p pod-ways --all-features
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** done
 
 ## Problem
 
@@ -21780,6 +21780,10 @@ A test first: a link whose writes fail while its reads hold the last data, the `
 cargo test -p pod-relay -p pod-relay-serve --all-features
 ```
 
+## Done
+
+2027-01-02, commits `856d90298`, `727982463` and `ae274c568`. What came before a failed send reaches its reader within 500 ms: at the operator, at a link over a WebSocket and at a visitor of a published name. No cut is necessary for the defect: the operator answers the Close of the relay, its next send fails, and the last frames still wait. Tests: `reverse_last_frames` (1,000 schedules with and without the layer) and one each in `ws_link` and `ssh::published`. Each has a plant. Of 1,000 sessions whose target goes at once, 17 were lost with v0.103.0 and none with this. What stays is T-4740.
+
 # T-4717: `pod-relay`: the operator of a session that the node ended does not wait after a cut
 
 **Source:** podssh with v0.102.0, 2027-01-01.
@@ -21787,7 +21791,7 @@ cargo test -p pod-relay -p pod-relay-serve --all-features
 **Milestone:** M2
 **Priority:** P1
 **Effort:** M
-**Status:** open
+**Status:** partial
 
 ## Problem
 
@@ -21807,6 +21811,10 @@ Cut a session at a random moment of a running input, 200 times for each release,
 ```sh
 cargo test -p pod-relay -p pod-relay-serve --all-features
 ```
+
+## Done
+
+2027-01-02 (partial), commit `856d90298`. No session stayed open after 8 s in 200 cuts for each of v0.100.0, v0.102.0, v0.103.0 and this version, for mixed pairs and for two relays, so the count of podssh is not repeated. Sessions that the node had ended and the operator took for lost went from 17 of 1,000 to 0. What is open: the count of podssh with its own operator and this version.
 
 # T-4724: `pod-core`: a program ends the pause of its node early
 
@@ -22106,4 +22114,59 @@ The contract has the close text with one fixed time (`client half-closed, target
 
 ```sh
 cargo test -p pod-relay-serve -p pod-relay-core -p pod-relay --all-features
+```
+
+# T-4739: `pod-session`: a target that ends while its input runs keeps its last output
+
+**Source:** the count of T-4716, 2027-01-02.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P1
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A program answers and ends before it read all of its input. The write of the node to it can fail before the node read the last output. The session ends with `write failed: broken pipe`, the last output is lost, and the exit code is wrong.
+
+## Premise
+
+- Measured: 15 to 23 of 1,000 sessions, in v0.100.0, v0.102.0, v0.103.0 and with T-4716.
+- Not known: if each road (`podportal`, a node of the relay, `pod-dial`) has it in the same way.
+
+## Approach
+
+A test first: a target that writes, closes and goes while the input runs, with seeds. After a failed write to the target, the far end reads the target to its end, for a short bound, and then sends its `CLOSE` with the true end.
+
+## Prove
+
+```sh
+cargo test -p pod-session -p pod-relay -p pod-portal --all-features
+```
+
+# T-4740: `pod-derp`, `pod-relay`: what came before a failed send is read at the places that stay
+
+**Source:** the reading of T-4716, 2027-01-02.
+**Category:** defect
+**Milestone:** M2
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+`crates/pod-derp/src/conn/wire.rs` ends the connection at a failed write with frames unread. `pending()` in `crates/pod-relay/src/reverse/closes.rs` passes over the data of a session while it looks for the Close after a failed Ping.
+
+## Premise
+
+- Read in the code. No test shows a lost byte there.
+
+## Approach
+
+A test for each place that fails, then the same repair as in `crates/pod-relay/src/reverse/broken.rs`, within 500 ms. Where no byte can be lost, say why in this entry.
+
+## Prove
+
+```sh
+cargo test -p pod-derp -p pod-relay --all-features
 ```
