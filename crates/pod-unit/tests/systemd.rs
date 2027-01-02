@@ -140,6 +140,16 @@ fn verifiable(mut unit: Unit, dir: &Path) -> std::path::PathBuf {
 const TARGETS: &[&str] =
     &["basic", "sysinit", "shutdown", "sockets", "paths", "timers", "multi-user", "network-online"];
 
+/// `systemd-analyze` on a host that runs systemd. Without it, the tool wants to
+/// make `/run/systemd`, which only root can.
+fn analyzer() -> Option<&'static str> {
+    if !Path::new("/run/systemd").is_dir() {
+        eprintln!("skipped: this host does not run systemd");
+        return None;
+    }
+    tool("systemd-analyze")
+}
+
 /// `systemd-analyze verify` of one unit, with a search path of `dir` alone and
 /// a private runtime directory. It returns the exit success and the text of
 /// stderr.
@@ -162,7 +172,7 @@ fn verify(analyze: &Path, dir: &Path, unit: &Path) -> (bool, String) {
 
 #[test]
 fn systemd_analyze_verify_accepts_each_unit() {
-    let Some(analyze) = tool("systemd-analyze") else { return };
+    let Some(analyze) = analyzer() else { return };
     let dir = tempfile::tempdir().expect("a directory");
     for unit in [podrunner(), node()] {
         let path = verifiable(unit, dir.path());
@@ -175,7 +185,7 @@ fn systemd_analyze_verify_accepts_each_unit() {
 /// isolated search path does not hide a fault of a unit.
 #[test]
 fn systemd_analyze_verify_refuses_a_unit_with_a_bad_key() {
-    let Some(analyze) = tool("systemd-analyze") else { return };
+    let Some(analyze) = analyzer() else { return };
     let dir = tempfile::tempdir().expect("a directory");
     let path = verifiable(node(), dir.path());
     let text = std::fs::read_to_string(&path).expect("a read");
@@ -189,7 +199,7 @@ fn systemd_analyze_verify_refuses_a_unit_with_a_bad_key() {
 /// less, "OK".
 #[test]
 fn systemd_analyze_security_scores_a_unit_of_the_system_ok() {
-    let Some(analyze) = tool("systemd-analyze") else { return };
+    let Some(analyze) = analyzer() else { return };
     let dir = tempfile::tempdir().expect("a directory");
     let mut unit = node();
     unit.hardening = Default::default();
