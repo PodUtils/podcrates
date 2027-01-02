@@ -1,6 +1,8 @@
 # T-4597: a resume takes a session that the caller of the far end ends, so the
 # session goes on; the test of a client that resumes again and again must fail.
+# One run sees it in 6 of 10. Ten runs make a miss rare.
 ENTRY=T-4597
 GROUP=session
 EXPECT='test a_session_ends_by_the_word_of_the_caller_while_its_client_resumes_it \.\.\. FAILED'
-RUN='cargo test -p pod-session --test session_newest a_session_ends_by_the_word_of_the_caller_while_its_client_resumes_it'
+RUN='for n in 1 2 3 4 5 6 7 8 9 10; do cargo test -p pod-session --test session_newest a_session_ends_by_the_word_of_the_caller_while_its_client_resumes_it || exit 1; done'
+LIMIT=1800

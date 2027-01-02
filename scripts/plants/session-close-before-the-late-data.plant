@@ -1,0 +1,8 @@
+# The end of an application that stopped reading stands behind the bytes that
+# still come. This plant takes what is there and does not wait for the rest.
+# One run sees it in 7 of 12. Ten runs make a miss rare.
+ENTRY=T-4671
+GROUP=relay
+EXPECT='test the_node_hears_the_end_of_a_session_whose_target_sends_on \.\.\. FAILED'
+RUN='for n in 1 2 3 4 5 6 7 8 9 10; do cargo test -p pod-portal --all-features --test node -- the_node_hears_the_end_of_a_session_whose_target_sends_on --exact || exit 1; done'
+LIMIT=1800

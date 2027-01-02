@@ -15,10 +15,13 @@ const ROUNDS: u32 = if cfg!(miri) { 60 } else { 1_000_000 };
 /// mark in 3,000,000 rounds, also with no fence.
 const COLD: usize = if cfg!(miri) { 16 } else { 1 << 24 };
 
-/// Wait until `turn` has `round`.
+/// Wait until `turn` has `round`. The other side can have no processor while
+/// this one spins, so a long wait gives its own away.
 fn meet(turn: &AtomicU32, round: u32) {
+    let mut spins = 0u32;
     while turn.load(Ordering::Acquire) != round {
-        if cfg!(miri) { std::thread::yield_now() } else { std::hint::spin_loop() }
+        spins += 1;
+        if cfg!(miri) || spins > 200 { std::thread::yield_now() } else { std::hint::spin_loop() }
     }
 }
 

@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/pump.rs b/crates/pod-session/src/pump.rs
+index c73185712..be00b378b 100644
+--- a/crates/pod-session/src/pump.rs
++++ b/crates/pod-session/src/pump.rs
+@@ -344,7 +344,7 @@ where
+                     End::LocalEnd => {
+                         drop(down);
+                         let mut none = tokio::io::sink();
+-                        let rest = tokio::time::timeout(FINISH, tokio::io::copy(&mut link_r, &mut none));
++                        let rest = tokio::time::timeout(Duration::ZERO, tokio::io::copy(&mut link_r, &mut none));
+                         let _ = tokio::join!(finish(&outbox, Finish::Close, writer.as_mut()), rest);
+                         End::LocalEnd
+                     }
