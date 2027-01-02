@@ -12627,3 +12627,33 @@ cargo test -p pod-link --all-features --test udp_loss
 2027-01-01, commit `3590787bb`: the limits of `crates/pod-link/tests/udp_loss.rs` fit a busy host. 400 runs beside a load
 on each CPU: 7 red before the two repairs of the tests, 0 after. Tests:
 `a_peer_that_goes_silent_ends_the_stream_at_the_idle_limit`, `a_dial_to_a_closed_port_ends_at_the_refusal_of_the_host`.
+
+# T-4741: tests: a dead port stays dead, and a check finds a port that is dropped and used again
+
+**Source:** the hunt for rare red tests on v0.103.0, 2027-01-02.
+**Category:** defect
+**Milestone:** M5
+**Priority:** P2
+**Effort:** S
+**Status:** open
+
+## Problem
+
+A test binds a port, drops the listener and uses the port as one where nobody listens. Another test of the same process can get that port. `a_far_end_that_does_not_answer_closes_one_connection_only` of `crates/pod-egress/tests/cloudflare_listen.rs` failed so, one time in four runs of the whole workspace.
+
+## Premise
+
+- Read: the same pattern stands at 14 more places: `pod-cloudflare` (`origin.rs` two times, `ws.rs`), `pod-core` (`tests/traits.rs`), `pod-devtunnel` (`tests/management.rs`), `pod-dial` (`ssh_tests.rs`, `target_tests.rs` two times), `pod-iroh` (`pkarr_lookup.rs`, `record_roads.rs`, `relays.rs`), `pod-relay` (`token_tests.rs`), `pod-release` (`tool/tests.rs`) and `pod-tor` (`tests/transports.rs`).
+- `pod_testkit::refused::refused()` holds a port bound and refused while the test lives.
+
+## Approach
+
+Take the helper where the test wants a dead port. A script finds the pattern in a new test, as `check-loopback` finds a fixed port.
+
+## Prove
+
+Each changed test 300 times alone and 100 times beside a load: none red.
+
+```sh
+cargo test --workspace --all-features
+```

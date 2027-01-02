@@ -1,11 +1,13 @@
---- a/crates/pod-relay/src/reverse/operator.rs
-+++ b/crates/pod-relay/src/reverse/operator.rs
-@@ -328,7 +328,7 @@
+diff --git a/crates/pod-relay/src/reverse/broken.rs b/crates/pod-relay/src/reverse/broken.rs
+index ac280b470..6cebde1ef 100644
+--- a/crates/pod-relay/src/reverse/broken.rs
++++ b/crates/pod-relay/src/reverse/broken.rs
+@@ -18,7 +18,7 @@ pub(super) const BROKE: &str = "the relay connection broke";
  /// Write `bytes` to the local side and flush it.
- async fn write_now<W: AsyncWrite + Unpin>(local: &mut W, bytes: &[u8]) -> std::io::Result<()> {
+ pub(super) async fn write_now<W: AsyncWrite + Unpin>(local: &mut W, bytes: &[u8]) -> std::io::Result<()> {
      local.write_all(bytes).await?;
 -    local.flush().await
 +    Ok(())
  }
  
- /// How long a send that failed waits for the relay's Close that may have
+ /// How long a send that failed waits for what the relay sent before the link
