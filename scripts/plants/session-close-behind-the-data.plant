@@ -1,5 +1,6 @@
 # The end of an application that stopped reading stands behind the bytes that
-# still come, and the far end keeps the session for a resume.
+# still come, and the far end keeps the session for a resume. The plant reads
+# nothing. One that reads what is there, and does not wait, was caught in 7 of 12 runs.
 ENTRY=T-4671
 GROUP=relay
 EXPECT='test the_node_hears_the_end_of_a_session_whose_target_sends_on \.\.\. FAILED'

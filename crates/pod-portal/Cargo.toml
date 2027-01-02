@@ -85,8 +85,8 @@ pod-testkit = { workspace = true, features = ["refused", "schema"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
 
 # The relay of the tests of `node` and `connect`, behind the TLS of a certificate
-# of the test.
-pod-relay-serve = { workspace = true }
+# of the test. With a path only: cargo does not pack it.
+pod-relay-serve = { path = "../pod-relay-serve" }
 pod-relay-core = { workspace = true }
 rcgen = { version = "0.14" }
 tokio-rustls = { workspace = true }

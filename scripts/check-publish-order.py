@@ -32,8 +32,8 @@ def licence_faults(packages: list[dict]) -> list[str]:
 
 
 def unpacked_faults(packages: list[dict]) -> list[str]:
-    """A packed crate with a normal or build dependency on a crate that is
-    not packed: cargo refuses the publish (a fork of `vendor/` with no name
+    """A packed crate with a normal or build dependency, or a versioned
+    dev-dependency, on a crate that is not packed: cargo refuses the publish (a fork of `vendor/` with no name
     of its own makes such a crate, T-4350)."""
     unpacked = {p["name"] for p in packages if p.get("publish") == []}
     out = []
@@ -43,6 +43,9 @@ def unpacked_faults(packages: list[dict]) -> list[str]:
         for d in p["dependencies"]:
             if d["name"] in unpacked and d.get("kind") in (None, "build"):
                 out.append(f"{p['name']} is packed and depends on {d['name']}, which has publish = false")
+            # cargo drops a dev-dependency with a path only, and asks for one with a version.
+            if d["name"] in unpacked and d.get("kind") == "dev" and d["req"] != "*":
+                out.append(f"{p['name']} is packed, and its dev-dependency {d['name']} has publish = false: give it a path only")
     return out
 
 
@@ -96,6 +99,10 @@ def self_test() -> int:
     assert len(unpacked_faults(lone)) == 1, "a packed crate over an unpacked one is a fault"
     lone[0]["publish"] = []
     assert not unpacked_faults(lone), "an unpacked crate over an unpacked one is no fault"
+    lone = [pkg("a", [dict(dev)]), pkg("b", [], [])]
+    assert len(unpacked_faults(lone)) == 1, "a versioned dev-dependency on an unpacked crate is a fault"
+    lone[0]["dependencies"][0]["req"] = "*"
+    assert not unpacked_faults(lone), "a path-only dev-dependency on an unpacked crate is no fault"
     with tempfile.TemporaryDirectory() as tmp:
         manifest = Path(tmp) / "Cargo.toml"
         manifest.write_text("")
