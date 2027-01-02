@@ -40,6 +40,10 @@ const LEG_PIPE: usize = 256 * 1024;
 /// The most bytes of the visitor in one frame to the node: under the
 /// operator's cap of a frame, 64 KiB.
 const CHUNK: usize = 16 * 1024;
+
+/// How long the node's frames that came before a failed send may take to go to
+/// the visitor.
+const LAST_FRAMES: Duration = Duration::from_millis(500);
 /// The node's answer to the session's `open`: the contract's wait for a
 /// `ready`, after which the leg closes `1013` itself, and a margin.
 const ANSWER_WAIT: Duration = Duration::from_secs(OPEN_WAIT.as_secs() + 5);
@@ -169,16 +173,18 @@ async fn pump(
     let (mut up, mut down) = (0u64, 0u64);
     // Since when the node was silent, once the visitor's input ended.
     let mut quiet: Option<Instant> = None;
+    // Until when the frames that came before a failed send are taken.
+    let mut lost: Option<Instant> = None;
     let why = loop {
         let silence = quiet.map(|since| since + half_closed);
         tokio::select! {
-            read = reads.next(&mut from), if quiet.is_none() => match read {
+            read = reads.next(&mut from), if quiet.is_none() && lost.is_none() => match read {
                 Ok(bytes) if !bytes.is_empty() => {
                     let n = bytes.len() as u64;
-                    if leg.send_body(bytes).await.is_err() {
-                        break "its leg ended".to_string();
+                    match leg.send_body(bytes).await {
+                        Ok(()) => up += n,
+                        Err(_) => lost = Some(Instant::now() + LAST_FRAMES),
                     }
-                    up += n;
                 }
                 // The visitor's input ended: the node may still answer.
                 _ => quiet = Some(Instant::now()),
@@ -198,6 +204,7 @@ async fn pump(
                 Some(Ok(_)) => {}
                 _ => break "its leg ended".to_string(),
             },
+            () = sleep_until(lost), if lost.is_some() => break "its leg ended".to_string(),
             () = sleep_until(silence), if silence.is_some() => {
                 break format!("the visitor's input ended, and the node was silent {} s", half_closed.as_secs());
             }
@@ -210,5 +217,45 @@ async fn sleep_until(at: Option<Instant>) {
     match at {
         Some(at) => tokio::time::sleep_until(at).await,
         None => std::future::pending().await,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::io::AsyncReadExt;
+
+    use super::*;
+
+    /// The node's last bytes, then its Close, while the visitor still sends:
+    /// a send fails, and the visitor has each byte and the Close's words.
+    #[tokio::test]
+    async fn a_visitor_gets_the_node_s_last_bytes_of_a_leg_whose_sends_fail() {
+        pod_testkit::need_loopback!();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        for round in 0..50u8 {
+            let mut user = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+            let (mut visitor, _) = listener.accept().await.unwrap();
+            let (leg, mut far) = tokio::io::duplex(1 << 20);
+            let leg = Arc::new(RelaySession::new(leg, Vec::new(), None, LAST_FRAMES));
+            user.write_all(&[1; 100]).await.unwrap();
+            visitor.readable().await.unwrap();
+            let sent = |opcode, payload: &[u8]| {
+                let frame = frame::Frame { fin: true, opcode, payload: payload.to_vec() };
+                frame::encode(&frame, frame::Role::Server, [0; 4])
+            };
+            for n in 0..20 {
+                far.write_all(&sent(frame::OPCODE_BINARY, &[n; 1000])).await.unwrap();
+            }
+            far.write_all(&sent(frame::OPCODE_CLOSE, &1000u16.to_be_bytes())).await.unwrap();
+            drop(far);
+            let (mut frames, _reader) = frames_of(leg.clone());
+            let (_, down, why) = pump(&mut visitor, &leg, &mut frames, LAST_FRAMES).await;
+            assert_eq!(down, 20_000, "round {round}: {why}");
+            assert_ne!(why, "its leg ended", "round {round}: the node's Close says why");
+            drop(visitor);
+            let mut came = Vec::new();
+            let _ = user.read_to_end(&mut came).await;
+            assert_eq!(came.len(), 20_000, "round {round}");
+        }
     }
 }

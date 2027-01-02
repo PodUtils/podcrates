@@ -1,0 +1,8 @@
+# A send of the operator that failed drops the frames of the node that came
+# before it, the `CLOSE` of the layer among them: the session resumes, and its
+# caller waits. The schedules of a link that breaks must fail.
+ENTRY=T-4716
+GROUP=relay
+EXPECT='test a_session_of_the_layer_ends_by_the_close_that_came_before_the_link_broke \.\.\. FAILED'
+RUN='cargo test -p pod-relay --all-features --test reverse_last_frames'
+LIMIT=1800

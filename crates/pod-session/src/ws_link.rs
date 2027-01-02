@@ -18,6 +18,7 @@ use std::io;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
+use std::time::Duration;
 
 use crate::pipe::{self, Pipe};
 use pod_ws::session::close_code_and_reason;
@@ -31,6 +32,9 @@ const PIPE: usize = 256 * 1024;
 /// message waits until the queue is empty): enough to read the relay's Close
 /// behind the bytes of the pipe, and no more memory for each link.
 const BUDGET: usize = 4 * PIPE;
+/// How long the frames that came before a failed send may take to be read: the
+/// far end's last bytes, its `CLOSE` and the Close of the relay.
+const LAST_FRAMES: Duration = Duration::from_millis(500);
 /// The largest message sent.
 pub const CHUNK: usize = 32 * 1024;
 
@@ -178,7 +182,8 @@ async fn down<S>(
     };
     tokio::select! {
         () = carried => {}
-        () = ended_by(&mut end) => {}
+        // A send failed: what came before that is still there to read.
+        () = async { ended_by(&mut end).await; tokio::time::sleep(LAST_FRAMES).await } => {}
     }
     // The reason first, then the end that a read sees (after the queue).
     let _ = ended.send(true);
@@ -266,7 +271,6 @@ impl AsyncWrite for Link {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     #[tokio::test]
     async fn a_reader_that_never_reads_holds_at_most_the_budget_and_one_message() {
@@ -294,5 +298,34 @@ mod tests {
         room.add_permits(held);
         let big = tokio::time::timeout(Duration::from_secs(1), push(&room, &queue, vec![0u8; 3 * BUDGET])).await;
         assert!(big.is_ok(), "a message above the budget goes through an empty queue");
+    }
+
+    /// The far side writes its last records and its Close, and goes: each send
+    /// fails from there on, and the records still reach the reader of the link.
+    #[tokio::test(start_paused = true)]
+    async fn what_came_before_a_failed_send_reaches_the_reader_of_the_link() {
+        for round in 0..200usize {
+            let (io, mut peer) = tokio::io::duplex(1 << 20);
+            let mut link = Link::start_by(RelaySession::new(io, Vec::new(), None, LAST_FRAMES), Vec::new(), "far");
+            tokio::task::yield_now().await;
+            let parts: Vec<Vec<u8>> = (0..40).map(|n| vec![n; 1 + 100 * (round % 40)]).collect();
+            let sent = |opcode, payload: &[u8]| {
+                let frame = frame::Frame { fin: true, opcode, payload: payload.to_vec() };
+                frame::encode(&frame, frame::Role::Server, [0; 4])
+            };
+            link.write_all(b"input").await.unwrap();
+            for part in &parts {
+                peer.write_all(&sent(frame::OPCODE_BINARY, part)).await.unwrap();
+            }
+            if round % 2 == 0 {
+                peer.write_all(&sent(frame::OPCODE_CLOSE, &1000u16.to_be_bytes())).await.unwrap();
+            }
+            drop(peer);
+            let mut came = Vec::new();
+            let begun = tokio::time::Instant::now();
+            let end = tokio::io::AsyncReadExt::read_to_end(&mut link, &mut came).await;
+            assert!(came == parts.concat(), "round {round}: {} bytes came; {end:?}", came.len());
+            assert!(begun.elapsed() < LAST_FRAMES, "round {round}: the end waits for nothing");
+        }
     }
 }

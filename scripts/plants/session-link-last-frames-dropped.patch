@@ -1,0 +1,13 @@
+diff --git a/crates/pod-session/src/ws_link.rs b/crates/pod-session/src/ws_link.rs
+index 393cdb8be..8813cf3ee 100644
+--- a/crates/pod-session/src/ws_link.rs
++++ b/crates/pod-session/src/ws_link.rs
+@@ -183,7 +183,7 @@ async fn down<S>(
+     tokio::select! {
+         () = carried => {}
+         // A send failed: what came before that is still there to read.
+-        () = async { ended_by(&mut end).await; tokio::time::sleep(LAST_FRAMES).await } => {}
++        () = async { ended_by(&mut end).await } => {}
+     }
+     // The reason first, then the end that a read sees (after the queue).
+     let _ = ended.send(true);

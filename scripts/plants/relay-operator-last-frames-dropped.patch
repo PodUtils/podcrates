@@ -1,0 +1,18 @@
+diff --git a/crates/pod-relay/src/reverse/broken.rs b/crates/pod-relay/src/reverse/broken.rs
+index ac280b470..b37cda4ae 100644
+--- a/crates/pod-relay/src/reverse/broken.rs
++++ b/crates/pod-relay/src/reverse/broken.rs
+@@ -39,13 +39,6 @@ pub(super) async fn broken<W: AsyncWrite + Unpin>(
+     let rest = async {
+         while let Some(Ok(f)) = frames.recv().await {
+             match f.opcode {
+-                frame::OPCODE_BINARY if !f.body.is_empty() => {
+-                    if let Some(to) = local.as_mut()
+-                        && write_now(to, &f.body).await.is_err()
+-                    {
+-                        local = None;
+-                    }
+-                }
+                 frame::OPCODE_TEXT => {
+                     if let Ok(NodeOutbound::Close { reason: Some(reason), .. }) =
+                         control::parse_operator_control(&f.body)

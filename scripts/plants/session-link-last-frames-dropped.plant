@@ -1,0 +1,7 @@
+# A send of a link that failed stops its reader at once: the far end's records
+# that came before it never reach the session. The test of them must fail.
+ENTRY=T-4716
+GROUP=session
+EXPECT='test ws_link::tests::what_came_before_a_failed_send_reaches_the_reader_of_the_link \.\.\. FAILED'
+RUN='cargo test -p pod-session --all-features --lib ws_link'
+LIMIT=1800
